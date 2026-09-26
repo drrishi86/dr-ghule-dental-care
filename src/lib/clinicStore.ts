@@ -362,3 +362,77 @@ export function restoreAllClinicData(payload: ClinicBackupPayload): boolean {
     return false;
   }
 }
+import { supabase } from "./supabase";
+
+// --- Background Cloud Sync with Supabase ---
+
+export async function syncPatientsFromCloud(): Promise<Patient[]> {
+  try {
+    const { data, error } = await supabase.from("patients").select("*");
+    if (!error && data && data.length > 0) {
+      const mapped: Patient[] = data.map((d: any) => ({
+        id: d.id,
+        registrationId: d.registration_id,
+        name: d.name,
+        mobile: d.mobile,
+        dob: d.dob || "",
+        age: d.age || 0,
+        gender: d.gender || "Male",
+        referredBy: d.referred_by || "Self",
+        doctorName: d.doctor_name || "",
+        address: d.address || "",
+        createdAt: d.created_at,
+        consultationFee: Number(d.consultation_fee) || 200,
+        iopaCount: d.iopa_count || 0,
+        iopaCharges: Number(d.iopa_charges) || 0,
+        treatmentCharges: Number(d.treatment_charges) || 0,
+        totalCharges: Number(d.total_charges) || 0,
+        totalPaid: Number(d.total_paid) || 0,
+        outstandingBalance: Number(d.outstanding_balance) || 0,
+        isComplimentary: Boolean(d.is_complimentary),
+      }));
+      localStorage.setItem("clinic_patients_data", JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch (err) {
+    console.error("Supabase sync patients error:", err);
+  }
+  const local = localStorage.getItem("clinic_patients_data");
+  return local ? JSON.parse(local) : [];
+}
+
+export async function upsertPatientToCloud(patient: Patient) {
+  try {
+    await supabase.from("patients").upsert({
+      id: patient.id,
+      registration_id: patient.registrationId,
+      name: patient.name,
+      mobile: patient.mobile,
+      dob: patient.dob || null,
+      age: patient.age,
+      gender: patient.gender,
+      referred_by: patient.referredBy,
+      doctor_name: patient.doctorName || null,
+      address: patient.address || null,
+      consultation_fee: patient.consultationFee,
+      iopa_count: patient.iopaCount,
+      iopa_charges: patient.iopaCharges,
+      treatment_charges: patient.treatmentCharges,
+      total_charges: patient.totalCharges,
+      total_paid: patient.totalPaid,
+      outstanding_balance: patient.outstandingBalance,
+      is_complimentary: patient.isComplimentary,
+      created_at: patient.createdAt,
+    });
+  } catch (err) {
+    console.error("Supabase push patient error:", err);
+  }
+}
+
+export async function deletePatientFromCloud(patientId: string) {
+  try {
+    await supabase.from("patients").delete().eq("id", patientId);
+  } catch (err) {
+    console.error("Supabase delete patient error:", err);
+  }
+}
