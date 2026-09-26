@@ -436,3 +436,162 @@ export async function deletePatientFromCloud(patientId: string) {
     console.error("Supabase delete patient error:", err);
   }
 }
+import { supabase } from "./supabase";
+
+// ==========================================
+// SUPABASE REALTIME CLOUD SYNC ENGINE
+// ==========================================
+
+// --- Patients Sync ---
+export async function syncPatientsFromCloud(): Promise<Patient[]> {
+  try {
+    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });
+    if (!error && data && data.length > 0) {
+      const mapped: Patient[] = data.map((d: any) => ({
+        id: d.id,
+        registrationId: d.registration_id,
+        name: d.name,
+        mobile: d.mobile,
+        dob: d.dob || "",
+        age: d.age || 0,
+        gender: d.gender || "Male",
+        referredBy: d.referred_by || "Self",
+        doctorName: d.doctor_name || "",
+        address: d.address || "",
+        createdAt: d.created_at,
+        consultationFee: Number(d.consultation_fee) || 200,
+        iopaCount: d.iopa_count || 0,
+        iopaCharges: Number(d.iopa_charges) || 0,
+        treatmentCharges: Number(d.treatment_charges) || 0,
+        totalCharges: Number(d.total_charges) || 0,
+        totalPaid: Number(d.total_paid) || 0,
+        outstandingBalance: Number(d.outstanding_balance) || 0,
+        isComplimentary: Boolean(d.is_complimentary),
+      }));
+      localStorage.setItem("clinic_patients_data", JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch (err) {
+    console.error("Supabase pull patients error:", err);
+  }
+  const local = localStorage.getItem("clinic_patients_data");
+  return local ? JSON.parse(local) : [];
+}
+
+export async function upsertPatientToCloud(patient: Patient) {
+  try {
+    await supabase.from("patients").upsert({
+      id: patient.id,
+      registration_id: patient.registrationId,
+      name: patient.name,
+      mobile: patient.mobile,
+      dob: patient.dob || null,
+      age: patient.age,
+      gender: patient.gender,
+      referred_by: patient.referredBy,
+      doctor_name: patient.doctorName || null,
+      address: patient.address || null,
+      consultation_fee: patient.consultationFee,
+      iopa_count: patient.iopaCount,
+      iopa_charges: patient.iopaCharges,
+      treatment_charges: patient.treatmentCharges,
+      total_charges: patient.totalCharges,
+      total_paid: patient.totalPaid,
+      outstanding_balance: patient.outstandingBalance,
+      is_complimentary: patient.isComplimentary,
+      created_at: patient.createdAt,
+    });
+  } catch (err) {
+    console.error("Supabase push patient error:", err);
+  }
+}
+
+export async function deletePatientFromCloud(patientId: string) {
+  try {
+    await supabase.from("patients").delete().eq("id", patientId);
+  } catch (err) {
+    console.error("Supabase delete patient error:", err);
+  }
+}
+
+// --- Appointments Sync ---
+export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
+  try {
+    const { data, error } = await supabase.from("appointments").select("*").order("date", { ascending: true });
+    if (!error && data) {
+      const mapped: AppointmentRecord[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d.patient_id,
+        patientName: d.patient_name,
+        registrationId: d.registration_id,
+        date: d.date,
+        timeSlot: d.time_slot,
+        visitType: d.visit_type,
+        notes: d.notes || "",
+        status: d.status || "Confirmed",
+      }));
+      localStorage.setItem("clinic_appointments_data", JSON.stringify(mapped));
+      return mapped;
+    }
+  } catch (err) {
+    console.error("Supabase pull appointments error:", err);
+  }
+  const local = localStorage.getItem("clinic_appointments_data");
+  return local ? JSON.parse(local) : [];
+}
+
+export async function upsertAppointmentToCloud(appt: AppointmentRecord) {
+  try {
+    await supabase.from("appointments").upsert({
+      id: appt.id,
+      patient_id: appt.patientId,
+      patient_name: appt.patientName,
+      registration_id: appt.registrationId,
+      date: appt.date,
+      time_slot: appt.timeSlot,
+      visit_type: appt.visitType,
+      notes: appt.notes || null,
+      status: appt.status || "Confirmed",
+    });
+  } catch (err) {
+    console.error("Supabase push appointment error:", err);
+  }
+}
+
+// --- Bills & Receipts Sync ---
+export async function upsertBillToCloud(bill: BillRecord) {
+  try {
+    await supabase.from("bills").upsert({
+      bill_no: bill.billNo,
+      patient_id: bill.patientId,
+      date: bill.date,
+      consultation_fee: bill.consultationFee,
+      iopa_fee: bill.iopaFee,
+      treatments_total: bill.treatmentsTotal,
+      discount: bill.discount,
+      total_amount: bill.totalAmount,
+      paid_amount: bill.paidAmount,
+      outstanding_balance: bill.outstandingBalance,
+      receipts: bill.receipts || [],
+    });
+  } catch (err) {
+    console.error("Supabase push bill error:", err);
+  }
+}
+
+export async function upsertReceiptToCloud(rec: any) {
+  try {
+    await supabase.from("receipts").upsert({
+      receipt_no: rec.receiptNo,
+      patient_id: rec.patientId,
+      patient_name: rec.patientName,
+      registration_id: rec.registrationId,
+      date: rec.date,
+      iso_date: rec.isoDate || new Date().toISOString(),
+      amount: rec.amount,
+      mode_of_payment: rec.modeOfPayment,
+    });
+  } catch (err) {
+    console.error("Supabase push receipt error:", err);
+  }
+}
