@@ -1,0 +1,730 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
+import {
+  ClipboardList,
+  Search,
+  Printer,
+  Share2,
+  Trash2,
+  Eye,
+  Lock,
+  X,
+  Check,
+  Stethoscope,
+  FolderArchive,
+  FileText,
+  FlaskConical,
+  CheckSquare,
+  Receipt,
+  SlidersHorizontal,
+} from "lucide-react";
+import {
+  getActivePatientId,
+  setActivePatientId,
+  Patient,
+  ClinicalRecord,
+  PatientReport,
+  PrescriptionRecord,
+  TreatmentPlanRecord,
+  WorkdoneItem,
+  BillRecord,
+} from "@/lib/clinicStore";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+
+export const Route = createFileRoute("/_authenticated/complete-report")({
+  component: CompleteReportPage,
+});
+
+const PATIENTS_STORAGE_KEY = "clinic_patients_data";
+const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
+const REPORTS_STORAGE_KEY = "clinic_reports_data";
+const PRESCRIPTIONS_STORAGE_KEY = "clinic_prescriptions_data";
+const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
+const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
+const BILLS_STORAGE_KEY = "clinic_bills_data";
+const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
+
+interface PrintSectionsConfig {
+  demographics: boolean;
+  clinicalExam: boolean;
+  investigations: boolean;
+  prescriptions: boolean;
+  treatmentPlan: boolean;
+  workdone: boolean;
+  billing: boolean;
+}
+
+export function CompleteReportPage() {
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [clinicalRecords, setClinicalRecords] = useState<ClinicalRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [reports, setReports] = useState<PatientReport[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(REPORTS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(PRESCRIPTIONS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [workdoneList, setWorkdoneList] = useState<WorkdoneItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [bills, setBills] = useState<BillRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(BILLS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [receipts, setReceipts] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
+
+  const [printConfig, setPrintConfig] = useState<PrintSectionsConfig>({
+    demographics: true,
+    clinicalExam: true,
+    investigations: true,
+    prescriptions: true,
+    treatmentPlan: true,
+    workdone: true,
+    billing: true,
+  });
+
+  const [deletePatientId, setDeletePatientId] = useState<string | null>(null);
+  const [adminPassword, setAdminPassword] = useState("");
+  const [passwordError, setPasswordError] = useState(false);
+
+  useEffect(() => {
+    const lockedId = getActivePatientId();
+    if (lockedId && !selectedPatientId) {
+      setSelectedPatientId(lockedId);
+    }
+  }, []);
+
+  const activePatient = patients.find((p) => p.id === selectedPatientId);
+
+  const togglePrintSection = (key: keyof PrintSectionsConfig) => {
+    setPrintConfig((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleConfirmDelete = () => {
+    if (adminPassword !== "ADMIN123") {
+      setPasswordError(true);
+      return;
+    }
+    if (deletePatientId) {
+      const updated = patients.filter((p) => p.id !== deletePatientId);
+      setPatients(updated);
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updated));
+      setDeletePatientId(null);
+      setAdminPassword("");
+      setPasswordError(false);
+    }
+  };
+
+  const filteredPatients = patients.filter((p) => {
+    const term = searchTerm.toLowerCase();
+    return (
+      p.name?.toLowerCase().includes(term) ||
+      p.registrationId?.toLowerCase().includes(term) ||
+      p.mobile?.includes(term)
+    );
+  });
+
+  const targetPatient = viewingPatient || activePatient;
+  const targetExam = targetPatient ? clinicalRecords.find((r) => r.patientId === targetPatient.id) : null;
+  const targetReports = targetPatient ? reports.filter((r) => r.patientId === targetPatient.id) : [];
+  const targetPrescriptions = targetPatient ? prescriptions.filter((r) => r.patientId === targetPatient.id) : [];
+  const targetPlans = targetPatient ? treatmentPlans.filter((r) => r.patientId === targetPatient.id) : [];
+  const targetWorkdone = targetPatient ? workdoneList.filter((r) => r.patientId === targetPatient.id) : [];
+  const targetBills = targetPatient ? bills.filter((r) => r.patientId === targetPatient.id) : [];
+  const targetReceipts = targetPatient ? receipts.filter((r) => r.patientId === targetPatient.id) : [];
+
+  return (
+    <div className="space-y-4 font-sans text-xs [text-decoration:none]">
+      {/* Top Banner */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+        <div>
+          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
+            <ClipboardList className="size-5 text-primary" />
+            Complete Patient Report Hub
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Consolidated comprehensive patient dossier with section-wise print controls and action controls.
+          </p>
+        </div>
+        {targetPatient && (
+          <button
+            onClick={() => setViewingPatient(targetPatient)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
+          >
+            <Eye className="size-4" />
+            View Dossier for {targetPatient.name.split(" ")[0]}
+          </button>
+        )}
+      </div>
+
+      {/* Search Bar */}
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
+        <Search className="size-4 text-muted-foreground" />
+        <input
+          type="text"
+          placeholder="Search patient name or registration ID to generate complete dossier..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+        />
+        {searchTerm && (
+          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground">
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Directory Dossier Selection Ledger */}
+      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
+              <tr>
+                <th className="px-4 py-3">Reg ID</th>
+                <th className="px-4 py-3">Patient Name</th>
+                <th className="px-4 py-3">Age / Gender</th>
+                <th className="px-4 py-3">Mobile</th>
+                <th className="px-4 py-3">Clinical Exams</th>
+                <th className="px-4 py-3">Reports</th>
+                <th className="px-4 py-3">Balance Due</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {filteredPatients.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                    No registered patients found. Register a patient to generate their complete dossier.
+                  </td>
+                </tr>
+              ) : (
+                filteredPatients.map((p) => {
+                  const patExams = clinicalRecords.filter((r) => r.patientId === p.id);
+                  const patReps = reports.filter((r) => r.patientId === p.id);
+                  return (
+                    <tr key={p.id} className="hover:bg-muted/30 transition-colors">
+                      <td className="px-4 py-3 font-mono font-bold text-primary">{p.registrationId}</td>
+                      <td className="px-4 py-3 font-semibold text-foreground">{p.name}</td>
+                      <td className="px-4 py-3">{p.age} yrs · {p.gender}</td>
+                      <td className="px-4 py-3 font-mono text-muted-foreground">{p.mobile}</td>
+                      <td className="px-4 py-3 text-muted-foreground font-mono">{patExams.length} record(s)</td>
+                      <td className="px-4 py-3 text-muted-foreground font-mono">{patReps.length} file(s)</td>
+                      <td className="px-4 py-3 font-mono">
+                        {p.outstandingBalance > 0 ? (
+                          <span className="font-bold text-destructive">₹{p.outstandingBalance}</span>
+                        ) : (
+                          <span className="font-bold text-emerald-600">Settled</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        <button
+                          onClick={() => {
+                            setSelectedPatientId(p.id);
+                            setActivePatientId(p.id);
+                            setViewingPatient(p);
+                          }}
+                          title="Generate Complete Dossier"
+                          className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/20 cursor-pointer"
+                        >
+                          <ClipboardList className="size-3" />
+                          View Dossier
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedPatientId(p.id);
+                            setActivePatientId(p.id);
+                            setViewingPatient(p);
+                            setTimeout(() => window.print(), 300);
+                          }}
+                          title="Print Complete Dossier"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                        >
+                          <Printer className="size-3.5" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedPatientId(p.id);
+                            setActivePatientId(p.id);
+                            setViewingPatient(p);
+                            setTimeout(() => window.print(), 300);
+                          }}
+                          title="Share Complete Dossier PDF"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
+                        >
+                          <Share2 className="size-3.5" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeletePatientId(p.id);
+                            setAdminPassword("");
+                            setPasswordError(false);
+                          }}
+                          title="Delete Patient Record"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Comprehensive Patient Dossier Modal */}
+      {viewingPatient && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4">
+          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-4 text-xs font-sans">
+            {/* Modal Header Toolbar (Hidden in Print) */}
+            <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3 gap-2">
+              <div>
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <ClipboardList className="size-4 text-primary" />
+                  Complete Patient Dossier: {viewingPatient.name}
+                </h2>
+                <p className="text-[10px] text-muted-foreground">
+                  Consolidated clinical history, diagnostics, prescriptions, treatments, and billing ledger.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  Print Selected Sections
+                </button>
+                <button
+                  onClick={() => setViewingPatient(null)}
+                  className="rounded-xl border border-border p-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Section-Wise Print Controls (Hidden in Print) */}
+            <div className="print:hidden rounded-xl border border-border bg-muted/20 p-3 space-y-2 select-none">
+              <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px]">
+                <SlidersHorizontal className="size-3.5 text-primary" />
+                Section-Wise Print Controls:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { key: "demographics", label: "Patient Info" },
+                  { key: "clinicalExam", label: "Clinical Examination" },
+                  { key: "investigations", label: "Diagnostic Scans/Reports" },
+                  { key: "prescriptions", label: "Prescriptions (Rx)" },
+                  { key: "treatmentPlan", label: "Treatment Plan" },
+                  { key: "workdone", label: "Workdone Log" },
+                  { key: "billing", label: "Billing & Receipts" },
+                ].map((sec) => {
+                  const isChecked = printConfig[sec.key as keyof PrintSectionsConfig];
+                  return (
+                    <button
+                      key={sec.key}
+                      type="button"
+                      onClick={() => togglePrintSection(sec.key as keyof PrintSectionsConfig)}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer select-none ${
+                        isChecked
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "border-border bg-background text-muted-foreground"
+                      }`}
+                    >
+                      {isChecked ? <Check className="size-3" /> : <X className="size-3" />}
+                      {sec.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Clean Printable Dossier Sheet */}
+            <div className="rounded-2xl border border-border/80 bg-background p-6 space-y-6 shadow-xs [text-decoration:none]">
+              {/* Central Letterhead */}
+              <ClinicLetterhead />
+
+              {/* 1. Demographics Section */}
+              {printConfig.demographics && (
+                <div className="rounded-xl border border-border/60 p-3.5 bg-muted/10 space-y-2">
+                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1">
+                    Patient Registration Details
+                  </h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    <p><span className="text-muted-foreground">Reg ID:</span> <strong className="font-mono">{viewingPatient.registrationId}</strong></p>
+                    <p><span className="text-muted-foreground">Patient Name:</span> <strong>{viewingPatient.name}</strong></p>
+                    <p><span className="text-muted-foreground">Mobile:</span> <span className="font-mono">{viewingPatient.mobile}</span></p>
+                    <p><span className="text-muted-foreground">Age / Gender:</span> {viewingPatient.age} yrs · {viewingPatient.gender}</p>
+                    {viewingPatient.address && (
+                      <p className="col-span-2"><span className="text-muted-foreground">Address:</span> {viewingPatient.address}</p>
+                    )}
+                    {viewingPatient.referredBy && (
+                      <p className="col-span-2">
+                        <span className="text-muted-foreground">Referred By:</span> {viewingPatient.referredBy} {viewingPatient.doctorName ? `(Dr. ${viewingPatient.doctorName})` : ""}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 2. Clinical Examination */}
+              {printConfig.clinicalExam && targetExam && (
+                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
+                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                    <Stethoscope className="size-3.5" />
+                    Clinical Examination & Findings
+                  </h3>
+                  <div className="space-y-1.5 text-xs">
+                    {targetExam.chiefComplaint && (
+                      <p><strong>Chief Complaint:</strong> {targetExam.chiefComplaint}</p>
+                    )}
+                    {targetExam.historyOfPresentIllness && (
+                      <p><strong>History of Present Illness:</strong> {targetExam.historyOfPresentIllness}</p>
+                    )}
+                    {targetExam.pastMedicalHistory?.length > 0 && (
+                      <p><strong>Medical History:</strong> {targetExam.pastMedicalHistory.join(", ")}</p>
+                    )}
+                    {targetExam.medications && (
+                      <p><strong>Current Medications:</strong> {targetExam.medications}</p>
+                    )}
+                    {targetExam.pastDentalHistory && (
+                      <p><strong>Dental History:</strong> {targetExam.pastDentalHistory}</p>
+                    )}
+                    {targetExam.extraoralExamination && (
+                      <p><strong>Extraoral Examination:</strong> {targetExam.extraoralExamination}</p>
+                    )}
+                    {targetExam.periodontalStatus && (
+                      <p><strong>Periodontal Status:</strong> {targetExam.periodontalStatus}</p>
+                    )}
+                    {targetExam.occlusion && (
+                      <p><strong>Occlusion:</strong> {targetExam.occlusion}</p>
+                    )}
+                    {targetExam.orthodonticFindings?.length > 0 && (
+                      <p><strong>Orthodontic Findings:</strong> {targetExam.orthodonticFindings.join(", ")}</p>
+                    )}
+                    {targetExam.diagnosis?.length > 0 && (
+                      <p><strong>Diagnosis:</strong> {targetExam.diagnosis.join(", ")}</p>
+                    )}
+                    {targetExam.recallPeriod && targetExam.recallPeriod !== "Not Specified" && (
+                      <p><strong>Recall Period:</strong> {targetExam.recallPeriod}</p>
+                    )}
+                    {targetExam.clinicalNotes && (
+                      <p><strong>Clinical Notes:</strong> {targetExam.clinicalNotes}</p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 3. Diagnostic Reports & Scans */}
+              {printConfig.investigations && targetReports.length > 0 && (
+                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
+                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                    <FolderArchive className="size-3.5" />
+                    Diagnostic Investigations & Scans
+                  </h3>
+                  <div className="space-y-3">
+                    {targetReports.map((rep, i) => (
+                      <div key={i} className="text-xs space-y-1">
+                        <div className="flex justify-between font-semibold">
+                          <span>Report Type: {rep.reportType}</span>
+                          <span className="text-muted-foreground">{rep.date}</span>
+                        </div>
+                        {rep.notes && <p className="text-muted-foreground">{rep.notes}</p>}
+                        {rep.fileUrls?.length > 0 && (
+                          <div className="grid grid-cols-4 gap-2 pt-1">
+                            {rep.fileUrls.map((url, imgIdx) => (
+                              <img
+                                key={imgIdx}
+                                src={url}
+                                alt="Diagnostic scan"
+                                className="h-20 w-full object-cover rounded border border-border/60"
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* 4. Prescriptions (Rx) */}
+              {printConfig.prescriptions && targetPrescriptions.length > 0 && (
+                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
+                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                    <FileText className="size-3.5" />
+                    Prescriptions (Rx)
+                  </h3>
+                  {targetPrescriptions.map((pres, i) => (
+                    <div key={i} className="space-y-1.5">
+                      <p className="font-bold text-[11px] text-muted-foreground">Issued on: {pres.date}</p>
+                      <table className="w-full text-left border border-border/40 text-xs">
+                        <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
+                          <tr>
+                            <th className="p-1.5">#</th>
+                            <th className="p-1.5">Medicine</th>
+                            <th className="p-1.5">Frequency</th>
+                            <th className="p-1.5">Timing</th>
+                            <th className="p-1.5">Duration</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/40">
+                          {pres.items.map((it, idx) => (
+                            <tr key={idx}>
+                              <td className="p-1.5 font-mono">{idx + 1}</td>
+                              <td className="p-1.5 font-semibold">{it.medicineName} ({it.dosage})</td>
+                              <td className="p-1.5 font-mono">{it.frequency}</td>
+                              <td className="p-1.5">{it.timing}</td>
+                              <td className="p-1.5">{it.duration}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 5. Treatment Plan & Procedures */}
+              {printConfig.treatmentPlan && targetPlans.length > 0 && (
+                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
+                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                    <FlaskConical className="size-3.5" />
+                    Treatment Plan & Procedures
+                  </h3>
+                  {targetPlans.map((tp, i) => (
+                    <div key={i} className="space-y-1.5">
+                      <div className="flex justify-between text-xs font-semibold">
+                        <span>Plan Date: {tp.date}</span>
+                        <span className="font-mono text-emerald-600 font-bold">Final Cost: ₹{tp.finalTreatmentCost}</span>
+                      </div>
+                      <table className="w-full text-left border border-border/40 text-xs">
+                        <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
+                          <tr>
+                            <th className="p-1.5 w-12">#</th>
+                            <th className="p-1.5 w-20">Tooth No.</th>
+                            <th className="p-1.5">Procedure</th>
+                            <th className="p-1.5 text-right w-24">Cost</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/40">
+                          {tp.procedures.map((p, pIdx) => (
+                            <tr key={pIdx}>
+                              <td className="p-1.5 font-mono">{pIdx + 1}</td>
+                              <td className="p-1.5 font-mono">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
+                              <td className="p-1.5">{p.procedure}</td>
+                              <td className="p-1.5 font-mono text-right">₹{p.cost}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* 6. Workdone Log */}
+              {printConfig.workdone && targetWorkdone.length > 0 && (
+                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
+                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                    <CheckSquare className="size-3.5" />
+                    Workdone Clinical Log
+                  </h3>
+                  <table className="w-full text-left border border-border/40 text-xs">
+                    <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
+                      <tr>
+                        <th className="p-1.5 w-24">Date</th>
+                        <th className="p-1.5">Procedures Performed</th>
+                        <th className="p-1.5 w-28">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {targetWorkdone.map((w, i) => (
+                        <tr key={i}>
+                          <td className="p-1.5 font-mono">{w.date}</td>
+                          <td className="p-1.5">{w.procedureDone}</td>
+                          <td className="p-1.5 font-bold">{w.status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* 7. Billing & Receipts (Clean, Non-underlined styling) */}
+              {printConfig.billing && (
+                <div className="rounded-xl border border-border/60 p-3.5 space-y-2.5">
+                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                    <Receipt className="size-3.5" />
+                    Billing & Receipts Ledger
+                  </h3>
+
+                  {targetBills.length > 0 ? (
+                    targetBills.map((b, i) => (
+                      <div key={i} className="text-xs space-y-1">
+                        <div className="flex justify-between font-semibold">
+                          <span>Invoice #{b.billNo}</span>
+                          <span className="font-mono">{b.date}</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 py-1.5 text-[11px] border-t border-border/40">
+                          <p>Total Bill: <strong className="font-mono">₹{b.totalAmount}</strong></p>
+                          <p>Amount Paid: <strong className="font-mono text-emerald-600">₹{b.paidAmount}</strong></p>
+                          <p>Balance Due: <strong className="font-mono text-destructive">₹{b.outstandingBalance}</strong></p>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="grid grid-cols-3 gap-2 py-1.5 text-[11px] border-b border-border/40">
+                      <p>Total Charges: <strong className="font-mono">₹{viewingPatient.totalCharges || 0}</strong></p>
+                      <p>Amount Paid: <strong className="font-mono text-emerald-600">₹{viewingPatient.totalPaid || 0}</strong></p>
+                      <p>Balance Due: <strong className="font-mono text-destructive">₹{viewingPatient.outstandingBalance || 0}</strong></p>
+                    </div>
+                  )}
+
+                  {/* All Accumulated Receipts Table */}
+                  {targetReceipts.length > 0 && (
+                    <div className="pt-2">
+                      <span className="font-bold text-[11px] block mb-1">
+                        All Payment Receipts & Deposits ({targetReceipts.length}):
+                      </span>
+                      <div className="rounded border border-border/60 overflow-hidden text-[10px]">
+                        <table className="w-full text-left">
+                          <thead className="bg-muted/40 text-muted-foreground uppercase">
+                            <tr>
+                              <th className="p-1.5">Receipt No</th>
+                              <th className="p-1.5">Date</th>
+                              <th className="p-1.5">Mode</th>
+                              <th className="p-1.5 text-right">Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-border/60">
+                            {targetReceipts.map((rec, i) => (
+                              <tr key={i} className="hover:bg-muted/10">
+                                <td className="p-1.5 font-mono font-bold text-foreground">{rec.receiptNo}</td>
+                                <td className="p-1.5 font-mono text-foreground">{rec.date}</td>
+                                <td className="p-1.5 text-foreground">{rec.modeOfPayment}</td>
+                                <td className="p-1.5 font-mono text-right font-bold text-foreground">
+                                  ₹{rec.amount}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Signoff */}
+              <div className="pt-6 flex justify-between items-end text-xs">
+                <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care System</p>
+                <div className="text-right">
+                  <p className="border-t border-border pt-1 font-bold">Authorized Doctor's Signature</p>
+                  <p className="text-[10px] text-muted-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Bottom Actions (Hidden in Print) */}
+            <div className="print:hidden flex justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setViewingPatient(null)}
+                className="rounded-xl border border-border px-4 py-1.5 text-xs text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+              >
+                <Printer className="size-3.5" />
+                Print / Save PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Patient Modal */}
+      {deletePatientId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
+            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
+              <Lock className="size-4" />
+              Owner Authentication Required
+            </div>
+            <p className="text-muted-foreground">
+              Deleting a patient dossier is restricted to the clinic owner. Please enter password:
+            </p>
+            <input
+              type="password"
+              placeholder="Enter ADMIN123"
+              value={adminPassword}
+              onChange={(e) => {
+                setAdminPassword(e.target.value);
+                setPasswordError(false);
+              }}
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+            />
+            {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setDeletePatientId(null)}
+                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDelete}
+                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

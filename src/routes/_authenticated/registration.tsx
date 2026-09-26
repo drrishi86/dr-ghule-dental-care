@@ -1,0 +1,1057 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
+import {
+  Users,
+  UserPlus,
+  Search,
+  Trash2,
+  Edit,
+  Printer,
+  Share2,
+  Stethoscope,
+  Lock,
+  X,
+  DollarSign,
+  Receipt,
+  Eye,
+  CheckCircle,
+} from "lucide-react";
+import {
+  Patient,
+  generateRegistrationId,
+  generateReceiptNo,
+  generateBillNo,
+  setActivePatientId,
+  getCurrentUserSession,
+  BillRecord,
+} from "@/lib/clinicStore";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+
+export const Route = createFileRoute("/_authenticated/registration")({
+  component: RegistrationPage,
+});
+
+const PATIENTS_STORAGE_KEY = "clinic_patients_data";
+const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
+const BILLS_STORAGE_KEY = "clinic_bills_data";
+
+export function RegistrationPage() {
+  const navigate = useNavigate();
+  const currentSession = getCurrentUserSession();
+
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [receipts, setReceipts] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
+  const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
+  const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
+  const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [depositSearchTerm, setDepositSearchTerm] = useState("");
+  const [selectedDepositPatient, setSelectedDepositPatient] = useState<Patient | null>(null);
+  const [depositAmount, setDepositAmount] = useState<number | "">(200);
+  const [depositMode, setDepositMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("Cash");
+
+  const [deletePatientId, setDeletePatientId] = useState<string | null>(null);
+  const [adminPassword, setAdminPassword] = useState("");
+  const [passwordError, setPasswordError] = useState(false);
+
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [mobile, setMobile] = useState("");
+  const [dob, setDob] = useState("");
+  const [age, setAge] = useState<number>(0);
+  const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
+  const [referredBy, setReferredBy] = useState<"Self" | "Friend" | "Patient" | "Google" | "Doctor">("Self");
+  const [doctorName, setDoctorName] = useState("");
+  const [address, setAddress] = useState("");
+
+  const [isComplimentary, setIsComplimentary] = useState(false);
+  const [consultationFee, setConsultationFee] = useState(200);
+  const [collectConsultationNow, setCollectConsultationNow] = useState(true);
+  const [iopaCount, setIopaCount] = useState(0);
+  const [treatmentCharges, setTreatmentCharges] = useState(0);
+
+  useEffect(() => {
+    localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(patients));
+  }, [patients]);
+
+  useEffect(() => {
+    localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
+  }, [receipts]);
+
+  const handleDobChange = (val: string) => {
+    setDob(val);
+    if (!val) {
+      setAge(0);
+      return;
+    }
+    const birthDate = new Date(val);
+    const today = new Date();
+    let calculatedAge = today.getFullYear() - birthDate.getFullYear();
+    const m = today.getMonth() - birthDate.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      calculatedAge--;
+    }
+    setAge(Math.max(0, calculatedAge));
+  };
+
+  const openNewRegistration = () => {
+    setEditingPatient(null);
+    setFirstName("");
+    setLastName("");
+    setMobile("");
+    setDob("");
+    setAge(0);
+    setGender("Male");
+    setReferredBy("Self");
+    setDoctorName("");
+    setAddress("");
+    setIsComplimentary(false);
+    setConsultationFee(200);
+    setCollectConsultationNow(true);
+    setIopaCount(0);
+    setTreatmentCharges(0);
+    setIsRegisterModalOpen(true);
+  };
+
+  const openEditPatient = (p: Patient) => {
+    setEditingPatient(p);
+    const parts = p.name.split(" ");
+    setFirstName(parts[0] || "");
+    setLastName(parts.slice(1).join(" ") || "");
+    setMobile(p.mobile);
+    setDob(p.dob);
+    setAge(p.age);
+    setGender(p.gender);
+    setReferredBy(p.referredBy);
+    setDoctorName(p.doctorName || "");
+    setAddress(p.address || "");
+    setIsComplimentary(p.isComplimentary || false);
+    setConsultationFee(p.consultationFee);
+    setCollectConsultationNow(false);
+    setIopaCount(p.iopaCount || 0);
+    setTreatmentCharges(p.treatmentCharges || 0);
+    setIsRegisterModalOpen(true);
+  };
+
+  const createPaymentReceipt = (patient: Patient, amount: number, mode: "Cash" | "UPI" | "Card" | "Bank Transfer") => {
+    const currentYear = new Date().getFullYear().toString();
+    const receiptsThisYear = receipts.filter((r) => r.receiptNo?.startsWith(`REC-${currentYear}`));
+    const receiptNo = generateReceiptNo(receiptsThisYear.length);
+
+    const newReceipt = {
+      receiptNo,
+      patientId: patient.id,
+      patientName: patient.name,
+      registrationId: patient.registrationId,
+      date: new Date().toLocaleDateString("en-IN"),
+      isoDate: new Date().toISOString(),
+      amount,
+      modeOfPayment: mode,
+    };
+
+    const updatedReceipts = [newReceipt, ...receipts];
+    setReceipts(updatedReceipts);
+    localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
+
+    try {
+      const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
+      let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
+      const existingBillIdx = billsList.findIndex((b) => b.patientId === patient.id);
+
+      const thisYearBills = billsList.filter((b) => b.billNo?.startsWith(`BILL-${currentYear}`));
+      const billNo = existingBillIdx >= 0 ? billsList[existingBillIdx].billNo : generateBillNo(thisYearBills.length);
+
+      const allPatientReceipts = updatedReceipts.filter((r) => r.patientId === patient.id);
+      const totalPaid = allPatientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+      const totalCharges = patient.totalCharges || 200;
+      const outstanding = Math.max(0, totalCharges - totalPaid);
+
+      const updatedBill: BillRecord = {
+        billNo,
+        patientId: patient.id,
+        date: new Date().toLocaleDateString("en-IN"),
+        consultationFee: patient.consultationFee || 200,
+        iopaFee: patient.iopaCharges || 0,
+        treatmentsTotal: patient.treatmentCharges || 0,
+        discount: 0,
+        totalAmount: totalCharges,
+        paidAmount: totalPaid,
+        outstandingBalance: outstanding,
+        receipts: allPatientReceipts,
+      };
+
+      if (existingBillIdx >= 0) {
+        billsList[existingBillIdx] = updatedBill;
+      } else {
+        billsList = [updatedBill, ...billsList];
+      }
+
+      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(billsList));
+    } catch (e) {
+      console.error("Error syncing bill:", e);
+    }
+
+    return newReceipt;
+  };
+
+  const handleSavePatient = (proceedToClinical: boolean = false) => {
+    if (!firstName.trim() || !lastName.trim()) {
+      alert("Please enter both First Name and Last Name.");
+      return;
+    }
+    if (mobile.length !== 10) {
+      alert("Mobile number must be exactly 10 digits.");
+      return;
+    }
+
+    const currentYear = new Date().getFullYear().toString();
+    const patientsThisYear = patients.filter((p) => p.registrationId?.startsWith(currentYear));
+    const nextRegId = editingPatient
+      ? editingPatient.registrationId
+      : generateRegistrationId(patientsThisYear.length);
+
+    const consultFee = isComplimentary ? 0 : consultationFee;
+    const iopaTotal = isComplimentary ? 0 : iopaCount * 200;
+    const treatCharges = isComplimentary ? 0 : treatmentCharges;
+    const totalCharges = consultFee + iopaTotal + treatCharges;
+
+    let totalPaid = editingPatient ? editingPatient.totalPaid : 0;
+    let initialReceipt = null;
+
+    if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
+      totalPaid += consultFee;
+    }
+
+    const patientRecord: Patient = {
+      id: editingPatient ? editingPatient.id : `pat_${Date.now()}`,
+      registrationId: nextRegId,
+      name: `${firstName.trim()} ${lastName.trim()}`,
+      mobile,
+      dob,
+      age,
+      gender,
+      referredBy,
+      doctorName: referredBy === "Doctor" ? doctorName : undefined,
+      address,
+      createdAt: editingPatient ? editingPatient.createdAt : new Date().toISOString(),
+      consultationFee: consultFee,
+      iopaCount,
+      iopaCharges: iopaTotal,
+      treatmentCharges: treatCharges,
+      totalCharges,
+      totalPaid,
+      outstandingBalance: Math.max(0, totalCharges - totalPaid),
+      isComplimentary,
+    };
+
+    if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
+      initialReceipt = createPaymentReceipt(patientRecord, consultFee, "Cash");
+    }
+
+    let updatedList: Patient[];
+    if (editingPatient) {
+      updatedList = patients.map((p) => (p.id === editingPatient.id ? patientRecord : p));
+    } else {
+      updatedList = [patientRecord, ...patients];
+    }
+
+    setPatients(updatedList);
+    localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedList));
+    setActivePatientId(patientRecord.id);
+    setIsRegisterModalOpen(false);
+
+    if (initialReceipt) {
+      setActiveReceiptForPrint(initialReceipt);
+    }
+
+    if (proceedToClinical) {
+      localStorage.setItem("clinic_auto_open_exam", "true");
+      navigate({ to: "/clinical-records" });
+    }
+  };
+
+  const handleConfirmDeposit = () => {
+    const parsedAmount = Number(depositAmount) || 0;
+    if (!selectedDepositPatient || parsedAmount <= 0) {
+      alert("Select a patient and enter a valid deposit amount.");
+      return;
+    }
+
+    const receipt = createPaymentReceipt(selectedDepositPatient, parsedAmount, depositMode);
+
+    const updated = patients.map((p) => {
+      if (p.id === selectedDepositPatient.id) {
+        const newPaid = (p.totalPaid || 0) + parsedAmount;
+        return {
+          ...p,
+          totalPaid: newPaid,
+          outstandingBalance: Math.max(0, (p.totalCharges || 0) - newPaid),
+        };
+      }
+      return p;
+    });
+
+    setPatients(updated);
+    localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updated));
+    setIsDepositModalOpen(false);
+    setSelectedDepositPatient(null);
+    setDepositSearchTerm("");
+    setActiveReceiptForPrint(receipt);
+  };
+
+  const handleDeleteClick = (patientId: string) => {
+    if (currentSession.role === "Receptionist") {
+      alert("Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist.");
+      return;
+    }
+    setDeletePatientId(patientId);
+    setAdminPassword("");
+    setPasswordError(false);
+  };
+
+  const handleConfirmDelete = () => {
+    if (adminPassword !== "ADMIN123") {
+      setPasswordError(true);
+      return;
+    }
+    if (deletePatientId) {
+      setPatients(patients.filter((p) => p.id !== deletePatientId));
+      setDeletePatientId(null);
+      setAdminPassword("");
+      setPasswordError(false);
+    }
+  };
+
+  const handleShareReceipt = (p: Patient) => {
+    const pReceipts = receipts.filter((r) => r.patientId === p.id);
+    if (pReceipts.length > 0) {
+      setActiveReceiptForPrint(pReceipts[0]);
+    } else {
+      alert("No receipts recorded for this patient yet.");
+    }
+  };
+
+  const filteredPatients = patients.filter((p) => {
+    const term = searchTerm.toLowerCase();
+    return (
+      p.name?.toLowerCase().includes(term) ||
+      p.mobile?.includes(term) ||
+      p.registrationId?.toLowerCase().includes(term)
+    );
+  });
+
+  const depositCandidatePatients = patients.filter((p) => {
+    const term = depositSearchTerm.toLowerCase();
+    if (!term) return false;
+    return (
+      p.name?.toLowerCase().includes(term) ||
+      p.mobile?.includes(term) ||
+      p.registrationId?.toLowerCase().includes(term)
+    );
+  });
+
+  return (
+    <div className="space-y-4">
+      {/* Header & Main Actions */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+        <div>
+          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
+            <Users className="size-5 text-primary" />
+            Patient Registration & Directory
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Sequential registration IDs (YYYY-MM-XXXX), three-tier fee manager, and synced Billing receipts.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setDepositSearchTerm("");
+              setSelectedDepositPatient(null);
+              setDepositAmount(200);
+              setIsDepositModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer"
+          >
+            <DollarSign className="size-4" />
+            Deposit Payment
+          </button>
+
+          <button
+            type="button"
+            onClick={openNewRegistration}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
+          >
+            <UserPlus className="size-4" />
+            Register New Patient
+          </button>
+        </div>
+      </div>
+
+      {/* Global Search Bar */}
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
+        <Search className="size-4 text-muted-foreground" />
+        <input
+          type="text"
+          placeholder="Search patient by Name, Mobile number, or Registration ID (e.g. 2026-09-0001)..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+        />
+        {searchTerm && (
+          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground">
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Patients Ledger */}
+      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
+              <tr>
+                <th className="px-4 py-3">Reg ID</th>
+                <th className="px-4 py-3">Patient Name</th>
+                <th className="px-4 py-3">Mobile</th>
+                <th className="px-4 py-3">Age / Gender</th>
+                <th className="px-4 py-3">Referred By</th>
+                <th className="px-4 py-3">Charges / Paid</th>
+                <th className="px-4 py-3">Balance</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border/60">
+              {filteredPatients.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                    No registered patients found. Click &quot;Register New Patient&quot; above to create one.
+                  </td>
+                </tr>
+              ) : (
+                filteredPatients.map((p) => (
+                  <tr key={p.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-4 py-3 font-mono font-bold text-primary">{p.registrationId}</td>
+                    <td className="px-4 py-3 font-semibold text-foreground">{p.name}</td>
+                    <td className="px-4 py-3 text-muted-foreground font-mono">{p.mobile}</td>
+                    <td className="px-4 py-3">
+                      {p.age} yrs · {p.gender}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {p.referredBy} {p.doctorName ? `(Dr. ${p.doctorName})` : ""}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="font-semibold text-foreground">₹{p.totalCharges || 0}</span>
+                      <span className="text-[10px] text-muted-foreground ml-1">/ ₹{p.totalPaid || 0}</span>
+                    </td>
+                    <td className="px-4 py-3">
+                      {p.isComplimentary ? (
+                        <span className="rounded-md bg-blue-100 dark:bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
+                          Complimentary
+                        </span>
+                      ) : p.outstandingBalance > 0 ? (
+                        <span className="font-bold text-destructive">₹{p.outstandingBalance}</span>
+                      ) : (
+                        <span className="font-bold text-emerald-600 dark:text-emerald-400">Nil</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                      {currentSession.role === "Dentist" && (
+                        <button
+                          onClick={() => {
+                            setActivePatientId(p.id);
+                            localStorage.setItem("clinic_auto_open_exam", "true");
+                            navigate({ to: "/clinical-records" });
+                          }}
+                          title="Fast-track to Clinical Examination"
+                          className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/20 cursor-pointer"
+                        >
+                          <Stethoscope className="size-3" />
+                          Clinical Records →
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => setViewingPatient(p)}
+                        title="View Patient Details"
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                      >
+                        <Eye className="size-3.5" />
+                      </button>
+
+                      <button
+                        onClick={() => openEditPatient(p)}
+                        title="Edit Patient"
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                      >
+                        <Edit className="size-3.5" />
+                      </button>
+
+                      <button
+                        onClick={() => handleShareReceipt(p)}
+                        title="Print Latest Receipt"
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                      >
+                        <Printer className="size-3.5" />
+                      </button>
+
+                      <button
+                        onClick={() => handleShareReceipt(p)}
+                        title="Share Receipt PDF"
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
+                      >
+                        <Share2 className="size-3.5" />
+                      </button>
+
+                      <button
+                        onClick={() => handleDeleteClick(p.id)}
+                        title={
+                          currentSession.role === "Receptionist"
+                            ? "Delete Not Allowed for Receptionist"
+                            : "Delete Patient (ADMIN123 Required)"
+                        }
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* DEPOSIT PAYMENT MODAL */}
+      {isDepositModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
+          <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-4 text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <DollarSign className="size-4 text-emerald-600" />
+                Deposit / Advance Payment Receipt
+              </h2>
+              <button
+                onClick={() => setIsDepositModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block font-semibold">Select Patient *</label>
+
+              {selectedDepositPatient ? (
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-foreground">{selectedDepositPatient.name}</p>
+                    <p className="text-[10px] text-muted-foreground font-mono">
+                      Reg ID: {selectedDepositPatient.registrationId} · {selectedDepositPatient.mobile}
+                    </p>
+                    <div className="mt-1 flex items-center gap-3 text-[11px]">
+                      <span>Total Charges: <strong>₹{selectedDepositPatient.totalCharges || 0}</strong></span>
+                      <span>Paid: <strong className="text-emerald-600">₹{selectedDepositPatient.totalPaid || 0}</strong></span>
+                      <span>Due: <strong className="text-destructive">₹{selectedDepositPatient.outstandingBalance || 0}</strong></span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDepositPatient(null)}
+                    className="text-[11px] text-muted-foreground hover:text-destructive underline cursor-pointer"
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
+                    <Search className="size-3.5 text-muted-foreground" />
+                    <input
+                      type="text"
+                      placeholder="Search patient by Name, Mobile, or Reg ID..."
+                      value={depositSearchTerm}
+                      onChange={(e) => setDepositSearchTerm(e.target.value)}
+                      className="w-full bg-transparent text-xs outline-none"
+                    />
+                  </div>
+
+                  {depositCandidatePatients.length > 0 && (
+                    <div className="max-h-40 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
+                      {depositCandidatePatients.map((p) => (
+                        <div
+                          key={p.id}
+                          onClick={() => {
+                            setSelectedDepositPatient(p);
+                            setDepositSearchTerm("");
+                          }}
+                          className="flex items-center justify-between p-2 rounded-lg hover:bg-muted cursor-pointer"
+                        >
+                          <div>
+                            <p className="font-semibold text-foreground">{p.name}</p>
+                            <p className="text-[10px] text-muted-foreground font-mono">
+                              {p.registrationId} · {p.mobile}
+                            </p>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-[10px] block text-muted-foreground">Due:</span>
+                            <span className="font-mono font-bold text-destructive">
+                              ₹{p.outstandingBalance || 0}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {depositSearchTerm && depositCandidatePatients.length === 0 && (
+                    <p className="text-muted-foreground text-[11px] italic px-1">
+                      No matching patient found.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="block font-semibold mb-1">Deposit Amount (₹) *</label>
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="e.g. 500"
+                  value={depositAmount === 0 ? "" : depositAmount}
+                  onChange={(e) => {
+                    const val = e.target.value === "" ? "" : Number(e.target.value.replace(/^0+/, "") || 0);
+                    setDepositAmount(val);
+                  }}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs outline-none focus:border-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Payment Mode</label>
+                <select
+                  value={depositMode}
+                  onChange={(e) => setDepositMode(e.target.value as any)}
+                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs outline-none focus:border-primary"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Card">Card</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsDepositModalOpen(false)}
+                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeposit}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer"
+              >
+                <CheckCircle className="size-3.5" />
+                Issue Payment Receipt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Registration Modal */}
+      {isRegisterModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3">
+          <div className="w-full max-w-xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
+              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <UserPlus className="size-4 text-primary" />
+                {editingPatient ? "Edit Registered Patient" : "New Patient Registration"}
+              </h2>
+              <button
+                onClick={() => setIsRegisterModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3.5 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">First Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="First Name"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Last Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Last Name"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Mobile Number *</label>
+                  <input
+                    type="text"
+                    maxLength={10}
+                    placeholder="10-digit number"
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Gender</label>
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value as any)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                  >
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">DOB</label>
+                  <input
+                    type="date"
+                    value={dob}
+                    onChange={(e) => handleDobChange(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Age *</label>
+                  <input
+                    type="number"
+                    value={age}
+                    onChange={(e) => setAge(Number(e.target.value))}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Referred By</label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {(["Self", "Friend", "Patient", "Google", "Doctor"] as const).map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setReferredBy(opt)}
+                      className={`rounded-lg py-1.5 text-center text-xs font-semibold border transition cursor-pointer ${
+                        referredBy === opt
+                          ? "bg-primary text-primary-foreground border-primary"
+                          : "border-border bg-muted/30 text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+                {referredBy === "Doctor" && (
+                  <div className="mt-2">
+                    <input
+                      type="text"
+                      placeholder="Doctor's Name"
+                      value={doctorName}
+                      onChange={(e) => setDoctorName(e.target.value)}
+                      className="w-full max-w-sm rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Address</label>
+                <input
+                  type="text"
+                  placeholder="Short area / locality"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                />
+              </div>
+
+              <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-foreground">Clinic Charges</span>
+                  <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={isComplimentary}
+                      onChange={(e) => setIsComplimentary(e.target.checked)}
+                      className="rounded border-border"
+                    />
+                    Complimentary (Friend/Relative)
+                  </label>
+                </div>
+
+                {!isComplimentary ? (
+                  <div className="grid grid-cols-3 gap-2.5 pt-1">
+                    <div className="rounded-lg border border-border/80 bg-background p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px]">1. Consultation</span>
+                        <span className="font-bold text-primary">₹200</span>
+                      </div>
+                      <label className="flex items-center gap-1.5 mt-2 cursor-pointer text-[10px] text-muted-foreground">
+                        <input
+                          type="checkbox"
+                          checked={collectConsultationNow}
+                          onChange={(e) => setCollectConsultationNow(e.target.checked)}
+                        />
+                        Collect Now
+                      </label>
+                    </div>
+
+                    <div className="rounded-lg border border-border/80 bg-background p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px]">2. IOPA (₹200/ea)</span>
+                        <span className="font-bold text-foreground">₹{iopaCount * 200}</span>
+                      </div>
+                      <input
+                        type="number"
+                        min={0}
+                        value={iopaCount}
+                        onChange={(e) => setIopaCount(Number(e.target.value))}
+                        className="w-full rounded-md border border-border px-2 py-1 text-xs mt-1.5 font-mono"
+                        placeholder="IOPA Count"
+                      />
+                    </div>
+
+                    <div className="rounded-lg border border-border/80 bg-background p-2.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px]">3. Treatment Plan</span>
+                        <span className="font-bold text-emerald-600">₹{treatmentCharges}</span>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-1">
+                        Synced from Treatment Plan post-exam.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-blue-600 dark:text-blue-400 italic">
+                    Charges waived under complimentary clinic policy.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={() => setIsRegisterModalOpen(false)}
+                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSavePatient(false)}
+                className="rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
+              >
+                Save Patient Only
+              </button>
+              {currentSession.role === "Dentist" && (
+                <button
+                  type="button"
+                  onClick={() => handleSavePatient(true)}
+                  className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                >
+                  Save & Proceed to Clinical Examination →
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Modal (ADMIN123) */}
+      {deletePatientId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3">
+            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
+              <Lock className="size-4" />
+              Owner Dentist Authentication
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Deleting a patient record is restricted to the clinic owner. Please enter the administrator password:
+            </p>
+            <input
+              type="password"
+              placeholder="Enter ADMIN123"
+              value={adminPassword}
+              onChange={(e) => {
+                setAdminPassword(e.target.value);
+                setPasswordError(false);
+              }}
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+            />
+            {passwordError && <p className="text-[11px] font-semibold text-destructive">Incorrect password!</p>}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setDeletePatientId(null)}
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmDelete}
+                className="rounded-xl bg-destructive px-3.5 py-1.5 text-xs font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Printable Receipt Modal with Dynamic ClinicLetterhead */}
+      {activeReceiptForPrint && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <Receipt className="size-4 text-primary" />
+                Payment Receipt Generated
+              </h3>
+              <button onClick={() => setActiveReceiptForPrint(null)} className="text-muted-foreground cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-border/80 bg-background p-4 text-xs space-y-3 font-sans">
+              {/* Plugged-in Dynamic Letterhead */}
+              <ClinicLetterhead compact={true} />
+
+              <div className="flex justify-between items-center text-[11px]">
+                <span className="font-mono font-bold text-primary">Receipt: {activeReceiptForPrint.receiptNo}</span>
+                <span className="text-muted-foreground">{activeReceiptForPrint.date}</span>
+              </div>
+
+              <div className="space-y-1 text-[11px]">
+                <p>
+                  <span className="text-muted-foreground">Patient Name:</span>{" "}
+                  <strong>{activeReceiptForPrint.patientName}</strong>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Registration ID:</span>{" "}
+                  <strong className="font-mono">{activeReceiptForPrint.registrationId}</strong>
+                </p>
+                <p>
+                  <span className="text-muted-foreground">Payment Mode:</span>{" "}
+                  <strong>{activeReceiptForPrint.modeOfPayment}</strong>
+                </p>
+              </div>
+
+              <div className="flex justify-between items-center border-t border-b border-border/60 py-2 text-xs">
+                <span className="font-bold text-foreground">Amount Paid:</span>
+                <span className="font-mono font-bold text-emerald-600 text-sm">
+                  ₹{activeReceiptForPrint.amount}
+                </span>
+              </div>
+
+              <div className="pt-2 text-right">
+                <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
+                <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setActiveReceiptForPrint(null)}
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+              >
+                <Printer className="size-3.5" />
+                Print / Save PDF
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Patient Details Modal */}
+      {viewingPatient && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-bold text-foreground">Patient Ledger Details</h3>
+              <button onClick={() => setViewingPatient(null)} className="text-muted-foreground cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="space-y-2">
+              <p><span className="text-muted-foreground">Registration ID:</span> <strong className="font-mono text-primary">{viewingPatient.registrationId}</strong></p>
+              <p><span className="text-muted-foreground">Full Name:</span> <strong>{viewingPatient.name}</strong></p>
+              <p><span className="text-muted-foreground">Mobile:</span> <strong className="font-mono">{viewingPatient.mobile}</strong></p>
+              <p><span className="text-muted-foreground">Age / Gender:</span> <strong>{viewingPatient.age} yrs · {viewingPatient.gender}</strong></p>
+              <p><span className="text-muted-foreground">Address:</span> <span>{viewingPatient.address || "N/A"}</span></p>
+              <p><span className="text-muted-foreground">Referred By:</span> <span>{viewingPatient.referredBy} {viewingPatient.doctorName ? `(Dr. ${viewingPatient.doctorName})` : ""}</span></p>
+              <div className="border-t border-border pt-2 space-y-1">
+                <p><span className="text-muted-foreground">Consultation Fee:</span> ₹{viewingPatient.consultationFee}</p>
+                <p><span className="text-muted-foreground">IOPA Charges ({viewingPatient.iopaCount || 0} units):</span> ₹{viewingPatient.iopaCharges || 0}</p>
+                <p><span className="text-muted-foreground">Treatment Charges:</span> ₹{viewingPatient.treatmentCharges || 0}</p>
+                <p className="font-bold"><span className="text-muted-foreground">Total Bill:</span> ₹{viewingPatient.totalCharges || 0}</p>
+                <p className="font-bold text-emerald-600"><span className="text-muted-foreground">Amount Paid:</span> ₹{viewingPatient.totalPaid || 0}</p>
+                <p className="font-bold text-destructive"><span className="text-muted-foreground">Outstanding Due:</span> ₹{viewingPatient.outstandingBalance || 0}</p>
+              </div>
+            </div>
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={() => setViewingPatient(null)}
+                className="rounded-xl border border-border px-4 py-1.5 text-xs text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

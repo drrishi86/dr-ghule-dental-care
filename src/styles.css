@@ -1,0 +1,138 @@
+@import "tailwindcss" source(none);
+@source "../src";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-cream: var(--cream);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-mint: var(--mint);
+  --color-peach: var(--peach);
+  --color-lilac: var(--lilac);
+  --font-display: "Quicksand", sans-serif;
+  --font-body: "Nunito", sans-serif;
+}
+
+:root {
+  --radius: 1.25rem;
+  /* Clay 3D Soft palette */
+  --brand: #7c9ef0;
+  --brand-deep: #5b79d8;
+  --cream: #f3f5fb;
+  --surface: #ffffff;
+  --ink: #343a5e;
+  --soft: #7b82a6;
+  --mint: #8fdcc2;
+  --peach: #ffc2a6;
+  --lilac: #c7b4f0;
+  /* shadcn semantic mapping */
+  --background: var(--cream);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--cream);
+  --secondary-foreground: var(--ink);
+  --muted: var(--cream);
+  --muted-foreground: var(--soft);
+  --accent: color-mix(in srgb, var(--brand) 12%, transparent);
+  --accent-foreground: var(--brand-deep);
+  --destructive: #e0654f;
+  --destructive-foreground: #ffffff;
+  --border: #e8ecf8;
+  --input: #e8ecf8;
+  --ring: var(--brand);
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-body);
+  }
+}
+
+/* Clay 3D effect utilities */
+@utility clay-card {
+  box-shadow:
+    0 10px 0 0 #e8ecf8,
+    0 24px 40px -20px rgb(52 58 94 / 0.28);
+}
+
+@utility clay-chip {
+  box-shadow:
+    0 5px 0 0 rgb(255 255 255 / 0.5),
+    inset 0 2px 0 rgb(255 255 255 / 0.6);
+}
+
+@utility clay-btn {
+  box-shadow:
+    0 8px 0 0 var(--brand-deep),
+    0 16px 22px -8px rgb(91 121 216 / 0.45);
+  transition:
+    transform 0.1s ease,
+    box-shadow 0.1s ease;
+  &:active {
+    transform: translateY(5px);
+    box-shadow: 0 3px 0 0 var(--brand-deep);
+  }
+}
+
+@utility clay-input {
+  border: none;
+  outline: none;
+  &:focus {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+  }
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+}

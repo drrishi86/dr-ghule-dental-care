@@ -1,0 +1,869 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useState, useEffect } from "react";
+import {
+  CalendarDays,
+  Plus,
+  Search,
+  Trash2,
+  Printer,
+  X,
+  Clock,
+  Ban,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+} from "lucide-react";
+import {
+  getActivePatientId,
+  setActivePatientId,
+  Patient,
+} from "@/lib/clinicStore";
+
+export const Route = createFileRoute("/_authenticated/appointments")({
+  component: AppointmentsPage,
+});
+
+const PATIENTS_STORAGE_KEY = "clinic_patients_data";
+const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
+const BLOCKED_DATES_STORAGE_KEY = "clinic_blocked_dates_data";
+
+interface AppointmentItem {
+  id: string;
+  patientId: string;
+  patientName: string;
+  registrationId: string;
+  date: string; // YYYY-MM-DD
+  timeSlot: string;
+  visitType: string;
+  notes?: string;
+  status: "Confirmed" | "Completed" | "Cancelled";
+}
+
+interface BlockedDateRange {
+  id: string;
+  fromDate: string;
+  toDate: string;
+  reason: string;
+}
+
+const TIME_SLOTS_30MIN = [
+  "09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM",
+  "12:00 PM", "12:30 PM", "04:00 PM", "04:30 PM", "05:00 PM", "05:30 PM",
+  "06:00 PM", "06:30 PM", "07:00 PM", "07:30 PM", "08:00 PM",
+];
+
+const VISIT_TYPES = [
+  "Consultation / Check-up",
+  "Root Canal Treatment (RCT)",
+  "Re-RCT",
+  "Crown / Bridge Preparation",
+  "Crown / Bridge Cementation",
+  "Tooth Extraction",
+  "Surgical Extraction / Impaction",
+  "Composite / Aesthetic Restoration",
+  "Scaling & Ultrasonic Cleaning",
+  "Implant Consultation / Placement",
+  "Orthodontic Adjustment / Braces",
+  "Post-Op Follow-Up",
+];
+
+export function AppointmentsPage() {
+  const [calendarView, setCalendarView] = useState<"daily" | "weekly" | "monthly">("weekly");
+  const [selectedDate, setSelectedDate] = useState<string>(
+    new Date().toISOString().split("T")[0]
+  );
+
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [appointments, setAppointments] = useState<AppointmentItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  const [blockedDates, setBlockedDates] = useState<BlockedDateRange[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(BLOCKED_DATES_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
+  // Modal Controls
+  const [isBookModalOpen, setIsBookModalOpen] = useState(false);
+  const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
+  const [viewingAppointment, setViewingAppointment] = useState<AppointmentItem | null>(null);
+
+  // Booking Form State
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  const [patientSearchTerm, setPatientSearchTerm] = useState("");
+  const [bookDate, setBookDate] = useState(new Date().toISOString().split("T")[0]);
+  const [bookTimeSlot, setBookTimeSlot] = useState("10:00 AM");
+  const [bookVisitType, setBookVisitType] = useState("Consultation / Check-up");
+  const [bookNotes, setBookNotes] = useState("");
+
+  // Block Dates Form State
+  const [blockFromDate, setBlockFromDate] = useState(new Date().toISOString().split("T")[0]);
+  const [blockToDate, setBlockToDate] = useState(new Date().toISOString().split("T")[0]);
+  const [blockReason, setBlockReason] = useState("");
+
+  // Search filter
+  const [searchFilter, setSearchFilter] = useState("");
+
+  useEffect(() => {
+    localStorage.setItem(APPOINTMENTS_STORAGE_KEY, JSON.stringify(appointments));
+  }, [appointments]);
+
+  useEffect(() => {
+    localStorage.setItem(BLOCKED_DATES_STORAGE_KEY, JSON.stringify(blockedDates));
+  }, [blockedDates]);
+
+  useEffect(() => {
+    const lockedId = getActivePatientId();
+    if (lockedId && !selectedPatientId) {
+      setSelectedPatientId(lockedId);
+    }
+  }, []);
+
+  const activePatient = patients.find((p) => p.id === selectedPatientId);
+
+  // Check if a date is blocked
+  const isDateBlocked = (dateStr: string) => {
+    return blockedDates.some((b) => dateStr >= b.fromDate && dateStr <= b.toDate);
+  };
+
+  const openBookModal = (prefillDate?: string, prefillSlot?: string) => {
+    const today = new Date().toISOString().split("T")[0];
+    setBookDate(prefillDate || today);
+    setBookTimeSlot(prefillSlot || "10:00 AM");
+    setBookVisitType("Consultation / Check-up");
+    setBookNotes("");
+    setIsBookModalOpen(true);
+  };
+
+  const handleConfirmAppointment = () => {
+    if (!selectedPatientId) {
+      alert("Error: Strictly Don't allow booking appointment without completing Patient registration process with us.");
+      return;
+    }
+
+    const todayStr = new Date().toISOString().split("T")[0];
+    if (bookDate < todayStr) {
+      alert("Error: Strictly Don't allow booking appointment in backdate at backtime.");
+      return;
+    }
+
+    if (isDateBlocked(bookDate)) {
+      alert("Notice: This date has been blocked by the clinic for appointments. Please choose another date.");
+      return;
+    }
+
+    const pat = patients.find((p) => p.id === selectedPatientId);
+    if (!pat) {
+      alert("Please register the patient first.");
+      return;
+    }
+
+    const newApp: AppointmentItem = {
+      id: `app_${Date.now()}`,
+      patientId: pat.id,
+      patientName: pat.name,
+      registrationId: pat.registrationId,
+      date: bookDate,
+      timeSlot: bookTimeSlot,
+      visitType: bookVisitType,
+      notes: bookNotes,
+      status: "Confirmed",
+    };
+
+    setAppointments([newApp, ...appointments]);
+    setActivePatientId(pat.id);
+    setIsBookModalOpen(false);
+  };
+
+  const handleBlockDates = () => {
+    if (blockToDate < blockFromDate) {
+      alert("'To Date' cannot be before 'From Date'.");
+      return;
+    }
+
+    const newBlock: BlockedDateRange = {
+      id: `blk_${Date.now()}`,
+      fromDate: blockFromDate,
+      toDate: blockToDate,
+      reason: blockReason || "Doctor Unavailable / Clinic Closed",
+    };
+
+    setBlockedDates([...blockedDates, newBlock]);
+    setIsBlockModalOpen(false);
+    setBlockReason("");
+  };
+
+  const handleUnblockDate = (id: string) => {
+    setBlockedDates(blockedDates.filter((b) => b.id !== id));
+  };
+
+  const handleCancelAppointment = (id: string) => {
+    setAppointments(
+      appointments.map((a) => (a.id === id ? { ...a, status: "Cancelled" } : a))
+    );
+  };
+
+  const handleDeleteAppointment = (id: string) => {
+    if (confirm("Delete this appointment entry?")) {
+      setAppointments(appointments.filter((a) => a.id !== id));
+    }
+  };
+
+  // Helper date generators for calendar views
+  const getWeekDates = (baseDateStr: string) => {
+    const base = new Date(baseDateStr);
+    const day = base.getDay();
+    const diff = base.getDate() - day + (day === 0 ? -6 : 1); // Monday start
+    const monday = new Date(base.setDate(diff));
+
+    const week: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      week.push(d.toISOString().split("T")[0]);
+    }
+    return week;
+  };
+
+  const getMonthDays = (baseDateStr: string) => {
+    const base = new Date(baseDateStr);
+    const year = base.getFullYear();
+    const month = base.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const totalDays = new Date(year, month + 1, 0).getDate();
+
+    const days: { dateStr: string; dayNum: number; isCurrentMonth: boolean }[] = [];
+    const offset = firstDay === 0 ? 6 : firstDay - 1;
+
+    for (let i = 0; i < offset; i++) {
+      days.push({ dateStr: "", dayNum: 0, isCurrentMonth: false });
+    }
+
+    for (let d = 1; d <= totalDays; d++) {
+      const dateStr = `${year}-${(month + 1).toString().padStart(2, "0")}-${d.toString().padStart(2, "0")}`;
+      days.push({ dateStr, dayNum: d, isCurrentMonth: true });
+    }
+    return days;
+  };
+
+  const currentWeekDates = getWeekDates(selectedDate);
+  const currentMonthDays = getMonthDays(selectedDate);
+
+  const filteredAppointments = appointments.filter((a) => {
+    const term = searchFilter.toLowerCase();
+    return (
+      a.patientName.toLowerCase().includes(term) ||
+      a.registrationId.toLowerCase().includes(term) ||
+      a.visitType.toLowerCase().includes(term) ||
+      a.date.includes(term)
+    );
+  });
+
+  const matchingPatients = patients.filter((p) => {
+    const term = patientSearchTerm.toLowerCase();
+    if (!term) return false;
+    return (
+      p.name.toLowerCase().includes(term) ||
+      p.registrationId.toLowerCase().includes(term) ||
+      p.mobile.includes(term)
+    );
+  });
+
+  return (
+    <div className="space-y-4 font-sans text-xs">
+      {/* Top Banner */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+        <div>
+          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
+            <CalendarDays className="size-5 text-primary" />
+            Appointments & Schedule Manager
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            Calendar schedules (Daily/Weekly/Monthly), slot bookings, backdating protection, and block/unblock dates.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setIsBlockModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs font-bold text-destructive hover:bg-destructive/10 transition"
+          >
+            <Ban className="size-3.5" />
+            Block Appointments
+          </button>
+          <button
+            onClick={() => openBookModal()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition"
+          >
+            <Plus className="size-4" />
+            Book Appointment
+          </button>
+        </div>
+      </div>
+
+      {/* Calendar View Selector & Date Controls */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/20 p-3 rounded-2xl border border-border">
+        <div className="flex items-center gap-2">
+          <div className="flex rounded-xl border border-border p-0.5 bg-background">
+            {(["daily", "weekly", "monthly"] as const).map((view) => (
+              <button
+                key={view}
+                onClick={() => setCalendarView(view)}
+                className={`rounded-lg px-3 py-1.5 font-bold capitalize transition ${
+                  calendarView === view
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {view}
+              </button>
+            ))}
+          </div>
+
+          <input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-mono outline-none focus:border-primary"
+          />
+        </div>
+
+        {/* Global Search Bar */}
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-1.5 w-full sm:w-80 shadow-xs">
+          <Search className="size-3.5 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Search by patient name, reg ID, date..."
+            value={searchFilter}
+            onChange={(e) => setSearchFilter(e.target.value)}
+            className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+          />
+          {searchFilter && (
+            <button onClick={() => setSearchFilter("")} className="text-muted-foreground">
+              <X className="size-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Blocked Dates Notification with UNBLOCK PROVISION */}
+      {blockedDates.length > 0 && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 space-y-2">
+          <span className="font-bold text-destructive flex items-center gap-1.5 text-xs">
+            <Ban className="size-4" />
+            Active Blocked Dates (Click Unblock to remove):
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {blockedDates.map((b) => (
+              <div
+                key={b.id}
+                className="flex items-center gap-2 rounded-lg bg-background border border-destructive/40 px-2.5 py-1 text-xs"
+              >
+                <span className="font-mono text-destructive font-semibold">
+                  {b.fromDate} to {b.toDate}
+                </span>
+                <span className="text-muted-foreground">({b.reason})</span>
+                <button
+                  onClick={() => handleUnblockDate(b.id)}
+                  title="Unblock this date range"
+                  className="rounded p-0.5 text-destructive hover:bg-destructive/10 font-bold ml-1"
+                >
+                  <Trash2 className="size-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* ======================================================== */}
+      {/* CALENDAR VIEW DISPLAY: DAILY / WEEKLY / MONTHLY */}
+      {/* ======================================================== */}
+
+      {/* 1. DAILY VIEW */}
+      {calendarView === "daily" && (
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between border-b border-border/60 pb-2">
+            <div>
+              <h2 className="text-sm font-bold text-foreground">
+                Daily Schedule: {selectedDate}
+              </h2>
+              <p className="text-[10px] text-muted-foreground">
+                30-minute intervals schedule for the day
+              </p>
+            </div>
+            {isDateBlocked(selectedDate) && (
+              <span className="rounded bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
+                Date is Blocked
+              </span>
+            )}
+          </div>
+
+          <div className="divide-y divide-border/50 max-h-[60vh] overflow-y-auto">
+            {TIME_SLOTS_30MIN.map((slot) => {
+              const appForSlot = appointments.find(
+                (a) => a.date === selectedDate && a.timeSlot === slot && a.status !== "Cancelled"
+              );
+
+              return (
+                <div key={slot} className="flex items-center py-2.5 gap-4 hover:bg-muted/20 px-2 rounded-lg">
+                  <span className="font-mono font-bold text-muted-foreground w-20 shrink-0">
+                    {slot}
+                  </span>
+
+                  {appForSlot ? (
+                    <div className="flex-1 flex items-center justify-between bg-primary/10 border border-primary/30 rounded-xl p-2.5">
+                      <div>
+                        <p className="font-bold text-primary text-xs">{appForSlot.patientName}</p>
+                        <p className="text-[10px] text-muted-foreground">
+                          {appForSlot.registrationId} · {appForSlot.visitType}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => setViewingAppointment(appForSlot)}
+                          className="rounded p-1 text-muted-foreground hover:text-foreground"
+                        >
+                          <Eye className="size-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleCancelAppointment(appForSlot.id)}
+                          className="rounded p-1 text-destructive hover:bg-destructive/10"
+                        >
+                          <Ban className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => openBookModal(selectedDate, slot)}
+                      className="text-[11px] text-muted-foreground hover:text-primary border border-dashed border-border rounded-lg px-3 py-1 hover:border-primary transition"
+                    >
+                      + Book Slot
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 2. WEEKLY VIEW */}
+      {calendarView === "weekly" && (
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
+          <div className="flex items-center justify-between border-b border-border/60 pb-2">
+            <div>
+              <h2 className="text-sm font-bold text-foreground">
+                Weekly Schedule ({currentWeekDates[0]} to {currentWeekDates[6]})
+              </h2>
+              <p className="text-[10px] text-muted-foreground">
+                Click any slot or day to reserve an appointment
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2">
+            {currentWeekDates.map((dateStr) => {
+              const d = new Date(dateStr);
+              const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
+              const dayNum = d.getDate();
+              const isToday = dateStr === new Date().toISOString().split("T")[0];
+              const blocked = isDateBlocked(dateStr);
+              const dayApps = appointments.filter(
+                (a) => a.date === dateStr && a.status !== "Cancelled"
+              );
+
+              return (
+                <div
+                  key={dateStr}
+                  className={`rounded-xl border p-2 flex flex-col min-h-[220px] ${
+                    isToday
+                      ? "border-primary bg-primary/5"
+                      : blocked
+                      ? "border-destructive/40 bg-destructive/5"
+                      : "border-border bg-background"
+                  }`}
+                >
+                  <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
+                    <span className="font-bold text-[11px]">{dayName}</span>
+                    <span className="font-mono font-bold text-xs">{dayNum}</span>
+                  </div>
+
+                  {blocked ? (
+                    <div className="flex-1 flex items-center justify-center p-2 text-center text-destructive text-[10px] font-semibold">
+                      Blocked
+                    </div>
+                  ) : (
+                    <div className="flex-1 space-y-1 pt-1.5 overflow-y-auto max-h-48">
+                      {dayApps.map((app) => (
+                        <div
+                          key={app.id}
+                          onClick={() => setViewingAppointment(app)}
+                          className="rounded-lg bg-primary/10 border border-primary/20 p-1.5 cursor-pointer hover:bg-primary/20 transition"
+                        >
+                          <p className="font-bold text-[10px] text-primary truncate">
+                            {app.patientName.split(" ")[0]}
+                          </p>
+                          <p className="text-[9px] font-mono text-muted-foreground">
+                            {app.timeSlot}
+                          </p>
+                        </div>
+                      ))}
+
+                      <button
+                        onClick={() => openBookModal(dateStr)}
+                        className="w-full text-center text-[10px] text-muted-foreground hover:text-primary py-1 border border-dashed border-border/80 rounded mt-1"
+                      >
+                        + Book
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 3. MONTHLY VIEW */}
+      {calendarView === "monthly" && (
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
+          <div className="border-b border-border/60 pb-2">
+            <h2 className="text-sm font-bold text-foreground">
+              Monthly Calendar: {selectedDate.substring(0, 7)}
+            </h2>
+            <p className="text-[10px] text-muted-foreground">
+              Overview of all patient visits across the month
+            </p>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1 text-center font-bold text-[10px] text-muted-foreground uppercase py-1">
+            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+          </div>
+
+          <div className="grid grid-cols-7 gap-1">
+            {currentMonthDays.map((cell, idx) => {
+              if (!cell.isCurrentMonth) {
+                return <div key={idx} className="h-20 bg-muted/10 rounded-lg" />;
+              }
+
+              const blocked = isDateBlocked(cell.dateStr);
+              const dayApps = appointments.filter(
+                (a) => a.date === cell.dateStr && a.status !== "Cancelled"
+              );
+              const isToday = cell.dateStr === new Date().toISOString().split("T")[0];
+
+              return (
+                <div
+                  key={cell.dateStr}
+                  onClick={() => openBookModal(cell.dateStr)}
+                  className={`h-20 p-1 rounded-lg border flex flex-col justify-between cursor-pointer transition ${
+                    isToday
+                      ? "border-primary bg-primary/5"
+                      : blocked
+                      ? "border-destructive/30 bg-destructive/5"
+                      : "border-border/60 bg-background hover:border-primary"
+                  }`}
+                >
+                  <div className="flex justify-between items-center text-[10px]">
+                    <span className="font-mono font-bold">{cell.dayNum}</span>
+                    {blocked && <span className="text-[9px] text-destructive font-bold">Blocked</span>}
+                  </div>
+
+                  <div className="overflow-hidden space-y-0.5">
+                    {dayApps.slice(0, 2).map((a) => (
+                      <div
+                        key={a.id}
+                        className="rounded bg-primary/10 px-1 py-0.5 text-[9px] truncate font-semibold text-primary"
+                      >
+                        {a.timeSlot} {a.patientName.split(" ")[0]}
+                      </div>
+                    ))}
+                    {dayApps.length > 2 && (
+                      <span className="text-[9px] text-muted-foreground font-mono">
+                        +{dayApps.length - 2} more
+                      </span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Book Appointment Modal */}
+      {isBookModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
+          <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <CalendarDays className="size-4 text-primary" />
+                Book Appointment (Registered Patients Only)
+              </h2>
+              <button onClick={() => setIsBookModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Patient Search & Selection with strict registration safeguard */}
+            <div className="space-y-2">
+              <label className="block font-semibold">
+                Patient Name & Unique Registration ID *
+              </label>
+
+              {activePatient ? (
+                <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-primary">{activePatient.name}</p>
+                    <p className="text-[10px] text-muted-foreground font-mono">
+                      Reg ID: {activePatient.registrationId} · {activePatient.mobile}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPatientId("")}
+                    className="text-[10px] text-muted-foreground underline"
+                  >
+                    Change Patient
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
+                    <Search className="size-3.5 text-muted-foreground" />
+                    <input
+                      type="text"
+                      placeholder="Search existing registered patient by name, mobile, or ID..."
+                      value={patientSearchTerm}
+                      onChange={(e) => setPatientSearchTerm(e.target.value)}
+                      className="w-full bg-transparent text-xs outline-none"
+                    />
+                  </div>
+
+                  {matchingPatients.length > 0 && (
+                    <div className="max-h-36 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
+                      {matchingPatients.map((p) => (
+                        <div
+                          key={p.id}
+                          onClick={() => {
+                            setSelectedPatientId(p.id);
+                            setActivePatientId(p.id);
+                            setPatientSearchTerm("");
+                          }}
+                          className="flex items-center justify-between p-2 rounded-lg hover:bg-muted cursor-pointer"
+                        >
+                          <div>
+                            <p className="font-semibold text-foreground">{p.name}</p>
+                            <p className="text-[10px] text-muted-foreground font-mono">
+                              {p.registrationId} · {p.mobile}
+                            </p>
+                          </div>
+                          <span className="rounded bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                            Select
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {patientSearchTerm && matchingPatients.length === 0 && (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-50/50 p-2.5 text-[11px] text-amber-800">
+                      Patient not found! Please complete registration first in the Registration panel.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Clean Date * label with no extra text label */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Date *</label>
+                <input
+                  type="date"
+                  min={new Date().toISOString().split("T")[0]}
+                  value={bookDate}
+                  onChange={(e) => setBookDate(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Time Slot (30-min intervals) *</label>
+                <select
+                  value={bookTimeSlot}
+                  onChange={(e) => setBookTimeSlot(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono outline-none focus:border-primary"
+                >
+                  {TIME_SLOTS_30MIN.map((slot) => (
+                    <option key={slot} value={slot}>
+                      {slot}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Visit Type</label>
+              <select
+                value={bookVisitType}
+                onChange={(e) => setBookVisitType(e.target.value)}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+              >
+                {VISIT_TYPES.map((vt) => (
+                  <option key={vt} value={vt}>
+                    {vt}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Clinical Notes / Reason for Visit</label>
+              <input
+                type="text"
+                placeholder="Optional notes..."
+                value={bookNotes}
+                onChange={(e) => setBookNotes(e.target.value)}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsBookModalOpen(false)}
+                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmAppointment}
+                className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90"
+              >
+                Confirm Appointment
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Block Appointments Modal */}
+      {isBlockModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
+          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h2 className="text-sm font-bold text-destructive flex items-center gap-2">
+                <Ban className="size-4" />
+                Block Clinic Appointment Dates
+              </h2>
+              <button onClick={() => setIsBlockModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <p className="text-muted-foreground">
+              Block appointments for a single day or date range (From – To). Patients will not be booked on these dates.
+            </p>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">From Date</label>
+                <input
+                  type="date"
+                  value={blockFromDate}
+                  onChange={(e) => setBlockFromDate(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-destructive"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">To Date</label>
+                <input
+                  type="date"
+                  value={blockToDate}
+                  onChange={(e) => setBlockToDate(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-destructive"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-semibold mb-1">Reason for Blocking</label>
+              <input
+                type="text"
+                placeholder="e.g. Conference, Clinic Renovation, Holiday..."
+                value={blockReason}
+                onChange={(e) => setBlockReason(e.target.value)}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-destructive"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsBlockModalOpen(false)}
+                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleBlockDates}
+                className="rounded-xl bg-destructive px-4 py-2 font-bold text-destructive-foreground hover:opacity-90"
+              >
+                Confirm Block Dates
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Appointment Details Modal */}
+      {viewingAppointment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
+            <div className="flex items-center justify-between border-b border-border pb-2">
+              <h3 className="font-bold text-sm text-foreground">Appointment Details</h3>
+              <button onClick={() => setViewingAppointment(null)} className="text-muted-foreground">
+                <X className="size-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <p><span className="text-muted-foreground">Patient:</span> <strong>{viewingAppointment.patientName}</strong></p>
+              <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{viewingAppointment.registrationId}</span></p>
+              <p><span className="text-muted-foreground">Date:</span> <strong>{viewingAppointment.date}</strong></p>
+              <p><span className="text-muted-foreground">Time Slot:</span> <span className="font-mono font-bold">{viewingAppointment.timeSlot}</span></p>
+              <p><span className="text-muted-foreground">Visit Type:</span> <span>{viewingAppointment.visitType}</span></p>
+              {viewingAppointment.notes && (
+                <p><span className="text-muted-foreground">Notes:</span> <span>{viewingAppointment.notes}</span></p>
+              )}
+              <p><span className="text-muted-foreground">Status:</span> <strong>{viewingAppointment.status}</strong></p>
+            </div>
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={() => setViewingAppointment(null)}
+                className="rounded-xl border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
