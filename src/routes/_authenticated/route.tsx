@@ -43,7 +43,7 @@ export function AuthenticatedLayout() {
     }
   }, [routerState.location.search]);
 
-  // Guard: If receptionist tries to manually navigate to /expenses or dentist modules, redirect to /dashboard
+  // Route Guard: Prevent receptionist from accessing dentist-only URLs
   useEffect(() => {
     if (user.role === "receptionist") {
       const dentistOnlyPaths = [
@@ -83,7 +83,7 @@ export function AuthenticatedLayout() {
     setUser(updated);
   };
 
-  // 13 Full Clinic Modules with strict Doctor-only flags (Expenses restricted to Dentist)
+  // 13 Full Clinic Modules with strict Doctor-only flags
   const allNavLinks = [
     { label: "Dashboard", path: "/dashboard", icon: "📊", receptionistAllowed: true },
     { label: "Registration", path: "/registration", icon: "👥", receptionistAllowed: true },
@@ -109,6 +109,7 @@ export function AuthenticatedLayout() {
   });
 
   const handleBackup = () => {
+    if (user.role === "receptionist") return;
     const data = exportAllClinicData();
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -120,6 +121,7 @@ export function AuthenticatedLayout() {
   };
 
   const handleRestore = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (user.role === "receptionist") return;
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -176,20 +178,22 @@ export function AuthenticatedLayout() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-100 space-y-3">
-          {/* Backup & Restore */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleBackup}
-              className="flex-1 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition text-center"
-            >
-              📥 Backup
-            </button>
-            <label className="flex-1 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition text-center cursor-pointer">
-              📤 Restore
-              <input type="file" accept=".json" onChange={handleRestore} className="hidden" />
-            </label>
-          </div>
+          {/* Backup & Restore: STRICTLY VISIBLE FOR DENTIST ONLY */}
+          {user.role === "dentist" && !isReceptionistDevice && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleBackup}
+                className="flex-1 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition text-center"
+              >
+                📥 Backup
+              </button>
+              <label className="flex-1 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition text-center cursor-pointer">
+                📤 Restore
+                <input type="file" accept=".json" onChange={handleRestore} className="hidden" />
+              </label>
+            </div>
+          )}
 
           {/* User Profile Card */}
           <div className="flex items-center justify-between pt-1">
