@@ -1,371 +1,271 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
+import { createFileRoute, Link, useRouterState } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import {
-  Users,
-  CalendarDays,
-  DollarSign,
-  AlertCircle,
-  TrendingUp,
-  Stethoscope,
-  Plus,
-  ArrowRight,
-  Clock,
-  CheckCircle2,
-  Receipt,
-  FileText,
-  UserPlus,
-} from "lucide-react";
-import {
+  syncPatientsFromCloud,
+  syncAppointmentsFromCloud,
   Patient,
-  WorkdoneItem,
-  BillRecord,
-  setActivePatientId,
+  AppointmentRecord,
+  getCurrentUserSession,
 } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
-  component: DashboardPage,
+  component: DashboardView,
 });
 
-const PATIENTS_STORAGE_KEY = "clinic_patients_data";
-const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
-const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
-const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
-const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
-const BILLS_STORAGE_KEY = "clinic_bills_data";
+export function DashboardView() {
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const routerState = useRouterState();
+  const user = getCurrentUserSession();
 
-export function DashboardPage() {
-  const navigate = useNavigate();
-  const todayStr = new Date().toISOString().split("T")[0];
+  // Detect if this device is opened as receptionist
+  const isReceptionist =
+    user.role === "receptionist" ||
+    (typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("role")?.toLowerCase() === "receptionist");
 
-  // Retrieve central store data
-  const patients: Patient[] = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [pts, appts] = await Promise.all([
+          syncPatientsFromCloud(),
+          syncAppointmentsFromCloud(),
+        ]);
+        setPatients(pts || []);
+        setAppointments(appts || []);
+      } catch (e) {
+        console.error("Dashboard data load error:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadData();
   }, []);
 
-  const appointments = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayDateFormatted = new Date().toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
-  const receipts = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  const expenses = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  const workdoneList: WorkdoneItem[] = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  const bills: BillRecord[] = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(BILLS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  // Today's appointments
-  const todayAppointments = useMemo(() => {
-    return appointments.filter(
-      (a: any) => a.date === todayStr && a.status !== "Cancelled"
-    );
-  }, [appointments, todayStr]);
-
-  // Today's collections
-  const todayCollections = useMemo(() => {
-    const todayFormattedIN = new Date().toLocaleDateString("en-IN");
-    return receipts
-      .filter((r: any) => r.date === todayFormattedIN || r.isoDate?.startsWith(todayStr))
-      .reduce((sum: number, r: any) => sum + (Number(r.amount) || 0), 0);
-  }, [receipts, todayStr]);
-
-  // Total outstanding dues across clinic
-  const totalOutstandingDues = useMemo(() => {
-    return patients.reduce(
-      (sum, p) => sum + (Number(p.outstandingBalance) || 0),
-      0
-    );
-  }, [patients]);
-
-  // Treatment pending cases
-  const pendingCases = useMemo(() => {
-    return workdoneList.filter((w) => w.status === "Pending");
-  }, [workdoneList]);
-
-  // Fast-track navigation helper
-  const handleOpenPatientPanel = (patientId: string, route: string) => {
-    setActivePatientId(patientId);
-    navigate({ to: route as any });
-  };
+  const todayAppointments = appointments.filter((a) => a.date === todayStr);
+  const totalPatients = patients.length;
+  const totalOutstanding = patients.reduce(
+    (sum, p) => sum + (Number(p.outstandingBalance) || 0),
+    0
+  );
+  const totalCollections = patients.reduce(
+    (sum, p) => sum + (Number(p.totalPaid) || 0),
+    0
+  );
 
   return (
-    <div className="space-y-5 font-sans text-xs">
-      {/* Top Welcome & Fast Action Hub */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+    <div className="space-y-6">
+      {/* 1. Header & Quick Actions */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h1 className="text-xl font-bold text-foreground">
-            Dr. Ghule Dental Care & Root Canal Centre
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+            Welcome back, {user.name}
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Welcome back! Clinic overview for {new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}.
+          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Clinic Overview for {todayDateFormatted}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => navigate({ to: "/registration" })}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition"
+        <div className="flex items-center gap-2 flex-wrap">
+          <Link
+            to="/registration"
+            search={isReceptionist ? { role: "receptionist" } : undefined}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition"
           >
-            <UserPlus className="size-4" />
-            + Register Patient
-          </button>
-          <button
-            onClick={() => navigate({ to: "/appointments" })}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground shadow-xs hover:bg-muted transition"
+            <span>👤+</span>
+            <span>Register Patient</span>
+          </Link>
+
+          <Link
+            to="/appointments"
+            search={isReceptionist ? { role: "receptionist" } : undefined}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl shadow-xs transition"
           >
-            <CalendarDays className="size-4 text-primary" />
-            Book Slot
-          </button>
-          <button
-            onClick={() => navigate({ to: "/expenses" })}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-2 text-xs font-bold text-foreground shadow-xs hover:bg-muted transition"
+            <span>📅</span>
+            <span>Book Slot</span>
+          </Link>
+
+          <Link
+            to="/billing"
+            search={isReceptionist ? { role: "receptionist" } : undefined}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl shadow-xs transition"
           >
-            <DollarSign className="size-4 text-emerald-600" />
-            Expense
-          </button>
+            <span>💳</span>
+            <span>New Bill</span>
+          </Link>
         </div>
       </div>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        {/* Today's Appointments */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-muted-foreground">Today's Appointments</span>
-            <span className="rounded-lg bg-primary/10 p-1.5 text-primary">
-              <CalendarDays className="size-4" />
-            </span>
+      {/* 2. Key Metric Stat Cards (Financial metrics hidden from receptionist) */}
+      <div className={`grid gap-3 sm:gap-4 ${isReceptionist ? "grid-cols-2" : "grid-cols-2 lg:grid-cols-4"}`}>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">Today's Visits</span>
+            <span className="p-1.5 bg-blue-50 text-blue-600 rounded-lg text-sm">📅</span>
           </div>
-          <p className="font-mono text-2xl font-bold text-foreground">{todayAppointments.length}</p>
-          <span className="text-[10px] text-muted-foreground">Scheduled for today</span>
-        </div>
-
-        {/* Total Registered Patients */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-muted-foreground">Total Patients</span>
-            <span className="rounded-lg bg-blue-500/10 p-1.5 text-blue-600">
-              <Users className="size-4" />
-            </span>
-          </div>
-          <p className="font-mono text-2xl font-bold text-foreground">{patients.length}</p>
-          <span className="text-[10px] text-muted-foreground">Active in directory</span>
-        </div>
-
-        {/* Today's Collections */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-muted-foreground">Today's Collection</span>
-            <span className="rounded-lg bg-emerald-500/10 p-1.5 text-emerald-600">
-              <DollarSign className="size-4" />
-            </span>
-          </div>
-          <p className="font-mono text-2xl font-bold text-emerald-600">
-            ₹{todayCollections.toLocaleString("en-IN")}
-          </p>
-          <span className="text-[10px] text-muted-foreground">Receipts collected today</span>
-        </div>
-
-        {/* Treatment Pending Patients */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-muted-foreground">Treatment Pending</span>
-            <span className="rounded-lg bg-amber-500/10 p-1.5 text-amber-600">
-              <Clock className="size-4" />
-            </span>
-          </div>
-          <p className="font-mono text-2xl font-bold text-amber-500">{pendingCases.length}</p>
-          <span className="text-[10px] text-amber-600">Cases under progress</span>
-        </div>
-
-        {/* Outstanding Dues */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-semibold text-muted-foreground">Outstanding Dues</span>
-            <span className="rounded-lg bg-destructive/10 p-1.5 text-destructive">
-              <AlertCircle className="size-4" />
-            </span>
-          </div>
-          <p className="font-mono text-2xl font-bold text-destructive">
-            ₹{totalOutstandingDues.toLocaleString("en-IN")}
-          </p>
-          <span className="text-[10px] text-destructive">Patient balances due</span>
-        </div>
-      </div>
-
-      {/* Main Grid: Today's Schedule & Treatment Pending Cases */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Today's Appointments List */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-          <div className="flex items-center justify-between border-b border-border/60 pb-2">
-            <div>
-              <h2 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <CalendarDays className="size-4 text-primary" />
-                Today's Patient Schedule ({todayAppointments.length})
-              </h2>
-              <p className="text-[10px] text-muted-foreground">
-                Patients booked for consultations and procedures today.
-              </p>
+          <div className="mt-3">
+            <div className="text-2xl font-bold text-slate-900">
+              {loading ? "..." : todayAppointments.length}
             </div>
-            <button
-              onClick={() => navigate({ to: "/appointments" })}
-              className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1"
-            >
-              All Slots <ArrowRight className="size-3" />
-            </button>
+            <p className="text-[11px] text-slate-500 mt-0.5">Scheduled for today</p>
           </div>
+        </div>
 
-          <div className="space-y-2 max-h-72 overflow-y-auto">
-            {todayAppointments.length === 0 ? (
-              <p className="py-8 text-center text-muted-foreground">
-                No appointments scheduled for today. Click &quot;Book Slot&quot; to add one.
-              </p>
-            ) : (
-              todayAppointments.map((app: any) => (
-                <div
-                  key={app.id}
-                  className="flex items-center justify-between p-2.5 rounded-xl border border-border bg-background hover:border-primary transition"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-foreground">{app.patientName}</span>
-                      <span className="font-mono text-[10px] text-primary font-bold">
-                        {app.registrationId}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground">{app.visitType}</p>
-                  </div>
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-medium text-slate-500">Total Patients</span>
+            <span className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-sm">👥</span>
+          </div>
+          <div className="mt-3">
+            <div className="text-2xl font-bold text-slate-900">
+              {loading ? "..." : totalPatients}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-0.5">Active in directory</p>
+          </div>
+        </div>
 
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 font-mono text-[10px] font-bold text-foreground">
-                      <Clock className="size-3 text-primary" />
-                      {app.timeSlot}
-                    </span>
-                    <button
-                      onClick={() => handleOpenPatientPanel(app.patientId, "/clinical-records")}
-                      title="Open Clinical Exam"
-                      className="rounded-lg bg-primary/10 px-2 py-1 text-[10px] font-bold text-primary hover:bg-primary/20"
-                    >
-                      Examine →
-                    </button>
-                  </div>
+        {/* Doctor-Only Financial Stats */}
+        {!isReceptionist && (
+          <>
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500">Total Revenue</span>
+                <span className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg text-sm">💰</span>
+              </div>
+              <div className="mt-3">
+                <div className="text-2xl font-bold text-emerald-600">
+                  ₹ {loading ? "..." : totalCollections.toLocaleString("en-IN")}
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* Treatment Pending Cases Watchlist */}
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-          <div className="flex items-center justify-between border-b border-border/60 pb-2">
-            <div>
-              <h2 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-                <Clock className="size-4 text-amber-500" />
-                Treatment Pending Watchlist ({pendingCases.length})
-              </h2>
-              <p className="text-[10px] text-muted-foreground">
-                Patients with active unfinished procedures synced from Workdone.
-              </p>
+                <p className="text-[11px] text-slate-500 mt-0.5">Total collected to date</p>
+              </div>
             </div>
-            <button
-              onClick={() => navigate({ to: "/workdone" })}
-              className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1"
-            >
-              Work Log <ArrowRight className="size-3" />
-            </button>
-          </div>
 
-          <div className="space-y-2 max-h-72 overflow-y-auto">
-            {pendingCases.length === 0 ? (
-              <p className="py-8 text-center text-muted-foreground">
-                All patient treatments are completed. Nil pending cases!
-              </p>
-            ) : (
-              pendingCases.map((w) => {
-                const pat = patients.find((p) => p.id === w.patientId);
-                return (
-                  <div
-                    key={w.id}
-                    className="flex items-center justify-between p-2.5 rounded-xl border border-amber-500/30 bg-amber-50/20 dark:bg-amber-950/10 hover:border-amber-500 transition"
-                  >
-                    <div className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-xs text-foreground">{pat?.name || "Patient"}</span>
-                        <span className="font-mono text-[10px] text-primary font-bold">
-                          {pat?.registrationId}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground line-clamp-1">{w.procedureDone}</p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {w.nextAppointmentDate ? (
-                        <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-mono text-muted-foreground">
-                          Next: {w.nextAppointmentDate}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] text-amber-600 font-semibold">Appointment Needed</span>
-                      )}
-                      <button
-                        onClick={() => handleOpenPatientPanel(w.patientId, "/workdone")}
-                        className="rounded-lg bg-amber-500 px-2 py-1 text-[10px] font-bold text-white hover:bg-amber-600"
-                      >
-                        Update
-                      </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-500">Pending Balance</span>
+                <span className="p-1.5 bg-amber-50 text-amber-600 rounded-lg text-sm">⚠️</span>
+              </div>
+              <div className="mt-3">
+                <div className="text-2xl font-bold text-amber-600">
+                  ₹ {loading ? "..." : totalOutstanding.toLocaleString("en-IN")}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">Patient dues outstanding</p>
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
-      {/* Financial Health Summary Footer */}
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      {/* 3. Today's Appointments Schedule */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-foreground">Clinic Financial Health Snapshot</h3>
-            <p className="text-[11px] text-muted-foreground">
-              Total Receipts Recorded: {receipts.length} | Registered Patients: {patients.length} | Total Invoices: {bills.length}
+            <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              Today's Schedule ({todayAppointments.length})
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Patients booked for consultations and procedures today.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => navigate({ to: "/billing" })}
-              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-            >
-              Open Billing Ledger <ArrowRight className="size-3" />
-            </button>
-            <span className="text-muted-foreground">|</span>
-            <button
-              onClick={() => navigate({ to: "/analysis" })}
-              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:underline"
-            >
-              Detailed Analysis <ArrowRight className="size-3" />
-            </button>
-          </div>
+          <Link
+            to="/appointments"
+            search={isReceptionist ? { role: "receptionist" } : undefined}
+            className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+          >
+            View Calendar →
+          </Link>
         </div>
+
+        <div className="divide-y divide-slate-100">
+          {todayAppointments.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-sm font-medium text-slate-600">No appointments scheduled for today.</p>
+              <p className="text-xs text-slate-400 mt-1">Click "Book Slot" above to schedule a patient visit.</p>
+            </div>
+          ) : (
+            todayAppointments.map((appt) => (
+              <div
+                key={appt.id}
+                className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-slate-50/80 transition"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="px-2.5 py-1 text-xs font-bold bg-blue-50 text-blue-700 rounded-lg border border-blue-100 whitespace-nowrap">
+                    {appt.timeSlot}
+                  </span>
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                      {appt.patientName}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Reg: {appt.registrationId} · {appt.visitType}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 self-end sm:self-center">
+                  <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
+                    {appt.status}
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* 4. Quick Navigation Hub Cards (Clinical Dossier card hidden for receptionist) */}
+      <div className={`grid gap-3 sm:gap-4 ${isReceptionist ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
+        <Link
+          to="/registration"
+          search={isReceptionist ? { role: "receptionist" } : undefined}
+          className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-blue-400 hover:shadow-md transition group"
+        >
+          <div className="text-2xl mb-2">📋</div>
+          <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition">
+            Patient Directory
+          </h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Search patient records, view case details, and register new patients.
+          </p>
+        </Link>
+
+        <Link
+          to="/billing"
+          search={isReceptionist ? { role: "receptionist" } : undefined}
+          className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-blue-400 hover:shadow-md transition group"
+        >
+          <div className="text-2xl mb-2">💳</div>
+          <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition">
+            Billing & Invoices
+          </h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Generate itemized clinic invoices, record payments, and track balances.
+          </p>
+        </Link>
+
+        {!isReceptionist && (
+          <Link
+            to="/complete-report"
+            className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-blue-400 hover:shadow-md transition group"
+          >
+            <div className="text-2xl mb-2">📑</div>
+            <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition">
+              Patient Dossier
+            </h3>
+            <p className="text-xs text-slate-500 mt-1">
+              Generate comprehensive medical reports with official letterhead print options.
+            </p>
+          </Link>
+        )}
       </div>
     </div>
   );
