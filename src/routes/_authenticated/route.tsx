@@ -1,6 +1,24 @@
 import { createFileRoute, Outlet, Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
+  LayoutDashboard,
+  Users,
+  Calendar,
+  Stethoscope,
+  FileText,
+  Pill,
+  ClipboardList,
+  CheckSquare,
+  Receipt,
+  FileSpreadsheet,
+  Settings,
+  TrendingDown,
+  BarChart3,
+  LogOut,
+  Database,
+  Upload,
+} from "lucide-react";
+import {
   getCurrentUserSession,
   setCurrentUserSession,
   exportAllClinicData,
@@ -43,7 +61,7 @@ export function AuthenticatedLayout() {
     }
   }, [routerState.location.search]);
 
-  // Route Guard: Prevent receptionist from accessing dentist-only URLs
+  // Route Guard: Prevent receptionist from accessing dentist-only modules
   useEffect(() => {
     if (user.role === "receptionist") {
       const dentistOnlyPaths = [
@@ -83,24 +101,24 @@ export function AuthenticatedLayout() {
     setUser(updated);
   };
 
-  // 13 Full Clinic Modules with strict Doctor-only flags
+  // 13 Full Clinic Modules with previous Lucide vector icons
   const allNavLinks = [
-    { label: "Dashboard", path: "/dashboard", icon: "📊", receptionistAllowed: true },
-    { label: "Registration", path: "/registration", icon: "👥", receptionistAllowed: true },
-    { label: "Appointments", path: "/appointments", icon: "📅", receptionistAllowed: true },
-    { label: "Clinical Records", path: "/clinical-records", icon: "🦷", receptionistAllowed: false },
-    { label: "Reports", path: "/reports", icon: "📁", receptionistAllowed: false },
-    { label: "Prescriptions", path: "/prescriptions", icon: "💊", receptionistAllowed: false },
-    { label: "Treatment Plan", path: "/treatment-plan", icon: "📋", receptionistAllowed: false },
-    { label: "Workdone", path: "/workdone", icon: "✅", receptionistAllowed: false },
-    { label: "Billing", path: "/billing", icon: "💳", receptionistAllowed: true },
-    { label: "Complete Patient Report", path: "/complete-report", icon: "📑", receptionistAllowed: false },
-    { label: "Master Entries", path: "/master-entries", icon: "⚙️", receptionistAllowed: false },
-    { label: "Expenses", path: "/expenses", icon: "📉", receptionistAllowed: false },
-    { label: "Analysis", path: "/analysis", icon: "📈", receptionistAllowed: false },
+    { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard, receptionistAllowed: true },
+    { label: "Registration", path: "/registration", icon: Users, receptionistAllowed: true },
+    { label: "Appointments", path: "/appointments", icon: Calendar, receptionistAllowed: true },
+    { label: "Clinical Records", path: "/clinical-records", icon: Stethoscope, receptionistAllowed: false },
+    { label: "Reports", path: "/reports", icon: FileText, receptionistAllowed: false },
+    { label: "Prescriptions", path: "/prescriptions", icon: Pill, receptionistAllowed: false },
+    { label: "Treatment Plan", path: "/treatment-plan", icon: ClipboardList, receptionistAllowed: false },
+    { label: "Workdone", path: "/workdone", icon: CheckSquare, receptionistAllowed: false },
+    { label: "Billing", path: "/billing", icon: Receipt, receptionistAllowed: true },
+    { label: "Complete Patient Report", path: "/complete-report", icon: FileSpreadsheet, receptionistAllowed: false },
+    { label: "Master Entries", path: "/master-entries", icon: Settings, receptionistAllowed: false },
+    { label: "Expenses", path: "/expenses", icon: TrendingDown, receptionistAllowed: false },
+    { label: "Analysis", path: "/analysis", icon: BarChart3, receptionistAllowed: false },
   ];
 
-  // Filter modules based on current role
+  // Filter modules based on active role
   const visibleNavLinks = allNavLinks.filter((item) => {
     if (user.role === "receptionist") {
       return item.receptionistAllowed;
@@ -157,6 +175,7 @@ export function AuthenticatedLayout() {
           <nav className="space-y-1">
             {visibleNavLinks.map((item) => {
               const active = currentPath === item.path;
+              const Icon = item.icon;
               return (
                 <Link
                   key={item.path}
@@ -168,7 +187,7 @@ export function AuthenticatedLayout() {
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
                   }`}
                 >
-                  <span className="text-sm">{item.icon}</span>
+                  <Icon className={`size-4 shrink-0 ${active ? "text-white" : "text-slate-500"}`} />
                   <span>{item.label}</span>
                 </Link>
               );
@@ -178,18 +197,20 @@ export function AuthenticatedLayout() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-100 space-y-3">
-          {/* Backup & Restore: STRICTLY VISIBLE FOR DENTIST ONLY */}
+          {/* Backup & Restore: Strictly for Dentist */}
           {user.role === "dentist" && !isReceptionistDevice && (
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleBackup}
-                className="flex-1 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition text-center"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition"
               >
-                📥 Backup
+                <Database className="size-3.5" />
+                <span>Backup</span>
               </button>
-              <label className="flex-1 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition text-center cursor-pointer">
-                📤 Restore
+              <label className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition cursor-pointer">
+                <Upload className="size-3.5" />
+                <span>Restore</span>
                 <input type="file" accept=".json" onChange={handleRestore} className="hidden" />
               </label>
             </div>
@@ -213,7 +234,7 @@ export function AuthenticatedLayout() {
               title="Sign Out"
               className="p-1.5 text-slate-400 hover:text-red-600 rounded-md transition"
             >
-              🚪
+              <LogOut className="size-4" />
             </button>
           </div>
 
