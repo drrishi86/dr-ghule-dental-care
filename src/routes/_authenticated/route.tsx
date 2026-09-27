@@ -24,7 +24,6 @@ export function AuthenticatedLayout() {
       const isReceptionistParam = params.get("role")?.toLowerCase() === "receptionist";
 
       if (isReceptionistParam) {
-        // Locked Receptionist Mode for this workstation
         const receptionistUser = {
           name: "Clinic Reception Desk",
           role: "receptionist" as const,
@@ -33,7 +32,6 @@ export function AuthenticatedLayout() {
         setCurrentUserSession(receptionistUser);
         setIsReceptionistDevice(true);
       } else {
-        // Normal Dentist / Owner Mode for Doctor's Laptop
         const defaultDentist = {
           name: "Dr. Hrishikesh Ghule",
           role: "dentist" as const,
@@ -44,6 +42,26 @@ export function AuthenticatedLayout() {
       }
     }
   }, [routerState.location.search]);
+
+  // Guard: If receptionist tries to manually navigate to /expenses or dentist modules, redirect to /dashboard
+  useEffect(() => {
+    if (user.role === "receptionist") {
+      const dentistOnlyPaths = [
+        "/expenses",
+        "/clinical-records",
+        "/reports",
+        "/prescriptions",
+        "/treatment-plan",
+        "/workdone",
+        "/complete-report",
+        "/master-entries",
+        "/analysis",
+      ];
+      if (dentistOnlyPaths.includes(currentPath)) {
+        navigate({ to: "/dashboard", search: { role: "receptionist" } });
+      }
+    }
+  }, [currentPath, user.role, navigate]);
 
   const handleLogout = () => {
     setCurrentUserSession(null);
@@ -65,7 +83,7 @@ export function AuthenticatedLayout() {
     setUser(updated);
   };
 
-  // 13 Full Clinic Modules with strict Doctor-only flags
+  // 13 Full Clinic Modules with strict Doctor-only flags (Expenses restricted to Dentist)
   const allNavLinks = [
     { label: "Dashboard", path: "/dashboard", icon: "📊", receptionistAllowed: true },
     { label: "Registration", path: "/registration", icon: "👥", receptionistAllowed: true },
@@ -78,11 +96,11 @@ export function AuthenticatedLayout() {
     { label: "Billing", path: "/billing", icon: "💳", receptionistAllowed: true },
     { label: "Complete Patient Report", path: "/complete-report", icon: "📑", receptionistAllowed: false },
     { label: "Master Entries", path: "/master-entries", icon: "⚙️", receptionistAllowed: false },
-    { label: "Expenses", path: "/expenses", icon: "📉", receptionistAllowed: true },
+    { label: "Expenses", path: "/expenses", icon: "📉", receptionistAllowed: false },
     { label: "Analysis", path: "/analysis", icon: "📈", receptionistAllowed: false },
   ];
 
-  // Filter out any clinical or master settings if current view is receptionist
+  // Filter modules based on current role
   const visibleNavLinks = allNavLinks.filter((item) => {
     if (user.role === "receptionist") {
       return item.receptionistAllowed;
@@ -133,7 +151,7 @@ export function AuthenticatedLayout() {
             </div>
           </div>
 
-          {/* Navigation Links (Filtered strictly by Role) */}
+          {/* Navigation Links */}
           <nav className="space-y-1">
             {visibleNavLinks.map((item) => {
               const active = currentPath === item.path;
@@ -158,7 +176,7 @@ export function AuthenticatedLayout() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-100 space-y-3">
-          {/* Backup & Restore (Visible for Dentist, or Receptionist as needed) */}
+          {/* Backup & Restore */}
           <div className="flex items-center gap-1.5">
             <button
               type="button"
