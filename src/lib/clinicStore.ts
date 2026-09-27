@@ -1,85 +1,71 @@
-// Central Clinic Store & Logic Engine for Dr. Ghule Dental Care
-
-export type UserRole = "Dentist" | "Receptionist";
+import { supabase } from "./supabase";
 
 export interface UserSession {
-  email: string;
   name: string;
-  role: UserRole;
-}
-
-export interface ClinicLetterheadConfig {
-  clinicName: string;
-  tagline: string;
-  address: string;
-  phone: string;
-  email?: string;
-  doctor1Name: string;
-  doctor1Qualifications: string;
-  doctor1RegNo: string;
-  doctor2Name: string;
-  doctor2Qualifications: string;
-  doctor2RegNo: string;
-  showEmblem: boolean;
-  emblemInitials: string;
-}
-
-export const DEFAULT_LETTERHEAD_CONFIG: ClinicLetterheadConfig = {
-  clinicName: "Dr. Ghule Dental Care & Root Canal Centre",
-  tagline: "Centre of Excellence for Microdentistry, Root Canal Treatment & Implants",
-  address: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai - 431517",
-  phone: "9067801333",
-  email: "drrishi86@gmail.com",
-  doctor1Name: "Dr. Hrishikesh Ghule",
-  doctor1Qualifications: "MDS (Endodontics, Microdentistry & Implants)",
-  doctor1RegNo: "Reg. No. A-16133",
-  doctor2Name: "Dr. Ashwini Shep Ghule",
-  doctor2Qualifications: "BDS (Chief Dental Surgeon & Aesthetic Consultant)",
-  doctor2RegNo: "Reg. No. A-35976",
-  showEmblem: true,
-  emblemInitials: "DG",
-};
-
-export const CLINIC_LETTERHEAD_KEY = "clinic_letterhead_settings";
-
-export function getClinicLetterheadConfig(): ClinicLetterheadConfig {
-  if (typeof window === "undefined") return DEFAULT_LETTERHEAD_CONFIG;
-  const saved = localStorage.getItem(CLINIC_LETTERHEAD_KEY);
-  if (saved) {
-    try {
-      return { ...DEFAULT_LETTERHEAD_CONFIG, ...JSON.parse(saved) };
-    } catch {
-      return DEFAULT_LETTERHEAD_CONFIG;
-    }
-  }
-  return DEFAULT_LETTERHEAD_CONFIG;
-}
-
-export function setClinicLetterheadConfig(config: ClinicLetterheadConfig) {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(CLINIC_LETTERHEAD_KEY, JSON.stringify(config));
+  role: "dentist" | "receptionist";
 }
 
 export interface Patient {
   id: string;
   registrationId: string;
   name: string;
+  age: string;
+  gender: string;
   mobile: string;
-  dob: string;
-  age: number;
-  gender: "Male" | "Female" | "Other";
-  referredBy: "Self" | "Friend" | "Patient" | "Google" | "Doctor";
-  doctorName?: string;
-  address: string;
-  createdAt: string;
-  consultationFee: number;
-  iopaCount: number;
-  iopaCharges: number;
-  treatmentCharges: number;
-  totalCharges: number;
-  totalPaid: number;
-  outstandingBalance: number;
-  isComplimentary?: boolean;
+  address?: string;
+  medicalHistory?: string;
+  clinicalExamCount?: number;
+  reportCount?: number;
+  outstandingBalance?: number;
+  totalPaid?: number;
+  createdAt?: string;
+}
+
+export interface AppointmentRecord {
+  id: string;
+  patientId: string;
+  patientName: string;
+  registrationId: string;
+  date: string;
+  timeSlot: string;
+  visitType: string;
+  status: "Scheduled" | "Completed" | "Cancelled";
+  notes?: string;
+}
+
+export interface BillItem {
+  id: string;
+  treatmentName: string;
+  cost: number;
+  qty: number;
+}
+
+export interface BillRecord {
+  id: string;
+  billNo?: string;
+  patientId: string;
+  patientName: string;
+  registrationId: string;
+  date: string;
+  items: BillItem[];
+  totalAmount: number;
+  discount: number;
+  finalAmount: number;
+  paidAmount: number;
+  balanceDue: number;
+  status: "Paid" | "Partial" | "Unpaid";
+}
+
+export interface ReceiptRecord {
+  id: string;
+  receiptNo: string;
+  billId: string;
+  patientId: string;
+  patientName: string;
+  date: string;
+  amount: number;
+  paymentMode: string;
+  notes?: string;
 }
 
 export interface ClinicalRecord {
@@ -87,460 +73,478 @@ export interface ClinicalRecord {
   patientId: string;
   date: string;
   chiefComplaint: string;
-  historyOfPresentIllness: string;
-  pastMedicalHistory: string[];
-  medications: string;
-  physicianName?: string;
-  physicianContact?: string;
-  pastDentalHistory?: string;
-  extraoralExamination?: string;
-  dentitionType: "Adult" | "Deciduous" | "Mixed" | "Edentulous";
-  odontogramData: Record<
-    string,
-    {
-      selected: boolean;
-      tender?: boolean;
-      cariousSurfaces?: string[];
-      notes?: string;
-    }
-  >;
-  investigations: {
-    radiographs: string[];
-    blood: string[];
-    other?: string;
-  };
-  vitals: {
-    heartRate?: string;
-    pulse?: string;
-    bloodPressure?: string;
-    respiratoryRate?: string;
-  };
-  softTissueExamination?: string;
-  periodontalStatus?: string;
-  occlusion?: string;
-  orthodonticFindings?: string[];
-  diagnosis: string[];
-  prognosis: {
-    category: "Endodontic" | "Restorative" | "Periodontal";
-    status: "Excellent" | "Good" | "Fair" | "Compromised" | "Poor";
-    notes?: string;
-  }[];
-  recallPeriod?: string;
-  clinicalNotes?: string;
-}
-
-export interface PatientReport {
-  id: string;
-  patientId: string;
-  date: string;
-  reportType: "IOPA" | "OPG" | "CBCT" | "Blood Report" | "Other";
+  clinicalFindings: string;
+  diagnosis: string;
+  treatmentGiven: string;
   notes?: string;
-  fileUrls: string[];
-}
-
-export interface PrescriptionItem {
-  medicineName: string;
-  dosage: string;
-  frequency: "0-0-1" | "1-0-0" | "1-0-1" | "1-1-1" | "Stat" | "SOS";
-  timing: "Before Food" | "After Food" | "With Food" | "Empty Stomach" | "Bedtime" | "Anytime";
-  duration: string;
-  specialInstructions?: string;
 }
 
 export interface PrescriptionRecord {
   id: string;
   patientId: string;
+  patientName: string;
   date: string;
-  items: PrescriptionItem[];
+  medicines: {
+    name: string;
+    dosage: string;
+    frequency: string;
+    duration: string;
+    instructions: string;
+  }[];
+}
+
+export interface ExpenseRecord {
+  id: string;
+  date: string;
+  category: string;
+  description: string;
+  amount: number;
+  paymentMode: string;
 }
 
 export interface TreatmentItem {
   id: string;
-  toothNo: string;
-  procedure: string;
-  cost: number;
+  name: string;
+  defaultCost: number;
+  category: string;
 }
 
-export interface TreatmentPlanRecord {
+export interface MedicineItem {
   id: string;
-  patientId: string;
-  date: string;
-  procedures: TreatmentItem[];
-  estimatedTotal: number;
-  discount: number;
-  finalTreatmentCost: number;
+  name: string;
+  dosage: string;
+  frequency: string;
+  duration: string;
 }
 
-export interface WorkdoneItem {
-  id: string;
-  patientId: string;
-  date: string;
-  procedureDone: string;
-  nextAppointmentDate?: string;
-  nextAppointmentSlot?: string;
-  status: "Completed" | "Pending";
+export interface LetterheadConfig {
+  clinicName: string;
+  tagline: string;
+  doctorName: string;
+  qualifications: string;
+  regNumber: string;
+  phone: string;
+  email: string;
+  address: string;
+  timings: string;
 }
 
-export interface PaymentReceipt {
-  receiptNo: string;
-  date: string;
-  amount: number;
-  modeOfPayment: "Cash" | "UPI" | "Card" | "Bank Transfer";
-}
+export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfig = {
+  clinicName: "Dr. Ghule Dental Care",
+  tagline: "Root Canal & Implant Centre",
+  doctorName: "Dr. Hrishikesh Ghule",
+  qualifications: "B.D.S., M.D.S. (Consultant Dental Surgeon)",
+  regNumber: "Reg. No: A-123456",
+  phone: "+91 98765 43210",
+  email: "drghuledental@gmail.com",
+  address: "Shop No. 4, Ground Floor, Royal Complex, Main Road",
+  timings: "Morning: 10:00 AM - 01:30 PM | Evening: 05:00 PM - 09:00 PM (Sunday Closed)",
+};
 
-export interface BillRecord {
-  billNo: string;
-  patientId: string;
-  date: string;
-  consultationFee: number;
-  iopaFee: number;
-  treatmentsTotal: number;
-  discount: number;
-  totalAmount: number;
-  paidAmount: number;
-  outstandingBalance: number;
-  receipts: PaymentReceipt[];
-}
-
-export const MASTER_CONDITIONS = [
-  "Caries",
-  "Pulp Exposure",
-  "Periapical Abscess",
-  "Root Piece",
-  "Attrition",
-  "Abrasion",
-  "Erosion",
-  "Mobility",
-  "Periodontitis",
-  "Missing",
-  "Calculus",
-  "Impacted",
-  "Fracture Supragingival",
-  "Fracture Subgingival",
+export const MASTER_CONDITIONS: string[] = [
+  "Dental Caries / Cavity",
+  "Pulpitis (Irreversible / Reversible)",
+  "Periapical Abscess / Periodontitis",
+  "Gingivitis / Bleeding Gums",
+  "Generalised Periodontitis",
+  "Impacted Third Molar (Wisdom Tooth)",
+  "Grossly Caries / Non-Restorable Tooth",
+  "Tooth Fracture / Trauma",
+  "Attrition / Abrasion / Erosion",
+  "Dentin Hypersensitivity",
+  "Malocclusion / Crowding",
+  "Partially Edentulous Arch",
+  "Completely Edentulous Arch",
+  "Oral Submucous Fibrosis (OSMF)",
+  "Aphthous Ulcer / Stomatitis",
 ];
 
-export const MASTER_PROCEDURES: { name: string; defaultCost: number }[] = [
-  { name: "Consultation", defaultCost: 200 },
-  { name: "IOPA Radiograph", defaultCost: 200 },
-  { name: "Scaling", defaultCost: 1000 },
-  { name: "Restoration Composite", defaultCost: 1200 },
-  { name: "Restoration GIC", defaultCost: 800 },
-  { name: "RCT Only", defaultCost: 3500 },
-  { name: "RCT F/b PFM Crown", defaultCost: 6500 },
-  { name: "RCT F/b Zirconia Crown", defaultCost: 9500 },
-  { name: "RE-RCT Only", defaultCost: 4500 },
-  { name: "Crown PFM", defaultCost: 3000 },
-  { name: "Crown Zirconia", defaultCost: 6000 },
-  { name: "Extraction", defaultCost: 800 },
-  { name: "Extraction Surgical", defaultCost: 2500 },
-  { name: "Pulpectomy Only", defaultCost: 2000 },
+export const MASTER_PROCEDURES: string[] = [
+  "Diagnostic Consultation & Digital X-Ray (IOPA)",
+  "Full Mouth Ultrasonic Scaling & Polishing",
+  "Composite Light-Cure Restoration (Tooth Colored Filling)",
+  "Glass Ionomer Cement (GIC) Restoration",
+  "Root Canal Treatment (Single Sitting / Multi-Sitting)",
+  "Re-Root Canal Treatment",
+  "Post and Core Build-up",
+  "Porcelain Fused to Metal (PFM) Crown",
+  "Zirconia All-Ceramic CAD/CAM Crown",
+  "Routine Dental Extraction",
+  "Surgical Extraction / Impaction Removal",
+  "Fixed Partial Denture (Dental Bridge)",
+  "Complete Denture / Removable Partial Denture",
+  "Dental Implant Placement & Prosthesis",
+  "In-Office Teeth Whitening / Bleaching",
+  "Local Drug Delivery / Periodontal Flap Surgery",
 ];
 
-export function generateRegistrationId(existingCount: number, date = new Date()): string {
-  const year = date.getFullYear().toString();
-  const month = (date.getMonth() + 1).toString().padStart(2, "0");
-  const seq = (existingCount + 1).toString().padStart(4, "0");
-  return `${year}-${month}-${seq}`;
-}
+// ---------------- LOCAL STORAGE KEYS ----------------
+const KEYS = {
+  SESSION: "clinic_session",
+  ACTIVE_PATIENT: "clinic_active_patient",
+  LETTERHEAD: "clinic_letterhead_config",
+  PATIENTS: "clinic_patients",
+  APPOINTMENTS: "clinic_appointments",
+  BILLS: "clinic_bills",
+  RECEIPTS: "clinic_receipts",
+  CLINICAL_RECORDS: "clinic_clinical_records",
+  PRESCRIPTIONS: "clinic_prescriptions",
+  EXPENSES: "clinic_expenses",
+  TREATMENTS: "clinic_treatments",
+  MEDICINES: "clinic_medicines",
+};
 
-export function generateReceiptNo(existingCount: number, date = new Date()): string {
-  const year = date.getFullYear().toString();
-  const seq = (existingCount + 1).toString().padStart(4, "0");
-  return `REC-${year}-${seq}`;
-}
-
-export function generateBillNo(existingCount: number, date = new Date()): string {
-  const year = date.getFullYear().toString();
-  const seq = (existingCount + 1).toString().padStart(4, "0");
-  return `BILL-${year}-${seq}`;
-}
-
-const ACTIVE_PATIENT_KEY = "clinic_active_patient_id";
-
-export function getActivePatientId(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(ACTIVE_PATIENT_KEY);
-}
-
-export function setActivePatientId(id: string | null) {
-  if (typeof window === "undefined") return;
-  if (!id) {
-    localStorage.removeItem(ACTIVE_PATIENT_KEY);
-  } else {
-    localStorage.setItem(ACTIVE_PATIENT_KEY, id);
-  }
-}
-
-const USER_SESSION_KEY = "clinic_current_user_session";
-
+// ---------------- SESSION MANAGEMENT ----------------
 export function getCurrentUserSession(): UserSession {
   if (typeof window === "undefined") {
-    return { email: "drrishi86@gmail.com", name: "Dr. Hrishikesh Ghule", role: "Dentist" };
+    return { name: "Dr. Hrishikesh Ghule", role: "dentist" };
   }
-  const saved = localStorage.getItem(USER_SESSION_KEY);
+  const saved = localStorage.getItem(KEYS.SESSION);
   if (saved) {
     try {
       return JSON.parse(saved);
     } catch {
-      // Fallback
+      // fallback
     }
   }
-  return { email: "drrishi86@gmail.com", name: "Dr. Hrishikesh Ghule", role: "Dentist" };
+  return { name: "Dr. Hrishikesh Ghule", role: "dentist" };
 }
 
-export function setCurrentUserSession(session: UserSession) {
+export function setCurrentUserSession(session: UserSession | null): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(USER_SESSION_KEY, JSON.stringify(session));
+  if (!session) {
+    localStorage.removeItem(KEYS.SESSION);
+  } else {
+    localStorage.setItem(KEYS.SESSION, JSON.stringify(session));
+  }
 }
 
-// Backup & Restore Engine Keys
-export const ALL_CLINIC_STORAGE_KEYS = [
-  "clinic_patients_data",
-  "clinic_appointments_data",
-  "clinic_clinical_records_data",
-  "clinic_reports_data",
-  "clinic_prescriptions_data",
-  "clinic_treatment_plans_data",
-  "clinic_workdone_data",
-  "clinic_bills_data",
-  "clinic_receipts_data",
-  "clinic_expenses_data",
-  "clinic_procedures_master",
-  "clinic_tooth_conditions_master",
-  "clinic_medical_history_master",
-  "clinic_medicines_master",
-  "clinic_diagnosis_master",
-  "clinic_blocked_dates_data",
-  "clinic_current_user_session",
-  "clinic_letterhead_settings",
-] as const;
-
-export interface ClinicBackupPayload {
-  version: string;
-  clinicName: string;
-  backupDate: string;
-  data: Record<string, any>;
+// ---------------- ACTIVE PATIENT SELECTION ----------------
+export function getActivePatientId(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(KEYS.ACTIVE_PATIENT) || null;
 }
 
-export function exportAllClinicData(): ClinicBackupPayload {
-  const data: Record<string, any> = {};
-  ALL_CLINIC_STORAGE_KEYS.forEach((key) => {
-    const raw = localStorage.getItem(key);
-    if (raw) {
-      try {
-        data[key] = JSON.parse(raw);
-      } catch {
-        data[key] = raw;
-      }
-    } else {
-      data[key] = null;
+export function setActivePatientId(patientId: string | null): void {
+  if (typeof window === "undefined") return;
+  if (!patientId) {
+    localStorage.removeItem(KEYS.ACTIVE_PATIENT);
+  } else {
+    localStorage.setItem(KEYS.ACTIVE_PATIENT, patientId);
+  }
+}
+
+// ---------------- LETTERHEAD CONFIG ----------------
+export function getClinicLetterheadConfig(): LetterheadConfig {
+  if (typeof window === "undefined") return DEFAULT_LETTERHEAD_CONFIG;
+  const raw = localStorage.getItem(KEYS.LETTERHEAD);
+  if (raw) {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      // fallback
     }
-  });
-
-  return {
-    version: "2.1.0",
-    clinicName: "Dr. Ghule Dental Care & Root Canal Centre",
-    backupDate: new Date().toISOString(),
-    data,
-  };
+  }
+  return DEFAULT_LETTERHEAD_CONFIG;
 }
 
-export function restoreAllClinicData(payload: ClinicBackupPayload): boolean {
-  if (!payload || !payload.data) return false;
+export function setClinicLetterheadConfig(config: LetterheadConfig): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.LETTERHEAD, JSON.stringify(config));
+}
+
+// ---------------- NUMBER GENERATORS ----------------
+export function generateRegistrationId(): string {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const random = Math.floor(1000 + Math.random() * 9000);
+  return `${year}-${month}-${random}`;
+}
+
+export function generateBillNo(): string {
+  const d = new Date();
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const random = Math.floor(1000 + Math.random() * 9000);
+  return `INV-${year}${month}-${random}`;
+}
+
+export function generateReceiptNo(): string {
+  const d = new Date();
+  const year = d.getFullYear();
+  const random = Math.floor(1000 + Math.random() * 9000);
+  return `REC-${year}-${random}`;
+}
+
+// ---------------- LOCAL GETTERS & SETTERS ----------------
+export function getLocalPatients(): Patient[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.PATIENTS);
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalPatients(patients: Patient[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.PATIENTS, JSON.stringify(patients));
+}
+
+export function getLocalAppointments(): AppointmentRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.APPOINTMENTS);
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalAppointments(appts: AppointmentRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.APPOINTMENTS, JSON.stringify(appts));
+}
+
+export function getLocalBills(): BillRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.BILLS);
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalBills(bills: BillRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.BILLS, JSON.stringify(bills));
+}
+
+export function getLocalReceipts(): ReceiptRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.RECEIPTS);
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalReceipts(receipts: ReceiptRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.RECEIPTS, JSON.stringify(receipts));
+}
+
+export function getLocalClinicalRecords(): ClinicalRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.CLINICAL_RECORDS);
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalClinicalRecords(records: ClinicalRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.CLINICAL_RECORDS, JSON.stringify(records));
+}
+
+export function getLocalPrescriptions(): PrescriptionRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.PRESCRIPTIONS);
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalPrescriptions(prescriptions: PrescriptionRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.PRESCRIPTIONS, JSON.stringify(prescriptions));
+}
+
+export function getLocalExpenses(): ExpenseRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.EXPENSES);
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.EXPENSES, JSON.stringify(expenses));
+}
+
+export function getLocalTreatments(): TreatmentItem[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.TREATMENTS);
+  return raw ? JSON.parse(raw) : [
+    { id: "1", name: "Root Canal Treatment", defaultCost: 3500, category: "Endodontics" },
+    { id: "2", name: "Dental Crown / Cap", defaultCost: 4000, category: "Prosthodontics" },
+    { id: "3", name: "Scaling & Polishing", defaultCost: 1000, category: "Periodontics" },
+    { id: "4", name: "Tooth Extraction", defaultCost: 800, category: "Oral Surgery" },
+  ];
+}
+
+export function saveLocalTreatments(treatments: TreatmentItem[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.TREATMENTS, JSON.stringify(treatments));
+}
+
+export function getLocalMedicines(): MedicineItem[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.MEDICINES);
+  return raw ? JSON.parse(raw) : [
+    { id: "1", name: "Amoxicillin 500mg", dosage: "1 cap", frequency: "1-0-1", duration: "5 days" },
+    { id: "2", name: "Aceclofenac + Paracetamol", dosage: "1 tab", frequency: "1-0-1", duration: "3 days" },
+    { id: "3", name: "Pantoprazole 40mg", dosage: "1 tab", frequency: "1-0-0 (Empty Stomach)", duration: "5 days" },
+  ];
+}
+
+export function saveLocalMedicines(medicines: MedicineItem[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.MEDICINES, JSON.stringify(medicines));
+}
+
+// ---------------- BACKUP & RESTORE ENGINE ----------------
+export function exportAllClinicData(): string {
+  if (typeof window === "undefined") return "{}";
+  const dump = {
+    patients: getLocalPatients(),
+    appointments: getLocalAppointments(),
+    bills: getLocalBills(),
+    receipts: getLocalReceipts(),
+    clinicalRecords: getLocalClinicalRecords(),
+    prescriptions: getLocalPrescriptions(),
+    expenses: getLocalExpenses(),
+    treatments: getLocalTreatments(),
+    medicines: getLocalMedicines(),
+    letterhead: getClinicLetterheadConfig(),
+    exportedAt: new Date().toISOString(),
+  };
+  return JSON.stringify(dump, null, 2);
+}
+
+export function restoreAllClinicData(jsonString: string): boolean {
   try {
-    Object.entries(payload.data).forEach(([key, value]) => {
-      if (value !== null && value !== undefined) {
-        localStorage.setItem(
-          key,
-          typeof value === "string" ? value : JSON.stringify(value)
-        );
-      }
-    });
+    const data = JSON.parse(jsonString);
+    if (data.patients && Array.isArray(data.patients)) saveLocalPatients(data.patients);
+    if (data.appointments && Array.isArray(data.appointments)) saveLocalAppointments(data.appointments);
+    if (data.bills && Array.isArray(data.bills)) saveLocalBills(data.bills);
+    if (data.receipts && Array.isArray(data.receipts)) saveLocalReceipts(data.receipts);
+    if (data.clinicalRecords && Array.isArray(data.clinicalRecords)) saveLocalClinicalRecords(data.clinicalRecords);
+    if (data.prescriptions && Array.isArray(data.prescriptions)) saveLocalPrescriptions(data.prescriptions);
+    if (data.expenses && Array.isArray(data.expenses)) saveLocalExpenses(data.expenses);
+    if (data.treatments && Array.isArray(data.treatments)) saveLocalTreatments(data.treatments);
+    if (data.medicines && Array.isArray(data.medicines)) saveLocalMedicines(data.medicines);
+    if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
     return true;
   } catch (e) {
     console.error("Restore failed:", e);
     return false;
   }
 }
-import { supabase } from "./supabase";
 
-// --- Background Cloud Sync with Supabase ---
-
+// ---------------- SUPABASE CLOUD SYNC ----------------
 export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
-    const { data, error } = await supabase.from("patients").select("*");
-    if (!error && data && data.length > 0) {
-      const mapped: Patient[] = data.map((d: any) => ({
+    const { data, error } = await supabase
+      .from("patients")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.warn("Supabase patient sync error, falling back to local:", error.message);
+      return getLocalPatients();
+    }
+
+    if (data && data.length > 0) {
+      const formatted: Patient[] = data.map((d: any) => ({
         id: d.id,
-        registrationId: d.registration_id,
-        name: d.name,
-        mobile: d.mobile,
-        dob: d.dob || "",
-        age: d.age || 0,
-        gender: d.gender || "Male",
-        referredBy: d.referred_by || "Self",
-        doctorName: d.doctor_name || "",
+        registrationId: d.registration_id || d.registrationId || "",
+        name: d.name || "",
+        age: String(d.age || ""),
+        gender: d.gender || "",
+        mobile: d.mobile || d.phone || "",
         address: d.address || "",
+        medicalHistory: d.medical_history || d.medicalHistory || "",
+        clinicalExamCount: Number(d.clinical_exam_count || 0),
+        reportCount: Number(d.report_count || 0),
+        outstandingBalance: Number(d.outstanding_balance || 0),
+        totalPaid: Number(d.total_paid || 0),
         createdAt: d.created_at,
-        consultationFee: Number(d.consultation_fee) || 200,
-        iopaCount: d.iopa_count || 0,
-        iopaCharges: Number(d.iopa_charges) || 0,
-        treatmentCharges: Number(d.treatment_charges) || 0,
-        totalCharges: Number(d.total_charges) || 0,
-        totalPaid: Number(d.total_paid) || 0,
-        outstandingBalance: Number(d.outstanding_balance) || 0,
-        isComplimentary: Boolean(d.is_complimentary),
       }));
-      localStorage.setItem("clinic_patients_data", JSON.stringify(mapped));
-      return mapped;
+      saveLocalPatients(formatted);
+      return formatted;
     }
   } catch (err) {
-    console.error("Supabase sync patients error:", err);
+    console.warn("Cloud sync failed, using local store:", err);
   }
-  const local = localStorage.getItem("clinic_patients_data");
-  return local ? JSON.parse(local) : [];
+  return getLocalPatients();
 }
 
-export async function upsertPatientToCloud(patient: Patient) {
+export async function upsertPatientToCloud(patient: Patient): Promise<void> {
+  const current = getLocalPatients();
+  const idx = current.findIndex((p) => p.id === patient.id);
+  if (idx >= 0) {
+    current[idx] = patient;
+  } else {
+    current.unshift(patient);
+  }
+  saveLocalPatients(current);
+
   try {
     await supabase.from("patients").upsert({
       id: patient.id,
       registration_id: patient.registrationId,
       name: patient.name,
-      mobile: patient.mobile,
-      dob: patient.dob || null,
       age: patient.age,
       gender: patient.gender,
-      referred_by: patient.referredBy,
-      doctor_name: patient.doctorName || null,
-      address: patient.address || null,
-      consultation_fee: patient.consultationFee,
-      iopa_count: patient.iopaCount,
-      iopa_charges: patient.iopaCharges,
-      treatment_charges: patient.treatmentCharges,
-      total_charges: patient.totalCharges,
-      total_paid: patient.totalPaid,
-      outstanding_balance: patient.outstandingBalance,
-      is_complimentary: patient.isComplimentary,
-      created_at: patient.createdAt,
-    });
-  } catch (err) {
-    console.error("Supabase push patient error:", err);
-  }
-}
-
-export async function deletePatientFromCloud(patientId: string) {
-  try {
-    await supabase.from("patients").delete().eq("id", patientId);
-  } catch (err) {
-    console.error("Supabase delete patient error:", err);
-  }
-}
-import { supabase } from "./supabase";
-
-// ==========================================
-// SUPABASE REALTIME CLOUD SYNC ENGINE
-// ==========================================
-
-// --- Patients Sync ---
-export async function syncPatientsFromCloud(): Promise<Patient[]> {
-  try {
-    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });
-    if (!error && data && data.length > 0) {
-      const mapped: Patient[] = data.map((d: any) => ({
-        id: d.id,
-        registrationId: d.registration_id,
-        name: d.name,
-        mobile: d.mobile,
-        dob: d.dob || "",
-        age: d.age || 0,
-        gender: d.gender || "Male",
-        referredBy: d.referred_by || "Self",
-        doctorName: d.doctor_name || "",
-        address: d.address || "",
-        createdAt: d.created_at,
-        consultationFee: Number(d.consultation_fee) || 200,
-        iopaCount: d.iopa_count || 0,
-        iopaCharges: Number(d.iopa_charges) || 0,
-        treatmentCharges: Number(d.treatment_charges) || 0,
-        totalCharges: Number(d.total_charges) || 0,
-        totalPaid: Number(d.total_paid) || 0,
-        outstandingBalance: Number(d.outstanding_balance) || 0,
-        isComplimentary: Boolean(d.is_complimentary),
-      }));
-      localStorage.setItem("clinic_patients_data", JSON.stringify(mapped));
-      return mapped;
-    }
-  } catch (err) {
-    console.error("Supabase pull patients error:", err);
-  }
-  const local = localStorage.getItem("clinic_patients_data");
-  return local ? JSON.parse(local) : [];
-}
-
-export async function upsertPatientToCloud(patient: Patient) {
-  try {
-    await supabase.from("patients").upsert({
-      id: patient.id,
-      registration_id: patient.registrationId,
-      name: patient.name,
       mobile: patient.mobile,
-      dob: patient.dob || null,
-      age: patient.age,
-      gender: patient.gender,
-      referred_by: patient.referredBy,
-      doctor_name: patient.doctorName || null,
-      address: patient.address || null,
-      consultation_fee: patient.consultationFee,
-      iopa_count: patient.iopaCount,
-      iopa_charges: patient.iopaCharges,
-      treatment_charges: patient.treatmentCharges,
-      total_charges: patient.totalCharges,
-      total_paid: patient.totalPaid,
-      outstanding_balance: patient.outstandingBalance,
-      is_complimentary: patient.isComplimentary,
-      created_at: patient.createdAt,
+      address: patient.address || "",
+      medical_history: patient.medicalHistory || "",
+      outstanding_balance: patient.outstandingBalance || 0,
+      total_paid: patient.totalPaid || 0,
     });
-  } catch (err) {
-    console.error("Supabase push patient error:", err);
+  } catch (e) {
+    console.error("Cloud upsert patient failed:", e);
   }
 }
 
-export async function deletePatientFromCloud(patientId: string) {
+export async function deletePatientFromCloud(patientId: string): Promise<void> {
+  const current = getLocalPatients().filter((p) => p.id !== patientId);
+  saveLocalPatients(current);
+
   try {
     await supabase.from("patients").delete().eq("id", patientId);
-  } catch (err) {
-    console.error("Supabase delete patient error:", err);
+  } catch (e) {
+    console.error("Cloud delete patient failed:", e);
   }
 }
 
-// --- Appointments Sync ---
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
   try {
-    const { data, error } = await supabase.from("appointments").select("*").order("date", { ascending: true });
-    if (!error && data) {
-      const mapped: AppointmentRecord[] = data.map((d: any) => ({
+    const { data, error } = await supabase
+      .from("appointments")
+      .select("*")
+      .order("date", { ascending: true });
+
+    if (error) {
+      console.warn("Supabase appointment sync error, using local:", error.message);
+      return getLocalAppointments();
+    }
+
+    if (data && data.length > 0) {
+      const formatted: AppointmentRecord[] = data.map((d: any) => ({
         id: d.id,
-        patientId: d.patient_id,
-        patientName: d.patient_name,
-        registrationId: d.registration_id,
-        date: d.date,
-        timeSlot: d.time_slot,
-        visitType: d.visit_type,
+        patientId: d.patient_id || d.patientId || "",
+        patientName: d.patient_name || d.patientName || "",
+        registrationId: d.registration_id || d.registrationId || "",
+        date: d.date || "",
+        timeSlot: d.time_slot || d.timeSlot || "",
+        visitType: d.visit_type || d.visitType || "",
+        status: d.status || "Scheduled",
         notes: d.notes || "",
-        status: d.status || "Confirmed",
       }));
-      localStorage.setItem("clinic_appointments_data", JSON.stringify(mapped));
-      return mapped;
+      saveLocalAppointments(formatted);
+      return formatted;
     }
   } catch (err) {
-    console.error("Supabase pull appointments error:", err);
+    console.warn("Cloud appointment sync failed:", err);
   }
-  const local = localStorage.getItem("clinic_appointments_data");
-  return local ? JSON.parse(local) : [];
+  return getLocalAppointments();
 }
 
-export async function upsertAppointmentToCloud(appt: AppointmentRecord) {
+export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise<void> {
+  const current = getLocalAppointments();
+  const idx = current.findIndex((a) => a.id === appt.id);
+  if (idx >= 0) {
+    current[idx] = appt;
+  } else {
+    current.unshift(appt);
+  }
+  saveLocalAppointments(current);
+
   try {
     await supabase.from("appointments").upsert({
       id: appt.id,
@@ -550,48 +554,10 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord) {
       date: appt.date,
       time_slot: appt.timeSlot,
       visit_type: appt.visitType,
-      notes: appt.notes || null,
-      status: appt.status || "Confirmed",
+      status: appt.status,
+      notes: appt.notes || "",
     });
-  } catch (err) {
-    console.error("Supabase push appointment error:", err);
-  }
-}
-
-// --- Bills & Receipts Sync ---
-export async function upsertBillToCloud(bill: BillRecord) {
-  try {
-    await supabase.from("bills").upsert({
-      bill_no: bill.billNo,
-      patient_id: bill.patientId,
-      date: bill.date,
-      consultation_fee: bill.consultationFee,
-      iopa_fee: bill.iopaFee,
-      treatments_total: bill.treatmentsTotal,
-      discount: bill.discount,
-      total_amount: bill.totalAmount,
-      paid_amount: bill.paidAmount,
-      outstanding_balance: bill.outstandingBalance,
-      receipts: bill.receipts || [],
-    });
-  } catch (err) {
-    console.error("Supabase push bill error:", err);
-  }
-}
-
-export async function upsertReceiptToCloud(rec: any) {
-  try {
-    await supabase.from("receipts").upsert({
-      receipt_no: rec.receiptNo,
-      patient_id: rec.patientId,
-      patient_name: rec.patientName,
-      registration_id: rec.registrationId,
-      date: rec.date,
-      iso_date: rec.isoDate || new Date().toISOString(),
-      amount: rec.amount,
-      mode_of_payment: rec.modeOfPayment,
-    });
-  } catch (err) {
-    console.error("Supabase push receipt error:", err);
+  } catch (e) {
+    console.error("Cloud upsert appointment failed:", e);
   }
 }
