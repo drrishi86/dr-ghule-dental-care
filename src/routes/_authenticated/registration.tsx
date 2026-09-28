@@ -15,6 +15,13 @@ import {
   Receipt,
   Eye,
   CheckCircle,
+  Calendar,
+  FileText,
+  Pill,
+  ClipboardList,
+  CheckSquare,
+  FileSpreadsheet,
+  ChevronDown,
 } from "lucide-react";
 import {
   Patient,
@@ -56,6 +63,7 @@ export function RegistrationPage() {
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
+  const [openActionDropdownId, setOpenActionDropdownId] = useState<string | null>(null);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [depositSearchTerm, setDepositSearchTerm] = useState("");
@@ -144,6 +152,13 @@ export function RegistrationPage() {
     setIopaCount(p.iopaCount || 0);
     setTreatmentCharges(p.treatmentCharges || 0);
     setIsRegisterModalOpen(true);
+  };
+
+  const navigateToPatientModule = (patient: Patient, routePath: string) => {
+    setActivePatientId(patient.id);
+    localStorage.setItem("clinic_active_patient_id", patient.id);
+    setOpenActionDropdownId(null);
+    navigate({ to: routePath });
   };
 
   const createPaymentReceipt = (patient: Patient, amount: number, mode: "Cash" | "UPI" | "Card" | "Bank Transfer") => {
@@ -419,20 +434,20 @@ export function RegistrationPage() {
         )}
       </div>
 
-      {/* Patients Ledger */}
+      {/* Patient Directory Ledger with Sr No, Reg ID, Date & Unified Clinical Launchers */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
               <tr>
-                <th className="px-4 py-3">Reg ID</th>
+                <th className="px-3 py-3 w-12 text-center">Sr. No.</th>
                 <th className="px-4 py-3">Patient Name</th>
+                <th className="px-4 py-3">Registration ID</th>
+                <th className="px-4 py-3">Date of Reg</th>
                 <th className="px-4 py-3">Mobile</th>
-                <th className="px-4 py-3">Age / Gender</th>
-                <th className="px-4 py-3">Referred By</th>
                 <th className="px-4 py-3">Charges / Paid</th>
                 <th className="px-4 py-3">Balance</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 text-right">Actions & Clinical Hub</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -443,94 +458,211 @@ export function RegistrationPage() {
                   </td>
                 </tr>
               ) : (
-                filteredPatients.map((p) => (
-                  <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-3 font-mono font-bold text-primary">{p.registrationId}</td>
-                    <td className="px-4 py-3 font-semibold text-foreground">{p.name}</td>
-                    <td className="px-4 py-3 text-muted-foreground font-mono">{p.mobile}</td>
-                    <td className="px-4 py-3">
-                      {p.age} yrs · {p.gender}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {p.referredBy} {p.doctorName ? `(Dr. ${p.doctorName})` : ""}
-                    </td>
-                    <td className="px-4 py-3">
-                      <span className="font-semibold text-foreground">₹{p.totalCharges || 0}</span>
-                      <span className="text-[10px] text-muted-foreground ml-1">/ ₹{p.totalPaid || 0}</span>
-                    </td>
-                    <td className="px-4 py-3">
-                      {p.isComplimentary ? (
-                        <span className="rounded-md bg-blue-100 dark:bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
-                          Complimentary
-                        </span>
-                      ) : p.outstandingBalance > 0 ? (
-                        <span className="font-bold text-destructive">₹{p.outstandingBalance}</span>
-                      ) : (
-                        <span className="font-bold text-emerald-600 dark:text-emerald-400">Nil</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                      {currentSession.role === "Dentist" && (
+                filteredPatients.map((p, index) => {
+                  const regDateFormatted = p.createdAt
+                    ? new Date(p.createdAt).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "—";
+
+                  return (
+                    <tr key={p.id} className="hover:bg-muted/30 transition-colors">
+                      {/* 1. Sr. No. */}
+                      <td className="px-3 py-3 text-center font-mono font-bold text-muted-foreground">
+                        {index + 1}
+                      </td>
+
+                      {/* 2. Patient Name */}
+                      <td className="px-4 py-3 font-semibold text-foreground">
+                        <div>{p.name}</div>
+                        <div className="text-[10px] text-muted-foreground font-normal">
+                          {p.age} yrs · {p.gender}
+                        </div>
+                      </td>
+
+                      {/* 3. Registration ID */}
+                      <td className="px-4 py-3 font-mono font-bold text-primary">
+                        <span className="bg-primary/10 px-2 py-0.5 rounded-md">{p.registrationId}</span>
+                      </td>
+
+                      {/* 4. Date of Registration */}
+                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
+                        {regDateFormatted}
+                      </td>
+
+                      {/* 5. Mobile */}
+                      <td className="px-4 py-3 text-muted-foreground font-mono">{p.mobile}</td>
+
+                      {/* 6. Charges / Paid */}
+                      <td className="px-4 py-3">
+                        <span className="font-semibold text-foreground">₹{p.totalCharges || 0}</span>
+                        <span className="text-[10px] text-muted-foreground ml-1">/ ₹{p.totalPaid || 0}</span>
+                      </td>
+
+                      {/* 7. Balance */}
+                      <td className="px-4 py-3">
+                        {p.isComplimentary ? (
+                          <span className="rounded-md bg-blue-100 dark:bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
+                            Complimentary
+                          </span>
+                        ) : p.outstandingBalance > 0 ? (
+                          <span className="font-bold text-destructive">₹{p.outstandingBalance}</span>
+                        ) : (
+                          <span className="font-bold text-emerald-600 dark:text-emerald-400">Nil</span>
+                        )}
+                      </td>
+
+                      {/* 8. One-Click Module Hub, Edit, View, Print, Delete */}
+                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap relative">
+                        {/* 1-Click Fast Launcher Dropdown for all Patient Modules */}
+                        <div className="inline-block text-left relative mr-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenActionDropdownId(
+                                openActionDropdownId === p.id ? null : p.id
+                              )
+                            }
+                            className="inline-flex items-center gap-1 rounded-lg bg-primary/10 hover:bg-primary/20 px-2 py-1 text-[11px] font-bold text-primary transition cursor-pointer"
+                          >
+                            <Stethoscope className="size-3" />
+                            <span>Modules</span>
+                            <ChevronDown className="size-3" />
+                          </button>
+
+                          {openActionDropdownId === p.id && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-30"
+                                onClick={() => setOpenActionDropdownId(null)}
+                              />
+                              <div className="absolute right-0 mt-1 w-52 rounded-xl bg-card border border-border shadow-xl py-1 z-40 text-left text-xs divide-y divide-border/40">
+                                <div className="px-3 py-1.5 font-bold text-[10px] text-muted-foreground uppercase tracking-wider bg-muted/40">
+                                  Jump to Patient File
+                                </div>
+                                <div className="py-1">
+                                  <button
+                                    onClick={() => navigateToPatientModule(p, "/appointments")}
+                                    className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                  >
+                                    <Calendar className="size-3.5 text-blue-500" />
+                                    <span>Appointments</span>
+                                  </button>
+                                  {currentSession.role === "Dentist" && (
+                                    <>
+                                      <button
+                                        onClick={() => navigateToPatientModule(p, "/clinical-records")}
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                      >
+                                        <Stethoscope className="size-3.5 text-indigo-500" />
+                                        <span>Clinical Records</span>
+                                      </button>
+                                      <button
+                                        onClick={() => navigateToPatientModule(p, "/reports")}
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                      >
+                                        <FileText className="size-3.5 text-cyan-500" />
+                                        <span>Reports & X-rays</span>
+                                      </button>
+                                      <button
+                                        onClick={() => navigateToPatientModule(p, "/prescriptions")}
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                      >
+                                        <Pill className="size-3.5 text-emerald-500" />
+                                        <span>Prescriptions</span>
+                                      </button>
+                                      <button
+                                        onClick={() => navigateToPatientModule(p, "/treatment-plan")}
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                      >
+                                        <ClipboardList className="size-3.5 text-amber-500" />
+                                        <span>Treatment Plan</span>
+                                      </button>
+                                      <button
+                                        onClick={() => navigateToPatientModule(p, "/workdone")}
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                      >
+                                        <CheckSquare className="size-3.5 text-purple-500" />
+                                        <span>Workdone</span>
+                                      </button>
+                                    </>
+                                  )}
+                                  <button
+                                    onClick={() => navigateToPatientModule(p, "/billing")}
+                                    className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                  >
+                                    <Receipt className="size-3.5 text-emerald-600" />
+                                    <span>Billing & Receipts</span>
+                                  </button>
+                                  {currentSession.role === "Dentist" && (
+                                    <button
+                                      onClick={() => navigateToPatientModule(p, "/complete-report")}
+                                      className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                    >
+                                      <FileSpreadsheet className="size-3.5 text-blue-600" />
+                                      <span>Complete Patient Dossier</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
+
+                        {/* View Patient Details */}
                         <button
-                          onClick={() => {
-                            setActivePatientId(p.id);
-                            localStorage.setItem("clinic_auto_open_exam", "true");
-                            navigate({ to: "/clinical-records" });
-                          }}
-                          title="Fast-track to Clinical Examination"
-                          className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/20 cursor-pointer"
+                          onClick={() => setViewingPatient(p)}
+                          title="View Patient Details"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
-                          <Stethoscope className="size-3" />
-                          Clinical Records →
+                          <Eye className="size-3.5" />
                         </button>
-                      )}
 
-                      <button
-                        onClick={() => setViewingPatient(p)}
-                        title="View Patient Details"
-                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                      >
-                        <Eye className="size-3.5" />
-                      </button>
+                        {/* Edit Patient */}
+                        <button
+                          onClick={() => openEditPatient(p)}
+                          title="Edit Patient"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                        >
+                          <Edit className="size-3.5" />
+                        </button>
 
-                      <button
-                        onClick={() => openEditPatient(p)}
-                        title="Edit Patient"
-                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                      >
-                        <Edit className="size-3.5" />
-                      </button>
+                        {/* Print Receipt */}
+                        <button
+                          onClick={() => handleShareReceipt(p)}
+                          title="Print Latest Receipt"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                        >
+                          <Printer className="size-3.5" />
+                        </button>
 
-                      <button
-                        onClick={() => handleShareReceipt(p)}
-                        title="Print Latest Receipt"
-                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                      >
-                        <Printer className="size-3.5" />
-                      </button>
+                        {/* Share Receipt PDF */}
+                        <button
+                          onClick={() => handleShareReceipt(p)}
+                          title="Share Receipt PDF"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
+                        >
+                          <Share2 className="size-3.5" />
+                        </button>
 
-                      <button
-                        onClick={() => handleShareReceipt(p)}
-                        title="Share Receipt PDF"
-                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
-                      >
-                        <Share2 className="size-3.5" />
-                      </button>
-
-                      <button
-                        onClick={() => handleDeleteClick(p.id)}
-                        title={
-                          currentSession.role === "Receptionist"
-                            ? "Delete Not Allowed for Receptionist"
-                            : "Delete Patient (ADMIN123 Required)"
-                        }
-                        className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                        {/* Delete Patient (Owner Protected) */}
+                        <button
+                          onClick={() => handleDeleteClick(p.id)}
+                          title={
+                            currentSession.role === "Receptionist"
+                              ? "Delete Not Allowed for Receptionist"
+                              : "Delete Patient (ADMIN123 Required)"
+                          }
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -918,13 +1050,13 @@ export function RegistrationPage() {
             </p>
             <input
               type="password"
-              placeholder="Enter ADMIN123"
+              placeholder="Enter password..."
               value={adminPassword}
               onChange={(e) => {
                 setAdminPassword(e.target.value);
                 setPasswordError(false);
               }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
             />
             {passwordError && <p className="text-[11px] font-semibold text-destructive">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">
@@ -960,7 +1092,6 @@ export function RegistrationPage() {
             </div>
 
             <div className="rounded-xl border border-border/80 bg-background p-4 text-xs space-y-3 font-sans">
-              {/* Plugged-in Dynamic Letterhead */}
               <ClinicLetterhead compact={true} />
 
               <div className="flex justify-between items-center text-[11px]">
