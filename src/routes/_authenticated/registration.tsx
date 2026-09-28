@@ -634,38 +634,51 @@ export function RegistrationPage() {
                           )}
                         </div>
 
+                        {/* 1. View: Blue */}
                         <button
                           onClick={() => setViewingPatient(p)}
                           title="View Patient Details"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
                         >
                           <Eye className="size-3.5" />
                         </button>
+
+                        {/* 2. Edit: Amber */}
                         <button
                           onClick={() => openEditPatient(p)}
                           title="Edit Patient"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
                         >
                           <Edit className="size-3.5" />
                         </button>
+
+                        {/* 3. Print: Purple */}
                         <button
                           onClick={() => handleShareReceipt(p)}
                           title="Print Latest Receipt"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
                         >
                           <Printer className="size-3.5" />
                         </button>
+
+                        {/* 4. Share: Emerald */}
                         <button
                           onClick={() => handleShareReceipt(p)}
                           title="Share Receipt PDF"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
+                          className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
                         >
                           <Share2 className="size-3.5" />
                         </button>
+
+                        {/* 5. Delete: Rose */}
                         <button
                           onClick={() => handleDeleteClick(p.id)}
-                          title="Delete Patient (ADMIN123 Required)"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                          title={
+                            !isDentist
+                              ? "Delete Not Allowed for Receptionist"
+                              : "Delete Patient (ADMIN123 Required)"
+                          }
+                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                         >
                           <Trash2 className="size-3.5" />
                         </button>
