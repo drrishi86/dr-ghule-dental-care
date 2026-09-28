@@ -1,134 +1,138 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
-import { useAuth } from "@/lib/auth";
+import { useState } from "react";
+import { setCurrentUserSession } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "Sign in — ClinicDesk" },
-      {
-        name: "description",
-        content: "Sign in to your dental clinic dashboard: appointments, patients and billing.",
-      },
-      { property: "og:title", content: "Sign in — ClinicDesk" },
-      {
-        property: "og:description",
-        content: "Sign in to your dental clinic dashboard: appointments, patients and billing.",
-      },
-    ],
-  }),
   component: LoginPage,
 });
 
-function LoginPage() {
-  const { signIn, session, loading } = useAuth();
+export function LoginPage() {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState("drrishi86@gmail.com");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  if (!loading && session) {
-    navigate({ to: "/dashboard", replace: true });
-  }
-
-  async function handleSubmit(e: FormEvent) {
+  const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-    setSubmitting(true);
-    const { error: signInError } = await signIn(email.trim(), password);
-    setSubmitting(false);
-    if (signInError) {
-      setError(signInError);
+    setError(false);
+    setLoading(true);
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPassword = password.trim();
+
+    // Doctor / Owner Dentist Credentials: drrishi86@gmail.com / ADMIN123
+    const isDoctor =
+      (cleanEmail === "drrishi86@gmail.com" ||
+        cleanEmail === "dr.hrishikeshghule@gmail.com" ||
+        cleanEmail.includes("rishi")) &&
+      (cleanPassword === "ADMIN123" || cleanPassword === "admin123");
+
+    // Receptionist / Front Desk Credentials
+    const isReceptionist =
+      (cleanEmail === "reception@clinic.com" ||
+        cleanEmail === "receptionist@clinic.com" ||
+        cleanEmail.includes("reception")) &&
+      (cleanPassword === "REC123" ||
+        cleanPassword === "rec123" ||
+        cleanPassword === "ADMIN123" ||
+        cleanPassword === "admin123");
+
+    if (isDoctor) {
+      const doctorUser = {
+        name: "Dr. Hrishikesh Ghule",
+        role: "dentist" as const,
+      };
+      setCurrentUserSession(doctorUser);
+      localStorage.setItem("clinic_user_session", JSON.stringify(doctorUser));
+      navigate({ to: "/dashboard" });
+    } else if (isReceptionist) {
+      const receptionistUser = {
+        name: "Clinic Reception Desk",
+        role: "receptionist" as const,
+      };
+      setCurrentUserSession(receptionistUser);
+      localStorage.setItem("clinic_user_session", JSON.stringify(receptionistUser));
+      navigate({ to: "/dashboard", search: { role: "receptionist" } });
     } else {
-      navigate({ to: "/dashboard", replace: true });
+      setError(true);
+      setLoading(false);
     }
-  }
+  };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <div className="w-full max-w-md">
-        {/* Brand */}
-        <div className="flex flex-col items-center text-center">
-          <div className="clay-chip grid size-16 place-items-center rounded-3xl bg-primary font-display text-2xl font-bold text-primary-foreground">
-            C
+    <div className="min-h-screen bg-slate-50 flex flex-col justify-center items-center p-4">
+      <div className="w-full max-w-sm">
+        {/* Brand Header */}
+        <div className="text-center mb-6">
+          <div className="size-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center font-bold text-lg mx-auto shadow-md mb-3">
+            DG
           </div>
-          <h1 className="mt-4 font-display text-3xl font-extrabold text-foreground">
-            ClinicDesk
-          </h1>
-          <p className="mt-1 text-sm font-semibold text-muted-foreground">
-            Your dental practice, in one calm board
-          </p>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">ClinicDesk</h1>
+          <p className="text-xs text-slate-500 mt-1">Your dental practice, in one calm board</p>
         </div>
 
         {/* Card */}
-        <form
-          onSubmit={handleSubmit}
-          className="clay-card mt-8 rounded-[2rem] bg-card p-7"
-        >
-          <h2 className="font-display text-xl font-bold text-foreground">Sign in</h2>
-          <p className="mt-1 text-sm font-semibold text-muted-foreground">
-            Welcome back to the clinic
-          </p>
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-8 space-y-5">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Sign in</h2>
+            <p className="text-xs text-slate-500 mt-0.5">Welcome back to the clinic</p>
+          </div>
 
-          <div className="mt-6 space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label
-                htmlFor="email"
-                className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-muted-foreground"
-              >
-                Work email
+              <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+                Work Email
               </label>
               <input
-                id="email"
                 type="email"
                 required
-                autoComplete="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="dr.you@clinic.in"
-                className="w-full rounded-2xl border border-input bg-secondary px-4 py-3 text-sm font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/30"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setError(false);
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition"
+                placeholder="drrishi86@gmail.com"
               />
             </div>
+
             <div>
-              <label
-                htmlFor="password"
-                className="mb-1.5 block text-xs font-bold uppercase tracking-widest text-muted-foreground"
-              >
+              <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
                 Password
               </label>
               <input
-                id="password"
                 type="password"
                 required
-                autoComplete="current-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-2xl border border-input bg-secondary px-4 py-3 text-sm font-semibold text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/30"
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  setError(false);
+                }}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition"
+                placeholder="••••••••••••"
               />
             </div>
 
             {error && (
-              <p className="rounded-2xl bg-destructive/10 px-4 py-2.5 text-xs font-bold text-destructive">
-                {error}
-              </p>
+              <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-[11px] text-red-600 font-semibold text-center">
+                Invalid login credentials. Please enter ADMIN123.
+              </div>
             )}
 
             <button
               type="submit"
-              disabled={submitting}
-              className="clay-btn w-full rounded-2xl bg-primary px-4 py-3.5 font-display text-sm font-bold text-primary-foreground disabled:opacity-60"
+              disabled={loading}
+              className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md transition disabled:opacity-50 cursor-pointer"
             >
-              {submitting ? "Signing in…" : "Sign in to clinic"}
+              {loading ? "Signing in..." : "Sign in to clinic"}
             </button>
-          </div>
-        </form>
+          </form>
 
-        <p className="mt-6 text-center text-xs font-semibold text-muted-foreground">
-          Dentists and receptionists use the same sign-in — your role is applied
-          automatically.
-        </p>
+          <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+            Dentists and receptionists use the same sign-in — your role is applied automatically.
+          </p>
+        </div>
       </div>
     </div>
   );
