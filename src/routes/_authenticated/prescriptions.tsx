@@ -324,61 +324,78 @@ export function PrescriptionsPage() {
                       <td className="px-4 py-3 text-foreground">
                         {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
                       </td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => setViewingRx(rx)}
-                          title="View / Print Rx Slip"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setEditingPrescriptionId(rx.id);
-                            setSelectedPatientId(rx.patientId);
-                            setActivePatientId(rx.patientId);
-                            localStorage.setItem("clinic_active_patient_id", rx.patientId);
-                            setItems(rx.items || []);
-                            setSpecialInstructions(rx.instructions || "");
-                            setNextVisit(rx.nextVisit || "");
-                            setIsModalOpen(true);
-                          }}
-                          title="Edit Prescription"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Edit className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setViewingRx(rx);
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Print Rx"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Printer className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setViewingRx(rx);
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Share Rx PDF"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
-                        >
-                          <Share2 className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDeleteRxId(rx.id);
-                            setAdminPassword("");
-                            setPasswordError(false);
-                          }}
-                          title="Delete Rx"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {/* View: Blue */}
+                          <button
+                            onClick={() => setViewingRx(rx)}
+                            title="View / Print Rx Slip"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                          </button>
+
+                          {/* Edit: Amber */}
+                          <button
+                            onClick={() => {
+                              setEditingPrescriptionId(rx.id);
+                              setSelectedPatientId(rx.patientId);
+                              setActivePatientId(rx.patientId);
+                              localStorage.setItem("clinic_active_patient_id", rx.patientId);
+                              setItems(rx.items || []);
+                              setSpecialInstructions(rx.instructions || "");
+                              setNextVisit(rx.nextVisit || "");
+                              setIsModalOpen(true);
+                            }}
+                            title="Edit Prescription"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                          >
+                            <Edit className="size-3.5" />
+                          </button>
+
+                          {/* Print: Purple */}
+                          <button
+                            onClick={() => {
+                              setViewingRx(rx);
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            title="Print Rx"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
+
+                          {/* Share: Emerald */}
+                          <button
+                            onClick={() => {
+                              const patObj = patients.find((p) => p.id === rx.patientId);
+                              const phone = patObj?.mobile || "";
+                              const itemsText = (rx.items || [])
+                                .map((m, i) => `${i + 1}. *${m.medicineName}* (${m.dosage}) - ${m.frequency} for ${m.duration} (${m.instructions})`)
+                                .join("\n");
+                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Prescription (Rx) for ${patObj?.name || "Patient"}*\nDate: ${rx.date}\n\n*Medicines:*\n${itemsText}\n\n*Next Visit:* ${rx.nextVisit || "As advised"}\nHelpline: 9067801333`;
+                              const waUrl = `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(text)}`;
+                              window.open(waUrl, "_blank", "noopener,noreferrer");
+                            }}
+                            title="Share Rx via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                          >
+                            <Share2 className="size-3.5" />
+                          </button>
+
+                          {/* Delete: Rose */}
+                          <button
+                            onClick={() => {
+                              setDeleteRxId(rx.id);
+                              setAdminPassword("");
+                              setPasswordError(false);
+                            }}
+                            title="Delete Rx (ADMIN123 Required)"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

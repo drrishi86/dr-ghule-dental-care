@@ -535,23 +535,28 @@ export function ExpensesView() {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <div className="inline-flex items-center gap-1">
+                        <div className="inline-flex items-center gap-1.5">
+                          {/* 1. View: Blue */}
                           <button
                             type="button"
                             onClick={() => setViewingExpense(item)}
                             title="View Details"
-                            className="p-1.5 text-slate-400 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
                           >
                             <Eye className="size-3.5" />
                           </button>
+
+                          {/* 2. Edit: Amber */}
                           <button
                             type="button"
                             onClick={() => openEditExpense(item)}
                             title="Edit Record"
-                            className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-blue-50 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
                           >
                             <Edit className="size-3.5" />
                           </button>
+
+                          {/* 3. Print: Purple */}
                           <button
                             type="button"
                             onClick={() => {
@@ -559,26 +564,31 @@ export function ExpensesView() {
                               setTimeout(() => window.print(), 200);
                             }}
                             title="Print Voucher"
-                            className="p-1.5 text-slate-400 hover:text-slate-800 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
                           >
                             <Printer className="size-3.5" />
                           </button>
+
+                          {/* 4. Share: Emerald */}
                           <button
                             type="button"
                             onClick={() => {
-                              setViewingExpense(item);
-                              setTimeout(() => window.print(), 200);
+                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Expense / Payment Voucher*\nVoucher No: ${item.id}\nDate: ${item.date}\nParticulars: ${item.description}\nCategory: ${item.category}\nRecipient: ${item.recipient || "—"}\nAmount: ₹${item.amount}\nMode: ${item.paymentMode}\nStatus: ${item.status || "Paid"}`;
+                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                              window.open(waUrl, "_blank", "noopener,noreferrer");
                             }}
-                            title="Share PDF"
-                            className="p-1.5 text-slate-400 hover:text-blue-600 rounded-lg hover:bg-blue-50 transition cursor-pointer"
+                            title="Share via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
                           >
                             <Share2 className="size-3.5" />
                           </button>
+
+                          {/* 5. Delete: Rose */}
                           <button
                             type="button"
                             onClick={() => promptDeleteExpense(item.id)}
                             title="Delete Record (ADMIN123 Required)"
-                            className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -760,7 +770,7 @@ export function ExpensesView() {
         </div>
       )}
 
-      {/* 5. Printable Expense Voucher Modal with Dynamic ClinicLetterhead */}
+      {/* Printable Expense Voucher Modal */}
       {viewingExpense && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
@@ -848,7 +858,7 @@ export function ExpensesView() {
         </div>
       )}
 
-      {/* 6. Owner Authentication Password Modal (ADMIN123 Protected) */}
+      {/* Delete Record Modal */}
       {(deleteTargetId || deleteStaffId) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
@@ -905,7 +915,7 @@ export function ExpensesView() {
         </div>
       )}
 
-      {/* 7. Record / Edit Expense Modal */}
+      {/* Record / Edit Expense Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200">
@@ -1075,7 +1085,7 @@ export function ExpensesView() {
         </div>
       )}
 
-      {/* 8. Add New Staff Modal */}
+      {/* Add New Staff Modal */}
       {showAddStaffModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
