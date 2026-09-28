@@ -24,13 +24,13 @@ import {
   syncClinicalRecordsFromCloud,
   upsertClinicalRecordToCloud,
   deleteClinicalRecordFromCloud,
+  syncPatientsFromCloud,
 } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsPage,
 });
 
-const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const MEDICAL_HISTORY_MASTER_KEY = "clinic_medical_history_master";
 const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
 const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
@@ -108,12 +108,7 @@ export function ClinicalRecordsPage() {
     }
   }, [currentSession, navigate]);
 
-  const [patients, setPatients] = useState<Patient[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-
+  const [patients, setPatients] = useState<Patient[]>([]);
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -207,19 +202,23 @@ export function ClinicalRecordsPage() {
   const [recallPeriod, setRecallPeriod] = useState<string>("");
   const [clinicalNotes, setClinicalNotes] = useState("");
 
-  // Fetch live clinical records from Supabase cloud on mount
+  // Fetch live patients and clinical records from Supabase cloud on mount
   useEffect(() => {
-    async function fetchRecords() {
+    async function fetchData() {
       try {
-        const cloudRecs = await syncClinicalRecordsFromCloud();
+        const [cloudPts, cloudRecs] = await Promise.all([
+          syncPatientsFromCloud(),
+          syncClinicalRecordsFromCloud(),
+        ]);
+        setPatients(cloudPts || []);
         setRecords(cloudRecs || []);
       } catch (e) {
-        console.error("Failed to sync clinical records:", e);
+        console.error("Failed to sync clinical data:", e);
       } finally {
         setLoading(false);
       }
     }
-    fetchRecords();
+    fetchData();
   }, []);
 
   useEffect(() => {
@@ -1804,7 +1803,7 @@ export function ClinicalRecordsPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeleteRecordId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
