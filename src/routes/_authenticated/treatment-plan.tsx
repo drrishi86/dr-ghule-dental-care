@@ -162,23 +162,29 @@ export function TreatmentPlanPage() {
       const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
       if (!saved) return [];
       const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
       return parsed.map((p: any) => ({
-        id: p.id || `plan_${Date.now()}`,
-        patientId: p.patientId || "",
-        date: p.date || new Date().toLocaleDateString("en-IN"),
-        procedures: Array.isArray(p.procedures)
-          ? p.procedures
-          : Array.isArray(p.items)
+        id: String(p?.id || `plan_${Date.now()}`),
+        patientId: String(p?.patientId || ""),
+        date: String(p?.date || new Date().toLocaleDateString("en-IN")),
+        procedures: Array.isArray(p?.procedures)
+          ? p.procedures.map((r: any, idx: number) => ({
+              id: String(r?.id || `proc_${idx}`),
+              toothNo: String(r?.toothNo || ""),
+              procedure: String(r?.procedure || ""),
+              cost: Number(r?.cost) || 0,
+            }))
+          : Array.isArray(p?.items)
           ? p.items.map((it: any, idx: number) => ({
-              id: `proc_${idx}`,
-              toothNo: it.tooth || "",
-              procedure: it.procedureName || "",
-              cost: Number(it.cost) || 0,
+              id: String(it?.id || `proc_${idx}`),
+              toothNo: String(it?.tooth || it?.toothNo || ""),
+              procedure: String(it?.procedureName || it?.procedure || ""),
+              cost: Number(it?.cost) || 0,
             }))
           : [],
-        estimatedTotal: Number(p.estimatedTotal ?? p.totalAmount ?? 0),
-        discount: Number(p.discount ?? 0),
-        finalTreatmentCost: Number(p.finalTreatmentCost ?? p.netTotal ?? p.totalAmount ?? 0),
+        estimatedTotal: Number(p?.estimatedTotal ?? p?.totalAmount ?? 0),
+        discount: Number(p?.discount ?? 0),
+        finalTreatmentCost: Number(p?.finalTreatmentCost ?? p?.netTotal ?? p?.totalAmount ?? 0),
       }));
     } catch {
       return [];
@@ -189,7 +195,9 @@ export function TreatmentPlanPage() {
     if (typeof window === "undefined") return DEFAULT_PROCEDURES;
     try {
       const saved = localStorage.getItem(PROCEDURES_MASTER_KEY);
-      return saved ? JSON.parse(saved) : DEFAULT_PROCEDURES;
+      if (!saved) return DEFAULT_PROCEDURES;
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_PROCEDURES;
     } catch {
       return DEFAULT_PROCEDURES;
     }
@@ -229,7 +237,6 @@ export function TreatmentPlanPage() {
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
-  // Dismiss dropdown when clicking anywhere outside
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (
@@ -281,10 +288,10 @@ export function TreatmentPlanPage() {
     return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
   }, []);
 
-  const activePatient = patients.find((p) => p.id === selectedPatientId);
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
   const fetchTeethFromClinicalRecords = (patientId: string): string[] => {
-    const records = clinicalRecords.filter((r) => r.patientId === patientId);
+    const records = clinicalRecords.filter((r) => String(r.patientId) === String(patientId));
     if (!records || records.length === 0) return [];
     const latest = records[0];
     if (!latest || !latest.odontogramData) return [];
@@ -348,12 +355,13 @@ export function TreatmentPlanPage() {
   };
 
   const handleProcedureChange = (id: string, text: string) => {
+    const safeText = text || "";
     const matched = proceduresMaster.find(
-      (p) => p.name.toLowerCase() === text.trim().toLowerCase()
+      (p) => (p.name || "").toLowerCase() === safeText.trim().toLowerCase()
     );
     setProcedureRows(
       procedureRows.map((r) =>
-        r.id === id ? { ...r, procedure: text, cost: matched ? matched.cost : r.cost } : r
+        r.id === id ? { ...r, procedure: safeText, cost: matched ? matched.cost : r.cost } : r
       )
     );
   };
@@ -388,13 +396,13 @@ export function TreatmentPlanPage() {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
 
     if (patId) {
-      const validRows = procedureRows.filter((r) => r.procedure.trim().length > 0);
+      const validRows = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
 
       let updatedMaster = [...proceduresMaster];
       validRows.forEach((r) => {
-        const trimmedName = r.procedure.trim();
+        const trimmedName = (r.procedure || "").trim();
         const existingIdx = updatedMaster.findIndex(
-          (m) => m.name.toLowerCase() === trimmedName.toLowerCase()
+          (m) => (m.name || "").toLowerCase() === trimmedName.toLowerCase()
         );
         if (existingIdx >= 0) {
           if (r.cost > 0) {
@@ -427,15 +435,12 @@ export function TreatmentPlanPage() {
 
       setTreatmentPlans(updatedList);
 
-      // Update patient's treatment charges in the main patient store
       const updatedPatients = patients.map((p) => {
-        if (p.id === patId) {
-          const totalCharges = (p.consultationFee || 0) + (p.iopaCharges || 0) + finalTreatmentCost;
+        if (String(p.id) === String(patId)) {
+          const totalCharges = (p.outstandingBalance || 0) + finalTreatmentCost;
           const outstanding = Math.max(0, totalCharges - (p.totalPaid || 0));
           return {
             ...p,
-            treatmentCharges: finalTreatmentCost,
-            totalCharges,
             outstandingBalance: outstanding,
           };
         }
@@ -472,15 +477,22 @@ export function TreatmentPlanPage() {
     }
   };
 
+  // 100% Crash-Proof Filtering (Guarantees no undefined .toLowerCase() call)
+  const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
+
   const filteredPlans = treatmentPlans.filter((tp) => {
-    const pat = patients.find((p) => p.id === tp.patientId);
-    const term = searchTerm.toLowerCase();
+    if (!safeSearchTerm) return true;
+    const pat = patients.find((p) => String(p.id) === String(tp.patientId));
+    const patName = (pat?.name || "").toLowerCase();
+    const patRegId = (pat?.registrationId || "").toLowerCase();
+    const planDate = (tp.date || "").toLowerCase();
     const procs = Array.isArray(tp.procedures) ? tp.procedures : [];
+    
     return (
-      pat?.name.toLowerCase().includes(term) ||
-      pat?.registrationId.toLowerCase().includes(term) ||
-      tp.date.includes(term) ||
-      procs.some((pr) => pr.procedure?.toLowerCase().includes(term))
+      patName.includes(safeSearchTerm) ||
+      patRegId.includes(safeSearchTerm) ||
+      planDate.includes(safeSearchTerm) ||
+      procs.some((pr) => (pr.procedure || "").toLowerCase().includes(safeSearchTerm))
     );
   });
 
@@ -548,7 +560,7 @@ export function TreatmentPlanPage() {
                 </tr>
               ) : (
                 filteredPlans.map((plan) => {
-                  const pat = patients.find((p) => p.id === plan.patientId);
+                  const pat = patients.find((p) => String(p.id) === String(plan.patientId));
                   const planProcs = Array.isArray(plan.procedures) ? plan.procedures : [];
                   return (
                     <tr key={plan.id} className="hover:bg-muted/30 transition-colors">
@@ -715,7 +727,7 @@ export function TreatmentPlanPage() {
                     {procedureRows.map((row, idx) => {
                       const inputLower = (row.procedure || "").toLowerCase();
                       const matchingProcedures = proceduresMaster.filter((m) =>
-                        m.name.toLowerCase().includes(inputLower)
+                        (m.name || "").toLowerCase().includes(inputLower)
                       );
 
                       return (
@@ -965,7 +977,7 @@ export function TreatmentPlanPage() {
               </div>
 
               {(() => {
-                const pat = patients.find((p) => p.id === viewingPlan.patientId);
+                const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
