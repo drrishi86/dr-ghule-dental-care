@@ -45,6 +45,7 @@ const BILLS_STORAGE_KEY = "clinic_bills_data";
 export function RegistrationPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
+  const isDentist = currentSession?.role?.toLowerCase() === "dentist";
 
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
@@ -328,7 +329,7 @@ export function RegistrationPage() {
   };
 
   const handleDeleteClick = (patientId: string) => {
-    if (currentSession.role === "Receptionist") {
+    if (!isDentist) {
       alert("Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist.");
       return;
     }
@@ -434,7 +435,7 @@ export function RegistrationPage() {
         )}
       </div>
 
-      {/* Patient Directory Ledger with Sr No, Reg ID, Date & Unified Clinical Launchers */}
+      {/* Patient Directory Ledger */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -469,12 +470,12 @@ export function RegistrationPage() {
 
                   return (
                     <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                      {/* 1. Sr. No. */}
+                      {/* Sr. No. */}
                       <td className="px-3 py-3 text-center font-mono font-bold text-muted-foreground">
                         {index + 1}
                       </td>
 
-                      {/* 2. Patient Name */}
+                      {/* Patient Name */}
                       <td className="px-4 py-3 font-semibold text-foreground">
                         <div>{p.name}</div>
                         <div className="text-[10px] text-muted-foreground font-normal">
@@ -482,26 +483,26 @@ export function RegistrationPage() {
                         </div>
                       </td>
 
-                      {/* 3. Registration ID */}
+                      {/* Registration ID */}
                       <td className="px-4 py-3 font-mono font-bold text-primary">
                         <span className="bg-primary/10 px-2 py-0.5 rounded-md">{p.registrationId}</span>
                       </td>
 
-                      {/* 4. Date of Registration */}
+                      {/* Date of Registration */}
                       <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                         {regDateFormatted}
                       </td>
 
-                      {/* 5. Mobile */}
+                      {/* Mobile */}
                       <td className="px-4 py-3 text-muted-foreground font-mono">{p.mobile}</td>
 
-                      {/* 6. Charges / Paid */}
+                      {/* Charges / Paid */}
                       <td className="px-4 py-3">
                         <span className="font-semibold text-foreground">₹{p.totalCharges || 0}</span>
                         <span className="text-[10px] text-muted-foreground ml-1">/ ₹{p.totalPaid || 0}</span>
                       </td>
 
-                      {/* 7. Balance */}
+                      {/* Balance */}
                       <td className="px-4 py-3">
                         {p.isComplimentary ? (
                           <span className="rounded-md bg-blue-100 dark:bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
@@ -514,9 +515,8 @@ export function RegistrationPage() {
                         )}
                       </td>
 
-                      {/* 8. One-Click Module Hub, Edit, View, Print, Delete */}
+                      {/* Actions & Clinical Hub */}
                       <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap relative">
-                        {/* 1-Click Fast Launcher Dropdown for all Patient Modules */}
                         <div className="inline-block text-left relative mr-1">
                           <button
                             type="button"
@@ -550,7 +550,7 @@ export function RegistrationPage() {
                                     <Calendar className="size-3.5 text-blue-500" />
                                     <span>Appointments</span>
                                   </button>
-                                  {currentSession.role === "Dentist" && (
+                                  {isDentist && (
                                     <>
                                       <button
                                         onClick={() => navigateToPatientModule(p, "/clinical-records")}
@@ -596,7 +596,7 @@ export function RegistrationPage() {
                                     <Receipt className="size-3.5 text-emerald-600" />
                                     <span>Billing & Receipts</span>
                                   </button>
-                                  {currentSession.role === "Dentist" && (
+                                  {isDentist && (
                                     <button
                                       onClick={() => navigateToPatientModule(p, "/complete-report")}
                                       className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
@@ -651,7 +651,7 @@ export function RegistrationPage() {
                         <button
                           onClick={() => handleDeleteClick(p.id)}
                           title={
-                            currentSession.role === "Receptionist"
+                            !isDentist
                               ? "Delete Not Allowed for Receptionist"
                               : "Delete Patient (ADMIN123 Required)"
                           }
@@ -1023,7 +1023,7 @@ export function RegistrationPage() {
               >
                 Save Patient Only
               </button>
-              {currentSession.role === "Dentist" && (
+              {isDentist && (
                 <button
                   type="button"
                   onClick={() => handleSavePatient(true)}
