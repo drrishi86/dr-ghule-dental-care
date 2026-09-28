@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import {
   FolderArchive,
@@ -10,12 +10,9 @@ import {
   X,
   Lock,
   ArrowLeft,
-  ArrowRight,
   Save,
   Eye,
   FileText,
-  FileImage,
-  Paperclip,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -33,7 +30,6 @@ const REPORTS_STORAGE_KEY = "clinic_reports_data";
 
 export function ReportsPage() {
   const navigate = useNavigate();
-  const routerState = useRouterState();
 
   // Load patients and reports
   const [patients, setPatients] = useState<Patient[]>(() => {
@@ -72,22 +68,16 @@ export function ReportsPage() {
     localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(reports));
   }, [reports]);
 
-  // Keep patient locked in & trigger auto-open from registration via both URL search and localStorage
+  // Keep patient locked in & listen for auto-open event from Clinical Examination
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const urlParams = new URLSearchParams(window.location.search);
-      const autoUploadFromUrl = urlParams.get("autoUpload") === "true";
-      const patIdFromUrl = urlParams.get("patientId");
-      const autoUploadFromStorage = localStorage.getItem("clinic_auto_open_report") === "true";
-      const lockedId = patIdFromUrl || getActivePatientId() || localStorage.getItem("clinic_active_patient_id") || "";
-
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
       }
-
-      // ONLY open the modal when explicitly navigated with autoUpload
-      if (autoUploadFromUrl || autoUploadFromStorage) {
+      const autoOpen = localStorage.getItem("clinic_auto_open_report");
+      if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_report");
         setEditingReportId(null);
         setReportType("IOPA");
@@ -95,8 +85,12 @@ export function ReportsPage() {
         setUploadedFiles([]);
         setIsUploadModalOpen(true);
       }
-    }
-  }, [routerState.location.search]);
+    };
+
+    handleTrigger();
+    window.addEventListener("clinic_trigger_report_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_report_modal", handleTrigger);
+  }, []);
 
   const activePatient = patients.find((p) => p.id === selectedPatientId);
 
@@ -132,7 +126,7 @@ export function ReportsPage() {
     });
   };
 
-  // Save report
+  // Save report & proceed to prescriptions
   const handleSaveReport = (proceedToPrescription: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
 
@@ -156,13 +150,17 @@ export function ReportsPage() {
 
       setReports(updatedList);
       setActivePatientId(patId);
+      localStorage.setItem("clinic_active_patient_id", patId);
     }
 
     setIsUploadModalOpen(false);
 
     if (proceedToPrescription) {
-      if (patId) setActivePatientId(patId);
+      localStorage.setItem("clinic_auto_open_prescription", "true");
       navigate({ to: "/prescriptions" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_trigger_prescription_modal"));
+      }, 50);
     }
   };
 
@@ -207,12 +205,19 @@ export function ReportsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Skip straight to Prescription even without reports */}
+          {/* Skip straight to Prescription */}
           <button
             type="button"
             onClick={() => {
-              if (activePatient) setActivePatientId(activePatient.id);
+              if (activePatient) {
+                setActivePatientId(activePatient.id);
+                localStorage.setItem("clinic_active_patient_id", activePatient.id);
+              }
+              localStorage.setItem("clinic_auto_open_prescription", "true");
               navigate({ to: "/prescriptions" });
+              setTimeout(() => {
+                window.dispatchEvent(new Event("clinic_trigger_prescription_modal"));
+              }, 50);
             }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted transition cursor-pointer"
           >

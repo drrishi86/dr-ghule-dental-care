@@ -224,17 +224,23 @@ export function ClinicalRecordsPage() {
     localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
   }, [toothConditionsMaster]);
 
+  // Listen for flow open triggers
   useEffect(() => {
-    const lockedId = getActivePatientId();
-    if (lockedId) {
-      setSelectedPatientId(lockedId);
-    }
+    const checkAutoOpen = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+      }
+      const autoOpen = localStorage.getItem("clinic_auto_open_exam");
+      if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_exam");
+        handleOpenNewExam(lockedId || "");
+      }
+    };
 
-    const autoOpen = localStorage.getItem("clinic_auto_open_exam");
-    if (autoOpen === "true") {
-      localStorage.removeItem("clinic_auto_open_exam");
-      handleOpenNewExam(lockedId || "");
-    }
+    checkAutoOpen();
+    window.addEventListener("clinic_trigger_exam_modal", checkAutoOpen);
+    return () => window.removeEventListener("clinic_trigger_exam_modal", checkAutoOpen);
   }, []);
 
   const activePatient = patients.find((p) => p.id === selectedPatientId);
@@ -475,13 +481,15 @@ export function ClinicalRecordsPage() {
 
     setRecords(updatedList);
     setActivePatientId(selectedPatientId);
+    localStorage.setItem("clinic_active_patient_id", selectedPatientId);
     setIsFormOpen(false);
 
     if (proceedToReports) {
-      navigate({
-        to: "/reports",
-        search: { autoUpload: "true", patientId: selectedPatientId },
-      });
+      localStorage.setItem("clinic_auto_open_report", "true");
+      navigate({ to: "/reports" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_trigger_report_modal"));
+      }, 50);
     }
   };
 
@@ -524,7 +532,7 @@ export function ClinicalRecordsPage() {
         type="button"
         onClick={() => handleToothClick(t)}
         title={`Tooth FDI #${t} (${isDeciduous ? "Deciduous" : "Adult"})`}
-        className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 ${
+        className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${
           isActive ? "ring-2 ring-primary ring-offset-1 scale-105" : ""
         } ${
           isTender
@@ -592,7 +600,7 @@ export function ClinicalRecordsPage() {
           className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
         {ledgerSearch && (
-          <button onClick={() => setLedgerSearch("")} className="text-muted-foreground hover:text-foreground">
+          <button onClick={() => setLedgerSearch("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
             <X className="size-4" />
           </button>
         )}
@@ -668,7 +676,7 @@ export function ClinicalRecordsPage() {
                             setClinicalNotes(rec.clinicalNotes || "");
                             setIsFormOpen(true);
                           }}
-                          title="Edit Exam"
+                          title="Edit Clinical Examination"
                           className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Edit className="size-3.5" />

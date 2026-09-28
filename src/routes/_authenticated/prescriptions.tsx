@@ -1,19 +1,19 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import {
-  FileText,
+  Pill,
   Plus,
   Search,
   Trash2,
   Edit,
   Printer,
+  Share2,
   X,
   Lock,
   ArrowLeft,
-  ArrowRight,
   Save,
   Eye,
-  Pill,
+  CheckCircle,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -21,7 +21,10 @@ import {
   Patient,
   PrescriptionRecord,
   PrescriptionItem,
+  MASTER_MEDICINES,
+  MedicineMasterItem,
 } from "@/lib/clinicStore";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   component: PrescriptionsPage,
@@ -29,28 +32,7 @@ export const Route = createFileRoute("/_authenticated/prescriptions")({
 
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const PRESCRIPTIONS_STORAGE_KEY = "clinic_prescriptions_data";
-const MEDICINES_MASTER_KEY = "clinic_medicines_master";
-
-const DEFAULT_MEDICINES_MASTER = [
-  "Amoxicillin 500mg",
-  "Amoxicillin + Clavulanic Acid 625mg",
-  "Metronidazole 400mg",
-  "Aceclofenac + Paracetamol",
-  "Zerodol-SP (Aceclo + Para + Serratio)",
-  "Ibuprofen 400mg + Paracetamol",
-  "Ketorolac DT 10mg",
-  "Pantoprazole 40mg",
-  "Chlorhexidine 0.2% Mouthwash",
-  "Metrogyl DG Gel",
-  "Sensodyne Toothpaste",
-  "Thermoseal RA Toothpaste",
-  "Omnident Gel",
-  "Betadine 2% Gargle",
-];
-
-const DOSAGE_TYPES = ["Tablet", "Capsule", "Syrup", "Toothpaste", "Mouthwash", "Gel"] as const;
-const FREQUENCY_OPTIONS = ["0-0-1", "1-0-0", "1-0-1", "1-1-1", "Stat", "SOS"] as const;
-const INSTRUCTION_TIMINGS = ["After Food", "Before Food", "With Food", "Empty Stomach", "Bedtime", "Anytime"] as const;
+const MEDICINES_STORAGE_KEY = "clinic_medicines_master_data";
 
 export function PrescriptionsPage() {
   const navigate = useNavigate();
@@ -67,132 +49,154 @@ export function PrescriptionsPage() {
     return saved ? JSON.parse(saved) : [];
   });
 
-  const [medicinesMaster, setMedicinesMaster] = useState<string[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_MEDICINES_MASTER;
-    const saved = localStorage.getItem(MEDICINES_MASTER_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_MEDICINES_MASTER;
+  const [medicinesMaster, setMedicinesMaster] = useState<MedicineMasterItem[]>(() => {
+    if (typeof window === "undefined") return MASTER_MEDICINES;
+    const saved = localStorage.getItem(MEDICINES_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : MASTER_MEDICINES;
   });
 
-  // Modal & Search controls
+  // Modal controls
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPrescriptionId, setEditingPrescriptionId] = useState<string | null>(null);
-  const [viewingPrescription, setViewingPrescription] = useState<PrescriptionRecord | null>(null);
+  const [viewingRx, setViewingRx] = useState<PrescriptionRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   // Owner Delete Password protection
-  const [deletePrescriptionId, setDeletePrescriptionId] = useState<string | null>(null);
+  const [deleteRxId, setDeleteRxId] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
 
   // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
 
-  // Prescription Items State
-  const [prescriptionItems, setPrescriptionItems] = useState<PrescriptionItem[]>([
-    {
-      medicineName: "",
-      dosage: "Tablet",
-      frequency: "1-0-1",
-      timing: "After Food",
-      duration: "3 days",
-      specialInstructions: "",
-    },
-  ]);
+  // Form Fields
+  const [items, setItems] = useState<PrescriptionItem[]>([]);
+  const [specialInstructions, setSpecialInstructions] = useState("");
+  const [nextVisit, setNextVisit] = useState("");
+
+  // Medicine Item Builder State
+  const [medSearch, setMedSearch] = useState("");
+  const [selectedMed, setSelectedMed] = useState<MedicineMasterItem | null>(null);
+  const [medDosage, setMedDosage] = useState("");
+  const [medFrequency, setMedFrequency] = useState("1-0-1");
+  const [medDuration, setMedDuration] = useState("5 days");
+  const [medTiming, setMedTiming] = useState<"Before Food" | "After Food">("After Food");
+  const [medInstructions, setMedInstructions] = useState("");
 
   useEffect(() => {
     localStorage.setItem(PRESCRIPTIONS_STORAGE_KEY, JSON.stringify(prescriptions));
   }, [prescriptions]);
 
+  // Keep patient locked in & listen for auto-open event from Reports
   useEffect(() => {
-    localStorage.setItem(MEDICINES_MASTER_KEY, JSON.stringify(medicinesMaster));
-  }, [medicinesMaster]);
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      const autoOpen = localStorage.getItem("clinic_auto_open_prescription");
+      if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_prescription");
+        openNewPrescription(lockedId || "");
+      }
+    };
 
-  useEffect(() => {
-    const lockedId = getActivePatientId();
-    if (lockedId && !selectedPatientId) {
-      setSelectedPatientId(lockedId);
-    }
+    handleTrigger();
+    window.addEventListener("clinic_trigger_prescription_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_prescription_modal", handleTrigger);
   }, []);
 
   const activePatient = patients.find((p) => p.id === selectedPatientId);
 
-  const openNewPrescription = () => {
+  const openNewPrescription = (patIdToUse?: string) => {
+    const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
+    setSelectedPatientId(pId);
     setEditingPrescriptionId(null);
-    setPrescriptionItems([
-      {
-        medicineName: "",
-        dosage: "Tablet",
-        frequency: "1-0-1",
-        timing: "After Food",
-        duration: "3 days",
-        specialInstructions: "",
-      },
-    ]);
+    setItems([]);
+    setSpecialInstructions("");
+    setNextVisit("");
+    resetMedBuilder();
     setIsModalOpen(true);
   };
 
-  const handleAddItem = () => {
-    setPrescriptionItems([
-      ...prescriptionItems,
-      {
-        medicineName: "",
-        dosage: "Tablet",
-        frequency: "1-0-1",
-        timing: "After Food",
-        duration: "3 days",
-        specialInstructions: "",
-      },
-    ]);
+  const resetMedBuilder = () => {
+    setMedSearch("");
+    setSelectedMed(null);
+    setMedDosage("");
+    setMedFrequency("1-0-1");
+    setMedDuration("5 days");
+    setMedTiming("After Food");
+    setMedInstructions("");
   };
 
-  const handleRemoveItem = (index: number) => {
-    if (prescriptionItems.length > 1) {
-      setPrescriptionItems(prescriptionItems.filter((_, i) => i !== index));
+  const handleSelectMed = (med: MedicineMasterItem) => {
+    setSelectedMed(med);
+    setMedDosage(med.strength || "");
+    setMedInstructions(med.instructions || "");
+  };
+
+  const handleAddMedicineItem = () => {
+    if (!selectedMed && !medSearch.trim()) {
+      alert("Please select or enter a medicine name.");
+      return;
     }
+
+    const medName = selectedMed ? selectedMed.name : medSearch.trim();
+    const medType = selectedMed ? selectedMed.type : "Tablet";
+
+    const newItem: PrescriptionItem = {
+      medicineName: medName,
+      type: medType as any,
+      dosage: medDosage || "As directed",
+      frequency: medFrequency,
+      duration: medDuration,
+      instructions: `${medTiming}${medInstructions ? `, ${medInstructions}` : ""}`,
+    };
+
+    setItems([...items, newItem]);
+    resetMedBuilder();
   };
 
-  const handleUpdateItem = (index: number, field: keyof PrescriptionItem, value: any) => {
-    const updated = [...prescriptionItems];
-    updated[index] = { ...updated[index], [field]: value };
-    setPrescriptionItems(updated);
+  const handleRemoveMedicineItem = (idx: number) => {
+    setItems(items.filter((_, i) => i !== idx));
   };
 
-  const handleSavePrescription = (proceedToTreatment: boolean = false) => {
+  const handleSavePrescription = (proceedToTreatmentPlan: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
 
-    if (patId) {
-      const validItems = prescriptionItems.filter((it) => it.medicineName.trim().length > 0);
-
-      // Auto-add new medicine names to master catalog
-      validItems.forEach((it) => {
-        if (!medicinesMaster.includes(it.medicineName.trim())) {
-          setMedicinesMaster((prev) => [...prev, it.medicineName.trim()]);
-        }
-      });
-
-      const presId = editingPrescriptionId || `pres_${Date.now()}`;
-      const newPrescription: PrescriptionRecord = {
-        id: presId,
-        patientId: patId,
-        date: new Date().toLocaleDateString("en-IN"),
-        items: validItems.length > 0 ? validItems : prescriptionItems,
-      };
-
-      let updatedList: PrescriptionRecord[];
-      if (editingPrescriptionId) {
-        updatedList = prescriptions.map((p) => (p.id === editingPrescriptionId ? newPrescription : p));
-      } else {
-        updatedList = [newPrescription, ...prescriptions];
-      }
-
-      setPrescriptions(updatedList);
-      setActivePatientId(patId);
+    if (!patId) {
+      alert("Please select a patient first.");
+      return;
+    }
+    if (items.length === 0) {
+      alert("Please prescribe at least one medication.");
+      return;
     }
 
+    const rxId = editingPrescriptionId || `rx_${Date.now()}`;
+    const newRx: PrescriptionRecord = {
+      id: rxId,
+      patientId: patId,
+      date: new Date().toLocaleDateString("en-IN"),
+      items,
+      instructions: specialInstructions,
+      nextVisit,
+    };
+
+    let updatedList: PrescriptionRecord[];
+    if (editingPrescriptionId) {
+      updatedList = prescriptions.map((r) => (r.id === editingPrescriptionId ? newRx : r));
+    } else {
+      updatedList = [newRx, ...prescriptions];
+    }
+
+    setPrescriptions(updatedList);
+    setActivePatientId(patId);
+    localStorage.setItem("clinic_active_patient_id", patId);
     setIsModalOpen(false);
 
-    if (proceedToTreatment) {
-      if (patId) setActivePatientId(patId);
+    if (proceedToTreatmentPlan) {
       navigate({ to: "/treatment-plan" });
     }
   };
@@ -202,32 +206,37 @@ export function PrescriptionsPage() {
       setPasswordError(true);
       return;
     }
-    if (deletePrescriptionId) {
-      setPrescriptions(prescriptions.filter((p) => p.id !== deletePrescriptionId));
-      setDeletePrescriptionId(null);
+    if (deleteRxId) {
+      setPrescriptions(prescriptions.filter((r) => r.id !== deleteRxId));
+      setDeleteRxId(null);
       setAdminPassword("");
       setPasswordError(false);
     }
   };
 
-  const filteredPrescriptions = prescriptions.filter((p) => {
-    const pat = patients.find((pt) => pt.id === p.patientId);
+  const filteredMedicines = medicinesMaster.filter((m) =>
+    m.name.toLowerCase().includes(medSearch.toLowerCase())
+  );
+
+  const filteredPrescriptions = prescriptions.filter((rx) => {
+    const pat = patients.find((p) => p.id === rx.patientId);
     const term = searchTerm.toLowerCase();
+    const medsText = rx.items?.map((i) => i.medicineName).join(" ").toLowerCase() || "";
     return (
       pat?.name.toLowerCase().includes(term) ||
       pat?.registrationId.toLowerCase().includes(term) ||
-      p.date.includes(term) ||
-      p.items.some((it) => it.medicineName.toLowerCase().includes(term))
+      rx.date.includes(term) ||
+      medsText.includes(term)
     );
   });
 
   return (
     <div className="space-y-4">
-      {/* Top Banner */}
+      {/* Top Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
         <div>
           <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <FileText className="size-5 text-primary" />
+            <Pill className="size-5 text-primary" />
             Prescriptions Manager
           </h1>
           <p className="text-xs text-muted-foreground">
@@ -235,8 +244,8 @@ export function PrescriptionsPage() {
           </p>
         </div>
         <button
-          onClick={openNewPrescription}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition"
+          onClick={() => openNewPrescription()}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
         >
           <Plus className="size-4" />
           + Create New Prescription
@@ -254,7 +263,7 @@ export function PrescriptionsPage() {
           className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground">
+          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
             <X className="size-4" />
           </button>
         )}
@@ -281,54 +290,66 @@ export function PrescriptionsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredPrescriptions.map((pres) => {
-                  const pat = patients.find((p) => p.id === pres.patientId);
+                filteredPrescriptions.map((rx) => {
+                  const pat = patients.find((p) => p.id === rx.patientId);
                   return (
-                    <tr key={pres.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{pres.date}</td>
+                    <tr key={rx.id} className="hover:bg-muted/30 transition-colors">
+                      <td className="px-4 py-3 font-mono text-muted-foreground">{rx.date}</td>
                       <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || "—"}</td>
                       <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || "Unknown"}</td>
                       <td className="px-4 py-3 text-foreground">
-                        {pres.items.map((it) => it.medicineName).filter(Boolean).join(", ") || "Rx items"}
+                        {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
                       </td>
                       <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
                         <button
-                          onClick={() => setViewingPrescription(pres)}
-                          title="View Rx Slip"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() => setViewingRx(rx)}
+                          title="View / Print Rx Slip"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Eye className="size-3.5" />
                         </button>
                         <button
                           onClick={() => {
-                            setEditingPrescriptionId(pres.id);
-                            setSelectedPatientId(pres.patientId);
-                            setPrescriptionItems(pres.items);
+                            setEditingPrescriptionId(rx.id);
+                            setSelectedPatientId(rx.patientId);
+                            setItems(rx.items || []);
+                            setSpecialInstructions(rx.instructions || "");
+                            setNextVisit(rx.nextVisit || "");
                             setIsModalOpen(true);
                           }}
-                          title="Edit Rx"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          title="Edit Prescription"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Edit className="size-3.5" />
                         </button>
                         <button
                           onClick={() => {
-                            setViewingPrescription(pres);
+                            setViewingRx(rx);
                             setTimeout(() => window.print(), 200);
                           }}
                           title="Print Rx"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Printer className="size-3.5" />
                         </button>
                         <button
                           onClick={() => {
-                            setDeletePrescriptionId(pres.id);
+                            setViewingRx(rx);
+                            setTimeout(() => window.print(), 200);
+                          }}
+                          title="Share Rx PDF"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
+                        >
+                          <Share2 className="size-3.5" />
+                        </button>
+                        <button
+                          onClick={() => {
+                            setDeleteRxId(rx.id);
                             setAdminPassword("");
                             setPasswordError(false);
                           }}
                           title="Delete Rx"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                         >
                           <Trash2 className="size-3.5" />
                         </button>
@@ -342,7 +363,7 @@ export function PrescriptionsPage() {
         </div>
       </div>
 
-      {/* Prescription Form Modal */}
+      {/* Create / Edit Prescription Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4 text-xs font-sans">
@@ -350,22 +371,22 @@ export function PrescriptionsPage() {
               <div>
                 <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Pill className="size-4 text-primary" />
-                  {editingPrescriptionId ? "Edit Prescription" : "Create New Prescription"}
+                  {editingPrescriptionId ? "Edit Prescription Slip" : "Create New Prescription"}
                 </h2>
                 <p className="text-[10px] text-muted-foreground">
-                  Dr. Ghule Dental Care & Root Canal Centre · Prescription Module
+                  Dr. Ghule Dental Care & Root Canal Centre · Patient Medication Rx
                 </p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
 
-            {/* Patient Header & Search */}
+            {/* Patient Header Lock */}
             <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex-1">
                 <label className="block font-bold text-foreground mb-1">
-                  Patient Name (Locked In)
+                  Patient Name * (Locked In)
                 </label>
                 {activePatient ? (
                   <div className="flex items-center gap-2">
@@ -374,7 +395,7 @@ export function PrescriptionsPage() {
                     <span className="text-muted-foreground text-xs">· {activePatient.age} yrs · {activePatient.gender}</span>
                   </div>
                 ) : (
-                  <p className="text-muted-foreground">Select a patient from directory:</p>
+                  <p className="text-destructive font-semibold">No patient locked in. Select from directory:</p>
                 )}
               </div>
 
@@ -400,152 +421,202 @@ export function PrescriptionsPage() {
               </div>
             </div>
 
-            {/* Dynamic Medicine Items Rows */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-foreground">Medicines & Instructions</span>
-                <button
-                  type="button"
-                  onClick={handleAddItem}
-                  className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20"
-                >
-                  <Plus className="size-3.5" />
-                  + Add Medicine
-                </button>
+            {/* Medicine Selector & Dosage Form */}
+            <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-3">
+              <h3 className="font-bold text-foreground">Add Medication</h3>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div className="space-y-1">
+                  <label className="block font-semibold">Search Medicine *</label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      placeholder="Type medicine name (e.g. Amoxicillin)..."
+                      value={medSearch}
+                      onChange={(e) => {
+                        setMedSearch(e.target.value);
+                        setSelectedMed(null);
+                      }}
+                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                    />
+                  </div>
+
+                  {medSearch && !selectedMed && (
+                    <div className="max-h-32 overflow-y-auto rounded-lg border border-border bg-background p-1 space-y-0.5 mt-1">
+                      {filteredMedicines.map((m) => (
+                        <div
+                          key={m.id}
+                          onClick={() => handleSelectMed(m)}
+                          className="p-1.5 hover:bg-muted rounded cursor-pointer flex items-center justify-between"
+                        >
+                          <span className="font-semibold">{m.name}</span>
+                          <span className="text-[10px] text-muted-foreground">{m.type}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {selectedMed && (
+                    <div className="rounded-md bg-emerald-500/10 border border-emerald-500/30 p-1.5 flex items-center justify-between mt-1">
+                      <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                        {selectedMed.name} ({selectedMed.type})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMed(null)}
+                        className="text-muted-foreground hover:text-destructive text-[11px]"
+                      >
+                        Change
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-semibold">Frequency (Timing)</label>
+                  <div className="grid grid-cols-4 gap-1">
+                    {["1-0-1", "1-1-1", "1-0-0", "0-0-1"].map((freq) => (
+                      <button
+                        key={freq}
+                        type="button"
+                        onClick={() => setMedFrequency(freq)}
+                        className={`rounded-lg py-1.5 text-center font-mono text-[11px] font-bold border ${
+                          medFrequency === freq
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "border-border bg-background text-muted-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {freq}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Or custom frequency (e.g. SOS / STAT)..."
+                    value={medFrequency}
+                    onChange={(e) => setMedFrequency(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs mt-1"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block font-semibold">Duration & Timing</label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <select
+                      value={medDuration}
+                      onChange={(e) => setMedDuration(e.target.value)}
+                      className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs"
+                    >
+                      <option value="3 days">3 days</option>
+                      <option value="5 days">5 days</option>
+                      <option value="7 days">7 days</option>
+                      <option value="10 days">10 days</option>
+                      <option value="14 days">14 days</option>
+                      <option value="As needed (SOS)">As needed (SOS)</option>
+                    </select>
+
+                    <select
+                      value={medTiming}
+                      onChange={(e) => setMedTiming(e.target.value as any)}
+                      className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs font-semibold"
+                    >
+                      <option value="After Food">After Food</option>
+                      <option value="Before Food">Before Food</option>
+                    </select>
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder="Specific instruction (e.g. with warm water)..."
+                    value={medInstructions}
+                    onChange={(e) => setMedInstructions(e.target.value)}
+                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs mt-1"
+                  />
+                </div>
               </div>
 
-              <div className="space-y-3">
-                {prescriptionItems.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-xl border border-border bg-muted/20 p-3 space-y-2 relative"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-muted-foreground">
-                        Medicine #{idx + 1}
-                      </span>
-                      {prescriptionItems.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItem(idx)}
-                          className="text-destructive text-[11px] hover:underline"
-                        >
-                          Remove medicine
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                      {/* Medicine Search or Select from Directory */}
-                      <div className="md:col-span-2">
-                        <label className="block text-[10px] font-semibold text-muted-foreground mb-0.5">
-                          Medicine Name (Select from Master or type custom)
-                        </label>
-                        <input
-                          type="text"
-                          list={`meds-list-${idx}`}
-                          placeholder="e.g. Amoxicillin 500mg, Aceclofenac..."
-                          value={item.medicineName}
-                          onChange={(e) => handleUpdateItem(idx, "medicineName", e.target.value)}
-                          className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
-                        />
-                        <datalist id={`meds-list-${idx}`}>
-                          {medicinesMaster.map((m) => (
-                            <option key={m} value={m} />
-                          ))}
-                        </datalist>
-                      </div>
-
-                      {/* Dosage */}
-                      <div>
-                        <label className="block text-[10px] font-semibold text-muted-foreground mb-0.5">
-                          Dosage Form
-                        </label>
-                        <select
-                          value={item.dosage}
-                          onChange={(e) => handleUpdateItem(idx, "dosage", e.target.value)}
-                          className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs"
-                        >
-                          {DOSAGE_TYPES.map((d) => (
-                            <option key={d} value={d}>
-                              {d}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-                      {/* Frequency */}
-                      <div>
-                        <label className="block text-[10px] font-semibold text-muted-foreground mb-0.5">
-                          Frequency
-                        </label>
-                        <select
-                          value={item.frequency}
-                          onChange={(e) => handleUpdateItem(idx, "frequency", e.target.value)}
-                          className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-mono"
-                        >
-                          {FREQUENCY_OPTIONS.map((f) => (
-                            <option key={f} value={f}>
-                              {f}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Instruction / Timing */}
-                      <div>
-                        <label className="block text-[10px] font-semibold text-muted-foreground mb-0.5">
-                          Instruction (Timing)
-                        </label>
-                        <select
-                          value={item.timing}
-                          onChange={(e) => handleUpdateItem(idx, "timing", e.target.value)}
-                          className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs"
-                        >
-                          {INSTRUCTION_TIMINGS.map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      {/* Duration */}
-                      <div>
-                        <label className="block text-[10px] font-semibold text-muted-foreground mb-0.5">
-                          Duration
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. 3 days / 5 days"
-                          value={item.duration}
-                          onChange={(e) => handleUpdateItem(idx, "duration", e.target.value)}
-                          className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs"
-                        />
-                      </div>
-
-                      {/* Special Instruction */}
-                      <div>
-                        <label className="block text-[10px] font-semibold text-muted-foreground mb-0.5">
-                          Special Instruction
-                        </label>
-                        <input
-                          type="text"
-                          placeholder="e.g. Warm water gargles"
-                          value={item.specialInstructions}
-                          onChange={(e) => handleUpdateItem(idx, "specialInstructions", e.target.value)}
-                          className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={handleAddMedicineItem}
+                  className="inline-flex items-center gap-1 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                >
+                  <Plus className="size-3.5" />
+                  + Add to Prescription Slip
+                </button>
               </div>
             </div>
 
-            {/* Action Buttons */}
+            {/* Added Medications Table */}
+            <div className="rounded-xl border border-border overflow-hidden">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px] font-bold">
+                  <tr>
+                    <th className="px-3 py-2 w-10 text-center">#</th>
+                    <th className="px-3 py-2">Medicine</th>
+                    <th className="px-3 py-2">Frequency</th>
+                    <th className="px-3 py-2">Duration</th>
+                    <th className="px-3 py-2">Instructions</th>
+                    <th className="px-3 py-2 text-right">Remove</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {items.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
+                        No medications added yet. Use the section above to add medicines.
+                      </td>
+                    </tr>
+                  ) : (
+                    items.map((item, idx) => (
+                      <tr key={idx} className="hover:bg-muted/20">
+                        <td className="px-3 py-2 text-center font-bold text-muted-foreground">{idx + 1}</td>
+                        <td className="px-3 py-2 font-bold text-foreground">
+                          {item.type} {item.medicineName} {item.dosage ? `(${item.dosage})` : ""}
+                        </td>
+                        <td className="px-3 py-2 font-mono font-bold text-primary">{item.frequency}</td>
+                        <td className="px-3 py-2 text-foreground">{item.duration}</td>
+                        <td className="px-3 py-2 text-muted-foreground">{item.instructions}</td>
+                        <td className="px-3 py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveMedicineItem(idx)}
+                            className="p-1 text-muted-foreground hover:text-destructive cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Instructions & Next Visit */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">General / Special Advice</label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Drink plenty of water, soft diet for 3 days, do not spit vigorously..."
+                  value={specialInstructions}
+                  onChange={(e) => setSpecialInstructions(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background p-2.5 outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold mb-1">Next Visit / Review Date</label>
+                <input
+                  type="date"
+                  value={nextVisit}
+                  onChange={(e) => setNextVisit(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                />
+              </div>
+            </div>
+
+            {/* Modal Actions */}
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-border pt-4 gap-2">
               <button
                 type="button"
@@ -553,34 +624,34 @@ export function PrescriptionsPage() {
                   if (activePatient) setActivePatientId(activePatient.id);
                   navigate({ to: "/reports" });
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <ArrowLeft className="size-3.5" />
-                Back to Reports
+                ← Back to Reports
               </button>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted"
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSavePrescription(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
                 >
                   <Save className="size-3.5" />
-                  Save Prescription
+                  Save Prescription Only
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSavePrescription(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
                 >
-                  Save & Proceed to Treatment Plan →
+                  Save & Treatment Plan →
                 </button>
               </div>
             </div>
@@ -588,8 +659,8 @@ export function PrescriptionsPage() {
         </div>
       )}
 
-      {/* Delete Modal (ADMIN123 Password Protected) */}
-      {deletePrescriptionId && (
+      {/* Delete Modal ADMIN123 */}
+      {deleteRxId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
             <div className="flex items-center gap-2 text-destructive font-bold text-sm">
@@ -597,29 +668,29 @@ export function PrescriptionsPage() {
               Owner Authentication Required
             </div>
             <p className="text-muted-foreground">
-              Deleting a prescription is restricted to the clinic owner. Please enter password:
+              Deleting a prescription record is restricted to the clinic owner. Please enter password:
             </p>
             <input
               type="password"
-              placeholder="Enter ADMIN123"
+              placeholder="Enter password..."
               value={adminPassword}
               onChange={(e) => {
                 setAdminPassword(e.target.value);
                 setPasswordError(false);
               }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
             />
             {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => setDeletePrescriptionId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground"
+                onClick={() => setDeleteRxId(null)}
+                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90"
+                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
               >
                 Confirm Delete
               </button>
@@ -628,39 +699,25 @@ export function PrescriptionsPage() {
         </div>
       )}
 
-      {/* View / Printable Rx Slip */}
-      {viewingPrescription && (
+      {/* Printable Rx Slip Modal */}
+      {viewingRx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <FileText className="size-4 text-primary" />
-                Prescription Slip (Rx)
+                <Pill className="size-4 text-primary" />
+                Clinic Prescription Slip
               </h3>
-              <button onClick={() => setViewingPrescription(null)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setViewingRx(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
-              {/* Letterhead */}
-              <div className="text-center border-b border-border/60 pb-3">
-                <p className="font-bold text-base text-foreground">Dr. Ghule Dental Care & Root Canal Centre</p>
-                <p className="text-[10px] text-muted-foreground">
-                  Centre of Excellence for Microdentistry, Root Canal Treatment & Implants
-                </p>
-                <p className="text-[10px] text-muted-foreground">
-                  1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai · Ph: 9067801333
-                </p>
-                <div className="text-[10px] text-muted-foreground mt-1 flex justify-center gap-4">
-                  <span>Dr. Hrishikesh Ghule (MDS Endodontics & Implants) Reg A-16133</span>
-                  <span>Dr. Ashwini Shep Ghule (BDS Chief Dentist) Reg A-35976</span>
-                </div>
-              </div>
+            <div className="rounded-xl border border-border/80 bg-background p-4 space-y-3">
+              <ClinicLetterhead compact={true} />
 
-              {/* Patient Meta */}
               {(() => {
-                const pat = patients.find((p) => p.id === viewingPrescription.patientId);
+                const pat = patients.find((p) => p.id === viewingRx.patientId);
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
@@ -668,65 +725,64 @@ export function PrescriptionsPage() {
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId}</span></p>
                     </div>
                     <div className="text-right">
-                      <p><span className="text-muted-foreground">Date:</span> {viewingPrescription.date}</p>
+                      <p><span className="text-muted-foreground">Date:</span> {viewingRx.date}</p>
                       <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age} yrs · {pat?.gender}</p>
                     </div>
                   </div>
                 );
               })()}
 
-              {/* Rx Symbol & Items Table */}
-              <div className="space-y-2">
-                <p className="font-serif text-lg font-bold text-primary italic">℞</p>
-                <table className="w-full text-left border border-border/60">
-                  <thead className="bg-muted/50 text-[10px] uppercase font-bold text-muted-foreground border-b border-border/60">
+              <div className="space-y-3 pt-2">
+                <div className="text-sm font-bold text-primary">℞</div>
+                <table className="w-full text-left text-xs border border-border/60">
+                  <thead className="bg-muted/40 border-b border-border/60 text-[10px] font-bold text-muted-foreground uppercase">
                     <tr>
                       <th className="p-2">#</th>
-                      <th className="p-2">Medicine Name & Form</th>
+                      <th className="p-2">Medication</th>
                       <th className="p-2">Frequency</th>
-                      <th className="p-2">Timing</th>
                       <th className="p-2">Duration</th>
                       <th className="p-2">Instructions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/60 text-xs">
-                    {viewingPrescription.items.map((it, i) => (
-                      <tr key={i}>
-                        <td className="p-2 font-mono">{i + 1}</td>
-                        <td className="p-2">
-                          <strong>{it.medicineName}</strong>
-                          <span className="text-[10px] text-muted-foreground ml-1">({it.dosage})</span>
+                  <tbody className="divide-y divide-border/60">
+                    {viewingRx.items?.map((it, idx) => (
+                      <tr key={idx}>
+                        <td className="p-2 font-bold text-muted-foreground">{idx + 1}</td>
+                        <td className="p-2 font-bold text-foreground">
+                          {it.type} {it.medicineName} {it.dosage ? `(${it.dosage})` : ""}
                         </td>
-                        <td className="p-2 font-mono font-semibold">{it.frequency}</td>
-                        <td className="p-2">{it.timing}</td>
-                        <td className="p-2">{it.duration}</td>
-                        <td className="p-2 text-muted-foreground">{it.specialInstructions || "—"}</td>
+                        <td className="p-2 font-mono font-bold text-primary">{it.frequency}</td>
+                        <td className="p-2 text-foreground">{it.duration}</td>
+                        <td className="p-2 text-muted-foreground">{it.instructions}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+
+                {viewingRx.instructions && (
+                  <p className="pt-2"><strong className="text-muted-foreground">Advice:</strong> {viewingRx.instructions}</p>
+                )}
+                {viewingRx.nextVisit && (
+                  <p><strong className="text-muted-foreground">Next Review Visit:</strong> {viewingRx.nextVisit}</p>
+                )}
               </div>
 
-              {/* Doctor Sign */}
-              <div className="pt-6 flex justify-between items-end text-[11px]">
-                <p className="text-[10px] text-muted-foreground">Valid for 7 days from date of issue</p>
-                <div className="text-right">
-                  <p className="border-t border-border pt-1 font-bold">Authorized Doctor's Signature</p>
-                  <p className="text-[10px] text-muted-foreground">Dr. Ghule Dental Care</p>
-                </div>
+              <div className="pt-6 text-right border-t border-border/60">
+                <p className="text-[10px] text-muted-foreground">Doctor's Signature</p>
+                <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule (B.D.S)</p>
               </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => setViewingPrescription(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground"
+                onClick={() => setViewingRx(null)}
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Close
               </button>
               <button
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print / Save PDF
