@@ -22,6 +22,7 @@ import {
   CheckSquare,
   FileSpreadsheet,
   ChevronDown,
+  Download,
 } from "lucide-react";
 import {
   Patient,
@@ -31,6 +32,7 @@ import {
   setActivePatientId,
   getCurrentUserSession,
   BillRecord,
+  exportPatientsToCSV,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -415,6 +417,17 @@ export function RegistrationPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Export to Excel (CSV) Button */}
+          <button
+            type="button"
+            onClick={() => exportPatientsToCSV(filteredPatients)}
+            title="Export patient directory to Excel (CSV)"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-muted transition cursor-pointer"
+          >
+            <Download className="size-4 text-emerald-600" />
+            Export to Excel (CSV)
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -467,7 +480,6 @@ export function RegistrationPage() {
                 <th className="px-4 py-3">Patient Name</th>
                 <th className="px-4 py-3">Registration ID</th>
                 <th className="px-4 py-3">Date of Reg</th>
-                {/* REPLACED: Mobile column replaced with Final Treatment Cost */}
                 <th className="px-4 py-3">Final Treatment Cost</th>
                 <th className="px-4 py-3">Charges / Paid</th>
                 <th className="px-4 py-3">Balance</th>
@@ -1172,7 +1184,7 @@ export function RegistrationPage() {
               </div>
 
               <div className="pt-2 text-right">
-                <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
+                <p className="text-[10px] text-muted-foreground">Doctor's Signature</p>
                 <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
