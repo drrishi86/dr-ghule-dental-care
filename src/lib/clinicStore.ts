@@ -370,12 +370,28 @@ export function generateReceiptNo(): string {
   return `REC-${year}-${random}`;
 }
 
-// ---------------- CSV EXPORT FUNCTIONS (NEW) ----------------
-export function exportPatientsToCSV(patientsList?: Patient[]): void {
+// ---------------- CSV EXPORT FUNCTIONS (FINANCIAL YEAR SUPPORT) ----------------
+export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
   if (typeof window === "undefined") return;
-  const list = patientsList || getLocalPatients();
+  let list = patientsList || getLocalPatients();
+
+  if (financialYear && financialYear !== "All") {
+    // Financial year format e.g. "2025-2026" (Apr 1 2025 to Mar 31 2026)
+    const [startYr, endYr] = financialYear.split("-").map(Number);
+    list = list.filter((p) => {
+      if (!p.createdAt) return true;
+      const d = new Date(p.createdAt);
+      const year = d.getFullYear();
+      const month = d.getMonth() + 1; // 1-12
+      // Financial year: April (month >= 4) of startYr OR Jan-Mar (month <= 3) of endYr
+      if (year === startYr && month >= 4) return true;
+      if (year === endYr && month <= 3) return true;
+      return false;
+    });
+  }
+
   if (list.length === 0) {
-    alert("No patients in directory to export.");
+    alert("No patients found for the selected period to export.");
     return;
   }
 
@@ -415,24 +431,46 @@ export function exportPatientsToCSV(patientsList?: Patient[]): void {
     `"${p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-IN") : ""}"`,
   ]);
 
+  const fySuffix = financialYear && financialYear !== "All" ? `-${financialYear}` : "-all-time";
   const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  const dateStr = new Date().toISOString().slice(0, 10);
   a.href = url;
-  a.download = `dr-ghule-patients-directory-${dateStr}.csv`;
+  a.download = `dr-ghule-patients${fySuffix}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
 }
 
-export function exportExpensesToCSV(expensesList?: ExpenseRecord[]): void {
+export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYear?: string): void {
   if (typeof window === "undefined") return;
-  const list = expensesList || getLocalExpenses();
+  let list = expensesList || getLocalExpenses();
+
+  if (financialYear && financialYear !== "All") {
+    const [startYr, endYr] = financialYear.split("-").map(Number);
+    list = list.filter((e) => {
+      if (!e.date) return true;
+      // parse DD/MM/YYYY or YYYY-MM-DD
+      let d: Date;
+      if (e.date.includes("/")) {
+        const parts = e.date.split("/");
+        d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+      } else {
+        d = new Date(e.date);
+      }
+      if (isNaN(d.getTime())) return true;
+      const year = d.getFullYear();
+      const month = d.getMonth() + 1;
+      if (year === startYr && month >= 4) return true;
+      if (year === endYr && month <= 3) return true;
+      return false;
+    });
+  }
+
   if (list.length === 0) {
-    alert("No expenses recorded to export.");
+    alert("No expenses found for the selected period to export.");
     return;
   }
 
@@ -460,13 +498,13 @@ export function exportExpensesToCSV(expensesList?: ExpenseRecord[]): void {
     `"${e.status || "Paid"}"`,
   ]);
 
+  const fySuffix = financialYear && financialYear !== "All" ? `-${financialYear}` : "-all-time";
   const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
   const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  const dateStr = new Date().toISOString().slice(0, 10);
   a.href = url;
-  a.download = `dr-ghule-clinic-expenses-${dateStr}.csv`;
+  a.download = `dr-ghule-expenses${fySuffix}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

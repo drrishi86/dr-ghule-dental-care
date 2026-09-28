@@ -11,12 +11,16 @@ import {
   CheckCircle2,
   Stethoscope,
   Filter,
+  Download,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   Patient,
   BillRecord,
   TreatmentPlanRecord,
   WorkdoneItem,
+  exportPatientsToCSV,
+  exportExpensesToCSV,
 } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/_authenticated/analysis")({
@@ -33,6 +37,7 @@ const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 export function AnalysisPage() {
   // Period filter: Month-wise vs Financial Year-wise
   const [periodMode, setPeriodMode] = useState<"month" | "financialYear">("month");
+  const [selectedFY, setSelectedFY] = useState<string>("2025-2026");
 
   // Read data from central stores
   const patients: Patient[] = useMemo(() => {
@@ -86,9 +91,7 @@ export function AnalysisPage() {
   // Monthly Period-Wise Patient Volume Breakdown
   const monthlyBreakdown = useMemo(() => {
     const map: Record<string, { total: number; consultOnly: number; treatment: number; income: number }> = {};
-
     patients.forEach((p) => {
-      // Extract YYYY-MM from registrationId or createdAt
       const monthKey = p.registrationId ? p.registrationId.substring(0, 7) : new Date().toISOString().substring(0, 7);
       if (!map[monthKey]) {
         map[monthKey] = { total: 0, consultOnly: 0, treatment: 0, income: 0 };
@@ -100,7 +103,6 @@ export function AnalysisPage() {
         map[monthKey].consultOnly += 1;
       }
     });
-
     receipts.forEach((r) => {
       let key = new Date().toISOString().substring(0, 7);
       if (r.date && r.date.includes("/")) {
@@ -114,7 +116,6 @@ export function AnalysisPage() {
       }
       map[key].income += Number(r.amount) || 0;
     });
-
     return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
   }, [patients, receipts]);
 
@@ -122,8 +123,9 @@ export function AnalysisPage() {
   const procedureAnalytics = useMemo(() => {
     const stats: Record<string, { count: number; totalRev: number }> = {};
     treatmentPlans.forEach((tp) => {
-      tp.procedures.forEach((p) => {
-        const name = p.procedure.trim() || "General Procedure";
+      const procs = tp.procedures || tp.items || [];
+      procs.forEach((p: any) => {
+        const name = (p.procedure || p.procedureName || "").trim() || "General Procedure";
         if (!stats[name]) {
           stats[name] = { count: 0, totalRev: 0 };
         }
@@ -131,7 +133,6 @@ export function AnalysisPage() {
         stats[name].totalRev += Number(p.cost) || 0;
       });
     });
-
     return Object.entries(stats)
       .map(([name, data]) => ({ name, ...data }))
       .sort((a, b) => b.totalRev - a.totalRev);
@@ -155,7 +156,6 @@ export function AnalysisPage() {
       if (!stats[year]) stats[year] = { newPatients: 0, recalls: 0 };
       stats[year].newPatients += 1;
     });
-
     return Object.entries(stats).sort((a, b) => b[0].localeCompare(a[0]));
   }, [patients]);
 
@@ -173,30 +173,68 @@ export function AnalysisPage() {
           </p>
         </div>
 
-        {/* Month-wise vs Financial Year-wise Toggle */}
-        <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-border p-0.5 bg-muted/40">
-            <button
-              onClick={() => setPeriodMode("month")}
-              className={`rounded-lg px-3 py-1.5 font-bold transition ${
-                periodMode === "month"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground"
-              }`}
+        {/* Financial Year & Period Controls + CSV Export Hub */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 bg-card border border-border rounded-xl px-2.5 py-1">
+            <span className="text-[11px] font-semibold text-muted-foreground">Financial Year:</span>
+            <select
+              value={selectedFY}
+              onChange={(e) => setSelectedFY(e.target.value)}
+              className="bg-transparent text-xs font-bold text-foreground outline-none cursor-pointer"
             >
-              Month-wise
+              <option value="2025-2026">2025-2026</option>
+              <option value="2026-2027">2026-2027</option>
+              <option value="All">All Time</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => exportPatientsToCSV(undefined, selectedFY)}
+              title="Download Patient Directory for selected Financial Year"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
+            >
+              <Download className="size-3.5" />
+              Export Patients (FY {selectedFY})
             </button>
             <button
-              onClick={() => setPeriodMode("financialYear")}
-              className={`rounded-lg px-3 py-1.5 font-bold transition ${
-                periodMode === "financialYear"
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "text-muted-foreground"
-              }`}
+              type="button"
+              onClick={() => exportExpensesToCSV(undefined, selectedFY)}
+              title="Download Clinic Expenses for selected Financial Year"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 transition cursor-pointer"
             >
-              Financial Year-wise
+              <FileSpreadsheet className="size-3.5" />
+              Export Expenses (FY {selectedFY})
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Period-wise Toggle */}
+      <div className="flex items-center justify-between bg-card border border-border rounded-xl p-3">
+        <span className="font-bold text-foreground">Analysis Display Mode:</span>
+        <div className="flex rounded-xl border border-border p-0.5 bg-muted/40">
+          <button
+            onClick={() => setPeriodMode("month")}
+            className={`rounded-lg px-3 py-1.5 font-bold transition cursor-pointer ${
+              periodMode === "month"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground"
+            }`}
+          >
+            Month-wise
+          </button>
+          <button
+            onClick={() => setPeriodMode("financialYear")}
+            className={`rounded-lg px-3 py-1.5 font-bold transition cursor-pointer ${
+              periodMode === "financialYear"
+                ? "bg-primary text-primary-foreground shadow-xs"
+                : "text-muted-foreground"
+            }`}
+          >
+            Financial Year-wise
+          </button>
         </div>
       </div>
 
@@ -211,7 +249,6 @@ export function AnalysisPage() {
           </p>
           <span className="text-[10px] text-muted-foreground">From all receipts & instalments</span>
         </div>
-
         <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
             Total Clinic Expenses
@@ -221,7 +258,6 @@ export function AnalysisPage() {
           </p>
           <span className="text-[10px] text-muted-foreground">Lab, payroll, supplies & overheads</span>
         </div>
-
         <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
             Net Clinic Balance Margin
@@ -231,7 +267,6 @@ export function AnalysisPage() {
           </p>
           <span className="text-[10px] text-muted-foreground">Revenue minus operating expenses</span>
         </div>
-
         <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
             Outstanding Patient Dues
@@ -258,7 +293,6 @@ export function AnalysisPage() {
             {periodMode === "month" ? "Month (YYYY-MM)" : "Financial Year (Apr-Mar)"}
           </span>
         </div>
-
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
@@ -304,7 +338,6 @@ export function AnalysisPage() {
               Most performed dental procedures ranked by volume and total billing.
             </p>
           </div>
-
           <div className="overflow-x-auto max-h-60 overflow-y-auto">
             <table className="w-full text-left">
               <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground sticky top-0">
@@ -350,7 +383,6 @@ export function AnalysisPage() {
               {balanceDuePatients.length} Due Cases
             </span>
           </div>
-
           <div className="overflow-x-auto max-h-60 overflow-y-auto">
             <table className="w-full text-left">
               <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground sticky top-0">
@@ -396,7 +428,6 @@ export function AnalysisPage() {
             Annual clinic patient inflow and recall retention metrics.
           </p>
         </div>
-
         <div className="overflow-x-auto">
           <table className="w-full text-left">
             <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
