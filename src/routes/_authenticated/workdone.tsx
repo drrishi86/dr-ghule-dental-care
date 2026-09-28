@@ -17,6 +17,7 @@ import {
   Activity,
   ChevronDown,
   FileText,
+  Loader2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -24,6 +25,7 @@ import {
   Patient,
   WorkdoneItem,
 } from "@/lib/clinicStore";
+import { generateAndSharePDF } from "@/lib/pdfShare";
 
 export const Route = createFileRoute("/_authenticated/workdone")({
   component: WorkdonePage,
@@ -69,7 +71,7 @@ const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = 
       "दात काढलेल्या ठिकाणी वारंवार बोट लावून तपासू नये.",
       "दोन दिवस थंड (आईस्क्रीम / पाणी / दूध / बर्फ), मऊ, पातळ खाणे. ग्लास तोंडाला लावून पाणी प्या. स्ट्रॉ ने पिऊ नका.",
       "थंड पदार्थ (आईस्क्रीम / बर्फ) वारंवार लावल्यास सूज कमी होते.",
-      "गरम कपड्याने शेकणे, झंडू बाम लावणे, चोळणे अजिबात करू नये. यामुळे सूज येते/वाढते.",
+      "गरम कपड्याने शेकने, झंडू बाम लावणे, चोळणे अजिबात करू नये. यामुळे सूज येते/वाढते.",
       "दात काढल्यानंतर, पहिले दोन दिवस, दिलेले गुळण्या करण्याचे औषधाने / थंड पाण्याने चूळ भरून जखम साफ ठेवण्याची काळजी घेणे.",
       "या दोन दिवसानंतर, जंतुनाशक औषध किंवा कोमट पाण्यात मीठ टाकून ३-४ वेळा गुळण्या करणे.",
       "शस्त्रक्रिया करून दात काढलेला असल्यास सदर बाजूला २ ते ८ दिवसांपर्यंत सूज असणे, वेदना असणे, तोंड कमी उघडणे, चावता न येणे, ई. हे अपेक्षित असते.",
@@ -175,14 +177,17 @@ export function WorkdonePage() {
     }
   });
 
+  // Modal & Search controls
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
   const [activePostOpKey, setActivePostOpKey] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isSharingPdf, setIsSharingPdf] = useState(false);
 
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
 
+  // Owner Delete Password ADMIN123
   const [deleteRecordId, setDeleteRecordId] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
@@ -525,7 +530,7 @@ export function WorkdonePage() {
             Workdone Manager & Clinical Work Log
           </h1>
           <p className="text-xs text-muted-foreground">
-            Recorded clinical work log, specialized Endo module, post-op instructions sheet generator, and WhatsApp share.
+            Recorded clinical work log, specialized Endo module, post-op instructions sheet generator, and WhatsApp PDF share.
           </p>
         </div>
         <button
@@ -1153,7 +1158,7 @@ export function WorkdonePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
             
-            {/* Modal Title Bar (Excluded completely in print) */}
+            {/* Modal Title Bar (Excluded in print) */}
             <div className="print:hidden flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <FileText className="size-4 text-primary" />
@@ -1164,7 +1169,7 @@ export function WorkdonePage() {
               </button>
             </div>
 
-            {/* Post-Op Selector Bar (Excluded completely in print) */}
+            {/* Post-Op Selector Bar (Excluded in print) */}
             <div className="print:hidden flex items-center gap-2 bg-muted/40 p-2.5 rounded-xl border border-border">
               <span className="font-bold text-[11px] text-muted-foreground">Instruction Sheet:</span>
               <select
@@ -1275,28 +1280,42 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* Bottom Actions (Excluded completely in print) */}
+            {/* Bottom Actions with PDF & WhatsApp sharing */}
             <div className="print:hidden flex justify-between items-center pt-2">
               <button
                 type="button"
-                onClick={() => {
+                disabled={isSharingPdf}
+                onClick={async () => {
                   const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId));
                   const mobileNo = pat?.mobile || "";
-                  const patName = pat?.name || "रुग्ण";
-                  const templateTitle = POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.title || "Dental Treatment";
-                  const pointsList = (POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.content || [])
-                    .map((pt, idx) => `${idx + 1}. ${pt}`)
-                    .join("\n");
+                  const templateTitle = POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.title || "Dental-Post-Op";
+                  const cleanFileName = `Dr-Ghule-${templateTitle.slice(0, 18).replace(/\s+/g, "-")}`;
                   
-                  const message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर, अंबाजोगाई*\n\nसस्नेह नमस्कार *${patName}*,\n\nतुमच्या उपचारांनंतरच्या सूचना (*${templateTitle}*):\n\n${pointsList}\n\nकृपया या सूचनांचे काळजीपूर्वक पालन करा. संपर्कासाठी: ९०६७८०१३३३`;
-                  
-                  const whatsappUrl = `https://api.whatsapp.com/send?phone=${mobileNo}&text=${encodeURIComponent(message)}`;
-                  window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+                  setIsSharingPdf(true);
+                  try {
+                    await generateAndSharePDF(
+                      "printable-postop",
+                      cleanFileName,
+                      mobileNo,
+                      "Dr. Ghule Dental Care - Post Op Instructions"
+                    );
+                  } finally {
+                    setIsSharingPdf(false);
+                  }
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
               >
-                <Share2 className="size-3.5" />
-                Share via WhatsApp
+                {isSharingPdf ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Generating PDF...
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="size-3.5" />
+                    Share PDF (WhatsApp)
+                  </>
+                )}
               </button>
 
               <div className="flex gap-2">
