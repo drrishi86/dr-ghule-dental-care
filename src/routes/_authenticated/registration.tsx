@@ -49,14 +49,22 @@ export function RegistrationPage() {
 
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
@@ -93,11 +101,19 @@ export function RegistrationPage() {
   const [treatmentCharges, setTreatmentCharges] = useState(0);
 
   useEffect(() => {
-    localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(patients));
+    try {
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(patients));
+    } catch (e) {
+      console.error(e);
+    }
   }, [patients]);
 
   useEffect(() => {
-    localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
+    try {
+      localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
+    } catch (e) {
+      console.error(e);
+    }
   }, [receipts]);
 
   const handleDobChange = (val: string) => {
@@ -137,21 +153,21 @@ export function RegistrationPage() {
 
   const openEditPatient = (p: Patient) => {
     setEditingPatient(p);
-    const parts = p.name.split(" ");
+    const parts = (p.name || "").split(" ");
     setFirstName(parts[0] || "");
     setLastName(parts.slice(1).join(" ") || "");
-    setMobile(p.mobile);
-    setDob(p.dob);
-    setAge(p.age === 0 ? "" : p.age);
-    setGender(p.gender);
-    setReferredBy(p.referredBy);
-    setDoctorName(p.doctorName || "");
+    setMobile(p.mobile || "");
+    setDob((p as any).dob || "");
+    setAge(p.age === "0" || (p as any).age === 0 ? "" : (Number(p.age) || ""));
+    setGender((p.gender as any) || "Male");
+    setReferredBy((p as any).referredBy || "Self");
+    setDoctorName((p as any).doctorName || "");
     setAddress(p.address || "");
-    setIsComplimentary(p.isComplimentary || false);
-    setConsultationFee(p.consultationFee);
+    setIsComplimentary((p as any).isComplimentary || false);
+    setConsultationFee((p as any).consultationFee ?? 200);
     setCollectConsultationNow(false);
-    setIopaCount(p.iopaCount || 0);
-    setTreatmentCharges(p.treatmentCharges || 0);
+    setIopaCount((p as any).iopaCount || 0);
+    setTreatmentCharges((p as any).treatmentCharges || 0);
     setIsRegisterModalOpen(true);
   };
 
@@ -165,7 +181,7 @@ export function RegistrationPage() {
   const createPaymentReceipt = (patient: Patient, amount: number, mode: "Cash" | "UPI" | "Card" | "Bank Transfer") => {
     const currentYear = new Date().getFullYear().toString();
     const receiptsThisYear = receipts.filter((r) => r.receiptNo?.startsWith(`REC-${currentYear}`));
-    const receiptNo = generateReceiptNo(receiptsThisYear.length);
+    const receiptNo = generateReceiptNo();
 
     const newReceipt = {
       receiptNo,
@@ -187,25 +203,27 @@ export function RegistrationPage() {
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
       const existingBillIdx = billsList.findIndex((b) => b.patientId === patient.id);
 
-      const thisYearBills = billsList.filter((b) => b.billNo?.startsWith(`BILL-${currentYear}`));
-      const billNo = existingBillIdx >= 0 ? billsList[existingBillIdx].billNo : generateBillNo(thisYearBills.length);
+      const billNo = existingBillIdx >= 0 ? (billsList[existingBillIdx].billNo || generateBillNo()) : generateBillNo();
 
       const allPatientReceipts = updatedReceipts.filter((r) => r.patientId === patient.id);
       const totalPaid = allPatientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-      const totalCharges = patient.totalCharges || 200;
+      const totalCharges = Number((patient as any).totalCharges) || 200;
       const outstanding = Math.max(0, totalCharges - totalPaid);
 
-      const updatedBill: BillRecord = {
+      const updatedBill: any = {
         billNo,
         patientId: patient.id,
+        patientName: patient.name,
+        registrationId: patient.registrationId,
         date: new Date().toLocaleDateString("en-IN"),
-        consultationFee: patient.consultationFee || 200,
-        iopaFee: patient.iopaCharges || 0,
-        treatmentsTotal: patient.treatmentCharges || 0,
+        consultationFee: (patient as any).consultationFee || 200,
+        iopaFee: (patient as any).iopaCharges || 0,
+        treatmentsTotal: (patient as any).treatmentCharges || 0,
         discount: 0,
         totalAmount: totalCharges,
         paidAmount: totalPaid,
-        outstandingBalance: outstanding,
+        balanceDue: outstanding,
+        status: outstanding === 0 ? "Paid" : totalPaid > 0 ? "Partial" : "Unpaid",
         receipts: allPatientReceipts,
       };
 
@@ -233,31 +251,29 @@ export function RegistrationPage() {
       return;
     }
 
-    const currentYear = new Date().getFullYear().toString();
-    const patientsThisYear = patients.filter((p) => p.registrationId?.startsWith(currentYear));
     const nextRegId = editingPatient
       ? editingPatient.registrationId
-      : generateRegistrationId(patientsThisYear.length);
+      : generateRegistrationId();
 
     const consultFee = isComplimentary ? 0 : consultationFee;
     const iopaTotal = isComplimentary ? 0 : iopaCount * 200;
     const treatCharges = isComplimentary ? 0 : treatmentCharges;
     const totalCharges = consultFee + iopaTotal + treatCharges;
 
-    let totalPaid = editingPatient ? editingPatient.totalPaid : 0;
+    let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
     let initialReceipt = null;
 
     if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
     }
 
-    const patientRecord: Patient = {
+    const patientRecord: any = {
       id: editingPatient ? editingPatient.id : `pat_${Date.now()}`,
       registrationId: nextRegId,
       name: `${firstName.trim()} ${lastName.trim()}`,
       mobile,
       dob,
-      age: Number(age) || 0,
+      age: String(age || "0"),
       gender,
       referredBy,
       doctorName: referredBy === "Doctor" ? doctorName : undefined,
@@ -297,6 +313,9 @@ export function RegistrationPage() {
     if (proceedToClinical) {
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_trigger_exam_modal"));
+      }, 50);
     }
   };
 
@@ -311,11 +330,12 @@ export function RegistrationPage() {
 
     const updated = patients.map((p) => {
       if (p.id === selectedDepositPatient.id) {
-        const newPaid = (p.totalPaid || 0) + parsedAmount;
+        const newPaid = Number((p as any).totalPaid || 0) + parsedAmount;
+        const total = Number((p as any).totalCharges || 0);
         return {
           ...p,
           totalPaid: newPaid,
-          outstandingBalance: Math.max(0, (p.totalCharges || 0) - newPaid),
+          outstandingBalance: Math.max(0, total - newPaid),
         };
       }
       return p;
@@ -362,21 +382,22 @@ export function RegistrationPage() {
   };
 
   const filteredPatients = patients.filter((p) => {
-    const term = searchTerm.toLowerCase();
+    const term = searchTerm.toLowerCase().trim();
+    if (!term) return true;
     return (
-      p.name?.toLowerCase().includes(term) ||
-      p.mobile?.includes(term) ||
-      p.registrationId?.toLowerCase().includes(term)
+      (p.name || "").toLowerCase().includes(term) ||
+      (p.mobile || "").includes(term) ||
+      (p.registrationId || "").toLowerCase().includes(term)
     );
   });
 
   const depositCandidatePatients = patients.filter((p) => {
-    const term = depositSearchTerm.toLowerCase();
+    const term = depositSearchTerm.toLowerCase().trim();
     if (!term) return false;
     return (
-      p.name?.toLowerCase().includes(term) ||
-      p.mobile?.includes(term) ||
-      p.registrationId?.toLowerCase().includes(term)
+      (p.name || "").toLowerCase().includes(term) ||
+      (p.mobile || "").includes(term) ||
+      (p.registrationId || "").toLowerCase().includes(term)
     );
   });
 
@@ -390,7 +411,7 @@ export function RegistrationPage() {
             Patient Registration & Directory
           </h1>
           <p className="text-xs text-muted-foreground">
-            Sequential registration IDs (YYYY-MM-XXXX), three-tier fee manager, and synced Billing receipts.
+            Sequential registration IDs, three-tier fee manager, and synced Billing receipts.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -430,7 +451,7 @@ export function RegistrationPage() {
           className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground">
+          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
             <X className="size-4" />
           </button>
         )}
@@ -446,7 +467,8 @@ export function RegistrationPage() {
                 <th className="px-4 py-3">Patient Name</th>
                 <th className="px-4 py-3">Registration ID</th>
                 <th className="px-4 py-3">Date of Reg</th>
-                <th className="px-4 py-3">Mobile</th>
+                {/* REPLACED: Mobile column replaced with Final Treatment Cost */}
+                <th className="px-4 py-3">Final Treatment Cost</th>
                 <th className="px-4 py-3">Charges / Paid</th>
                 <th className="px-4 py-3">Balance</th>
                 <th className="px-4 py-3 text-right">Actions & Clinical Hub</th>
@@ -469,6 +491,8 @@ export function RegistrationPage() {
                       })
                     : "—";
 
+                  const treatmentCostSynced = Number((p as any).treatmentCharges) || 0;
+
                   return (
                     <tr key={p.id} className="hover:bg-muted/30 transition-colors">
                       {/* Sr. No. */}
@@ -480,7 +504,7 @@ export function RegistrationPage() {
                       <td className="px-4 py-3 font-semibold text-foreground">
                         <div>{p.name}</div>
                         <div className="text-[10px] text-muted-foreground font-normal">
-                          {p.age} yrs · {p.gender}
+                          {p.age} yrs · {p.gender} {p.mobile ? `· 📞 ${p.mobile}` : ""}
                         </div>
                       </td>
 
@@ -494,23 +518,37 @@ export function RegistrationPage() {
                         {regDateFormatted}
                       </td>
 
-                      {/* Mobile */}
-                      <td className="px-4 py-3 text-muted-foreground font-mono">{p.mobile}</td>
+                      {/* Final Treatment Cost (Synced from Treatment Plan) */}
+                      <td className="px-4 py-3 font-mono font-bold">
+                        {treatmentCostSynced > 0 ? (
+                          <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md">
+                            ₹{treatmentCostSynced.toLocaleString("en-IN")}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground font-normal">₹0</span>
+                        )}
+                      </td>
 
                       {/* Charges / Paid */}
                       <td className="px-4 py-3">
-                        <span className="font-semibold text-foreground">₹{p.totalCharges || 0}</span>
-                        <span className="text-[10px] text-muted-foreground ml-1">/ ₹{p.totalPaid || 0}</span>
+                        <span className="font-semibold text-foreground">
+                          ₹{Number((p as any).totalCharges || 200).toLocaleString("en-IN")}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground ml-1">
+                          / ₹{Number((p as any).totalPaid || 0).toLocaleString("en-IN")}
+                        </span>
                       </td>
 
                       {/* Balance */}
                       <td className="px-4 py-3">
-                        {p.isComplimentary ? (
+                        {(p as any).isComplimentary ? (
                           <span className="rounded-md bg-blue-100 dark:bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
                             Complimentary
                           </span>
-                        ) : p.outstandingBalance > 0 ? (
-                          <span className="font-bold text-destructive">₹{p.outstandingBalance}</span>
+                        ) : Number((p as any).outstandingBalance) > 0 ? (
+                          <span className="font-bold text-destructive font-mono">
+                            ₹{Number((p as any).outstandingBalance).toLocaleString("en-IN")}
+                          </span>
                         ) : (
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">Nil</span>
                         )}
@@ -698,9 +736,9 @@ export function RegistrationPage() {
                       Reg ID: {selectedDepositPatient.registrationId} · {selectedDepositPatient.mobile}
                     </p>
                     <div className="mt-1 flex items-center gap-3 text-[11px]">
-                      <span>Total Charges: <strong>₹{selectedDepositPatient.totalCharges || 0}</strong></span>
-                      <span>Paid: <strong className="text-emerald-600">₹{selectedDepositPatient.totalPaid || 0}</strong></span>
-                      <span>Due: <strong className="text-destructive">₹{selectedDepositPatient.outstandingBalance || 0}</strong></span>
+                      <span>Total Charges: <strong>₹{Number((selectedDepositPatient as any).totalCharges || 0)}</strong></span>
+                      <span>Paid: <strong className="text-emerald-600">₹{Number((selectedDepositPatient as any).totalPaid || 0)}</strong></span>
+                      <span>Due: <strong className="text-destructive">₹{Number(selectedDepositPatient.outstandingBalance || 0)}</strong></span>
                     </div>
                   </div>
                   <button
@@ -744,7 +782,7 @@ export function RegistrationPage() {
                           <div className="text-right">
                             <span className="text-[10px] block text-muted-foreground">Due:</span>
                             <span className="font-mono font-bold text-destructive">
-                              ₹{p.outstandingBalance || 0}
+                              ₹{Number(p.outstandingBalance || 0)}
                             </span>
                           </div>
                         </div>
@@ -905,7 +943,6 @@ export function RegistrationPage() {
                       if (raw === "") {
                         setAge("");
                       } else {
-                        // Strips leading zeros so '041' cleanly becomes 41
                         const cleaned = raw.replace(/^0+(?=\d)/, "");
                         setAge(Number(cleaned) || 0);
                       }
@@ -1175,13 +1212,13 @@ export function RegistrationPage() {
               <p><span className="text-muted-foreground">Mobile:</span> <strong className="font-mono">{viewingPatient.mobile}</strong></p>
               <p><span className="text-muted-foreground">Age / Gender:</span> <strong>{viewingPatient.age} yrs · {viewingPatient.gender}</strong></p>
               <p><span className="text-muted-foreground">Address:</span> <span>{viewingPatient.address || "N/A"}</span></p>
-              <p><span className="text-muted-foreground">Referred By:</span> <span>{viewingPatient.referredBy} {viewingPatient.doctorName ? `(Dr. ${viewingPatient.doctorName})` : ""}</span></p>
+              <p><span className="text-muted-foreground">Referred By:</span> <span>{(viewingPatient as any).referredBy} {(viewingPatient as any).doctorName ? `(Dr. ${(viewingPatient as any).doctorName})` : ""}</span></p>
               <div className="border-t border-border pt-2 space-y-1">
-                <p><span className="text-muted-foreground">Consultation Fee:</span> ₹{viewingPatient.consultationFee}</p>
-                <p><span className="text-muted-foreground">IOPA Charges ({viewingPatient.iopaCount || 0} units):</span> ₹{viewingPatient.iopaCharges || 0}</p>
-                <p><span className="text-muted-foreground">Treatment Charges:</span> ₹{viewingPatient.treatmentCharges || 0}</p>
-                <p className="font-bold"><span className="text-muted-foreground">Total Bill:</span> ₹{viewingPatient.totalCharges || 0}</p>
-                <p className="font-bold text-emerald-600"><span className="text-muted-foreground">Amount Paid:</span> ₹{viewingPatient.totalPaid || 0}</p>
+                <p><span className="text-muted-foreground">Consultation Fee:</span> ₹{(viewingPatient as any).consultationFee || 200}</p>
+                <p><span className="text-muted-foreground">IOPA Charges ({(viewingPatient as any).iopaCount || 0} units):</span> ₹{(viewingPatient as any).iopaCharges || 0}</p>
+                <p><span className="text-muted-foreground">Final Treatment Charges:</span> <strong className="text-emerald-600">₹{(viewingPatient as any).treatmentCharges || 0}</strong></p>
+                <p className="font-bold"><span className="text-muted-foreground">Total Bill:</span> ₹{(viewingPatient as any).totalCharges || 200}</p>
+                <p className="font-bold text-emerald-600"><span className="text-muted-foreground">Amount Paid:</span> ₹{(viewingPatient as any).totalPaid || 0}</p>
                 <p className="font-bold text-destructive"><span className="text-muted-foreground">Outstanding Due:</span> ₹{viewingPatient.outstandingBalance || 0}</p>
               </div>
             </div>
