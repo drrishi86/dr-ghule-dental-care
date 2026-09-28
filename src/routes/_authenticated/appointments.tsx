@@ -140,7 +140,7 @@ export function AppointmentsPage() {
     }
   }, []);
 
-  activePatient: Patient | undefined = patients.find((p) => p.id === selectedPatientId);
+  const activePatient: Patient | undefined = patients.find((p) => p.id === selectedPatientId);
 
   // Check if a date is blocked
   const isDateBlocked = (dateStr: string) => {
@@ -230,18 +230,6 @@ export function AppointmentsPage() {
     setAppointments(updatedApps);
   };
 
-  const handleDeleteAppointment = async (id: string) => {
-    if (confirm("Delete this appointment entry?")) {
-      try {
-        await supabase.from("appointments").delete().eq("id", id);
-        const updatedApps = await syncAppointmentsFromCloud();
-        setAppointments(updatedApps);
-      } catch (e) {
-        console.error("Delete appointment error:", e);
-      }
-    }
-  };
-
   // Helper date generators for calendar views
   const getWeekDates = (baseDateStr: string) => {
     const base = new Date(baseDateStr);
@@ -281,16 +269,6 @@ export function AppointmentsPage() {
 
   const currentWeekDates = getWeekDates(selectedDate);
   const currentMonthDays = getMonthDays(selectedDate);
-
-  const filteredAppointments = appointments.filter((a) => {
-    const term = searchFilter.toLowerCase();
-    return (
-      a.patientName.toLowerCase().includes(term) ||
-      a.registrationId.toLowerCase().includes(term) ||
-      a.visitType.toLowerCase().includes(term) ||
-      a.date.includes(term)
-    );
-  });
 
   const matchingPatients = patients.filter((p) => {
     const term = patientSearchTerm.toLowerCase();
@@ -408,17 +386,13 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* ======================================================== */}
-      {/* CALENDAR VIEW DISPLAY: DAILY / WEEKLY / MONTHLY */}
-      {/* ======================================================== */}
-
+      {/* CALENDAR VIEW DISPLAY */}
       {loading ? (
         <div className="p-12 text-center text-muted-foreground">
           Syncing appointments from cloud...
         </div>
       ) : (
         <>
-          {/* 1. DAILY VIEW */}
           {calendarView === "daily" && (
             <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
               <div className="flex items-center justify-between border-b border-border/60 pb-2">
@@ -487,7 +461,6 @@ export function AppointmentsPage() {
             </div>
           )}
 
-          {/* 2. WEEKLY VIEW */}
           {calendarView === "weekly" && (
             <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
               <div className="flex items-center justify-between border-b border-border/60 pb-2">
@@ -564,7 +537,6 @@ export function AppointmentsPage() {
             </div>
           )}
 
-          {/* 3. MONTHLY VIEW */}
           {calendarView === "monthly" && (
             <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
               <div className="border-b border-border/60 pb-2">
@@ -647,7 +619,6 @@ export function AppointmentsPage() {
               </button>
             </div>
 
-            {/* Patient Search & Selection with strict registration safeguard */}
             <div className="space-y-2">
               <label className="block font-semibold">
                 Patient Name & Unique Registration ID *
