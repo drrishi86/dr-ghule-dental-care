@@ -376,14 +376,12 @@ export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: st
   let list = patientsList || getLocalPatients();
 
   if (financialYear && financialYear !== "All") {
-    // Financial year format e.g. "2025-2026" (Apr 1 2025 to Mar 31 2026)
     const [startYr, endYr] = financialYear.split("-").map(Number);
     list = list.filter((p) => {
       if (!p.createdAt) return true;
       const d = new Date(p.createdAt);
       const year = d.getFullYear();
-      const month = d.getMonth() + 1; // 1-12
-      // Financial year: April (month >= 4) of startYr OR Jan-Mar (month <= 3) of endYr
+      const month = d.getMonth() + 1;
       if (year === startYr && month >= 4) return true;
       if (year === endYr && month <= 3) return true;
       return false;
@@ -452,7 +450,6 @@ export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYea
     const [startYr, endYr] = financialYear.split("-").map(Number);
     list = list.filter((e) => {
       if (!e.date) return true;
-      // parse DD/MM/YYYY or YYYY-MM-DD
       let d: Date;
       if (e.date.includes("/")) {
         const parts = e.date.split("/");

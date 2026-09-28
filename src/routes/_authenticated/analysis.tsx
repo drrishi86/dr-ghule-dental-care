@@ -35,7 +35,6 @@ const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 
 export function AnalysisPage() {
-  // Period filter: Month-wise vs Financial Year-wise
   const [periodMode, setPeriodMode] = useState<"month" | "financialYear">("month");
   const [selectedFY, setSelectedFY] = useState<string>("2025-2026");
 
@@ -75,6 +74,49 @@ export function AnalysisPage() {
     const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
     return saved ? JSON.parse(saved) : [];
   }, []);
+
+  // Dynamically generate Financial Years (from 2024 up to 2035) so future years are always available
+  const availableFinancialYears = useMemo(() => {
+    const yearsSet = new Set<string>();
+    const currentYear = new Date().getFullYear();
+    const currentMonth = new Date().getMonth() + 1;
+    const defaultStartYear = currentMonth >= 4 ? currentYear : currentYear - 1;
+
+    // Generate range from 2024 to 2035
+    for (let yr = 2024; yr <= 2035; yr++) {
+      yearsSet.add(`${yr}-${yr + 1}`);
+    }
+
+    // Also scan patient records and expenses to include any custom years
+    patients.forEach((p) => {
+      if (p.createdAt) {
+        const d = new Date(p.createdAt);
+        const yr = d.getFullYear();
+        const m = d.getMonth() + 1;
+        const startYr = m >= 4 ? yr : yr - 1;
+        yearsSet.add(`${startYr}-${startYr + 1}`);
+      }
+    });
+    expenses.forEach((e) => {
+      if (e.date) {
+        let d: Date;
+        if (e.date.includes("/")) {
+          const parts = e.date.split("/");
+          d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+        } else {
+          d = new Date(e.date);
+        }
+        if (!isNaN(d.getTime())) {
+          const yr = d.getFullYear();
+          const m = d.getMonth() + 1;
+          const startYr = m >= 4 ? yr : yr - 1;
+          yearsSet.add(`${startYr}-${startYr + 1}`);
+        }
+      }
+    });
+
+    return Array.from(yearsSet).sort().reverse();
+  }, [patients, expenses]);
 
   // Total Income collected from receipts
   const totalRevenueCollected = useMemo(() => {
@@ -182,8 +224,11 @@ export function AnalysisPage() {
               onChange={(e) => setSelectedFY(e.target.value)}
               className="bg-transparent text-xs font-bold text-foreground outline-none cursor-pointer"
             >
-              <option value="2025-2026">2025-2026</option>
-              <option value="2026-2027">2026-2027</option>
+              {availableFinancialYears.map((fy) => (
+                <option key={fy} value={fy}>
+                  {fy}
+                </option>
+              ))}
               <option value="All">All Time</option>
             </select>
           </div>
@@ -202,7 +247,7 @@ export function AnalysisPage() {
               type="button"
               onClick={() => exportExpensesToCSV(undefined, selectedFY)}
               title="Download Clinic Expenses for selected Financial Year"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
             >
               <FileSpreadsheet className="size-3.5" />
               Export Expenses (FY {selectedFY})
