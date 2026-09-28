@@ -213,6 +213,24 @@ export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfig = {
   timings: "Morning: 10:00 AM - 02:00 PM | Evening: 05:00 PM - 09:00 PM (Sunday Closed)",
 };
 
+export const MASTER_CONDITIONS: string[] = [
+  "Dental Caries / Cavity",
+  "Pulpitis (Irreversible / Reversible)",
+  "Periapical Abscess / Periodontitis",
+  "Gingivitis / Bleeding Gums",
+  "Generalised Periodontitis",
+  "Impacted Third Molar (Wisdom Tooth)",
+  "Grossly Caries / Non-Restorable Tooth",
+  "Tooth Fracture / Trauma",
+  "Attrition / Abrasion / Erosion",
+  "Dentin Hypersensitivity",
+  "Malocclusion / Crowding",
+  "Partially Edentulous Arch",
+  "Completely Edentulous Arch",
+  "Oral Submucous Fibrosis (OSMF)",
+  "Aphthous Ulcer / Stomatitis",
+];
+
 const KEYS = {
   SESSION: "clinic_session",
   ACTIVE_PATIENT: "clinic_active_patient_id",
@@ -431,4 +449,42 @@ export function restoreAllClinicData(jsonString: string): boolean {
     console.error("Restore failed:", e);
     return false;
   }
+}
+
+// ---------------- CSV EXPORT & CLOUD SYNC STUBS ----------------
+export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
+  exportAllClinicData();
+}
+
+export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYear?: string): void {
+  exportAllClinicData();
+}
+
+export async function syncPatientsFromCloud(): Promise<Patient[]> {
+  return getLocalPatients();
+}
+
+export async function upsertPatientToCloud(patient: Patient): Promise<void> {
+  const current = getLocalPatients();
+  const idx = current.findIndex((p) => p.id === patient.id);
+  if (idx >= 0) current[idx] = patient;
+  else current.unshift(patient);
+  saveLocalPatients(current);
+}
+
+export async function deletePatientFromCloud(patientId: string): Promise<void> {
+  const current = getLocalPatients().filter((p) => p.id !== patientId);
+  saveLocalPatients(current);
+}
+
+export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
+  return getLocalAppointments();
+}
+
+export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise<void> {
+  const current = getLocalAppointments();
+  const idx = current.findIndex((a) => a.id === appt.id);
+  if (idx >= 0) current[idx] = appt;
+  else current.unshift(appt);
+  saveLocalAppointments(current);
 }
