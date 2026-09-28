@@ -126,6 +126,19 @@ export interface ClinicalRecord {
   clinicalNotes?: string;
 }
 
+export interface ReportRecord {
+  id: string;
+  patientId: string;
+  patientName?: string;
+  registrationId?: string;
+  date: string;
+  reportType: string;
+  fileUrls?: string[];
+  notes?: string;
+}
+
+export type PatientReport = ReportRecord;
+
 export interface PrescriptionItem {
   medicineName: string;
   type: "Tablet" | "Capsule" | "Syrup" | "Mouthwash" | "Gel" | "Drops" | "Injection";
@@ -280,6 +293,7 @@ const KEYS = {
   BILLS: "clinic_bills_data",
   RECEIPTS: "clinic_receipts_data",
   CLINICAL_RECORDS: "clinic_clinical_records_data",
+  REPORTS: "clinic_reports_data",
   PRESCRIPTIONS: "clinic_prescriptions_data",
   EXPENSES: "clinic_expenses_data",
   TREATMENTS: "clinic_treatment_plans_data",
@@ -433,6 +447,18 @@ export function saveLocalClinicalRecords(records: ClinicalRecord[]): void {
   localStorage.setItem("clinic_clinical_records", JSON.stringify(records));
 }
 
+export function getLocalReports(): ReportRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.REPORTS) || localStorage.getItem("clinic_reports");
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalReports(reports: ReportRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.REPORTS, JSON.stringify(reports));
+  localStorage.setItem("clinic_reports", JSON.stringify(reports));
+}
+
 export function getLocalPrescriptions(): PrescriptionRecord[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.PRESCRIPTIONS) || localStorage.getItem("clinic_prescriptions");
@@ -465,6 +491,7 @@ export function exportAllClinicData(): string {
     bills: getLocalBills(),
     receipts: getLocalReceipts(),
     clinicalRecords: getLocalClinicalRecords(),
+    reports: getLocalReports(),
     prescriptions: getLocalPrescriptions(),
     expenses: getLocalExpenses(),
     letterhead: getClinicLetterheadConfig(),
@@ -481,6 +508,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
     if (data.bills && Array.isArray(data.bills)) saveLocalBills(data.bills);
     if (data.receipts && Array.isArray(data.receipts)) saveLocalReceipts(data.receipts);
     if (data.clinicalRecords && Array.isArray(data.clinicalRecords)) saveLocalClinicalRecords(data.clinicalRecords);
+    if (data.reports && Array.isArray(data.reports)) saveLocalReports(data.reports);
     if (data.prescriptions && Array.isArray(data.prescriptions)) saveLocalPrescriptions(data.prescriptions);
     if (data.expenses && Array.isArray(data.expenses)) saveLocalExpenses(data.expenses);
     if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
@@ -754,5 +782,63 @@ export async function deleteClinicalRecordFromCloud(recordId: string): Promise<v
     await supabase.from("clinical_records").delete().eq("id", recordId);
   } catch (e) {
     console.error("Cloud delete clinical record failed:", e);
+  }
+}
+
+// Reports Sync
+export async function syncReportsFromCloud(): Promise<ReportRecord[]> {
+  try {
+    const { data, error } = await supabase.from("reports").select("*").order("created_at", { ascending: false });
+    if (!error && data) {
+      const formatted: ReportRecord[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        registrationId: d.registration_id || "",
+        date: d.date || "",
+        reportType: d.report_type || "IOPA",
+        fileUrls: d.files || [],
+        notes: d.notes || "",
+      }));
+      saveLocalReports(formatted);
+      return formatted;
+    }
+  } catch (e) {
+    console.warn("Cloud reports sync offline");
+  }
+  return getLocalReports();
+}
+
+export async function upsertReportToCloud(report: ReportRecord): Promise<void> {
+  const current = getLocalReports();
+  const idx = current.findIndex((r) => r.id === report.id);
+  if (idx >= 0) current[idx] = report;
+  else current.unshift(report);
+  saveLocalReports(current);
+
+  const { error } = await supabase.from("reports").upsert({
+    id: report.id,
+    patient_id: report.patientId,
+    patient_name: report.patientName,
+    registration_id: report.registrationId,
+    date: report.date,
+    report_type: report.reportType,
+    files: report.fileUrls || [],
+    notes: report.notes || "",
+  });
+
+  if (error) {
+    console.error("Supabase report upsert error:", error);
+  }
+}
+
+export async function deleteReportFromCloud(reportId: string): Promise<void> {
+  const current = getLocalReports().filter((r) => r.id !== reportId);
+  saveLocalReports(current);
+
+  try {
+    await supabase.from("reports").delete().eq("id", reportId);
+  } catch (e) {
+    console.error("Cloud delete report failed:", e);
   }
 }
