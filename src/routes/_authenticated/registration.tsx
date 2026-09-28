@@ -287,6 +287,7 @@ export function RegistrationPage() {
     setPatients(updatedList);
     localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedList));
     setActivePatientId(patientRecord.id);
+    localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     setIsRegisterModalOpen(false);
 
     if (initialReceipt) {
@@ -295,7 +296,11 @@ export function RegistrationPage() {
 
     if (proceedToClinical) {
       localStorage.setItem("clinic_auto_open_report", "true");
-      navigate({ to: "/reports" });
+      // Direct router search param ensures reports page instantly catches and opens the upload modal
+      navigate({
+        to: "/reports",
+        search: { autoUpload: "true", patientId: patientRecord.id },
+      });
     }
   };
 

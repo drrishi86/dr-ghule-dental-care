@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import {
   FolderArchive,
@@ -33,6 +33,7 @@ const REPORTS_STORAGE_KEY = "clinic_reports_data";
 
 export function ReportsPage() {
   const navigate = useNavigate();
+  const routerState = useRouterState();
 
   // Load patients and reports
   const [patients, setPatients] = useState<Patient[]>(() => {
@@ -71,24 +72,30 @@ export function ReportsPage() {
     localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(reports));
   }, [reports]);
 
-  // Keep patient locked in & trigger auto-open from registration
+  // Keep patient locked in & trigger auto-open from registration via both URL search and localStorage
   useEffect(() => {
-    const lockedId = getActivePatientId();
-    if (lockedId && !selectedPatientId) {
-      setSelectedPatientId(lockedId);
-    }
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const autoUploadFromUrl = urlParams.get("autoUpload") === "true";
+      const patIdFromUrl = urlParams.get("patientId");
+      const autoUploadFromStorage = localStorage.getItem("clinic_auto_open_report") === "true";
+      const lockedId = patIdFromUrl || getActivePatientId() || localStorage.getItem("clinic_active_patient_id") || "";
 
-    const autoOpen = localStorage.getItem("clinic_auto_open_report");
-    if (autoOpen === "true") {
-      localStorage.removeItem("clinic_auto_open_report");
-      setEditingReportId(null);
-      setReportType("IOPA");
-      setReportNotes("");
-      setUploadedFiles([]);
-      if (lockedId) setSelectedPatientId(lockedId);
-      setIsUploadModalOpen(true);
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+
+      if (autoUploadFromUrl || autoUploadFromStorage) {
+        localStorage.removeItem("clinic_auto_open_report");
+        setEditingReportId(null);
+        setReportType("IOPA");
+        setReportNotes("");
+        setUploadedFiles([]);
+        setIsUploadModalOpen(true);
+      }
     }
-  }, []);
+  }, [routerState.location.search]);
 
   const activePatient = patients.find((p) => p.id === selectedPatientId);
 
@@ -206,13 +213,13 @@ export function ReportsPage() {
               if (activePatient) setActivePatientId(activePatient.id);
               navigate({ to: "/prescriptions" });
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted transition cursor-pointer"
           >
             Skip to Prescriptions →
           </button>
           <button
             onClick={openNewUpload}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
           >
             <Upload className="size-4" />
             + Upload Patient Report
@@ -231,7 +238,7 @@ export function ReportsPage() {
           className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground">
+          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
             <X className="size-4" />
           </button>
         )}
@@ -280,7 +287,7 @@ export function ReportsPage() {
                         <button
                           onClick={() => setViewingReport(rep)}
                           title="View Report & Images"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Eye className="size-3.5" />
                         </button>
@@ -300,7 +307,7 @@ export function ReportsPage() {
                             setIsUploadModalOpen(true);
                           }}
                           title="Edit Report"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Edit className="size-3.5" />
                         </button>
@@ -310,7 +317,7 @@ export function ReportsPage() {
                             setTimeout(() => window.print(), 200);
                           }}
                           title="Print Report"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Printer className="size-3.5" />
                         </button>
@@ -321,7 +328,7 @@ export function ReportsPage() {
                             setPasswordError(false);
                           }}
                           title="Delete Report"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                         >
                           <Trash2 className="size-3.5" />
                         </button>
@@ -349,7 +356,7 @@ export function ReportsPage() {
                   Attach IOPA, OPG, CBCT scans or blood reports (Nothing mandatory to fill)
                 </p>
               </div>
-              <button onClick={() => setIsUploadModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setIsUploadModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -401,7 +408,7 @@ export function ReportsPage() {
                     key={t}
                     type="button"
                     onClick={() => setReportType(t)}
-                    className={`rounded-lg py-2 text-center text-xs font-semibold border transition ${
+                    className={`rounded-lg py-2 text-center text-xs font-semibold border transition cursor-pointer ${
                       reportType === t
                         ? "bg-primary text-primary-foreground border-primary"
                         : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
@@ -445,7 +452,7 @@ export function ReportsPage() {
                       <button
                         type="button"
                         onClick={() => setUploadedFiles(uploadedFiles.filter((_, i) => i !== idx))}
-                        className="absolute top-1 right-1 rounded-full bg-destructive text-destructive-foreground p-0.5 opacity-80 hover:opacity-100"
+                        className="absolute top-1 right-1 rounded-full bg-destructive text-destructive-foreground p-0.5 opacity-80 hover:opacity-100 cursor-pointer"
                       >
                         <X className="size-3" />
                       </button>
@@ -467,7 +474,7 @@ export function ReportsPage() {
               />
             </div>
 
-            {/* Action Buttons matching specification */}
+            {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-border pt-4 gap-2">
               <button
                 type="button"
@@ -475,7 +482,7 @@ export function ReportsPage() {
                   if (activePatient) setActivePatientId(activePatient.id);
                   navigate({ to: "/clinical-records" });
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <ArrowLeft className="size-3.5" />
                 ← Back to Exam
@@ -485,14 +492,14 @@ export function ReportsPage() {
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted"
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveReport(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
                 >
                   <Save className="size-3.5" />
                   Save Report
@@ -500,7 +507,7 @@ export function ReportsPage() {
                 <button
                   type="button"
                   onClick={() => handleSaveReport(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
                 >
                   Save & Prescription →
                 </button>
@@ -535,13 +542,13 @@ export function ReportsPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeleteReportId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90"
+                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
               >
                 Confirm Delete
               </button>
@@ -559,7 +566,7 @@ export function ReportsPage() {
                 <FolderArchive className="size-4 text-primary" />
                 Diagnostic Report Details
               </h3>
-              <button onClick={() => setViewingReport(null)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setViewingReport(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -611,13 +618,13 @@ export function ReportsPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setViewingReport(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Close
               </button>
               <button
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print / Save PDF
