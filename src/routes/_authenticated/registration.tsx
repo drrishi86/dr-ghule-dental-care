@@ -22,7 +22,6 @@ import {
   CheckSquare,
   FileSpreadsheet,
   ChevronDown,
-  Download,
 } from "lucide-react";
 import {
   Patient,
@@ -32,7 +31,6 @@ import {
   setActivePatientId,
   getCurrentUserSession,
   BillRecord,
-  exportPatientsToCSV,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -417,17 +415,6 @@ export function RegistrationPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Export to Excel (CSV) Button */}
-          <button
-            type="button"
-            onClick={() => exportPatientsToCSV(filteredPatients)}
-            title="Export patient directory to Excel (CSV)"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-card px-3.5 py-2 text-xs font-semibold text-foreground shadow-xs hover:bg-muted transition cursor-pointer"
-          >
-            <Download className="size-4 text-emerald-600" />
-            Export to Excel (CSV)
-          </button>
-
           <button
             type="button"
             onClick={() => {
@@ -507,30 +494,21 @@ export function RegistrationPage() {
 
                   return (
                     <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                      {/* Sr. No. */}
                       <td className="px-3 py-3 text-center font-mono font-bold text-muted-foreground">
                         {index + 1}
                       </td>
-
-                      {/* Patient Name */}
                       <td className="px-4 py-3 font-semibold text-foreground">
                         <div>{p.name}</div>
                         <div className="text-[10px] text-muted-foreground font-normal">
                           {p.age} yrs · {p.gender} {p.mobile ? `· 📞 ${p.mobile}` : ""}
                         </div>
                       </td>
-
-                      {/* Registration ID */}
                       <td className="px-4 py-3 font-mono font-bold text-primary">
                         <span className="bg-primary/10 px-2 py-0.5 rounded-md">{p.registrationId}</span>
                       </td>
-
-                      {/* Date of Registration */}
                       <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                         {regDateFormatted}
                       </td>
-
-                      {/* Final Treatment Cost (Synced from Treatment Plan) */}
                       <td className="px-4 py-3 font-mono font-bold">
                         {treatmentCostSynced > 0 ? (
                           <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md">
@@ -540,8 +518,6 @@ export function RegistrationPage() {
                           <span className="text-muted-foreground font-normal">₹0</span>
                         )}
                       </td>
-
-                      {/* Charges / Paid */}
                       <td className="px-4 py-3">
                         <span className="font-semibold text-foreground">
                           ₹{Number((p as any).totalCharges || 200).toLocaleString("en-IN")}
@@ -550,8 +526,6 @@ export function RegistrationPage() {
                           / ₹{Number((p as any).totalPaid || 0).toLocaleString("en-IN")}
                         </span>
                       </td>
-
-                      {/* Balance */}
                       <td className="px-4 py-3">
                         {(p as any).isComplimentary ? (
                           <span className="rounded-md bg-blue-100 dark:bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
@@ -565,8 +539,6 @@ export function RegistrationPage() {
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">Nil</span>
                         )}
                       </td>
-
-                      {/* Actions & Clinical Hub */}
                       <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap relative">
                         <div className="inline-block text-left relative mr-1">
                           <button
@@ -662,7 +634,6 @@ export function RegistrationPage() {
                           )}
                         </div>
 
-                        {/* View Patient Details */}
                         <button
                           onClick={() => setViewingPatient(p)}
                           title="View Patient Details"
@@ -670,8 +641,6 @@ export function RegistrationPage() {
                         >
                           <Eye className="size-3.5" />
                         </button>
-
-                        {/* Edit Patient */}
                         <button
                           onClick={() => openEditPatient(p)}
                           title="Edit Patient"
@@ -679,8 +648,6 @@ export function RegistrationPage() {
                         >
                           <Edit className="size-3.5" />
                         </button>
-
-                        {/* Print Receipt */}
                         <button
                           onClick={() => handleShareReceipt(p)}
                           title="Print Latest Receipt"
@@ -688,8 +655,6 @@ export function RegistrationPage() {
                         >
                           <Printer className="size-3.5" />
                         </button>
-
-                        {/* Share Receipt PDF */}
                         <button
                           onClick={() => handleShareReceipt(p)}
                           title="Share Receipt PDF"
@@ -697,15 +662,9 @@ export function RegistrationPage() {
                         >
                           <Share2 className="size-3.5" />
                         </button>
-
-                        {/* Delete Patient (Owner Protected) */}
                         <button
                           onClick={() => handleDeleteClick(p.id)}
-                          title={
-                            !isDentist
-                              ? "Delete Not Allowed for Receptionist"
-                              : "Delete Patient (ADMIN123 Required)"
-                          }
+                          title="Delete Patient (ADMIN123 Required)"
                           className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                         >
                           <Trash2 className="size-3.5" />

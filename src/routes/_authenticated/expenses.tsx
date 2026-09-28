@@ -17,14 +17,12 @@ import {
   CheckCircle,
   FileText,
   UserPlus,
-  Download,
 } from "lucide-react";
 import {
   getLocalExpenses,
   saveLocalExpenses,
   ExpenseRecord,
   getCurrentUserSession,
-  exportExpensesToCSV,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -376,16 +374,6 @@ export function ExpensesView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => exportExpensesToCSV(filteredExpenses)}
-            title="Export expenses to Excel (CSV)"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer"
-          >
-            <Download className="size-4 text-emerald-600" />
-            <span>Export to Excel (CSV)</span>
-          </button>
-
           {activeTab === "staff" ? (
             <button
               type="button"
