@@ -842,3 +842,59 @@ export async function deleteReportFromCloud(reportId: string): Promise<void> {
     console.error("Cloud delete report failed:", e);
   }
 }
+
+// Prescriptions Sync
+export async function syncPrescriptionsFromCloud(): Promise<PrescriptionRecord[]> {
+  try {
+    const { data, error } = await supabase.from("prescriptions").select("*").order("created_at", { ascending: false });
+    if (!error && data) {
+      const formatted: PrescriptionRecord[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        date: d.date || "",
+        items: d.items || [],
+        instructions: d.instructions || "",
+        nextVisit: d.next_visit || "",
+      }));
+      saveLocalPrescriptions(formatted);
+      return formatted;
+    }
+  } catch (e) {
+    console.warn("Cloud prescriptions sync offline");
+  }
+  return getLocalPrescriptions();
+}
+
+export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise<void> {
+  const current = getLocalPrescriptions();
+  const idx = current.findIndex((r) => r.id === rx.id);
+  if (idx >= 0) current[idx] = rx;
+  else current.unshift(rx);
+  saveLocalPrescriptions(current);
+
+  const { error } = await supabase.from("prescriptions").upsert({
+    id: rx.id,
+    patient_id: rx.patientId,
+    patient_name: rx.patientName || "",
+    date: rx.date,
+    items: rx.items || [],
+    instructions: rx.instructions || "",
+    next_visit: rx.nextVisit || "",
+  });
+
+  if (error) {
+    console.error("Supabase prescription upsert error:", error);
+  }
+}
+
+export async function deletePrescriptionFromCloud(rxId: string): Promise<void> {
+  const current = getLocalPrescriptions().filter((r) => r.id !== rxId);
+  saveLocalPrescriptions(current);
+
+  try {
+    await supabase.from("prescriptions").delete().eq("id", rxId);
+  } catch (e) {
+    console.error("Cloud delete prescription failed:", e);
+  }
+}
