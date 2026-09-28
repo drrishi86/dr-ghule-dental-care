@@ -425,6 +425,7 @@ export function BillingPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        {/* 1. View: Blue */}
                         <button
                           onClick={() => {
                             setViewingBill({
@@ -435,10 +436,12 @@ export function BillingPage() {
                             });
                           }}
                           title="View Bill"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
                         >
                           <Eye className="size-3.5" />
                         </button>
+
+                        {/* 2. Edit: Amber */}
                         <button
                           onClick={() => {
                             setEditingBillNo(bill.billNo);
@@ -449,10 +452,12 @@ export function BillingPage() {
                             setIsModalOpen(true);
                           }}
                           title="Edit Bill"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
                         >
                           <Edit className="size-3.5" />
                         </button>
+
+                        {/* 3. Print: Purple */}
                         <button
                           onClick={() => {
                             setViewingBill({
@@ -464,10 +469,12 @@ export function BillingPage() {
                             setTimeout(() => window.print(), 200);
                           }}
                           title="Print Bill"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                          className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
                         >
                           <Printer className="size-3.5" />
                         </button>
+
+                        {/* 4. Share: Emerald */}
                         <button
                           onClick={() => {
                             setViewingBill({
@@ -479,10 +486,12 @@ export function BillingPage() {
                             setTimeout(() => window.print(), 200);
                           }}
                           title="Share Bill PDF"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
+                          className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
                         >
                           <Share2 className="size-3.5" />
                         </button>
+
+                        {/* 5. Delete: Rose */}
                         <button
                           onClick={() => handleDeleteClick(bill.billNo)}
                           title={
@@ -490,7 +499,7 @@ export function BillingPage() {
                               ? "Deletion restricted to Dentist"
                               : "Delete Bill (ADMIN123 Required)"
                           }
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
+                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                         >
                           <Trash2 className="size-3.5" />
                         </button>
@@ -647,7 +656,7 @@ export function BillingPage() {
                             min={0}
                             value={row.amountPaid}
                             onChange={(e) => handleUpdateRow(row.id, "amountPaid", Number(e.target.value))}
-                            className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs font-mono outline-none focus:border-primary"
+                            className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-mono outline-none focus:border-primary"
                           />
                         </td>
                         <td className="p-2.5 font-mono text-muted-foreground">
