@@ -170,7 +170,6 @@ export function TreatmentPlanPage() {
       const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
       if (!saved) return [];
       const parsed = JSON.parse(saved);
-      // Normalize schema gracefully to prevent runtime map crashes
       return parsed.map((p: any) => ({
         id: p.id || `plan_${Date.now()}`,
         patientId: p.patientId || "",
@@ -437,7 +436,7 @@ export function TreatmentPlanPage() {
 
       setTreatmentPlans(updatedList);
 
-      // INSTANT SYNC: Update patient's treatment charges in the main patient store
+      // Update patient's treatment charges in the main patient store
       const updatedPatients = patients.map((p) => {
         if (p.id === patId) {
           const totalCharges = (p.consultationFee || 0) + (p.iopaCharges || 0) + finalTreatmentCost;
