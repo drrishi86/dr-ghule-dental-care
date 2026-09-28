@@ -472,7 +472,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
   }
 }
 
-// ---------------- LIVE SUPABASE CLOUD SYNC BRIDGE ----------------
+// ---------------- LIVE SUPABASE CLOUD SYNC BRIDGES ----------------
 export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
   exportAllClinicData();
 }
@@ -481,6 +481,7 @@ export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYea
   exportAllClinicData();
 }
 
+// Patients Sync
 export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
     const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });
@@ -502,7 +503,7 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
       return formatted;
     }
   } catch (e) {
-    console.warn("Cloud sync offline, using local store");
+    console.warn("Cloud sync offline");
   }
   return getLocalPatients();
 }
@@ -543,6 +544,7 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
   }
 }
 
+// Appointments Sync
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
   try {
     const { data, error } = await supabase.from("appointments").select("*");
@@ -588,5 +590,62 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
     });
   } catch (e) {
     console.error("Cloud upsert appointment failed:", e);
+  }
+}
+
+// Bills Sync
+export async function syncBillsFromCloud(): Promise<BillRecord[]> {
+  try {
+    const { data, error } = await supabase.from("bills").select("*");
+    if (!error && data && data.length > 0) {
+      const formatted: BillRecord[] = data.map((d: any) => ({
+        id: d.id,
+        billNo: d.bill_no,
+        patientId: d.patient_id,
+        patientName: d.patient_name,
+        registrationId: d.registration_id,
+        date: d.date,
+        items: d.items || [],
+        totalAmount: Number(d.total_amount || 0),
+        discount: Number(d.discount || 0),
+        finalAmount: Number(d.final_amount || 0),
+        paidAmount: Number(d.paid_amount || 0),
+        balanceDue: Number(d.balance_due || 0),
+        status: d.status || "Unpaid",
+      }));
+      saveLocalBills(formatted);
+      return formatted;
+    }
+  } catch (e) {
+    console.warn("Cloud bill sync offline");
+  }
+  return getLocalBills();
+}
+
+export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
+  const current = getLocalBills();
+  const idx = current.findIndex((b) => b.id === bill.id);
+  if (idx >= 0) current[idx] = bill;
+  else current.unshift(bill);
+  saveLocalBills(current);
+
+  try {
+    await supabase.from("bills").upsert({
+      id: bill.id,
+      bill_no: bill.billNo,
+      patient_id: bill.patientId,
+      patient_name: bill.patientName,
+      registration_id: bill.registrationId,
+      date: bill.date,
+      items: bill.items,
+      total_amount: bill.totalAmount,
+      discount: bill.discount,
+      final_amount: bill.finalAmount,
+      paid_amount: bill.paidAmount,
+      balance_due: bill.balanceDue,
+      status: bill.status,
+    });
+  } catch (e) {
+    console.error("Cloud upsert bill failed:", e);
   }
 }
