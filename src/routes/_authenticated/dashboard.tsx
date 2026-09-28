@@ -57,10 +57,6 @@ export function DashboardView() {
   const patientsWithDues = patients.filter(
     (p) => Number(p.outstandingBalance || 0) > 0
   );
-  const totalOutstanding = patientsWithDues.reduce(
-    (sum, p) => sum + (Number(p.outstandingBalance) || 0),
-    0
-  );
   const totalCollections = patients.reduce(
     (sum, p) => sum + (Number(p.totalPaid) || 0),
     0
@@ -114,21 +110,8 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 2. Key Metric Stat Cards */}
-      <div className={`grid gap-3 sm:gap-4 ${isReceptionist ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 lg:grid-cols-4"}`}>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Today's Visits</span>
-            <span className="p-1.5 bg-blue-50 text-blue-600 rounded-lg text-sm">📅</span>
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-slate-900">
-              {loading ? "..." : todayAppointments.length}
-            </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">Scheduled for today</p>
-          </div>
-        </div>
-
+      {/* 2. Key Metric Stat Cards (Removed repeated "Today's Visits" and "Pending Balance" cards) */}
+      <div className={`grid gap-3 sm:gap-4 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Total Patients</span>
@@ -157,23 +140,9 @@ export function DashboardView() {
             </div>
           </div>
         )}
-
-        {/* Pending Dues Card (Visible to Dentist + Receptionist to collect payments) */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Pending Balance</span>
-            <span className="p-1.5 bg-amber-50 text-amber-600 rounded-lg text-sm">⚠️</span>
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-bold text-amber-600">
-              ₹ {loading ? "..." : totalOutstanding.toLocaleString("en-IN")}
-            </div>
-            <p className="text-[11px] text-slate-500 mt-0.5">{patientsWithDues.length} patients with dues</p>
-          </div>
-        </div>
       </div>
 
-      {/* 3. Outstanding Dues & Overdue Collection Section (Dentist + Receptionist) */}
+      {/* 3. Outstanding Patient Dues & Overdue Collection Section */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
           <div>
@@ -242,7 +211,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 4. Treatment Pending Watchlist & Today's Schedule (Side by Side on desktop) */}
+      {/* 4. Treatment Pending Watchlist & Today's Schedule */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Treatment Pending Watchlist */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between">
@@ -356,7 +325,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 5. Quick Navigation Hub Cards (Including Detailed Analysis Arrow for Dentist) */}
+      {/* 5. Quick Navigation Hub Cards */}
       <div className={`grid gap-3 sm:gap-4 ${isReceptionist ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
         <Link
           to="/registration"
