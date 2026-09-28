@@ -203,7 +203,7 @@ export function TreatmentPlanPage() {
     }
   });
 
-  const [clinicalRecords, setClinicalRecords] = useState<ClinicalRecord[]>(() => {
+  const [clinicalRecords, setClinicalRecords] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
@@ -290,14 +290,41 @@ export function TreatmentPlanPage() {
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
+  // Robust Autofetch: Checks odontogramData, teeth arrays, and tooth conditions across clinical records
   const fetchTeethFromClinicalRecords = (patientId: string): string[] => {
-    const records = clinicalRecords.filter((r) => String(r.patientId) === String(patientId));
-    if (!records || records.length === 0) return [];
-    const latest = records[0];
-    if (!latest || !latest.odontogramData) return [];
-    return Object.keys(latest.odontogramData).filter(
-      (toothKey) => latest.odontogramData[toothKey]?.selected
-    );
+    if (!patientId) return [];
+    try {
+      const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
+      const recordsList: any[] = saved ? JSON.parse(saved) : clinicalRecords;
+      const records = recordsList.filter((r) => String(r.patientId) === String(patientId));
+      if (!records || records.length === 0) return [];
+
+      const latest = records[0];
+      if (!latest) return [];
+
+      const teethSet = new Set<string>();
+
+      // Check odontogramData object
+      if (latest.odontogramData && typeof latest.odontogramData === "object") {
+        Object.keys(latest.odontogramData).forEach((key) => {
+          const item = latest.odontogramData[key];
+          if (item && (item.selected || item.tender || (item.cariousSurfaces && item.cariousSurfaces.length > 0) || item.notes)) {
+            teethSet.add(String(key));
+          }
+        });
+      }
+
+      // Check selectedTeeth array if present
+      if (Array.isArray(latest.selectedTeeth)) {
+        latest.selectedTeeth.forEach((t: any) => teethSet.add(String(t)));
+      }
+
+      // Sort teeth numerically
+      return Array.from(teethSet).sort((a, b) => Number(a) - Number(b));
+    } catch (e) {
+      console.error("Error fetching teeth:", e);
+      return [];
+    }
   };
 
   const populateRowsFromOdontogram = (patientId: string) => {
@@ -320,6 +347,8 @@ export function TreatmentPlanPage() {
   const openNewTreatmentPlan = (patIdToUse?: string) => {
     const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
     setSelectedPatientId(pId);
+    setActivePatientId(pId);
+    localStorage.setItem("clinic_active_patient_id", pId);
     setEditingPlanId(null);
     setDiscountAmount(0);
 
@@ -333,9 +362,20 @@ export function TreatmentPlanPage() {
     setIsModalOpen(true);
   };
 
+  const openEditPlan = (plan: LocalTreatmentPlanRecord) => {
+    setEditingPlanId(plan.id);
+    setSelectedPatientId(plan.patientId);
+    setActivePatientId(plan.patientId);
+    localStorage.setItem("clinic_active_patient_id", plan.patientId);
+    setProcedureRows(plan.procedures || []);
+    setDiscountAmount(plan.discount || 0);
+    setIsModalOpen(true);
+  };
+
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
+    localStorage.setItem("clinic_active_patient_id", patId);
     if (patId && !editingPlanId) {
       populateRowsFromOdontogram(patId);
     }
@@ -393,7 +433,7 @@ export function TreatmentPlanPage() {
   const finalTreatmentCost = Math.max(0, estimatedTotalCost - (Number(discountAmount) || 0));
 
   const handleSaveTreatmentPlan = (proceedToWorkdone: boolean = false) => {
-    const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
+    const patId = selectedPatientId || getActivePatientId() || (patients.length > 0 ? patients[0].id : "");
 
     if (patId) {
       const validRows = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
@@ -435,13 +475,18 @@ export function TreatmentPlanPage() {
 
       setTreatmentPlans(updatedList);
 
+      // Instant sync: Update patient's treatment charges & total charges in the main patient store
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const totalCharges = (p.outstandingBalance || 0) + finalTreatmentCost;
-          const outstanding = Math.max(0, totalCharges - (p.totalPaid || 0));
+          const consult = Number((p as any).consultationFee) || 200;
+          const iopa = Number((p as any).iopaCharges) || 0;
+          const totalCharges = consult + iopa + finalTreatmentCost;
+          const totalPaid = Number((p as any).totalPaid) || 0;
           return {
             ...p,
-            outstandingBalance: outstanding,
+            treatmentCharges: finalTreatmentCost,
+            totalCharges,
+            outstandingBalance: Math.max(0, totalCharges - totalPaid),
           };
         }
         return p;
@@ -455,12 +500,18 @@ export function TreatmentPlanPage() {
 
     setIsModalOpen(false);
 
+    // Save & Proceed to Work Done automatically (handles both New and Edit modes)
     if (proceedToWorkdone) {
-      if (patId) {
-        setActivePatientId(patId);
-        localStorage.setItem("clinic_active_patient_id", patId);
+      const targetId = patId || selectedPatientId || getActivePatientId() || "";
+      if (targetId) {
+        setActivePatientId(targetId);
+        localStorage.setItem("clinic_active_patient_id", targetId);
       }
+      localStorage.setItem("clinic_auto_open_workdone", "true");
       navigate({ to: "/workdone" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_trigger_workdone_modal"));
+      }, 80);
     }
   };
 
@@ -477,7 +528,6 @@ export function TreatmentPlanPage() {
     }
   };
 
-  // 100% Crash-Proof Filtering (Guarantees no undefined .toLowerCase() call)
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
 
   const filteredPlans = treatmentPlans.filter((tp) => {
@@ -487,7 +537,7 @@ export function TreatmentPlanPage() {
     const patRegId = (pat?.registrationId || "").toLowerCase();
     const planDate = (tp.date || "").toLowerCase();
     const procs = Array.isArray(tp.procedures) ? tp.procedures : [];
-    
+
     return (
       patName.includes(safeSearchTerm) ||
       patRegId.includes(safeSearchTerm) ||
@@ -586,13 +636,7 @@ export function TreatmentPlanPage() {
                           <Eye className="size-3.5" />
                         </button>
                         <button
-                          onClick={() => {
-                            setEditingPlanId(plan.id);
-                            setSelectedPatientId(plan.patientId);
-                            setProcedureRows(plan.procedures || []);
-                            setDiscountAmount(plan.discount || 0);
-                            setIsModalOpen(true);
-                          }}
+                          onClick={() => openEditPlan(plan)}
                           title="Edit Plan"
                           className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
@@ -640,7 +684,7 @@ export function TreatmentPlanPage() {
                   {editingPlanId ? "Edit Treatment Plan & Procedures" : "Add Treatment Plan & Procedures"}
                 </h2>
                 <p className="text-[10px] text-muted-foreground">
-                  Tooth-wise procedures autofetched from exam · Real-time Reception sync (Nothing mandatory)
+                  Tooth-wise procedures · Real-time Reception sync (Nothing mandatory)
                 </p>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
@@ -696,11 +740,11 @@ export function TreatmentPlanPage() {
               </div>
             </div>
 
-            {/* Tooth-Wise Procedures Table with Click-Outside Ref */}
+            {/* Tooth-Wise Procedures Table without extra text label */}
             <div className="space-y-3" ref={tableContainerRef}>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-foreground">
-                  Tooth-Wise Procedures (Autofetched from Hard Tissue Examination)
+                  Tooth-Wise Procedures
                 </span>
                 <button
                   type="button"

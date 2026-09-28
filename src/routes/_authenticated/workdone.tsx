@@ -125,28 +125,6 @@ export function WorkdonePage() {
     }
   }, [workdoneRecords]);
 
-  // Keep patient locked in & trigger modal from Treatment Plan ("Save & Proceed to Work Done →")
-  useEffect(() => {
-    const handleTrigger = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
-      }
-      const autoOpen = localStorage.getItem("clinic_auto_open_workdone");
-      if (autoOpen === "true") {
-        localStorage.removeItem("clinic_auto_open_workdone");
-        openNewWorkdone(lockedId || "");
-      }
-    };
-
-    handleTrigger();
-    window.addEventListener("clinic_trigger_workdone_modal", handleTrigger);
-    return () => window.removeEventListener("clinic_trigger_workdone_modal", handleTrigger);
-  }, []);
-
-  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
-
   // Load treatment plan items for active patient to offer quick selection chips
   const loadPlannedProceduresForPatient = (patId: string) => {
     if (!patId) {
@@ -177,6 +155,7 @@ export function WorkdonePage() {
   const openNewWorkdone = (patIdToUse?: string) => {
     const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
     setSelectedPatientId(pId);
+    setActivePatientId(pId);
     setEditingRecordId(null);
     setOpenEndoRowId(null);
     setWorkLogRows([
@@ -199,6 +178,31 @@ export function WorkdonePage() {
     loadPlannedProceduresForPatient(pId);
     setIsModalOpen(true);
   };
+
+  // Immediate and Event-Driven Trigger for auto-opening from Treatment Plan
+  useEffect(() => {
+    const checkAndTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      const shouldAutoOpen = localStorage.getItem("clinic_auto_open_workdone") === "true";
+      if (shouldAutoOpen) {
+        localStorage.removeItem("clinic_auto_open_workdone");
+        openNewWorkdone(lockedId || "");
+      }
+    };
+
+    // Run immediately upon mount
+    checkAndTrigger();
+
+    // Listen for custom dispatch
+    window.addEventListener("clinic_trigger_workdone_modal", checkAndTrigger);
+    return () => window.removeEventListener("clinic_trigger_workdone_modal", checkAndTrigger);
+  }, []);
+
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
@@ -570,7 +574,7 @@ export function WorkdonePage() {
         </div>
       </div>
 
-      {/* Add Workdone Modal with Full Endo Module Sub-panel */}
+      {/* Add Workdone Modal with Endo Module */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4 text-xs font-sans">
