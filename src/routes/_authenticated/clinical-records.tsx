@@ -21,6 +21,9 @@ import {
   ClinicalRecord,
   MASTER_CONDITIONS,
   getCurrentUserSession,
+  syncClinicalRecordsFromCloud,
+  upsertClinicalRecordToCloud,
+  deleteClinicalRecordFromCloud,
 } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
@@ -28,7 +31,6 @@ export const Route = createFileRoute("/_authenticated/clinical-records")({
 });
 
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
-const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const MEDICAL_HISTORY_MASTER_KEY = "clinic_medical_history_master";
 const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
 const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
@@ -112,11 +114,8 @@ export function ClinicalRecordsPage() {
     return saved ? JSON.parse(saved) : [];
   });
 
-  const [records, setRecords] = useState<ClinicalRecord[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [records, setRecords] = useState<ClinicalRecord[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [medicalMaster, setMedicalMaster] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_MEDICAL_CONDITIONS;
@@ -208,9 +207,20 @@ export function ClinicalRecordsPage() {
   const [recallPeriod, setRecallPeriod] = useState<string>("");
   const [clinicalNotes, setClinicalNotes] = useState("");
 
+  // Fetch live clinical records from Supabase cloud on mount
   useEffect(() => {
-    localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(records));
-  }, [records]);
+    async function fetchRecords() {
+      try {
+        const cloudRecs = await syncClinicalRecordsFromCloud();
+        setRecords(cloudRecs || []);
+      } catch (e) {
+        console.error("Failed to sync clinical records:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchRecords();
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(MEDICAL_HISTORY_MASTER_KEY, JSON.stringify(medicalMaster));
@@ -415,7 +425,7 @@ export function ClinicalRecordsPage() {
     setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
   };
 
-  const handleSaveClinicalRecord = (proceedToReports: boolean = false) => {
+  const handleSaveClinicalRecord = async (proceedToReports: boolean = false) => {
     if (!selectedPatientId) {
       alert("Please select or search a registered patient first.");
       return;
@@ -472,14 +482,10 @@ export function ClinicalRecordsPage() {
       clinicalNotes,
     };
 
-    let updatedList: ClinicalRecord[];
-    if (editingRecordId) {
-      updatedList = records.map((r) => (r.id === editingRecordId ? newRecord : r));
-    } else {
-      updatedList = [newRecord, ...records];
-    }
+    await upsertClinicalRecordToCloud(newRecord);
+    const updatedRecords = await syncClinicalRecordsFromCloud();
+    setRecords(updatedRecords);
 
-    setRecords(updatedList);
     setActivePatientId(selectedPatientId);
     localStorage.setItem("clinic_active_patient_id", selectedPatientId);
     setIsFormOpen(false);
@@ -493,13 +499,15 @@ export function ClinicalRecordsPage() {
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (adminPassword !== "ADMIN123") {
       setPasswordError(true);
       return;
     }
     if (deleteRecordId) {
-      setRecords(records.filter((r) => r.id !== deleteRecordId));
+      await deleteClinicalRecordFromCloud(deleteRecordId);
+      const updatedRecords = await syncClinicalRecordsFromCloud();
+      setRecords(updatedRecords);
       setDeleteRecordId(null);
       setAdminPassword("");
       setPasswordError(false);
@@ -577,7 +585,7 @@ export function ClinicalRecordsPage() {
             Clinical Records & FDI Odontogram
           </h1>
           <p className="text-xs text-muted-foreground">
-            Complete clinical examination, tooth charting, investigations, and diagnostic records history.
+            Complete clinical examination, tooth charting, investigations, and cloud-synced diagnostic records.
           </p>
         </div>
         <button
@@ -622,7 +630,13 @@ export function ClinicalRecordsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {filteredRecords.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                    Syncing clinical records from cloud...
+                  </td>
+                </tr>
+              ) : filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                     No clinical examination records found. Click &quot;+ New Clinical Examination&quot; to begin.
@@ -726,7 +740,6 @@ export function ClinicalRecordsPage() {
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-6 text-xs font-sans">
-            {/* Modal Top Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3 gap-2">
               <div>
                 <h2 className="text-base font-bold text-foreground flex items-center gap-2">
@@ -755,7 +768,6 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Patient Search & Lock-in Header */}
             <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex-1">
                 <label className="block font-bold text-foreground mb-1">
@@ -794,7 +806,6 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Complaints & History */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block font-semibold mb-1">Chief Complaint *</label>
@@ -819,7 +830,6 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Medical History Directory & Medications */}
             <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
               <label className="block font-semibold">Past Medical History (Search or Add New)</label>
               <div className="flex flex-wrap gap-1.5 mb-2">
@@ -923,7 +933,6 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Dental History & Extraoral Exam */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block font-semibold mb-1">Past Dental History</label>
@@ -1028,7 +1037,6 @@ export function ClinicalRecordsPage() {
 
               {chartingMode === "Dentulous" ? (
                 <div className="space-y-4">
-                  {/* Legend */}
                   <div className="flex items-center gap-4 text-[10px] text-muted-foreground">
                     <span className="flex items-center gap-1.5">
                       <span className="size-3 rounded-full border-2 border-sky-400 bg-sky-100 dark:bg-sky-950 inline-block" />
@@ -1048,14 +1056,11 @@ export function ClinicalRecordsPage() {
                     </span>
                   </div>
 
-                  {/* FDI Quadrants Grid */}
                   <div className="relative rounded-2xl border border-border/80 bg-muted/10 p-4">
                     <div className="absolute inset-x-4 top-1/2 h-px bg-border/80 pointer-events-none -translate-y-1/2" />
                     <div className="absolute inset-y-4 left-1/2 w-px bg-border/80 pointer-events-none -translate-x-1/2" />
 
-                    {/* Upper Arch (Maxilla) */}
                     <div className="grid grid-cols-2 gap-4 pb-4">
-                      {/* Q1 Upper Right */}
                       <div className="flex flex-col items-end gap-2 pr-3">
                         {(dentitionType === "Adult" || dentitionType === "Mixed") && (
                           <div className="flex justify-end gap-1.5 flex-wrap">
@@ -1069,7 +1074,6 @@ export function ClinicalRecordsPage() {
                         )}
                       </div>
 
-                      {/* Q2 Upper Left */}
                       <div className="flex flex-col items-start gap-2 pl-3">
                         {(dentitionType === "Adult" || dentitionType === "Mixed") && (
                           <div className="flex justify-start gap-1.5 flex-wrap">
@@ -1084,9 +1088,7 @@ export function ClinicalRecordsPage() {
                       </div>
                     </div>
 
-                    {/* Lower Arch (Mandible) */}
                     <div className="grid grid-cols-2 gap-4 pt-4">
-                      {/* Q4 Lower Right */}
                       <div className="flex flex-col items-end gap-2 pr-3">
                         {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
                           <div className="flex justify-end gap-1.5 flex-wrap">
@@ -1100,7 +1102,6 @@ export function ClinicalRecordsPage() {
                         )}
                       </div>
 
-                      {/* Q3 Lower Left */}
                       <div className="flex flex-col items-start gap-2 pl-3">
                         {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
                           <div className="flex justify-start gap-1.5 flex-wrap">
@@ -1116,7 +1117,6 @@ export function ClinicalRecordsPage() {
                     </div>
                   </div>
 
-                  {/* Multi-tooth Selector Pill Bar */}
                   {selectedTeethList.length > 0 && (
                     <div className="flex items-center gap-1.5 flex-wrap bg-muted/20 p-2 rounded-xl border border-border/60">
                       <span className="font-bold text-[10px] text-muted-foreground mr-1">
@@ -1145,7 +1145,6 @@ export function ClinicalRecordsPage() {
                     </div>
                   )}
 
-                  {/* Active Tooth Details Card */}
                   {activeTooth && (
                     <div className="rounded-xl border border-primary/40 bg-card p-3 space-y-3">
                       <div className="flex items-center justify-between border-b border-border/60 pb-2">
@@ -1184,7 +1183,6 @@ export function ClinicalRecordsPage() {
                         </button>
                       </div>
 
-                      {/* Carious surfaces involved */}
                       <div>
                         <label className="block text-[11px] font-semibold mb-1">Carious Surfaces Involved:</label>
                         <div className="flex flex-wrap gap-1.5">
@@ -1210,13 +1208,11 @@ export function ClinicalRecordsPage() {
                         </div>
                       </div>
 
-                      {/* Notes Box with Tag Deletion & Search / Save as Type */}
                       <div className="space-y-2">
                         <label className="block text-[11px] font-semibold">
                           Tooth Condition & Notes:
                         </label>
 
-                        {/* Free-text input */}
                         <input
                           type="text"
                           placeholder="e.g. Deep occlusal caries, arrested, food impaction..."
@@ -1227,7 +1223,6 @@ export function ClinicalRecordsPage() {
                           className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
                         />
 
-                        {/* Active tags on this tooth with X mark to delete */}
                         {activeToothNoteTags.length > 0 && (
                           <div className="flex flex-wrap gap-1 items-center pt-0.5">
                             <span className="text-[10px] font-semibold text-muted-foreground mr-1">
@@ -1252,7 +1247,6 @@ export function ClinicalRecordsPage() {
                           </div>
                         )}
 
-                        {/* Search & Save as Type bar */}
                         <div className="flex items-center gap-1.5 pt-1">
                           <div className="relative flex-1">
                             <Search className="size-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -1281,7 +1275,6 @@ export function ClinicalRecordsPage() {
                           </button>
                         </div>
 
-                        {/* Master Tooth Conditions Directory with interactive addition (+) and deletion (×) */}
                         <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1 border border-border/60 rounded-lg bg-muted/20">
                           {filteredToothConditions.map((tag) => {
                             const isApplied = activeToothNoteTags.includes(tag);
@@ -1332,7 +1325,6 @@ export function ClinicalRecordsPage() {
               )}
             </div>
 
-            {/* Investigations & Vitals */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl border border-border p-3 space-y-2.5 bg-muted/20">
                 <h4 className="font-bold text-xs text-foreground">Radiographs</h4>
@@ -1519,7 +1511,6 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Soft Tissue & Orthodontic Findings */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-3">
                 <div>
@@ -1585,14 +1576,11 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* DIAGNOSIS AND PROGNOSIS SIDE BY SIDE */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Diagnosis Column */}
               <div className="space-y-2 rounded-xl border border-border bg-muted/20 p-3 flex flex-col justify-between">
                 <div className="space-y-2">
                   <label className="block font-semibold">Diagnosis</label>
 
-                  {/* Active selected diagnoses */}
                   <div className="flex flex-wrap gap-1.5 min-h-6">
                     {diagnosisList.map((diag) => (
                       <span
@@ -1611,7 +1599,6 @@ export function ClinicalRecordsPage() {
                     ))}
                   </div>
 
-                  {/* Input with Enter-to-save */}
                   <div className="flex items-center gap-2 pt-1">
                     <input
                       type="text"
@@ -1636,7 +1623,6 @@ export function ClinicalRecordsPage() {
                   </div>
                 </div>
 
-                {/* Master Directory with Delete/Remove option */}
                 <div className="pt-2 border-t border-border/50">
                   <span className="text-[10px] text-muted-foreground block mb-1">
                     Master Directory (Click + to select, × to remove from directory):
@@ -1671,7 +1657,6 @@ export function ClinicalRecordsPage() {
                 </div>
               </div>
 
-              {/* Prognosis Column */}
               <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-3">
                 <label className="block font-semibold">Prognosis Assessment</label>
 
@@ -1725,7 +1710,6 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Recall & Clinical Notes */}
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <div>
                 <label className="block font-semibold mb-1">Recall Period</label>
@@ -1754,7 +1738,6 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Action Buttons */}
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-border pt-4 gap-2">
               <button
                 type="button"
@@ -1797,7 +1780,6 @@ export function ClinicalRecordsPage() {
         </div>
       )}
 
-      {/* Delete Exam Modal (ADMIN123 Password Protected) */}
       {deleteRecordId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
@@ -1837,7 +1819,6 @@ export function ClinicalRecordsPage() {
         </div>
       )}
 
-      {/* View / Print Full Clinical Dossier */}
       {viewRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
