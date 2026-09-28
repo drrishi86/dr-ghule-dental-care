@@ -13,7 +13,6 @@ import {
   ArrowLeft,
   Save,
   Eye,
-  CheckCircle,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -21,14 +20,35 @@ import {
   Patient,
   PrescriptionRecord,
   PrescriptionItem,
-  MASTER_MEDICINES,
-  MedicineMasterItem,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   component: PrescriptionsPage,
 });
+
+interface MedicineMasterItem {
+  id: string;
+  name: string;
+  type: string;
+  strength?: string;
+  instructions?: string;
+}
+
+const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
+  { id: "m1", name: "Amoxicillin", type: "Capsule", strength: "500 mg", instructions: "After Food" },
+  { id: "m2", name: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet", strength: "625 mg", instructions: "After Food" },
+  { id: "m3", name: "Metronidazole (Flagyl)", type: "Tablet", strength: "400 mg", instructions: "After Food" },
+  { id: "m4", name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet", strength: "Standard", instructions: "After Food" },
+  { id: "m5", name: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet", strength: "Standard", instructions: "After Food" },
+  { id: "m6", name: "Ketorol DT", type: "Tablet", strength: "10 mg", instructions: "Dispersible in water, SOS" },
+  { id: "m7", name: "Pan-D (Pantoprazole + Domperidone)", type: "Capsule", strength: "40 mg", instructions: "Before Breakfast" },
+  { id: "m8", name: "Omee (Omeprazole)", type: "Capsule", strength: "20 mg", instructions: "Before Food" },
+  { id: "m9", name: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash", strength: "10 ml", instructions: "Rinse for 1 min twice daily" },
+  { id: "m10", name: "Hexigel (Chlorhexidine Gluconate)", type: "Gel", strength: "1%", instructions: "Apply topically after brushing" },
+  { id: "m11", name: "Candid Mouth Paint (Clotrimazole)", type: "Paint", strength: "1%", instructions: "Apply over affected oral mucosa" },
+  { id: "m12", name: "Dolo 650 (Paracetamol)", type: "Tablet", strength: "650 mg", instructions: "After Food, SOS for pain/fever" },
+];
 
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const PRESCRIPTIONS_STORAGE_KEY = "clinic_prescriptions_data";
@@ -50,9 +70,9 @@ export function PrescriptionsPage() {
   });
 
   const [medicinesMaster, setMedicinesMaster] = useState<MedicineMasterItem[]>(() => {
-    if (typeof window === "undefined") return MASTER_MEDICINES;
+    if (typeof window === "undefined") return DEFAULT_MASTER_MEDICINES;
     const saved = localStorage.getItem(MEDICINES_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : MASTER_MEDICINES;
+    return saved ? JSON.parse(saved) : DEFAULT_MASTER_MEDICINES;
   });
 
   // Modal controls
@@ -480,7 +500,7 @@ export function PrescriptionsPage() {
                         key={freq}
                         type="button"
                         onClick={() => setMedFrequency(freq)}
-                        className={`rounded-lg py-1.5 text-center font-mono text-[11px] font-bold border ${
+                        className={`rounded-lg py-1.5 text-center font-mono text-[11px] font-bold border cursor-pointer ${
                           medFrequency === freq
                             ? "bg-primary text-primary-foreground border-primary"
                             : "border-border bg-background text-muted-foreground hover:bg-muted"
