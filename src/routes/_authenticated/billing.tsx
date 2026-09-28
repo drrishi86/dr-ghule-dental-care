@@ -25,6 +25,7 @@ import {
   getCurrentUserSession,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { SharePDFButton } from "@/components/SharePDFButton";
 
 export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPage,
@@ -763,7 +764,7 @@ export function BillingPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeleteBillNo(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
@@ -778,7 +779,7 @@ export function BillingPage() {
         </div>
       )}
 
-      {/* View / Printable Comprehensive Bill Modal with Dynamic ClinicLetterhead */}
+      {/* View / Printable Comprehensive Bill Modal with Dynamic ClinicLetterhead & SharePDFButton */}
       {viewingBill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
@@ -792,8 +793,8 @@ export function BillingPage() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
-              {/* Plugged-in Dynamic Letterhead */}
+            {/* Printable Container with ID for PDF generation */}
+            <div id="printable-invoice" className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
               <ClinicLetterhead />
 
               {(() => {
@@ -882,20 +883,30 @@ export function BillingPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setViewingBill(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
-              >
-                <Printer className="size-3.5" />
-                Print Bill & Receipts
-              </button>
+            <div className="flex justify-between items-center pt-2">
+              <SharePDFButton
+                elementId="printable-invoice"
+                fileName={`Invoice-${viewingBill.billNo}`}
+                patientMobile={patients.find((p) => p.id === viewingBill.patientId)?.mobile}
+                buttonText="Share Bill PDF"
+                shareTitle={`Invoice ${viewingBill.billNo}`}
+              />
+
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setViewingBill(null)}
+                  className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  Print Bill & Receipts
+                </button>
+              </div>
             </div>
           </div>
         </div>
