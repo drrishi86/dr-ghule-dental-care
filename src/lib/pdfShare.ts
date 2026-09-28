@@ -16,7 +16,6 @@ export async function generateAndSharePDF(
   }
 
   try {
-    // 1. Render high-resolution canvas from DOM element
     const canvas = await html2canvas(element, {
       scale: 2,
       useCORS: true,
@@ -26,7 +25,6 @@ export async function generateAndSharePDF(
 
     const imgData = canvas.toDataURL("image/jpeg", 0.95);
 
-    // 2. Create A4 PDF (210mm x 297mm)
     const pdf = new jsPDF({
       orientation: "portrait",
       unit: "mm",
@@ -52,13 +50,11 @@ export async function generateAndSharePDF(
       heightLeft -= pageHeight;
     }
 
-    // 3. Output as File Blob
     const pdfBlob = pdf.output("blob");
     const pdfFile = new File([pdfBlob], `${fileName}.pdf`, {
       type: "application/pdf",
     });
 
-    // 4. Native Web Share API (Mobile WhatsApp / Gmail sharing)
     if (
       typeof navigator !== "undefined" &&
       navigator.canShare &&
@@ -72,7 +68,6 @@ export async function generateAndSharePDF(
       return;
     }
 
-    // 5. Desktop Fallback: Download the PDF directly and open WhatsApp chat
     const downloadUrl = URL.createObjectURL(pdfBlob);
     const a = document.createElement("a");
     a.href = downloadUrl;
