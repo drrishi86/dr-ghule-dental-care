@@ -736,6 +736,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
       periodontal_status: record.periodontalStatus || "",
       occlusion: record.occlusion || "",
       orthodontic_findings: record.orthodonticFindings || [],
+      diagnosis: record.diagnosis || [],
       prognosis: record.prognosis || [],
       recall_period: record.recallPeriod || "",
       notes: record.clinicalNotes || "",
