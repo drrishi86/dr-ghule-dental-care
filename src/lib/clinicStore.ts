@@ -715,34 +715,34 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
   else current.unshift(record);
   saveLocalClinicalRecords(current);
 
-  try {
-    await supabase.from("clinical_records").upsert({
-      id: record.id,
-      patient_id: record.patientId,
-      date: record.date,
-      chief_complaint: record.chiefComplaint,
-      history_of_present_illness: record.historyOfPresentIllness || "",
-      past_medical_history: record.pastMedicalHistory || [],
-      medications: record.medications || "",
-      physician_name: record.physicianName || "",
-      physician_contact: record.physicianContact || "",
-      past_dental_history: record.pastDentalHistory || "",
-      extraoral_examination: record.extraoralExamination || "",
-      dentition_type: record.dentitionType || "Adult",
-      odontogram_data: record.odontogramData || {},
-      investigations: record.investigations || {},
-      vitals: record.vitals || {},
-      soft_tissue_examination: record.softTissueExamination || "",
-      periodontal_status: record.periodontalStatus || "",
-      occlusion: record.occlusion || "",
-      orthodontic_findings: record.orthodonticFindings || [],
-      diagnosis: record.diagnosis || [],
-      prognosis: record.prognosis || [],
-      recall_period: record.recallPeriod || "",
-      notes: record.clinicalNotes || "",
-    });
-  } catch (e) {
-    console.error("Cloud upsert clinical record failed:", e);
+  const { error } = await supabase.from("clinical_records").upsert({
+    id: record.id,
+    patient_id: record.patientId,
+    date: record.date,
+    chief_complaint: record.chiefComplaint,
+    history_of_present_illness: record.historyOfPresentIllness || "",
+    past_medical_history: record.pastMedicalHistory || [],
+    medications: record.medications || "",
+    physician_name: record.physicianName || "",
+    physician_contact: record.physicianContact || "",
+    past_dental_history: record.pastDentalHistory || "",
+    extraoral_examination: record.extraoralExamination || "",
+    dentition_type: record.dentitionType || "Adult",
+    odontogram_data: record.odontogramData || {},
+    investigations: record.investigations || {},
+    vitals: record.vitals || {},
+    soft_tissue_examination: record.softTissueExamination || "",
+    periodontal_status: record.periodontalStatus || "",
+    occlusion: record.occlusion || "",
+    orthodontic_findings: record.orthodonticFindings || [],
+    diagnosis: record.diagnosis || [],
+    prognosis: record.prognosis || [],
+    recall_period: record.recallPeriod || "",
+    notes: record.clinicalNotes || "",
+  });
+
+  if (error) {
+    console.error("Supabase clinical record upsert error:", error);
   }
 }
 
@@ -754,5 +754,5 @@ export async function deleteClinicalRecordFromCloud(recordId: string): Promise<v
     await supabase.from("clinical_records").delete().eq("id", recordId);
   } catch (e) {
     console.error("Cloud delete clinical record failed:", e);
-  }
+.  }
 }
