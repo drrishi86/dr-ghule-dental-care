@@ -1,3 +1,5 @@
+import { supabase } from "./supabase";
+
 export interface UserSession {
   name: string;
   role: "dentist" | "receptionist";
@@ -470,7 +472,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
   }
 }
 
-// ---------------- CSV EXPORT & CLOUD SYNC STUBS ----------------
+// ---------------- LIVE SUPABASE CLOUD SYNC FUNCTIONS ----------------
 export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
   exportAllClinicData();
 }
@@ -480,6 +482,28 @@ export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYea
 }
 
 export async function syncPatientsFromCloud(): Promise<Patient[]> {
+  try {
+    const { data, error } = await supabase.from("patients").select("*");
+    if (!error && data && data.length > 0) {
+      const formatted: Patient[] = data.map((d: any) => ({
+        id: d.id,
+        registrationId: d.registration_id || "",
+        name: d.name || "",
+        age: String(d.age || ""),
+        gender: d.gender || "",
+        mobile: d.mobile || "",
+        address: d.address || "",
+        medicalHistory: d.medical_history || "",
+        outstandingBalance: Number(d.outstanding_balance || 0),
+        totalPaid: Number(d.total_paid || 0),
+        createdAt: d.created_at,
+      }));
+      saveLocalPatients(formatted);
+      return formatted;
+    }
+  } catch (e) {
+    console.warn("Cloud sync offline, using local store");
+  }
   return getLocalPatients();
 }
 
@@ -489,14 +513,57 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
   if (idx >= 0) current[idx] = patient;
   else current.unshift(patient);
   saveLocalPatients(current);
+
+  try {
+    await supabase.from("patients").upsert({
+      id: patient.id,
+      registration_id: patient.registrationId,
+      name: patient.name,
+      age: patient.age,
+      gender: patient.gender,
+      mobile: patient.mobile,
+      address: patient.address || "",
+      medical_history: patient.medicalHistory || "",
+      outstanding_balance: patient.outstandingBalance || 0,
+      total_paid: patient.totalPaid || 0,
+    });
+  } catch (e) {
+    console.error("Cloud upsert patient failed:", e);
+  }
 }
 
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
   const current = getLocalPatients().filter((p) => p.id !== patientId);
   saveLocalPatients(current);
+
+  try {
+    await supabase.from("patients").delete().eq("id", patientId);
+  } catch (e) {
+    console.error("Cloud delete patient failed:", e);
+  }
 }
 
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
+  try {
+    const { data, error } = await supabase.from("appointments").select("*");
+    if (!error && data && data.length > 0) {
+      const formatted: AppointmentRecord[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        registrationId: d.registration_id || "",
+        date: d.date || "",
+        timeSlot: d.time_slot || "",
+        visitType: d.visit_type || "",
+        status: d.status || "Scheduled",
+        notes: d.notes || "",
+      }));
+      saveLocalAppointments(formatted);
+      return formatted;
+    }
+  } catch (e) {
+    console.warn("Cloud appointment sync offline");
+  }
   return getLocalAppointments();
 }
 
@@ -506,4 +573,20 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
   if (idx >= 0) current[idx] = appt;
   else current.unshift(appt);
   saveLocalAppointments(current);
+
+  try {
+    await supabase.from("appointments").upsert({
+      id: appt.id,
+      patient_id: appt.patientId,
+      patient_name: appt.patientName,
+      registration_id: appt.registrationId,
+      date: appt.date,
+      time_slot: appt.timeSlot,
+      visit_type: appt.visitType,
+      status: appt.status,
+      notes: appt.notes || "",
+    });
+  } catch (e) {
+    console.error("Cloud upsert appointment failed:", e);
+  }
 }
