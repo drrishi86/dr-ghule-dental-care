@@ -18,14 +18,10 @@ import {
   getActivePatientId,
   setActivePatientId,
   Patient,
-  ClinicalRecord,
   getCurrentUserSession,
   syncPatientsFromCloud,
-  syncTreatmentPlansFromCloud,
-  upsertTreatmentPlanToCloud,
-  deleteTreatmentPlanFromCloud,
-  TreatmentPlanRecord,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanPage,
@@ -51,6 +47,7 @@ interface LocalTreatmentPlanRecord {
 }
 
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
+const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const PROCEDURES_MASTER_KEY = "clinic_procedures_master";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
@@ -150,9 +147,30 @@ const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
 
 export function TreatmentPlanPage() {
   const navigate = useNavigate();
+  const currentSession = getCurrentUserSession();
 
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>([]);
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [loading, setLoading] = useState(true);
 
   const [proceduresMaster, setProceduresMaster] = useState<{ name: string; cost: number }[]>(() => {
@@ -216,45 +234,64 @@ export function TreatmentPlanPage() {
     };
   }, []);
 
-  // Fetch live patients and treatment plans from Supabase cloud on mount
+  // Sync patients, clinical records (for odontogram teeth), and treatment plans from Supabase on mount
   useEffect(() => {
-    async function fetchData() {
+    async function loadFromCloud() {
       try {
-        const [cloudPts, cloudPlans] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncTreatmentPlansFromCloud(),
-        ]);
-        setPatients(cloudPts || []);
+        const cloudPts = await syncPatientsFromCloud();
+        if (cloudPts && cloudPts.length > 0) {
+          setPatients(cloudPts);
+        }
 
-        const formattedPlans: LocalTreatmentPlanRecord[] = (cloudPlans || []).map((p: any) => ({
-          id: String(p.id),
-          patientId: String(p.patientId || p.patient_id || ""),
-          patientName: p.patientName || "",
-          registrationId: p.registrationId || "",
-          date: String(p.date || ""),
-          procedures: Array.isArray(p.procedures)
-            ? p.procedures
-            : Array.isArray(p.items)
-            ? p.items.map((it: any, idx: number) => ({
-                id: String(it?.id || `proc_${idx}`),
-                toothNo: String(it?.tooth || it?.toothNo || ""),
-                procedure: String(it?.procedureName || it?.procedure || ""),
-                cost: Number(it?.cost) || 0,
-              }))
-            : [],
-          estimatedTotal: Number(p.estimatedTotal ?? p.estimated_total ?? p.totalAmount ?? 0),
-          discount: Number(p.discount ?? 0),
-          finalTreatmentCost: Number(p.finalTreatmentCost ?? p.final_treatment_cost ?? p.netTotal ?? p.totalAmount ?? 0),
-        }));
+        const { data: cRecs } = await supabase
+          .from("clinical_records")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (cRecs) {
+          const mappedRecs = cRecs.map((d: any) => ({
+            id: d.id,
+            patientId: d.patient_id || "",
+            odontogramData: d.odontogram_data || {},
+            selectedTeeth: d.selected_teeth || [],
+          }));
+          setClinicalRecords(mappedRecs);
+          localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(mappedRecs));
+        }
 
-        setTreatmentPlans(formattedPlans);
+        const { data: tPlans, error } = await supabase
+          .from("treatment_plans")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!error && tPlans) {
+          const formatted: LocalTreatmentPlanRecord[] = tPlans.map((p: any) => ({
+            id: String(p.id),
+            patientId: String(p.patient_id || ""),
+            patientName: p.patient_name || "",
+            registrationId: p.registration_id || "",
+            date: String(p.date || ""),
+            procedures: Array.isArray(p.procedures)
+              ? p.procedures.map((r: any, idx: number) => ({
+                  id: String(r?.id || `proc_${idx}`),
+                  toothNo: String(r?.toothNo || r?.tooth || ""),
+                  procedure: String(r?.procedure || r?.procedureName || ""),
+                  cost: Number(r?.cost) || 0,
+                }))
+              : [],
+            estimatedTotal: Number(p.estimated_total || 0),
+            discount: Number(p.discount || 0),
+            finalTreatmentCost: Number(p.final_treatment_cost || 0),
+          }));
+          setTreatmentPlans(formatted);
+          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(formatted));
+        }
       } catch (e) {
-        console.error("Failed to sync treatment plans:", e);
+        console.error("Cloud sync error in treatment plan:", e);
       } finally {
         setLoading(false);
       }
     }
-    fetchData();
+    loadFromCloud();
   }, []);
 
   useEffect(() => {
@@ -432,6 +469,7 @@ export function TreatmentPlanPage() {
 
     if (patId) {
       const validRows = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
+      const rowsToSave = validRows.length > 0 ? validRows : procedureRows;
 
       let updatedMaster = [...proceduresMaster];
       validRows.forEach((r) => {
@@ -457,48 +495,40 @@ export function TreatmentPlanPage() {
         patientName: pat?.name || "",
         registrationId: pat?.registrationId || "",
         date: new Date().toLocaleDateString("en-IN"),
-        procedures: validRows.length > 0 ? validRows : procedureRows,
+        procedures: rowsToSave,
         estimatedTotal: estimatedTotalCost,
         discount: discountAmount,
         finalTreatmentCost,
       };
 
-      // Instant optimistic local update
       let updatedList: LocalTreatmentPlanRecord[];
       if (editingPlanId) {
         updatedList = treatmentPlans.map((tp) => (tp.id === editingPlanId ? newPlan : tp));
       } else {
         updatedList = [newPlan, ...treatmentPlans];
       }
+
       setTreatmentPlans(updatedList);
+      localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
 
-      // Save to Supabase Cloud
-      const cloudPlan: TreatmentPlanRecord = {
+      // Push directly to Supabase Cloud
+      const { error } = await supabase.from("treatment_plans").upsert({
         id: planId,
-        patientId: patId,
-        patientName: pat?.name || "",
-        registrationId: pat?.registrationId || "",
-        date: new Date().toLocaleDateString("en-IN"),
-        procedures: validRows.length > 0 ? validRows : procedureRows,
-        estimatedTotal: estimatedTotalCost,
+        patient_id: patId,
+        patient_name: pat?.name || "",
+        registration_id: pat?.registrationId || "",
+        date: newPlan.date,
+        procedures: rowsToSave,
+        items: rowsToSave,
+        estimated_total: estimatedTotalCost,
         discount: discountAmount,
-        finalTreatmentCost,
-      };
+        final_treatment_cost: finalTreatmentCost,
+        notes: "",
+      });
 
-      await upsertTreatmentPlanToCloud(cloudPlan);
-      const syncedList = await syncTreatmentPlansFromCloud();
-      const formattedPlans: LocalTreatmentPlanRecord[] = (syncedList || []).map((p: any) => ({
-        id: String(p.id),
-        patientId: String(p.patientId || p.patient_id || ""),
-        patientName: p.patientName || "",
-        registrationId: p.registrationId || "",
-        date: String(p.date || ""),
-        procedures: Array.isArray(p.procedures) ? p.procedures : [],
-        estimatedTotal: Number(p.estimatedTotal ?? p.estimated_total ?? 0),
-        discount: Number(p.discount ?? 0),
-        finalTreatmentCost: Number(p.finalTreatmentCost ?? p.final_treatment_cost ?? 0),
-      }));
-      setTreatmentPlans(formattedPlans);
+      if (error) {
+        console.error("Supabase treatment plan upsert error:", error);
+      }
 
       // Instant sync: Update patient's treatment charges & total charges in the main patient store
       const updatedPatients = patients.map((p) => {
@@ -545,20 +575,16 @@ export function TreatmentPlanPage() {
       return;
     }
     if (deletePlanId) {
-      await deleteTreatmentPlanFromCloud(deletePlanId);
-      const syncedList = await syncTreatmentPlansFromCloud();
-      const formattedPlans: LocalTreatmentPlanRecord[] = (syncedList || []).map((p: any) => ({
-        id: String(p.id),
-        patientId: String(p.patientId || p.patient_id || ""),
-        patientName: p.patientName || "",
-        registrationId: p.registrationId || "",
-        date: String(p.date || ""),
-        procedures: Array.isArray(p.procedures) ? p.procedures : [],
-        estimatedTotal: Number(p.estimatedTotal ?? p.estimated_total ?? 0),
-        discount: Number(p.discount ?? 0),
-        finalTreatmentCost: Number(p.finalTreatmentCost ?? p.final_treatment_cost ?? 0),
-      }));
-      setTreatmentPlans(formattedPlans);
+      const updated = treatmentPlans.filter((p) => p.id !== deletePlanId);
+      setTreatmentPlans(updated);
+      localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updated));
+
+      try {
+        await supabase.from("treatment_plans").delete().eq("id", deletePlanId);
+      } catch (e) {
+        console.error("Supabase treatment plan delete error:", e);
+      }
+
       setDeletePlanId(null);
       setAdminPassword("");
       setPasswordError(false);
@@ -593,7 +619,7 @@ export function TreatmentPlanPage() {
             Treatment Plan & Procedures Manager
           </h1>
           <p className="text-xs text-muted-foreground">
-            Tooth-wise procedures autofetched from Clinical Exam, customizable procedures, and real-time cloud syncing.
+            Tooth-wise procedures autofetched from Clinical Exam, customizable procedures, and real-time syncing.
           </p>
         </div>
         <button
@@ -1068,12 +1094,12 @@ export function TreatmentPlanPage() {
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Unknown"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId}</span></p>
+                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingPlan.patientName || "Unknown"}</strong></p>
+                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingPlan.registrationId || "—"}</span></p>
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">Date:</span> {viewingPlan.date}</p>
-                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age} yrs · {pat?.gender}</p>
+                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "—"} yrs · {pat?.gender || "—"}</p>
                     </div>
                   </div>
                 );
