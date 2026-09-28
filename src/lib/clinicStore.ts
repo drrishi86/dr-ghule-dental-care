@@ -754,5 +754,5 @@ export async function deleteClinicalRecordFromCloud(recordId: string): Promise<v
     await supabase.from("clinical_records").delete().eq("id", recordId);
   } catch (e) {
     console.error("Cloud delete clinical record failed:", e);
-.  }
+  }
 }
