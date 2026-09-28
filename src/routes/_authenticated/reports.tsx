@@ -86,6 +86,7 @@ export function ReportsPage() {
         setActivePatientId(lockedId);
       }
 
+      // ONLY open the modal when explicitly navigated with autoUpload
       if (autoUploadFromUrl || autoUploadFromStorage) {
         localStorage.removeItem("clinic_auto_open_report");
         setEditingReportId(null);

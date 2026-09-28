@@ -306,7 +306,6 @@ export function ClinicalRecordsPage() {
     setDiagnosisList(diagnosisList.filter((d) => d !== diag));
   };
 
-  // Tooth Condition Master Handlers (with Delete X mark & Save as Type)
   const handleAddConditionTagToTooth = (tag: string) => {
     if (!activeTooth) return;
     const currentNotes = odontogramData[activeTooth.toString()]?.notes || "";
@@ -479,7 +478,10 @@ export function ClinicalRecordsPage() {
     setIsFormOpen(false);
 
     if (proceedToReports) {
-      navigate({ to: "/reports" });
+      navigate({
+        to: "/reports",
+        search: { autoUpload: "true", patientId: selectedPatientId },
+      });
     }
   };
 
@@ -572,7 +574,7 @@ export function ClinicalRecordsPage() {
         </div>
         <button
           onClick={() => handleOpenNewExam()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
         >
           <Plus className="size-4" />
           + New Clinical Examination
@@ -639,7 +641,7 @@ export function ClinicalRecordsPage() {
                         <button
                           onClick={() => setViewRecord(rec)}
                           title="View Complete Exam"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Eye className="size-3.5" />
                         </button>
@@ -667,7 +669,7 @@ export function ClinicalRecordsPage() {
                             setIsFormOpen(true);
                           }}
                           title="Edit Exam"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Edit className="size-3.5" />
                         </button>
@@ -677,7 +679,7 @@ export function ClinicalRecordsPage() {
                             setTimeout(() => window.print(), 200);
                           }}
                           title="Print Record"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Printer className="size-3.5" />
                         </button>
@@ -687,7 +689,7 @@ export function ClinicalRecordsPage() {
                             setTimeout(() => window.print(), 200);
                           }}
                           title="Share Record PDF"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
                         >
                           <Share2 className="size-3.5" />
                         </button>
@@ -698,7 +700,7 @@ export function ClinicalRecordsPage() {
                             setPasswordError(false);
                           }}
                           title="Delete Exam"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                         >
                           <Trash2 className="size-3.5" />
                         </button>
@@ -734,12 +736,12 @@ export function ClinicalRecordsPage() {
                     if (activePatient) setActivePatientId(activePatient.id);
                     navigate({ to: "/registration" });
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted"
+                  className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   <ArrowLeft className="size-3.5" />
                   Back to Registration
                 </button>
-                <button onClick={() => setIsFormOpen(false)} className="text-muted-foreground hover:text-foreground p-1">
+                <button onClick={() => setIsFormOpen(false)} className="text-muted-foreground hover:text-foreground p-1 cursor-pointer">
                   <X className="size-4" />
                 </button>
               </div>
@@ -822,7 +824,7 @@ export function ClinicalRecordsPage() {
                     <button
                       type="button"
                       onClick={() => setSelectedMedicalHistory(selectedMedicalHistory.filter((c) => c !== cond))}
-                      className="hover:text-destructive"
+                      className="hover:text-destructive cursor-pointer"
                     >
                       ×
                     </button>
@@ -844,7 +846,7 @@ export function ClinicalRecordsPage() {
                           setSelectedMedicalHistory([...selectedMedicalHistory, cond]);
                         }
                       }}
-                      className={`rounded-md px-2 py-0.5 text-[10px] font-semibold border transition ${
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-semibold border transition cursor-pointer ${
                         isSel
                           ? "bg-primary text-primary-foreground border-primary"
                           : "border-border/60 bg-muted/30 text-muted-foreground hover:bg-muted"
@@ -873,7 +875,7 @@ export function ClinicalRecordsPage() {
                 <button
                   type="button"
                   onClick={() => handleAddMedicalHistory(newMedicalInput)}
-                  className="rounded-lg bg-secondary px-3 py-1 text-xs font-semibold"
+                  className="rounded-lg bg-secondary px-3 py-1 text-xs font-semibold cursor-pointer"
                 >
                   + Add Condition
                 </button>
@@ -965,7 +967,7 @@ export function ClinicalRecordsPage() {
                     <button
                       type="button"
                       onClick={handleAddManualTooth}
-                      className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-semibold hover:opacity-90"
+                      className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-semibold hover:opacity-90 cursor-pointer"
                     >
                       + Add Tooth
                     </button>
@@ -975,7 +977,7 @@ export function ClinicalRecordsPage() {
                     <button
                       type="button"
                       onClick={() => setChartingMode("Dentulous")}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
                         chartingMode === "Dentulous" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                       }`}
                     >
@@ -984,7 +986,7 @@ export function ClinicalRecordsPage() {
                     <button
                       type="button"
                       onClick={() => setChartingMode("Edentulous")}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
                         chartingMode === "Edentulous" ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                       }`}
                     >
@@ -1119,7 +1121,7 @@ export function ClinicalRecordsPage() {
                             key={t}
                             type="button"
                             onClick={() => setActiveTooth(t)}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-mono font-bold transition flex items-center gap-1 ${
+                            className={`rounded-lg px-2.5 py-1 text-xs font-mono font-bold transition flex items-center gap-1 cursor-pointer ${
                               activeTooth === t
                                 ? isTender
                                   ? "bg-red-500 text-white"
@@ -1153,7 +1155,7 @@ export function ClinicalRecordsPage() {
                                 !odontogramData[activeTooth.toString()]?.tender
                               )
                             }
-                            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
+                            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition cursor-pointer ${
                               odontogramData[activeTooth.toString()]?.tender
                                 ? "bg-red-500 text-white"
                                 : "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -1168,7 +1170,7 @@ export function ClinicalRecordsPage() {
                         <button
                           type="button"
                           onClick={() => handleRemoveToothFromChart(activeTooth)}
-                          className="text-xs font-semibold text-destructive hover:underline"
+                          className="text-xs font-semibold text-destructive hover:underline cursor-pointer"
                         >
                           Remove tooth from chart
                         </button>
@@ -1187,7 +1189,7 @@ export function ClinicalRecordsPage() {
                                 key={surf}
                                 type="button"
                                 onClick={() => handleToggleSurface(activeTooth, surf)}
-                                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border ${
+                                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold border cursor-pointer ${
                                   isSelected
                                     ? "bg-amber-500 text-white border-amber-600"
                                     : "border-border bg-background text-muted-foreground hover:bg-muted"
@@ -1345,7 +1347,7 @@ export function ClinicalRecordsPage() {
                           setIopaToothInput("");
                         }
                       }}
-                      className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-semibold"
+                      className="rounded-lg bg-secondary px-2.5 py-1 text-xs font-semibold cursor-pointer"
                     >
                       + Add
                     </button>
@@ -1355,7 +1357,7 @@ export function ClinicalRecordsPage() {
                       {iopaTeeth.map((t) => (
                         <span key={t} className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold text-primary">
                           #{t}{" "}
-                          <button type="button" onClick={() => setIopaTeeth(iopaTeeth.filter((x) => x !== t))}>
+                          <button type="button" onClick={() => setIopaTeeth(iopaTeeth.filter((x) => x !== t))} className="cursor-pointer">
                             ×
                           </button>
                         </span>
@@ -1593,7 +1595,7 @@ export function ClinicalRecordsPage() {
                         <button
                           type="button"
                           onClick={() => setDiagnosisList(diagnosisList.filter((d) => d !== diag))}
-                          className="hover:text-destructive"
+                          className="hover:text-destructive cursor-pointer"
                         >
                           ×
                         </button>
@@ -1619,7 +1621,7 @@ export function ClinicalRecordsPage() {
                     <button
                       type="button"
                       onClick={() => handleAddDiagnosis(diagnosisInput)}
-                      className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs shrink-0"
+                      className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs shrink-0 cursor-pointer"
                     >
                       Add
                     </button>
@@ -1640,7 +1642,7 @@ export function ClinicalRecordsPage() {
                         <button
                           type="button"
                           onClick={() => handleAddDiagnosis(d)}
-                          className="hover:text-foreground font-semibold"
+                          className="hover:text-foreground font-semibold cursor-pointer"
                         >
                           + {d}
                         </button>
@@ -1651,7 +1653,7 @@ export function ClinicalRecordsPage() {
                             handleDeleteMasterDiagnosis(d);
                           }}
                           title="Remove from directory"
-                          className="text-muted-foreground hover:text-destructive ml-0.5 text-[11px]"
+                          className="text-muted-foreground hover:text-destructive ml-0.5 text-[11px] cursor-pointer"
                         >
                           ×
                         </button>
@@ -1752,7 +1754,7 @@ export function ClinicalRecordsPage() {
                   if (activePatient) setActivePatientId(activePatient.id);
                   navigate({ to: "/registration" });
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <ArrowLeft className="size-3.5" />
                 Back to Patient Registration
@@ -1762,14 +1764,14 @@ export function ClinicalRecordsPage() {
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted"
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveClinicalRecord(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
                 >
                   <Save className="size-3.5" />
                   Update & Save Record
@@ -1777,7 +1779,7 @@ export function ClinicalRecordsPage() {
                 <button
                   type="button"
                   onClick={() => handleSaveClinicalRecord(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
                 >
                   Save & Proceed to Reports →
                 </button>
@@ -1812,13 +1814,13 @@ export function ClinicalRecordsPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeleteRecordId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90"
+                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
               >
                 Confirm Delete
               </button>
@@ -1836,7 +1838,7 @@ export function ClinicalRecordsPage() {
                 <Stethoscope className="size-4 text-primary" />
                 Clinical Examination Record
               </h3>
-              <button onClick={() => setViewRecord(null)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setViewRecord(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -1887,13 +1889,13 @@ export function ClinicalRecordsPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setViewRecord(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Close
               </button>
               <button
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print / Save PDF
