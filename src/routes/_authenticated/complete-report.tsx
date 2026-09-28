@@ -150,11 +150,12 @@ export function CompleteReportPage() {
   };
 
   const filteredPatients = patients.filter((p) => {
-    const term = searchTerm.toLowerCase();
+    const term = searchTerm.toLowerCase().trim();
+    if (!term) return true;
     return (
-      p.name?.toLowerCase().includes(term) ||
-      p.registrationId?.toLowerCase().includes(term) ||
-      p.mobile?.includes(term)
+      (p.name || "").toLowerCase().includes(term) ||
+      (p.registrationId || "").toLowerCase().includes(term) ||
+      (p.mobile || "").includes(term)
     );
   });
 
@@ -169,8 +170,30 @@ export function CompleteReportPage() {
 
   return (
     <div className="space-y-4 font-sans text-xs [text-decoration:none]">
+      {/* Print Style Fix to ensure clean full-page print */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #printable-dossier, #printable-dossier * {
+            visibility: visible;
+          }
+          #printable-dossier {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            margin: 0;
+            padding: 12px;
+            box-shadow: none !important;
+            border: none !important;
+          }
+        }
+      `}</style>
+
       {/* Top Banner */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4 print:hidden">
         <div>
           <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
             <ClipboardList className="size-5 text-primary" />
@@ -192,7 +215,7 @@ export function CompleteReportPage() {
       </div>
 
       {/* Search Bar */}
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs print:hidden">
         <Search className="size-4 text-muted-foreground" />
         <input
           type="text"
@@ -202,14 +225,14 @@ export function CompleteReportPage() {
           className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground">
+          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
             <X className="size-4" />
           </button>
         )}
       </div>
 
       {/* Directory Dossier Selection Ledger */}
-      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs print:hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
@@ -244,7 +267,7 @@ export function CompleteReportPage() {
                       <td className="px-4 py-3 text-muted-foreground font-mono">{patExams.length} record(s)</td>
                       <td className="px-4 py-3 text-muted-foreground font-mono">{patReps.length} file(s)</td>
                       <td className="px-4 py-3 font-mono">
-                        {p.outstandingBalance > 0 ? (
+                        {p.outstandingBalance && p.outstandingBalance > 0 ? (
                           <span className="font-bold text-destructive">₹{p.outstandingBalance}</span>
                         ) : (
                           <span className="font-bold text-emerald-600">Settled</span>
@@ -310,8 +333,8 @@ export function CompleteReportPage() {
 
       {/* Comprehensive Patient Dossier Modal */}
       {viewingPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4">
-          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-4 text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4 print:p-0 print:bg-transparent print:static print:inset-auto">
+          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-4 text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
             {/* Modal Header Toolbar (Hidden in Print) */}
             <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3 gap-2">
               <div>
@@ -377,8 +400,11 @@ export function CompleteReportPage() {
               </div>
             </div>
 
-            {/* Clean Printable Dossier Sheet */}
-            <div className="rounded-2xl border border-border/80 bg-background p-6 space-y-6 shadow-xs [text-decoration:none]">
+            {/* Printable Dossier Sheet */}
+            <div
+              id="printable-dossier"
+              className="rounded-2xl border border-border/80 bg-background p-6 space-y-6 shadow-xs [text-decoration:none] print:border-none print:p-2 print:shadow-none"
+            >
               {/* Central Letterhead */}
               <ClinicLetterhead />
 
@@ -419,7 +445,7 @@ export function CompleteReportPage() {
                     {targetExam.historyOfPresentIllness && (
                       <p><strong>History of Present Illness:</strong> {targetExam.historyOfPresentIllness}</p>
                     )}
-                    {targetExam.pastMedicalHistory?.length > 0 && (
+                    {targetExam.pastMedicalHistory && targetExam.pastMedicalHistory.length > 0 && (
                       <p><strong>Medical History:</strong> {targetExam.pastMedicalHistory.join(", ")}</p>
                     )}
                     {targetExam.medications && (
@@ -437,10 +463,10 @@ export function CompleteReportPage() {
                     {targetExam.occlusion && (
                       <p><strong>Occlusion:</strong> {targetExam.occlusion}</p>
                     )}
-                    {targetExam.orthodonticFindings?.length > 0 && (
+                    {targetExam.orthodonticFindings && targetExam.orthodonticFindings.length > 0 && (
                       <p><strong>Orthodontic Findings:</strong> {targetExam.orthodonticFindings.join(", ")}</p>
                     )}
-                    {targetExam.diagnosis?.length > 0 && (
+                    {targetExam.diagnosis && targetExam.diagnosis.length > 0 && (
                       <p><strong>Diagnosis:</strong> {targetExam.diagnosis.join(", ")}</p>
                     )}
                     {targetExam.recallPeriod && targetExam.recallPeriod !== "Not Specified" && (
@@ -468,7 +494,7 @@ export function CompleteReportPage() {
                           <span className="text-muted-foreground">{rep.date}</span>
                         </div>
                         {rep.notes && <p className="text-muted-foreground">{rep.notes}</p>}
-                        {rep.fileUrls?.length > 0 && (
+                        {rep.fileUrls && rep.fileUrls.length > 0 && (
                           <div className="grid grid-cols-4 gap-2 pt-1">
                             {rep.fileUrls.map((url, imgIdx) => (
                               <img
@@ -493,33 +519,38 @@ export function CompleteReportPage() {
                     <FileText className="size-3.5" />
                     Prescriptions (Rx)
                   </h3>
-                  {targetPrescriptions.map((pres, i) => (
-                    <div key={i} className="space-y-1.5">
-                      <p className="font-bold text-[11px] text-muted-foreground">Issued on: {pres.date}</p>
-                      <table className="w-full text-left border border-border/40 text-xs">
-                        <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
-                          <tr>
-                            <th className="p-1.5">#</th>
-                            <th className="p-1.5">Medicine</th>
-                            <th className="p-1.5">Frequency</th>
-                            <th className="p-1.5">Timing</th>
-                            <th className="p-1.5">Duration</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border/40">
-                          {pres.items.map((it, idx) => (
-                            <tr key={idx}>
-                              <td className="p-1.5 font-mono">{idx + 1}</td>
-                              <td className="p-1.5 font-semibold">{it.medicineName} ({it.dosage})</td>
-                              <td className="p-1.5 font-mono">{it.frequency}</td>
-                              <td className="p-1.5">{it.timing}</td>
-                              <td className="p-1.5">{it.duration}</td>
+                  {targetPrescriptions.map((pres, i) => {
+                    const items = pres.items || (pres as any).medicines || [];
+                    return (
+                      <div key={i} className="space-y-1.5">
+                        <p className="font-bold text-[11px] text-muted-foreground">Issued on: {pres.date}</p>
+                        <table className="w-full text-left border border-border/40 text-xs">
+                          <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
+                            <tr>
+                              <th className="p-1.5">#</th>
+                              <th className="p-1.5">Medicine</th>
+                              <th className="p-1.5">Frequency</th>
+                              <th className="p-1.5">Instructions</th>
+                              <th className="p-1.5">Duration</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ))}
+                          </thead>
+                          <tbody className="divide-y divide-border/40">
+                            {items.map((it: any, idx: number) => (
+                              <tr key={idx}>
+                                <td className="p-1.5 font-mono">{idx + 1}</td>
+                                <td className="p-1.5 font-semibold">
+                                  {it.medicineName || it.name} {it.dosage ? `(${it.dosage})` : ""}
+                                </td>
+                                <td className="p-1.5 font-mono">{it.frequency}</td>
+                                <td className="p-1.5">{it.instructions || it.timing || "—"}</td>
+                                <td className="p-1.5">{it.duration}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -530,34 +561,41 @@ export function CompleteReportPage() {
                     <FlaskConical className="size-3.5" />
                     Treatment Plan & Procedures
                   </h3>
-                  {targetPlans.map((tp, i) => (
-                    <div key={i} className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-semibold">
-                        <span>Plan Date: {tp.date}</span>
-                        <span className="font-mono text-emerald-600 font-bold">Final Cost: ₹{tp.finalTreatmentCost}</span>
-                      </div>
-                      <table className="w-full text-left border border-border/40 text-xs">
-                        <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
-                          <tr>
-                            <th className="p-1.5 w-12">#</th>
-                            <th className="p-1.5 w-20">Tooth No.</th>
-                            <th className="p-1.5">Procedure</th>
-                            <th className="p-1.5 text-right w-24">Cost</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border/40">
-                          {tp.procedures.map((p, pIdx) => (
-                            <tr key={pIdx}>
-                              <td className="p-1.5 font-mono">{pIdx + 1}</td>
-                              <td className="p-1.5 font-mono">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
-                              <td className="p-1.5">{p.procedure}</td>
-                              <td className="p-1.5 font-mono text-right">₹{p.cost}</td>
+                  {targetPlans.map((tp, i) => {
+                    const procs = tp.procedures || tp.items || [];
+                    return (
+                      <div key={i} className="space-y-1.5">
+                        <div className="flex justify-between text-xs font-semibold">
+                          <span>Plan Date: {tp.date}</span>
+                          <span className="font-mono text-emerald-600 font-bold">
+                            Final Cost: ₹{tp.finalTreatmentCost ?? tp.netTotal ?? tp.totalAmount ?? 0}
+                          </span>
+                        </div>
+                        <table className="w-full text-left border border-border/40 text-xs">
+                          <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
+                            <tr>
+                              <th className="p-1.5 w-12">#</th>
+                              <th className="p-1.5 w-20">Tooth No.</th>
+                              <th className="p-1.5">Procedure</th>
+                              <th className="p-1.5 text-right w-24">Cost</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ))}
+                          </thead>
+                          <tbody className="divide-y divide-border/40">
+                            {procs.map((p: any, pIdx: number) => (
+                              <tr key={pIdx}>
+                                <td className="p-1.5 font-mono">{pIdx + 1}</td>
+                                <td className="p-1.5 font-mono">
+                                  {p.toothNo || p.tooth ? `#${p.toothNo || p.tooth}` : "—"}
+                                </td>
+                                <td className="p-1.5">{p.procedure || p.procedureName}</td>
+                                <td className="p-1.5 font-mono text-right">₹{p.cost}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -589,7 +627,7 @@ export function CompleteReportPage() {
                 </div>
               )}
 
-              {/* 7. Billing & Receipts (Clean, Non-underlined styling) */}
+              {/* 7. Billing & Receipts */}
               {printConfig.billing && (
                 <div className="rounded-xl border border-border/60 p-3.5 space-y-2.5">
                   <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
@@ -607,7 +645,7 @@ export function CompleteReportPage() {
                         <div className="grid grid-cols-3 gap-2 py-1.5 text-[11px] border-t border-border/40">
                           <p>Total Bill: <strong className="font-mono">₹{b.totalAmount}</strong></p>
                           <p>Amount Paid: <strong className="font-mono text-emerald-600">₹{b.paidAmount}</strong></p>
-                          <p>Balance Due: <strong className="font-mono text-destructive">₹{b.outstandingBalance}</strong></p>
+                          <p>Balance Due: <strong className="font-mono text-destructive">₹{b.balanceDue ?? (b as any).outstandingBalance ?? 0}</strong></p>
                         </div>
                       </div>
                     ))
@@ -640,7 +678,7 @@ export function CompleteReportPage() {
                               <tr key={i} className="hover:bg-muted/10">
                                 <td className="p-1.5 font-mono font-bold text-foreground">{rec.receiptNo}</td>
                                 <td className="p-1.5 font-mono text-foreground">{rec.date}</td>
-                                <td className="p-1.5 text-foreground">{rec.modeOfPayment}</td>
+                                <td className="p-1.5 text-foreground">{rec.modeOfPayment || rec.paymentMode}</td>
                                 <td className="p-1.5 font-mono text-right font-bold text-foreground">
                                   ₹{rec.amount}
                                 </td>
@@ -654,11 +692,11 @@ export function CompleteReportPage() {
                 </div>
               )}
 
-              {/* Signoff */}
+              {/* Clean Signature Line (Removed 'Authorized') */}
               <div className="pt-6 flex justify-between items-end text-xs">
                 <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care System</p>
                 <div className="text-right">
-                  <p className="border-t border-border pt-1 font-bold">Authorized Doctor's Signature</p>
+                  <p className="border-t border-border pt-1 font-bold">Doctor's Signature</p>
                   <p className="text-[10px] text-muted-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
                 </div>
               </div>
@@ -688,7 +726,7 @@ export function CompleteReportPage() {
 
       {/* Delete Patient Modal */}
       {deletePatientId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
             <div className="flex items-center gap-2 text-destructive font-bold text-sm">
               <Lock className="size-4" />
@@ -705,7 +743,7 @@ export function CompleteReportPage() {
                 setAdminPassword(e.target.value);
                 setPasswordError(false);
               }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
             />
             {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">
