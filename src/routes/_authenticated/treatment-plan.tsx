@@ -7,7 +7,6 @@ import {
   Trash2,
   Edit,
   Printer,
-  Share2,
   X,
   Lock,
   ArrowLeft,
@@ -19,13 +18,12 @@ import {
   getActivePatientId,
   setActivePatientId,
   Patient,
-  TreatmentPlanRecord,
-  TreatmentItem,
+  getCurrentUserSession,
   syncPatientsFromCloud,
   syncTreatmentPlansFromCloud,
   upsertTreatmentPlanToCloud,
   deleteTreatmentPlanFromCloud,
-  syncPatientsFromCloud as refreshPatients,
+  TreatmentPlanRecord,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -228,7 +226,7 @@ export function TreatmentPlanPage() {
           syncTreatmentPlansFromCloud(),
         ]);
         setPatients(cloudPts || []);
-        
+
         const formattedPlans: LocalTreatmentPlanRecord[] = (cloudPlans || []).map((p: any) => ({
           id: String(p.id),
           patientId: String(p.patientId || p.patient_id || ""),
@@ -245,9 +243,9 @@ export function TreatmentPlanPage() {
                 cost: Number(it?.cost) || 0,
               }))
             : [],
-          estimatedTotal: Number(p.estimatedTotal ?? p.totalAmount ?? 0),
+          estimatedTotal: Number(p.estimatedTotal ?? p.estimated_total ?? p.totalAmount ?? 0),
           discount: Number(p.discount ?? 0),
-          finalTreatmentCost: Number(p.finalTreatmentCost ?? p.netTotal ?? p.totalAmount ?? 0),
+          finalTreatmentCost: Number(p.finalTreatmentCost ?? p.final_treatment_cost ?? p.netTotal ?? p.totalAmount ?? 0),
           notes: p.notes || "",
         }));
 
@@ -472,7 +470,7 @@ export function TreatmentPlanPage() {
 
       await upsertTreatmentPlanToCloud(newPlan);
       const updatedList = await syncTreatmentPlansFromCloud();
-      
+
       const formattedPlans: LocalTreatmentPlanRecord[] = (updatedList || []).map((p: any) => ({
         id: String(p.id),
         patientId: String(p.patientId || p.patient_id || ""),
