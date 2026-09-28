@@ -847,7 +847,7 @@ export async function deleteReportFromCloud(reportId: string): Promise<void> {
 export async function syncPrescriptionsFromCloud(): Promise<PrescriptionRecord[]> {
   try {
     const { data, error } = await supabase.from("prescriptions").select("*").order("created_at", { ascending: false });
-    if (!error && data) {
+    if (!error && data && data.length > 0) {
       const formatted: PrescriptionRecord[] = data.map((d: any) => ({
         id: d.id,
         patientId: d.patient_id || "",
@@ -873,18 +873,22 @@ export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise
   else current.unshift(rx);
   saveLocalPrescriptions(current);
 
-  const { error } = await supabase.from("prescriptions").upsert({
-    id: rx.id,
-    patient_id: rx.patientId,
-    patient_name: rx.patientName || "",
-    date: rx.date,
-    items: rx.items || [],
-    instructions: rx.instructions || "",
-    next_visit: rx.nextVisit || "",
-  });
+  try {
+    const { error } = await supabase.from("prescriptions").upsert({
+      id: rx.id,
+      patient_id: rx.patientId,
+      patient_name: rx.patientName || "",
+      date: rx.date,
+      items: rx.items || [],
+      instructions: rx.instructions || "",
+      next_visit: rx.nextVisit || "",
+    });
 
-  if (error) {
-    console.error("Supabase prescription upsert error:", error);
+    if (error) {
+      console.error("Supabase prescription upsert error:", error);
+    }
+  } catch (e) {
+    console.error("Cloud prescription upsert exception:", e);
   }
 }
 
