@@ -71,11 +71,22 @@ export function ReportsPage() {
     localStorage.setItem(REPORTS_STORAGE_KEY, JSON.stringify(reports));
   }, [reports]);
 
-  // Keep patient locked in
+  // Keep patient locked in & trigger auto-open from registration
   useEffect(() => {
     const lockedId = getActivePatientId();
     if (lockedId && !selectedPatientId) {
       setSelectedPatientId(lockedId);
+    }
+
+    const autoOpen = localStorage.getItem("clinic_auto_open_report");
+    if (autoOpen === "true") {
+      localStorage.removeItem("clinic_auto_open_report");
+      setEditingReportId(null);
+      setReportType("IOPA");
+      setReportNotes("");
+      setUploadedFiles([]);
+      if (lockedId) setSelectedPatientId(lockedId);
+      setIsUploadModalOpen(true);
     }
   }, []);
 
@@ -115,7 +126,6 @@ export function ReportsPage() {
 
   // Save report
   const handleSaveReport = (proceedToPrescription: boolean = false) => {
-    // Nothing is strictly mandatory per document rules
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
 
     if (patId) {
@@ -513,13 +523,13 @@ export function ReportsPage() {
             </p>
             <input
               type="password"
-              placeholder="Enter ADMIN123"
+              placeholder="Enter password..."
               value={adminPassword}
               onChange={(e) => {
                 setAdminPassword(e.target.value);
                 setPasswordError(false);
               }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
             />
             {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">

@@ -31,6 +31,24 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const MEDICAL_HISTORY_MASTER_KEY = "clinic_medical_history_master";
 const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
+const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
+
+const DEFAULT_TOOTH_CONDITIONS = [
+  "Caries",
+  "Pulp Exposure",
+  "Root Piece",
+  "Attrition",
+  "Mobility",
+  "Fractured Cusp",
+  "Abrasion",
+  "Erosion",
+  "Periapical Abscess",
+  "Grossly Caries",
+  "Impacted",
+  "Missing",
+  "Restoration Present",
+  "Crown / Bridge",
+];
 
 const DEFAULT_MEDICAL_CONDITIONS = [
   "Diabetes", "Hypertension", "Hypotension", "Angiography", "Angioplasty",
@@ -82,11 +100,11 @@ export function ClinicalRecordsPage() {
 
   // Role Guard: Redirect Receptionist back to Registration
   useEffect(() => {
-    if (currentSession.role === "Receptionist") {
+    if (currentSession?.role?.toLowerCase() === "receptionist") {
       alert("Access Denied: Clinical Records are restricted to the Dentist.");
       navigate({ to: "/registration" });
     }
-  }, [currentSession.role, navigate]);
+  }, [currentSession, navigate]);
 
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
@@ -111,6 +129,14 @@ export function ClinicalRecordsPage() {
     const saved = localStorage.getItem(DIAGNOSIS_MASTER_KEY);
     return saved ? JSON.parse(saved) : MASTER_CONDITIONS;
   });
+
+  // Tooth Condition Notes Master
+  const [toothConditionsMaster, setToothConditionsMaster] = useState<string[]>(() => {
+    if (typeof window === "undefined") return DEFAULT_TOOTH_CONDITIONS;
+    const saved = localStorage.getItem(TOOTH_CONDITIONS_MASTER_KEY);
+    return saved ? JSON.parse(saved) : DEFAULT_TOOTH_CONDITIONS;
+  });
+  const [toothConditionSearch, setToothConditionSearch] = useState("");
 
   // State controls
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -195,6 +221,10 @@ export function ClinicalRecordsPage() {
   }, [diagnosisMaster]);
 
   useEffect(() => {
+    localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
+  }, [toothConditionsMaster]);
+
+  useEffect(() => {
     const lockedId = getActivePatientId();
     if (lockedId) {
       setSelectedPatientId(lockedId);
@@ -243,6 +273,7 @@ export function ClinicalRecordsPage() {
     setPrognosisData({});
     setRecallPeriod("");
     setClinicalNotes("");
+    setToothConditionSearch("");
     setIsFormOpen(true);
   };
 
@@ -273,6 +304,45 @@ export function ClinicalRecordsPage() {
   const handleDeleteMasterDiagnosis = (diag: string) => {
     setDiagnosisMaster(diagnosisMaster.filter((d) => d !== diag));
     setDiagnosisList(diagnosisList.filter((d) => d !== diag));
+  };
+
+  // Tooth Condition Master Handlers (with Delete X mark & Save as Type)
+  const handleAddConditionTagToTooth = (tag: string) => {
+    if (!activeTooth) return;
+    const currentNotes = odontogramData[activeTooth.toString()]?.notes || "";
+    const noteItems = currentNotes ? currentNotes.split(", ").map((s: string) => s.trim()) : [];
+    if (!noteItems.includes(tag)) {
+      const updated = noteItems.length > 0 ? `${currentNotes}, ${tag}` : tag;
+      handleUpdateToothField(activeTooth, "notes", updated);
+    }
+  };
+
+  const handleRemoveConditionTagFromTooth = (tagToRemove: string) => {
+    if (!activeTooth) return;
+    const currentNotes = odontogramData[activeTooth.toString()]?.notes || "";
+    const updated = currentNotes
+      .split(", ")
+      .map((s: string) => s.trim())
+      .filter((s: string) => s !== tagToRemove)
+      .join(", ");
+    handleUpdateToothField(activeTooth, "notes", updated);
+  };
+
+  const handleDeleteMasterToothCondition = (cond: string) => {
+    setToothConditionsMaster(toothConditionsMaster.filter((c) => c !== cond));
+    if (activeTooth) {
+      handleRemoveConditionTagFromTooth(cond);
+    }
+  };
+
+  const handleSaveAsTypeCondition = () => {
+    const trimmed = toothConditionSearch.trim();
+    if (!trimmed) return;
+    if (!toothConditionsMaster.includes(trimmed)) {
+      setToothConditionsMaster([...toothConditionsMaster, trimmed]);
+    }
+    handleAddConditionTagToTooth(trimmed);
+    setToothConditionSearch("");
   };
 
   const handleToothClick = (toothNo: number) => {
@@ -474,7 +544,16 @@ export function ClinicalRecordsPage() {
     .map(Number)
     .sort((a, b) => a - b);
 
-  if (currentSession.role === "Receptionist") {
+  const activeToothNotes = activeTooth ? odontogramData[activeTooth.toString()]?.notes || "" : "";
+  const activeToothNoteTags = activeToothNotes
+    ? activeToothNotes.split(", ").map((s: string) => s.trim()).filter(Boolean)
+    : [];
+
+  const filteredToothConditions = toothConditionsMaster.filter((c) =>
+    c.toLowerCase().includes(toothConditionSearch.toLowerCase())
+  );
+
+  if (currentSession?.role?.toLowerCase() === "receptionist") {
     return null;
   }
 
@@ -1121,11 +1200,13 @@ export function ClinicalRecordsPage() {
                         </div>
                       </div>
 
-                      {/* Notes Box */}
-                      <div>
-                        <label className="block text-[11px] font-semibold mb-1">
+                      {/* Notes Box with Tag Deletion & Search / Save as Type */}
+                      <div className="space-y-2">
+                        <label className="block text-[11px] font-semibold">
                           Tooth Condition & Notes:
                         </label>
+
+                        {/* Free-text input */}
                         <input
                           type="text"
                           placeholder="e.g. Deep occlusal caries, arrested, food impaction..."
@@ -1135,26 +1216,95 @@ export function ClinicalRecordsPage() {
                           }
                           className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
                         />
-                        <div className="flex flex-wrap gap-1 mt-1.5">
-                          {["Caries", "Pulp Exposure", "Root Piece", "Attrition", "Mobility", "Fractured Cusp"].map(
-                            (tag) => (
-                              <button
+
+                        {/* Active tags on this tooth with X mark to delete */}
+                        {activeToothNoteTags.length > 0 && (
+                          <div className="flex flex-wrap gap-1 items-center pt-0.5">
+                            <span className="text-[10px] font-semibold text-muted-foreground mr-1">
+                              Applied Conditions:
+                            </span>
+                            {activeToothNoteTags.map((tag: string) => (
+                              <span
                                 key={tag}
-                                type="button"
-                                onClick={() => {
-                                  const currentNotes = odontogramData[activeTooth.toString()]?.notes || "";
-                                  handleUpdateToothField(
-                                    activeTooth,
-                                    "notes",
-                                    currentNotes ? `${currentNotes}, ${tag}` : tag
-                                  );
-                                }}
-                                className="rounded-md border border-border/80 bg-muted/40 px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-muted"
+                                className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-900 dark:text-amber-200"
                               >
-                                + {tag}
-                              </button>
-                            )
-                          )}
+                                {tag}
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveConditionTagFromTooth(tag)}
+                                  title="Remove from tooth"
+                                  className="text-muted-foreground hover:text-destructive cursor-pointer font-bold ml-0.5"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Search & Save as Type bar */}
+                        <div className="flex items-center gap-1.5 pt-1">
+                          <div className="relative flex-1">
+                            <Search className="size-3 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                            <input
+                              type="text"
+                              placeholder="Search condition or type custom..."
+                              value={toothConditionSearch}
+                              onChange={(e) => setToothConditionSearch(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleSaveAsTypeCondition();
+                                }
+                              }}
+                              className="w-full rounded-lg border border-border bg-background pl-6 pr-2 py-1 text-[11px] outline-none focus:border-primary"
+                            />
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={handleSaveAsTypeCondition}
+                            disabled={!toothConditionSearch.trim()}
+                            className="rounded-lg bg-primary px-3 py-1 text-[11px] font-bold text-primary-foreground hover:opacity-90 disabled:opacity-50 cursor-pointer shadow-xs whitespace-nowrap"
+                          >
+                            + Save as Type
+                          </button>
+                        </div>
+
+                        {/* Master Tooth Conditions Directory with interactive addition (+) and deletion (×) */}
+                        <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1 border border-border/60 rounded-lg bg-muted/20">
+                          {filteredToothConditions.map((tag) => {
+                            const isApplied = activeToothNoteTags.includes(tag);
+                            return (
+                              <span
+                                key={tag}
+                                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] transition ${
+                                  isApplied
+                                    ? "bg-primary text-primary-foreground border-primary"
+                                    : "border-border/80 bg-background text-muted-foreground hover:bg-muted"
+                                }`}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddConditionTagToTooth(tag)}
+                                  className="font-medium cursor-pointer"
+                                >
+                                  {isApplied ? "✓" : "+"} {tag}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleDeleteMasterToothCondition(tag);
+                                  }}
+                                  title="Delete from options permanently"
+                                  className="text-muted-foreground hover:text-destructive cursor-pointer font-bold ml-0.5"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            );
+                          })}
                         </div>
                       </div>
                     </div>
@@ -1511,7 +1661,7 @@ export function ClinicalRecordsPage() {
                 </div>
               </div>
 
-              {/* Prognosis Column (Vertically Arranged) */}
+              {/* Prognosis Column */}
               <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-3">
                 <label className="block font-semibold">Prognosis Assessment</label>
 
@@ -1650,13 +1800,13 @@ export function ClinicalRecordsPage() {
             </p>
             <input
               type="password"
-              placeholder="Enter ADMIN123"
+              placeholder="Enter password..."
               value={adminPassword}
               onChange={(e) => {
                 setAdminPassword(e.target.value);
                 setPasswordError(false);
               }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
             />
             {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">

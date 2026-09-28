@@ -294,8 +294,8 @@ export function RegistrationPage() {
     }
 
     if (proceedToClinical) {
-      localStorage.setItem("clinic_auto_open_exam", "true");
-      navigate({ to: "/clinical-records" });
+      localStorage.setItem("clinic_auto_open_report", "true");
+      navigate({ to: "/reports" });
     }
   };
 
