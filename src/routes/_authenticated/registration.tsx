@@ -80,7 +80,7 @@ export function RegistrationPage() {
   const [lastName, setLastName] = useState("");
   const [mobile, setMobile] = useState("");
   const [dob, setDob] = useState("");
-  const [age, setAge] = useState<number>(0);
+  const [age, setAge] = useState<number | "">("");
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
   const [referredBy, setReferredBy] = useState<"Self" | "Friend" | "Patient" | "Google" | "Doctor">("Self");
   const [doctorName, setDoctorName] = useState("");
@@ -103,7 +103,7 @@ export function RegistrationPage() {
   const handleDobChange = (val: string) => {
     setDob(val);
     if (!val) {
-      setAge(0);
+      setAge("");
       return;
     }
     const birthDate = new Date(val);
@@ -122,7 +122,7 @@ export function RegistrationPage() {
     setLastName("");
     setMobile("");
     setDob("");
-    setAge(0);
+    setAge("");
     setGender("Male");
     setReferredBy("Self");
     setDoctorName("");
@@ -142,7 +142,7 @@ export function RegistrationPage() {
     setLastName(parts.slice(1).join(" ") || "");
     setMobile(p.mobile);
     setDob(p.dob);
-    setAge(p.age);
+    setAge(p.age === 0 ? "" : p.age);
     setGender(p.gender);
     setReferredBy(p.referredBy);
     setDoctorName(p.doctorName || "");
@@ -257,7 +257,7 @@ export function RegistrationPage() {
       name: `${firstName.trim()} ${lastName.trim()}`,
       mobile,
       dob,
-      age,
+      age: Number(age) || 0,
       gender,
       referredBy,
       doctorName: referredBy === "Doctor" ? doctorName : undefined,
@@ -295,12 +295,8 @@ export function RegistrationPage() {
     }
 
     if (proceedToClinical) {
-      localStorage.setItem("clinic_auto_open_report", "true");
-      // Direct router search param ensures reports page instantly catches and opens the upload modal
-      navigate({
-        to: "/reports",
-        search: { autoUpload: "true", patientId: patientRecord.id },
-      });
+      localStorage.setItem("clinic_auto_open_exam", "true");
+      navigate({ to: "/clinical-records" });
     }
   };
 
@@ -900,8 +896,20 @@ export function RegistrationPage() {
                   <label className="block font-semibold mb-1">Age *</label>
                   <input
                     type="number"
+                    min={0}
+                    max={120}
+                    placeholder="Age"
                     value={age}
-                    onChange={(e) => setAge(Number(e.target.value))}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === "") {
+                        setAge("");
+                      } else {
+                        // Strips leading zeros so '041' cleanly becomes 41
+                        const cleaned = raw.replace(/^0+(?=\d)/, "");
+                        setAge(Number(cleaned) || 0);
+                      }
+                    }}
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono"
                   />
                 </div>
