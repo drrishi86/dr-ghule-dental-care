@@ -31,6 +31,9 @@ import {
   setActivePatientId,
   getCurrentUserSession,
   BillRecord,
+  syncPatientsFromCloud,
+  upsertPatientToCloud,
+  deletePatientFromCloud,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -38,7 +41,6 @@ export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
 });
 
-const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 
@@ -47,15 +49,8 @@ export function RegistrationPage() {
   const currentSession = getCurrentUserSession();
   const isDentist = currentSession?.role?.toLowerCase() === "dentist";
 
-  const [patients, setPatients] = useState<Patient[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
@@ -100,13 +95,20 @@ export function RegistrationPage() {
   const [iopaCount, setIopaCount] = useState(0);
   const [treatmentCharges, setTreatmentCharges] = useState(0);
 
+  // Fetch live patients from Supabase cloud on page load
   useEffect(() => {
-    try {
-      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(patients));
-    } catch (e) {
-      console.error(e);
+    async function fetchPatients() {
+      try {
+        const cloudPatients = await syncPatientsFromCloud();
+        setPatients(cloudPatients || []);
+      } catch (e) {
+        console.error("Failed to sync patients from cloud:", e);
+      } finally {
+        setLoading(false);
+      }
     }
-  }, [patients]);
+    fetchPatients();
+  }, []);
 
   useEffect(() => {
     try {
@@ -241,7 +243,7 @@ export function RegistrationPage() {
     return newReceipt;
   };
 
-  const handleSavePatient = (proceedToClinical: boolean = false) => {
+  const handleSavePatient = async (proceedToClinical: boolean = false) => {
     if (!firstName.trim() || !lastName.trim()) {
       alert("Please enter both First Name and Last Name.");
       return;
@@ -293,15 +295,11 @@ export function RegistrationPage() {
       initialReceipt = createPaymentReceipt(patientRecord, consultFee, "Cash");
     }
 
-    let updatedList: Patient[];
-    if (editingPatient) {
-      updatedList = patients.map((p) => (p.id === editingPatient.id ? patientRecord : p));
-    } else {
-      updatedList = [patientRecord, ...patients];
-    }
-
+    // Push to Supabase Cloud & update local state instantly
+    await upsertPatientToCloud(patientRecord);
+    const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
-    localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedList));
+
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     setIsRegisterModalOpen(false);
@@ -319,7 +317,7 @@ export function RegistrationPage() {
     }
   };
 
-  const handleConfirmDeposit = () => {
+  const handleConfirmDeposit = async () => {
     const parsedAmount = Number(depositAmount) || 0;
     if (!selectedDepositPatient || parsedAmount <= 0) {
       alert("Select a patient and enter a valid deposit amount.");
@@ -328,21 +326,16 @@ export function RegistrationPage() {
 
     const receipt = createPaymentReceipt(selectedDepositPatient, parsedAmount, depositMode);
 
-    const updated = patients.map((p) => {
-      if (p.id === selectedDepositPatient.id) {
-        const newPaid = Number((p as any).totalPaid || 0) + parsedAmount;
-        const total = Number((p as any).totalCharges || 0);
-        return {
-          ...p,
-          totalPaid: newPaid,
-          outstandingBalance: Math.max(0, total - newPaid),
-        };
-      }
-      return p;
-    });
+    const updatedPatient = {
+      ...selectedDepositPatient,
+      totalPaid: Number((selectedDepositPatient as any).totalPaid || 0) + parsedAmount,
+      outstandingBalance: Math.max(0, Number((selectedDepositPatient as any).totalCharges || 0) - (Number((selectedDepositPatient as any).totalPaid || 0) + parsedAmount)),
+    };
 
-    setPatients(updated);
-    localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updated));
+    await upsertPatientToCloud(updatedPatient);
+    const cloudPatients = await syncPatientsFromCloud();
+    setPatients(cloudPatients);
+
     setIsDepositModalOpen(false);
     setSelectedDepositPatient(null);
     setDepositSearchTerm("");
@@ -359,13 +352,15 @@ export function RegistrationPage() {
     setPasswordError(false);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (adminPassword !== "ADMIN123") {
       setPasswordError(true);
       return;
     }
     if (deletePatientId) {
-      setPatients(patients.filter((p) => p.id !== deletePatientId));
+      await deletePatientFromCloud(deletePatientId);
+      const cloudPatients = await syncPatientsFromCloud();
+      setPatients(cloudPatients);
       setDeletePatientId(null);
       setAdminPassword("");
       setPasswordError(false);
@@ -411,7 +406,7 @@ export function RegistrationPage() {
             Patient Registration & Directory
           </h1>
           <p className="text-xs text-muted-foreground">
-            Sequential registration IDs, three-tier fee manager, and synced Billing receipts.
+            Sequential registration IDs, live cloud sync, and billing receipts.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -474,7 +469,13 @@ export function RegistrationPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {filteredPatients.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                    Syncing patient directory from cloud...
+                  </td>
+                </tr>
+              ) : filteredPatients.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                     No registered patients found. Click &quot;Register New Patient&quot; above to create one.
