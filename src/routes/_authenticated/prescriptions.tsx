@@ -217,7 +217,11 @@ export function PrescriptionsPage() {
     setIsModalOpen(false);
 
     if (proceedToTreatmentPlan) {
+      localStorage.setItem("clinic_auto_open_treatment_plan", "true");
       navigate({ to: "/treatment-plan" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
+      }, 60);
     }
   };
 
@@ -332,6 +336,8 @@ export function PrescriptionsPage() {
                           onClick={() => {
                             setEditingPrescriptionId(rx.id);
                             setSelectedPatientId(rx.patientId);
+                            setActivePatientId(rx.patientId);
+                            localStorage.setItem("clinic_active_patient_id", rx.patientId);
                             setItems(rx.items || []);
                             setSpecialInstructions(rx.instructions || "");
                             setNextVisit(rx.nextVisit || "");
@@ -428,6 +434,7 @@ export function PrescriptionsPage() {
                   onChange={(e) => {
                     setSelectedPatientId(e.target.value);
                     setActivePatientId(e.target.value);
+                    localStorage.setItem("clinic_active_patient_id", e.target.value);
                   }}
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
                 >
@@ -484,7 +491,7 @@ export function PrescriptionsPage() {
                       <button
                         type="button"
                         onClick={() => setSelectedMed(null)}
-                        className="text-muted-foreground hover:text-destructive text-[11px]"
+                        className="text-muted-foreground hover:text-destructive text-[11px] cursor-pointer"
                       >
                         Change
                       </button>
