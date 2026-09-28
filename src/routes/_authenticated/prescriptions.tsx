@@ -252,12 +252,14 @@ export function PrescriptionsPage() {
   );
 
   const filteredPrescriptions = prescriptions.filter((rx) => {
-    const pat = patients.find((p) => p.id === rx.patientId) || patients[0];
+    const pat = patients.find((p) => p.id === rx.patientId);
     const term = searchTerm.toLowerCase();
+    const patName = pat?.name || rx.patientName || "";
+    const regId = pat?.registrationId || "";
     const medsText = rx.items?.map((i) => i.medicineName).join(" ").toLowerCase() || "";
     return (
-      pat?.name.toLowerCase().includes(term) ||
-      pat?.registrationId.toLowerCase().includes(term) ||
+      patName.toLowerCase().includes(term) ||
+      regId.toLowerCase().includes(term) ||
       rx.date.includes(term) ||
       medsText.includes(term)
     );
@@ -330,12 +332,12 @@ export function PrescriptionsPage() {
                 </tr>
               ) : (
                 filteredPrescriptions.map((rx) => {
-                  const pat = patients.find((p) => p.id === rx.patientId) || patients[0];
+                  const pat = patients.find((p) => p.id === rx.patientId);
                   return (
                     <tr key={rx.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono text-muted-foreground">{rx.date}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || "2026-09-0001"}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || rx.patientName || "Dr. Ghule Patient"}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || "—"}</td>
+                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || rx.patientName || "Unknown"}</td>
                       <td className="px-4 py-3 text-foreground">
                         {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
                       </td>
@@ -776,16 +778,16 @@ export function PrescriptionsPage() {
               <ClinicLetterhead compact={true} />
 
               {(() => {
-                const pat = patients.find((p) => p.id === viewingRx.patientId) || patients[0];
+                const pat = patients.find((p) => p.id === viewingRx.patientId);
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingRx.patientName || "Dr. Ghule Patient"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "2026-09-0001"}</span></p>
+                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingRx.patientName || "Unknown"}</strong></p>
+                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "—"}</span></p>
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">Date:</span> {viewingRx.date}</p>
-                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "30"} yrs · {pat?.gender || "Male"}</p>
+                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "—"} yrs · {pat?.gender || "—"}</p>
                     </div>
                   </div>
                 );
