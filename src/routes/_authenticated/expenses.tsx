@@ -17,12 +17,14 @@ import {
   CheckCircle,
   FileText,
   UserPlus,
+  Download,
 } from "lucide-react";
 import {
   getLocalExpenses,
   saveLocalExpenses,
   ExpenseRecord,
   getCurrentUserSession,
+  exportExpensesToCSV,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -33,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/expenses")({
 export interface ExpenseEntry extends ExpenseRecord {
   recipient?: string;
   status?: "Paid" | "Due";
-  month?: string; // e.g. "January", "February"
+  month?: string;
 }
 
 export interface StaffMember {
@@ -374,6 +376,16 @@ export function ExpensesView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => exportExpensesToCSV(filteredExpenses)}
+            title="Export expenses to Excel (CSV)"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer"
+          >
+            <Download className="size-4 text-emerald-600" />
+            <span>Export to Excel (CSV)</span>
+          </button>
+
           {activeTab === "staff" ? (
             <button
               type="button"
@@ -536,7 +548,6 @@ export function ExpensesView() {
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="inline-flex items-center gap-1">
-                          {/* View */}
                           <button
                             type="button"
                             onClick={() => setViewingExpense(item)}
@@ -545,7 +556,6 @@ export function ExpensesView() {
                           >
                             <Eye className="size-3.5" />
                           </button>
-                          {/* Edit */}
                           <button
                             type="button"
                             onClick={() => openEditExpense(item)}
@@ -554,7 +564,6 @@ export function ExpensesView() {
                           >
                             <Edit className="size-3.5" />
                           </button>
-                          {/* Print */}
                           <button
                             type="button"
                             onClick={() => {
@@ -566,7 +575,6 @@ export function ExpensesView() {
                           >
                             <Printer className="size-3.5" />
                           </button>
-                          {/* Share */}
                           <button
                             type="button"
                             onClick={() => {
@@ -578,7 +586,6 @@ export function ExpensesView() {
                           >
                             <Share2 className="size-3.5" />
                           </button>
-                          {/* Delete (Protected) */}
                           <button
                             type="button"
                             onClick={() => promptDeleteExpense(item.id)}
@@ -649,7 +656,6 @@ export function ExpensesView() {
                       </td>
 
                       {MONTHS.map((m) => {
-                        // Find matching salary entry for this staff & month
                         const paidEntry = expenses.find(
                           (exp) =>
                             exp.category === "Salary of staff" &&

@@ -1,68 +1,74 @@
-import { useMemo } from "react";
-import { getClinicLetterheadConfig, ClinicLetterheadConfig } from "@/lib/clinicStore";
+import { useEffect, useState } from "react";
+import {
+  getClinicLetterheadConfig,
+  LetterheadConfig,
+} from "@/lib/clinicStore";
 
-interface Props {
-  customConfig?: Partial<ClinicLetterheadConfig>;
+interface ClinicLetterheadProps {
   compact?: boolean;
+  className?: string;
 }
 
-export function ClinicLetterhead({ customConfig, compact = false }: Props) {
-  const config = useMemo(() => {
-    const current = getClinicLetterheadConfig();
-    return { ...current, ...customConfig };
-  }, [customConfig]);
+export function ClinicLetterhead({ compact = false, className = "" }: ClinicLetterheadProps) {
+  const [config, setConfig] = useState<LetterheadConfig>(() => getClinicLetterheadConfig());
+
+  useEffect(() => {
+    setConfig(getClinicLetterheadConfig());
+  }, []);
 
   return (
-    <div className={`w-full border-b-2 border-primary/60 pb-3 font-sans select-none text-foreground ${compact ? "space-y-2" : "space-y-3"}`}>
-      {/* Row 1: Doctor Credentials Bar (Left & Right) */}
-      <div className="flex items-start justify-between gap-4 pb-2 border-b border-border/40">
-        {/* Doctor 1 */}
-        <div className="text-left space-y-0.5 max-w-[45%]">
-          <p className="font-bold text-xs sm:text-sm text-foreground leading-tight">
-            {config.doctor1Name}
-          </p>
-          <p className="text-[10px] text-muted-foreground leading-snug">
-            {config.doctor1Qualifications}
-          </p>
-          <p className="text-[9px] font-mono font-bold text-primary">
-            {config.doctor1RegNo}
-          </p>
-        </div>
-
-        {/* Doctor 2 */}
-        <div className="text-right space-y-0.5 max-w-[45%]">
-          <p className="font-bold text-xs sm:text-sm text-foreground leading-tight">
-            {config.doctor2Name}
-          </p>
-          <p className="text-[10px] text-muted-foreground leading-snug">
-            {config.doctor2Qualifications}
-          </p>
-          <p className="text-[9px] font-mono font-bold text-primary">
-            {config.doctor2RegNo}
-          </p>
-        </div>
-      </div>
-
-      {/* Row 2: Central Clinic Branding & Emblem */}
-      <div className="flex flex-col items-center justify-center text-center px-2 py-1">
-        {config.showEmblem && (
-          <div className="mb-1.5 grid size-9 place-items-center rounded-2xl bg-primary text-primary-foreground font-black text-xs shadow-xs">
-            {config.emblemInitials}
+    <div
+      className={`border-b-2 border-primary/40 pb-3 mb-4 select-none ${className}`}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+        {/* Left Side: Clinic Name, Doctor Details, Reg No */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-2">
+            <div className="size-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center font-bold text-sm tracking-wider shadow-xs">
+              DG
+            </div>
+            <div>
+              <h1 className="font-extrabold text-base sm:text-lg text-foreground tracking-tight leading-tight">
+                {config.clinicName || "Dr. Ghule Dental Care & Root Canal Centre"}
+              </h1>
+              <p className="text-[10px] font-semibold text-primary">
+                {config.tagline || "Centre of Excellence for Microdentistry, Root Canal Treatment & Implants"}
+              </p>
+            </div>
           </div>
-        )}
-        <h1 className="font-bold text-base sm:text-lg text-foreground tracking-tight leading-tight">
-          {config.clinicName}
-        </h1>
-        <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
-          {config.tagline}
-        </p>
-      </div>
 
-      {/* Row 3: Address & Contact Strip */}
-      <div className="pt-2 border-t border-border/50 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[10px] text-muted-foreground">
-        <span>📍 {config.address}</span>
-        <span>📞 Contact: <strong className="text-foreground">{config.phone}</strong></span>
-        {config.email && <span>✉️ {config.email}</span>}
+          <div className="pt-1 text-[11px] text-muted-foreground leading-tight space-y-0.5">
+            <p className="font-bold text-foreground">
+              {config.doctorName || "Dr. Hrishikesh Ghule (B.D.S) · Dr. Ashwini Ghule (B.D.S)"}
+            </p>
+            <p className="text-[10px]">
+              {config.qualifications || "Consultant Dental Surgeons"}
+            </p>
+            <p className="text-[10px] font-mono">
+              {config.regNumber || "Reg. No: A-26019 / A-26020"}
+            </p>
+          </div>
+        </div>
+
+        {/* Right Side: Address, Phone, Email & Timings */}
+        <div className="text-left sm:text-right text-[10px] text-muted-foreground space-y-0.5 sm:max-w-xs">
+          <p className="font-medium text-foreground leading-snug">
+            {config.address || "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai, Beed - 431517"}
+          </p>
+          <p>
+            <span className="font-semibold text-foreground">Phone:</span>{" "}
+            <span className="font-mono text-primary font-bold">{config.phone || "+91 90678 01333"}</span>
+          </p>
+          <p>
+            <span className="font-semibold text-foreground">Email:</span>{" "}
+            <span>{config.email || "drghuledentalcare@gmail.com"}</span>
+          </p>
+          {!compact && (
+            <p className="text-[9px] pt-0.5 text-muted-foreground">
+              {config.timings || "Morning: 10:00 AM - 02:00 PM | Evening: 05:00 PM - 09:00 PM (Sunday Closed)"}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );

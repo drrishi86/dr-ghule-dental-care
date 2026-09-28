@@ -178,6 +178,9 @@ export interface ExpenseRecord {
   description: string;
   amount: number;
   paymentMode: string;
+  recipient?: string;
+  status?: "Paid" | "Due";
+  month?: string;
 }
 
 export interface MedicineItem {
@@ -321,7 +324,6 @@ export function getClinicLetterheadConfig(): LetterheadConfig {
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
-      // Auto-sanitize legacy dummy values
       if (
         !parsed.clinicName?.includes("Ghule") ||
         parsed.phone?.includes("98765") ||
@@ -366,6 +368,109 @@ export function generateReceiptNo(): string {
   const year = d.getFullYear();
   const random = Math.floor(1000 + Math.random() * 9000);
   return `REC-${year}-${random}`;
+}
+
+// ---------------- CSV EXPORT FUNCTIONS (NEW) ----------------
+export function exportPatientsToCSV(patientsList?: Patient[]): void {
+  if (typeof window === "undefined") return;
+  const list = patientsList || getLocalPatients();
+  if (list.length === 0) {
+    alert("No patients in directory to export.");
+    return;
+  }
+
+  const headers = [
+    "Sr No",
+    "Registration ID",
+    "Patient Name",
+    "Age",
+    "Gender",
+    "Mobile",
+    "Address",
+    "Referred By",
+    "Consultation Fee",
+    "IOPA Fee",
+    "Final Treatment Cost",
+    "Total Charges",
+    "Total Paid",
+    "Outstanding Balance",
+    "Date Registered",
+  ];
+
+  const rows = list.map((p, idx) => [
+    idx + 1,
+    `"${p.registrationId || ""}"`,
+    `"${p.name || ""}"`,
+    p.age || "",
+    p.gender || "",
+    `"${p.mobile || ""}"`,
+    `"${p.address || ""}"`,
+    `"${p.referredBy || "Self"}"`,
+    p.consultationFee ?? 200,
+    p.iopaCharges ?? 0,
+    p.treatmentCharges ?? 0,
+    p.totalCharges ?? 200,
+    p.totalPaid ?? 0,
+    p.outstandingBalance ?? 0,
+    `"${p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-IN") : ""}"`,
+  ]);
+
+  const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const dateStr = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `dr-ghule-patients-directory-${dateStr}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+export function exportExpensesToCSV(expensesList?: ExpenseRecord[]): void {
+  if (typeof window === "undefined") return;
+  const list = expensesList || getLocalExpenses();
+  if (list.length === 0) {
+    alert("No expenses recorded to export.");
+    return;
+  }
+
+  const headers = [
+    "Sr No",
+    "Date",
+    "Description",
+    "Category",
+    "Recipient / Vendor / Staff",
+    "Month",
+    "Payment Mode",
+    "Amount (INR)",
+    "Status",
+  ];
+
+  const rows = list.map((e, idx) => [
+    idx + 1,
+    `"${e.date || ""}"`,
+    `"${e.description || ""}"`,
+    `"${e.category || ""}"`,
+    `"${e.recipient || ""}"`,
+    `"${e.month || ""}"`,
+    `"${e.paymentMode || ""}"`,
+    e.amount || 0,
+    `"${e.status || "Paid"}"`,
+  ]);
+
+  const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const dateStr = new Date().toISOString().slice(0, 10);
+  a.href = url;
+  a.download = `dr-ghule-clinic-expenses-${dateStr}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
 // ---------------- LOCAL GETTERS & SETTERS ----------------
