@@ -43,7 +43,9 @@ export function LoginPage() {
         name: "Dr. Hrishikesh Ghule",
         role: "dentist" as const,
       };
+      // Sets both keys so every single file reads the active Dentist session
       setCurrentUserSession(doctorUser);
+      localStorage.setItem("clinic_session", JSON.stringify(doctorUser));
       localStorage.setItem("clinic_user_session", JSON.stringify(doctorUser));
       navigate({ to: "/dashboard" });
     } else if (isReceptionist) {
@@ -52,6 +54,7 @@ export function LoginPage() {
         role: "receptionist" as const,
       };
       setCurrentUserSession(receptionistUser);
+      localStorage.setItem("clinic_session", JSON.stringify(receptionistUser));
       localStorage.setItem("clinic_user_session", JSON.stringify(receptionistUser));
       navigate({ to: "/dashboard", search: { role: "receptionist" } });
     } else {

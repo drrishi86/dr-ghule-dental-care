@@ -146,14 +146,6 @@ export function TreatmentPlanPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
-  // Role Guard
-  useEffect(() => {
-    if (currentSession?.role?.toLowerCase() === "receptionist") {
-      alert("Access Denied: Treatment Planning is restricted to the Dentist.");
-      navigate({ to: "/registration" });
-    }
-  }, [currentSession, navigate]);
-
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -398,7 +390,6 @@ export function TreatmentPlanPage() {
     if (patId) {
       const validRows = procedureRows.filter((r) => r.procedure.trim().length > 0);
 
-      // Auto-save custom entered procedures and their cost into master directory
       let updatedMaster = [...proceduresMaster];
       validRows.forEach((r) => {
         const trimmedName = r.procedure.trim();
