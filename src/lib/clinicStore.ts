@@ -504,7 +504,7 @@ export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYea
 export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
     const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });
-    if (!error && data && data.length > 0) {
+    if (!error && data) {
       const formatted: Patient[] = data.map((d: any) => ({
         id: d.id,
         registrationId: d.registration_id || "",
@@ -567,7 +567,7 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
   try {
     const { data, error } = await supabase.from("appointments").select("*");
-    if (!error && data && data.length > 0) {
+    if (!error && data) {
       const formatted: AppointmentRecord[] = data.map((d: any) => ({
         id: d.id,
         patientId: d.patient_id || "",
@@ -616,7 +616,7 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
 export async function syncBillsFromCloud(): Promise<BillRecord[]> {
   try {
     const { data, error } = await supabase.from("bills").select("*");
-    if (!error && data && data.length > 0) {
+    if (!error && data) {
       const formatted: BillRecord[] = data.map((d: any) => ({
         id: d.id,
         billNo: d.bill_no,
@@ -673,7 +673,7 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
 export async function syncClinicalRecordsFromCloud(): Promise<ClinicalRecord[]> {
   try {
     const { data, error } = await supabase.from("clinical_records").select("*").order("created_at", { ascending: false });
-    if (!error && data && data.length > 0) {
+    if (!error && data) {
       const formatted: ClinicalRecord[] = data.map((d: any) => ({
         id: d.id,
         patientId: d.patient_id || "",
