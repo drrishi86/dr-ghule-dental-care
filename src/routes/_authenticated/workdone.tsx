@@ -7,6 +7,7 @@ import {
   Trash2,
   Edit,
   Printer,
+  Share2,
   X,
   Lock,
   ArrowLeft,
@@ -15,6 +16,7 @@ import {
   Calendar,
   Activity,
   ChevronDown,
+  FileText,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -22,6 +24,7 @@ import {
   Patient,
   WorkdoneItem,
 } from "@/lib/clinicStore";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/workdone")({
   component: WorkdonePage,
@@ -47,6 +50,7 @@ interface WorkLogEntry {
   endo?: EndoDetails;
   nextAppointmentDate: string;
   nextAppointmentSlot: string;
+  postOpType?: string;
 }
 
 const DEFAULT_IRRIGATION_SOLUTIONS = [
@@ -54,6 +58,101 @@ const DEFAULT_IRRIGATION_SOLUTIONS = [
   "EDTA Solution",
   "Saline",
 ];
+
+// Post-Op Instruction Templates mapped from uploaded PDFs
+const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
+  extraction: {
+    title: "दात काढल्यानंतरच्या सूचना (Extraction Instructions)",
+    content: [
+      "दात काढलेल्या ठिकाणचा कापसाचा बोळा ४५ मिनिटे दाबून ठेवा. या काळात रक्तस्त्राव बंद झालेला असतो. दरम्यान आलेली लाळ गिळून घेणे.",
+      "बोळा काढून टाकल्यानंतर काही थंड पिऊन (आईस्क्रीम खाऊन) दिलेल्या वेदनाशामक गोळ्या सांगितल्याप्रमाणे खाणे.",
+      "भूल/बधीरपणा असताना नकळत ओठ/जीभ/गाल चावली जाण्याची शक्यता असते. विशेषतः, लहान मुलांच्या पालकांनी याकडे भूल दिल्यानंतरच्या २ तासांपर्यंत आवर्जून लक्ष देणे आवश्यक आहे.",
+      "दात काढलेल्या दिवशी अजिबात थुंकू नये तसेच गुळण्या करू नये. लाळ गिळून घेणे.",
+      "दात काढलेल्या ठिकाणी वारंवार बोट लावून तपासू नये.",
+      "दोन दिवस थंड (आईस्क्रीम / पाणी / दूध / बर्फ), मऊ, पातळ खाणे. ग्लास तोंडाला लावून पाणी प्या. स्ट्रॉ ने पिऊ नका.",
+      "थंड पदार्थ (आईस्क्रीम / बर्फ) वारंवार लावल्यास सूज कमी होते.",
+      "गरम कपड्याने शेकने, झंडू बाम लावणे, चोळणे अजिबात करू नये. यामुळे सूज येते/वाढते.",
+      "दात काढल्यानंतर, पहिले दोन दिवस, दिलेले गुळण्या करण्याचे औषधाने / थंड पाण्याने चूळ भरून जखम साफ ठेवण्याची काळजी घेणे.",
+      "या दोन दिवसानंतर, जंतुनाशक औषध किंवा कोमट पाण्यात मीठ टाकून ३-४ वेळा गुळण्या करणे.",
+      "शस्त्रक्रिया करून दात काढलेला असल्यास सदर बाजूला २ ते ८ दिवसांपर्यंत सूज असणे, वेदना असणे, तोंड कमी उघडणे, चावता न येणे, ई. हे अपेक्षित असते.",
+      "टाके दिलेले असल्यास, १ आठवड्यानंतर टाके काढण्यासाठी येणे.",
+    ],
+  },
+  rct: {
+    title: "रूट कॅनाल उपचारानंतरच्या सूचना (RCT Instructions)",
+    content: [
+      "रूट कॅनाल उपचार केलेल्या बाजूचा बधीरपणा २-३ तासापर्यंत असू शकतो.",
+      "खालच्या जबड्यास भूल दिल्यास त्या बाजूची अर्धी जीभ आणि त्या बाजूचा ओठ २-३ तासांपर्यंत बधीर असतो. तसेच काही रुग्णांमध्ये काही दिवस तोंड उघडणे कमी होते.",
+      "बधीरपणा तपासण्यासाठी दाताने ओठ, जीभ चावून पाहू नका. उजव्या आणि डाव्या बाजूस हात लावून बधीरपणा तपासावा.",
+      "बधीरपणा असताना त्या बाजूने काही गरम पिणे (चहा, कॉफी, ई.) आणि कडक चावणे टाळावे. बधीर ओठ, जीभ चावली जाऊन जखम होण्याची शक्यता असते.",
+      "उपचारानंतर ३-४ दिवस कमी-अधिक प्रमाणात वेदना असू शकतात. या काळामध्ये डॉक्टरांनी दिलेली वेदनाशामक औषधे सांगितल्यानुसार घेणे.",
+      "काही रुग्णांमध्ये कमी-अधिक प्रमाणात सूज येऊ शकते. सूज आल्यास गरम शेकणे, चोळणे, झंडू बाम लावणे टाळावे. सूज आलेला भागास बर्फ लावणे योग्य असते.",
+      "उपचारादरम्यान सदर दातांमध्ये कच्चे सिमेंट भरलेले असते. या दाताने कडक आणि चिकट अन्नपदार्थ चावणे काही दिवसांसाठी टाळावे.",
+      "रूट कॅनाल उपचार झाल्यानंतर लवकरात लवकर पक्के सिमेंट भरून सदर दातावर कॅप बसवून घेणे.",
+    ],
+  },
+  scaling: {
+    title: "दात स्वच्छ करणे (डेंटल स्केलिंग) सुचना",
+    content: [
+      "या प्रक्रियेमध्ये अल्ट्रासॉनिक मशीनद्वारे दातांवर जमा झालेली केवळ घाण / कचरा साफ केला जातो. यामुळे दातांना काहीही इजा होत नाही.",
+      "दात स्वच्छ केल्यामुळे दातांमध्ये फट पडत नाहीत. (कचऱ्यामुळे झाकले गेलेल्या परंतु पूर्वीपासून अस्तित्त्वात असलेल्या फटी दिसायला लागतात)",
+      "दात स्वच्छ केल्यामुळे दात हलत नाहीत.",
+      "दात स्वच्छ केल्यानंतर काही दिवस दातांना थोडी सळसळ जाणवणे ही स्वाभाविक शक्यता असते.",
+      "दात स्वच्छ करणे (स्केलिंग) ही प्रक्रिया दात साफ करण्यासाठी आहे, दात पांढरे करण्यासाठी नाही.",
+      "एकदा स्वच्छ केलेल्या दातांची नियमित निगा राखणे अत्यंत आवश्यक आहे. काळजी न घेतल्यास परत कचरा जमा होणे स्वाभाविक आहे.",
+      "गुटखा तंबाखू खाणाऱ्या रुग्णांनी या वस्तूंचे सेवन बंद करणे आवश्यक आहे, अन्यथा दातांवर परत डाग पडणे स्वाभाविक आहे.",
+    ],
+  },
+  restoration: {
+    title: "दातामध्ये सिमेंट भरल्यानंतरच्या सूचना (Restoration Instructions)",
+    content: [
+      "सिमेंट भरून दाताची दुरुस्ती करणे ही दाताची अत्यंत चांगली उपचार पद्धती आहे. परंतु अश्या उपचाराचे आयुष्य कायमस्वरूपी नाही.",
+      "सिमेंट भरलेल्या दातामध्ये साधारणपणे ३ ते ५ दिवसांपर्यंत थोडी सळसळ (हवा लागल्यास, पाणी पिताना) जाणवणे नॉर्मल असते.",
+      "आठवडाभरामध्ये ही सळसळ कमी होते. वेदना चालू राहिल्यास डॉक्टरांशी संपर्क साधावा.",
+      "कीड दाताच्या नसेजवळ गेलेली असल्यास अश्या दातांमध्ये तंतोतंत दंतवैद्यकीय प्रोटोकॉल पाळूनसुद्धा काही केसेसमध्ये भविष्यात सदर दातास रूट कॅनाल उपचाराची आवश्यकता भासू शकते.",
+      "सिमेंट भरलेल्या दातांनी खूप कडक, टणक किंवा चिकट अन्न (चिक्की, सुपारी इ.) खाणे सहसा टाळावे.",
+      "सिमेंट भरून दुरुस्त केलेल्या दातांना निरोगी दातांपेक्षा चांगली निगा राखणे (नियमित ब्रशिंग आणि फ्लॉस्सिंग) आवश्यक आहे.",
+    ],
+  },
+  flap: {
+    title: "हिरड्यांच्या शस्त्रक्रियेनंतरच्या सूचना (Flap Surgery Instructions)",
+    content: [
+      "अजिबात थुंकू नये तसेच गुळण्या करू नये. लाळ गिळून घेणे.",
+      "शस्त्रक्रियेनंतर काही थंड पिऊन (आईस्क्रीम खाऊन) दिलेल्या वेदनाशामक गोळ्या सांगितल्याप्रमाणे खाणे.",
+      "शस्त्रक्रियेनंतरचे दोन दिवस, थंड पाण्याने चूळ भरून जखम साफ ठेवण्याची काळजी घेणे.",
+      "दोन दिवसानंतर, जंतुनाशक औषध किंवा कोमट पाण्यात मीठ टाकून ३-४ वेळा गुळण्या करणे.",
+      "दोन दिवस थंड (आईसक्रिम/पाणी/दुध/बर्फ), मउ, पातळ (ज्यूस) खाणे/पिणे.",
+      "गरम कपडयाने शेकणे, झंडू बाम लावणे, चोळणे अजिबात करू नये.",
+      "टाके काढण्यासाठी १ आठवड्यानंतर येणे.",
+    ],
+  },
+  denture: {
+    title: "कवळी वापरणाऱ्या रुग्णांसाठी सूचना (Denture Instructions)",
+    content: [
+      "पहिल्या दिवशी कवळी २४ तास घालावी. रात्रीसुद्धा काढू नये.",
+      "तत्पश्चात, नियमितपणे रात्री झोपताना कवळी काढून झोपावे.",
+      "कवळी तोंडात ठेवून बोलण्याची सवय लावावी. सुरुवातीला लाळेचे प्रमाण वाढते, लाळ गिळून घेणे.",
+      "नवीन कवळी सवय होईपर्यंत थोडी सैल वाटते. विशेषतः खालची कवळी जिभेमुळे बाहेर ढकलली जाते.",
+      "सुरुवातीला एक आठवडा कवळी घालून मऊ अन्न खावे व जेवताना अन्नाचे बारीक तुकडे करून दोन्ही बाजूनी चावावे.",
+      "कवळीचा वापर जीवनावश्यक गोष्टी खाण्यासाठी करावा. खूप कडक (सुपारी, मांसाहार इ.) गोष्टी खाताना कवळी तुटण्याची दाट शक्यता असते.",
+      "कवळी दररोज एक-दोन वेळेस आतून बाहेरून व्यवस्थित पाणी/ब्रश-पेस्टने स्वच्छ करावी.",
+      "कवळी स्वच्छ केल्यानंतर रात्री पाणी असलेल्या डब्यामध्ये ठेवावी. कवळी कोरडी राहिल्यास मापात बदल होतात.",
+      "दर सहा महिन्यानंतर कवळी व हिरड्या तपासून घ्याव्या.",
+    ],
+  },
+  sinus: {
+    title: "सायनस लिफ्ट सर्जरी नंतरच्या सूचना (Sinus Lift Surgery Instructions)",
+    content: [
+      "नाक शिंकरू नका: शस्त्रक्रियेनंतर किमान ४-६ आठवडे नाक अजिबात जोराने शिंकरू नका.",
+      "तोंड उघडे ठेवून शिंका: जर शिंक आलीच, तर तोंड पूर्ण उघडे ठेवून शिंका.",
+      "स्ट्रॉ वापरू नका: कोणतेही पेय पिण्यासाठी स्ट्रॉचा वापर करू नका.",
+      "थुंकू नका: तोंडात जमा झालेली लाळ थुंकण्याऐवजी गिळून घ्या.",
+      "प्रवास टाळा: हवेच्या दाबामुळे त्रास होऊ नये म्हणून किमान २ आठवडे विमान प्रवास टाळा.",
+      "बर्फ लावा: शस्त्रक्रियेनंतरच्या पहिल्या २४ ते ४८ तासांत चेहऱ्यावर बाहेरून बर्फाने शेका.",
+      "धुम्रपान आणि मद्यपान: किमान २ आठवडे सिगारेट किंवा दारूचे सेवन पूर्णपणे बंद करा.",
+    ],
+  },
+};
 
 export function WorkdonePage() {
   const navigate = useNavigate();
@@ -82,9 +181,9 @@ export function WorkdonePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
+  const [activePostOpKey, setActivePostOpKey] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Track which row's Endo module popup is open
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
 
   // Owner Delete Password ADMIN123
@@ -92,10 +191,8 @@ export function WorkdonePage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
 
-  // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
 
-  // Form State
   const [workLogRows, setWorkLogRows] = useState<WorkLogEntry[]>([
     {
       id: `wrow_${Date.now()}_1`,
@@ -110,11 +207,10 @@ export function WorkdonePage() {
       },
       nextAppointmentDate: "",
       nextAppointmentSlot: "10:00 AM",
+      postOpType: "extraction",
     },
   ]);
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
-
-  // Suggested procedures from patient's treatment plan
   const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
 
   useEffect(() => {
@@ -125,7 +221,6 @@ export function WorkdonePage() {
     }
   }, [workdoneRecords]);
 
-  // Load treatment plan items for active patient to offer quick selection chips
   const loadPlannedProceduresForPatient = (patId: string) => {
     if (!patId) {
       setPlannedProcedures([]);
@@ -172,6 +267,7 @@ export function WorkdonePage() {
         },
         nextAppointmentDate: "",
         nextAppointmentSlot: "10:00 AM",
+        postOpType: "extraction",
       },
     ]);
     setTreatmentStatus("Pending");
@@ -179,7 +275,6 @@ export function WorkdonePage() {
     setIsModalOpen(true);
   };
 
-  // Immediate and Event-Driven Trigger for auto-opening from Treatment Plan
   useEffect(() => {
     const checkAndTrigger = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -193,11 +288,7 @@ export function WorkdonePage() {
         openNewWorkdone(lockedId || "");
       }
     };
-
-    // Run immediately upon mount
     checkAndTrigger();
-
-    // Listen for custom dispatch
     window.addEventListener("clinic_trigger_workdone_modal", checkAndTrigger);
     return () => window.removeEventListener("clinic_trigger_workdone_modal", checkAndTrigger);
   }, []);
@@ -227,6 +318,7 @@ export function WorkdonePage() {
         },
         nextAppointmentDate: "",
         nextAppointmentSlot: "10:00 AM",
+        postOpType: "extraction",
       },
     ]);
   };
@@ -278,13 +370,11 @@ export function WorkdonePage() {
     );
   };
 
-  // Sync scheduled appointment to main appointments calendar
   const syncAppointmentsToStore = (pat: Patient, dateStr: string, slot: string, notes: string) => {
     if (!dateStr) return;
     try {
       const savedApps = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
       const appList = savedApps ? JSON.parse(savedApps) : [];
-
       const newAppointment = {
         id: `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
         patientId: pat.id,
@@ -296,11 +386,7 @@ export function WorkdonePage() {
         notes: notes || "Scheduled from Workdone section",
         status: "Scheduled",
       };
-
-      localStorage.setItem(
-        APPOINTMENTS_STORAGE_KEY,
-        JSON.stringify([newAppointment, ...appList])
-      );
+      localStorage.setItem(APPOINTMENTS_STORAGE_KEY, JSON.stringify([newAppointment, ...appList]));
     } catch (e) {
       console.error("Failed to sync appointment:", e);
     }
@@ -314,7 +400,6 @@ export function WorkdonePage() {
       const validRows = workLogRows.filter((r) => r.procedureDone.trim().length > 0);
       const rowsToSave = validRows.length > 0 ? validRows : workLogRows;
 
-      // Sync next appointments if dates are entered
       rowsToSave.forEach((row) => {
         if (row.nextAppointmentDate) {
           syncAppointmentsToStore(
@@ -326,7 +411,6 @@ export function WorkdonePage() {
         }
       });
 
-      // Combine procedure description with Endo details if filled
       const combinedProcedures = rowsToSave
         .map((r) => {
           let desc = r.procedureDone;
@@ -398,7 +482,6 @@ export function WorkdonePage() {
   };
 
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-
   const filteredWorkdone = workdoneRecords.filter((w) => {
     if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(w.patientId));
@@ -406,7 +489,6 @@ export function WorkdonePage() {
     const patRegId = (pat?.registrationId || "").toLowerCase();
     const proc = (w.procedureDone || "").toLowerCase();
     const dateStr = (w.date || "").toLowerCase();
-
     return (
       patName.includes(safeSearchTerm) ||
       patRegId.includes(safeSearchTerm) ||
@@ -425,12 +507,12 @@ export function WorkdonePage() {
             Workdone Manager & Clinical Work Log
           </h1>
           <p className="text-xs text-muted-foreground">
-            Recorded clinical work log, specialized Endo module, next appointment calendar sync, and Treatment Pending tracker.
+            Recorded clinical work log, specialized Endo module, post-op instructions sheet generator, and WhatsApp share.
           </p>
         </div>
         <button
           onClick={() => openNewWorkdone()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-95 transition cursor-pointer"
         >
           <Plus className="size-4" />
           + Add Workdone
@@ -466,7 +548,7 @@ export function WorkdonePage() {
                 <th className="px-4 py-3">Workdone Description</th>
                 <th className="px-4 py-3">Next Appointment</th>
                 <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 text-right">Actions & Post-Op Sheets</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -507,6 +589,27 @@ export function WorkdonePage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        {/* Quick Post-Op Sheet Button */}
+                        <button
+                          onClick={() => {
+                            const procText = (record.procedureDone || "").toLowerCase();
+                            let detectedKey = "extraction";
+                            if (procText.includes("rct") || procText.includes("root canal")) detectedKey = "rct";
+                            else if (procText.includes("scal") || procText.includes("clean")) detectedKey = "scaling";
+                            else if (procText.includes("cement") || procText.includes("resto") || procText.includes("filling")) detectedKey = "restoration";
+                            else if (procText.includes("flap") || procText.includes("gum")) detectedKey = "flap";
+                            else if (procText.includes("denture") || procText.includes("kavali")) detectedKey = "denture";
+                            else if (procText.includes("sinus") || procText.includes("implant")) detectedKey = "sinus";
+                            setActivePostOpKey(detectedKey);
+                            setViewingRecord(record);
+                          }}
+                          title="Post-Op Instructions Sheet"
+                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 px-2 py-1 text-[11px] font-bold text-indigo-600 transition cursor-pointer mr-1"
+                        >
+                          <FileText className="size-3" />
+                          <span>Post-Op Sheet</span>
+                        </button>
+
                         <button
                           onClick={() => setViewingRecord(record)}
                           title="View Details"
@@ -532,6 +635,7 @@ export function WorkdonePage() {
                                 },
                                 nextAppointmentDate: record.nextAppointmentDate || "",
                                 nextAppointmentSlot: record.nextAppointmentSlot || "10:00 AM",
+                                postOpType: "extraction",
                               },
                             ]);
                             setTreatmentStatus((record.status as any) || "Pending");
@@ -585,7 +689,7 @@ export function WorkdonePage() {
                   {editingRecordId ? "Edit Workdone Entry" : "Add Workdone & Treatment Log"}
                 </h2>
                 <p className="text-[10px] text-muted-foreground">
-                  Record procedures performed, access specialized Endo module, sync next appointment, and track treatment status.
+                  Record procedures performed, access specialized Endo module, sync next appointment, and select post-op instructions sheet.
                 </p>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
@@ -644,6 +748,22 @@ export function WorkdonePage() {
                         const targetRowId = workLogRows[0]?.id;
                         if (targetRowId) {
                           handleUpdateRow(targetRowId, "procedureDone", proc);
+                          const pLower = proc.toLowerCase();
+                          if (pLower.includes("rct") || pLower.includes("root canal")) {
+                            handleUpdateRow(targetRowId, "postOpType", "rct");
+                          } else if (pLower.includes("scal")) {
+                            handleUpdateRow(targetRowId, "postOpType", "scaling");
+                          } else if (pLower.includes("resto") || pLower.includes("fill")) {
+                            handleUpdateRow(targetRowId, "postOpType", "restoration");
+                          } else if (pLower.includes("flap")) {
+                            handleUpdateRow(targetRowId, "postOpType", "flap");
+                          } else if (pLower.includes("denture")) {
+                            handleUpdateRow(targetRowId, "postOpType", "denture");
+                          } else if (pLower.includes("sinus") || pLower.includes("implant")) {
+                            handleUpdateRow(targetRowId, "postOpType", "sinus");
+                          } else {
+                            handleUpdateRow(targetRowId, "postOpType", "extraction");
+                          }
                         }
                       }}
                       className="rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 px-2 py-1 text-[11px] font-semibold text-primary transition cursor-pointer"
@@ -655,7 +775,7 @@ export function WorkdonePage() {
               </div>
             )}
 
-            {/* Work Log Rows Table with Endo Module Column */}
+            {/* Work Log Rows Table with Endo Module & Post-Op Template Column */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-foreground">Workdone Details</span>
@@ -677,6 +797,7 @@ export function WorkdonePage() {
                       <th className="p-2.5 w-28">Date</th>
                       <th className="p-2.5">Workdone</th>
                       <th className="p-2.5 w-36">Endo Module</th>
+                      <th className="p-2.5 w-44">Post-Op Sheet</th>
                       <th className="p-2.5 w-48">Next Appointment</th>
                       <th className="p-2.5 w-10 text-right"></th>
                     </tr>
@@ -713,7 +834,7 @@ export function WorkdonePage() {
                             />
                           </td>
 
-                          {/* Endo Module Column & Trigger Button */}
+                          {/* Endo Module Column */}
                           <td className="p-2.5 relative">
                             <button
                               type="button"
@@ -731,7 +852,6 @@ export function WorkdonePage() {
                               <ChevronDown className={`size-3 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
                             </button>
 
-                            {/* Dropdown / Popover Sub-panel for Endo Details */}
                             {isEndoOpen && (
                               <div className="absolute right-0 top-full z-50 mt-1 w-96 rounded-2xl border border-purple-300 bg-card p-4 shadow-2xl space-y-3 dark:border-purple-800">
                                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
@@ -749,41 +869,36 @@ export function WorkdonePage() {
                                 </div>
 
                                 <div className="space-y-2 text-xs">
-                                  {/* 1. Access Opening */}
                                   <div>
                                     <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
                                       1. Access Opening:
                                     </label>
                                     <input
                                       type="text"
-                                      placeholder="e.g. Triangular / Trapezoidal / Modified, pulp calcification..."
+                                      placeholder="e.g. Triangular / Trapezoidal / Modified..."
                                       value={row.endo?.accessOpening || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "accessOpening", e.target.value)}
                                       className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-500"
                                     />
                                   </div>
 
-                                  {/* 2. Working Length */}
                                   <div>
                                     <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
                                       2. Working Length (WL):
                                     </label>
                                     <input
                                       type="text"
-                                      placeholder="e.g. MB: 21mm, ML: 21mm, D: 20.5mm (Apex Locator / IOPA)"
+                                      placeholder="e.g. MB: 21mm, ML: 21mm, D: 20.5mm"
                                       value={row.endo?.workingLength || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "workingLength", e.target.value)}
                                       className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-500"
                                     />
                                   </div>
 
-                                  {/* 3. Irrigation */}
                                   <div className="space-y-1">
                                     <label className="block text-[10px] font-bold text-muted-foreground">
                                       3. Irrigation:
                                     </label>
-
-                                    {/* Select / Remove Solution Pills */}
                                     <div className="flex flex-wrap gap-1">
                                       {DEFAULT_IRRIGATION_SOLUTIONS.map((sol) => {
                                         const isSelected = (row.endo?.irrigationSolutions || []).includes(sol);
@@ -804,24 +919,22 @@ export function WorkdonePage() {
                                         );
                                       })}
                                     </div>
-
                                     <input
                                       type="text"
-                                      placeholder="Additional irrigation notes / activation..."
+                                      placeholder="Additional irrigation notes..."
                                       value={row.endo?.irrigation || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "irrigation", e.target.value)}
                                       className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-500 mt-1"
                                     />
                                   </div>
 
-                                  {/* 4. Obturation (Obt-) */}
                                   <div>
                                     <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
                                       4. Obturation (Obt-):
                                     </label>
                                     <input
                                       type="text"
-                                      placeholder="e.g. 25/04 GP, AH Plus Sealer, Single Cone / WVC"
+                                      placeholder="e.g. 25/04 GP, AH Plus Sealer"
                                       value={row.endo?.obturation || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "obturation", e.target.value)}
                                       className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-500"
@@ -842,36 +955,42 @@ export function WorkdonePage() {
                             )}
                           </td>
 
+                          {/* Post-Op Template Selector Column */}
+                          <td className="p-2.5">
+                            <select
+                              value={row.postOpType || "extraction"}
+                              onChange={(e) => handleUpdateRow(row.id, "postOpType", e.target.value)}
+                              className="w-full rounded-lg border border-border bg-background px-2 py-1 text-[11px] font-semibold text-primary outline-none focus:border-primary cursor-pointer"
+                            >
+                              <option value="extraction">Extraction Instructions</option>
+                              <option value="rct">RCT Instructions</option>
+                              <option value="scaling">Scaling / Cleaning</option>
+                              <option value="restoration">Restoration / Cement</option>
+                              <option value="flap">Flap Surgery</option>
+                              <option value="denture">Denture / कवळी</option>
+                              <option value="sinus">Implant / Sinus Lift</option>
+                            </select>
+                          </td>
+
                           {/* Next Appointment Column */}
                           <td className="p-2.5">
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1">
                               <input
                                 type="date"
                                 value={row.nextAppointmentDate}
                                 onChange={(e) => handleUpdateRow(row.id, "nextAppointmentDate", e.target.value)}
-                                className="rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                                className="rounded-lg border border-border bg-background px-1.5 py-1 text-[11px] outline-none focus:border-primary"
                               />
                               <select
                                 value={row.nextAppointmentSlot}
                                 onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
-                                className="rounded-lg border border-border bg-background px-1.5 py-1 text-xs outline-none focus:border-primary"
+                                className="rounded-lg border border-border bg-background px-1 py-1 text-[10px] outline-none focus:border-primary"
                               >
-                                <option value="09:00 AM">09:00 AM</option>
-                                <option value="09:30 AM">09:30 AM</option>
                                 <option value="10:00 AM">10:00 AM</option>
-                                <option value="10:30 AM">10:30 AM</option>
                                 <option value="11:00 AM">11:00 AM</option>
-                                <option value="11:30 AM">11:30 AM</option>
-                                <option value="12:00 PM">12:00 PM</option>
-                                <option value="04:00 PM">04:00 PM</option>
-                                <option value="04:30 PM">04:30 PM</option>
                                 <option value="05:00 PM">05:00 PM</option>
-                                <option value="05:30 PM">05:30 PM</option>
                                 <option value="06:00 PM">06:00 PM</option>
-                                <option value="06:30 PM">06:30 PM</option>
                                 <option value="07:00 PM">07:00 PM</option>
-                                <option value="07:30 PM">07:30 PM</option>
-                                <option value="08:00 PM">08:00 PM</option>
                               </select>
                             </div>
                           </td>
@@ -972,7 +1091,7 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* Delete Record Modal (ADMIN123 Password Protected) */}
+      {/* Delete Record Modal */}
       {deleteRecordId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
@@ -997,7 +1116,7 @@ export function WorkdonePage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeleteRecordId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
@@ -1012,75 +1131,118 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* View / Printable Work Log Dossier */}
+      {/* View / Printable Work Log & Post-Op Instructions Modal */}
       {viewingRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <CheckSquare className="size-4 text-primary" />
-                Recorded Work Log Details
+                <FileText className="size-4 text-primary" />
+                Patient Post-Op Instructions & Work Log
               </h3>
               <button onClick={() => setViewingRecord(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
-              <div className="text-center border-b border-border/60 pb-3">
-                <p className="font-bold text-base text-foreground">Dr. Ghule Dental Care & Root Canal Centre</p>
-                <p className="text-[10px] text-muted-foreground">
-                  Centre of Excellence for Microdentistry, Root Canal Treatment & Implants
-                </p>
-              </div>
+            {/* Post-Op Selector Switcher */}
+            <div className="flex items-center gap-2 bg-muted/40 p-2 rounded-xl border border-border">
+              <span className="font-bold text-[11px] text-muted-foreground">Instruction Sheet:</span>
+              <select
+                value={activePostOpKey || "extraction"}
+                onChange={(e) => setActivePostOpKey(e.target.value)}
+                className="bg-card border border-border rounded-lg px-2 py-1 text-xs font-semibold text-foreground outline-none cursor-pointer"
+              >
+                <option value="extraction">Extraction Instructions (दात काढल्यानंतरच्या सूचना)</option>
+                <option value="rct">RCT Instructions (रूट कॅनाल उपचारानंतरच्या)</option>
+                <option value="scaling">Scaling / Cleaning (दात स्वच्छ करणे)</option>
+                <option value="restoration">Restoration (सिमेंट भरल्यानंतरच्या)</option>
+                <option value="flap">Flap Surgery (हिरड्यांच्या शस्त्रक्रियेनंतरच्या)</option>
+                <option value="denture">Denture (कवळी वापरणाऱ्या रुग्णांसाठी)</option>
+                <option value="sinus">Implant / Sinus Lift (सायनस लिफ्ट सर्जरी)</option>
+              </select>
+            </div>
+
+            <div className="rounded-xl border border-border/80 bg-background p-5 space-y-4">
+              <ClinicLetterhead compact={true} />
 
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId));
                 return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-3 text-[11px]">
                     <div>
                       <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Unknown"}</strong></p>
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId}</span></p>
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">Date:</span> {viewingRecord.date}</p>
-                      <p><span className="text-muted-foreground">Status:</span> <strong>{viewingRecord.status}</strong></p>
+                      <p><span className="text-muted-foreground">Mobile:</span> <span className="font-mono">{pat?.mobile || "—"}</span></p>
                     </div>
                   </div>
                 );
               })()}
 
-              <div className="space-y-2">
-                <p className="text-xs">
-                  <strong>Procedures Done:</strong> {viewingRecord.procedureDone}
-                </p>
-                {viewingRecord.nextAppointmentDate && (
-                  <p className="text-xs">
-                    <strong>Next Appointment:</strong> {viewingRecord.nextAppointmentDate} ({viewingRecord.nextAppointmentSlot})
-                  </p>
-                )}
-              </div>
+              {/* Template Content */}
+              {activePostOpKey && POST_OP_TEMPLATES[activePostOpKey] && (
+                <div className="space-y-3 pt-1">
+                  <h4 className="font-extrabold text-sm text-primary text-center">
+                    {POST_OP_TEMPLATES[activePostOpKey].title}
+                  </h4>
+                  <ul className="space-y-2 text-[11px] text-foreground leading-relaxed pl-2">
+                    {POST_OP_TEMPLATES[activePostOpKey].content.map((point, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <span className="font-bold text-primary font-mono">{i + 1}.</span>
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
-              <div className="pt-4 text-right">
+              <div className="pt-6 text-right border-t border-border/60">
                 <p className="text-[10px] text-muted-foreground">Consulting Dental Surgeon</p>
                 <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setViewingRecord(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+            <div className="flex justify-between items-center pt-2">
+              <a
+                href={`https://api.whatsapp.com/send?phone=${
+                  patients.find((p) => String(p.id) === String(viewingRecord.patientId))?.mobile || ""
+                }&text=${encodeURIComponent(
+                  `*Dr. Ghule Dental Care & Root Canal Centre*\n\nHello *${
+                    patients.find((p) => String(p.id) === String(viewingRecord.patientId))?.name || "Patient"
+                  }*,\n\nHere are your post-operative instructions for *${
+                    POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.title || "Dental Treatment"
+                  }*:\n\n` +
+                    (POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.content || [])
+                      .map((pt, idx) => `${idx + 1}.${pt}`)
+                      .join("\n") +
+                    `\n\nPlease follow them carefully. Contact us at 9067801333 for any queries.`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer"
               >
-                Close
-              </button>
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
-              >
-                <Printer className="size-3.5" />
-                Print Work Log
-              </button>
+                <Share2 className="size-3.5" />
+                Share via WhatsApp
+              </a>
+
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setViewingRecord(null)}
+                  className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  Print Sheet
+                </button>
+              </div>
             </div>
           </div>
         </div>
