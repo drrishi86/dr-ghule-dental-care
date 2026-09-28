@@ -59,7 +59,7 @@ const DEFAULT_IRRIGATION_SOLUTIONS = [
   "Saline",
 ];
 
-// Post-Op Instruction Templates mapped from clinic protocols
+// Post-Op Instruction Templates mapped from uploaded PDFs
 const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
   extraction: {
     title: "दात काढल्यानंतरच्या सूचना (Extraction Instructions)",
@@ -499,28 +499,6 @@ export function WorkdonePage() {
 
   return (
     <div className="space-y-4">
-      {/* Print Specific CSS to prevent top lines cutoff */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #printable-postop, #printable-postop * {
-            visibility: visible;
-          }
-          #printable-postop {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            margin: 0;
-            padding: 16px 20px;
-            box-shadow: none !important;
-            border: none !important;
-          }
-        }
-      `}</style>
-
       {/* Top Banner */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
         <div>
@@ -611,6 +589,7 @@ export function WorkdonePage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
+                        {/* Quick Post-Op Sheet Button */}
                         <button
                           onClick={() => {
                             const procText = (record.procedureDone || "").toLowerCase();
@@ -796,7 +775,7 @@ export function WorkdonePage() {
               </div>
             )}
 
-            {/* Work Log Rows Table */}
+            {/* Work Log Rows Table with Endo Module & Post-Op Template Column */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-foreground">Workdone Details</span>
@@ -1035,7 +1014,7 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* Status Buttons */}
+            {/* Status Buttons: Treatment Completed vs Treatment Pending */}
             <div className="rounded-xl border border-border bg-muted/20 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="font-bold text-foreground block">Treatment Status</span>
@@ -1137,7 +1116,7 @@ export function WorkdonePage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeleteRecordId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
@@ -1154,9 +1133,9 @@ export function WorkdonePage() {
 
       {/* View / Printable Work Log & Post-Op Instructions Modal */}
       {viewingRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
-            <div className="print:hidden flex items-center justify-between border-b border-border pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <FileText className="size-4 text-primary" />
                 Patient Post-Op Instructions & Work Log
@@ -1167,12 +1146,12 @@ export function WorkdonePage() {
             </div>
 
             {/* Post-Op Selector Switcher */}
-            <div className="print:hidden flex items-center gap-2 bg-muted/40 p-2.5 rounded-xl border border-border">
+            <div className="flex items-center gap-2 bg-muted/40 p-2 rounded-xl border border-border">
               <span className="font-bold text-[11px] text-muted-foreground">Instruction Sheet:</span>
               <select
                 value={activePostOpKey || "extraction"}
                 onChange={(e) => setActivePostOpKey(e.target.value)}
-                className="bg-card border border-border rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none cursor-pointer"
+                className="bg-card border border-border rounded-lg px-2 py-1 text-xs font-semibold text-foreground outline-none cursor-pointer"
               >
                 <option value="extraction">Extraction Instructions (दात काढल्यानंतरच्या सूचना)</option>
                 <option value="rct">RCT Instructions (रूट कॅनाल उपचारानंतरच्या)</option>
@@ -1184,11 +1163,7 @@ export function WorkdonePage() {
               </select>
             </div>
 
-            {/* Printable Container with ample top padding to eliminate cut-off */}
-            <div
-              id="printable-postop"
-              className="rounded-2xl border border-border/80 bg-background pt-5 p-6 space-y-4 shadow-xs print:border-none print:pt-4 print:p-2 print:shadow-none"
-            >
+            <div className="rounded-xl border border-border/80 bg-background p-5 space-y-4">
               <ClinicLetterhead compact={true} />
 
               {(() => {
@@ -1230,7 +1205,7 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            <div className="print:hidden flex justify-between items-center pt-2">
+            <div className="flex justify-between items-center pt-2">
               <a
                 href={`https://api.whatsapp.com/send?phone=${
                   patients.find((p) => String(p.id) === String(viewingRecord.patientId))?.mobile || ""
@@ -1247,7 +1222,7 @@ export function WorkdonePage() {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer"
               >
                 <Share2 className="size-3.5" />
                 Share via WhatsApp
@@ -1256,13 +1231,13 @@ export function WorkdonePage() {
               <div className="flex gap-2">
                 <button
                   onClick={() => setViewingRecord(null)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                  className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
                 >
                   Close
                 </button>
                 <button
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
                 >
                   <Printer className="size-3.5" />
                   Print Sheet
