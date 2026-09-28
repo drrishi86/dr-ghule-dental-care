@@ -20,14 +20,16 @@ import {
   getActivePatientId,
   setActivePatientId,
   Patient,
+  syncAppointmentsFromCloud,
+  upsertAppointmentToCloud,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   component: AppointmentsPage,
 });
 
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
-const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 const BLOCKED_DATES_STORAGE_KEY = "clinic_blocked_dates_data";
 
 interface AppointmentItem {
@@ -82,11 +84,8 @@ export function AppointmentsPage() {
     return saved ? JSON.parse(saved) : [];
   });
 
-  const [appointments, setAppointments] = useState<AppointmentItem[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [blockedDates, setBlockedDates] = useState<BlockedDateRange[]>(() => {
     if (typeof window === "undefined") return [];
@@ -115,9 +114,20 @@ export function AppointmentsPage() {
   // Search filter
   const [searchFilter, setSearchFilter] = useState("");
 
+  // Fetch live appointments from Supabase Cloud on mount
   useEffect(() => {
-    localStorage.setItem(APPOINTMENTS_STORAGE_KEY, JSON.stringify(appointments));
-  }, [appointments]);
+    async function fetchAppointments() {
+      try {
+        const cloudApps = await syncAppointmentsFromCloud();
+        setAppointments(cloudApps || []);
+      } catch (e) {
+        console.error("Failed to sync appointments from cloud:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchAppointments();
+  }, []);
 
   useEffect(() => {
     localStorage.setItem(BLOCKED_DATES_STORAGE_KEY, JSON.stringify(blockedDates));
@@ -130,7 +140,7 @@ export function AppointmentsPage() {
     }
   }, []);
 
-  const activePatient = patients.find((p) => p.id === selectedPatientId);
+  activePatient: Patient | undefined = patients.find((p) => p.id === selectedPatientId);
 
   // Check if a date is blocked
   const isDateBlocked = (dateStr: string) => {
@@ -146,7 +156,7 @@ export function AppointmentsPage() {
     setIsBookModalOpen(true);
   };
 
-  const handleConfirmAppointment = () => {
+  const handleConfirmAppointment = async () => {
     if (!selectedPatientId) {
       alert("Error: Strictly Don't allow booking appointment without completing Patient registration process with us.");
       return;
@@ -181,7 +191,10 @@ export function AppointmentsPage() {
       status: "Confirmed",
     };
 
-    setAppointments([newApp, ...appointments]);
+    await upsertAppointmentToCloud(newApp);
+    const updatedApps = await syncAppointmentsFromCloud();
+    setAppointments(updatedApps);
+
     setActivePatientId(pat.id);
     setIsBookModalOpen(false);
   };
@@ -208,15 +221,24 @@ export function AppointmentsPage() {
     setBlockedDates(blockedDates.filter((b) => b.id !== id));
   };
 
-  const handleCancelAppointment = (id: string) => {
-    setAppointments(
-      appointments.map((a) => (a.id === id ? { ...a, status: "Cancelled" } : a))
-    );
+  const handleCancelAppointment = async (id: string) => {
+    const target = appointments.find((a) => a.id === id);
+    if (!target) return;
+    const updated = { ...target, status: "Cancelled" as const };
+    await upsertAppointmentToCloud(updated);
+    const updatedApps = await syncAppointmentsFromCloud();
+    setAppointments(updatedApps);
   };
 
-  const handleDeleteAppointment = (id: string) => {
+  const handleDeleteAppointment = async (id: string) => {
     if (confirm("Delete this appointment entry?")) {
-      setAppointments(appointments.filter((a) => a.id !== id));
+      try {
+        await supabase.from("appointments").delete().eq("id", id);
+        const updatedApps = await syncAppointmentsFromCloud();
+        setAppointments(updatedApps);
+      } catch (e) {
+        console.error("Delete appointment error:", e);
+      }
     }
   };
 
@@ -290,7 +312,7 @@ export function AppointmentsPage() {
             Appointments & Schedule Manager
           </h1>
           <p className="text-xs text-muted-foreground">
-            Calendar schedules (Daily/Weekly/Monthly), slot bookings, backdating protection, and block/unblock dates.
+            Calendar schedules, live cloud slot bookings, backdating protection, and block/unblock dates.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -390,217 +412,225 @@ export function AppointmentsPage() {
       {/* CALENDAR VIEW DISPLAY: DAILY / WEEKLY / MONTHLY */}
       {/* ======================================================== */}
 
-      {/* 1. DAILY VIEW */}
-      {calendarView === "daily" && (
-        <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between border-b border-border/60 pb-2">
-            <div>
-              <h2 className="text-sm font-bold text-foreground">
-                Daily Schedule: {selectedDate}
-              </h2>
-              <p className="text-[10px] text-muted-foreground">
-                30-minute intervals schedule for the day
-              </p>
-            </div>
-            {isDateBlocked(selectedDate) && (
-              <span className="rounded bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
-                Date is Blocked
-              </span>
-            )}
-          </div>
-
-          <div className="divide-y divide-border/50 max-h-[60vh] overflow-y-auto">
-            {TIME_SLOTS_30MIN.map((slot) => {
-              const appForSlot = appointments.find(
-                (a) => a.date === selectedDate && a.timeSlot === slot && a.status !== "Cancelled"
-              );
-
-              return (
-                <div key={slot} className="flex items-center py-2.5 gap-4 hover:bg-muted/20 px-2 rounded-lg">
-                  <span className="font-mono font-bold text-muted-foreground w-20 shrink-0">
-                    {slot}
+      {loading ? (
+        <div className="p-12 text-center text-muted-foreground">
+          Syncing appointments from cloud...
+        </div>
+      ) : (
+        <>
+          {/* 1. DAILY VIEW */}
+          {calendarView === "daily" && (
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
+              <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                <div>
+                  <h2 className="text-sm font-bold text-foreground">
+                    Daily Schedule: {selectedDate}
+                  </h2>
+                  <p className="text-[10px] text-muted-foreground">
+                    30-minute intervals schedule for the day
+                  </p>
+                </div>
+                {isDateBlocked(selectedDate) && (
+                  <span className="rounded bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive">
+                    Date is Blocked
                   </span>
+                )}
+              </div>
 
-                  {appForSlot ? (
-                    <div className="flex-1 flex items-center justify-between bg-primary/10 border border-primary/30 rounded-xl p-2.5">
-                      <div>
-                        <p className="font-bold text-primary text-xs">{appForSlot.patientName}</p>
-                        <p className="text-[10px] text-muted-foreground">
-                          {appForSlot.registrationId} · {appForSlot.visitType}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => setViewingAppointment(appForSlot)}
-                          className="rounded p-1 text-muted-foreground hover:text-foreground"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => handleCancelAppointment(appForSlot.id)}
-                          className="rounded p-1 text-destructive hover:bg-destructive/10"
-                        >
-                          <Ban className="size-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      onClick={() => openBookModal(selectedDate, slot)}
-                      className="text-[11px] text-muted-foreground hover:text-primary border border-dashed border-border rounded-lg px-3 py-1 hover:border-primary transition"
-                    >
-                      + Book Slot
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+              <div className="divide-y divide-border/50 max-h-[60vh] overflow-y-auto">
+                {TIME_SLOTS_30MIN.map((slot) => {
+                  const appForSlot = appointments.find(
+                    (a) => a.date === selectedDate && a.timeSlot === slot && a.status !== "Cancelled"
+                  );
 
-      {/* 2. WEEKLY VIEW */}
-      {calendarView === "weekly" && (
-        <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
-          <div className="flex items-center justify-between border-b border-border/60 pb-2">
-            <div>
-              <h2 className="text-sm font-bold text-foreground">
-                Weekly Schedule ({currentWeekDates[0]} to {currentWeekDates[6]})
-              </h2>
-              <p className="text-[10px] text-muted-foreground">
-                Click any slot or day to reserve an appointment
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-7 gap-2">
-            {currentWeekDates.map((dateStr) => {
-              const d = new Date(dateStr);
-              const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
-              const dayNum = d.getDate();
-              const isToday = dateStr === new Date().toISOString().split("T")[0];
-              const blocked = isDateBlocked(dateStr);
-              const dayApps = appointments.filter(
-                (a) => a.date === dateStr && a.status !== "Cancelled"
-              );
-
-              return (
-                <div
-                  key={dateStr}
-                  className={`rounded-xl border p-2 flex flex-col min-h-[220px] ${
-                    isToday
-                      ? "border-primary bg-primary/5"
-                      : blocked
-                      ? "border-destructive/40 bg-destructive/5"
-                      : "border-border bg-background"
-                  }`}
-                >
-                  <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
-                    <span className="font-bold text-[11px]">{dayName}</span>
-                    <span className="font-mono font-bold text-xs">{dayNum}</span>
-                  </div>
-
-                  {blocked ? (
-                    <div className="flex-1 flex items-center justify-center p-2 text-center text-destructive text-[10px] font-semibold">
-                      Blocked
-                    </div>
-                  ) : (
-                    <div className="flex-1 space-y-1 pt-1.5 overflow-y-auto max-h-48">
-                      {dayApps.map((app) => (
-                        <div
-                          key={app.id}
-                          onClick={() => setViewingAppointment(app)}
-                          className="rounded-lg bg-primary/10 border border-primary/20 p-1.5 cursor-pointer hover:bg-primary/20 transition"
-                        >
-                          <p className="font-bold text-[10px] text-primary truncate">
-                            {app.patientName.split(" ")[0]}
-                          </p>
-                          <p className="text-[9px] font-mono text-muted-foreground">
-                            {app.timeSlot}
-                          </p>
-                        </div>
-                      ))}
-
-                      <button
-                        onClick={() => openBookModal(dateStr)}
-                        className="w-full text-center text-[10px] text-muted-foreground hover:text-primary py-1 border border-dashed border-border/80 rounded mt-1"
-                      >
-                        + Book
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* 3. MONTHLY VIEW */}
-      {calendarView === "monthly" && (
-        <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
-          <div className="border-b border-border/60 pb-2">
-            <h2 className="text-sm font-bold text-foreground">
-              Monthly Calendar: {selectedDate.substring(0, 7)}
-            </h2>
-            <p className="text-[10px] text-muted-foreground">
-              Overview of all patient visits across the month
-            </p>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1 text-center font-bold text-[10px] text-muted-foreground uppercase py-1">
-            <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1">
-            {currentMonthDays.map((cell, idx) => {
-              if (!cell.isCurrentMonth) {
-                return <div key={idx} className="h-20 bg-muted/10 rounded-lg" />;
-              }
-
-              const blocked = isDateBlocked(cell.dateStr);
-              const dayApps = appointments.filter(
-                (a) => a.date === cell.dateStr && a.status !== "Cancelled"
-              );
-              const isToday = cell.dateStr === new Date().toISOString().split("T")[0];
-
-              return (
-                <div
-                  key={cell.dateStr}
-                  onClick={() => openBookModal(cell.dateStr)}
-                  className={`h-20 p-1 rounded-lg border flex flex-col justify-between cursor-pointer transition ${
-                    isToday
-                      ? "border-primary bg-primary/5"
-                      : blocked
-                      ? "border-destructive/30 bg-destructive/5"
-                      : "border-border/60 bg-background hover:border-primary"
-                  }`}
-                >
-                  <div className="flex justify-between items-center text-[10px]">
-                    <span className="font-mono font-bold">{cell.dayNum}</span>
-                    {blocked && <span className="text-[9px] text-destructive font-bold">Blocked</span>}
-                  </div>
-
-                  <div className="overflow-hidden space-y-0.5">
-                    {dayApps.slice(0, 2).map((a) => (
-                      <div
-                        key={a.id}
-                        className="rounded bg-primary/10 px-1 py-0.5 text-[9px] truncate font-semibold text-primary"
-                      >
-                        {a.timeSlot} {a.patientName.split(" ")[0]}
-                      </div>
-                    ))}
-                    {dayApps.length > 2 && (
-                      <span className="text-[9px] text-muted-foreground font-mono">
-                        +{dayApps.length - 2} more
+                  return (
+                    <div key={slot} className="flex items-center py-2.5 gap-4 hover:bg-muted/20 px-2 rounded-lg">
+                      <span className="font-mono font-bold text-muted-foreground w-20 shrink-0">
+                        {slot}
                       </span>
-                    )}
-                  </div>
+
+                      {appForSlot ? (
+                        <div className="flex-1 flex items-center justify-between bg-primary/10 border border-primary/30 rounded-xl p-2.5">
+                          <div>
+                            <p className="font-bold text-primary text-xs">{appForSlot.patientName}</p>
+                            <p className="text-[10px] text-muted-foreground">
+                              {appForSlot.registrationId} · {appForSlot.visitType}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => setViewingAppointment(appForSlot)}
+                              className="rounded p-1 text-muted-foreground hover:text-foreground"
+                            >
+                              <Eye className="size-3.5" />
+                            </button>
+                            <button
+                              onClick={() => handleCancelAppointment(appForSlot.id)}
+                              className="rounded p-1 text-destructive hover:bg-destructive/10"
+                            >
+                              <Ban className="size-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => openBookModal(selectedDate, slot)}
+                          className="text-[11px] text-muted-foreground hover:text-primary border border-dashed border-border rounded-lg px-3 py-1 hover:border-primary transition"
+                        >
+                          + Book Slot
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 2. WEEKLY VIEW */}
+          {calendarView === "weekly" && (
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
+              <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                <div>
+                  <h2 className="text-sm font-bold text-foreground">
+                    Weekly Schedule ({currentWeekDates[0]} to {currentWeekDates[6]})
+                  </h2>
+                  <p className="text-[10px] text-muted-foreground">
+                    Click any slot or day to reserve an appointment
+                  </p>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+              </div>
+
+              <div className="grid grid-cols-7 gap-2">
+                {currentWeekDates.map((dateStr) => {
+                  const d = new Date(dateStr);
+                  const dayName = d.toLocaleDateString("en-US", { weekday: "short" });
+                  const dayNum = d.getDate();
+                  const isToday = dateStr === new Date().toISOString().split("T")[0];
+                  const blocked = isDateBlocked(dateStr);
+                  const dayApps = appointments.filter(
+                    (a) => a.date === dateStr && a.status !== "Cancelled"
+                  );
+
+                  return (
+                    <div
+                      key={dateStr}
+                      className={`rounded-xl border p-2 flex flex-col min-h-[220px] ${
+                        isToday
+                          ? "border-primary bg-primary/5"
+                          : blocked
+                          ? "border-destructive/40 bg-destructive/5"
+                          : "border-border bg-background"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between pb-1.5 border-b border-border/50">
+                        <span className="font-bold text-[11px]">{dayName}</span>
+                        <span className="font-mono font-bold text-xs">{dayNum}</span>
+                      </div>
+
+                      {blocked ? (
+                        <div className="flex-1 flex items-center justify-center p-2 text-center text-destructive text-[10px] font-semibold">
+                          Blocked
+                        </div>
+                      ) : (
+                        <div className="flex-1 space-y-1 pt-1.5 overflow-y-auto max-h-48">
+                          {dayApps.map((app) => (
+                            <div
+                              key={app.id}
+                              onClick={() => setViewingAppointment(app)}
+                              className="rounded-lg bg-primary/10 border border-primary/20 p-1.5 cursor-pointer hover:bg-primary/20 transition"
+                            >
+                              <p className="font-bold text-[10px] text-primary truncate">
+                                {app.patientName.split(" ")[0]}
+                              </p>
+                              <p className="text-[9px] font-mono text-muted-foreground">
+                                {app.timeSlot}
+                              </p>
+                            </div>
+                          ))}
+
+                          <button
+                            onClick={() => openBookModal(dateStr)}
+                            className="w-full text-center text-[10px] text-muted-foreground hover:text-primary py-1 border border-dashed border-border/80 rounded mt-1"
+                          >
+                            + Book
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 3. MONTHLY VIEW */}
+          {calendarView === "monthly" && (
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-3 shadow-xs">
+              <div className="border-b border-border/60 pb-2">
+                <h2 className="text-sm font-bold text-foreground">
+                  Monthly Calendar: {selectedDate.substring(0, 7)}
+                </h2>
+                <p className="text-[10px] text-muted-foreground">
+                  Overview of all patient visits across the month
+                </p>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1 text-center font-bold text-[10px] text-muted-foreground uppercase py-1">
+                <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+              </div>
+
+              <div className="grid grid-cols-7 gap-1">
+                {currentMonthDays.map((cell, idx) => {
+                  if (!cell.isCurrentMonth) {
+                    return <div key={idx} className="h-20 bg-muted/10 rounded-lg" />;
+                  }
+
+                  const blocked = isDateBlocked(cell.dateStr);
+                  const dayApps = appointments.filter(
+                    (a) => a.date === cell.dateStr && a.status !== "Cancelled"
+                  );
+                  const isToday = cell.dateStr === new Date().toISOString().split("T")[0];
+
+                  return (
+                    <div
+                      key={cell.dateStr}
+                      onClick={() => openBookModal(cell.dateStr)}
+                      className={`h-20 p-1 rounded-lg border flex flex-col justify-between cursor-pointer transition ${
+                        isToday
+                          ? "border-primary bg-primary/5"
+                          : blocked
+                          ? "border-destructive/30 bg-destructive/5"
+                          : "border-border/60 bg-background hover:border-primary"
+                      }`}
+                    >
+                      <div className="flex justify-between items-center text-[10px]">
+                        <span className="font-mono font-bold">{cell.dayNum}</span>
+                        {blocked && <span className="text-[9px] text-destructive font-bold">Blocked</span>}
+                      </div>
+
+                      <div className="overflow-hidden space-y-0.5">
+                        {dayApps.slice(0, 2).map((a) => (
+                          <div
+                            key={a.id}
+                            className="rounded bg-primary/10 px-1 py-0.5 text-[9px] truncate font-semibold text-primary"
+                          >
+                            {a.timeSlot} {a.patientName.split(" ")[0]}
+                          </div>
+                        ))}
+                        {dayApps.length > 2 && (
+                          <span className="text-[9px] text-muted-foreground font-mono">
+                            +{dayApps.length - 2} more
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </>
       )}
 
       {/* Book Appointment Modal */}
@@ -687,7 +717,6 @@ export function AppointmentsPage() {
               )}
             </div>
 
-            {/* Clean Date * label with no extra text label */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold mb-1">Date *</label>
