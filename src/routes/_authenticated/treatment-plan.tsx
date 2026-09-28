@@ -26,7 +26,6 @@ import {
   deleteTreatmentPlanFromCloud,
   TreatmentPlanRecord,
 } from "@/lib/clinicStore";
-import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanPage,
@@ -49,9 +48,9 @@ interface LocalTreatmentPlanRecord {
   estimatedTotal: number;
   discount: number;
   finalTreatmentCost: number;
-  notes?: string;
 }
 
+const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const PROCEDURES_MASTER_KEY = "clinic_procedures_master";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
@@ -197,7 +196,6 @@ export function TreatmentPlanPage() {
     { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
   ]);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
-  const [planNotes, setPlanNotes] = useState("");
 
   // Dropdown reference for clicking outside to dismiss
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
@@ -247,7 +245,6 @@ export function TreatmentPlanPage() {
           estimatedTotal: Number(p.estimatedTotal ?? p.estimated_total ?? p.totalAmount ?? 0),
           discount: Number(p.discount ?? 0),
           finalTreatmentCost: Number(p.finalTreatmentCost ?? p.final_treatment_cost ?? p.netTotal ?? p.totalAmount ?? 0),
-          notes: p.notes || "",
         }));
 
         setTreatmentPlans(formattedPlans);
@@ -348,7 +345,6 @@ export function TreatmentPlanPage() {
     localStorage.setItem("clinic_active_patient_id", pId);
     setEditingPlanId(null);
     setDiscountAmount(0);
-    setPlanNotes("");
 
     if (pId) {
       populateRowsFromOdontogram(pId);
@@ -367,7 +363,6 @@ export function TreatmentPlanPage() {
     localStorage.setItem("clinic_active_patient_id", plan.patientId);
     setProcedureRows(plan.procedures || []);
     setDiscountAmount(plan.discount || 0);
-    setPlanNotes(plan.notes || "");
     setIsModalOpen(true);
   };
 
@@ -433,7 +428,7 @@ export function TreatmentPlanPage() {
 
   const handleSaveTreatmentPlan = async (proceedToWorkdone: boolean = false) => {
     const patId = selectedPatientId || getActivePatientId() || (patients.length > 0 ? patients[0].id : "");
-    const pat = patients.find((p) => String(p.id) === String(patId)) || patients[0];
+    const pat = patients.find((p) => String(p.id) === String(patId));
 
     if (patId) {
       const validRows = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
@@ -455,8 +450,8 @@ export function TreatmentPlanPage() {
       setProceduresMaster(updatedMaster);
       localStorage.setItem(PROCEDURES_MASTER_KEY, JSON.stringify(updatedMaster));
 
-      const planId = editingPlanId || `tp_${Date.now()}`;
-      const newPlan: TreatmentPlanRecord = {
+      const planId = editingPlanId || `plan_${Date.now()}`;
+      const newPlan: LocalTreatmentPlanRecord = {
         id: planId,
         patientId: patId,
         patientName: pat?.name || "",
@@ -466,13 +461,33 @@ export function TreatmentPlanPage() {
         estimatedTotal: estimatedTotalCost,
         discount: discountAmount,
         finalTreatmentCost,
-        notes: planNotes,
       };
 
-      await upsertTreatmentPlanToCloud(newPlan);
-      const updatedList = await syncTreatmentPlansFromCloud();
+      // Instant optimistic local update
+      let updatedList: LocalTreatmentPlanRecord[];
+      if (editingPlanId) {
+        updatedList = treatmentPlans.map((tp) => (tp.id === editingPlanId ? newPlan : tp));
+      } else {
+        updatedList = [newPlan, ...treatmentPlans];
+      }
+      setTreatmentPlans(updatedList);
 
-      const formattedPlans: LocalTreatmentPlanRecord[] = (updatedList || []).map((p: any) => ({
+      // Save to Supabase Cloud
+      const cloudPlan: TreatmentPlanRecord = {
+        id: planId,
+        patientId: patId,
+        patientName: pat?.name || "",
+        registrationId: pat?.registrationId || "",
+        date: new Date().toLocaleDateString("en-IN"),
+        procedures: validRows.length > 0 ? validRows : procedureRows,
+        estimatedTotal: estimatedTotalCost,
+        discount: discountAmount,
+        finalTreatmentCost,
+      };
+
+      await upsertTreatmentPlanToCloud(cloudPlan);
+      const syncedList = await syncTreatmentPlansFromCloud();
+      const formattedPlans: LocalTreatmentPlanRecord[] = (syncedList || []).map((p: any) => ({
         id: String(p.id),
         patientId: String(p.patientId || p.patient_id || ""),
         patientName: p.patientName || "",
@@ -482,7 +497,6 @@ export function TreatmentPlanPage() {
         estimatedTotal: Number(p.estimatedTotal ?? p.estimated_total ?? 0),
         discount: Number(p.discount ?? 0),
         finalTreatmentCost: Number(p.finalTreatmentCost ?? p.final_treatment_cost ?? 0),
-        notes: p.notes || "",
       }));
       setTreatmentPlans(formattedPlans);
 
@@ -532,8 +546,8 @@ export function TreatmentPlanPage() {
     }
     if (deletePlanId) {
       await deleteTreatmentPlanFromCloud(deletePlanId);
-      const updatedList = await syncTreatmentPlansFromCloud();
-      const formattedPlans: LocalTreatmentPlanRecord[] = (updatedList || []).map((p: any) => ({
+      const syncedList = await syncTreatmentPlansFromCloud();
+      const formattedPlans: LocalTreatmentPlanRecord[] = (syncedList || []).map((p: any) => ({
         id: String(p.id),
         patientId: String(p.patientId || p.patient_id || ""),
         patientName: p.patientName || "",
@@ -543,7 +557,6 @@ export function TreatmentPlanPage() {
         estimatedTotal: Number(p.estimatedTotal ?? p.estimated_total ?? 0),
         discount: Number(p.discount ?? 0),
         finalTreatmentCost: Number(p.finalTreatmentCost ?? p.final_treatment_cost ?? 0),
-        notes: p.notes || "",
       }));
       setTreatmentPlans(formattedPlans);
       setDeletePlanId(null);
@@ -555,7 +568,8 @@ export function TreatmentPlanPage() {
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
 
   const filteredPlans = treatmentPlans.filter((tp) => {
-    const pat = patients.find((p) => String(p.id) === String(tp.patientId)) || patients[0];
+    if (!safeSearchTerm) return true;
+    const pat = patients.find((p) => String(p.id) === String(tp.patientId));
     const patName = (pat?.name || tp.patientName || "").toLowerCase();
     const patRegId = (pat?.registrationId || tp.registrationId || "").toLowerCase();
     const planDate = (tp.date || "").toLowerCase();
@@ -579,7 +593,7 @@ export function TreatmentPlanPage() {
             Treatment Plan & Procedures Manager
           </h1>
           <p className="text-xs text-muted-foreground">
-            Tooth-wise procedures autofetched from Clinical Exam, customizable procedures, and cloud-synced.
+            Tooth-wise procedures autofetched from Clinical Exam, customizable procedures, and real-time cloud syncing.
           </p>
         </div>
         <button
@@ -639,13 +653,13 @@ export function TreatmentPlanPage() {
                 </tr>
               ) : (
                 filteredPlans.map((plan) => {
-                  const pat = patients.find((p) => String(p.id) === String(plan.patientId)) || patients[0];
+                  const pat = patients.find((p) => String(p.id) === String(plan.patientId));
                   const planProcs = Array.isArray(plan.procedures) ? plan.procedures : [];
                   return (
                     <tr key={plan.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono text-muted-foreground">{plan.date}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || plan.registrationId || "2026-09-0001"}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || plan.patientName || "Dr. Ghule Patient"}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || plan.registrationId || "—"}</td>
+                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || plan.patientName || "Unknown"}</td>
                       <td className="px-4 py-3 text-foreground">
                         {planProcs.map((p) => `${p.procedure}${p.toothNo ? ` (#${p.toothNo})` : ""}`).join(", ") || "Procedures"}
                       </td>
@@ -713,7 +727,7 @@ export function TreatmentPlanPage() {
                   {editingPlanId ? "Edit Treatment Plan & Procedures" : "Add Treatment Plan & Procedures"}
                 </h2>
                 <p className="text-[10px] text-muted-foreground">
-                  Tooth-wise procedures · Real-time sync (Nothing mandatory)
+                  Tooth-wise procedures · Real-time Reception sync (Nothing mandatory)
                 </p>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
@@ -769,7 +783,7 @@ export function TreatmentPlanPage() {
               </div>
             </div>
 
-            {/* Tooth-Wise Procedures Table without extra text label */}
+            {/* Tooth-Wise Procedures Table */}
             <div className="space-y-3" ref={tableContainerRef}>
               <div className="flex items-center justify-between">
                 <span className="font-bold text-foreground">
@@ -904,7 +918,7 @@ export function TreatmentPlanPage() {
               </div>
             </div>
 
-            {/* Costing Summary & Notes */}
+            {/* Costing Summary & Calculations */}
             <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div>
@@ -937,7 +951,7 @@ export function TreatmentPlanPage() {
                 </div>
               </div>
               <p className="text-[10px] text-muted-foreground italic">
-                * Note: Final Treatment Cost will automatically sync and update the patient ledger instantly upon saving.
+                * Note: Final Treatment Cost will automatically sync and update the Receptionist&apos;s treatment charges ledger instantly upon saving.
               </p>
             </div>
 
@@ -1039,19 +1053,27 @@ export function TreatmentPlanPage() {
             </div>
 
             <div className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
-              <ClinicLetterhead compact={true} />
+              <div className="text-center border-b border-border/60 pb-3">
+                <p className="font-bold text-base text-foreground">Dr. Ghule Dental Care & Root Canal Centre</p>
+                <p className="text-[10px] text-muted-foreground">
+                  Centre of Excellence for Microdentistry, Root Canal Treatment & Implants
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai · Ph: 9067801333
+                </p>
+              </div>
 
               {(() => {
-                const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId)) || patients[0];
+                const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingPlan.patientName || "Dr. Ghule Patient"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingPlan.registrationId || "2026-09-0001"}</span></p>
+                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Unknown"}</strong></p>
+                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId}</span></p>
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">Date:</span> {viewingPlan.date}</p>
-                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "30"} yrs · {pat?.gender || "Male"}</p>
+                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age} yrs · {pat?.gender}</p>
                     </div>
                   </div>
                 );

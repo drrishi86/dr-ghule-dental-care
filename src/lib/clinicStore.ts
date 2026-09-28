@@ -785,7 +785,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     medications: record.medications || "",
     physician_name: record.physicianName || "",
     physician_contact: record.physicianContact || "",
-    pastDentalHistory: record.pastDentalHistory || "",
+    past_dental_history: record.pastDentalHistory || "",
     extraoral_examination: record.extraoralExamination || "",
     dentition_type: record.dentitionType || "Adult",
     odontogram_data: record.odontogramData || {},
@@ -940,25 +940,21 @@ export async function syncTreatmentPlansFromCloud(): Promise<TreatmentPlanRecord
   try {
     const { data, error } = await supabase.from("treatment_plans").select("*").order("created_at", { ascending: false });
     if (!error && data) {
-      if (data.length > 0) {
-        const formatted: TreatmentPlanRecord[] = data.map((d: any) => ({
-          id: d.id,
-          patientId: d.patient_id || "",
-          patientName: d.patient_name || "",
-          registrationId: d.registration_id || "",
-          date: d.date || "",
-          procedures: d.procedures || [],
-          items: d.items || [],
-          estimatedTotal: Number(d.estimated_total || 0),
-          discount: Number(d.discount || 0),
-          finalTreatmentCost: Number(d.final_treatment_cost || 0),
-          notes: d.notes || "",
-        }));
-        saveLocalTreatmentPlans(formatted);
-        return formatted;
-      } else {
-        return getLocalTreatmentPlans();
-      }
+      const formatted: TreatmentPlanRecord[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        registrationId: d.registration_id || "",
+        date: d.date || "",
+        procedures: d.procedures || [],
+        items: d.items || [],
+        estimatedTotal: Number(d.estimated_total || 0),
+        discount: Number(d.discount || 0),
+        finalTreatmentCost: Number(d.final_treatment_cost || 0),
+        notes: d.notes || "",
+      }));
+      saveLocalTreatmentPlans(formatted);
+      return formatted;
     }
   } catch (e) {
     console.warn("Cloud treatment plans sync offline");
@@ -1012,26 +1008,22 @@ export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
   try {
     const { data, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false });
     if (!error && data) {
-      if (data.length > 0) {
-        const formatted: WorkdoneItem[] = data.map((d: any) => ({
-          id: d.id,
-          patientId: d.patient_id || "",
-          patientName: d.patient_name || "",
-          registrationId: d.registration_id || "",
-          date: d.date || "",
-          procedureDone: d.procedure_done || "",
-          toothNo: d.tooth_no || "",
-          clinicalNotes: d.clinical_notes || "",
-          nextAppointmentDate: d.next_appointment_date || "",
-          nextAppointmentSlot: d.next_appointment_slot || "",
-          status: d.status || "Completed",
-          performedBy: d.performed_by || "",
-        }));
-        saveLocalWorkdone(formatted);
-        return formatted;
-      } else {
-        return getLocalWorkdone();
-      }
+      const formatted: WorkdoneItem[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        registrationId: d.registration_id || "",
+        date: d.date || "",
+        procedureDone: d.procedure_done || "",
+        toothNo: d.tooth_no || "",
+        clinicalNotes: d.clinical_notes || "",
+        nextAppointmentDate: d.next_appointment_date || "",
+        nextAppointmentSlot: d.next_appointment_slot || "",
+        status: d.status || "Completed",
+        performedBy: d.performed_by || "",
+      }));
+      saveLocalWorkdone(formatted);
+      return formatted;
     }
   } catch (e) {
     console.warn("Cloud workdone sync offline");
