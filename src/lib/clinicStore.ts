@@ -215,43 +215,6 @@ export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfig = {
   timings: "Morning: 10:00 AM - 02:00 PM | Evening: 05:00 PM - 09:00 PM (Sunday Closed)",
 };
 
-export const MASTER_CONDITIONS: string[] = [
-  "Dental Caries / Cavity",
-  "Pulpitis (Irreversible / Reversible)",
-  "Periapical Abscess / Periodontitis",
-  "Gingivitis / Bleeding Gums",
-  "Generalised Periodontitis",
-  "Impacted Third Molar (Wisdom Tooth)",
-  "Grossly Caries / Non-Restorable Tooth",
-  "Tooth Fracture / Trauma",
-  "Attrition / Abrasion / Erosion",
-  "Dentin Hypersensitivity",
-  "Malocclusion / Crowding",
-  "Partially Edentulous Arch",
-  "Completely Edentulous Arch",
-  "Oral Submucous Fibrosis (OSMF)",
-  "Aphthous Ulcer / Stomatitis",
-];
-
-export const MASTER_PROCEDURES: string[] = [
-  "Diagnostic Consultation & Digital X-Ray (IOPA)",
-  "Full Mouth Ultrasonic Scaling & Polishing",
-  "Composite Light-Cure Restoration (Tooth Colored Filling)",
-  "Glass Ionomer Cement (GIC) Restoration",
-  "Root Canal Treatment (Single Sitting / Multi-Sitting)",
-  "Re-Root Canal Treatment",
-  "Post and Core Build-up",
-  "Porcelain Fused to Metal (PFM) Crown",
-  "Zirconia All-Ceramic CAD/CAM Crown",
-  "Routine Dental Extraction",
-  "Surgical Extraction / Impaction Removal",
-  "Fixed Partial Denture (Dental Bridge)",
-  "Complete Denture / Removable Partial Denture",
-  "Dental Implant Placement & Prosthesis",
-  "In-Office Teeth Whitening / Bleaching",
-  "Local Drug Delivery / Periodontal Flap Surgery",
-];
-
 // ---------------- LOCAL STORAGE KEYS ----------------
 const KEYS = {
   SESSION: "clinic_session",
@@ -323,21 +286,11 @@ export function getClinicLetterheadConfig(): LetterheadConfig {
   const raw = localStorage.getItem(KEYS.LETTERHEAD);
   if (raw) {
     try {
-      const parsed = JSON.parse(raw);
-      if (
-        !parsed.clinicName?.includes("Ghule") ||
-        parsed.phone?.includes("98765") ||
-        parsed.address?.includes("Royal Complex")
-      ) {
-        localStorage.setItem(KEYS.LETTERHEAD, JSON.stringify(DEFAULT_LETTERHEAD_CONFIG));
-        return DEFAULT_LETTERHEAD_CONFIG;
-      }
-      return parsed;
+      return JSON.parse(raw);
     } catch {
       // fallback
     }
   }
-  localStorage.setItem(KEYS.LETTERHEAD, JSON.stringify(DEFAULT_LETTERHEAD_CONFIG));
   return DEFAULT_LETTERHEAD_CONFIG;
 }
 
@@ -346,7 +299,7 @@ export function setClinicLetterheadConfig(config: LetterheadConfig): void {
   localStorage.setItem(KEYS.LETTERHEAD, JSON.stringify(config));
 }
 
-// ---------------- NUMBER GENERATORS ----------------
+// ---------------- ID GENERATORS ----------------
 export function generateRegistrationId(): string {
   const d = new Date();
   const year = d.getFullYear();
@@ -368,144 +321,6 @@ export function generateReceiptNo(): string {
   const year = d.getFullYear();
   const random = Math.floor(1000 + Math.random() * 9000);
   return `REC-${year}-${random}`;
-}
-
-// ---------------- CSV EXPORT FUNCTIONS (FINANCIAL YEAR SUPPORT) ----------------
-export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
-  if (typeof window === "undefined") return;
-  let list = patientsList || getLocalPatients();
-
-  if (financialYear && financialYear !== "All") {
-    const [startYr, endYr] = financialYear.split("-").map(Number);
-    list = list.filter((p) => {
-      if (!p.createdAt) return true;
-      const d = new Date(p.createdAt);
-      const year = d.getFullYear();
-      const month = d.getMonth() + 1;
-      if (year === startYr && month >= 4) return true;
-      if (year === endYr && month <= 3) return true;
-      return false;
-    });
-  }
-
-  if (list.length === 0) {
-    alert("No patients found for the selected period to export.");
-    return;
-  }
-
-  const headers = [
-    "Sr No",
-    "Registration ID",
-    "Patient Name",
-    "Age",
-    "Gender",
-    "Mobile",
-    "Address",
-    "Referred By",
-    "Consultation Fee",
-    "IOPA Fee",
-    "Final Treatment Cost",
-    "Total Charges",
-    "Total Paid",
-    "Outstanding Balance",
-    "Date Registered",
-  ];
-
-  const rows = list.map((p, idx) => [
-    idx + 1,
-    `"${p.registrationId || ""}"`,
-    `"${p.name || ""}"`,
-    p.age || "",
-    p.gender || "",
-    `"${p.mobile || ""}"`,
-    `"${p.address || ""}"`,
-    `"${p.referredBy || "Self"}"`,
-    p.consultationFee ?? 200,
-    p.iopaCharges ?? 0,
-    p.treatmentCharges ?? 0,
-    p.totalCharges ?? 200,
-    p.totalPaid ?? 0,
-    p.outstandingBalance ?? 0,
-    `"${p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-IN") : ""}"`,
-  ]);
-
-  const fySuffix = financialYear && financialYear !== "All" ? `-${financialYear}` : "-all-time";
-  const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `dr-ghule-patients${fySuffix}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYear?: string): void {
-  if (typeof window === "undefined") return;
-  let list = expensesList || getLocalExpenses();
-
-  if (financialYear && financialYear !== "All") {
-    const [startYr, endYr] = financialYear.split("-").map(Number);
-    list = list.filter((e) => {
-      if (!e.date) return true;
-      let d: Date;
-      if (e.date.includes("/")) {
-        const parts = e.date.split("/");
-        d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-      } else {
-        d = new Date(e.date);
-      }
-      if (isNaN(d.getTime())) return true;
-      const year = d.getFullYear();
-      const month = d.getMonth() + 1;
-      if (year === startYr && month >= 4) return true;
-      if (year === endYr && month <= 3) return true;
-      return false;
-    });
-  }
-
-  if (list.length === 0) {
-    alert("No expenses found for the selected period to export.");
-    return;
-  }
-
-  const headers = [
-    "Sr No",
-    "Date",
-    "Description",
-    "Category",
-    "Recipient / Vendor / Staff",
-    "Month",
-    "Payment Mode",
-    "Amount (INR)",
-    "Status",
-  ];
-
-  const rows = list.map((e, idx) => [
-    idx + 1,
-    `"${e.date || ""}"`,
-    `"${e.description || ""}"`,
-    `"${e.category || ""}"`,
-    `"${e.recipient || ""}"`,
-    `"${e.month || ""}"`,
-    `"${e.paymentMode || ""}"`,
-    e.amount || 0,
-    `"${e.status || "Paid"}"`,
-  ]);
-
-  const fySuffix = financialYear && financialYear !== "All" ? `-${financialYear}` : "-all-time";
-  const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\r\n");
-  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `dr-ghule-expenses${fySuffix}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }
 
 // ---------------- LOCAL GETTERS & SETTERS ----------------
@@ -596,12 +411,7 @@ export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
 export function getLocalTreatments(): TreatmentItem[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.TREATMENTS) || localStorage.getItem("clinic_treatments");
-  return raw ? JSON.parse(raw) : [
-    { id: "1", name: "Root Canal Treatment", defaultCost: 3500, category: "Endodontics" },
-    { id: "2", name: "Dental Crown / Cap", defaultCost: 4000, category: "Prosthodontics" },
-    { id: "3", name: "Scaling & Polishing", defaultCost: 1000, category: "Periodontics" },
-    { id: "4", name: "Tooth Extraction", defaultCost: 800, category: "Oral Surgery" },
-  ];
+  return raw ? JSON.parse(raw) : [];
 }
 
 export function saveLocalTreatments(treatments: TreatmentItem[]): void {
@@ -613,11 +423,7 @@ export function saveLocalTreatments(treatments: TreatmentItem[]): void {
 export function getLocalMedicines(): MedicineItem[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.MEDICINES) || localStorage.getItem("clinic_medicines");
-  return raw ? JSON.parse(raw) : [
-    { id: "1", name: "Amoxicillin 500mg", dosage: "1 cap", frequency: "1-0-1", duration: "5 days" },
-    { id: "2", name: "Aceclofenac + Paracetamol", dosage: "1 tab", frequency: "1-0-1", duration: "3 days" },
-    { id: "3", name: "Pantoprazole 40mg", dosage: "1 tab", frequency: "1-0-0 (Empty Stomach)", duration: "5 days" },
-  ];
+  return raw ? JSON.parse(raw) : [];
 }
 
 export function saveLocalMedicines(medicines: MedicineItem[]): void {
@@ -626,7 +432,7 @@ export function saveLocalMedicines(medicines: MedicineItem[]): void {
   localStorage.setItem("clinic_medicines", JSON.stringify(medicines));
 }
 
-// ---------------- BACKUP & RESTORE ENGINE ----------------
+// ---------------- BACKUP & RESTORE ----------------
 export function exportAllClinicData(): string {
   if (typeof window === "undefined") return "{}";
   const dump = {
@@ -665,7 +471,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
   }
 }
 
-// ---------------- SUPABASE CLOUD SYNC ----------------
+// ---------------- SUPABASE CLOUD SYNC BRIDGE ----------------
 export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
     const { data, error } = await supabase
@@ -673,23 +479,16 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
       .select("*")
       .order("created_at", { ascending: false });
 
-    if (error) {
-      console.warn("Supabase patient sync error, falling back to local:", error.message);
-      return getLocalPatients();
-    }
-
-    if (data && data.length > 0) {
+    if (!error && data && data.length > 0) {
       const formatted: Patient[] = data.map((d: any) => ({
         id: d.id,
-        registrationId: d.registration_id || d.registrationId || "",
+        registrationId: d.registration_id || "",
         name: d.name || "",
         age: String(d.age || ""),
         gender: d.gender || "",
-        mobile: d.mobile || d.phone || "",
+        mobile: d.mobile || "",
         address: d.address || "",
-        medicalHistory: d.medical_history || d.medicalHistory || "",
-        clinicalExamCount: Number(d.clinical_exam_count || 0),
-        reportCount: Number(d.report_count || 0),
+        medicalHistory: d.medical_history || "",
         outstandingBalance: Number(d.outstanding_balance || 0),
         totalPaid: Number(d.total_paid || 0),
         createdAt: d.created_at,
@@ -698,7 +497,7 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
       return formatted;
     }
   } catch (err) {
-    console.warn("Cloud sync failed, using local store:", err);
+    console.warn("Cloud sync offline, using local store");
   }
   return getLocalPatients();
 }
@@ -727,7 +526,7 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
       total_paid: patient.totalPaid || 0,
     });
   } catch (e) {
-    console.error("Cloud upsert patient failed:", e);
+    console.error("Cloud upsert failed:", e);
   }
 }
 
@@ -738,39 +537,30 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
   try {
     await supabase.from("patients").delete().eq("id", patientId);
   } catch (e) {
-    console.error("Cloud delete patient failed:", e);
+    console.error("Cloud delete failed:", e);
   }
 }
 
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
   try {
-    const { data, error } = await supabase
-      .from("appointments")
-      .select("*")
-      .order("date", { ascending: true });
-
-    if (error) {
-      console.warn("Supabase appointment sync error, using local:", error.message);
-      return getLocalAppointments();
-    }
-
-    if (data && data.length > 0) {
+    const { data, error } = await supabase.from("appointments").select("*");
+    if (!error && data && data.length > 0) {
       const formatted: AppointmentRecord[] = data.map((d: any) => ({
         id: d.id,
-        patientId: d.patient_id || d.patientId || "",
-        patientName: d.patient_name || d.patientName || "",
-        registrationId: d.registration_id || d.registrationId || "",
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        registrationId: d.registration_id || "",
         date: d.date || "",
-        timeSlot: d.time_slot || d.timeSlot || "",
-        visitType: d.visit_type || d.visitType || "",
+        timeSlot: d.time_slot || "",
+        visitType: d.visit_type || "",
         status: d.status || "Scheduled",
         notes: d.notes || "",
       }));
       saveLocalAppointments(formatted);
       return formatted;
     }
-  } catch (err) {
-    console.warn("Cloud appointment sync failed:", err);
+  } catch (e) {
+    console.warn("Cloud appointment sync offline");
   }
   return getLocalAppointments();
 }
