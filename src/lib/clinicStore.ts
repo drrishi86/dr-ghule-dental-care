@@ -231,6 +231,25 @@ export const MASTER_CONDITIONS: string[] = [
   "Aphthous Ulcer / Stomatitis",
 ];
 
+export const MASTER_PROCEDURES: string[] = [
+  "Diagnostic Consultation & Digital X-Ray (IOPA)",
+  "Full Mouth Ultrasonic Scaling & Polishing",
+  "Composite Light-Cure Restoration (Tooth Colored Filling)",
+  "Glass Ionomer Cement (GIC) Restoration",
+  "Root Canal Treatment (Single Sitting / Multi-Sitting)",
+  "Re-Root Canal Treatment",
+  "Post and Core Build-up",
+  "Porcelain Fused to Metal (PFM) Crown",
+  "Zirconia All-Ceramic CAD/CAM Crown",
+  "Routine Dental Extraction",
+  "Surgical Extraction / Impaction Removal",
+  "Fixed Partial Denture (Dental Bridge)",
+  "Complete Denture / Removable Partial Denture",
+  "Dental Implant Placement & Prosthesis",
+  "In-Office Teeth Whitening / Bleaching",
+  "Local Drug Delivery / Periodontal Flap Surgery",
+];
+
 const KEYS = {
   SESSION: "clinic_session",
   ACTIVE_PATIENT: "clinic_active_patient_id",
