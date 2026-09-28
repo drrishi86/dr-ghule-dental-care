@@ -18,6 +18,7 @@ import {
   getActivePatientId,
   setActivePatientId,
   Patient,
+  ClinicalRecord,
   getCurrentUserSession,
   syncPatientsFromCloud,
   syncTreatmentPlansFromCloud,
@@ -503,6 +504,7 @@ export function TreatmentPlanPage() {
       });
 
       setPatients(updatedPatients);
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
     }
@@ -1007,7 +1009,7 @@ export function TreatmentPlanPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeletePlanId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>

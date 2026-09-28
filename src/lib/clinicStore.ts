@@ -179,6 +179,8 @@ export interface TreatmentItem {
 export interface TreatmentPlanRecord {
   id: string;
   patientId: string;
+  patientName?: string;
+  registrationId?: string;
   date: string;
   procedures?: any[];
   items?: TreatmentItem[];
@@ -193,6 +195,8 @@ export interface TreatmentPlanRecord {
 export interface WorkdoneItem {
   id: string;
   patientId: string;
+  patientName?: string;
+  registrationId?: string;
   date: string;
   procedureDone: string;
   toothNo?: string;
@@ -295,9 +299,9 @@ const KEYS = {
   CLINICAL_RECORDS: "clinic_clinical_records_data",
   REPORTS: "clinic_reports_data",
   PRESCRIPTIONS: "clinic_prescriptions_data",
-  EXPENSES: "clinic_expenses_data",
   TREATMENTS: "clinic_treatment_plans_data",
   WORKDONE: "clinic_workdone_data",
+  EXPENSES: "clinic_expenses_data",
 };
 
 export function getCurrentUserSession(): UserSession {
@@ -471,6 +475,30 @@ export function saveLocalPrescriptions(prescriptions: PrescriptionRecord[]): voi
   localStorage.setItem("clinic_prescriptions", JSON.stringify(prescriptions));
 }
 
+export function getLocalTreatmentPlans(): TreatmentPlanRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.TREATMENTS) || localStorage.getItem("clinic_treatment_plans");
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalTreatmentPlans(plans: TreatmentPlanRecord[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.TREATMENTS, JSON.stringify(plans));
+  localStorage.setItem("clinic_treatment_plans", JSON.stringify(plans));
+}
+
+export function getLocalWorkdone(): WorkdoneItem[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.WORKDONE) || localStorage.getItem("clinic_workdone");
+  return raw ? JSON.parse(raw) : [];
+}
+
+export function saveLocalWorkdone(items: WorkdoneItem[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.WORKDONE, JSON.stringify(items));
+  localStorage.setItem("clinic_workdone", JSON.stringify(items));
+}
+
 export function getLocalExpenses(): ExpenseRecord[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.EXPENSES) || localStorage.getItem("clinic_expenses");
@@ -493,6 +521,8 @@ export function exportAllClinicData(): string {
     clinicalRecords: getLocalClinicalRecords(),
     reports: getLocalReports(),
     prescriptions: getLocalPrescriptions(),
+    treatmentPlans: getLocalTreatmentPlans(),
+    workdone: getLocalWorkdone(),
     expenses: getLocalExpenses(),
     letterhead: getClinicLetterheadConfig(),
     exportedAt: new Date().toISOString(),
@@ -510,6 +540,8 @@ export function restoreAllClinicData(jsonString: string): boolean {
     if (data.clinicalRecords && Array.isArray(data.clinicalRecords)) saveLocalClinicalRecords(data.clinicalRecords);
     if (data.reports && Array.isArray(data.reports)) saveLocalReports(data.reports);
     if (data.prescriptions && Array.isArray(data.prescriptions)) saveLocalPrescriptions(data.prescriptions);
+    if (data.treatmentPlans && Array.isArray(data.treatmentPlans)) saveLocalTreatmentPlans(data.treatmentPlans);
+    if (data.workdone && Array.isArray(data.workdone)) saveLocalWorkdone(data.workdone);
     if (data.expenses && Array.isArray(data.expenses)) saveLocalExpenses(data.expenses);
     if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
     return true;
@@ -753,7 +785,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     medications: record.medications || "",
     physician_name: record.physicianName || "",
     physician_contact: record.physicianContact || "",
-    past_dental_history: record.pastDentalHistory || "",
+    pastDentalHistory: record.pastDentalHistory || "",
     extraoral_examination: record.extraoralExamination || "",
     dentition_type: record.dentitionType || "Adult",
     odontogram_data: record.odontogramData || {},
@@ -900,5 +932,151 @@ export async function deletePrescriptionFromCloud(rxId: string): Promise<void> {
     await supabase.from("prescriptions").delete().eq("id", rxId);
   } catch (e) {
     console.error("Cloud delete prescription failed:", e);
+  }
+}
+
+// Treatment Plans Sync
+export async function syncTreatmentPlansFromCloud(): Promise<TreatmentPlanRecord[]> {
+  try {
+    const { data, error } = await supabase.from("treatment_plans").select("*").order("created_at", { ascending: false });
+    if (!error && data) {
+      if (data.length > 0) {
+        const formatted: TreatmentPlanRecord[] = data.map((d: any) => ({
+          id: d.id,
+          patientId: d.patient_id || "",
+          patientName: d.patient_name || "",
+          registrationId: d.registration_id || "",
+          date: d.date || "",
+          procedures: d.procedures || [],
+          items: d.items || [],
+          estimatedTotal: Number(d.estimated_total || 0),
+          discount: Number(d.discount || 0),
+          finalTreatmentCost: Number(d.final_treatment_cost || 0),
+          notes: d.notes || "",
+        }));
+        saveLocalTreatmentPlans(formatted);
+        return formatted;
+      } else {
+        return getLocalTreatmentPlans();
+      }
+    }
+  } catch (e) {
+    console.warn("Cloud treatment plans sync offline");
+  }
+  return getLocalTreatmentPlans();
+}
+
+export async function upsertTreatmentPlanToCloud(plan: TreatmentPlanRecord): Promise<void> {
+  const current = getLocalTreatmentPlans();
+  const idx = current.findIndex((p) => p.id === plan.id);
+  if (idx >= 0) current[idx] = plan;
+  else current.unshift(plan);
+  saveLocalTreatmentPlans(current);
+
+  try {
+    const { error } = await supabase.from("treatment_plans").upsert({
+      id: plan.id,
+      patient_id: plan.patientId,
+      patient_name: plan.patientName || "",
+      registration_id: plan.registrationId || "",
+      date: plan.date,
+      procedures: plan.procedures || [],
+      items: plan.items || [],
+      estimated_total: plan.estimatedTotal || 0,
+      discount: plan.discount || 0,
+      final_treatment_cost: plan.finalTreatmentCost || 0,
+      notes: plan.notes || "",
+    });
+
+    if (error) {
+      console.error("Supabase treatment plan upsert error:", error);
+    }
+  } catch (e) {
+    console.error("Cloud treatment plan upsert exception:", e);
+  }
+}
+
+export async function deleteTreatmentPlanFromCloud(planId: string): Promise<void> {
+  const current = getLocalTreatmentPlans().filter((p) => p.id !== planId);
+  saveLocalTreatmentPlans(current);
+
+  try {
+    await supabase.from("treatment_plans").delete().eq("id", planId);
+  } catch (e) {
+    console.error("Cloud delete treatment plan failed:", e);
+  }
+}
+
+// Workdone Sync
+export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
+  try {
+    const { data, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false });
+    if (!error && data) {
+      if (data.length > 0) {
+        const formatted: WorkdoneItem[] = data.map((d: any) => ({
+          id: d.id,
+          patientId: d.patient_id || "",
+          patientName: d.patient_name || "",
+          registrationId: d.registration_id || "",
+          date: d.date || "",
+          procedureDone: d.procedure_done || "",
+          toothNo: d.tooth_no || "",
+          clinicalNotes: d.clinical_notes || "",
+          nextAppointmentDate: d.next_appointment_date || "",
+          nextAppointmentSlot: d.next_appointment_slot || "",
+          status: d.status || "Completed",
+          performedBy: d.performed_by || "",
+        }));
+        saveLocalWorkdone(formatted);
+        return formatted;
+      } else {
+        return getLocalWorkdone();
+      }
+    }
+  } catch (e) {
+    console.warn("Cloud workdone sync offline");
+  }
+  return getLocalWorkdone();
+}
+
+export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
+  const current = getLocalWorkdone();
+  const idx = current.findIndex((w) => w.id === item.id);
+  if (idx >= 0) current[idx] = item;
+  else current.unshift(item);
+  saveLocalWorkdone(current);
+
+  try {
+    const { error } = await supabase.from("workdone").upsert({
+      id: item.id,
+      patient_id: item.patientId,
+      patient_name: item.patientName || "",
+      registration_id: item.registrationId || "",
+      date: item.date,
+      procedure_done: item.procedureDone || "",
+      tooth_no: item.toothNo || "",
+      clinical_notes: item.clinicalNotes || "",
+      next_appointment_date: item.nextAppointmentDate || "",
+      next_appointment_slot: item.nextAppointmentSlot || "",
+      status: item.status || "Completed",
+      performed_by: item.performedBy || "",
+    });
+
+    if (error) {
+      console.error("Supabase workdone upsert error:", error);
+    }
+  } catch (e) {
+    console.error("Cloud workdone upsert exception:", e);
+  }
+}
+
+export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
+  const current = getLocalWorkdone().filter((w) => w.id !== itemId);
+  saveLocalWorkdone(current);
+
+  try {
+    await supabase.from("workdone").delete().eq("id", itemId);
+  } catch (e) {
+    console.error("Cloud delete workdone failed:", e);
   }
 }
