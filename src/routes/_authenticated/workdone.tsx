@@ -10,11 +10,8 @@ import {
   X,
   Lock,
   ArrowLeft,
-  ArrowRight,
   Save,
   Eye,
-  CheckCircle2,
-  Clock,
   Calendar,
   Activity,
   ChevronDown,
@@ -33,6 +30,7 @@ export const Route = createFileRoute("/_authenticated/workdone")({
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
+const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 
 interface EndoDetails {
   accessOpening?: string;
@@ -62,14 +60,22 @@ export function WorkdonePage() {
 
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [workdoneRecords, setWorkdoneRecords] = useState<WorkdoneItem[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   // Modal & Search controls
@@ -108,20 +114,69 @@ export function WorkdonePage() {
   ]);
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
 
+  // Suggested procedures from patient's treatment plan
+  const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
+
   useEffect(() => {
-    localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(workdoneRecords));
+    try {
+      localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(workdoneRecords));
+    } catch (e) {
+      console.error(e);
+    }
   }, [workdoneRecords]);
 
+  // Keep patient locked in & trigger modal from Treatment Plan ("Save & Proceed to Work Done →")
   useEffect(() => {
-    const lockedId = getActivePatientId();
-    if (lockedId && !selectedPatientId) {
-      setSelectedPatientId(lockedId);
-    }
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      const autoOpen = localStorage.getItem("clinic_auto_open_workdone");
+      if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_workdone");
+        openNewWorkdone(lockedId || "");
+      }
+    };
+
+    handleTrigger();
+    window.addEventListener("clinic_trigger_workdone_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_workdone_modal", handleTrigger);
   }, []);
 
-  const activePatient = patients.find((p) => p.id === selectedPatientId);
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
-  const openNewWorkdone = () => {
+  // Load treatment plan items for active patient to offer quick selection chips
+  const loadPlannedProceduresForPatient = (patId: string) => {
+    if (!patId) {
+      setPlannedProcedures([]);
+      return;
+    }
+    try {
+      const savedPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
+      if (!savedPlans) return;
+      const plans = JSON.parse(savedPlans);
+      const patientPlans = plans.filter((p: any) => String(p.patientId) === String(patId));
+      const procs: string[] = [];
+      patientPlans.forEach((plan: any) => {
+        if (Array.isArray(plan.procedures)) {
+          plan.procedures.forEach((pr: any) => {
+            if (pr.procedure) {
+              procs.push(`${pr.procedure}${pr.toothNo ? ` (Tooth #${pr.toothNo})` : ""}`);
+            }
+          });
+        }
+      });
+      setPlannedProcedures(Array.from(new Set(procs)));
+    } catch (e) {
+      console.error("Error loading planned procedures:", e);
+    }
+  };
+
+  const openNewWorkdone = (patIdToUse?: string) => {
+    const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
+    setSelectedPatientId(pId);
     setEditingRecordId(null);
     setOpenEndoRowId(null);
     setWorkLogRows([
@@ -141,7 +196,15 @@ export function WorkdonePage() {
       },
     ]);
     setTreatmentStatus("Pending");
+    loadPlannedProceduresForPatient(pId);
     setIsModalOpen(true);
+  };
+
+  const handlePatientSelectChange = (patId: string) => {
+    setSelectedPatientId(patId);
+    setActivePatientId(patId);
+    localStorage.setItem("clinic_active_patient_id", patId);
+    loadPlannedProceduresForPatient(patId);
   };
 
   const handleAddRow = () => {
@@ -227,7 +290,7 @@ export function WorkdonePage() {
         timeSlot: slot || "10:00 AM",
         visitType: "Follow-Up / Procedure",
         notes: notes || "Scheduled from Workdone section",
-        status: "Confirmed",
+        status: "Scheduled",
       };
 
       localStorage.setItem(
@@ -241,7 +304,7 @@ export function WorkdonePage() {
 
   const handleSaveWorkdone = (proceedToBilling: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
-    const pat = patients.find((p) => p.id === patId);
+    const pat = patients.find((p) => String(p.id) === String(patId));
 
     if (patId && pat) {
       const validRows = workLogRows.filter((r) => r.procedureDone.trim().length > 0);
@@ -303,12 +366,16 @@ export function WorkdonePage() {
 
       setWorkdoneRecords(updatedList);
       setActivePatientId(patId);
+      localStorage.setItem("clinic_active_patient_id", patId);
     }
 
     setIsModalOpen(false);
 
     if (proceedToBilling) {
-      if (patId) setActivePatientId(patId);
+      if (patId) {
+        setActivePatientId(patId);
+        localStorage.setItem("clinic_active_patient_id", patId);
+      }
       navigate({ to: "/billing" });
     }
   };
@@ -326,14 +393,21 @@ export function WorkdonePage() {
     }
   };
 
+  const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
+
   const filteredWorkdone = workdoneRecords.filter((w) => {
-    const pat = patients.find((p) => p.id === w.patientId);
-    const term = searchTerm.toLowerCase();
+    if (!safeSearchTerm) return true;
+    const pat = patients.find((p) => String(p.id) === String(w.patientId));
+    const patName = (pat?.name || "").toLowerCase();
+    const patRegId = (pat?.registrationId || "").toLowerCase();
+    const proc = (w.procedureDone || "").toLowerCase();
+    const dateStr = (w.date || "").toLowerCase();
+
     return (
-      pat?.name.toLowerCase().includes(term) ||
-      pat?.registrationId.toLowerCase().includes(term) ||
-      w.procedureDone.toLowerCase().includes(term) ||
-      w.date.includes(term)
+      patName.includes(safeSearchTerm) ||
+      patRegId.includes(safeSearchTerm) ||
+      proc.includes(safeSearchTerm) ||
+      dateStr.includes(safeSearchTerm)
     );
   });
 
@@ -351,8 +425,8 @@ export function WorkdonePage() {
           </p>
         </div>
         <button
-          onClick={openNewWorkdone}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition"
+          onClick={() => openNewWorkdone()}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
         >
           <Plus className="size-4" />
           + Add Workdone
@@ -370,7 +444,7 @@ export function WorkdonePage() {
           className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground">
+          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
             <X className="size-4" />
           </button>
         )}
@@ -400,7 +474,7 @@ export function WorkdonePage() {
                 </tr>
               ) : (
                 filteredWorkdone.map((record) => {
-                  const pat = patients.find((p) => p.id === record.patientId);
+                  const pat = patients.find((p) => String(p.id) === String(record.patientId));
                   return (
                     <tr key={record.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono text-muted-foreground">{record.date}</td>
@@ -432,7 +506,7 @@ export function WorkdonePage() {
                         <button
                           onClick={() => setViewingRecord(record)}
                           title="View Details"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Eye className="size-3.5" />
                         </button>
@@ -456,11 +530,12 @@ export function WorkdonePage() {
                                 nextAppointmentSlot: record.nextAppointmentSlot || "10:00 AM",
                               },
                             ]);
-                            setTreatmentStatus(record.status || "Pending");
+                            setTreatmentStatus((record.status as any) || "Pending");
+                            loadPlannedProceduresForPatient(record.patientId);
                             setIsModalOpen(true);
                           }}
                           title="Edit Log"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Edit className="size-3.5" />
                         </button>
@@ -470,7 +545,7 @@ export function WorkdonePage() {
                             setTimeout(() => window.print(), 200);
                           }}
                           title="Print Log"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
                         >
                           <Printer className="size-3.5" />
                         </button>
@@ -481,7 +556,7 @@ export function WorkdonePage() {
                             setPasswordError(false);
                           }}
                           title="Delete Record"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
                         >
                           <Trash2 className="size-3.5" />
                         </button>
@@ -509,7 +584,7 @@ export function WorkdonePage() {
                   Record procedures performed, access Endo module, sync next appointment, and track treatment status.
                 </p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -537,10 +612,7 @@ export function WorkdonePage() {
                 </label>
                 <select
                   value={selectedPatientId}
-                  onChange={(e) => {
-                    setSelectedPatientId(e.target.value);
-                    setActivePatientId(e.target.value);
-                  }}
+                  onChange={(e) => handlePatientSelectChange(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
                 >
                   <option value="">-- Choose Patient --</option>
@@ -553,6 +625,32 @@ export function WorkdonePage() {
               </div>
             </div>
 
+            {/* Quick Suggestions from Planned Procedures */}
+            {plannedProcedures.length > 0 && (
+              <div className="rounded-xl border border-border/80 bg-muted/20 p-2.5 space-y-1.5">
+                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+                  Planned Procedures for this Patient (Click to populate):
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {plannedProcedures.map((proc, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        const targetRowId = workLogRows[0]?.id;
+                        if (targetRowId) {
+                          handleUpdateRow(targetRowId, "procedureDone", proc);
+                        }
+                      }}
+                      className="rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 px-2 py-1 text-[11px] font-semibold text-primary transition cursor-pointer"
+                    >
+                      + {proc}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Work Log Rows Table with Endo Module Column */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -560,7 +658,7 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={handleAddRow}
-                  className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20"
+                  className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20 cursor-pointer"
                 >
                   <Plus className="size-3.5" />
                   + Add Row
@@ -616,7 +714,7 @@ export function WorkdonePage() {
                             <button
                               type="button"
                               onClick={() => setOpenEndoRowId(isEndoOpen ? null : row.id)}
-                              className={`w-full inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                              className={`w-full inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
                                 hasEndoData
                                   ? "bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300"
                                   : "border-border bg-background text-muted-foreground hover:bg-muted"
@@ -640,7 +738,7 @@ export function WorkdonePage() {
                                   <button
                                     type="button"
                                     onClick={() => setOpenEndoRowId(null)}
-                                    className="text-muted-foreground hover:text-foreground"
+                                    className="text-muted-foreground hover:text-foreground cursor-pointer"
                                   >
                                     <X className="size-3.5" />
                                   </button>
@@ -690,7 +788,7 @@ export function WorkdonePage() {
                                             key={sol}
                                             type="button"
                                             onClick={() => handleToggleIrrigationSolution(row.id, sol)}
-                                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition ${
+                                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition cursor-pointer ${
                                               isSelected
                                                 ? "bg-purple-600 text-white border-purple-700"
                                                 : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
@@ -731,7 +829,7 @@ export function WorkdonePage() {
                                   <button
                                     type="button"
                                     onClick={() => setOpenEndoRowId(null)}
-                                    className="rounded-lg bg-purple-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-purple-700"
+                                    className="rounded-lg bg-purple-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-purple-700 cursor-pointer"
                                   >
                                     Done
                                   </button>
@@ -779,7 +877,7 @@ export function WorkdonePage() {
                               <button
                                 type="button"
                                 onClick={() => handleRemoveRow(row.id)}
-                                className="text-destructive hover:opacity-80 p-1"
+                                className="text-destructive hover:opacity-80 p-1 cursor-pointer"
                               >
                                 <X className="size-3.5" />
                               </button>
@@ -805,7 +903,7 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={() => setTreatmentStatus("Pending")}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold border transition ${
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
                     treatmentStatus === "Pending"
                       ? "bg-amber-500 text-white border-amber-600 shadow-xs"
                       : "border-border bg-background text-muted-foreground hover:bg-muted"
@@ -816,7 +914,7 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={() => setTreatmentStatus("Completed")}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold border transition ${
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
                     treatmentStatus === "Completed"
                       ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
                       : "border-border bg-background text-muted-foreground hover:bg-muted"
@@ -835,7 +933,7 @@ export function WorkdonePage() {
                   if (activePatient) setActivePatientId(activePatient.id);
                   navigate({ to: "/treatment-plan" });
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <ArrowLeft className="size-3.5" />
                 Back to Treatment Plan
@@ -845,14 +943,14 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted"
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveWorkdone(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
                 >
                   <Save className="size-3.5" />
                   Save Workdone
@@ -860,7 +958,7 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={() => handleSaveWorkdone(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
                 >
                   Save & Proceed to Billing →
                 </button>
@@ -889,19 +987,19 @@ export function WorkdonePage() {
                 setAdminPassword(e.target.value);
                 setPasswordError(false);
               }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
             />
             {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeleteRecordId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90"
+                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
               >
                 Confirm Delete
               </button>
@@ -919,7 +1017,7 @@ export function WorkdonePage() {
                 <CheckSquare className="size-4 text-primary" />
                 Recorded Work Log Details
               </h3>
-              <button onClick={() => setViewingRecord(null)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setViewingRecord(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -933,7 +1031,7 @@ export function WorkdonePage() {
               </div>
 
               {(() => {
-                const pat = patients.find((p) => p.id === viewingRecord.patientId);
+                const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId));
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
@@ -968,13 +1066,13 @@ export function WorkdonePage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setViewingRecord(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Close
               </button>
               <button
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print Work Log
