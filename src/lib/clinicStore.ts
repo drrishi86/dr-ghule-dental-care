@@ -472,7 +472,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
   }
 }
 
-// ---------------- LIVE SUPABASE CLOUD SYNC FUNCTIONS ----------------
+// ---------------- LIVE SUPABASE CLOUD SYNC BRIDGE ----------------
 export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
   exportAllClinicData();
 }
@@ -483,7 +483,7 @@ export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYea
 
 export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
-    const { data, error } = await supabase.from("patients").select("*");
+    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });
     if (!error && data && data.length > 0) {
       const formatted: Patient[] = data.map((d: any) => ({
         id: d.id,
