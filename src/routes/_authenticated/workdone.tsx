@@ -570,7 +570,7 @@ export function WorkdonePage() {
         </div>
       </div>
 
-      {/* Add Workdone Modal with Endo Module */}
+      {/* Add Workdone Modal with Full Endo Module Sub-panel */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4 text-xs font-sans">
@@ -581,7 +581,7 @@ export function WorkdonePage() {
                   {editingRecordId ? "Edit Workdone Entry" : "Add Workdone & Treatment Log"}
                 </h2>
                 <p className="text-[10px] text-muted-foreground">
-                  Record procedures performed, access Endo module, sync next appointment, and track treatment status.
+                  Record procedures performed, access specialized Endo module, sync next appointment, and track treatment status.
                 </p>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
