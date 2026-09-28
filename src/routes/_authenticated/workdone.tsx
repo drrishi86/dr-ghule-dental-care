@@ -58,7 +58,6 @@ const DEFAULT_IRRIGATION_SOLUTIONS = [
   "Saline",
 ];
 
-// Post-Op Instruction Templates mapped from clinic protocols
 const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
   extraction: {
     title: "दात काढल्यानंतरच्या सूचना (Extraction Instructions)",
@@ -176,7 +175,6 @@ export function WorkdonePage() {
     }
   });
 
-  // Modal & Search controls
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
@@ -185,7 +183,6 @@ export function WorkdonePage() {
 
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
 
-  // Owner Delete Password ADMIN123
   const [deleteRecordId, setDeleteRecordId] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
@@ -498,7 +495,7 @@ export function WorkdonePage() {
 
   return (
     <div className="space-y-4">
-      {/* Print Specific CSS to prevent top lines cutoff */}
+      {/* Print Specific CSS to isolate sheet and remove screen headers */}
       <style>{`
         @media print {
           body * {
@@ -1280,25 +1277,27 @@ export function WorkdonePage() {
 
             {/* Bottom Actions (Excluded completely in print) */}
             <div className="print:hidden flex justify-between items-center pt-2">
-              <a
-                href={`https://api.whatsapp.com/send?phone=${
-                  patients.find((p) => String(p.id) === String(viewingRecord.patientId))?.mobile || ""
-                }&text=${encodeURIComponent(
-                  `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर, अंबाजोगाई*\n\nसस्नेह नमस्कार *${                     patients.find((p) => String(p.id) === String(viewingRecord.patientId))?.name \vert{}\vert{} "रुग्ण"                   }*,\n\nतुमच्या उपचारांनंतरच्या सूचना (*${
-                    POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.title || "Dental Treatment"
-                  }*):\n\n` +
-                    (POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.content || [])
-                      .map((pt, idx) => `${idx + 1}.${pt}`)
-                      .join("\n") +
-                    `\n\nकृपया या सूचनांचे काळजीपूर्वक पालन करा. संपर्कासाठी: ९०६७८०१३३३`
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => {
+                  const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId));
+                  const mobileNo = pat?.mobile || "";
+                  const patName = pat?.name || "रुग्ण";
+                  const templateTitle = POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.title || "Dental Treatment";
+                  const pointsList = (POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.content || [])
+                    .map((pt, idx) => `${idx + 1}. ${pt}`)
+                    .join("\n");
+                  
+                  const message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर, अंबाजोगाई*\n\nसस्नेह नमस्कार *${patName}*,\n\nतुमच्या उपचारांनंतरच्या सूचना (*${templateTitle}*):\n\n${pointsList}\n\nकृपया या सूचनांचे काळजीपूर्वक पालन करा. संपर्कासाठी: ९०६७८०१३३३`;
+                  
+                  const whatsappUrl = `https://api.whatsapp.com/send?phone=${mobileNo}&text=${encodeURIComponent(message)}`;
+                  window.open(whatsappUrl, "_blank", "noopener,noreferrer");
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer"
               >
                 <Share2 className="size-3.5" />
                 Share via WhatsApp
-              </a>
+              </button>
 
               <div className="flex gap-2">
                 <button
