@@ -1,5 +1,3 @@
-import { supabase } from "./supabase";
-
 export interface UserSession {
   name: string;
   role: "dentist" | "receptionist";
@@ -215,7 +213,6 @@ export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfig = {
   timings: "Morning: 10:00 AM - 02:00 PM | Evening: 05:00 PM - 09:00 PM (Sunday Closed)",
 };
 
-// ---------------- LOCAL STORAGE KEYS ----------------
 const KEYS = {
   SESSION: "clinic_session",
   ACTIVE_PATIENT: "clinic_active_patient_id",
@@ -229,10 +226,8 @@ const KEYS = {
   EXPENSES: "clinic_expenses_data",
   TREATMENTS: "clinic_treatment_plans_data",
   WORKDONE: "clinic_workdone_data",
-  PROCEDURES_MASTER: "clinic_procedures_master",
 };
 
-// ---------------- SESSION MANAGEMENT ----------------
 export function getCurrentUserSession(): UserSession {
   if (typeof window === "undefined") {
     return { name: "Dr. Hrishikesh Ghule", role: "dentist" };
@@ -259,7 +254,6 @@ export function setCurrentUserSession(session: UserSession | null): void {
   }
 }
 
-// ---------------- ACTIVE PATIENT SELECTION ----------------
 export function getActivePatientId(): string | null {
   if (typeof window === "undefined") return null;
   return (
@@ -280,7 +274,6 @@ export function setActivePatientId(patientId: string | null): void {
   }
 }
 
-// ---------------- LETTERHEAD CONFIG ----------------
 export function getClinicLetterheadConfig(): LetterheadConfig {
   if (typeof window === "undefined") return DEFAULT_LETTERHEAD_CONFIG;
   const raw = localStorage.getItem(KEYS.LETTERHEAD);
@@ -299,7 +292,6 @@ export function setClinicLetterheadConfig(config: LetterheadConfig): void {
   localStorage.setItem(KEYS.LETTERHEAD, JSON.stringify(config));
 }
 
-// ---------------- ID GENERATORS ----------------
 export function generateRegistrationId(): string {
   const d = new Date();
   const year = d.getFullYear();
@@ -323,7 +315,6 @@ export function generateReceiptNo(): string {
   return `REC-${year}-${random}`;
 }
 
-// ---------------- LOCAL GETTERS & SETTERS ----------------
 export function getLocalPatients(): Patient[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.PATIENTS) || localStorage.getItem("clinic_patients");
@@ -408,31 +399,6 @@ export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
   localStorage.setItem("clinic_expenses", JSON.stringify(expenses));
 }
 
-export function getLocalTreatments(): TreatmentItem[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.TREATMENTS) || localStorage.getItem("clinic_treatments");
-  return raw ? JSON.parse(raw) : [];
-}
-
-export function saveLocalTreatments(treatments: TreatmentItem[]): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(KEYS.TREATMENTS, JSON.stringify(treatments));
-  localStorage.setItem("clinic_treatments", JSON.stringify(treatments));
-}
-
-export function getLocalMedicines(): MedicineItem[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.MEDICINES) || localStorage.getItem("clinic_medicines");
-  return raw ? JSON.parse(raw) : [];
-}
-
-export function saveLocalMedicines(medicines: MedicineItem[]): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem(KEYS.MEDICINES, JSON.stringify(medicines));
-  localStorage.setItem("clinic_medicines", JSON.stringify(medicines));
-}
-
-// ---------------- BACKUP & RESTORE ----------------
 export function exportAllClinicData(): string {
   if (typeof window === "undefined") return "{}";
   const dump = {
@@ -443,8 +409,6 @@ export function exportAllClinicData(): string {
     clinicalRecords: getLocalClinicalRecords(),
     prescriptions: getLocalPrescriptions(),
     expenses: getLocalExpenses(),
-    treatments: getLocalTreatments(),
-    medicines: getLocalMedicines(),
     letterhead: getClinicLetterheadConfig(),
     exportedAt: new Date().toISOString(),
   };
@@ -461,133 +425,10 @@ export function restoreAllClinicData(jsonString: string): boolean {
     if (data.clinicalRecords && Array.isArray(data.clinicalRecords)) saveLocalClinicalRecords(data.clinicalRecords);
     if (data.prescriptions && Array.isArray(data.prescriptions)) saveLocalPrescriptions(data.prescriptions);
     if (data.expenses && Array.isArray(data.expenses)) saveLocalExpenses(data.expenses);
-    if (data.treatments && Array.isArray(data.treatments)) saveLocalTreatments(data.treatments);
-    if (data.medicines && Array.isArray(data.medicines)) saveLocalMedicines(data.medicines);
     if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
     return true;
   } catch (e) {
     console.error("Restore failed:", e);
     return false;
-  }
-}
-
-// ---------------- SUPABASE CLOUD SYNC BRIDGE ----------------
-export async function syncPatientsFromCloud(): Promise<Patient[]> {
-  try {
-    const { data, error } = await supabase
-      .from("patients")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (!error && data && data.length > 0) {
-      const formatted: Patient[] = data.map((d: any) => ({
-        id: d.id,
-        registrationId: d.registration_id || "",
-        name: d.name || "",
-        age: String(d.age || ""),
-        gender: d.gender || "",
-        mobile: d.mobile || "",
-        address: d.address || "",
-        medicalHistory: d.medical_history || "",
-        outstandingBalance: Number(d.outstanding_balance || 0),
-        totalPaid: Number(d.total_paid || 0),
-        createdAt: d.created_at,
-      }));
-      saveLocalPatients(formatted);
-      return formatted;
-    }
-  } catch (err) {
-    console.warn("Cloud sync offline, using local store");
-  }
-  return getLocalPatients();
-}
-
-export async function upsertPatientToCloud(patient: Patient): Promise<void> {
-  const current = getLocalPatients();
-  const idx = current.findIndex((p) => p.id === patient.id);
-  if (idx >= 0) {
-    current[idx] = patient;
-  } else {
-    current.unshift(patient);
-  }
-  saveLocalPatients(current);
-
-  try {
-    await supabase.from("patients").upsert({
-      id: patient.id,
-      registration_id: patient.registrationId,
-      name: patient.name,
-      age: patient.age,
-      gender: patient.gender,
-      mobile: patient.mobile,
-      address: patient.address || "",
-      medical_history: patient.medicalHistory || "",
-      outstanding_balance: patient.outstandingBalance || 0,
-      total_paid: patient.totalPaid || 0,
-    });
-  } catch (e) {
-    console.error("Cloud upsert failed:", e);
-  }
-}
-
-export async function deletePatientFromCloud(patientId: string): Promise<void> {
-  const current = getLocalPatients().filter((p) => p.id !== patientId);
-  saveLocalPatients(current);
-
-  try {
-    await supabase.from("patients").delete().eq("id", patientId);
-  } catch (e) {
-    console.error("Cloud delete failed:", e);
-  }
-}
-
-export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
-  try {
-    const { data, error } = await supabase.from("appointments").select("*");
-    if (!error && data && data.length > 0) {
-      const formatted: AppointmentRecord[] = data.map((d: any) => ({
-        id: d.id,
-        patientId: d.patient_id || "",
-        patientName: d.patient_name || "",
-        registrationId: d.registration_id || "",
-        date: d.date || "",
-        timeSlot: d.time_slot || "",
-        visitType: d.visit_type || "",
-        status: d.status || "Scheduled",
-        notes: d.notes || "",
-      }));
-      saveLocalAppointments(formatted);
-      return formatted;
-    }
-  } catch (e) {
-    console.warn("Cloud appointment sync offline");
-  }
-  return getLocalAppointments();
-}
-
-export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise<void> {
-  const current = getLocalAppointments();
-  const idx = current.findIndex((a) => a.id === appt.id);
-  if (idx >= 0) {
-    current[idx] = appt;
-  } else {
-    current.unshift(appt);
-  }
-  saveLocalAppointments(current);
-
-  try {
-    await supabase.from("appointments").upsert({
-      id: appt.id,
-      patient_id: appt.patientId,
-      patient_name: appt.patientName,
-      registration_id: appt.registrationId,
-      date: appt.date,
-      time_slot: appt.timeSlot,
-      visit_type: appt.visitType,
-      status: appt.status,
-      notes: appt.notes || "",
-    });
-  } catch (e) {
-    console.error("Cloud upsert appointment failed:", e);
   }
 }
