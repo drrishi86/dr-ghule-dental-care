@@ -56,11 +56,11 @@ const DEFAULT_TWO_DOCTORS_CONFIG: TwoDoctorsLetterheadConfig = {
   address: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai",
   timings: "10:00 AM - 07:00 PM (Sunday Closed)",
   doctor1Name: "Dr. Hrishikesh Ghule",
-  doctor1Qualifications: "M.D.S. (Endodontist & Root Canal Specialist)",
-  doctor1RegNo: "Reg. No: A-16133",
+  doctor1Qualifications: "M.D.S. (Root Canal Specialist & Implantologist)",
+  doctor1RegNo: "Reg. No: MSDC-A-16133",
   doctor2Name: "Dr. Ashwini Shep Ghule",
-  doctor2Qualifications: "B.D.S. (Dental Surgeon & Aesthetic Dentistry)",
-  doctor2RegNo: "Reg. No: A-35976",
+  doctor2Qualifications: "B.D.S. (Chief Dental Surgeon)",
+  doctor2RegNo: "Reg. No: MSDC-A-35976",
 };
 
 const DEFAULT_MEDICINES = [
@@ -77,7 +77,6 @@ export function MasterEntriesPage() {
     "letterhead" | "procedures" | "conditions" | "medical" | "medicines"
   >("letterhead");
 
-  // Letterhead State
   const [letterhead, setLetterhead] = useState<TwoDoctorsLetterheadConfig>(() => {
     const base = getClinicLetterheadConfig();
     return {
@@ -94,12 +93,10 @@ export function MasterEntriesPage() {
   });
   const [letterheadSaved, setLetterheadSaved] = useState(false);
 
-  // Input focus refs for quick edit icons
   const doc1InputRef = useRef<HTMLInputElement>(null);
   const doc2InputRef = useRef<HTMLInputElement>(null);
   const clinicNameInputRef = useRef<HTMLInputElement>(null);
 
-  // Procedures Master
   const [procedures, setProcedures] = useState<{ name: string; defaultCost: number }[]>(() => {
     if (typeof window === "undefined") {
       return MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000 }));
@@ -123,7 +120,6 @@ export function MasterEntriesPage() {
   const [newProcName, setNewProcName] = useState("");
   const [newProcCost, setNewProcCost] = useState<number>(1000);
 
-  // Conditions Master
   const [conditions, setConditions] = useState<string[]>(() => {
     if (typeof window === "undefined") return MASTER_CONDITIONS;
     const saved = localStorage.getItem(CONDITIONS_KEY);
@@ -131,7 +127,6 @@ export function MasterEntriesPage() {
   });
   const [newCondition, setNewCondition] = useState("");
 
-  // Medical History Master
   const [medicalConditions, setMedicalConditions] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(MEDICAL_KEY);
@@ -139,7 +134,6 @@ export function MasterEntriesPage() {
   });
   const [newMedical, setNewMedical] = useState("");
 
-  // Medicines Master
   const [medicines, setMedicines] = useState<any[]>(() => {
     if (typeof window === "undefined") return DEFAULT_MEDICINES;
     const saved = localStorage.getItem(MEDICINES_KEY);
@@ -150,7 +144,6 @@ export function MasterEntriesPage() {
   const [newMedFreq, setNewMedFreq] = useState("1-0-1");
   const [newMedTiming, setNewMedTiming] = useState("After Food");
 
-  // Fetch settings from Supabase cloud on mount
   useEffect(() => {
     async function loadCloudSettings() {
       try {
@@ -210,7 +203,6 @@ export function MasterEntriesPage() {
   };
 
   const handleSaveLetterhead = async () => {
-    // Keep composite doctorName, qualifications, regNumber synchronized for older layouts
     const mergedDocName = `${letterhead.doctor1Name || "Dr. Hrishikesh Ghule"} · ${letterhead.doctor2Name || "Dr. Ashwini Shep Ghule"}`;
     const mergedRegNo = `${letterhead.doctor1RegNo || "A-16133"} / ${letterhead.doctor2RegNo || "A-35976"}`.replace(/Reg\. No:\s*/g, "Reg. No: ");
 
@@ -511,7 +503,7 @@ export function MasterEntriesPage() {
 
               {/* 2. Doctor Credentials & Registration (Dual Doctor Setup) */}
               <div className="space-y-4">
-                {/* Doctor 1 */}
+                {/* Doctor 1 (LHS) */}
                 <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
                   <div className="flex items-center justify-between border-b border-border/50 pb-1">
                     <h3 className="font-bold text-xs text-primary uppercase">
@@ -544,7 +536,7 @@ export function MasterEntriesPage() {
                       type="text"
                       value={letterhead.doctor1Qualifications || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor1Qualifications: e.target.value })}
-                      placeholder="e.g. M.D.S. (Endodontist & Root Canal Specialist)"
+                      placeholder="e.g. MDS (Root Canal Specialist & Implantologist)"
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary"
                     />
                   </div>
@@ -554,13 +546,13 @@ export function MasterEntriesPage() {
                       type="text"
                       value={letterhead.doctor1RegNo || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor1RegNo: e.target.value })}
-                      placeholder="e.g. Reg. No: A-16133"
+                      placeholder="e.g. MSDC-A-16133"
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 font-mono font-bold text-primary outline-none focus:border-primary"
                     />
                   </div>
                 </div>
 
-                {/* Doctor 2 */}
+                {/* Doctor 2 (RHS) */}
                 <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
                   <div className="flex items-center justify-between border-b border-border/50 pb-1">
                     <h3 className="font-bold text-xs text-primary uppercase">
@@ -593,7 +585,7 @@ export function MasterEntriesPage() {
                       type="text"
                       value={letterhead.doctor2Qualifications || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor2Qualifications: e.target.value })}
-                      placeholder="e.g. B.D.S. (Dental Surgeon & Aesthetic Dentistry)"
+                      placeholder="e.g. BDS (Chief Dental Surgeon)"
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary"
                     />
                   </div>
@@ -603,7 +595,7 @@ export function MasterEntriesPage() {
                       type="text"
                       value={letterhead.doctor2RegNo || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor2RegNo: e.target.value })}
-                      placeholder="e.g. Reg. No: A-35976"
+                      placeholder="e.g. MSDC-A-35976"
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 font-mono font-bold text-primary outline-none focus:border-primary"
                     />
                   </div>
