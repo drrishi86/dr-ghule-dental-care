@@ -28,6 +28,15 @@ import {
   TreatmentPlanRecord,
   WorkdoneItem,
   BillRecord,
+  syncPatientsFromCloud,
+  syncClinicalRecordsFromCloud,
+  syncReportsFromCloud,
+  syncPrescriptionsFromCloud,
+  syncTreatmentPlansFromCloud,
+  syncWorkdoneFromCloud,
+  syncBillsFromCloud,
+  syncReceiptsFromCloud,
+  deletePatientFromCloud,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -57,52 +66,85 @@ interface PrintSectionsConfig {
 export function CompleteReportPage() {
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [clinicalRecords, setClinicalRecords] = useState<ClinicalRecord[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [reports, setReports] = useState<PatientReport[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(REPORTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(REPORTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PRESCRIPTIONS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(PRESCRIPTIONS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [workdoneList, setWorkdoneList] = useState<WorkdoneItem[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [bills, setBills] = useState<BillRecord[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(BILLS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
+  const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
@@ -121,6 +163,47 @@ export function CompleteReportPage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
 
+  // Sync all clinical modules from Supabase cloud on mount
+  useEffect(() => {
+    async function loadCloudDossierData() {
+      try {
+        const [
+          cloudPts,
+          cloudExams,
+          cloudReps,
+          cloudRx,
+          cloudPlans,
+          cloudWork,
+          cloudBills,
+          cloudReceipts,
+        ] = await Promise.all([
+          syncPatientsFromCloud(),
+          syncClinicalRecordsFromCloud(),
+          syncReportsFromCloud(),
+          syncPrescriptionsFromCloud(),
+          syncTreatmentPlansFromCloud(),
+          syncWorkdoneFromCloud(),
+          syncBillsFromCloud(),
+          syncReceiptsFromCloud(),
+        ]);
+
+        if (cloudPts) setPatients(cloudPts);
+        if (cloudExams) setClinicalRecords(cloudExams);
+        if (cloudReps) setReports(cloudReps);
+        if (cloudRx) setPrescriptions(cloudRx);
+        if (cloudPlans) setTreatmentPlans(cloudPlans);
+        if (cloudWork) setWorkdoneList(cloudWork);
+        if (cloudBills) setBills(cloudBills);
+        if (cloudReceipts) setReceipts(cloudReceipts);
+      } catch (e) {
+        console.error("Cloud complete report sync error:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCloudDossierData();
+  }, []);
+
   useEffect(() => {
     const lockedId = getActivePatientId();
     if (lockedId && !selectedPatientId) {
@@ -134,15 +217,15 @@ export function CompleteReportPage() {
     setPrintConfig((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (adminPassword !== "ADMIN123") {
       setPasswordError(true);
       return;
     }
     if (deletePatientId) {
-      const updated = patients.filter((p) => p.id !== deletePatientId);
+      await deletePatientFromCloud(deletePatientId);
+      const updated = await syncPatientsFromCloud();
       setPatients(updated);
-      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updated));
       setDeletePatientId(null);
       setAdminPassword("");
       setPasswordError(false);
@@ -248,7 +331,13 @@ export function CompleteReportPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {filteredPatients.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                    Syncing patient dossier data from cloud...
+                  </td>
+                </tr>
+              ) : filteredPatients.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                     No registered patients found. Register a patient to generate their complete dossier.
@@ -636,19 +725,24 @@ export function CompleteReportPage() {
                   </h3>
 
                   {targetBills.length > 0 ? (
-                    targetBills.map((b, i) => (
-                      <div key={i} className="text-xs space-y-1">
-                        <div className="flex justify-between font-semibold">
-                          <span>Invoice #{b.billNo}</span>
-                          <span className="font-mono">{b.date}</span>
+                    targetBills.map((b, i) => {
+                      const billTot = b.totalAmount || (b as any).total_amount || 0;
+                      const billPaid = b.paidAmount || (b as any).paid_amount || 0;
+                      const billBal = b.balanceDue ?? (b as any).outstanding_balance ?? (b as any).outstandingBalance ?? 0;
+                      return (
+                        <div key={i} className="text-xs space-y-1">
+                          <div className="flex justify-between font-semibold">
+                            <span>Invoice #{b.billNo || (b as any).bill_no}</span>
+                            <span className="font-mono">{b.date}</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 py-1.5 text-[11px] border-t border-border/40">
+                            <p>Total Bill: <strong className="font-mono">₹{billTot}</strong></p>
+                            <p>Amount Paid: <strong className="font-mono text-emerald-600">₹{billPaid}</strong></p>
+                            <p>Balance Due: <strong className="font-mono text-destructive">₹{billBal}</strong></p>
+                          </div>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 py-1.5 text-[11px] border-t border-border/40">
-                          <p>Total Bill: <strong className="font-mono">₹{b.totalAmount}</strong></p>
-                          <p>Amount Paid: <strong className="font-mono text-emerald-600">₹{b.paidAmount}</strong></p>
-                          <p>Balance Due: <strong className="font-mono text-destructive">₹{b.balanceDue ?? (b as any).outstandingBalance ?? 0}</strong></p>
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <div className="grid grid-cols-3 gap-2 py-1.5 text-[11px] border-b border-border/40">
                       <p>Total Charges: <strong className="font-mono">₹{viewingPatient.totalCharges || 0}</strong></p>
@@ -676,9 +770,9 @@ export function CompleteReportPage() {
                           <tbody className="divide-y divide-border/60">
                             {targetReceipts.map((rec, i) => (
                               <tr key={i} className="hover:bg-muted/10">
-                                <td className="p-1.5 font-mono font-bold text-foreground">{rec.receiptNo}</td>
+                                <td className="p-1.5 font-mono font-bold text-foreground">{rec.receiptNo || rec.receipt_no}</td>
                                 <td className="p-1.5 font-mono text-foreground">{rec.date}</td>
-                                <td className="p-1.5 text-foreground">{rec.modeOfPayment || rec.paymentMode}</td>
+                                <td className="p-1.5 text-foreground">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
                                 <td className="p-1.5 font-mono text-right font-bold text-foreground">
                                   ₹{rec.amount}
                                 </td>
@@ -692,7 +786,7 @@ export function CompleteReportPage() {
                 </div>
               )}
 
-              {/* Clean Signature Line (Removed 'Authorized') */}
+              {/* Clean Signature Line */}
               <div className="pt-6 flex justify-between items-end text-xs">
                 <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care System</p>
                 <div className="text-right">

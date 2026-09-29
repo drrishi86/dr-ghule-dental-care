@@ -376,17 +376,25 @@ export function generateRegistrationId(): string {
   return `${year}-${month}-${random}`;
 }
 
-export function generateBillNo(): string {
+export function generateBillNo(index?: number): string {
   const d = new Date();
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
+  if (typeof index === "number") {
+    const seq = String(index + 1).padStart(4, "0");
+    return `BILL-${year}-${seq}`;
+  }
   const random = Math.floor(1000 + Math.random() * 9000);
   return `INV-${year}${month}-${random}`;
 }
 
-export function generateReceiptNo(): string {
+export function generateReceiptNo(index?: number): string {
   const d = new Date();
   const year = d.getFullYear();
+  if (typeof index === "number") {
+    const seq = String(index + 1).padStart(4, "0");
+    return `REC-${year}-${seq}`;
+  }
   const random = Math.floor(1000 + Math.random() * 9000);
   return `REC-${year}-${random}`;
 }
@@ -675,7 +683,7 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
 // Bills Sync
 export async function syncBillsFromCloud(): Promise<BillRecord[]> {
   try {
-    const { data, error } = await supabase.from("bills").select("*");
+    const { data, error } = await supabase.from("bills").select("*").order("created_at", { ascending: false });
     if (!error && data) {
       const formatted: BillRecord[] = data.map((d: any) => ({
         id: d.id,
@@ -687,10 +695,14 @@ export async function syncBillsFromCloud(): Promise<BillRecord[]> {
         items: d.items || [],
         totalAmount: Number(d.total_amount || 0),
         discount: Number(d.discount || 0),
-        finalAmount: Number(d.final_amount || 0),
+        finalAmount: Number(d.final_amount || d.total_amount || 0),
         paidAmount: Number(d.paid_amount || 0),
-        balanceDue: Number(d.balance_due || 0),
+        balanceDue: Number(d.balance_due || d.outstanding_balance || 0),
         status: d.status || "Unpaid",
+        consultationFee: Number(d.consultation_fee || 200),
+        iopaFee: Number(d.iopa_fee || 0),
+        treatmentsTotal: Number(d.treatments_total || 0),
+        receipts: d.receipts || [],
       }));
       saveLocalBills(formatted);
       return formatted;
@@ -703,29 +715,99 @@ export async function syncBillsFromCloud(): Promise<BillRecord[]> {
 
 export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
   const current = getLocalBills();
-  const idx = current.findIndex((b) => b.id === bill.id);
+  const idx = current.findIndex((b) => b.id === bill.id || b.billNo === bill.billNo);
   if (idx >= 0) current[idx] = bill;
   else current.unshift(bill);
   saveLocalBills(current);
 
   try {
     await supabase.from("bills").upsert({
-      id: bill.id,
+      id: bill.id || `bill_${bill.billNo}`,
       bill_no: bill.billNo,
       patient_id: bill.patientId,
       patient_name: bill.patientName,
       registration_id: bill.registrationId,
       date: bill.date,
-      items: bill.items,
-      total_amount: bill.totalAmount,
+      consultation_fee: bill.consultationFee,
+      iopa_fee: bill.iopaFee,
+      treatments_total: bill.treatmentsTotal,
       discount: bill.discount,
-      final_amount: bill.finalAmount,
+      total_amount: bill.totalAmount,
       paid_amount: bill.paidAmount,
       balance_due: bill.balanceDue,
+      outstanding_balance: bill.balanceDue,
       status: bill.status,
+      items: bill.items,
+      receipts: bill.receipts,
     });
   } catch (e) {
     console.error("Cloud upsert bill failed:", e);
+  }
+}
+
+// Receipts Sync
+export async function syncReceiptsFromCloud(): Promise<ReceiptRecord[]> {
+  try {
+    const { data, error } = await supabase.from("receipts").select("*").order("created_at", { ascending: false });
+    if (!error && data) {
+      const formatted: ReceiptRecord[] = data.map((d: any) => ({
+        id: d.id,
+        receiptNo: d.receipt_no || "",
+        billId: d.bill_id || "",
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        registrationId: d.registration_id || "",
+        date: d.date || "",
+        isoDate: d.iso_date || "",
+        amount: Number(d.amount || 0),
+        paymentMode: d.payment_mode || d.mode_of_payment || "Cash",
+        modeOfPayment: d.mode_of_payment || d.payment_mode || "Cash",
+        notes: d.notes || "",
+      }));
+      saveLocalReceipts(formatted);
+      return formatted;
+    }
+  } catch (e) {
+    console.warn("Cloud receipt sync offline");
+  }
+  return getLocalReceipts();
+}
+
+export async function upsertReceiptToCloud(receipt: ReceiptRecord): Promise<void> {
+  const current = getLocalReceipts();
+  const idx = current.findIndex((r) => r.id === receipt.id || r.receiptNo === receipt.receiptNo);
+  if (idx >= 0) current[idx] = receipt;
+  else current.unshift(receipt);
+  saveLocalReceipts(current);
+
+  try {
+    await supabase.from("receipts").upsert({
+      id: receipt.id || `rec_${receipt.receiptNo}`,
+      receipt_no: receipt.receiptNo,
+      bill_id: receipt.billId || "",
+      patient_id: receipt.patientId,
+      patient_name: receipt.patientName,
+      registration_id: receipt.registrationId || "",
+      date: receipt.date,
+      iso_date: receipt.isoDate || "",
+      amount: receipt.amount,
+      payment_mode: receipt.paymentMode || receipt.modeOfPayment || "Cash",
+      mode_of_payment: receipt.modeOfPayment || receipt.paymentMode || "Cash",
+      notes: receipt.notes || "",
+    });
+  } catch (e) {
+    console.error("Cloud upsert receipt failed:", e);
+  }
+}
+
+export async function deleteReceiptFromCloud(receiptId: string): Promise<void> {
+  const current = getLocalReceipts().filter((r) => r.id !== receiptId);
+  saveLocalReceipts(current);
+
+  try {
+    await supabase.from("receipts").delete().eq("id", receiptId);
+  } catch (e) {
+    console.error("Cloud delete receipt failed:", e);
   }
 }
 
