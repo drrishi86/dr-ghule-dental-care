@@ -4,10 +4,8 @@ import {
   Database,
   Plus,
   Trash2,
-  Edit,
   Save,
   X,
-  Search,
   CheckCircle2,
   DollarSign,
   Pill,
@@ -23,8 +21,9 @@ import {
   getClinicLetterheadConfig,
   setClinicLetterheadConfig,
   DEFAULT_LETTERHEAD_CONFIG,
-  ClinicLetterheadConfig,
+  LetterheadConfig,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/master-entries")({
@@ -51,16 +50,31 @@ export function MasterEntriesPage() {
   >("letterhead");
 
   // Letterhead State
-  const [letterhead, setLetterhead] = useState<ClinicLetterheadConfig>(() =>
+  const [letterhead, setLetterhead] = useState<LetterheadConfig>(() =>
     getClinicLetterheadConfig()
   );
   const [letterheadSaved, setLetterheadSaved] = useState(false);
 
   // Procedures Master
   const [procedures, setProcedures] = useState<{ name: string; defaultCost: number }[]>(() => {
-    if (typeof window === "undefined") return MASTER_PROCEDURES;
+    if (typeof window === "undefined") {
+      return MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000 }));
+    }
     const saved = localStorage.getItem(PROCEDURES_KEY);
-    return saved ? JSON.parse(saved) : MASTER_PROCEDURES;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((item: any) => ({
+            name: typeof item === "string" ? item : item.name,
+            defaultCost: typeof item === "string" ? 1000 : item.cost || item.defaultCost || 1000,
+          }));
+        }
+      } catch {
+        // fallback
+      }
+    }
+    return MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000 }));
   });
   const [newProcName, setNewProcName] = useState("");
   const [newProcCost, setNewProcCost] = useState<number>(1000);
@@ -92,71 +106,122 @@ export function MasterEntriesPage() {
   const [newMedFreq, setNewMedFreq] = useState("1-0-1");
   const [newMedTiming, setNewMedTiming] = useState("After Food");
 
-  const [searchTerm, setSearchTerm] = useState("");
-
+  // Fetch settings from Supabase cloud on mount
   useEffect(() => {
-    localStorage.setItem(PROCEDURES_KEY, JSON.stringify(procedures));
-  }, [procedures]);
+    async function loadCloudSettings() {
+      try {
+        const { data, error } = await supabase.from("clinic_settings").select("*");
+        if (!error && data) {
+          data.forEach((row: any) => {
+            if (row.key === "letterhead" && row.value) {
+              setLetterhead(row.value);
+              setClinicLetterheadConfig(row.value);
+            }
+            if (row.key === "procedures" && Array.isArray(row.value)) {
+              setProcedures(row.value);
+              localStorage.setItem(PROCEDURES_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "conditions" && Array.isArray(row.value)) {
+              setConditions(row.value);
+              localStorage.setItem(CONDITIONS_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "medical" && Array.isArray(row.value)) {
+              setMedicalConditions(row.value);
+              localStorage.setItem(MEDICAL_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "medicines" && Array.isArray(row.value)) {
+              setMedicines(row.value);
+              localStorage.setItem(MEDICINES_KEY, JSON.stringify(row.value));
+            }
+          });
+        }
+      } catch (e) {
+        console.error("Cloud settings load error:", e);
+      }
+    }
+    loadCloudSettings();
+  }, []);
 
-  useEffect(() => {
-    localStorage.setItem(CONDITIONS_KEY, JSON.stringify(conditions));
-  }, [conditions]);
+  // Save changes to localStorage and push to Supabase Cloud
+  const syncSettingToCloud = async (key: string, value: any) => {
+    try {
+      await supabase.from("clinic_settings").upsert({
+        key,
+        value,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error(`Failed to push ${key} to cloud:`, e);
+    }
+  };
 
-  useEffect(() => {
-    localStorage.setItem(MEDICAL_KEY, JSON.stringify(medicalConditions));
-  }, [medicalConditions]);
-
-  useEffect(() => {
-    localStorage.setItem(MEDICINES_KEY, JSON.stringify(medicines));
-  }, [medicines]);
-
-  const handleSaveLetterhead = () => {
+  const handleSaveLetterhead = async () => {
     setClinicLetterheadConfig(letterhead);
+    await syncSettingToCloud("letterhead", letterhead);
     setLetterheadSaved(true);
     setTimeout(() => setLetterheadSaved(false), 3000);
   };
 
-  const handleResetLetterhead = () => {
+  const handleResetLetterhead = async () => {
     if (confirm("Reset letterhead settings to factory defaults?")) {
       setLetterhead(DEFAULT_LETTERHEAD_CONFIG);
       setClinicLetterheadConfig(DEFAULT_LETTERHEAD_CONFIG);
+      await syncSettingToCloud("letterhead", DEFAULT_LETTERHEAD_CONFIG);
     }
   };
 
-  const handleAddProcedure = () => {
+  const handleAddProcedure = async () => {
     if (!newProcName.trim()) return;
-    setProcedures([...procedures, { name: newProcName.trim(), defaultCost: newProcCost || 0 }]);
+    const updated = [...procedures, { name: newProcName.trim(), defaultCost: newProcCost || 0 }];
+    setProcedures(updated);
+    localStorage.setItem(PROCEDURES_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("procedures", updated);
     setNewProcName("");
     setNewProcCost(1000);
   };
 
-  const handleDeleteProcedure = (idx: number) => {
-    setProcedures(procedures.filter((_, i) => i !== idx));
+  const handleDeleteProcedure = async (idx: number) => {
+    const updated = procedures.filter((_, i) => i !== idx);
+    setProcedures(updated);
+    localStorage.setItem(PROCEDURES_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("procedures", updated);
   };
 
-  const handleAddCondition = () => {
+  const handleAddCondition = async () => {
     if (!newCondition.trim()) return;
-    setConditions([...conditions, newCondition.trim()]);
+    const updated = [...conditions, newCondition.trim()];
+    setConditions(updated);
+    localStorage.setItem(CONDITIONS_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("conditions", updated);
     setNewCondition("");
   };
 
-  const handleDeleteCondition = (idx: number) => {
-    setConditions(conditions.filter((_, i) => i !== idx));
+  const handleDeleteCondition = async (idx: number) => {
+    const updated = conditions.filter((_, i) => i !== idx);
+    setConditions(updated);
+    localStorage.setItem(CONDITIONS_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("conditions", updated);
   };
 
-  const handleAddMedical = () => {
+  const handleAddMedical = async () => {
     if (!newMedical.trim()) return;
-    setMedicalConditions([...medicalConditions, newMedical.trim()]);
+    const updated = [...medicalConditions, newMedical.trim()];
+    setMedicalConditions(updated);
+    localStorage.setItem(MEDICAL_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("medical", updated);
     setNewMedical("");
   };
 
-  const handleDeleteMedical = (idx: number) => {
-    setMedicalConditions(medicalConditions.filter((_, i) => i !== idx));
+  const handleDeleteMedical = async (idx: number) => {
+    const updated = medicalConditions.filter((_, i) => i !== idx);
+    setMedicalConditions(updated);
+    localStorage.setItem(MEDICAL_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("medical", updated);
   };
 
-  const handleAddMedicine = () => {
+  const handleAddMedicine = async () => {
     if (!newMedName.trim()) return;
-    setMedicines([
+    const updated = [
       ...medicines,
       {
         name: newMedName.trim(),
@@ -164,13 +229,19 @@ export function MasterEntriesPage() {
         freq: newMedFreq,
         timing: newMedTiming,
       },
-    ]);
+    ];
+    setMedicines(updated);
+    localStorage.setItem(MEDICINES_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("medicines", updated);
     setNewMedName("");
     setNewMedDosage("");
   };
 
-  const handleDeleteMedicine = (idx: number) => {
-    setMedicines(medicines.filter((_, i) => i !== idx));
+  const handleDeleteMedicine = async (idx: number) => {
+    const updated = medicines.filter((_, i) => i !== idx);
+    setMedicines(updated);
+    localStorage.setItem(MEDICINES_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("medicines", updated);
   };
 
   return (
@@ -350,92 +421,47 @@ export function MasterEntriesPage() {
                     />
                   </div>
                 </div>
-                <div className="flex items-center gap-3 pt-1">
-                  <label className="flex items-center gap-1.5 cursor-pointer font-semibold">
-                    <input
-                      type="checkbox"
-                      checked={letterhead.showEmblem}
-                      onChange={(e) => setLetterhead({ ...letterhead, showEmblem: e.target.checked })}
-                    />
-                    Show Center Emblem
-                  </label>
-                  {letterhead.showEmblem && (
-                    <input
-                      type="text"
-                      maxLength={3}
-                      value={letterhead.emblemInitials}
-                      onChange={(e) => setLetterhead({ ...letterhead, emblemInitials: e.target.value.toUpperCase() })}
-                      className="w-16 text-center font-bold font-mono rounded-lg border border-border bg-background px-2 py-1 outline-none"
-                    />
-                  )}
+                <div>
+                  <label className="block font-semibold mb-1">Clinic Timings</label>
+                  <input
+                    type="text"
+                    value={letterhead.timings || ""}
+                    onChange={(e) => setLetterhead({ ...letterhead, timings: e.target.value })}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                  />
                 </div>
               </div>
 
               {/* Doctors Registration & Qualifications */}
               <div className="space-y-4">
-                {/* Doctor 1 */}
                 <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
                   <h3 className="font-bold text-xs text-foreground uppercase border-b border-border/50 pb-1">
-                    2. Senior Doctor (Left Column)
+                    2. Doctor Credentials & Registration
                   </h3>
                   <div>
-                    <label className="block font-semibold mb-1">Doctor Name</label>
+                    <label className="block font-semibold mb-1">Doctor Name(s)</label>
                     <input
                       type="text"
-                      value={letterhead.doctor1Name}
-                      onChange={(e) => setLetterhead({ ...letterhead, doctor1Name: e.target.value })}
+                      value={letterhead.doctorName}
+                      onChange={(e) => setLetterhead({ ...letterhead, doctorName: e.target.value })}
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-bold"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Qualifications & Degrees</label>
+                    <label className="block font-semibold mb-1">Qualifications & Specialty</label>
                     <input
                       type="text"
-                      value={letterhead.doctor1Qualifications}
-                      onChange={(e) => setLetterhead({ ...letterhead, doctor1Qualifications: e.target.value })}
+                      value={letterhead.qualifications}
+                      onChange={(e) => setLetterhead({ ...letterhead, qualifications: e.target.value })}
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">State Dental Council Registration No.</label>
+                    <label className="block font-semibold mb-1">Registration Numbers</label>
                     <input
                       type="text"
-                      value={letterhead.doctor1RegNo}
-                      onChange={(e) => setLetterhead({ ...letterhead, doctor1RegNo: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 font-mono font-bold text-primary outline-none focus:border-primary"
-                    />
-                  </div>
-                </div>
-
-                {/* Doctor 2 */}
-                <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
-                  <h3 className="font-bold text-xs text-foreground uppercase border-b border-border/50 pb-1">
-                    3. Consulting Doctor (Right Column)
-                  </h3>
-                  <div>
-                    <label className="block font-semibold mb-1">Doctor Name</label>
-                    <input
-                      type="text"
-                      value={letterhead.doctor2Name}
-                      onChange={(e) => setLetterhead({ ...letterhead, doctor2Name: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">Qualifications & Degrees</label>
-                    <input
-                      type="text"
-                      value={letterhead.doctor2Qualifications}
-                      onChange={(e) => setLetterhead({ ...letterhead, doctor2Qualifications: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold mb-1">State Dental Council Registration No.</label>
-                    <input
-                      type="text"
-                      value={letterhead.doctor2RegNo}
-                      onChange={(e) => setLetterhead({ ...letterhead, doctor2RegNo: e.target.value })}
+                      value={letterhead.regNumber}
+                      onChange={(e) => setLetterhead({ ...letterhead, regNumber: e.target.value })}
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 font-mono font-bold text-primary outline-none focus:border-primary"
                     />
                   </div>
@@ -496,7 +522,7 @@ export function MasterEntriesPage() {
                     <td className="p-3 text-right">
                       <button
                         onClick={() => handleDeleteProcedure(idx)}
-                        className="text-muted-foreground hover:text-destructive p-1"
+                        className="text-muted-foreground hover:text-destructive p-1 cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                       </button>
@@ -571,7 +597,7 @@ export function MasterEntriesPage() {
                     <td className="p-3 text-right">
                       <button
                         onClick={() => handleDeleteMedicine(idx)}
-                        className="text-muted-foreground hover:text-destructive p-1"
+                        className="text-muted-foreground hover:text-destructive p-1 cursor-pointer"
                       >
                         <Trash2 className="size-3.5" />
                       </button>
@@ -613,7 +639,7 @@ export function MasterEntriesPage() {
                 {c}
                 <button
                   onClick={() => handleDeleteCondition(idx)}
-                  className="text-muted-foreground hover:text-destructive ml-1"
+                  className="text-muted-foreground hover:text-destructive ml-1 cursor-pointer"
                 >
                   <X className="size-3" />
                 </button>
@@ -652,7 +678,7 @@ export function MasterEntriesPage() {
                 {m}
                 <button
                   onClick={() => handleDeleteMedical(idx)}
-                  className="text-muted-foreground hover:text-destructive ml-1"
+                  className="text-muted-foreground hover:text-destructive ml-1 cursor-pointer"
                 >
                   <X className="size-3" />
                 </button>
