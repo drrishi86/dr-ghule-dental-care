@@ -419,7 +419,7 @@ export function CompleteReportPage() {
                               setAdminPassword("");
                               setPasswordError(false);
                             }}
-                            title="Delete Patient Record (ADMIN123 Required)"
+                            title="Delete Patient Record (Owner Password Required)"
                             className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
@@ -833,7 +833,7 @@ export function CompleteReportPage() {
         </div>
       )}
 
-      {/* Delete Patient Modal */}
+      {/* Delete Patient Modal (Masked Password Prompt) */}
       {deletePatientId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
@@ -846,7 +846,7 @@ export function CompleteReportPage() {
             </p>
             <input
               type="password"
-              placeholder="Enter ADMIN123"
+              placeholder="Enter Owner Password..."
               value={adminPassword}
               onChange={(e) => {
                 setAdminPassword(e.target.value);
@@ -858,7 +858,7 @@ export function CompleteReportPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeletePatientId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
