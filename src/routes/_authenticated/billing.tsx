@@ -24,10 +24,6 @@ import {
   generateReceiptNo,
   getCurrentUserSession,
   syncPatientsFromCloud,
-  syncBillsFromCloud,
-  upsertBillToCloud,
-  syncReceiptsFromCloud,
-  syncTreatmentPlansFromCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -113,21 +109,71 @@ export function BillingPage() {
   const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
   const [billDiscount, setBillDiscount] = useState<number>(0);
 
-  // Sync with cloud on component mount
+  // Sync with Supabase cloud directly on component mount
   useEffect(() => {
     async function loadCloudBillingData() {
       try {
-        const [cloudPts, cloudBills, cloudReceipts, cloudPlans] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncBillsFromCloud(),
-          syncReceiptsFromCloud(),
-          syncTreatmentPlansFromCloud(),
-        ]);
-
+        const cloudPts = await syncPatientsFromCloud();
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
-        if (cloudBills && cloudBills.length > 0) setBills(cloudBills);
-        if (cloudReceipts && cloudReceipts.length > 0) setReceipts(cloudReceipts);
-        if (cloudPlans && cloudPlans.length > 0) setTreatmentPlans(cloudPlans);
+
+        const { data: cloudBills } = await supabase
+          .from("bills")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (cloudBills && cloudBills.length > 0) {
+          const formattedBills: BillRecord[] = cloudBills.map((b: any) => ({
+            id: b.id,
+            billNo: b.bill_no,
+            patientId: b.patient_id,
+            patientName: b.patient_name,
+            registrationId: b.registration_id,
+            date: b.date,
+            items: b.items || [],
+            totalAmount: Number(b.total_amount || 0),
+            discount: Number(b.discount || 0),
+            finalAmount: Number(b.final_amount || b.total_amount || 0),
+            paidAmount: Number(b.paid_amount || 0),
+            balanceDue: Number(b.balance_due || b.outstanding_balance || 0),
+            status: b.status || "Unpaid",
+            consultationFee: Number(b.consultation_fee || 200),
+            iopaFee: Number(b.iopa_fee || 0),
+            treatmentsTotal: Number(b.treatments_total || 0),
+            receipts: b.receipts || [],
+          }));
+          setBills(formattedBills);
+          localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills));
+        }
+
+        const { data: cloudReceipts } = await supabase
+          .from("receipts")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (cloudReceipts && cloudReceipts.length > 0) {
+          const formattedReceipts = cloudReceipts.map((r: any) => ({
+            id: r.id,
+            receiptNo: r.receipt_no,
+            patientId: r.patient_id,
+            patientName: r.patient_name,
+            registrationId: r.registration_id,
+            date: r.date,
+            amount: Number(r.amount || 0),
+            modeOfPayment: r.mode_of_payment || r.payment_mode || "Cash",
+          }));
+          setReceipts(formattedReceipts);
+          localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(formattedReceipts));
+        }
+
+        const { data: cloudPlans } = await supabase
+          .from("treatment_plans")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (cloudPlans && cloudPlans.length > 0) {
+          setTreatmentPlans(cloudPlans);
+          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(cloudPlans));
+        }
       } catch (e) {
         console.error("Cloud billing sync error:", e);
       } finally {
@@ -281,7 +327,7 @@ export function BillingPage() {
 
     if (patId && pat) {
       const currentYear = new Date().getFullYear().toString();
-      const thisYearBills = bills.filter((b) => b.billNo?.startsWith(`BILL-${currentYear}`));
+      const thisYearBills = bills.filter((b) => (b.billNo || (b as any).bill_no)?.startsWith(`BILL-${currentYear}`));
       const billNo = editingBillNo || generateBillNo(thisYearBills.length);
 
       let updatedReceiptsList = [...receipts];
@@ -313,7 +359,7 @@ export function BillingPage() {
       setReceipts(updatedReceiptsList);
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList));
 
-      // Push any new receipts to cloud
+      // Push newly generated receipts to Supabase
       for (const nr of newlyAddedReceiptsToCloud) {
         await supabase.from("receipts").upsert({
           id: nr.id,
@@ -358,7 +404,7 @@ export function BillingPage() {
       // Optimistic local update
       let updatedBills: BillRecord[];
       if (editingBillNo) {
-        updatedBills = bills.map((b) => (b.billNo === editingBillNo ? { ...billRecord, id: b.id || billRecord.id } : b));
+        updatedBills = bills.map((b) => ((b.billNo || (b as any).bill_no) === editingBillNo ? { ...billRecord, id: b.id || billRecord.id } : b));
       } else {
         updatedBills = [billRecord, ...bills];
       }
@@ -366,10 +412,7 @@ export function BillingPage() {
       setBills(updatedBills);
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
 
-      // Cloud Upsert
-      await upsertBillToCloud(billRecord);
-
-      // Also upsert complete bill format to Supabase
+      // Direct cloud upsert to Supabase
       await supabase.from("bills").upsert({
         id: billRecord.id || `bill_${billNo}`,
         bill_no: billNo,
@@ -435,7 +478,7 @@ export function BillingPage() {
       return;
     }
     if (deleteBillNo) {
-      const updated = bills.filter((b) => b.billNo !== deleteBillNo);
+      const updated = bills.filter((b) => (b.billNo || (b as any).bill_no) !== deleteBillNo);
       setBills(updated);
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updated));
 
@@ -456,7 +499,7 @@ export function BillingPage() {
     const term = searchTerm.toLowerCase();
     const patName = (pat?.name || b.patientName || "").toLowerCase();
     const regId = (pat?.registrationId || b.registrationId || "").toLowerCase();
-    const bNo = (b.billNo || "").toLowerCase();
+    const bNo = (b.billNo || (b as any).bill_no || "").toLowerCase();
     const bDate = (b.date || "").toLowerCase();
 
     return (
