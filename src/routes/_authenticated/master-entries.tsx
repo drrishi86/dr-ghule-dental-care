@@ -1,9 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Database,
   Plus,
   Trash2,
+  Edit2,
   Save,
   X,
   CheckCircle2,
@@ -35,6 +36,33 @@ const CONDITIONS_KEY = "clinic_tooth_conditions_master";
 const MEDICAL_KEY = "clinic_medical_history_master";
 const MEDICINES_KEY = "clinic_medicines_master";
 
+interface TwoDoctorsLetterheadConfig extends LetterheadConfig {
+  doctor1Name?: string;
+  doctor1Qualifications?: string;
+  doctor1RegNo?: string;
+  doctor2Name?: string;
+  doctor2Qualifications?: string;
+  doctor2RegNo?: string;
+}
+
+const DEFAULT_TWO_DOCTORS_CONFIG: TwoDoctorsLetterheadConfig = {
+  clinicName: "Dr. Ghule Dental Care & Root Canal Centre",
+  tagline: "Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants",
+  doctorName: "Dr. Hrishikesh Ghule (M.D.S) · Dr. Ashwini Shep Ghule (B.D.S)",
+  qualifications: "Consultant Dental Surgeons",
+  regNumber: "Reg. No: A-16133 / A-35976",
+  phone: "+91 90678 01333",
+  email: "drghuledentalcare@gmail.com",
+  address: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai",
+  timings: "10:00 AM - 07:00 PM (Sunday Closed)",
+  doctor1Name: "Dr. Hrishikesh Ghule",
+  doctor1Qualifications: "M.D.S. (Endodontist & Root Canal Specialist)",
+  doctor1RegNo: "Reg. No: A-16133",
+  doctor2Name: "Dr. Ashwini Shep Ghule",
+  doctor2Qualifications: "B.D.S. (Dental Surgeon & Aesthetic Dentistry)",
+  doctor2RegNo: "Reg. No: A-35976",
+};
+
 const DEFAULT_MEDICINES = [
   { name: "Tab. Augmentin 625mg", dosage: "625mg", freq: "1-0-1", timing: "After Food" },
   { name: "Tab. Zerodol-SP", dosage: "100mg", freq: "1-0-1", timing: "After Food" },
@@ -50,10 +78,26 @@ export function MasterEntriesPage() {
   >("letterhead");
 
   // Letterhead State
-  const [letterhead, setLetterhead] = useState<LetterheadConfig>(() =>
-    getClinicLetterheadConfig()
-  );
+  const [letterhead, setLetterhead] = useState<TwoDoctorsLetterheadConfig>(() => {
+    const base = getClinicLetterheadConfig();
+    return {
+      ...DEFAULT_TWO_DOCTORS_CONFIG,
+      ...base,
+      doctor1Name: (base as any).doctor1Name || DEFAULT_TWO_DOCTORS_CONFIG.doctor1Name,
+      doctor1Qualifications: (base as any).doctor1Qualifications || DEFAULT_TWO_DOCTORS_CONFIG.doctor1Qualifications,
+      doctor1RegNo: (base as any).doctor1RegNo || DEFAULT_TWO_DOCTORS_CONFIG.doctor1RegNo,
+      doctor2Name: (base as any).doctor2Name || DEFAULT_TWO_DOCTORS_CONFIG.doctor2Name,
+      doctor2Qualifications: (base as any).doctor2Qualifications || DEFAULT_TWO_DOCTORS_CONFIG.doctor2Qualifications,
+      doctor2RegNo: (base as any).doctor2RegNo || DEFAULT_TWO_DOCTORS_CONFIG.doctor2RegNo,
+      timings: base.timings || "10:00 AM - 07:00 PM (Sunday Closed)",
+    };
+  });
   const [letterheadSaved, setLetterheadSaved] = useState(false);
+
+  // Input focus refs for quick edit icons
+  const doc1InputRef = useRef<HTMLInputElement>(null);
+  const doc2InputRef = useRef<HTMLInputElement>(null);
+  const clinicNameInputRef = useRef<HTMLInputElement>(null);
 
   // Procedures Master
   const [procedures, setProcedures] = useState<{ name: string; defaultCost: number }[]>(() => {
@@ -114,8 +158,19 @@ export function MasterEntriesPage() {
         if (!error && data) {
           data.forEach((row: any) => {
             if (row.key === "letterhead" && row.value) {
-              setLetterhead(row.value);
-              setClinicLetterheadConfig(row.value);
+              const val = row.value;
+              setLetterhead((prev) => ({
+                ...prev,
+                ...val,
+                doctor1Name: val.doctor1Name || prev.doctor1Name,
+                doctor1Qualifications: val.doctor1Qualifications || prev.doctor1Qualifications,
+                doctor1RegNo: val.doctor1RegNo || prev.doctor1RegNo,
+                doctor2Name: val.doctor2Name || prev.doctor2Name,
+                doctor2Qualifications: val.doctor2Qualifications || prev.doctor2Qualifications,
+                doctor2RegNo: val.doctor2RegNo || prev.doctor2RegNo,
+                timings: val.timings || "10:00 AM - 07:00 PM (Sunday Closed)",
+              }));
+              setClinicLetterheadConfig(val);
             }
             if (row.key === "procedures" && Array.isArray(row.value)) {
               setProcedures(row.value);
@@ -142,7 +197,6 @@ export function MasterEntriesPage() {
     loadCloudSettings();
   }, []);
 
-  // Save changes to localStorage and push to Supabase Cloud
   const syncSettingToCloud = async (key: string, value: any) => {
     try {
       await supabase.from("clinic_settings").upsert({
@@ -156,17 +210,28 @@ export function MasterEntriesPage() {
   };
 
   const handleSaveLetterhead = async () => {
-    setClinicLetterheadConfig(letterhead);
-    await syncSettingToCloud("letterhead", letterhead);
+    // Keep composite doctorName, qualifications, regNumber synchronized for older layouts
+    const mergedDocName = `${letterhead.doctor1Name || "Dr. Hrishikesh Ghule"} · ${letterhead.doctor2Name || "Dr. Ashwini Shep Ghule"}`;
+    const mergedRegNo = `${letterhead.doctor1RegNo || "A-16133"} / ${letterhead.doctor2RegNo || "A-35976"}`.replace(/Reg\. No:\s*/g, "Reg. No: ");
+
+    const updatedConfig: TwoDoctorsLetterheadConfig = {
+      ...letterhead,
+      doctorName: mergedDocName,
+      regNumber: mergedRegNo,
+    };
+
+    setLetterhead(updatedConfig);
+    setClinicLetterheadConfig(updatedConfig);
+    await syncSettingToCloud("letterhead", updatedConfig);
     setLetterheadSaved(true);
     setTimeout(() => setLetterheadSaved(false), 3000);
   };
 
   const handleResetLetterhead = async () => {
     if (confirm("Reset letterhead settings to factory defaults?")) {
-      setLetterhead(DEFAULT_LETTERHEAD_CONFIG);
-      setClinicLetterheadConfig(DEFAULT_LETTERHEAD_CONFIG);
-      await syncSettingToCloud("letterhead", DEFAULT_LETTERHEAD_CONFIG);
+      setLetterhead(DEFAULT_TWO_DOCTORS_CONFIG);
+      setClinicLetterheadConfig(DEFAULT_TWO_DOCTORS_CONFIG);
+      await syncSettingToCloud("letterhead", DEFAULT_TWO_DOCTORS_CONFIG);
     }
   };
 
@@ -254,7 +319,7 @@ export function MasterEntriesPage() {
             Master Entries & Letterhead Customizer
           </h1>
           <p className="text-xs text-muted-foreground">
-            Customize clinic header branding, procedures catalog, clinical dictionaries, and Rx formularies.
+            Customize clinic header branding, dual doctor credentials, procedures catalog, clinical dictionaries, and Rx formularies.
           </p>
         </div>
       </div>
@@ -329,7 +394,7 @@ export function MasterEntriesPage() {
                 Live Print Letterhead Preview
               </span>
               <span className="text-[10px] text-muted-foreground">
-                Appears automatically on Receipts, Rx Slips, Bills, and Dossiers
+                Synchronized across Receipts, Rx Slips, Bills, and Dossiers
               </span>
             </div>
             <div className="rounded-xl border border-border/70 bg-background p-4 shadow-inner">
@@ -364,19 +429,31 @@ export function MasterEntriesPage() {
             {letterheadSaved && (
               <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
                 <CheckCircle2 className="size-4 shrink-0" />
-                <span>Letterhead settings updated and synchronized across all clinic print layouts!</span>
+                <span>Letterhead and Doctor credentials saved to cloud!</span>
               </div>
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Clinic Branding */}
+              {/* 1. Clinic Branding */}
               <div className="space-y-3 rounded-xl border border-border bg-muted/10 p-3.5">
-                <h3 className="font-bold text-xs text-foreground uppercase border-b border-border/50 pb-1">
-                  1. Clinic Branding
-                </h3>
+                <div className="flex items-center justify-between border-b border-border/50 pb-1">
+                  <h3 className="font-bold text-xs text-foreground uppercase">
+                    1. Clinic Branding
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => clinicNameInputRef.current?.focus()}
+                    className="text-primary hover:opacity-80 p-0.5 cursor-pointer"
+                    title="Edit Branding"
+                  >
+                    <Edit2 className="size-3.5" />
+                  </button>
+                </div>
+
                 <div>
                   <label className="block font-semibold mb-1">Clinic Name</label>
                   <input
+                    ref={clinicNameInputRef}
                     type="text"
                     value={letterhead.clinicName}
                     onChange={(e) => setLetterhead({ ...letterhead, clinicName: e.target.value })}
@@ -425,43 +502,108 @@ export function MasterEntriesPage() {
                   <label className="block font-semibold mb-1">Clinic Timings</label>
                   <input
                     type="text"
-                    value={letterhead.timings || ""}
+                    value={letterhead.timings || "10:00 AM - 07:00 PM (Sunday Closed)"}
                     onChange={(e) => setLetterhead({ ...letterhead, timings: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono outline-none focus:border-primary"
                   />
                 </div>
               </div>
 
-              {/* Doctors Registration & Qualifications */}
+              {/* 2. Doctor Credentials & Registration (Dual Doctor Setup) */}
               <div className="space-y-4">
+                {/* Doctor 1 */}
                 <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
-                  <h3 className="font-bold text-xs text-foreground uppercase border-b border-border/50 pb-1">
-                    2. Doctor Credentials & Registration
-                  </h3>
+                  <div className="flex items-center justify-between border-b border-border/50 pb-1">
+                    <h3 className="font-bold text-xs text-primary uppercase">
+                      Doctor 1: Senior Consultant (LHS)
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => doc1InputRef.current?.focus()}
+                      className="text-primary hover:opacity-80 p-0.5 cursor-pointer"
+                      title="Edit Doctor 1 Credentials"
+                    >
+                      <Edit2 className="size-3.5" />
+                    </button>
+                  </div>
+
                   <div>
-                    <label className="block font-semibold mb-1">Doctor Name(s)</label>
+                    <label className="block font-semibold mb-1">Doctor Name</label>
                     <input
+                      ref={doc1InputRef}
                       type="text"
-                      value={letterhead.doctorName}
-                      onChange={(e) => setLetterhead({ ...letterhead, doctorName: e.target.value })}
+                      value={letterhead.doctor1Name || ""}
+                      onChange={(e) => setLetterhead({ ...letterhead, doctor1Name: e.target.value })}
+                      placeholder="e.g. Dr. Hrishikesh Ghule"
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-bold"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Qualifications & Specialty</label>
+                    <label className="block font-semibold mb-1">Qualifications & Degree</label>
                     <input
                       type="text"
-                      value={letterhead.qualifications}
-                      onChange={(e) => setLetterhead({ ...letterhead, qualifications: e.target.value })}
+                      value={letterhead.doctor1Qualifications || ""}
+                      onChange={(e) => setLetterhead({ ...letterhead, doctor1Qualifications: e.target.value })}
+                      placeholder="e.g. M.D.S. (Endodontist & Root Canal Specialist)"
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Registration Numbers</label>
+                    <label className="block font-semibold mb-1">State Dental Council Registration No.</label>
                     <input
                       type="text"
-                      value={letterhead.regNumber}
-                      onChange={(e) => setLetterhead({ ...letterhead, regNumber: e.target.value })}
+                      value={letterhead.doctor1RegNo || ""}
+                      onChange={(e) => setLetterhead({ ...letterhead, doctor1RegNo: e.target.value })}
+                      placeholder="e.g. Reg. No: A-16133"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 font-mono font-bold text-primary outline-none focus:border-primary"
+                    />
+                  </div>
+                </div>
+
+                {/* Doctor 2 */}
+                <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
+                  <div className="flex items-center justify-between border-b border-border/50 pb-1">
+                    <h3 className="font-bold text-xs text-primary uppercase">
+                      Doctor 2: Consulting Dental Surgeon (RHS)
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => doc2InputRef.current?.focus()}
+                      className="text-primary hover:opacity-80 p-0.5 cursor-pointer"
+                      title="Edit Doctor 2 Credentials"
+                    >
+                      <Edit2 className="size-3.5" />
+                    </button>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold mb-1">Doctor Name</label>
+                    <input
+                      ref={doc2InputRef}
+                      type="text"
+                      value={letterhead.doctor2Name || ""}
+                      onChange={(e) => setLetterhead({ ...letterhead, doctor2Name: e.target.value })}
+                      placeholder="e.g. Dr. Ashwini Shep Ghule"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Qualifications & Degree</label>
+                    <input
+                      type="text"
+                      value={letterhead.doctor2Qualifications || ""}
+                      onChange={(e) => setLetterhead({ ...letterhead, doctor2Qualifications: e.target.value })}
+                      placeholder="e.g. B.D.S. (Dental Surgeon & Aesthetic Dentistry)"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">State Dental Council Registration No.</label>
+                    <input
+                      type="text"
+                      value={letterhead.doctor2RegNo || ""}
+                      onChange={(e) => setLetterhead({ ...letterhead, doctor2RegNo: e.target.value })}
+                      placeholder="e.g. Reg. No: A-35976"
                       className="w-full rounded-xl border border-border bg-background px-3 py-1.5 font-mono font-bold text-primary outline-none focus:border-primary"
                     />
                   </div>
