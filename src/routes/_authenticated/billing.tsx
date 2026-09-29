@@ -605,85 +605,92 @@ export function BillingPage() {
                           <span className="font-bold text-emerald-600">Settled</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                        {/* 1. View: Blue */}
-                        <button
-                          onClick={() => {
-                            setViewingBill({
-                              ...bill,
-                              paidAmount: totalActuallyPaid,
-                              balanceDue: currentBalance,
-                              receipts: patientReceipts,
-                            });
-                          }}
-                          title="View Bill"
-                          className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          {/* 1. View: Blue */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingBill({
+                                ...bill,
+                                paidAmount: totalActuallyPaid,
+                                balanceDue: currentBalance,
+                                receipts: patientReceipts,
+                              });
+                            }}
+                            title="View Bill"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                          </button>
 
-                        {/* 2. Edit: Amber */}
-                        <button
-                          onClick={() => {
-                            setEditingBillNo(bill.billNo || (bill as any).bill_no);
-                            setSelectedPatientId(bill.patientId);
-                            setConsultationFee(bill.consultationFee ?? (bill as any).consultation_fee ?? 200);
-                            setIopaFee(bill.iopaFee ?? (bill as any).iopa_fee ?? 0);
-                            setBillDiscount(bill.discount ?? 0);
-                            setIsModalOpen(true);
-                          }}
-                          title="Edit Bill"
-                          className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                        >
-                          <Edit className="size-3.5" />
-                        </button>
+                          {/* 2. Edit: Amber */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingBillNo(bill.billNo || (bill as any).bill_no);
+                              setSelectedPatientId(bill.patientId);
+                              setConsultationFee(bill.consultationFee ?? (bill as any).consultation_fee ?? 200);
+                              setIopaFee(bill.iopaFee ?? (bill as any).iopa_fee ?? 0);
+                              setBillDiscount(bill.discount ?? 0);
+                              setIsModalOpen(true);
+                            }}
+                            title="Edit Bill"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                          >
+                            <Edit className="size-3.5" />
+                          </button>
 
-                        {/* 3. Print: Purple */}
-                        <button
-                          onClick={() => {
-                            setViewingBill({
-                              ...bill,
-                              paidAmount: totalActuallyPaid,
-                              balanceDue: currentBalance,
-                              receipts: patientReceipts,
-                            });
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Print Bill"
-                          className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
-                        >
-                          <Printer className="size-3.5" />
-                        </button>
+                          {/* 3. Print: Purple */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingBill({
+                                ...bill,
+                                paidAmount: totalActuallyPaid,
+                                balanceDue: currentBalance,
+                                receipts: patientReceipts,
+                              });
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            title="Print Bill"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
 
-                        {/* 4. Share: Emerald */}
-                        <button
-                          onClick={() => {
-                            setViewingBill({
-                              ...bill,
-                              paidAmount: totalActuallyPaid,
-                              balanceDue: currentBalance,
-                              receipts: patientReceipts,
-                            });
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Share Bill PDF"
-                          className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                        >
-                          <Share2 className="size-3.5" />
-                        </button>
+                          {/* 4. Share: Emerald */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingBill({
+                                ...bill,
+                                paidAmount: totalActuallyPaid,
+                                balanceDue: currentBalance,
+                                receipts: patientReceipts,
+                              });
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            title="Share Bill PDF"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                          >
+                            <Share2 className="size-3.5" />
+                          </button>
 
-                        {/* 5. Delete: Rose */}
-                        <button
-                          onClick={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
-                          title={
-                            currentSession.role === "receptionist"
-                              ? "Deletion restricted to Dentist"
-                              : "Delete Bill (ADMIN123 Required)"
-                          }
-                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                          {/* 5. Delete: Rose */}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
+                            title={
+                              currentSession.role === "receptionist"
+                                ? "Deletion restricted to Dentist"
+                                : "Delete Bill (Owner Password Required)"
+                            }
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -929,7 +936,7 @@ export function BillingPage() {
         </div>
       )}
 
-      {/* Delete Bill Modal (ADMIN123 Password Protected) */}
+      {/* Delete Bill Modal (Masked Password Prompt) */}
       {deleteBillNo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
@@ -942,7 +949,7 @@ export function BillingPage() {
             </p>
             <input
               type="password"
-              placeholder="Enter ADMIN123"
+              placeholder="Enter Owner Password..."
               value={adminPassword}
               onChange={(e) => {
                 setAdminPassword(e.target.value);
