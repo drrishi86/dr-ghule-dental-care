@@ -23,7 +23,13 @@ import {
   generateBillNo,
   generateReceiptNo,
   getCurrentUserSession,
+  syncPatientsFromCloud,
+  syncBillsFromCloud,
+  upsertBillToCloud,
+  syncReceiptsFromCloud,
+  syncTreatmentPlansFromCloud,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { SharePDFButton } from "@/components/SharePDFButton";
 
@@ -51,27 +57,45 @@ export function BillingPage() {
 
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [bills, setBills] = useState<BillRecord[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(BILLS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
+
+  const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBillNo, setEditingBillNo] = useState<string | null>(null);
@@ -89,12 +113,44 @@ export function BillingPage() {
   const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
   const [billDiscount, setBillDiscount] = useState<number>(0);
 
+  // Sync with cloud on component mount
   useEffect(() => {
-    localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(bills));
+    async function loadCloudBillingData() {
+      try {
+        const [cloudPts, cloudBills, cloudReceipts, cloudPlans] = await Promise.all([
+          syncPatientsFromCloud(),
+          syncBillsFromCloud(),
+          syncReceiptsFromCloud(),
+          syncTreatmentPlansFromCloud(),
+        ]);
+
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+        if (cloudBills && cloudBills.length > 0) setBills(cloudBills);
+        if (cloudReceipts && cloudReceipts.length > 0) setReceipts(cloudReceipts);
+        if (cloudPlans && cloudPlans.length > 0) setTreatmentPlans(cloudPlans);
+      } catch (e) {
+        console.error("Cloud billing sync error:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCloudBillingData();
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(bills));
+    } catch (e) {
+      console.error(e);
+    }
   }, [bills]);
 
   useEffect(() => {
-    localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
+    try {
+      localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
+    } catch (e) {
+      console.error(e);
+    }
   }, [receipts]);
 
   useEffect(() => {
@@ -108,8 +164,8 @@ export function BillingPage() {
 
   const populateBillFormForPatient = (patId: string) => {
     const pat = patients.find((p) => p.id === patId);
-    const patPlans = treatmentPlans.filter((tp) => tp.patientId === patId);
-    const patReceipts = receipts.filter((r) => r.patientId === patId);
+    const patPlans = treatmentPlans.filter((tp) => (tp.patientId || (tp as any).patient_id) === patId);
+    const patReceipts = receipts.filter((r) => r.patientId === patId || r.patient_id === patId);
 
     setConsultationFee(pat?.isComplimentary ? 0 : pat?.consultationFee ?? 200);
     setIopaFee(pat?.isComplimentary ? 0 : pat?.iopaCharges ?? 0);
@@ -120,15 +176,18 @@ export function BillingPage() {
       const latestPlan = patPlans[0];
       setBillDiscount(latestPlan.discount || 0);
 
-      rows = latestPlan.procedures.map((proc, idx) => {
+      const procs = latestPlan.procedures || latestPlan.items || [];
+      rows = procs.map((proc: any, idx: number) => {
         const matchedReceipt = patReceipts[idx];
+        const procName = proc.procedure || proc.procedureName || "Dental Procedure";
+        const tooth = proc.toothNo || proc.tooth;
         return {
           id: `brow_${Date.now()}_${idx}`,
-          treatment: `${proc.procedure} ${proc.toothNo ? `(#${proc.toothNo})` : ""}`,
-          charges: proc.cost,
+          treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
+          charges: Number(proc.cost) || 0,
           datePaid: matchedReceipt?.date || "",
-          amountPaid: matchedReceipt?.amount || 0,
-          receiptNo: matchedReceipt?.receiptNo || "",
+          amountPaid: Number(matchedReceipt?.amount) || 0,
+          receiptNo: matchedReceipt?.receiptNo || matchedReceipt?.receipt_no || "",
         };
       });
     }
@@ -142,7 +201,7 @@ export function BillingPage() {
           charges: 0,
           datePaid: r.date || "",
           amountPaid: Number(r.amount) || 0,
-          receiptNo: r.receiptNo || "",
+          receiptNo: r.receiptNo || r.receipt_no || "",
         });
       }
     }
@@ -216,7 +275,7 @@ export function BillingPage() {
   const paidAmount = treatmentRows.reduce((sum, item) => sum + (Number(item.amountPaid) || 0), 0);
   const outstandingBalance = Math.max(0, totalAmount - paidAmount);
 
-  const handleSaveBill = (printImmediately: boolean = false) => {
+  const handleSaveBill = async (printImmediately: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => p.id === patId);
 
@@ -226,22 +285,26 @@ export function BillingPage() {
       const billNo = editingBillNo || generateBillNo(thisYearBills.length);
 
       let updatedReceiptsList = [...receipts];
+      const newlyAddedReceiptsToCloud: any[] = [];
+
       const validRows = treatmentRows.map((row) => {
         if (row.amountPaid > 0 && !row.receiptNo) {
           const receiptsThisYear = updatedReceiptsList.filter((r) =>
-            r.receiptNo?.startsWith(`REC-${currentYear}`)
+            (r.receiptNo || r.receipt_no)?.startsWith(`REC-${currentYear}`)
           );
           const newRecNo = generateReceiptNo(receiptsThisYear.length);
           const newReceipt = {
+            id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
             receiptNo: newRecNo,
             patientId: patId,
             patientName: pat.name,
             registrationId: pat.registrationId,
             date: row.datePaid || new Date().toLocaleDateString("en-IN"),
-            amount: row.amountPaid,
+            amount: Number(row.amountPaid),
             modeOfPayment: "Cash",
           };
           updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
+          newlyAddedReceiptsToCloud.push(newReceipt);
           return { ...row, receiptNo: newRecNo };
         }
         return row;
@@ -250,9 +313,30 @@ export function BillingPage() {
       setReceipts(updatedReceiptsList);
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList));
 
+      // Push any new receipts to cloud
+      for (const nr of newlyAddedReceiptsToCloud) {
+        await supabase.from("receipts").upsert({
+          id: nr.id,
+          receipt_no: nr.receiptNo,
+          patient_id: nr.patientId,
+          patient_name: nr.patientName,
+          registration_id: nr.registrationId,
+          date: nr.date,
+          amount: nr.amount,
+          mode_of_payment: nr.modeOfPayment,
+        });
+      }
+
+      const patientReceiptsAccumulated = updatedReceiptsList.filter(
+        (r) => r.patientId === patId || r.patient_id === patId
+      );
+
       const billRecord: BillRecord = {
+        id: `bill_${Date.now()}`,
         billNo,
         patientId: patId,
+        patientName: pat.name,
+        registrationId: pat.registrationId,
         date: new Date().toLocaleDateString("en-IN"),
         consultationFee,
         iopaFee,
@@ -260,13 +344,21 @@ export function BillingPage() {
         discount: billDiscount,
         totalAmount,
         paidAmount,
-        outstandingBalance,
-        receipts: updatedReceiptsList.filter((r) => r.patientId === patId),
+        balanceDue: outstandingBalance,
+        status: outstandingBalance === 0 ? "Paid" : paidAmount > 0 ? "Partial" : "Unpaid",
+        items: validRows.map((vr) => ({
+          id: vr.id,
+          treatmentName: vr.treatment,
+          cost: vr.charges,
+          qty: 1,
+        })),
+        receipts: patientReceiptsAccumulated,
       };
 
+      // Optimistic local update
       let updatedBills: BillRecord[];
       if (editingBillNo) {
-        updatedBills = bills.map((b) => (b.billNo === editingBillNo ? billRecord : b));
+        updatedBills = bills.map((b) => (b.billNo === editingBillNo ? { ...billRecord, id: b.id || billRecord.id } : b));
       } else {
         updatedBills = [billRecord, ...bills];
       }
@@ -274,6 +366,31 @@ export function BillingPage() {
       setBills(updatedBills);
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
 
+      // Cloud Upsert
+      await upsertBillToCloud(billRecord);
+
+      // Also upsert complete bill format to Supabase
+      await supabase.from("bills").upsert({
+        id: billRecord.id || `bill_${billNo}`,
+        bill_no: billNo,
+        patient_id: patId,
+        patient_name: pat.name,
+        registration_id: pat.registrationId,
+        date: billRecord.date,
+        consultation_fee: consultationFee,
+        iopa_fee: iopaFee,
+        treatments_total: treatmentsTotal,
+        discount: billDiscount,
+        total_amount: totalAmount,
+        paid_amount: paidAmount,
+        balance_due: outstandingBalance,
+        outstanding_balance: outstandingBalance,
+        status: billRecord.status,
+        items: billRecord.items,
+        receipts: patientReceiptsAccumulated,
+      });
+
+      // Update patient financial ledger
       const updatedPatients = patients.map((p) => {
         if (p.id === patId) {
           return {
@@ -303,7 +420,7 @@ export function BillingPage() {
   };
 
   const handleDeleteClick = (billNo: string) => {
-    if (currentSession.role === "Receptionist") {
+    if (currentSession.role === "receptionist") {
       alert("Permission Denied: Deleting a financial bill record is restricted to the Owner Dentist.");
       return;
     }
@@ -312,7 +429,7 @@ export function BillingPage() {
     setPasswordError(false);
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (adminPassword !== "ADMIN123") {
       setPasswordError(true);
       return;
@@ -321,6 +438,13 @@ export function BillingPage() {
       const updated = bills.filter((b) => b.billNo !== deleteBillNo);
       setBills(updated);
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updated));
+
+      try {
+        await supabase.from("bills").delete().eq("bill_no", deleteBillNo);
+      } catch (e) {
+        console.error("Supabase bill delete error:", e);
+      }
+
       setDeleteBillNo(null);
       setAdminPassword("");
       setPasswordError(false);
@@ -330,11 +454,16 @@ export function BillingPage() {
   const filteredBills = bills.filter((b) => {
     const pat = patients.find((p) => p.id === b.patientId);
     const term = searchTerm.toLowerCase();
+    const patName = (pat?.name || b.patientName || "").toLowerCase();
+    const regId = (pat?.registrationId || b.registrationId || "").toLowerCase();
+    const bNo = (b.billNo || "").toLowerCase();
+    const bDate = (b.date || "").toLowerCase();
+
     return (
-      pat?.name.toLowerCase().includes(term) ||
-      pat?.registrationId.toLowerCase().includes(term) ||
-      b.billNo.toLowerCase().includes(term) ||
-      b.date.includes(term)
+      patName.includes(term) ||
+      regId.includes(term) ||
+      bNo.includes(term) ||
+      bDate.includes(term)
     );
   });
 
@@ -348,7 +477,7 @@ export function BillingPage() {
             Billing & Appointment Instalments Manager
           </h1>
           <p className="text-xs text-muted-foreground">
-            Auto-synced with dentist treatments, sequential bills (BILL-YYYY-XXXX), receipts, and payment ledgers.
+            Auto-synced with dentist treatments, sequential bills (BILL-YYYY-XXXX), receipts, and cloud payment ledgers.
           </p>
         </div>
         <button
@@ -371,7 +500,7 @@ export function BillingPage() {
           className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground">
+          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
             <X className="size-4" />
           </button>
         )}
@@ -394,7 +523,13 @@ export function BillingPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {filteredBills.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                    Syncing bills and financial ledgers from cloud...
+                  </td>
+                </tr>
+              ) : filteredBills.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                     No bills generated yet. Click &quot;+ Generate Bill&quot; to issue an invoice.
@@ -403,19 +538,22 @@ export function BillingPage() {
               ) : (
                 filteredBills.map((bill) => {
                   const pat = patients.find((p) => p.id === bill.patientId);
-                  const patientReceipts = receipts.filter((r) => r.patientId === bill.patientId);
+                  const patientReceipts = receipts.filter(
+                    (r) => r.patientId === bill.patientId || r.patient_id === bill.patientId
+                  );
                   const totalActuallyPaid = patientReceipts.length > 0
                     ? patientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
-                    : bill.paidAmount;
-                  const currentBalance = Math.max(0, bill.totalAmount - totalActuallyPaid);
+                    : (bill.paidAmount || (bill as any).paid_amount || 0);
+                  const billTot = Number(bill.totalAmount || (bill as any).total_amount || 0);
+                  const currentBalance = Math.max(0, billTot - totalActuallyPaid);
 
                   return (
-                    <tr key={bill.billNo} className="hover:bg-muted/30 transition-colors">
+                    <tr key={bill.billNo || (bill as any).bill_no} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono text-muted-foreground">{bill.date}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{bill.billNo}</td>
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{pat?.registrationId || "—"}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || "Unknown"}</td>
-                      <td className="px-4 py-3 font-mono font-semibold">₹{bill.totalAmount}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-primary">{bill.billNo || (bill as any).bill_no}</td>
+                      <td className="px-4 py-3 font-mono text-muted-foreground">{pat?.registrationId || bill.registrationId || "—"}</td>
+                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || bill.patientName || "Unknown"}</td>
+                      <td className="px-4 py-3 font-mono font-semibold">₹{billTot}</td>
                       <td className="px-4 py-3 font-mono font-semibold text-emerald-600">₹{totalActuallyPaid}</td>
                       <td className="px-4 py-3 font-mono">
                         {currentBalance > 0 ? (
@@ -431,7 +569,7 @@ export function BillingPage() {
                             setViewingBill({
                               ...bill,
                               paidAmount: totalActuallyPaid,
-                              outstandingBalance: currentBalance,
+                              balanceDue: currentBalance,
                               receipts: patientReceipts,
                             });
                           }}
@@ -444,11 +582,11 @@ export function BillingPage() {
                         {/* 2. Edit: Amber */}
                         <button
                           onClick={() => {
-                            setEditingBillNo(bill.billNo);
+                            setEditingBillNo(bill.billNo || (bill as any).bill_no);
                             setSelectedPatientId(bill.patientId);
-                            setConsultationFee(bill.consultationFee);
-                            setIopaFee(bill.iopaFee);
-                            setBillDiscount(bill.discount);
+                            setConsultationFee(bill.consultationFee ?? (bill as any).consultation_fee ?? 200);
+                            setIopaFee(bill.iopaFee ?? (bill as any).iopa_fee ?? 0);
+                            setBillDiscount(bill.discount ?? 0);
                             setIsModalOpen(true);
                           }}
                           title="Edit Bill"
@@ -463,7 +601,7 @@ export function BillingPage() {
                             setViewingBill({
                               ...bill,
                               paidAmount: totalActuallyPaid,
-                              outstandingBalance: currentBalance,
+                              balanceDue: currentBalance,
                               receipts: patientReceipts,
                             });
                             setTimeout(() => window.print(), 200);
@@ -480,7 +618,7 @@ export function BillingPage() {
                             setViewingBill({
                               ...bill,
                               paidAmount: totalActuallyPaid,
-                              outstandingBalance: currentBalance,
+                              balanceDue: currentBalance,
                               receipts: patientReceipts,
                             });
                             setTimeout(() => window.print(), 200);
@@ -493,9 +631,9 @@ export function BillingPage() {
 
                         {/* 5. Delete: Rose */}
                         <button
-                          onClick={() => handleDeleteClick(bill.billNo)}
+                          onClick={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
                           title={
-                            currentSession.role === "Receptionist"
+                            currentSession.role === "receptionist"
                               ? "Deletion restricted to Dentist"
                               : "Delete Bill (ADMIN123 Required)"
                           }
@@ -656,7 +794,7 @@ export function BillingPage() {
                             min={0}
                             value={row.amountPaid}
                             onChange={(e) => handleUpdateRow(row.id, "amountPaid", Number(e.target.value))}
-                            className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-mono outline-none focus:border-primary"
+                            className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs font-mono outline-none focus:border-primary"
                           />
                         </td>
                         <td className="p-2.5 font-mono text-muted-foreground">
@@ -667,7 +805,7 @@ export function BillingPage() {
                             <button
                               type="button"
                               onClick={() => handleRemoveRow(row.id)}
-                              className="text-destructive hover:opacity-80 p-1"
+                              className="text-destructive hover:opacity-80 p-1 cursor-pointer"
                             >
                               <X className="size-3.5" />
                             </button>
@@ -767,7 +905,7 @@ export function BillingPage() {
                 setAdminPassword(e.target.value);
                 setPasswordError(false);
               }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
             />
             {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">
@@ -811,11 +949,11 @@ export function BillingPage() {
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Unknown"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId}</span></p>
+                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingBill.patientName || "Unknown"}</strong></p>
+                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingBill.registrationId || "—"}</span></p>
                     </div>
                     <div className="text-right">
-                      <p><span className="text-muted-foreground">Bill No:</span> <strong className="font-mono">{viewingBill.billNo}</strong></p>
+                      <p><span className="text-muted-foreground">Bill No:</span> <strong className="font-mono">{viewingBill.billNo || (viewingBill as any).bill_no}</strong></p>
                       <p><span className="text-muted-foreground">Date:</span> {viewingBill.date}</p>
                     </div>
                   </div>
@@ -825,19 +963,19 @@ export function BillingPage() {
               <div className="space-y-1 text-xs">
                 <div className="flex justify-between py-1 border-b border-border/40">
                   <span>Consultation Fee:</span>
-                  <span className="font-mono font-semibold">₹{viewingBill.consultationFee}</span>
+                  <span className="font-mono font-semibold">₹{viewingBill.consultationFee ?? (viewingBill as any).consultation_fee ?? 200}</span>
                 </div>
-                {viewingBill.iopaFee > 0 && (
+                {(viewingBill.iopaFee ?? (viewingBill as any).iopa_fee ?? 0) > 0 && (
                   <div className="flex justify-between py-1 border-b border-border/40">
                     <span>IOPA Radiographs:</span>
-                    <span className="font-mono font-semibold">₹{viewingBill.iopaFee}</span>
+                    <span className="font-mono font-semibold">₹{viewingBill.iopaFee ?? (viewingBill as any).iopa_fee}</span>
                   </div>
                 )}
                 <div className="flex justify-between py-1 border-b border-border/40">
                   <span>Treatments Total:</span>
-                  <span className="font-mono font-semibold">₹{viewingBill.treatmentsTotal}</span>
+                  <span className="font-mono font-semibold">₹{viewingBill.treatmentsTotal ?? (viewingBill as any).treatments_total ?? 0}</span>
                 </div>
-                {viewingBill.discount > 0 && (
+                {(viewingBill.discount ?? 0) > 0 && (
                   <div className="flex justify-between py-1 border-b border-border/40 text-destructive">
                     <span>Discount:</span>
                     <span className="font-mono">-₹{viewingBill.discount}</span>
@@ -845,20 +983,20 @@ export function BillingPage() {
                 )}
                 <div className="flex justify-between py-2 border-t border-b border-border font-bold text-sm">
                   <span>Total Bill Amount:</span>
-                  <span className="font-mono">₹{viewingBill.totalAmount}</span>
+                  <span className="font-mono">₹{viewingBill.totalAmount ?? (viewingBill as any).total_amount ?? 0}</span>
                 </div>
                 <div className="flex justify-between py-1 text-emerald-600 font-bold">
                   <span>Total Amount Paid (Receipts):</span>
-                  <span className="font-mono">₹{viewingBill.paidAmount}</span>
+                  <span className="font-mono">₹{viewingBill.paidAmount ?? (viewingBill as any).paid_amount ?? 0}</span>
                 </div>
                 <div className="flex justify-between py-1 text-destructive font-bold text-sm">
                   <span>Outstanding Balance:</span>
-                  <span className="font-mono">₹{viewingBill.outstandingBalance}</span>
+                  <span className="font-mono">₹{viewingBill.balanceDue ?? (viewingBill as any).outstanding_balance ?? 0}</span>
                 </div>
               </div>
 
               {/* Accumulated Receipts List */}
-              {viewingBill.receipts?.length > 0 && (
+              {viewingBill.receipts && viewingBill.receipts.length > 0 && (
                 <div className="pt-2">
                   <span className="font-bold text-[11px] block mb-1">Accumulated Payment Receipts:</span>
                   <div className="rounded border border-border/60 overflow-hidden text-[10px]">
@@ -872,11 +1010,11 @@ export function BillingPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60">
-                        {viewingBill.receipts.map((rec, i) => (
+                        {viewingBill.receipts.map((rec: any, i: number) => (
                           <tr key={i}>
-                            <td className="p-1.5 font-mono font-bold text-primary">{rec.receiptNo}</td>
+                            <td className="p-1.5 font-mono font-bold text-primary">{rec.receiptNo || rec.receipt_no}</td>
                             <td className="p-1.5 font-mono">{rec.date}</td>
-                            <td className="p-1.5">{rec.modeOfPayment}</td>
+                            <td className="p-1.5">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
                             <td className="p-1.5 font-mono text-right font-bold text-emerald-600">₹{rec.amount}</td>
                           </tr>
                         ))}
@@ -895,10 +1033,10 @@ export function BillingPage() {
             <div className="flex justify-between items-center pt-2">
               <SharePDFButton
                 elementId="printable-invoice"
-                fileName={`Invoice-${viewingBill.billNo}`}
+                fileName={`Invoice-${viewingBill.billNo || (viewingBill as any).bill_no}`}
                 patientMobile={patients.find((p) => p.id === viewingBill.patientId)?.mobile}
                 buttonText="Share Bill PDF"
-                shareTitle={`Invoice ${viewingBill.billNo}`}
+                shareTitle={`Invoice ${viewingBill.billNo || (viewingBill as any).bill_no}`}
               />
 
               <div className="flex gap-2">
