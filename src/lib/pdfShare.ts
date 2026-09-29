@@ -23,25 +23,22 @@ export async function generateAndSharePDF(
   const fullFileName = `${cleanBaseName}.pdf`;
 
   try {
-    // Scroll element to top before capture to avoid clipped canvas
     const originalScrollTop = element.scrollTop;
     element.scrollTop = 0;
 
-    // Capture with optimized settings that don't hang on attached report images
     const canvas = await html2canvas(element, {
       scale: 1.5,
       useCORS: true,
       allowTaint: true,
       logging: false,
       backgroundColor: "#ffffff",
-      imageTimeout: 5000, // Do not hang if an image takes time
+      imageTimeout: 5000,
     });
 
     element.scrollTop = originalScrollTop;
 
     const imgData = canvas.toDataURL("image/jpeg", 0.9);
 
-    // Standard A4 Portrait PDF
     const pdf = new jsPDF({
       orientation: "portrait",
       unit: "mm",
@@ -78,7 +75,7 @@ export async function generateAndSharePDF(
       lastModified: Date.now(),
     });
 
-    // 1. Mobile Browsers (Android / iOS) -> Native Share Sheet (attaches .pdf directly to WhatsApp)
+    // 1. Mobile Browsers -> Native Share Sheet (attaches .pdf directly to WhatsApp)
     const canShareFiles =
       typeof navigator !== "undefined" &&
       typeof navigator.canShare === "function" &&
@@ -108,10 +105,10 @@ export async function generateAndSharePDF(
       cleanMobile = `91${cleanMobile}`;
     }
 
-    const noteText = `Dr. Ghule Dental Care: Your PDF (${fullFileName}) has been saved to your downloads. You can attach it to this chat.`;
+    const noteText = `Dr. Ghule Dental Care: Your PDF (${fullFileName}) has been saved to your downloads. Please attach and send it in this chat.`;
     const waUrl = cleanMobile
-      ? `https://web.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
-      : `https://web.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
+      ? `https://api.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
 
     window.open(waUrl, "_blank", "noopener,noreferrer");
   } catch (error: any) {
