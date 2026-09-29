@@ -1,91 +1,95 @@
-import jsPDF from "jspdf";
-import html2canvas from "html2canvas";
+/**
+ * Universal PDF Generator & WhatsApp File Sharer
+ * Generates an actual PDF file from any HTML element using html2pdf.js
+ * - On Mobile: Uses Web Share API (navigator.share with files) to attach the actual .pdf in WhatsApp.
+ * - On Desktop/PC: Automatically downloads the .pdf and opens WhatsApp Web with the patient's chat.
+ */
 
 export async function generateAndSharePDF(
   elementId: string,
   fileName: string,
   patientMobile?: string,
-  shareTitle: string = "Dr. Ghule Dental Care Document"
-) {
-  if (typeof window === "undefined") return;
-
+  shareTitle?: string
+): Promise<void> {
   const element = document.getElementById(elementId);
   if (!element) {
-    alert("Document element not found.");
+    alert("Document element not found for PDF export.");
     return;
   }
 
+  // Ensure clean filename
+  const cleanBaseName = (fileName || "Dr-Ghule-Dental-Care-Document")
+    .replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fullFileName = `${cleanBaseName}.pdf`;
+
   try {
-    const canvas = await html2canvas(element, {
-      scale: 2,
-      useCORS: true,
-      logging: false,
-      backgroundColor: "#ffffff",
-    });
+    // Dynamic import to support client-side bundling
+    const html2pdfModule = await import("html2pdf.js");
+    const html2pdf = (html2pdfModule as any).default || html2pdfModule;
 
-    const imgData = canvas.toDataURL("image/jpeg", 0.95);
+    const opt = {
+      margin: [10, 10, 10, 10],
+      filename: fullFileName,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+    };
 
-    const pdf = new jsPDF({
-      orientation: "portrait",
-      unit: "mm",
-      format: "a4",
-    });
+    // Generate PDF Blob directly from HTML DOM
+    const pdfBlob: Blob = await html2pdf()
+      .set(opt)
+      .from(element)
+      .output("blob");
 
-    const pageWidth = 210;
-    const pageHeight = 297;
-    const margin = 10;
-    const imgWidth = pageWidth - margin * 2;
-    const imgHeight = (canvas.height * imgWidth) / canvas.width;
-
-    let heightLeft = imgHeight;
-    let position = margin;
-
-    pdf.addImage(imgData, "JPEG", margin, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
-
-    while (heightLeft >= 0) {
-      position = heightLeft - imgHeight;
-      pdf.addPage();
-      pdf.addImage(imgData, "JPEG", margin, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
-    }
-
-    const pdfBlob = pdf.output("blob");
-    const pdfFile = new File([pdfBlob], `${fileName}.pdf`, {
+    const pdfFile = new File([pdfBlob], fullFileName, {
       type: "application/pdf",
+      lastModified: Date.now(),
     });
 
-    if (
+    // Check if device supports direct file sharing (Android & iOS mobile browsers)
+    const canShareFiles =
       typeof navigator !== "undefined" &&
-      navigator.canShare &&
-      navigator.canShare({ files: [pdfFile] })
-    ) {
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [pdfFile] });
+
+    if (canShareFiles) {
       await navigator.share({
-        title: shareTitle,
-        text: "Please find your post-operative instructions sheet attached from Dr. Ghule Dental Care & Root Canal Centre.",
         files: [pdfFile],
+        title: shareTitle || "Dr. Ghule Dental Care",
+        text: `Please find attached your ${shareTitle || "document"} from Dr. Ghule Dental Care & Root Canal Centre.`,
       });
       return;
     }
 
-    const downloadUrl = URL.createObjectURL(pdfBlob);
-    const a = document.createElement("a");
-    a.href = downloadUrl;
-    a.download = `${fileName}.pdf`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(downloadUrl);
+    // Desktop / Fallback Workflow:
+    // 1. Trigger instant download of the PDF file to local PC
+    const blobUrl = URL.createObjectURL(pdfBlob);
+    const downloadLink = document.createElement("a");
+    downloadLink.href = blobUrl;
+    downloadLink.download = fullFileName;
+    document.body.appendChild(downloadLink);
+    downloadLink.click();
+    document.body.removeChild(downloadLink);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 
-    if (patientMobile) {
-      const cleanPhone = patientMobile.replace(/\D/g, "");
-      const waUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent(
-        `*Dr. Ghule Dental Care & Root Canal Centre*\n\nYour post-op instructions sheet (${fileName}.pdf) has been downloaded. Please check your downloads and follow the instructions carefully.\n\nHelpline: 9067801333`
-      )}`;
-      window.open(waUrl, "_blank", "noopener,noreferrer");
+    // 2. Open WhatsApp Web with patient number prefilled
+    let cleanMobile = (patientMobile || "").replace(/\D/g, "");
+    if (cleanMobile.length === 10) {
+      cleanMobile = `91${cleanMobile}`;
     }
-  } catch (error) {
-    console.error("PDF generation error:", error);
-    window.print();
+
+    const noteText = `Dr. Ghule Dental Care: Your PDF document (${fullFileName}) has been generated and downloaded to your computer. Please attach and send it here.`;
+    const waUrl = cleanMobile
+      ? `https://web.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
+      : `https://web.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  } catch (error: any) {
+    if (error.name === "AbortError") {
+      // User cancelled native share sheet
+      return;
+    }
+    console.error("PDF generation or sharing error:", error);
+    alert("Unable to generate PDF directly. You can use 'Print' -> 'Save as PDF'.");
   }
 }
