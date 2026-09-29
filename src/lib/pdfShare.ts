@@ -2,10 +2,9 @@ import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 
 /**
- * Universal PDF Generator & WhatsApp File Sharer
+ * Universal High-Reliability PDF Generator & WhatsApp File Sharer
  * Works across Android, iOS, Chrome, Safari, and Desktop PC.
- * - On Mobile: Uses Web Share API (navigator.share with files) to attach the actual .pdf directly into WhatsApp.
- * - On PC: Automatically downloads the .pdf file and opens WhatsApp Web.
+ * Safe for scanned images, Base64 data URLs, and complex patient dossiers.
  */
 export async function generateAndSharePDF(
   elementId: string,
@@ -24,18 +23,25 @@ export async function generateAndSharePDF(
   const fullFileName = `${cleanBaseName}.pdf`;
 
   try {
-    // 1. Capture clean canvas with crossOrigin enabled and mobile scaling
+    // Scroll element to top before capture to avoid clipped canvas
+    const originalScrollTop = element.scrollTop;
+    element.scrollTop = 0;
+
+    // Capture with optimized settings that don't hang on attached report images
     const canvas = await html2canvas(element, {
-      scale: 2,
+      scale: 1.5,
       useCORS: true,
+      allowTaint: true,
       logging: false,
       backgroundColor: "#ffffff",
-      windowWidth: element.scrollWidth,
+      imageTimeout: 5000, // Do not hang if an image takes time
     });
 
-    const imgData = canvas.toDataURL("image/jpeg", 0.95);
+    element.scrollTop = originalScrollTop;
 
-    // 2. Format to A4 Portrait PDF
+    const imgData = canvas.toDataURL("image/jpeg", 0.9);
+
+    // Standard A4 Portrait PDF
     const pdf = new jsPDF({
       orientation: "portrait",
       unit: "mm",
@@ -44,25 +50,24 @@ export async function generateAndSharePDF(
 
     const pageWidth = 210;
     const pageHeight = 297;
-    const margin = 10;
+    const margin = 8;
     const printWidth = pageWidth - margin * 2;
     const printHeight = (canvas.height * printWidth) / canvas.width;
 
     if (printHeight <= pageHeight - margin * 2) {
       pdf.addImage(imgData, "JPEG", margin, margin, printWidth, printHeight);
     } else {
-      // Multi-page handling
       let heightLeft = printHeight;
       let position = margin;
 
       pdf.addImage(imgData, "JPEG", margin, position, printWidth, printHeight);
-      heightLeft -= pageHeight;
+      heightLeft -= (pageHeight - margin * 2);
 
       while (heightLeft > 0) {
-        position = heightLeft - printHeight;
+        position = heightLeft - printHeight + margin;
         pdf.addPage();
         pdf.addImage(imgData, "JPEG", margin, position, printWidth, printHeight);
-        heightLeft -= pageHeight;
+        heightLeft -= (pageHeight - margin * 2);
       }
     }
 
@@ -73,7 +78,7 @@ export async function generateAndSharePDF(
       lastModified: Date.now(),
     });
 
-    // 3. Mobile Check: Native Share Sheet (attaches .pdf file to WhatsApp)
+    // 1. Mobile Browsers (Android / iOS) -> Native Share Sheet (attaches .pdf directly to WhatsApp)
     const canShareFiles =
       typeof navigator !== "undefined" &&
       typeof navigator.canShare === "function" &&
@@ -88,7 +93,7 @@ export async function generateAndSharePDF(
       return;
     }
 
-    // 4. PC Desktop Fallback: Instant download + open WhatsApp Web
+    // 2. PC / Desktop Fallback: Instant download + open WhatsApp Web
     const blobUrl = URL.createObjectURL(pdfBlob);
     const downloadLink = document.createElement("a");
     downloadLink.href = blobUrl;
@@ -103,10 +108,10 @@ export async function generateAndSharePDF(
       cleanMobile = `91${cleanMobile}`;
     }
 
-    const noteText = `Dr. Ghule Dental Care: Your PDF (${fullFileName}) has been downloaded to your computer. Please attach and send it in this chat.`;
+    const noteText = `Dr. Ghule Dental Care: Your PDF (${fullFileName}) has been saved to your downloads. You can attach it to this chat.`;
     const waUrl = cleanMobile
-      ? `https://api.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
+      ? `https://web.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
+      : `https://web.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
 
     window.open(waUrl, "_blank", "noopener,noreferrer");
   } catch (error: any) {
@@ -114,6 +119,6 @@ export async function generateAndSharePDF(
       return;
     }
     console.error("PDF generation error:", error);
-    alert("Could not generate PDF directly. Please use 'Print' -> 'Save as PDF'.");
+    alert("Could not generate PDF directly. Please use 'Print Selected Sections' -> 'Save as PDF'.");
   }
 }
