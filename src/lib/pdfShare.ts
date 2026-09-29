@@ -1,9 +1,35 @@
 /**
  * Universal PDF Generator & WhatsApp File Sharer
- * Generates an actual PDF file from any HTML element using html2pdf.js
- * - On Mobile: Uses Web Share API (navigator.share with files) to attach the actual .pdf in WhatsApp.
- * - On Desktop/PC: Automatically downloads the .pdf and opens WhatsApp Web with the patient's chat.
+ * Dynamically loads html2pdf from CDN without local bundle dependencies.
+ * - On Mobile: Uses Web Share API (navigator.share with files) to attach the actual .pdf to WhatsApp.
+ * - On Desktop/PC: Downloads the .pdf to the PC and opens WhatsApp Web with the patient's contact.
  */
+
+function loadHtml2PdfCDN(): Promise<any> {
+  return new Promise((resolve, reject) => {
+    if ((window as any).html2pdf) {
+      resolve((window as any).html2pdf);
+      return;
+    }
+
+    const script = document.createElement("script");
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+    script.integrity = "sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWQV46GjG488au79NPxK8c2D+rYd5f5mJm9wKj3s1N2xI5f/gXp4nF5D9e0s+A==";
+    script.crossOrigin = "anonymous";
+    script.referrerPolicy = "no-referrer";
+
+    script.onload = () => {
+      if ((window as any).html2pdf) {
+        resolve((window as any).html2pdf);
+      } else {
+        reject(new Error("html2pdf failed to initialize."));
+      }
+    };
+
+    script.onerror = () => reject(new Error("Failed to load html2pdf script from CDN."));
+    document.head.appendChild(script);
+  });
+}
 
 export async function generateAndSharePDF(
   elementId: string,
@@ -17,15 +43,12 @@ export async function generateAndSharePDF(
     return;
   }
 
-  // Ensure clean filename
   const cleanBaseName = (fileName || "Dr-Ghule-Dental-Care-Document")
     .replace(/[^a-zA-Z0-9_-]/g, "_");
   const fullFileName = `${cleanBaseName}.pdf`;
 
   try {
-    // Dynamic import to support client-side bundling
-    const html2pdfModule = await import("html2pdf.js");
-    const html2pdf = (html2pdfModule as any).default || html2pdfModule;
+    const html2pdf = await loadHtml2PdfCDN();
 
     const opt = {
       margin: [10, 10, 10, 10],
@@ -35,7 +58,6 @@ export async function generateAndSharePDF(
       jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
     };
 
-    // Generate PDF Blob directly from HTML DOM
     const pdfBlob: Blob = await html2pdf()
       .set(opt)
       .from(element)
@@ -46,7 +68,7 @@ export async function generateAndSharePDF(
       lastModified: Date.now(),
     });
 
-    // Check if device supports direct file sharing (Android & iOS mobile browsers)
+    // 1. Mobile Browsers (Android / iOS) -> Native Share Sheet (attaches file to WhatsApp)
     const canShareFiles =
       typeof navigator !== "undefined" &&
       typeof navigator.canShare === "function" &&
@@ -61,8 +83,7 @@ export async function generateAndSharePDF(
       return;
     }
 
-    // Desktop / Fallback Workflow:
-    // 1. Trigger instant download of the PDF file to local PC
+    // 2. Desktop Fallback (PC / Mac) -> Auto-download PDF & open WhatsApp Web
     const blobUrl = URL.createObjectURL(pdfBlob);
     const downloadLink = document.createElement("a");
     downloadLink.href = blobUrl;
@@ -72,21 +93,19 @@ export async function generateAndSharePDF(
     document.body.removeChild(downloadLink);
     setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 
-    // 2. Open WhatsApp Web with patient number prefilled
     let cleanMobile = (patientMobile || "").replace(/\D/g, "");
     if (cleanMobile.length === 10) {
       cleanMobile = `91${cleanMobile}`;
     }
 
-    const noteText = `Dr. Ghule Dental Care: Your PDF document (${fullFileName}) has been generated and downloaded to your computer. Please attach and send it here.`;
+    const noteText = `Dr. Ghule Dental Care: Your PDF document (${fullFileName}) has been saved to your downloads. You can attach it to this chat.`;
     const waUrl = cleanMobile
-      ? `https://web.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
-      : `https://web.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
+      ? `https://api.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
 
     window.open(waUrl, "_blank", "noopener,noreferrer");
   } catch (error: any) {
     if (error.name === "AbortError") {
-      // User cancelled native share sheet
       return;
     }
     console.error("PDF generation or sharing error:", error);
