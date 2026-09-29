@@ -658,73 +658,91 @@ export function ClinicalRecordsPage() {
                           {rec.recallPeriod || "N/A"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => setViewRecord(rec)}
-                          title="View Complete Exam"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setEditingRecordId(rec.id);
-                            setSelectedPatientId(rec.patientId);
-                            setChiefComplaint(rec.chiefComplaint);
-                            setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
-                            setSelectedMedicalHistory(rec.pastMedicalHistory || []);
-                            setMedications(rec.medications || "");
-                            setPhysicianName(rec.physicianName || "");
-                            setPhysicianContact(rec.physicianContact || "");
-                            setPastDentalHistory(rec.pastDentalHistory || "");
-                            setExtraoralExam(rec.extraoralExamination || "");
-                            setOdontogramData(rec.odontogramData || {});
-                            const keys = Object.keys(rec.odontogramData || {});
-                            setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
-                            setPeriodontalNotes(rec.periodontalStatus || "");
-                            setOcclusionNotes(rec.occlusion || "");
-                            setOrthodonticFindings(rec.orthodonticFindings || []);
-                            setDiagnosisList(rec.diagnosis || []);
-                            setRecallPeriod(rec.recallPeriod === "Not Specified" ? "" : rec.recallPeriod || "");
-                            setClinicalNotes(rec.clinicalNotes || "");
-                            setIsFormOpen(true);
-                          }}
-                          title="Edit Clinical Examination"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Edit className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setViewRecord(rec);
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Print Record"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Printer className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setViewRecord(rec);
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Share Record PDF"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
-                        >
-                          <Share2 className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDeleteRecordId(rec.id);
-                            setAdminPassword("");
-                            setPasswordError(false);
-                          }}
-                          title="Delete Exam"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {/* 1. View: Blue */}
+                          <button
+                            type="button"
+                            onClick={() => setViewRecord(rec)}
+                            title="View Complete Exam"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                          </button>
+
+                          {/* 2. Edit: Amber */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRecordId(rec.id);
+                              setSelectedPatientId(rec.patientId);
+                              setChiefComplaint(rec.chiefComplaint);
+                              setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
+                              setSelectedMedicalHistory(rec.pastMedicalHistory || []);
+                              setMedications(rec.medications || "");
+                              setPhysicianName(rec.physicianName || "");
+                              setPhysicianContact(rec.physicianContact || "");
+                              setPastDentalHistory(rec.pastDentalHistory || "");
+                              setExtraoralExam(rec.extraoralExamination || "");
+                              setOdontogramData(rec.odontogramData || {});
+                              const keys = Object.keys(rec.odontogramData || {});
+                              setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
+                              setPeriodontalNotes(rec.periodontalStatus || "");
+                              setOcclusionNotes(rec.occlusion || "");
+                              setOrthodonticFindings(rec.orthodonticFindings || []);
+                              setDiagnosisList(rec.diagnosis || []);
+                              setRecallPeriod(rec.recallPeriod === "Not Specified" ? "" : rec.recallPeriod || "");
+                              setClinicalNotes(rec.clinicalNotes || "");
+                              setIsFormOpen(true);
+                            }}
+                            title="Edit Clinical Examination"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                          >
+                            <Edit className="size-3.5" />
+                          </button>
+
+                          {/* 3. Print: Purple */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewRecord(rec);
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            title="Print Record"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
+
+                          {/* 4. Share: Emerald */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const patName = pat?.name || "Patient";
+                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\nPatient: ${patName} (${pat?.registrationId || ""})\nDate: ${rec.date}\nChief Complaint: ${rec.chiefComplaint}\nDiagnosis: ${rec.diagnosis?.join(", ") || "—"}\nRecall: ${rec.recallPeriod || "As advised"}`;
+                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                              window.open(waUrl, "_blank", "noopener,noreferrer");
+                            }}
+                            title="Share via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                          >
+                            <Share2 className="size-3.5" />
+                          </button>
+
+                          {/* 5. Delete: Rose */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteRecordId(rec.id);
+                              setAdminPassword("");
+                              setPasswordError(false);
+                            }}
+                            title="Delete Exam (ADMIN123 Required)"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1858,11 +1876,11 @@ export function ClinicalRecordsPage() {
               <div className="space-y-1.5">
                 <p><strong>Chief Complaint:</strong> {viewRecord.chiefComplaint}</p>
                 {viewRecord.historyOfPresentIllness && <p><strong>HPI:</strong> {viewRecord.historyOfPresentIllness}</p>}
-                {viewRecord.pastMedicalHistory?.length > 0 && (
+                {viewRecord.pastMedicalHistory && viewRecord.pastMedicalHistory.length > 0 && (
                   <p><strong>Medical History:</strong> {viewRecord.pastMedicalHistory.join(", ")}</p>
                 )}
                 {viewRecord.medications && <p><strong>Medications:</strong> {viewRecord.medications}</p>}
-                {viewRecord.diagnosis?.length > 0 && (
+                {viewRecord.diagnosis && viewRecord.diagnosis.length > 0 && (
                   <p><strong>Diagnosis:</strong> {viewRecord.diagnosis.join(", ")}</p>
                 )}
                 {viewRecord.recallPeriod && (
