@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   TrendingDown,
-  DollarSign,
   Plus,
   Trash2,
   Edit,
@@ -11,10 +10,7 @@ import {
   Eye,
   ShieldAlert,
   Search,
-  Users,
-  Calendar,
   X,
-  CheckCircle,
   FileText,
   UserPlus,
 } from "lucide-react";
@@ -24,6 +20,7 @@ import {
   ExpenseRecord,
   getCurrentUserSession,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/expenses")({
@@ -83,6 +80,7 @@ export function ExpensesView() {
     }
   });
 
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [activeTab, setActiveTab] = useState<"ledger" | "payroll" | "staff">("ledger");
@@ -126,57 +124,106 @@ export function ExpensesView() {
     }
   }, [staffList]);
 
+  // Load live expenses and staff from Supabase cloud on mount
   useEffect(() => {
-    const raw = getLocalExpenses();
-    if (raw.length === 0) {
-      const initial: ExpenseEntry[] = [
-        {
-          id: "exp-1",
-          date: new Date().toLocaleDateString("en-GB"),
-          description: "Dental Assistant Salary",
-          category: "Salary of staff",
-          recipient: "Pooja (Clinic Assistant)",
-          paymentMode: "Bank Transfer",
-          amount: 12000,
-          status: "Paid",
-          month: MONTHS[new Date().getMonth()],
-        },
-        {
-          id: "exp-2",
-          date: new Date().toLocaleDateString("en-GB"),
-          description: "Dental Lab Zirconia & PFM Crowns",
-          category: "Lab bill",
-          recipient: "Precision Dental Lab",
-          paymentMode: "UPI",
-          amount: 14500,
-          status: "Due",
-        },
-        {
-          id: "exp-3",
-          date: new Date().toLocaleDateString("en-GB"),
-          description: "Clinic Electricity Bill",
-          category: "Electricity bill",
-          recipient: "MSEDCL",
-          paymentMode: "UPI",
-          amount: 3800,
-          status: "Paid",
-        },
-        {
-          id: "exp-4",
-          date: new Date().toLocaleDateString("en-GB"),
-          description: "Composite & Endodontic Files Purchase",
-          category: "Purchases",
-          recipient: "Apex Dental Supplies",
-          paymentMode: "Card",
-          amount: 9200,
-          status: "Paid",
-        },
-      ];
-      setExpenses(initial);
-      saveLocalExpenses(initial as ExpenseRecord[]);
-    } else {
-      setExpenses(raw as ExpenseEntry[]);
+    async function loadCloudExpensesData() {
+      try {
+        const { data: cloudExpenses, error: expError } = await supabase
+          .from("expenses")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!expError && cloudExpenses && cloudExpenses.length > 0) {
+          const formatted: ExpenseEntry[] = cloudExpenses.map((e: any) => ({
+            id: e.id,
+            date: e.date,
+            description: e.description,
+            category: e.category,
+            recipient: e.recipient || "—",
+            paymentMode: e.payment_mode || "UPI",
+            amount: Number(e.amount || 0),
+            status: (e.status as "Paid" | "Due") || "Paid",
+            month: e.month,
+          }));
+          setExpenses(formatted);
+          saveLocalExpenses(formatted as ExpenseRecord[]);
+        } else {
+          const raw = getLocalExpenses();
+          if (raw.length > 0) {
+            setExpenses(raw as ExpenseEntry[]);
+          } else {
+            const initial: ExpenseEntry[] = [
+              {
+                id: "exp-1",
+                date: new Date().toLocaleDateString("en-GB"),
+                description: "Dental Assistant Salary",
+                category: "Salary of staff",
+                recipient: "Pooja (Clinic Assistant)",
+                paymentMode: "Bank Transfer",
+                amount: 12000,
+                status: "Paid",
+                month: MONTHS[new Date().getMonth()],
+              },
+              {
+                id: "exp-2",
+                date: new Date().toLocaleDateString("en-GB"),
+                description: "Dental Lab Zirconia & PFM Crowns",
+                category: "Lab bill",
+                recipient: "Precision Dental Lab",
+                paymentMode: "UPI",
+                amount: 14500,
+                status: "Due",
+              },
+              {
+                id: "exp-3",
+                date: new Date().toLocaleDateString("en-GB"),
+                description: "Clinic Electricity Bill",
+                category: "Electricity bill",
+                recipient: "MSEDCL",
+                paymentMode: "UPI",
+                amount: 3800,
+                status: "Paid",
+              },
+              {
+                id: "exp-4",
+                date: new Date().toLocaleDateString("en-GB"),
+                description: "Composite & Endodontic Files Purchase",
+                category: "Purchases",
+                recipient: "Apex Dental Supplies",
+                paymentMode: "Card",
+                amount: 9200,
+                status: "Paid",
+              },
+            ];
+            setExpenses(initial);
+            saveLocalExpenses(initial as ExpenseRecord[]);
+          }
+        }
+
+        const { data: cloudStaff, error: staffError } = await supabase
+          .from("staff")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!staffError && cloudStaff && cloudStaff.length > 0) {
+          const formattedStaff: StaffMember[] = cloudStaff.map((s: any) => ({
+            id: s.id,
+            name: s.name,
+            role: s.role,
+            monthlySalary: Number(s.monthly_salary || 0),
+            contactNumber: s.contact_number,
+            joiningDate: s.joining_date,
+          }));
+          setStaffList(formattedStaff);
+          localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(formattedStaff));
+        }
+      } catch (e) {
+        console.error("Cloud expenses sync error:", e);
+      } finally {
+        setLoading(false);
+      }
     }
+    loadCloudExpensesData();
   }, []);
 
   const categories = [
@@ -238,7 +285,7 @@ export function ExpensesView() {
     setShowAddModal(true);
   };
 
-  const handleSaveExpense = (e: React.FormEvent) => {
+  const handleSaveExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title || !amount) {
       alert("Please fill in title and amount.");
@@ -246,47 +293,51 @@ export function ExpensesView() {
     }
 
     const recDate = date ? new Date(date).toLocaleDateString("en-GB") : new Date().toLocaleDateString("en-GB");
+    const numAmount = parseFloat(amount) || 0;
+    const expRecipient = recipient || "Vendor / Staff";
+    const recordId = editingExpenseId || `exp-${Date.now()}`;
 
+    const newRecord: ExpenseEntry = {
+      id: recordId,
+      date: recDate,
+      description: title,
+      category,
+      recipient: expRecipient,
+      paymentMode,
+      amount: numAmount,
+      status,
+      month: category === "Salary of staff" ? salaryMonth : undefined,
+    };
+
+    let updated: ExpenseEntry[];
     if (editingExpenseId) {
-      const updated = expenses.map((exp) => {
-        if (exp.id === editingExpenseId) {
-          return {
-            ...exp,
-            date: recDate,
-            description: title,
-            category,
-            recipient: recipient || "Vendor / Staff",
-            paymentMode,
-            amount: parseFloat(amount) || 0,
-            status,
-            month: category === "Salary of staff" ? salaryMonth : undefined,
-          };
-        }
-        return exp;
-      });
-      setExpenses(updated);
-      saveLocalExpenses(updated as ExpenseRecord[]);
+      updated = expenses.map((exp) => (exp.id === editingExpenseId ? newRecord : exp));
     } else {
-      const newRecord: ExpenseEntry = {
-        id: `exp-${Date.now()}`,
+      updated = [newRecord, ...expenses];
+    }
+
+    setExpenses(updated);
+    saveLocalExpenses(updated as ExpenseRecord[]);
+    setShowAddModal(false);
+
+    try {
+      await supabase.from("expenses").upsert({
+        id: recordId,
         date: recDate,
         description: title,
         category,
-        recipient: recipient || "Vendor / Staff",
-        paymentMode,
-        amount: parseFloat(amount) || 0,
+        recipient: expRecipient,
+        payment_mode: paymentMode,
+        amount: numAmount,
         status,
-        month: category === "Salary of staff" ? salaryMonth : undefined,
-      };
-      const updated = [newRecord, ...expenses];
-      setExpenses(updated);
-      saveLocalExpenses(updated as ExpenseRecord[]);
+        month: category === "Salary of staff" ? salaryMonth : null,
+      });
+    } catch (err) {
+      console.error("Cloud expense upsert failed:", err);
     }
-
-    setShowAddModal(false);
   };
 
-  const handleSaveStaff = (e: React.FormEvent) => {
+  const handleSaveStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newStaffName.trim() || !newStaffSalary) {
       alert("Please enter Staff Name and Monthly Salary.");
@@ -302,12 +353,28 @@ export function ExpensesView() {
       joiningDate: new Date().toISOString().slice(0, 10),
     };
 
-    setStaffList([...staffList, newStaff]);
+    const updated = [...staffList, newStaff];
+    setStaffList(updated);
+    localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+
     setNewStaffName("");
     setNewStaffRole("");
     setNewStaffSalary("");
     setNewStaffContact("");
     setShowAddStaffModal(false);
+
+    try {
+      await supabase.from("staff").upsert({
+        id: newStaff.id,
+        name: newStaff.name,
+        role: newStaff.role,
+        monthly_salary: newStaff.monthlySalary,
+        contact_number: newStaff.contactNumber || null,
+        joining_date: newStaff.joiningDate || null,
+      });
+    } catch (err) {
+      console.error("Cloud staff upsert failed:", err);
+    }
   };
 
   const promptDeleteExpense = (id: string) => {
@@ -324,7 +391,7 @@ export function ExpensesView() {
     setPasswordError("");
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (adminPasswordInput !== "ADMIN123") {
       setPasswordError("Incorrect owner password. Authorization failed.");
       return;
@@ -334,9 +401,25 @@ export function ExpensesView() {
       const updated = expenses.filter((e) => e.id !== deleteTargetId);
       setExpenses(updated);
       saveLocalExpenses(updated as ExpenseRecord[]);
+
+      try {
+        await supabase.from("expenses").delete().eq("id", deleteTargetId);
+      } catch (err) {
+        console.error("Cloud expense delete failed:", err);
+      }
+
       setDeleteTargetId(null);
     } else if (deleteStaffId) {
-      setStaffList(staffList.filter((s) => s.id !== deleteStaffId));
+      const updated = staffList.filter((s) => s.id !== deleteStaffId);
+      setStaffList(updated);
+      localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
+
+      try {
+        await supabase.from("staff").delete().eq("id", deleteStaffId);
+      } catch (err) {
+        console.error("Cloud staff delete failed:", err);
+      }
+
       setDeleteStaffId(null);
     }
 
@@ -369,7 +452,7 @@ export function ExpensesView() {
             Clinic Expenses & Staff Payroll
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Manage operating expenses, vendor bills, purchases, and month-wise staff salary payroll records.
+            Manage operating expenses, vendor bills, purchases, and month-wise staff salary payroll records with cloud sync.
           </p>
         </div>
 
@@ -502,10 +585,16 @@ export function ExpensesView() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
-                {filteredExpenses.length === 0 ? (
+                {loading ? (
                   <tr>
                     <td colSpan={8} className="py-8 text-center text-slate-400">
-                      No expense records found.
+                      Syncing expenses from cloud...
+                    </td>
+                  </tr>
+                ) : filteredExpenses.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-slate-400">
+                      No expense records found. Click &quot;Record New Expense&quot; to begin.
                     </td>
                   </tr>
                 ) : (
