@@ -1,8 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   LineChart,
-  Users,
   DollarSign,
   TrendingUp,
   AlertCircle,
@@ -19,9 +18,13 @@ import {
   BillRecord,
   TreatmentPlanRecord,
   WorkdoneItem,
-  exportPatientsToCSV,
-  exportExpensesToCSV,
+  syncPatientsFromCloud,
+  syncBillsFromCloud,
+  syncReceiptsFromCloud,
+  syncTreatmentPlansFromCloud,
+  syncWorkdoneFromCloud,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/_authenticated/analysis")({
   component: AnalysisPage,
@@ -36,58 +39,115 @@ const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 
 export function AnalysisPage() {
   const [periodMode, setPeriodMode] = useState<"month" | "financialYear">("month");
-  const [selectedFY, setSelectedFY] = useState<string>("2025-2026");
+  const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
+  const [loading, setLoading] = useState(true);
 
-  // Read data from central stores
-  const patients: Patient[] = useMemo(() => {
+  // Read data states
+  const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
+    try {
+      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [bills, setBills] = useState<BillRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [receipts, setReceipts] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [expenses, setExpenses] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [workdoneList, setWorkdoneList] = useState<WorkdoneItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Sync all data from Supabase Cloud on mount
+  useEffect(() => {
+    async function loadCloudAnalyticsData() {
+      try {
+        const [cloudPts, cloudBills, cloudReceipts, cloudPlans, cloudWork] =
+          await Promise.all([
+            syncPatientsFromCloud(),
+            syncBillsFromCloud(),
+            syncReceiptsFromCloud(),
+            syncTreatmentPlansFromCloud(),
+            syncWorkdoneFromCloud(),
+          ]);
+
+        if (cloudPts) setPatients(cloudPts);
+        if (cloudBills) setBills(cloudBills);
+        if (cloudReceipts) setReceipts(cloudReceipts);
+        if (cloudPlans) setTreatmentPlans(cloudPlans);
+        if (cloudWork) setWorkdoneList(cloudWork);
+
+        // Fetch expenses directly
+        const { data: cloudExpenses } = await supabase
+          .from("expenses")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (cloudExpenses && cloudExpenses.length > 0) {
+          setExpenses(cloudExpenses);
+          localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(cloudExpenses));
+        }
+      } catch (err) {
+        console.error("Cloud analysis sync error:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCloudAnalyticsData();
   }, []);
 
-  const bills: BillRecord[] = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(BILLS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  const receipts: any[] = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  const expenses: any[] = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  const treatmentPlans: TreatmentPlanRecord[] = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  const workdoneList: WorkdoneItem[] = useMemo(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  }, []);
-
-  // Dynamically generate Financial Years (from 2024 up to 2035) so future years are always available
+  // Dynamically generate Financial Years
   const availableFinancialYears = useMemo(() => {
     const yearsSet = new Set<string>();
-    const currentYear = new Date().getFullYear();
-    const currentMonth = new Date().getMonth() + 1;
-    const defaultStartYear = currentMonth >= 4 ? currentYear : currentYear - 1;
-
-    // Generate range from 2024 to 2035
     for (let yr = 2024; yr <= 2035; yr++) {
       yearsSet.add(`${yr}-${yr + 1}`);
     }
 
-    // Also scan patient records and expenses to include any custom years
     patients.forEach((p) => {
       if (p.createdAt) {
         const d = new Date(p.createdAt);
@@ -97,6 +157,7 @@ export function AnalysisPage() {
         yearsSet.add(`${startYr}-${startYr + 1}`);
       }
     });
+
     expenses.forEach((e) => {
       if (e.date) {
         let d: Date;
@@ -118,22 +179,67 @@ export function AnalysisPage() {
     return Array.from(yearsSet).sort().reverse();
   }, [patients, expenses]);
 
+  // Helper to check if a date falls into a given Financial Year (April 1 to March 31)
+  const isDateInFY = (dateStr: string | undefined, fy: string) => {
+    if (!dateStr || fy === "All") return true;
+    let d: Date | null = null;
+    if (dateStr.includes("/")) {
+      const parts = dateStr.split("/");
+      if (parts.length === 3) d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+    } else if (dateStr.includes("-")) {
+      d = new Date(dateStr);
+    }
+    if (!d || isNaN(d.getTime())) return true;
+
+    const [startYearStr, endYearStr] = fy.split("-");
+    const startYear = parseInt(startYearStr, 10);
+    const endYear = parseInt(endYearStr, 10);
+
+    const startDate = new Date(startYear, 3, 1); // 1st April
+    const endDate = new Date(endYear, 2, 31, 23, 59, 59); // 31st March
+
+    return d >= startDate && d <= endDate;
+  };
+
+  // Filtered dataset according to selected Financial Year
+  const fyFilteredPatients = useMemo(() => {
+    if (selectedFY === "All") return patients;
+    return patients.filter((p) => {
+      const regYear = p.registrationId ? parseInt(p.registrationId.substring(0, 4), 10) : 0;
+      const regMonth = p.registrationId ? parseInt(p.registrationId.substring(5, 7), 10) : 0;
+      if (regYear && regMonth) {
+        const fyStart = regMonth >= 4 ? regYear : regYear - 1;
+        return `${fyStart}-${fyStart + 1}` === selectedFY;
+      }
+      return isDateInFY(p.createdAt, selectedFY);
+    });
+  }, [patients, selectedFY]);
+
+  const fyFilteredReceipts = useMemo(() => {
+    return receipts.filter((r) => isDateInFY(r.date || r.isoDate, selectedFY));
+  }, [receipts, selectedFY]);
+
+  const fyFilteredExpenses = useMemo(() => {
+    return expenses.filter((e) => isDateInFY(e.date, selectedFY));
+  }, [expenses, selectedFY]);
+
   // Total Income collected from receipts
   const totalRevenueCollected = useMemo(() => {
-    return receipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-  }, [receipts]);
+    return fyFilteredReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  }, [fyFilteredReceipts]);
 
   // Total clinic expenses
   const totalClinicExpenses = useMemo(() => {
-    return expenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-  }, [expenses]);
+    return fyFilteredExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+  }, [fyFilteredExpenses]);
 
   const netClinicMargin = totalRevenueCollected - totalClinicExpenses;
 
   // Monthly Period-Wise Patient Volume Breakdown
   const monthlyBreakdown = useMemo(() => {
     const map: Record<string, { total: number; consultOnly: number; treatment: number; income: number }> = {};
-    patients.forEach((p) => {
+    
+    fyFilteredPatients.forEach((p) => {
       const monthKey = p.registrationId ? p.registrationId.substring(0, 7) : new Date().toISOString().substring(0, 7);
       if (!map[monthKey]) {
         map[monthKey] = { total: 0, consultOnly: 0, treatment: 0, income: 0 };
@@ -145,7 +251,8 @@ export function AnalysisPage() {
         map[monthKey].consultOnly += 1;
       }
     });
-    receipts.forEach((r) => {
+
+    fyFilteredReceipts.forEach((r) => {
       let key = new Date().toISOString().substring(0, 7);
       if (r.date && r.date.includes("/")) {
         const parts = r.date.split("/");
@@ -158,6 +265,49 @@ export function AnalysisPage() {
       }
       map[key].income += Number(r.amount) || 0;
     });
+
+    return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
+  }, [fyFilteredPatients, fyFilteredReceipts]);
+
+  // Financial Year Breakdown (Grouped by FY)
+  const fyBreakdown = useMemo(() => {
+    const map: Record<string, { total: number; consultOnly: number; treatment: number; income: number }> = {};
+
+    patients.forEach((p) => {
+      let fyKey = "2026-2027";
+      const regYear = p.registrationId ? parseInt(p.registrationId.substring(0, 4), 10) : 0;
+      const regMonth = p.registrationId ? parseInt(p.registrationId.substring(5, 7), 10) : 0;
+      if (regYear && regMonth) {
+        const fyStart = regMonth >= 4 ? regYear : regYear - 1;
+        fyKey = `${fyStart}-${fyStart + 1}`;
+      }
+      if (!map[fyKey]) map[fyKey] = { total: 0, consultOnly: 0, treatment: 0, income: 0 };
+      map[fyKey].total += 1;
+      if (p.treatmentCharges && p.treatmentCharges > 0) {
+        map[fyKey].treatment += 1;
+      } else {
+        map[fyKey].consultOnly += 1;
+      }
+    });
+
+    receipts.forEach((r) => {
+      let d: Date | null = null;
+      if (r.date && r.date.includes("/")) {
+        const parts = r.date.split("/");
+        if (parts.length === 3) d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
+      } else if (r.date && r.date.includes("-")) {
+        d = new Date(r.date);
+      }
+      if (d && !isNaN(d.getTime())) {
+        const yr = d.getFullYear();
+        const m = d.getMonth() + 1;
+        const startYr = m >= 4 ? yr : yr - 1;
+        const fyKey = `${startYr}-${startYr + 1}`;
+        if (!map[fyKey]) map[fyKey] = { total: 0, consultOnly: 0, treatment: 0, income: 0 };
+        map[fyKey].income += Number(r.amount) || 0;
+      }
+    });
+
     return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
   }, [patients, receipts]);
 
@@ -182,8 +332,8 @@ export function AnalysisPage() {
 
   // Incomplete / Balance Due Patient Cases
   const balanceDuePatients = useMemo(() => {
-    return patients.filter((p) => (p.outstandingBalance || 0) > 0);
-  }, [patients]);
+    return fyFilteredPatients.filter((p) => (p.outstandingBalance || 0) > 0);
+  }, [fyFilteredPatients]);
 
   // Treatment Pending Cases (from Workdone)
   const treatmentPendingCases = useMemo(() => {
@@ -201,6 +351,61 @@ export function AnalysisPage() {
     return Object.entries(stats).sort((a, b) => b[0].localeCompare(a[0]));
   }, [patients]);
 
+  // Dynamic Browser CSV Exporters
+  const downloadCSV = (filename: string, csvContent: string) => {
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    link.setAttribute("href", url);
+    link.setAttribute("download", filename);
+    link.style.visibility = "hidden";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleExportPatientsCSV = () => {
+    const headers = [
+      "Registration ID",
+      "Patient Name",
+      "Age",
+      "Gender",
+      "Mobile",
+      "Address",
+      "Total Charges",
+      "Total Paid",
+      "Outstanding Balance",
+    ];
+    const rows = fyFilteredPatients.map((p) => [
+      `"${p.registrationId}"`,
+      `"${p.name}"`,
+      p.age,
+      `"${p.gender}"`,
+      `"${p.mobile}"`,
+      `"${p.address || ""}"`,
+      p.totalCharges || 0,
+      p.totalPaid || 0,
+      p.outstandingBalance || 0,
+    ]);
+    const csvContent = [headers.join(","), ...rows.map((e) => e.join(","))].join("\n");
+    downloadCSV(`Patients-FY-${selectedFY}.csv`, csvContent);
+  };
+
+  const handleExportExpensesCSV = () => {
+    const headers = ["Date", "Description", "Category", "Recipient", "Payment Mode", "Amount", "Status"];
+    const rows = fyFilteredExpenses.map((e) => [
+      `"${e.date}"`,
+      `"${e.description || ""}"`,
+      `"${e.category || ""}"`,
+      `"${e.recipient || ""}"`,
+      `"${e.payment_mode || e.paymentMode || ""}"`,
+      e.amount || 0,
+      `"${e.status || "Paid"}"`,
+    ]);
+    const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    downloadCSV(`Expenses-FY-${selectedFY}.csv`, csvContent);
+  };
+
   return (
     <div className="space-y-4 font-sans text-xs">
       {/* Top Banner */}
@@ -211,7 +416,7 @@ export function AnalysisPage() {
             Clinic Financial & Clinical Analysis
           </h1>
           <p className="text-xs text-muted-foreground">
-            Comprehensive overview of patient volumes, treatment performance, and period-wise statistics.
+            Comprehensive overview of patient volumes, treatment performance, period-wise statistics, and cloud sync.
           </p>
         </div>
 
@@ -236,7 +441,7 @@ export function AnalysisPage() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => exportPatientsToCSV(undefined, selectedFY)}
+              onClick={handleExportPatientsCSV}
               title="Download Patient Directory for selected Financial Year"
               className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
             >
@@ -245,7 +450,7 @@ export function AnalysisPage() {
             </button>
             <button
               type="button"
-              onClick={() => exportExpensesToCSV(undefined, selectedFY)}
+              onClick={handleExportExpensesCSV}
               title="Download Clinic Expenses for selected Financial Year"
               className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
             >
@@ -265,7 +470,7 @@ export function AnalysisPage() {
             className={`rounded-lg px-3 py-1.5 font-bold transition cursor-pointer ${
               periodMode === "month"
                 ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground"
+                : "text-muted-foreground hover:bg-muted"
             }`}
           >
             Month-wise
@@ -275,7 +480,7 @@ export function AnalysisPage() {
             className={`rounded-lg px-3 py-1.5 font-bold transition cursor-pointer ${
               periodMode === "financialYear"
                 ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground"
+                : "text-muted-foreground hover:bg-muted"
             }`}
           >
             Financial Year-wise
@@ -292,7 +497,7 @@ export function AnalysisPage() {
           <p className="font-mono text-xl font-bold text-emerald-600">
             ₹{totalRevenueCollected.toLocaleString("en-IN")}
           </p>
-          <span className="text-[10px] text-muted-foreground">From all receipts & instalments</span>
+          <span className="text-[10px] text-muted-foreground">From receipts & instalments ({selectedFY})</span>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
@@ -301,13 +506,17 @@ export function AnalysisPage() {
           <p className="font-mono text-xl font-bold text-destructive">
             ₹{totalClinicExpenses.toLocaleString("en-IN")}
           </p>
-          <span className="text-[10px] text-muted-foreground">Lab, payroll, supplies & overheads</span>
+          <span className="text-[10px] text-muted-foreground">Lab, payroll, supplies & overheads ({selectedFY})</span>
         </div>
         <div className="rounded-2xl border border-border bg-card p-4 shadow-xs">
           <span className="text-[11px] font-semibold text-muted-foreground block mb-1">
             Net Clinic Balance Margin
           </span>
-          <p className={`font-mono text-xl font-bold ${netClinicMargin >= 0 ? "text-emerald-600" : "text-destructive"}`}>
+          <p
+            className={`font-mono text-xl font-bold ${
+              netClinicMargin >= 0 ? "text-emerald-600" : "text-destructive"
+            }`}
+          >
             ₹{netClinicMargin.toLocaleString("en-IN")}
           </p>
           <span className="text-[10px] text-muted-foreground">Revenue minus operating expenses</span>
@@ -350,16 +559,42 @@ export function AnalysisPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {monthlyBreakdown.length === 0 ? (
+              {loading ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
-                    No period data recorded yet.
+                    Syncing analytics from cloud...
+                  </td>
+                </tr>
+              ) : periodMode === "month" ? (
+                monthlyBreakdown.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
+                      No monthly data recorded yet for {selectedFY}.
+                    </td>
+                  </tr>
+                ) : (
+                  monthlyBreakdown.map(([monthKey, stat]) => (
+                    <tr key={monthKey} className="hover:bg-muted/30 transition-colors">
+                      <td className="px-4 py-2.5 font-mono font-bold text-primary">{monthKey}</td>
+                      <td className="px-4 py-2.5 font-mono font-semibold">{stat.total}</td>
+                      <td className="px-4 py-2.5 font-mono text-muted-foreground">{stat.consultOnly}</td>
+                      <td className="px-4 py-2.5 font-mono font-semibold text-emerald-600">{stat.treatment}</td>
+                      <td className="px-4 py-2.5 font-mono font-bold text-right text-foreground">
+                        ₹{stat.income.toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  ))
+                )
+              ) : fyBreakdown.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
+                    No financial year data available yet.
                   </td>
                 </tr>
               ) : (
-                monthlyBreakdown.map(([monthKey, stat]) => (
-                  <tr key={monthKey} className="hover:bg-muted/30 transition-colors">
-                    <td className="px-4 py-2.5 font-mono font-bold text-primary">{monthKey}</td>
+                fyBreakdown.map(([fyKey, stat]) => (
+                  <tr key={fyKey} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-4 py-2.5 font-mono font-bold text-primary">{fyKey}</td>
                     <td className="px-4 py-2.5 font-mono font-semibold">{stat.total}</td>
                     <td className="px-4 py-2.5 font-mono text-muted-foreground">{stat.consultOnly}</td>
                     <td className="px-4 py-2.5 font-mono font-semibold text-emerald-600">{stat.treatment}</td>
@@ -488,7 +723,9 @@ export function AnalysisPage() {
                 <tr key={yr} className="hover:bg-muted/30">
                   <td className="px-4 py-2.5 font-mono font-bold text-primary">{yr}</td>
                   <td className="px-4 py-2.5 font-mono font-semibold">{data.newPatients} new registrations</td>
-                  <td className="px-4 py-2.5 font-mono text-muted-foreground">{data.newPatients + treatmentPendingCases.length} total visits</td>
+                  <td className="px-4 py-2.5 font-mono text-muted-foreground">
+                    {data.newPatients + treatmentPendingCases.length} total visits
+                  </td>
                   <td className="px-4 py-2.5 font-mono font-bold text-right text-emerald-600">
                     {data.newPatients > 0 ? "100%" : "—"}
                   </td>
