@@ -17,6 +17,7 @@ import {
   CheckSquare,
   Receipt,
   SlidersHorizontal,
+  Loader2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -39,6 +40,7 @@ import {
   deletePatientFromCloud,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { generateAndSharePDF } from "@/lib/pdfShare";
 
 export const Route = createFileRoute("/_authenticated/complete-report")({
   component: CompleteReportPage,
@@ -148,6 +150,7 @@ export function CompleteReportPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
+  const [isSharingPdf, setIsSharingPdf] = useState(false);
 
   const [printConfig, setPrintConfig] = useState<PrintSectionsConfig>({
     demographics: true,
@@ -230,6 +233,28 @@ export function CompleteReportPage() {
       setAdminPassword("");
       setPasswordError(false);
     }
+  };
+
+  const handleSharePatientPDF = async (patient: Patient) => {
+    setViewingPatient(patient);
+    setSelectedPatientId(patient.id);
+    setActivePatientId(patient.id);
+
+    setIsSharingPdf(true);
+    // Allow DOM to render the printable-dossier container
+    setTimeout(async () => {
+      try {
+        const cleanName = `Dossier-${patient.name.replace(/\s+/g, "-")}-${patient.registrationId}`;
+        await generateAndSharePDF(
+          "printable-dossier",
+          cleanName,
+          patient.mobile,
+          `Patient Dossier - ${patient.name}`
+        );
+      } finally {
+        setIsSharingPdf(false);
+      }
+    }, 250);
   };
 
   const filteredPatients = patients.filter((p) => {
@@ -364,7 +389,7 @@ export function CompleteReportPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                          {/* 1. View / Open Dossier: Blue */}
+                          {/* 1. View Dossier: Blue */}
                           <button
                             type="button"
                             onClick={() => {
@@ -394,19 +419,13 @@ export function CompleteReportPage() {
                             <Printer className="size-3.5" />
                           </button>
 
-                          {/* 3. Share: Emerald */}
+                          {/* 3. Share Real PDF: Emerald */}
                           <button
                             type="button"
-                            onClick={() => {
-                              const patName = p.name || "Patient";
-                              const regId = p.registrationId || "";
-                              const dueText = p.outstandingBalance && p.outstandingBalance > 0 ? `Outstanding: ₹${p.outstandingBalance}` : "Account Settled";
-                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Complete Patient Dossier*\nPatient: ${patName} (${regId})\nContact: ${p.mobile}\nClinical Exams: ${patExams.length} record(s)\nDiagnostic Reports: ${patReps.length} file(s)\nStatus: ${dueText}`;
-                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                              window.open(waUrl, "_blank", "noopener,noreferrer");
-                            }}
-                            title="Share via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                            disabled={isSharingPdf}
+                            onClick={() => handleSharePatientPDF(p)}
+                            title="Generate & Share Real PDF via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
                           >
                             <Share2 className="size-3.5" />
                           </button>
@@ -451,6 +470,24 @@ export function CompleteReportPage() {
                 </p>
               </div>
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isSharingPdf}
+                  onClick={() => handleSharePatientPDF(viewingPatient)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+                >
+                  {isSharingPdf ? (
+                    <>
+                      <Loader2 className="size-3.5 animate-spin" />
+                      Generating PDF...
+                    </>
+                  ) : (
+                    <>
+                      <Share2 className="size-3.5" />
+                      Share PDF (WhatsApp)
+                    </>
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -812,22 +849,43 @@ export function CompleteReportPage() {
             </div>
 
             {/* Modal Bottom Actions (Hidden in Print) */}
-            <div className="print:hidden flex justify-end gap-2 pt-2 border-t border-border">
+            <div className="print:hidden flex justify-between items-center pt-2 border-t border-border">
               <button
                 type="button"
-                onClick={() => setViewingPatient(null)}
-                className="rounded-xl border border-border px-4 py-1.5 text-xs text-muted-foreground hover:bg-muted cursor-pointer"
+                disabled={isSharingPdf}
+                onClick={() => handleSharePatientPDF(viewingPatient)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
               >
-                Close
+                {isSharingPdf ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Generating PDF...
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="size-3.5" />
+                    Share PDF (WhatsApp)
+                  </>
+                )}
               </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
-              >
-                <Printer className="size-3.5" />
-                Print / Save PDF
-              </button>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewingPatient(null)}
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  Print Selected Sections
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -858,7 +916,7 @@ export function CompleteReportPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeletePatientId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
