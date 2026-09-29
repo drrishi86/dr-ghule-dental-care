@@ -362,54 +362,69 @@ export function CompleteReportPage() {
                           <span className="font-bold text-emerald-600">Settled</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => {
-                            setSelectedPatientId(p.id);
-                            setActivePatientId(p.id);
-                            setViewingPatient(p);
-                          }}
-                          title="Generate Complete Dossier"
-                          className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/20 cursor-pointer"
-                        >
-                          <ClipboardList className="size-3" />
-                          View Dossier
-                        </button>
-                        <button
-                          onClick={() => {
-                            setSelectedPatientId(p.id);
-                            setActivePatientId(p.id);
-                            setViewingPatient(p);
-                            setTimeout(() => window.print(), 300);
-                          }}
-                          title="Print Complete Dossier"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Printer className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setSelectedPatientId(p.id);
-                            setActivePatientId(p.id);
-                            setViewingPatient(p);
-                            setTimeout(() => window.print(), 300);
-                          }}
-                          title="Share Complete Dossier PDF"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-primary transition cursor-pointer"
-                        >
-                          <Share2 className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDeletePatientId(p.id);
-                            setAdminPassword("");
-                            setPasswordError(false);
-                          }}
-                          title="Delete Patient Record"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          {/* 1. View / Open Dossier: Blue */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedPatientId(p.id);
+                              setActivePatientId(p.id);
+                              setViewingPatient(p);
+                            }}
+                            title="Generate Complete Dossier"
+                            className="inline-flex items-center gap-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 text-[11px] font-bold transition cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                            <span>View Dossier</span>
+                          </button>
+
+                          {/* 2. Print: Purple */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedPatientId(p.id);
+                              setActivePatientId(p.id);
+                              setViewingPatient(p);
+                              setTimeout(() => window.print(), 300);
+                            }}
+                            title="Print Complete Dossier"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
+
+                          {/* 3. Share: Emerald */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const patName = p.name || "Patient";
+                              const regId = p.registrationId || "";
+                              const dueText = p.outstandingBalance && p.outstandingBalance > 0 ? `Outstanding: ₹${p.outstandingBalance}` : "Account Settled";
+                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Complete Patient Dossier*\nPatient: ${patName} (${regId})\nContact: ${p.mobile}\nClinical Exams: ${patExams.length} record(s)\nDiagnostic Reports: ${patReps.length} file(s)\nStatus: ${dueText}`;
+                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                              window.open(waUrl, "_blank", "noopener,noreferrer");
+                            }}
+                            title="Share via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                          >
+                            <Share2 className="size-3.5" />
+                          </button>
+
+                          {/* 4. Delete: Rose */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeletePatientId(p.id);
+                              setAdminPassword("");
+                              setPasswordError(false);
+                            }}
+                            title="Delete Patient Record (ADMIN123 Required)"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -623,7 +638,7 @@ export function CompleteReportPage() {
                               <th className="p-1.5">Duration</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-border/40">
+                          <tbody className="divide-y border-border/40">
                             {items.map((it: any, idx: number) => (
                               <tr key={idx}>
                                 <td className="p-1.5 font-mono">{idx + 1}</td>
