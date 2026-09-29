@@ -3,8 +3,7 @@ import html2canvas from "html2canvas";
 
 /**
  * Universal High-Reliability PDF Generator & WhatsApp File Sharer
- * Works across Android, iOS, Chrome, Safari, and Desktop PC.
- * Safe for scanned images, Base64 data URLs, and complex patient dossiers.
+ * Uses an isolated off-screen render clone to avoid modal scroll/overflow freezes.
  */
 export async function generateAndSharePDF(
   elementId: string,
@@ -12,8 +11,8 @@ export async function generateAndSharePDF(
   patientMobile?: string,
   shareTitle?: string
 ): Promise<void> {
-  const element = document.getElementById(elementId);
-  if (!element) {
+  const original = document.getElementById(elementId);
+  if (!original) {
     alert("Document element not found for PDF export.");
     return;
   }
@@ -22,22 +21,32 @@ export async function generateAndSharePDF(
     .replace(/[^a-zA-Z0-9_-]/g, "_");
   const fullFileName = `${cleanBaseName}.pdf`;
 
-  try {
-    const originalScrollTop = element.scrollTop;
-    element.scrollTop = 0;
+  // Clone into clean off-screen container to completely bypass modal scroll/clipping
+  const clone = original.cloneNode(true) as HTMLElement;
+  clone.style.position = "fixed";
+  clone.style.left = "-9999px";
+  clone.style.top = "0";
+  clone.style.width = "794px"; // Standard A4 pixel width at 96 DPI
+  clone.style.maxWidth = "none";
+  clone.style.height = "auto";
+  clone.style.maxHeight = "none";
+  clone.style.overflow = "visible";
+  clone.style.backgroundColor = "#ffffff";
+  clone.style.zIndex = "-1000";
 
-    const canvas = await html2canvas(element, {
+  document.body.appendChild(clone);
+
+  try {
+    const canvas = await html2canvas(clone, {
       scale: 1.5,
       useCORS: true,
       allowTaint: true,
       logging: false,
       backgroundColor: "#ffffff",
-      imageTimeout: 5000,
+      imageTimeout: 4000,
     });
 
-    element.scrollTop = originalScrollTop;
-
-    const imgData = canvas.toDataURL("image/jpeg", 0.9);
+    const imgData = canvas.toDataURL("image/jpeg", 0.92);
 
     const pdf = new jsPDF({
       orientation: "portrait",
@@ -75,7 +84,7 @@ export async function generateAndSharePDF(
       lastModified: Date.now(),
     });
 
-    // 1. Mobile Browsers -> Native Share Sheet (attaches .pdf directly to WhatsApp)
+    // 1. Mobile Browsers -> Native Share Sheet (attaches file to WhatsApp)
     const canShareFiles =
       typeof navigator !== "undefined" &&
       typeof navigator.canShare === "function" &&
@@ -85,12 +94,12 @@ export async function generateAndSharePDF(
       await navigator.share({
         files: [pdfFile],
         title: shareTitle || "Dr. Ghule Dental Care",
-        text: `Dr. Ghule Dental Care & Root Canal Centre: Attached document for ${shareTitle || "Patient"}.`,
+        text: `Dr. Ghule Dental Care: Document for ${shareTitle || "Patient"}.`,
       });
       return;
     }
 
-    // 2. PC / Desktop Fallback: Instant download + open WhatsApp Web
+    // 2. PC / Desktop Fallback -> Download file + Open WhatsApp Web
     const blobUrl = URL.createObjectURL(pdfBlob);
     const downloadLink = document.createElement("a");
     downloadLink.href = blobUrl;
@@ -105,7 +114,7 @@ export async function generateAndSharePDF(
       cleanMobile = `91${cleanMobile}`;
     }
 
-    const noteText = `Dr. Ghule Dental Care: Your PDF (${fullFileName}) has been saved to your downloads. Please attach and send it in this chat.`;
+    const noteText = `Dr. Ghule Dental Care: Your PDF (${fullFileName}) has been saved to your downloads. You can attach it to this chat.`;
     const waUrl = cleanMobile
       ? `https://api.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
@@ -116,6 +125,11 @@ export async function generateAndSharePDF(
       return;
     }
     console.error("PDF generation error:", error);
-    alert("Could not generate PDF directly. Please use 'Print Selected Sections' -> 'Save as PDF'.");
+    alert("Could not generate PDF. Please use 'Print Selected Sections' -> 'Save as PDF'.");
+  } finally {
+    // Always clean up the off-screen clone from memory
+    if (clone && clone.parentNode) {
+      clone.parentNode.removeChild(clone);
+    }
   }
 }
