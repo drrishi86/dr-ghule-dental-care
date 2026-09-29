@@ -7,6 +7,7 @@ import {
   Trash2,
   Edit,
   Printer,
+  Share2,
   X,
   Lock,
   ArrowLeft,
@@ -696,42 +697,72 @@ export function TreatmentPlanPage() {
                       <td className="px-4 py-3 font-mono font-bold text-emerald-600">
                         ₹{plan.finalTreatmentCost}
                       </td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => setViewingPlan(plan)}
-                          title="View Plan"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => openEditPlan(plan)}
-                          title="Edit Plan"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Edit className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setViewingPlan(plan);
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Print Estimate"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Printer className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDeletePlanId(plan.id);
-                            setAdminPassword("");
-                            setPasswordError(false);
-                          }}
-                          title="Delete Plan"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {/* 1. View: Blue */}
+                          <button
+                            type="button"
+                            onClick={() => setViewingPlan(plan)}
+                            title="View Plan"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                          </button>
+
+                          {/* 2. Edit: Amber */}
+                          <button
+                            type="button"
+                            onClick={() => openEditPlan(plan)}
+                            title="Edit Plan"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                          >
+                            <Edit className="size-3.5" />
+                          </button>
+
+                          {/* 3. Print: Purple */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingPlan(plan);
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            title="Print Estimate"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
+
+                          {/* 4. Share: Emerald */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const patName = pat?.name || plan.patientName || "Patient";
+                              const regId = pat?.registrationId || plan.registrationId || "";
+                              const procList = planProcs.map((p) => `• ${p.procedure}${p.toothNo ? ` (#${p.toothNo})` : ""}: ₹${p.cost}`).join("\n");
+                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Treatment Plan & Estimate*\nPatient: ${patName} (${regId})\nDate: ${plan.date}\n\n*Proposed Procedures:*\n${procList}\n\nEstimated Total: ₹${plan.estimatedTotal}\nDiscount: ₹${plan.discount || 0}\n*Final Treatment Cost: ₹${plan.finalTreatmentCost}*`;
+                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                              window.open(waUrl, "_blank", "noopener,noreferrer");
+                            }}
+                            title="Share via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                          >
+                            <Share2 className="size-3.5" />
+                          </button>
+
+                          {/* 5. Delete: Rose */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeletePlanId(plan.id);
+                              setAdminPassword("");
+                              setPasswordError(false);
+                            }}
+                            title="Delete Plan (ADMIN123 Required)"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
