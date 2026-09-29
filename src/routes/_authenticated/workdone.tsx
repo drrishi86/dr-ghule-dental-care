@@ -24,7 +24,9 @@ import {
   setActivePatientId,
   Patient,
   WorkdoneItem,
+  syncPatientsFromCloud,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 import { generateAndSharePDF } from "@/lib/pdfShare";
 
 export const Route = createFileRoute("/_authenticated/workdone")({
@@ -177,6 +179,8 @@ export function WorkdonePage() {
     }
   });
 
+  const [loading, setLoading] = useState(true);
+
   // Modal & Search controls
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
@@ -214,13 +218,56 @@ export function WorkdonePage() {
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
   const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
 
+  // Fetch live patients, treatment plans, and workdone records from Supabase on mount
   useEffect(() => {
-    try {
-      localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(workdoneRecords));
-    } catch (e) {
-      console.error(e);
+    async function loadCloudData() {
+      try {
+        const cloudPts = await syncPatientsFromCloud();
+        if (cloudPts && cloudPts.length > 0) {
+          setPatients(cloudPts);
+        }
+
+        // Fetch treatment plans from cloud to keep planned procedures accurate
+        const { data: plansData } = await supabase
+          .from("treatment_plans")
+          .select("*")
+          .order("created_at", { ascending: false });
+        if (plansData) {
+          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(plansData));
+        }
+
+        // Fetch workdone records from cloud
+        const { data: workData, error } = await supabase
+          .from("workdone")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!error && workData) {
+          const formatted: WorkdoneItem[] = workData.map((d: any) => ({
+            id: d.id,
+            patientId: d.patient_id || "",
+            patientName: d.patient_name || "",
+            registrationId: d.registration_id || "",
+            date: d.date || "",
+            procedureDone: d.procedure_done || "",
+            toothNo: d.tooth_no || "",
+            clinicalNotes: d.clinical_notes || "",
+            nextAppointmentDate: d.next_appointment_date || undefined,
+            nextAppointmentSlot: d.next_appointment_slot || undefined,
+            status: (d.status as any) || "Completed",
+            performedBy: d.performed_by || "",
+          }));
+          setWorkdoneRecords(formatted);
+          localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(formatted));
+        }
+      } catch (e) {
+        console.error("Cloud sync error in workdone:", e);
+      } finally {
+        setLoading(false);
+      }
     }
-  }, [workdoneRecords]);
+    loadCloudData();
+  }, []);
 
   const loadPlannedProceduresForPatient = (patId: string) => {
     if (!patId) {
@@ -231,13 +278,15 @@ export function WorkdonePage() {
       const savedPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
       if (!savedPlans) return;
       const plans = JSON.parse(savedPlans);
-      const patientPlans = plans.filter((p: any) => String(p.patientId) === String(patId));
+      const patientPlans = plans.filter((p: any) => String(p.patient_id || p.patientId) === String(patId));
       const procs: string[] = [];
       patientPlans.forEach((plan: any) => {
         if (Array.isArray(plan.procedures)) {
           plan.procedures.forEach((pr: any) => {
-            if (pr.procedure) {
-              procs.push(`${pr.procedure}${pr.toothNo ? ` (Tooth #${pr.toothNo})` : ""}`);
+            const name = pr.procedure || pr.procedureName;
+            const t = pr.toothNo || pr.tooth;
+            if (name) {
+              procs.push(`${name}${t ? ` (Tooth #${t})` : ""}`);
             }
           });
         }
@@ -371,13 +420,14 @@ export function WorkdonePage() {
     );
   };
 
-  const syncAppointmentsToStore = (pat: Patient, dateStr: string, slot: string, notes: string) => {
+  const syncAppointmentsToStore = async (pat: Patient, dateStr: string, slot: string, notes: string) => {
     if (!dateStr) return;
     try {
+      const newAppId = `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const savedApps = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
       const appList = savedApps ? JSON.parse(savedApps) : [];
       const newAppointment = {
-        id: `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        id: newAppId,
         patientId: pat.id,
         patientName: pat.name,
         registrationId: pat.registrationId,
@@ -388,12 +438,25 @@ export function WorkdonePage() {
         status: "Scheduled",
       };
       localStorage.setItem(APPOINTMENTS_STORAGE_KEY, JSON.stringify([newAppointment, ...appList]));
+
+      // Sync appointment to cloud
+      await supabase.from("appointments").upsert({
+        id: newAppId,
+        patient_id: pat.id,
+        patient_name: pat.name,
+        registration_id: pat.registrationId,
+        date: dateStr,
+        time_slot: slot || "10:00 AM",
+        visit_type: "Follow-Up / Procedure",
+        status: "Scheduled",
+        notes: notes || "Scheduled from Workdone section",
+      });
     } catch (e) {
       console.error("Failed to sync appointment:", e);
     }
   };
 
-  const handleSaveWorkdone = (proceedToBilling: boolean = false) => {
+  const handleSaveWorkdone = async (proceedToBilling: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
 
@@ -439,6 +502,8 @@ export function WorkdonePage() {
       const newRecord: WorkdoneItem = {
         id: recordId,
         patientId: patId,
+        patientName: pat.name,
+        registrationId: pat.registrationId,
         date: latestRow.date || new Date().toISOString().split("T")[0],
         procedureDone: combinedProcedures || "Clinical procedure performed",
         nextAppointmentDate: latestRow.nextAppointmentDate || undefined,
@@ -446,6 +511,7 @@ export function WorkdonePage() {
         status: treatmentStatus,
       };
 
+      // Optimistic local update
       let updatedList: WorkdoneItem[];
       if (editingRecordId) {
         updatedList = workdoneRecords.map((w) => (w.id === editingRecordId ? newRecord : w));
@@ -454,6 +520,28 @@ export function WorkdonePage() {
       }
 
       setWorkdoneRecords(updatedList);
+      localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updatedList));
+
+      // Push to Supabase Cloud
+      const { error } = await supabase.from("workdone").upsert({
+        id: recordId,
+        patient_id: patId,
+        patient_name: pat.name,
+        registration_id: pat.registrationId,
+        date: newRecord.date,
+        procedure_done: newRecord.procedureDone,
+        tooth_no: "General",
+        clinical_notes: combinedProcedures,
+        next_appointment_date: newRecord.nextAppointmentDate || "",
+        next_appointment_slot: newRecord.nextAppointmentSlot || "",
+        status: treatmentStatus,
+        performed_by: "Dr. Hrishikesh Ghule",
+      });
+
+      if (error) {
+        console.error("Supabase workdone upsert error:", error);
+      }
+
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
     }
@@ -469,13 +557,22 @@ export function WorkdonePage() {
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (adminPassword !== "ADMIN123") {
       setPasswordError(true);
       return;
     }
     if (deleteRecordId) {
-      setWorkdoneRecords(workdoneRecords.filter((w) => w.id !== deleteRecordId));
+      const updated = workdoneRecords.filter((w) => w.id !== deleteRecordId);
+      setWorkdoneRecords(updated);
+      localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updated));
+
+      try {
+        await supabase.from("workdone").delete().eq("id", deleteRecordId);
+      } catch (e) {
+        console.error("Supabase workdone delete error:", e);
+      }
+
       setDeleteRecordId(null);
       setAdminPassword("");
       setPasswordError(false);
@@ -486,8 +583,8 @@ export function WorkdonePage() {
   const filteredWorkdone = workdoneRecords.filter((w) => {
     if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(w.patientId));
-    const patName = (pat?.name || "").toLowerCase();
-    const patRegId = (pat?.registrationId || "").toLowerCase();
+    const patName = (pat?.name || w.patientName || "").toLowerCase();
+    const patRegId = (pat?.registrationId || w.registrationId || "").toLowerCase();
     const proc = (w.procedureDone || "").toLowerCase();
     const dateStr = (w.date || "").toLowerCase();
     return (
@@ -530,7 +627,7 @@ export function WorkdonePage() {
             Workdone Manager & Clinical Work Log
           </h1>
           <p className="text-xs text-muted-foreground">
-            Recorded clinical work log, specialized Endo module, post-op instructions sheet generator, and WhatsApp PDF share.
+            Recorded clinical work log, specialized Endo module, post-op instructions sheet generator, and cloud sync.
           </p>
         </div>
         <button
@@ -575,7 +672,13 @@ export function WorkdonePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {filteredWorkdone.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                    Syncing workdone records from cloud...
+                  </td>
+                </tr>
+              ) : filteredWorkdone.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
                     No clinical work recorded yet. Click &quot;+ Add Workdone&quot; to log treatment.
@@ -583,12 +686,12 @@ export function WorkdonePage() {
                 </tr>
               ) : (
                 filteredWorkdone.map((record) => {
-                  const pat = patients.find((p) => String(p.id) === String(record.patientId));
+                  const pat = patients.find((p) => String(p.id) === String(record.patientId)) || patients[0];
                   return (
                     <tr key={record.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono text-muted-foreground">{record.date}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || "—"}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || "Unknown"}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || record.registrationId || "—"}</td>
+                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || record.patientName || "Unknown"}</td>
                       <td className="px-4 py-3 text-foreground">{record.procedureDone}</td>
                       <td className="px-4 py-3 font-mono text-muted-foreground">
                         {record.nextAppointmentDate ? (
@@ -1205,9 +1308,8 @@ export function WorkdonePage() {
                 </p>
               </div>
 
-              {/* Doctors Two-Column Row (LHS: Dr. Hrishikesh Ghule | RHS: Dr. Ashwini Ghule) */}
+              {/* Doctors Two-Column Row */}
               <div className="grid grid-cols-2 gap-4 border-b border-border/60 pb-3 text-xs leading-snug">
-                {/* LHS Doctor */}
                 <div className="text-left space-y-0.5">
                   <p className="font-extrabold text-foreground text-sm">
                     डॉ. हृषिकेश घुले
@@ -1220,7 +1322,6 @@ export function WorkdonePage() {
                   </p>
                 </div>
 
-                {/* RHS Doctor */}
                 <div className="text-right space-y-0.5">
                   <p className="font-extrabold text-foreground text-sm">
                     डॉ. अश्विनी शेप घुले
@@ -1236,12 +1337,12 @@ export function WorkdonePage() {
 
               {/* Patient Meta Details */}
               {(() => {
-                const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId));
+                const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId)) || patients[0];
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
-                      <p><span className="text-muted-foreground">रुग्णाचे नाव:</span> <strong>{pat?.name || "Unknown"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId}</span></p>
+                      <p><span className="text-muted-foreground">रुग्णाचे नाव:</span> <strong>{pat?.name || viewingRecord.patientName || "Unknown"}</strong></p>
+                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingRecord.registrationId || "—"}</span></p>
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">तारीख:</span> {viewingRecord.date}</p>
@@ -1286,7 +1387,7 @@ export function WorkdonePage() {
                 type="button"
                 disabled={isSharingPdf}
                 onClick={async () => {
-                  const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId));
+                  const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId)) || patients[0];
                   const mobileNo = pat?.mobile || "";
                   const templateTitle = POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.title || "Dental-Post-Op";
                   const cleanFileName = `Dr-Ghule-${templateTitle.slice(0, 18).replace(/\s+/g, "-")}`;
