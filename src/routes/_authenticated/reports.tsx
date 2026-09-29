@@ -7,6 +7,7 @@ import {
   Trash2,
   Edit,
   Printer,
+  Share2,
   X,
   Lock,
   ArrowLeft,
@@ -302,55 +303,83 @@ export function ReportsPage() {
                         {rep.fileUrls?.length || 0} file(s)
                       </td>
                       <td className="px-4 py-3 text-foreground line-clamp-1">{rep.notes || "—"}</td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => setViewingReport(rep)}
-                          title="View Report & Images"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setEditingReportId(rep.id);
-                            setSelectedPatientId(rep.patientId);
-                            setReportType(rep.reportType as any);
-                            setReportNotes(rep.notes || "");
-                            setUploadedFiles(
-                              (rep.fileUrls || []).map((u, i) => ({
-                                name: `Attachment_${i + 1}`,
-                                url: u,
-                                type: "image/jpeg",
-                              }))
-                            );
-                            setIsUploadModalOpen(true);
-                          }}
-                          title="Edit Report"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Edit className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setViewingReport(rep);
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Print Report"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Printer className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDeleteReportId(rep.id);
-                            setAdminPassword("");
-                            setPasswordError(false);
-                          }}
-                          title="Delete Report"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {/* 1. View: Blue */}
+                          <button
+                            type="button"
+                            onClick={() => setViewingReport(rep)}
+                            title="View Report & Images"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                          </button>
+
+                          {/* 2. Edit: Amber */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingReportId(rep.id);
+                              setSelectedPatientId(rep.patientId);
+                              setReportType(rep.reportType as any);
+                              setReportNotes(rep.notes || "");
+                              setUploadedFiles(
+                                (rep.fileUrls || []).map((u, i) => ({
+                                  name: `Attachment_${i + 1}`,
+                                  url: u,
+                                  type: "image/jpeg",
+                                }))
+                              );
+                              setIsUploadModalOpen(true);
+                            }}
+                            title="Edit Report"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                          >
+                            <Edit className="size-3.5" />
+                          </button>
+
+                          {/* 3. Print: Purple */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingReport(rep);
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            title="Print Report"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
+
+                          {/* 4. Share: Emerald */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const patName = pat?.name || "Patient";
+                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Diagnostic Investigation Report*\nPatient: ${patName} (${pat?.registrationId || ""})\nDate: ${rep.date}\nReport Type: ${rep.reportType}\nFiles Attached: ${rep.fileUrls?.length || 0}\nNotes: ${rep.notes || "—"}`;
+                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                              window.open(waUrl, "_blank", "noopener,noreferrer");
+                            }}
+                            title="Share via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                          >
+                            <Share2 className="size-3.5" />
+                          </button>
+
+                          {/* 5. Delete: Rose */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteReportId(rep.id);
+                              setAdminPassword("");
+                              setPasswordError(false);
+                            }}
+                            title="Delete Report (ADMIN123 Required)"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -616,7 +645,7 @@ export function ReportsPage() {
 
               <div className="space-y-2">
                 <p><strong>Notes:</strong> {viewingReport.notes || "No notes recorded."}</p>
-                {viewingReport.fileUrls?.length > 0 && (
+                {viewingReport.fileUrls && viewingReport.fileUrls.length > 0 && (
                   <div>
                     <strong className="block mb-2">Attached Scans / Files:</strong>
                     <div className="grid grid-cols-2 gap-2">
