@@ -1017,9 +1017,9 @@ export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
         procedureDone: d.procedure_done || "",
         toothNo: d.tooth_no || "",
         clinicalNotes: d.clinical_notes || "",
-        nextAppointmentDate: d.next_appointment_date || "",
-        nextAppointmentSlot: d.next_appointment_slot || "",
-        status: d.status || "Completed",
+        nextAppointmentDate: d.next_appointment_date || undefined,
+        nextAppointmentSlot: d.next_appointment_slot || undefined,
+        status: (d.status as any) || "Completed",
         performedBy: d.performed_by || "",
       }));
       saveLocalWorkdone(formatted);
@@ -1046,12 +1046,12 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
       registration_id: item.registrationId || "",
       date: item.date,
       procedure_done: item.procedureDone || "",
-      tooth_no: item.toothNo || "",
+      tooth_no: item.toothNo || "General",
       clinical_notes: item.clinicalNotes || "",
       next_appointment_date: item.nextAppointmentDate || "",
       next_appointment_slot: item.nextAppointmentSlot || "",
       status: item.status || "Completed",
-      performed_by: item.performedBy || "",
+      performed_by: item.performedBy || "Dr. Hrishikesh Ghule",
     });
 
     if (error) {
