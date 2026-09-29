@@ -1,36 +1,12 @@
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
+
 /**
  * Universal PDF Generator & WhatsApp File Sharer
- * Dynamically loads html2pdf from CDN without local bundle dependencies.
- * - On Mobile: Uses Web Share API (navigator.share with files) to attach the actual .pdf to WhatsApp.
- * - On Desktop/PC: Downloads the .pdf to the PC and opens WhatsApp Web with the patient's contact.
+ * Works across Android, iOS, Chrome, Safari, and Desktop PC.
+ * - On Mobile: Uses Web Share API (navigator.share with files) to attach the actual .pdf directly into WhatsApp.
+ * - On PC: Automatically downloads the .pdf file and opens WhatsApp Web.
  */
-
-function loadHtml2PdfCDN(): Promise<any> {
-  return new Promise((resolve, reject) => {
-    if ((window as any).html2pdf) {
-      resolve((window as any).html2pdf);
-      return;
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
-    script.integrity = "sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWQV46GjG488au79NPxK8c2D+rYd5f5mJm9wKj3s1N2xI5f/gXp4nF5D9e0s+A==";
-    script.crossOrigin = "anonymous";
-    script.referrerPolicy = "no-referrer";
-
-    script.onload = () => {
-      if ((window as any).html2pdf) {
-        resolve((window as any).html2pdf);
-      } else {
-        reject(new Error("html2pdf failed to initialize."));
-      }
-    };
-
-    script.onerror = () => reject(new Error("Failed to load html2pdf script from CDN."));
-    document.head.appendChild(script);
-  });
-}
-
 export async function generateAndSharePDF(
   elementId: string,
   fileName: string,
@@ -48,27 +24,56 @@ export async function generateAndSharePDF(
   const fullFileName = `${cleanBaseName}.pdf`;
 
   try {
-    const html2pdf = await loadHtml2PdfCDN();
+    // 1. Capture clean canvas with crossOrigin enabled and mobile scaling
+    const canvas = await html2canvas(element, {
+      scale: 2,
+      useCORS: true,
+      logging: false,
+      backgroundColor: "#ffffff",
+      windowWidth: element.scrollWidth,
+    });
 
-    const opt = {
-      margin: [10, 10, 10, 10],
-      filename: fullFileName,
-      image: { type: "jpeg", quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true, letterRendering: true },
-      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
-    };
+    const imgData = canvas.toDataURL("image/jpeg", 0.95);
 
-    const pdfBlob: Blob = await html2pdf()
-      .set(opt)
-      .from(element)
-      .output("blob");
+    // 2. Format to A4 Portrait PDF
+    const pdf = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: "a4",
+    });
+
+    const pageWidth = 210;
+    const pageHeight = 297;
+    const margin = 10;
+    const printWidth = pageWidth - margin * 2;
+    const printHeight = (canvas.height * printWidth) / canvas.width;
+
+    if (printHeight <= pageHeight - margin * 2) {
+      pdf.addImage(imgData, "JPEG", margin, margin, printWidth, printHeight);
+    } else {
+      // Multi-page handling
+      let heightLeft = printHeight;
+      let position = margin;
+
+      pdf.addImage(imgData, "JPEG", margin, position, printWidth, printHeight);
+      heightLeft -= pageHeight;
+
+      while (heightLeft > 0) {
+        position = heightLeft - printHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, "JPEG", margin, position, printWidth, printHeight);
+        heightLeft -= pageHeight;
+      }
+    }
+
+    const pdfBlob = pdf.output("blob");
 
     const pdfFile = new File([pdfBlob], fullFileName, {
       type: "application/pdf",
       lastModified: Date.now(),
     });
 
-    // 1. Mobile Browsers (Android / iOS) -> Native Share Sheet (attaches file to WhatsApp)
+    // 3. Mobile Check: Native Share Sheet (attaches .pdf file to WhatsApp)
     const canShareFiles =
       typeof navigator !== "undefined" &&
       typeof navigator.canShare === "function" &&
@@ -78,12 +83,12 @@ export async function generateAndSharePDF(
       await navigator.share({
         files: [pdfFile],
         title: shareTitle || "Dr. Ghule Dental Care",
-        text: `Please find attached your ${shareTitle || "document"} from Dr. Ghule Dental Care & Root Canal Centre.`,
+        text: `Dr. Ghule Dental Care & Root Canal Centre: Attached document for ${shareTitle || "Patient"}.`,
       });
       return;
     }
 
-    // 2. Desktop Fallback (PC / Mac) -> Auto-download PDF & open WhatsApp Web
+    // 4. PC Desktop Fallback: Instant download + open WhatsApp Web
     const blobUrl = URL.createObjectURL(pdfBlob);
     const downloadLink = document.createElement("a");
     downloadLink.href = blobUrl;
@@ -98,7 +103,7 @@ export async function generateAndSharePDF(
       cleanMobile = `91${cleanMobile}`;
     }
 
-    const noteText = `Dr. Ghule Dental Care: Your PDF document (${fullFileName}) has been saved to your downloads. You can attach it to this chat.`;
+    const noteText = `Dr. Ghule Dental Care: Your PDF (${fullFileName}) has been downloaded to your computer. Please attach and send it in this chat.`;
     const waUrl = cleanMobile
       ? `https://api.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
@@ -108,7 +113,7 @@ export async function generateAndSharePDF(
     if (error.name === "AbortError") {
       return;
     }
-    console.error("PDF generation or sharing error:", error);
-    alert("Unable to generate PDF directly. You can use 'Print' -> 'Save as PDF'.");
+    console.error("PDF generation error:", error);
+    alert("Could not generate PDF directly. Please use 'Print' -> 'Save as PDF'.");
   }
 }
