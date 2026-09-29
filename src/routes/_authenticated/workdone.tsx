@@ -714,85 +714,119 @@ export function WorkdonePage() {
                           {record.status === "Completed" ? "Completed" : "Pending"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap">
-                        <button
-                          onClick={() => {
-                            const procText = (record.procedureDone || "").toLowerCase();
-                            let detectedKey = "extraction";
-                            if (procText.includes("rct") || procText.includes("root canal")) detectedKey = "rct";
-                            else if (procText.includes("scal") || procText.includes("clean")) detectedKey = "scaling";
-                            else if (procText.includes("cement") || procText.includes("resto") || procText.includes("filling")) detectedKey = "restoration";
-                            else if (procText.includes("flap") || procText.includes("gum")) detectedKey = "flap";
-                            else if (procText.includes("denture") || procText.includes("kavali")) detectedKey = "denture";
-                            else if (procText.includes("sinus") || procText.includes("implant")) detectedKey = "sinus";
-                            setActivePostOpKey(detectedKey);
-                            setViewingRecord(record);
-                          }}
-                          title="Post-Op Instructions Sheet"
-                          className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 px-2 py-1 text-[11px] font-bold text-indigo-600 transition cursor-pointer mr-1"
-                        >
-                          <FileText className="size-3" />
-                          <span>Post-Op Sheet</span>
-                        </button>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                          {/* Post-Op Sheet Button */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const procText = (record.procedureDone || "").toLowerCase();
+                              let detectedKey = "extraction";
+                              if (procText.includes("rct") || procText.includes("root canal")) detectedKey = "rct";
+                              else if (procText.includes("scal") || procText.includes("clean")) detectedKey = "scaling";
+                              else if (procText.includes("cement") || procText.includes("resto") || procText.includes("filling")) detectedKey = "restoration";
+                              else if (procText.includes("flap") || procText.includes("gum")) detectedKey = "flap";
+                              else if (procText.includes("denture") || procText.includes("kavali")) detectedKey = "denture";
+                              else if (procText.includes("sinus") || procText.includes("implant")) detectedKey = "sinus";
+                              setActivePostOpKey(detectedKey);
+                              setViewingRecord(record);
+                            }}
+                            title="Post-Op Instructions Sheet"
+                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 px-2 py-1 text-[11px] font-bold text-indigo-600 transition cursor-pointer"
+                          >
+                            <FileText className="size-3" />
+                            <span>Post-Op Sheet</span>
+                          </button>
 
-                        <button
-                          onClick={() => setViewingRecord(record)}
-                          title="View Details"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setEditingRecordId(record.id);
-                            setSelectedPatientId(record.patientId);
-                            setWorkLogRows([
-                              {
-                                id: `wrow_${Date.now()}`,
-                                date: record.date,
-                                procedureDone: record.procedureDone,
-                                endo: {
-                                  accessOpening: "",
-                                  workingLength: "",
-                                  irrigation: "",
-                                  irrigationSolutions: [],
-                                  obturation: "",
+                          {/* 1. View: Blue */}
+                          <button
+                            type="button"
+                            onClick={() => setViewingRecord(record)}
+                            title="View Details"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                          </button>
+
+                          {/* 2. Edit: Amber */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingRecordId(record.id);
+                              setSelectedPatientId(record.patientId);
+                              setWorkLogRows([
+                                {
+                                  id: `wrow_${Date.now()}`,
+                                  date: record.date,
+                                  procedureDone: record.procedureDone,
+                                  endo: {
+                                    accessOpening: "",
+                                    workingLength: "",
+                                    irrigation: "",
+                                    irrigationSolutions: [],
+                                    obturation: "",
+                                  },
+                                  nextAppointmentDate: record.nextAppointmentDate || "",
+                                  nextAppointmentSlot: record.nextAppointmentSlot || "10:00 AM",
+                                  postOpType: "extraction",
                                 },
-                                nextAppointmentDate: record.nextAppointmentDate || "",
-                                nextAppointmentSlot: record.nextAppointmentSlot || "10:00 AM",
-                                postOpType: "extraction",
-                              },
-                            ]);
-                            setTreatmentStatus((record.status as any) || "Pending");
-                            loadPlannedProceduresForPatient(record.patientId);
-                            setIsModalOpen(true);
-                          }}
-                          title="Edit Log"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Edit className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setViewingRecord(record);
-                            setTimeout(() => window.print(), 200);
-                          }}
-                          title="Print Log"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                        >
-                          <Printer className="size-3.5" />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setDeleteRecordId(record.id);
-                            setAdminPassword("");
-                            setPasswordError(false);
-                          }}
-                          title="Delete Record"
-                          className="rounded-lg p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                              ]);
+                              setTreatmentStatus((record.status as any) || "Pending");
+                              loadPlannedProceduresForPatient(record.patientId);
+                              setIsModalOpen(true);
+                            }}
+                            title="Edit Log"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                          >
+                            <Edit className="size-3.5" />
+                          </button>
+
+                          {/* 3. Print: Purple */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingRecord(record);
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            title="Print Log"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
+
+                          {/* 4. Share: Emerald */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const patName = pat?.name || record.patientName || "Patient";
+                              const regId = pat?.registrationId || record.registrationId || "";
+                              const nextApp = record.nextAppointmentDate
+                                ? `${record.nextAppointmentDate} at ${record.nextAppointmentSlot || "10:00 AM"}`
+                                : "As advised";
+                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Workdone Log*\nPatient: ${patName} (${regId})\nDate: ${record.date}\nProcedure: ${record.procedureDone}\nStatus: ${record.status || "Completed"}\nNext Appointment: ${nextApp}`;
+                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                              window.open(waUrl, "_blank", "noopener,noreferrer");
+                            }}
+                            title="Share via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                          >
+                            <Share2 className="size-3.5" />
+                          </button>
+
+                          {/* 5. Delete: Rose */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteRecordId(record.id);
+                              setAdminPassword("");
+                              setPasswordError(false);
+                            }}
+                            title="Delete Record (ADMIN123 Required)"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
