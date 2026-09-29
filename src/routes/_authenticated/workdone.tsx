@@ -191,7 +191,7 @@ export function WorkdonePage() {
 
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
 
-  // Owner Delete Password ADMIN123
+  // Owner Delete Password Prompt
   const [deleteRecordId, setDeleteRecordId] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
@@ -821,7 +821,7 @@ export function WorkdonePage() {
                               setAdminPassword("");
                               setPasswordError(false);
                             }}
-                            title="Delete Record (ADMIN123 Required)"
+                            title="Delete Record (Owner Password Required)"
                             className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
@@ -1250,7 +1250,7 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* Delete Record Modal */}
+      {/* Delete Record Modal (Masked Password Prompt) */}
       {deleteRecordId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
@@ -1263,7 +1263,7 @@ export function WorkdonePage() {
             </p>
             <input
               type="password"
-              placeholder="Enter ADMIN123"
+              placeholder="Enter Owner Password..."
               value={adminPassword}
               onChange={(e) => {
                 setAdminPassword(e.target.value);
