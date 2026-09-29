@@ -152,51 +152,7 @@ export function ExpensesView() {
           if (raw.length > 0) {
             setExpenses(raw as ExpenseEntry[]);
           } else {
-            const initial: ExpenseEntry[] = [
-              {
-                id: "exp-1",
-                date: new Date().toLocaleDateString("en-GB"),
-                description: "Dental Assistant Salary",
-                category: "Salary of staff",
-                recipient: "Pooja (Clinic Assistant)",
-                paymentMode: "Bank Transfer",
-                amount: 12000,
-                status: "Paid",
-                month: MONTHS[new Date().getMonth()],
-              },
-              {
-                id: "exp-2",
-                date: new Date().toLocaleDateString("en-GB"),
-                description: "Dental Lab Zirconia & PFM Crowns",
-                category: "Lab bill",
-                recipient: "Precision Dental Lab",
-                paymentMode: "UPI",
-                amount: 14500,
-                status: "Due",
-              },
-              {
-                id: "exp-3",
-                date: new Date().toLocaleDateString("en-GB"),
-                description: "Clinic Electricity Bill",
-                category: "Electricity bill",
-                recipient: "MSEDCL",
-                paymentMode: "UPI",
-                amount: 3800,
-                status: "Paid",
-              },
-              {
-                id: "exp-4",
-                date: new Date().toLocaleDateString("en-GB"),
-                description: "Composite & Endodontic Files Purchase",
-                category: "Purchases",
-                recipient: "Apex Dental Supplies",
-                paymentMode: "Card",
-                amount: 9200,
-                status: "Paid",
-              },
-            ];
-            setExpenses(initial);
-            saveLocalExpenses(initial as ExpenseRecord[]);
+            setExpenses([]);
           }
         }
 
@@ -733,48 +689,56 @@ export function ExpensesView() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {staffList.map((staff) => (
-                    <tr key={staff.id} className="hover:bg-slate-50/50">
-                      <td className="py-3 px-3 font-semibold text-slate-900 sticky left-0 bg-white border-r border-slate-200 shadow-xs">
-                        <div>{staff.name}</div>
-                        <div className="text-[10px] text-slate-400 font-normal">
-                          {staff.role} · Base: ₹{staff.monthlySalary.toLocaleString("en-IN")}
-                        </div>
+                  {staffList.length === 0 ? (
+                    <tr>
+                      <td colSpan={13} className="py-8 text-center text-slate-400">
+                        No staff members added yet. Go to the "Staff" tab to add staff members.
                       </td>
-
-                      {MONTHS.map((m) => {
-                        const paidEntry = expenses.find(
-                          (exp) =>
-                            exp.category === "Salary of staff" &&
-                            (exp.recipient === staff.name || exp.description?.includes(staff.name)) &&
-                            (exp.month === m || exp.description?.toLowerCase().includes(m.toLowerCase()))
-                        );
-
-                        return (
-                          <td key={m} className="py-2.5 px-2 text-center border-r border-slate-100 last:border-r-0">
-                            {paidEntry ? (
-                              <div className="inline-block p-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-center w-full">
-                                <span className="block text-[11px] font-bold text-emerald-700 font-mono">
-                                  ₹{paidEntry.amount.toLocaleString("en-IN")}
-                                </span>
-                                <span className="block text-[9px] text-emerald-600 font-mono mt-0.5">
-                                  Paid: {paidEntry.date}
-                                </span>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => recordSalaryForStaff(staff, m)}
-                                className="inline-block px-2 py-1 text-[10px] text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded border border-dashed border-slate-200 transition cursor-pointer"
-                              >
-                                + Record
-                              </button>
-                            )}
-                          </td>
-                        );
-                      })}
                     </tr>
-                  ))}
+                  ) : (
+                    staffList.map((staff) => (
+                      <tr key={staff.id} className="hover:bg-slate-50/50">
+                        <td className="py-3 px-3 font-semibold text-slate-900 sticky left-0 bg-white border-r border-slate-200 shadow-xs">
+                          <div>{staff.name}</div>
+                          <div className="text-[10px] text-slate-400 font-normal">
+                            {staff.role} · Base: ₹{staff.monthlySalary.toLocaleString("en-IN")}
+                          </div>
+                        </td>
+
+                        {MONTHS.map((m) => {
+                          const paidEntry = expenses.find(
+                            (exp) =>
+                              exp.category === "Salary of staff" &&
+                              (exp.recipient === staff.name || exp.description?.includes(staff.name)) &&
+                              (exp.month === m || exp.description?.toLowerCase().includes(m.toLowerCase()))
+                          );
+
+                          return (
+                            <td key={m} className="py-2.5 px-2 text-center border-r border-slate-100 last:border-r-0">
+                              {paidEntry ? (
+                                <div className="inline-block p-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-center w-full">
+                                  <span className="block text-[11px] font-bold text-emerald-700 font-mono">
+                                    ₹{paidEntry.amount.toLocaleString("en-IN")}
+                                  </span>
+                                  <span className="block text-[9px] text-emerald-600 font-mono mt-0.5">
+                                    Paid: {paidEntry.date}
+                                  </span>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => recordSalaryForStaff(staff, m)}
+                                  className="inline-block px-2 py-1 text-[10px] text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded border border-dashed border-slate-200 transition cursor-pointer"
+                                >
+                                  + Record
+                                </button>
+                              )}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
@@ -802,60 +766,66 @@ export function ExpensesView() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {staffList.map((s) => (
-              <div key={s.id} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm">
-                      {s.name.slice(0, 2).toUpperCase()}
+          {staffList.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400">
+              No staff members registered. Click "+ Add New Staff" above to begin.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {staffList.map((s) => (
+                <div key={s.id} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+                  <div className="flex items-start justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm">
+                        {s.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-xs text-slate-900">{s.name}</h3>
+                        <p className="text-[10px] text-slate-400">{s.role}</p>
+                      </div>
                     </div>
-                    <div>
-                      <h3 className="font-bold text-xs text-slate-900">{s.name}</h3>
-                      <p className="text-[10px] text-slate-400">{s.role}</p>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => promptDeleteStaff(s.id)}
+                      title="Delete Staff (Password Protected)"
+                      className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
                   </div>
+
+                  <div className="border-t border-slate-100 pt-2.5 space-y-1 text-[11px]">
+                    <p className="flex justify-between">
+                      <span className="text-slate-400">Monthly Base Salary:</span>
+                      <strong className="text-slate-800 font-mono">₹{s.monthlySalary.toLocaleString("en-IN")}</strong>
+                    </p>
+                    {s.contactNumber && (
+                      <p className="flex justify-between">
+                        <span className="text-slate-400">Contact:</span>
+                        <span className="font-mono text-slate-700">{s.contactNumber}</span>
+                      </p>
+                    )}
+                    {s.joiningDate && (
+                      <p className="flex justify-between">
+                        <span className="text-slate-400">Joining Date:</span>
+                        <span className="text-slate-700">{s.joiningDate}</span>
+                      </p>
+                    )}
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => promptDeleteStaff(s.id)}
-                    title="Delete Staff (Password Protected)"
-                    className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                    onClick={() => {
+                      setActiveTab("payroll");
+                    }}
+                    className="w-full py-1.5 bg-slate-50 hover:bg-slate-100 text-blue-600 text-xs font-semibold rounded-xl transition cursor-pointer text-center block"
                   >
-                    <Trash2 className="size-3.5" />
+                    View Salary Records →
                   </button>
                 </div>
-
-                <div className="border-t border-slate-100 pt-2.5 space-y-1 text-[11px]">
-                  <p className="flex justify-between">
-                    <span className="text-slate-400">Monthly Base Salary:</span>
-                    <strong className="text-slate-800 font-mono">₹{s.monthlySalary.toLocaleString("en-IN")}</strong>
-                  </p>
-                  {s.contactNumber && (
-                    <p className="flex justify-between">
-                      <span className="text-slate-400">Contact:</span>
-                      <span className="font-mono text-slate-700">{s.contactNumber}</span>
-                    </p>
-                  )}
-                  {s.joiningDate && (
-                    <p className="flex justify-between">
-                      <span className="text-slate-400">Joining Date:</span>
-                      <span className="text-slate-700">{s.joiningDate}</span>
-                    </p>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab("payroll");
-                  }}
-                  className="w-full py-1.5 bg-slate-50 hover:bg-slate-100 text-blue-600 text-xs font-semibold rounded-xl transition cursor-pointer text-center block"
-                >
-                  View Salary Records →
-                </button>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
