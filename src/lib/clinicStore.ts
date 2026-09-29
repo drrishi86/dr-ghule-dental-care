@@ -237,18 +237,36 @@ export interface LetterheadConfig {
   email: string;
   address: string;
   timings: string;
+  doctor1Name?: string;
+  doctor1Qualifications?: string;
+  doctor1RegNo?: string;
+  doctor2Name?: string;
+  doctor2Qualifications?: string;
+  doctor2RegNo?: string;
+  showEmblem?: boolean;
+  emblemInitials?: string;
 }
+
+export type ClinicLetterheadConfig = LetterheadConfig;
 
 export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfig = {
   clinicName: "Dr. Ghule Dental Care & Root Canal Centre",
   tagline: "Centre of Excellence for Microdentistry, Root Canal Treatment & Implants",
-  doctorName: "Dr. Hrishikesh Ghule (B.D.S) · Dr. Ashwini Ghule (B.D.S)",
+  doctorName: "Dr. Hrishikesh Ghule (M.D.S) · Dr. Ashwini Shep Ghule (B.D.S)",
   qualifications: "Consultant Dental Surgeons",
-  regNumber: "Reg. No: A-26019 / A-26020",
+  regNumber: "Reg. No: MSDC-A-16133 / MSDC-A-35976",
   phone: "+91 90678 01333",
   email: "drghuledentalcare@gmail.com",
-  address: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai, Beed - 431517",
-  timings: "Morning: 10:00 AM - 02:00 PM | Evening: 05:00 PM - 09:00 PM (Sunday Closed)",
+  address: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai",
+  timings: "10:00 AM - 07:00 PM (Sunday Closed)",
+  doctor1Name: "Dr. Hrishikesh Ghule",
+  doctor1Qualifications: "M.D.S. (Root Canal Specialist & Implantologist)",
+  doctor1RegNo: "Reg. No: MSDC-A-16133",
+  doctor2Name: "Dr. Ashwini Shep Ghule",
+  doctor2Qualifications: "B.D.S. (Chief Dental Surgeon)",
+  doctor2RegNo: "Reg. No: MSDC-A-35976",
+  showEmblem: false,
+  emblemInitials: "DG",
 };
 
 export const MASTER_CONDITIONS: string[] = [
@@ -867,7 +885,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     medications: record.medications || "",
     physician_name: record.physicianName || "",
     physician_contact: record.physicianContact || "",
-    past_dental_history: record.pastDentalHistory || "",
+    pastDentalHistory: record.pastDentalHistory || "",
     extraoral_examination: record.extraoralExamination || "",
     dentition_type: record.dentitionType || "Adult",
     odontogram_data: record.odontogramData || {},
