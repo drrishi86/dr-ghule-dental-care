@@ -16,12 +16,15 @@ import {
   Eye,
   CheckCircle,
   Calendar,
+  CalendarCheck,
   FileText,
   Pill,
   ClipboardList,
   CheckSquare,
   FileSpreadsheet,
   ChevronDown,
+  Clock,
+  Sparkles,
 } from "lucide-react";
 import {
   Patient,
@@ -34,6 +37,8 @@ import {
   syncPatientsFromCloud,
   upsertPatientToCloud,
   deletePatientFromCloud,
+  upsertAppointmentToCloud,
+  AppointmentRecord,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -43,6 +48,7 @@ export const Route = createFileRoute("/_authenticated/registration")({
 
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
+const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 
 export function RegistrationPage() {
   const navigate = useNavigate();
@@ -68,6 +74,17 @@ export function RegistrationPage() {
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
   const [openActionDropdownId, setOpenActionDropdownId] = useState<string | null>(null);
+
+  // Follow-Up Modal States
+  const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
+  const [followUpDate, setFollowUpDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().slice(0, 10);
+  });
+  const [followUpTimeSlot, setFollowUpTimeSlot] = useState("10:30 AM");
+  const [followUpNotes, setFollowUpNotes] = useState("Post-treatment clinical evaluation & checkup");
+  const [savingFollowUp, setSavingFollowUp] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [depositSearchTerm, setDepositSearchTerm] = useState("");
@@ -173,6 +190,82 @@ export function RegistrationPage() {
     setIsRegisterModalOpen(true);
   };
 
+  const openFollowUpModal = (p: Patient) => {
+    setFollowUpPatient(p);
+    const defaultD = new Date();
+    defaultD.setDate(defaultD.getDate() + 7);
+    setFollowUpDate(defaultD.toISOString().slice(0, 10));
+    setFollowUpTimeSlot("10:30 AM");
+    setFollowUpNotes("Post-treatment clinical evaluation & checkup");
+  };
+
+  const setQuickFollowUpDays = (days: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    setFollowUpDate(d.toISOString().slice(0, 10));
+  };
+
+  const handleSaveFollowUp = async () => {
+    if (!followUpPatient || !followUpDate) {
+      alert("Please select a valid follow-up date.");
+      return;
+    }
+    setSavingFollowUp(true);
+    try {
+      const apptId = `appt_fu_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const newFollowUpAppt: AppointmentRecord = {
+        id: apptId,
+        patientId: followUpPatient.id,
+        patientName: followUpPatient.name,
+        registrationId: followUpPatient.registrationId,
+        date: followUpDate,
+        timeSlot: followUpTimeSlot,
+        visitType: "Follow-Up",
+        status: "Scheduled",
+        notes: followUpNotes.trim(),
+      };
+
+      await upsertAppointmentToCloud(newFollowUpAppt);
+
+      // Save locally to appointments cache
+      try {
+        const rawAppts = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
+        const list: AppointmentRecord[] = rawAppts ? JSON.parse(rawAppts) : [];
+        localStorage.setItem(APPOINTMENTS_STORAGE_KEY, JSON.stringify([newFollowUpAppt, ...list]));
+      } catch (err) {
+        console.error(err);
+      }
+
+      // Also record follow-up metadata on patient object
+      const updatedPatient: any = {
+        ...followUpPatient,
+        followUpDate,
+        followUpNotes: followUpNotes.trim(),
+      };
+      await upsertPatientToCloud(updatedPatient);
+      const cloudPatients = await syncPatientsFromCloud();
+      setPatients(cloudPatients);
+
+      alert(`Follow-up scheduled for ${followUpPatient.name} on ${followUpDate} at ${followUpTimeSlot}!`);
+      setFollowUpPatient(null);
+    } catch (e) {
+      console.error("Error scheduling follow-up:", e);
+      alert("Could not save follow-up. Please check internet connection.");
+    } finally {
+      setSavingFollowUp(false);
+    }
+  };
+
+  const shareFollowUpWhatsApp = () => {
+    if (!followUpPatient) return;
+    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${followUpPatient.name}* (Reg ID: ${followUpPatient.registrationId}),\nYour dental follow-up visit is scheduled on:\n📅 *Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}\n📝 *Purpose:* ${followUpNotes}\n\n📍 *Clinic Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
+    const cleanPhone = followUpPatient.mobile.replace(/\D/g, "");
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
     localStorage.setItem("clinic_active_patient_id", patient.id);
@@ -181,8 +274,6 @@ export function RegistrationPage() {
   };
 
   const createPaymentReceipt = (patient: Patient, amount: number, mode: "Cash" | "UPI" | "Card" | "Bank Transfer") => {
-    const currentYear = new Date().getFullYear().toString();
-    const receiptsThisYear = receipts.filter((r) => r.receiptNo?.startsWith(`REC-${currentYear}`));
     const receiptNo = generateReceiptNo();
 
     const newReceipt = {
@@ -406,7 +497,7 @@ export function RegistrationPage() {
             Patient Registration & Directory
           </h1>
           <p className="text-xs text-muted-foreground">
-            Sequential registration IDs, live cloud sync, and billing receipts.
+            Sequential registration IDs, live cloud sync, billing receipts, and patient follow-up scheduling.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -541,6 +632,7 @@ export function RegistrationPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap relative">
+                        {/* Modules Jump Dropdown */}
                         <div className="inline-block text-left relative mr-1">
                           <button
                             type="button"
@@ -635,6 +727,17 @@ export function RegistrationPage() {
                           )}
                         </div>
 
+                        {/* COLORED FOLLOW-UP BUTTON (Vibrant Violet / Indigo) */}
+                        <button
+                          type="button"
+                          onClick={() => openFollowUpModal(p)}
+                          title="Schedule Follow-Up Date & Notes"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs font-bold text-[11px] transition cursor-pointer"
+                        >
+                          <CalendarCheck className="size-3.5" />
+                          <span>Follow-Up</span>
+                        </button>
+
                         {/* 1. View: Blue */}
                         <button
                           onClick={() => setViewingPatient(p)}
@@ -692,6 +795,175 @@ export function RegistrationPage() {
           </table>
         </div>
       </div>
+
+      {/* FOLLOW-UP SCHEDULING MODAL */}
+      {followUpPatient && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2">
+                <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                  <CalendarCheck className="size-4" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-bold text-foreground">Schedule Patient Follow-Up</h3>
+                  <p className="text-[10px] text-muted-foreground">
+                    Syncs to Dashboard Follow-Up Calendar & Appointments ledger.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFollowUpPatient(null)}
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Patient Header Badge */}
+            <div className="rounded-xl border border-indigo-100 dark:border-indigo-950 bg-indigo-50/50 dark:bg-indigo-950/30 p-3 space-y-0.5">
+              <p className="font-bold text-sm text-foreground">{followUpPatient.name}</p>
+              <p className="text-[10px] text-muted-foreground font-mono">
+                Reg ID: <strong className="text-primary">{followUpPatient.registrationId}</strong> · Phone: {followUpPatient.mobile} · {followUpPatient.age} yrs, {followUpPatient.gender}
+              </p>
+            </div>
+
+            {/* Quick Pick Date Pills */}
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold text-muted-foreground">
+                Quick Select Interval:
+              </label>
+              <div className="grid grid-cols-4 gap-1.5 text-center">
+                <button
+                  type="button"
+                  onClick={() => setQuickFollowUpDays(3)}
+                  className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 transition cursor-pointer"
+                >
+                  +3 Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickFollowUpDays(7)}
+                  className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 transition cursor-pointer"
+                >
+                  +1 Week
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickFollowUpDays(15)}
+                  className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 transition cursor-pointer"
+                >
+                  +15 Days
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuickFollowUpDays(30)}
+                  className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 transition cursor-pointer"
+                >
+                  +1 Month
+                </button>
+              </div>
+            </div>
+
+            {/* Date & Time Slot Input */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold mb-1">Follow-Up Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={followUpDate}
+                  onChange={(e) => setFollowUpDate(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Preferred Slot</label>
+                <select
+                  value={followUpTimeSlot}
+                  onChange={(e) => setFollowUpTimeSlot(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs outline-none focus:border-indigo-500"
+                >
+                  <option value="10:00 AM">10:00 AM</option>
+                  <option value="10:30 AM">10:30 AM</option>
+                  <option value="11:00 AM">11:00 AM</option>
+                  <option value="11:30 AM">11:30 AM</option>
+                  <option value="12:00 PM">12:00 PM</option>
+                  <option value="05:00 PM">05:00 PM</option>
+                  <option value="05:30 PM">05:30 PM</option>
+                  <option value="06:00 PM">06:00 PM</option>
+                  <option value="06:30 PM">06:30 PM</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Follow-Up Purpose & Clinical Notes */}
+            <div className="space-y-1.5">
+              <label className="block font-semibold">Follow-Up Notes & Instructions *</label>
+              <textarea
+                rows={3}
+                required
+                placeholder="e.g. Suture removal, Cap trial & cementation, Scaling review, or post-extraction checkup..."
+                value={followUpNotes}
+                onChange={(e) => setFollowUpNotes(e.target.value)}
+                className="w-full rounded-xl border border-border bg-background p-2.5 text-xs outline-none focus:border-indigo-500 resize-none"
+              />
+              <div className="flex flex-wrap gap-1">
+                {[
+                  "Suture Removal",
+                  "Crown / Cap Trial",
+                  "Post-Op RCT Check",
+                  "Scaling Recall",
+                  "Denture Adjustment",
+                ].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => setFollowUpNotes(tag)}
+                    className="px-2 py-0.5 rounded-md border border-border/70 bg-muted/30 text-[10px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+                  >
+                    + {tag}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex items-center justify-between pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={shareFollowUpWhatsApp}
+                title="Send Reminder on WhatsApp"
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-100 transition cursor-pointer"
+              >
+                <Share2 className="size-3.5" />
+                <span>WhatsApp</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFollowUpPatient(null)}
+                  className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={savingFollowUp}
+                  onClick={handleSaveFollowUp}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer disabled:opacity-50"
+                >
+                  <CalendarCheck className="size-3.5" />
+                  <span>{savingFollowUp ? "Saving..." : "Save Follow-Up"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* DEPOSIT PAYMENT MODAL */}
       {isDepositModalOpen && (
@@ -1198,6 +1470,17 @@ export function RegistrationPage() {
               <p><span className="text-muted-foreground">Age / Gender:</span> <strong>{viewingPatient.age} yrs · {viewingPatient.gender}</strong></p>
               <p><span className="text-muted-foreground">Address:</span> <span>{viewingPatient.address || "N/A"}</span></p>
               <p><span className="text-muted-foreground">Referred By:</span> <span>{(viewingPatient as any).referredBy} {(viewingPatient as any).doctorName ? `(Dr. ${(viewingPatient as any).doctorName})` : ""}</span></p>
+              {(viewingPatient as any).followUpDate && (
+                <div className="rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 p-2 text-indigo-700 dark:text-indigo-300">
+                  <p className="font-bold flex items-center gap-1">
+                    <CalendarCheck className="size-3.5" />
+                    Next Follow-Up: {(viewingPatient as any).followUpDate}
+                  </p>
+                  {(viewingPatient as any).followUpNotes && (
+                    <p className="text-[11px] text-muted-foreground mt-0.5">{(viewingPatient as any).followUpNotes}</p>
+                  )}
+                </div>
+              )}
               <div className="border-t border-border pt-2 space-y-1">
                 <p><span className="text-muted-foreground">Consultation Fee:</span> ₹{(viewingPatient as any).consultationFee || 200}</p>
                 <p><span className="text-muted-foreground">IOPA Charges ({(viewingPatient as any).iopaCount || 0} units):</span> ₹{(viewingPatient as any).iopaCharges || 0}</p>
