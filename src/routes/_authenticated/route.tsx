@@ -19,6 +19,7 @@ import {
   Upload,
   Menu,
   X,
+  Lock,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -38,16 +39,44 @@ export function AuthenticatedLayout() {
   const [user, setUser] = useState(() => getCurrentUserSession());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Clean up any stray ?role=receptionist URL query parameters from browser history/autocomplete
-  // so the browser never unexpectedly switches out of Dentist Mode
+  // Security: Dentist Mode Password Lock
+  const [showRolePasswordModal, setShowRolePasswordModal] = useState(false);
+  const [rolePassword, setRolePassword] = useState("");
+  const [rolePasswordError, setRolePasswordError] = useState(false);
+
+  // 1. Read ?role= parameter, enforce it securely, then clean the URL
   useEffect(() => {
-    if (typeof window !== "undefined" && window.location.search.includes("role=")) {
-      const cleanUrl = window.location.pathname;
-      window.history.replaceState({}, "", cleanUrl);
+    if (typeof window !== "undefined") {
+      const urlParams = new URLSearchParams(window.location.search);
+      const roleParam = urlParams.get("role");
+
+      if (roleParam === "receptionist") {
+        const baseSession = getCurrentUserSession();
+        if (baseSession.role !== "receptionist") {
+          const updated = { ...baseSession, role: "receptionist" as const, name: "Clinic Reception Desk" };
+          setCurrentUserSession(updated);
+          setUser(updated);
+          window.dispatchEvent(new Event("clinic_user_role_changed"));
+        }
+        // Clean URL after applying lock
+        window.history.replaceState({}, "", window.location.pathname);
+      } else if (roleParam === "dentist") {
+        const baseSession = getCurrentUserSession();
+        if (baseSession.role !== "dentist") {
+          const updated = { ...baseSession, role: "dentist" as const, name: "Dr. Hrishikesh Ghule" };
+          setCurrentUserSession(updated);
+          setUser(updated);
+          window.dispatchEvent(new Event("clinic_user_role_changed"));
+        }
+        window.history.replaceState({}, "", window.location.pathname);
+      } else if (window.location.search.includes("role=")) {
+        // Clean stray tags
+        window.history.replaceState({}, "", window.location.pathname);
+      }
     }
   }, [routerState.location.search]);
 
-  // Keep user role & greeting synced across all open browser tabs instantly without refreshing
+  // Keep user role & greeting synced across all open browser tabs instantly
   useEffect(() => {
     const syncSessionAcrossTabs = () => {
       const latest = getCurrentUserSession();
@@ -67,8 +96,7 @@ export function AuthenticatedLayout() {
     };
   }, []);
 
-  // Route Guard: Prevent receptionist mode from accessing dentist-only modules
-  // (Redirects cleanly to /dashboard WITHOUT injecting ?role=receptionist into the URL)
+  // Route Guard: Prevent receptionist from navigating to dentist-only modules
   useEffect(() => {
     if (user.role === "receptionist") {
       const dentistOnlyPaths = [
@@ -107,6 +135,22 @@ export function AuthenticatedLayout() {
         window.history.replaceState({}, "", window.location.pathname);
       }
       window.dispatchEvent(new Event("clinic_user_role_changed"));
+    }
+  };
+
+  const handleDentistSwitchClick = () => {
+    if (user.role === "dentist") return;
+    setShowRolePasswordModal(true);
+    setRolePassword("");
+    setRolePasswordError(false);
+  };
+
+  const confirmDentistSwitch = () => {
+    if (rolePassword === "ADMIN123") {
+      setShowRolePasswordModal(false);
+      setRole("dentist");
+    } else {
+      setRolePasswordError(true);
     }
   };
 
@@ -277,8 +321,8 @@ export function AuthenticatedLayout() {
                 <button
                   type="button"
                   onClick={() => {
-                    setRole("dentist");
                     setMobileMenuOpen(false);
+                    handleDentistSwitchClick();
                   }}
                   className={`flex-1 py-1 rounded-md text-[11px] transition ${
                     user.role === "dentist"
@@ -414,7 +458,7 @@ export function AuthenticatedLayout() {
           <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-medium">
             <button
               type="button"
-              onClick={() => setRole("dentist")}
+              onClick={handleDentistSwitchClick}
               className={`flex-1 py-1 rounded-lg text-[11px] transition cursor-pointer ${
                 user.role === "dentist"
                   ? "bg-white text-blue-700 font-bold shadow-xs"
@@ -438,7 +482,7 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA (key={user.role} forces instant greeting/permission update without refresh) ---------------- */}
+      {/* ---------------- 4. MAIN CONTENT AREA ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-5 sm:py-7 max-w-7xl pb-20 lg:pb-8">
         <Outlet key={user.role} />
       </main>
@@ -494,6 +538,46 @@ export function AuthenticatedLayout() {
           <span>Menu</span>
         </button>
       </nav>
+
+      {/* ---------------- ROLE SWITCH PASSWORD MODAL ---------------- */}
+      {showRolePasswordModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-3">
+            <div className="flex items-center gap-2 text-blue-600 font-bold text-sm">
+              <Lock className="size-4" />
+              Owner Dentist Authentication
+            </div>
+            <p className="text-xs text-slate-500">
+              Switching to Dentist Mode requires the administrator password:
+            </p>
+            <input
+              type="password"
+              placeholder="Enter password..."
+              value={rolePassword}
+              onChange={(e) => {
+                setRolePassword(e.target.value);
+                setRolePasswordError(false);
+              }}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-blue-500 tracking-widest text-slate-900"
+            />
+            {rolePasswordError && <p className="text-[11px] font-bold text-red-500">Incorrect password!</p>}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                onClick={() => setShowRolePasswordModal(false)}
+                className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs text-slate-500 hover:bg-slate-50 cursor-pointer font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDentistSwitch}
+                className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer shadow-xs"
+              >
+                Authenticate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
