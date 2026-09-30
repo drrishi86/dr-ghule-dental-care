@@ -76,7 +76,9 @@ export function RegistrationPage() {
   const [openActionDropdownId, setOpenActionDropdownId] = useState<string | null>(null);
 
   // Follow-Up Modal States
+  const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
+  const [followUpSearchTerm, setFollowUpSearchTerm] = useState("");
   const [followUpDate, setFollowUpDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 7);
@@ -190,13 +192,20 @@ export function RegistrationPage() {
     setIsRegisterModalOpen(true);
   };
 
-  const openFollowUpModal = (p: Patient) => {
-    setFollowUpPatient(p);
+  const openFollowUpModal = (p?: Patient) => {
+    if (p) {
+      setFollowUpPatient(p);
+      setFollowUpSearchTerm("");
+    } else {
+      setFollowUpPatient(patients.length > 0 ? patients[0] : null);
+      setFollowUpSearchTerm("");
+    }
     const defaultD = new Date();
     defaultD.setDate(defaultD.getDate() + 7);
     setFollowUpDate(defaultD.toISOString().slice(0, 10));
     setFollowUpTimeSlot("10:30 AM");
     setFollowUpNotes("Post-treatment clinical evaluation & checkup");
+    setIsFollowUpModalOpen(true);
   };
 
   const setQuickFollowUpDays = (days: number) => {
@@ -207,7 +216,7 @@ export function RegistrationPage() {
 
   const handleSaveFollowUp = async () => {
     if (!followUpPatient || !followUpDate) {
-      alert("Please select a valid follow-up date.");
+      alert("Please select a patient and a valid follow-up date.");
       return;
     }
     setSavingFollowUp(true);
@@ -247,6 +256,7 @@ export function RegistrationPage() {
       setPatients(cloudPatients);
 
       alert(`Follow-up scheduled for ${followUpPatient.name} on ${followUpDate} at ${followUpTimeSlot}!`);
+      setIsFollowUpModalOpen(false);
       setFollowUpPatient(null);
     } catch (e) {
       console.error("Error scheduling follow-up:", e);
@@ -259,7 +269,7 @@ export function RegistrationPage() {
   const shareFollowUpWhatsApp = () => {
     if (!followUpPatient) return;
     const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${followUpPatient.name}* (Reg ID: ${followUpPatient.registrationId}),\nYour dental follow-up visit is scheduled on:\n📅 *Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}\n📝 *Purpose:* ${followUpNotes}\n\n📍 *Clinic Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
-    const cleanPhone = followUpPatient.mobile.replace(/\D/g, "");
+    const cleanPhone = (followUpPatient.mobile || "").replace(/\D/g, "");
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
@@ -487,6 +497,16 @@ export function RegistrationPage() {
     );
   });
 
+  const followUpCandidatePatients = patients.filter((p) => {
+    const term = followUpSearchTerm.toLowerCase().trim();
+    if (!term) return true;
+    return (
+      (p.name || "").toLowerCase().includes(term) ||
+      (p.mobile || "").includes(term) ||
+      (p.registrationId || "").toLowerCase().includes(term)
+    );
+  });
+
   return (
     <div className="space-y-4">
       {/* Header & Main Actions */}
@@ -501,6 +521,16 @@ export function RegistrationPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Top Line Colored Follow-Up Button */}
+          <button
+            type="button"
+            onClick={() => openFollowUpModal()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer"
+          >
+            <CalendarCheck className="size-4" />
+            Schedule Follow-Up
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -543,16 +573,14 @@ export function RegistrationPage() {
         )}
       </div>
 
-      {/* Patient Directory Ledger */}
+      {/* Patient Directory Ledger - Consolidated Columns */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
               <tr>
                 <th className="px-3 py-3 w-12 text-center">Sr. No.</th>
-                <th className="px-4 py-3">Patient Name</th>
-                <th className="px-4 py-3">Registration ID</th>
-                <th className="px-4 py-3">Date of Reg</th>
+                <th className="px-4 py-3">Patient Details</th>
                 <th className="px-4 py-3">Final Treatment Cost</th>
                 <th className="px-4 py-3">Charges / Paid</th>
                 <th className="px-4 py-3">Balance</th>
@@ -562,13 +590,13 @@ export function RegistrationPage() {
             <tbody className="divide-y divide-border/60">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                     Syncing patient directory from cloud...
                   </td>
                 </tr>
               ) : filteredPatients.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
                     No registered patients found. Click &quot;Register New Patient&quot; above to create one.
                   </td>
                 </tr>
@@ -589,18 +617,29 @@ export function RegistrationPage() {
                       <td className="px-3 py-3 text-center font-mono font-bold text-muted-foreground">
                         {index + 1}
                       </td>
+
+                      {/* Consolidated Patient Details Column */}
                       <td className="px-4 py-3 font-semibold text-foreground">
-                        <div>{p.name}</div>
-                        <div className="text-[10px] text-muted-foreground font-normal">
+                        <div className="text-sm font-bold text-foreground">{p.name}</div>
+                        <div className="text-[11px] text-muted-foreground font-normal mt-0.5">
                           {p.age} yrs · {p.gender} {p.mobile ? `· 📞 ${p.mobile}` : ""}
                         </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] font-mono">
+                          <span className="bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-md">
+                            Reg ID: {p.registrationId}
+                          </span>
+                          <span className="bg-muted px-2 py-0.5 rounded-md text-muted-foreground">
+                            Reg Date: {regDateFormatted}
+                          </span>
+                          {(p as any).followUpDate && (
+                            <span className="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-bold px-2 py-0.5 rounded-md flex items-center gap-1">
+                              <CalendarCheck className="size-3" />
+                              Next: {(p as any).followUpDate}
+                            </span>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">
-                        <span className="bg-primary/10 px-2 py-0.5 rounded-md">{p.registrationId}</span>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
-                        {regDateFormatted}
-                      </td>
+
                       <td className="px-4 py-3 font-mono font-bold">
                         {treatmentCostSynced > 0 ? (
                           <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md">
@@ -796,10 +835,10 @@ export function RegistrationPage() {
         </div>
       </div>
 
-      {/* FOLLOW-UP SCHEDULING MODAL */}
-      {followUpPatient && (
+      {/* FOLLOW-UP SCHEDULING MODAL (Supports selection from top bar or patient row) */}
+      {isFollowUpModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans">
+          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
@@ -814,19 +853,75 @@ export function RegistrationPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setFollowUpPatient(null)}
+                onClick={() => {
+                  setIsFollowUpModalOpen(false);
+                  setFollowUpPatient(null);
+                }}
                 className="text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            {/* Patient Header Badge */}
-            <div className="rounded-xl border border-indigo-100 dark:border-indigo-950 bg-indigo-50/50 dark:bg-indigo-950/30 p-3 space-y-0.5">
-              <p className="font-bold text-sm text-foreground">{followUpPatient.name}</p>
-              <p className="text-[10px] text-muted-foreground font-mono">
-                Reg ID: <strong className="text-primary">{followUpPatient.registrationId}</strong> · Phone: {followUpPatient.mobile} · {followUpPatient.age} yrs, {followUpPatient.gender}
-              </p>
+            {/* Patient Header Badge or Patient Selector */}
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-bold text-muted-foreground">
+                Selected Patient *
+              </label>
+
+              {followUpPatient ? (
+                <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/30 p-3 flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-foreground">{followUpPatient.name}</p>
+                    <p className="text-[10px] text-muted-foreground font-mono">
+                      Reg ID: <strong className="text-primary">{followUpPatient.registrationId}</strong> · Phone: {followUpPatient.mobile || "—"} · {followUpPatient.age} yrs, {followUpPatient.gender}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setFollowUpPatient(null)}
+                    className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
+                    <Search className="size-3.5 text-muted-foreground" />
+                    <input
+                      type="text"
+                      placeholder="Search patient by Name, Mobile, or Reg ID..."
+                      value={followUpSearchTerm}
+                      onChange={(e) => setFollowUpSearchTerm(e.target.value)}
+                      className="w-full bg-transparent text-xs outline-none"
+                    />
+                  </div>
+
+                  <div className="max-h-40 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
+                    {followUpCandidatePatients.slice(0, 8).map((p) => (
+                      <div
+                        key={p.id}
+                        onClick={() => {
+                          setFollowUpPatient(p);
+                          setFollowUpSearchTerm("");
+                        }}
+                        className="flex items-center justify-between p-2 rounded-lg hover:bg-muted cursor-pointer"
+                      >
+                        <div>
+                          <p className="font-semibold text-foreground">{p.name}</p>
+                          <p className="text-[10px] text-muted-foreground font-mono">
+                            {p.registrationId} · {p.mobile}
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded">
+                          Select
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Quick Pick Date Pills */}
@@ -936,7 +1031,8 @@ export function RegistrationPage() {
                 type="button"
                 onClick={shareFollowUpWhatsApp}
                 title="Send Reminder on WhatsApp"
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-100 transition cursor-pointer"
+                disabled={!followUpPatient}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
               >
                 <Share2 className="size-3.5" />
                 <span>WhatsApp</span>
@@ -945,14 +1041,17 @@ export function RegistrationPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setFollowUpPatient(null)}
+                  onClick={() => {
+                    setIsFollowUpModalOpen(false);
+                    setFollowUpPatient(null);
+                  }}
                   className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
-                  disabled={savingFollowUp}
+                  disabled={savingFollowUp || !followUpPatient}
                   onClick={handleSaveFollowUp}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer disabled:opacity-50"
                 >
