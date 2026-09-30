@@ -20,6 +20,8 @@ import {
   Search,
   Settings2,
   ArrowDownAZ,
+  ShieldCheck,
+  Lock,
 } from "lucide-react";
 import {
   MASTER_PROCEDURES,
@@ -42,6 +44,7 @@ const MEDICINES_KEY = "clinic_medicines_master";
 const MEDICINES_DATA_KEY = "clinic_medicines_master_data";
 const FORMULARY_COLUMNS_KEY = "clinic_formulary_columns_master";
 const FORMULARY_DROPDOWNS_KEY = "clinic_formulary_dropdowns_master";
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 export interface FormularyColumnConfig {
   id: string;
@@ -113,7 +116,7 @@ const DEFAULT_TWO_DOCTORS_CONFIG: TwoDoctorsLetterheadConfig = {
 
 const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
   {
-    id: "med_2",
+    id: "m1",
     name: "Amoxicillin",
     type: "Capsule",
     dosage: "500 mg",
@@ -131,7 +134,7 @@ const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
     },
   },
   {
-    id: "med_1",
+    id: "m2",
     name: "Augmentin (Amoxicillin + Clavulanate)",
     type: "Tablet",
     dosage: "625 mg",
@@ -149,44 +152,8 @@ const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
     },
   },
   {
-    id: "med_7",
-    name: "Hexidine (Chlorhexidine Gluconate 0.2%)",
-    type: "Mouthwash",
-    dosage: "10 ml",
-    strength: "10 ml",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "7 days",
-    timing: "After Food",
-    specificInstructions: "Rinse undiluted for 30 seconds; do not eat/drink for 30 mins after rinse",
-    instructions: "Rinse undiluted for 30 seconds; do not eat/drink for 30 mins after rinse",
-    customFields: {
-      drugInteractions: "Wait 30 mins after regular SLS toothpaste before rinsing",
-      dosagePerKg: "Topical oral rinse (Do not swallow)",
-      dosageByAge: "Adults & Children (>6 yrs): 10ml rinse BD",
-    },
-  },
-  {
-    id: "med_6",
-    name: "Ketorol-DT (Ketorolac Tromethamine)",
-    type: "Tablet",
-    dosage: "10 mg",
-    strength: "10 mg",
-    freq: "0-0-1",
-    frequency: "0-0-1",
-    duration: "As needed (SOS)",
-    timing: "After Food",
-    specificInstructions: "Dissolve in half glass of water; take only for severe pain (Max 3 days)",
-    instructions: "Dissolve in half glass of water; take only for severe pain (Max 3 days)",
-    customFields: {
-      drugInteractions: "Other NSAIDs, Aspirin, Anticoagulants, Renal disease, Asthma",
-      dosagePerKg: "0.5 mg/kg (Max 10mg per dose)",
-      dosageByAge: "Adults (>16 yrs): 10mg SOS (Max 40mg/day for <= 5 days)",
-    },
-  },
-  {
-    id: "med_4",
-    name: "Metrogyl (Metronidazole)",
+    id: "m3",
+    name: "Metronidazole (Flagyl)",
     type: "Tablet",
     dosage: "400 mg",
     strength: "400 mg",
@@ -203,7 +170,61 @@ const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
     },
   },
   {
-    id: "med_5",
+    id: "m4",
+    name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)",
+    type: "Tablet",
+    dosage: "100mg + 325mg + 15mg",
+    strength: "100mg + 325mg + 15mg",
+    freq: "1-0-1",
+    frequency: "1-0-1",
+    duration: "5 days",
+    timing: "After Food",
+    specificInstructions: "Take strictly after meals to avoid gastric irritation",
+    instructions: "Take strictly after meals to avoid gastric irritation",
+    customFields: {
+      drugInteractions: "Avoid in Peptic Ulcer, Asthma, Renal impairment, Anticoagulants",
+      dosagePerKg: "Not recommended for young children (Adult formulation)",
+      dosageByAge: "Adults (>18 yrs): 1 Tab twice daily",
+    },
+  },
+  {
+    id: "m5",
+    name: "Combiflam (Ibuprofen + Paracetamol)",
+    type: "Tablet",
+    dosage: "400mg + 325mg",
+    strength: "400mg + 325mg",
+    freq: "1-0-1",
+    frequency: "1-0-1",
+    duration: "5 days",
+    timing: "After Food",
+    specificInstructions: "Take after food with a full glass of water",
+    instructions: "Take after food with a full glass of water",
+    customFields: {
+      drugInteractions: "Avoid with other NSAIDs, Aspirin, Anticoagulants, Peptic ulcer",
+      dosagePerKg: "Ibuprofen component: 5–10 mg/kg/dose every 6–8 hrs",
+      dosageByAge: "Adult (>12 yrs): 1 Tab BD/TID | Child: Use pediatric suspension",
+    },
+  },
+  {
+    id: "m6",
+    name: "Ketorol DT",
+    type: "Tablet",
+    dosage: "10 mg",
+    strength: "10 mg",
+    freq: "0-0-1",
+    frequency: "0-0-1",
+    duration: "As needed (SOS)",
+    timing: "After Food",
+    specificInstructions: "Dispersible in half glass of water, SOS for severe pain only",
+    instructions: "Dispersible in half glass of water, SOS for severe pain only",
+    customFields: {
+      drugInteractions: "Other NSAIDs, Aspirin, Anticoagulants, Renal disease, Asthma",
+      dosagePerKg: "0.5 mg/kg (Max 10mg per dose)",
+      dosageByAge: "Adults (>16 yrs): 10mg SOS (Max 40mg/day for <= 5 days)",
+    },
+  },
+  {
+    id: "m7",
     name: "Pan-D (Pantoprazole + Domperidone)",
     type: "Capsule",
     dosage: "40 mg",
@@ -221,21 +242,93 @@ const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
     },
   },
   {
-    id: "med_3",
-    name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)",
-    type: "Tablet",
-    dosage: "100mg + 325mg + 15mg",
-    strength: "100mg + 325mg + 15mg",
+    id: "m8",
+    name: "Omee (Omeprazole)",
+    type: "Capsule",
+    dosage: "20 mg",
+    strength: "20 mg",
+    freq: "1-0-0",
+    frequency: "1-0-0",
+    duration: "5 days",
+    timing: "Before Food",
+    specificInstructions: "Take 30 minutes before morning meal",
+    instructions: "Take 30 minutes before morning meal",
+    customFields: {
+      drugInteractions: "Clopidogrel, Diazepam, Phenytoin, Warfarin",
+      dosagePerKg: "0.7–1 mg/kg/day once daily",
+      dosageByAge: "Adult: 20mg OD empty stomach",
+    },
+  },
+  {
+    id: "m9",
+    name: "Chlorhexidine 0.2% Mouthwash",
+    type: "Mouthwash",
+    dosage: "10 ml",
+    strength: "10 ml",
     freq: "1-0-1",
     frequency: "1-0-1",
-    duration: "5 days",
+    duration: "7 days",
     timing: "After Food",
-    specificInstructions: "Take strictly after meals to avoid gastric irritation",
-    instructions: "Take strictly after meals to avoid gastric irritation",
+    specificInstructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after",
+    instructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after",
     customFields: {
-      drugInteractions: "Avoid in Peptic Ulcer, Asthma, Renal impairment, Anticoagulants",
-      dosagePerKg: "Not recommended for young children (Adult formulation)",
-      dosageByAge: "Adults (>18 yrs): 1 Tab twice daily",
+      drugInteractions: "Wait 30 mins after SLS toothpaste before rinsing",
+      dosagePerKg: "Topical oral rinse (Do not swallow)",
+      dosageByAge: "Adults & Children (>6 yrs): 10ml rinse BD",
+    },
+  },
+  {
+    id: "m10",
+    name: "Hexigel (Chlorhexidine Gluconate)",
+    type: "Gel",
+    dosage: "1%",
+    strength: "1%",
+    freq: "1-0-1",
+    frequency: "1-0-1",
+    duration: "7 days",
+    timing: "After Food",
+    specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins",
+    instructions: "Apply topically over gums after brushing; do not rinse for 30 mins",
+    customFields: {
+      drugInteractions: "Avoid immediate use with anionic toothpaste",
+      dosagePerKg: "Topical application",
+      dosageByAge: "All ages: Pea-sized amount applied gently on gums BD",
+    },
+  },
+  {
+    id: "m11",
+    name: "Candid Mouth Paint (Clotrimazole)",
+    type: "Paint",
+    dosage: "1%",
+    strength: "1%",
+    freq: "1-1-1",
+    frequency: "1-1-1",
+    duration: "7 days",
+    timing: "After Food",
+    specificInstructions: "Apply over affected oral mucosa 3 times daily",
+    instructions: "Apply over affected oral mucosa 3 times daily",
+    customFields: {
+      drugInteractions: "Minimal systemic absorption",
+      dosagePerKg: "Topical mucosal application",
+      dosageByAge: "Adults & Children: Apply 2–3 times daily",
+    },
+  },
+  {
+    id: "m12",
+    name: "Dolo 650 (Paracetamol)",
+    type: "Tablet",
+    dosage: "650 mg",
+    strength: "650 mg",
+    freq: "1-0-1",
+    frequency: "1-0-1",
+    duration: "3 days",
+    timing: "After Food",
+    specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)",
+    instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)",
+    customFields: {
+      drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin",
+      dosagePerKg: "10–15 mg/kg/dose every 6–8 hours (Max 60 mg/kg/day)",
+      dosageByAge: "Adult (>12 yrs): 500–650mg BD/TID | Child: Pediatric syrup 15mg/kg",
     },
   },
 ];
@@ -265,7 +358,7 @@ function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
 
 export function MasterEntriesPage() {
   const [activeTab, setActiveTab] = useState<
-    "letterhead" | "procedures" | "conditions" | "medical" | "medicines"
+    "letterhead" | "procedures" | "conditions" | "medical" | "medicines" | "security"
   >("letterhead");
 
   // 1. LETTERHEAD STATE
@@ -389,7 +482,7 @@ export function MasterEntriesPage() {
     return DEFAULT_FORMULARY_DROPDOWNS;
   });
 
-  // Dropdown Options Manager UI State (For TYPE, FREQUENCY, DURATION, TIMING)
+  // Dropdown Options Manager UI State
   const [activeDropdownManager, setActiveDropdownManager] = useState<
     null | "types" | "frequencies" | "durations" | "timings"
   >(null);
@@ -402,6 +495,16 @@ export function MasterEntriesPage() {
   const [newColShowInRx, setNewColShowInRx] = useState(true);
   const [editingColId, setEditingColId] = useState<string | null>(null);
   const [editingColLabel, setEditingColLabel] = useState("");
+
+  // 6. SECURITY & ACCESS STATE (Master Password)
+  const [actualAdminPassword, setActualAdminPassword] = useState(() => {
+    if (typeof window === "undefined") return "ADMIN123";
+    return localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+  });
+  const [currentPwdInput, setCurrentPwdInput] = useState("");
+  const [newPwdInput, setNewPwdInput] = useState("");
+  const [confirmPwdInput, setConfirmPwdInput] = useState("");
+  const [pwdSuccess, setPwdSuccess] = useState(false);
 
   const normalizeMedicineRecord = (raw: any, idx: number): MasterMedicineRecord => {
     const dosageVal = raw.dosage || raw.strength || "Standard";
@@ -445,7 +548,7 @@ export function MasterEntriesPage() {
     return sortMedicinesAlphabetically(DEFAULT_MEDICINES);
   });
 
-  // Medicine Form State (Supports both Add & Edit)
+  // Medicine Form State
   const [editingMedIndex, setEditingMedIndex] = useState<number | null>(null);
   const [medName, setMedName] = useState("");
   const [medType, setMedType] = useState("Tablet");
@@ -523,6 +626,10 @@ export function MasterEntriesPage() {
               localStorage.setItem(MEDICINES_KEY, JSON.stringify(normalizedMeds));
               localStorage.setItem(MEDICINES_DATA_KEY, JSON.stringify(normalizedMeds));
             }
+            if (row.key === "admin_password" && typeof row.value === "string") {
+              setActualAdminPassword(row.value);
+              localStorage.setItem(ADMIN_PASSWORD_KEY, row.value);
+            }
           });
         }
       } catch (e) {
@@ -542,6 +649,32 @@ export function MasterEntriesPage() {
     } catch (e) {
       console.error(`Failed to push ${key} to cloud:`, e);
     }
+  };
+
+  // ---- SECURITY & ACCESS HANDLERS ----
+  const handleUpdatePassword = async () => {
+    if (currentPwdInput !== actualAdminPassword) {
+      alert("Current Master Password is incorrect.");
+      return;
+    }
+    if (newPwdInput.length < 4) {
+      alert("New password must be at least 4 characters long.");
+      return;
+    }
+    if (newPwdInput !== confirmPwdInput) {
+      alert("New passwords do not match.");
+      return;
+    }
+
+    setActualAdminPassword(newPwdInput);
+    localStorage.setItem(ADMIN_PASSWORD_KEY, newPwdInput);
+    await syncSettingToCloud("admin_password", newPwdInput);
+
+    setPwdSuccess(true);
+    setCurrentPwdInput("");
+    setNewPwdInput("");
+    setConfirmPwdInput("");
+    setTimeout(() => setPwdSuccess(false), 3000);
   };
 
   // ---- LETTERHEAD HANDLERS ----
@@ -570,7 +703,7 @@ export function MasterEntriesPage() {
     }
   };
 
-  // ---- PROCEDURES HANDLERS (Always Alphabetically Sorted A-Z) ----
+  // ---- PROCEDURES HANDLERS ----
   const saveProceduresList = async (updated: { name: string; defaultCost: number; cost: number }[]) => {
     const sorted = sortProceduresAlphabetically(updated);
     setProcedures(sorted);
@@ -663,7 +796,7 @@ export function MasterEntriesPage() {
     await saveMedicalList(updated);
   };
 
-  // ---- FORMULARY DROPDOWN OPTIONS HANDLERS (Add, Edit, Delete for TYPE, FREQUENCY, DURATION, TIMING) ----
+  // ---- FORMULARY DROPDOWN OPTIONS HANDLERS ----
   const saveFormularyDropdowns = async (updated: FormularyDropdownsConfig) => {
     setFormularyDropdowns(updated);
     localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(updated));
@@ -706,7 +839,6 @@ export function MasterEntriesPage() {
     setEditingDropdownText("");
     await saveFormularyDropdowns(updated);
 
-    // Update current form selection if it matched the renamed option
     if (category === "types" && medType === oldVal) setMedType(val);
     if (category === "frequencies" && medFreq === oldVal) setMedFreq(val);
     if (category === "durations" && medDuration === oldVal) setMedDuration(val);
@@ -778,7 +910,7 @@ export function MasterEntriesPage() {
     await saveFormularyColumns(updated);
   };
 
-  // ---- DRUG FORMULARY MEDICINES HANDLERS (Always Alphabetically Sorted A-Z) ----
+  // ---- DRUG FORMULARY MEDICINES HANDLERS ----
   const resetMedicineForm = () => {
     setEditingMedIndex(null);
     setMedName("");
@@ -857,10 +989,10 @@ export function MasterEntriesPage() {
   };
 
   const dropdownCategoryTitles: Record<keyof FormularyDropdownsConfig, string> = {
-    types: "1. TYPE Dropdown Options (e.g. Tablet, Capsule, Syrup, Drops)",
-    frequencies: "2. FREQUENCY Dropdown Options (e.g. 1-0-1, 1-1-1, SOS, Stat)",
-    durations: "3A. DURATION Dropdown Options (e.g. 3 days, 5 days, 7 days, SOS)",
-    timings: "3B. TIMING Dropdown Options (e.g. After Food, Before Food, With Meals)",
+    types: "1. TYPE Dropdown Options",
+    frequencies: "2. FREQUENCY Dropdown Options",
+    durations: "3A. DURATION Dropdown Options",
+    timings: "3B. TIMING Dropdown Options",
   };
 
   return (
@@ -870,10 +1002,10 @@ export function MasterEntriesPage() {
         <div>
           <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
             <Database className="size-5 text-primary" />
-            Master Entries & Letterhead Customizer
+            Master Entries & Clinic Settings
           </h1>
           <p className="text-xs text-muted-foreground">
-            Customize clinic header branding, dual doctor credentials, editable procedures catalog, dynamic Rx drug formulary, and clinical dictionaries.
+            Customize clinic header branding, passwords, procedures catalog, dynamic Rx drug formulary, and clinical dictionaries.
           </p>
         </div>
       </div>
@@ -900,7 +1032,7 @@ export function MasterEntriesPage() {
           }`}
         >
           <DollarSign className="size-3.5" />
-          Procedures & Costs ({procedures.length})
+          Procedures & Costs
         </button>
         <button
           onClick={() => setActiveTab("medicines")}
@@ -911,7 +1043,7 @@ export function MasterEntriesPage() {
           }`}
         >
           <Pill className="size-3.5" />
-          Drug Formulary ({medicines.length})
+          Drug Formulary
         </button>
         <button
           onClick={() => setActiveTab("conditions")}
@@ -922,7 +1054,7 @@ export function MasterEntriesPage() {
           }`}
         >
           <Activity className="size-3.5" />
-          Tooth Conditions ({conditions.length})
+          Tooth Conditions
         </button>
         <button
           onClick={() => setActiveTab("medical")}
@@ -933,14 +1065,96 @@ export function MasterEntriesPage() {
           }`}
         >
           <HeartPulse className="size-3.5" />
-          Medical History ({medicalConditions.length})
+          Medical History
+        </button>
+        <button
+          onClick={() => setActiveTab("security")}
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            activeTab === "security"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "text-muted-foreground hover:bg-muted"
+          }`}
+        >
+          <ShieldCheck className="size-3.5" />
+          Security & Access
         </button>
       </div>
+
+      {/* 6. SECURITY & ACCESS TAB (New Password Master Setup) */}
+      {activeTab === "security" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-card p-5 shadow-xs space-y-4 max-w-xl">
+            <div className="flex items-center gap-2.5 border-b border-border/60 pb-3">
+              <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+                <Lock className="size-5" />
+              </span>
+              <div>
+                <h2 className="font-bold text-sm text-foreground">Clinic Master Password</h2>
+                <p className="text-[10px] text-muted-foreground">
+                  Used by the Owner Dentist to switch modes, delete patients, and delete clinical records.
+                </p>
+              </div>
+            </div>
+
+            {pwdSuccess && (
+              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
+                <CheckCircle2 className="size-4 shrink-0" />
+                <span>Master password successfully updated and secured!</span>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="block font-semibold mb-1">Current Password *</label>
+                <input
+                  type="password"
+                  placeholder="Enter your existing master password"
+                  value={currentPwdInput}
+                  onChange={(e) => setCurrentPwdInput(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest"
+                />
+              </div>
+
+              <div className="pt-2">
+                <label className="block font-semibold mb-1">New Master Password *</label>
+                <input
+                  type="password"
+                  placeholder="Enter new password (min 4 chars)"
+                  value={newPwdInput}
+                  onChange={(e) => setNewPwdInput(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-bold text-indigo-700"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Confirm New Password *</label>
+                <input
+                  type="password"
+                  placeholder="Re-enter new password"
+                  value={confirmPwdInput}
+                  onChange={(e) => setConfirmPwdInput(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-bold text-indigo-700"
+                />
+              </div>
+
+              <div className="pt-3">
+                <button
+                  type="button"
+                  onClick={handleUpdatePassword}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer"
+                >
+                  <ShieldCheck className="size-4" />
+                  Save & Secure New Password
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 1. LETTERHEAD CUSTOMIZER PANEL */}
       {activeTab === "letterhead" && (
         <div className="space-y-4">
-          {/* Live Preview Card */}
           <div className="rounded-2xl border border-primary/30 bg-card p-5 shadow-xs space-y-2">
             <div className="flex items-center justify-between pb-2 border-b border-border/50">
               <span className="font-bold text-primary flex items-center gap-1.5 text-xs">
@@ -955,210 +1169,134 @@ export function MasterEntriesPage() {
               <ClinicLetterhead customConfig={letterhead} />
             </div>
           </div>
-
-          {/* Configuration Form */}
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
-              <h2 className="font-bold text-sm text-foreground">Clinic Header & Doctor Registration Settings</h2>
+              <h2 className="font-bold text-sm text-foreground">Clinic Header & Doctor Settings</h2>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleResetLetterhead}
-                  className="inline-flex items-center gap-1 rounded-xl border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                  className="px-3 py-1.5 border rounded-xl text-xs font-semibold hover:bg-muted cursor-pointer"
                 >
-                  <RotateCcw className="size-3.5" />
                   Reset Defaults
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveLetterhead}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="px-4 py-1.5 bg-primary text-white rounded-xl text-xs font-bold cursor-pointer"
                 >
-                  <Save className="size-3.5" />
                   Save Letterhead
                 </button>
               </div>
             </div>
-
             {letterheadSaved && (
-              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
-                <CheckCircle2 className="size-4 shrink-0" />
-                <span>Letterhead and Doctor credentials saved to cloud!</span>
+              <div className="rounded-xl bg-emerald-500/10 border p-2.5 text-emerald-700 font-semibold text-xs">
+                Saved to cloud!
               </div>
             )}
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* 1. Clinic Branding */}
               <div className="space-y-3 rounded-xl border border-border bg-muted/10 p-3.5">
-                <div className="flex items-center justify-between border-b border-border/50 pb-1">
-                  <h3 className="font-bold text-xs text-foreground uppercase">
-                    1. Clinic Branding
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => clinicNameInputRef.current?.focus()}
-                    className="text-primary hover:opacity-80 p-0.5 cursor-pointer"
-                    title="Edit Branding"
-                  >
-                    <Edit2 className="size-3.5" />
-                  </button>
-                </div>
-
+                <h3 className="font-bold text-xs uppercase">1. Clinic Branding</h3>
                 <div>
-                  <label className="block font-semibold mb-1">Clinic Name</label>
+                  <label className="block mb-1">Clinic Name</label>
                   <input
-                    ref={clinicNameInputRef}
                     type="text"
                     value={letterhead.clinicName}
                     onChange={(e) => setLetterhead({ ...letterhead, clinicName: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-bold"
+                    className="w-full rounded-xl border bg-background px-3 py-2 font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Tagline / Speciality Description</label>
+                  <label className="block mb-1">Tagline</label>
                   <input
                     type="text"
                     value={letterhead.tagline}
                     onChange={(e) => setLetterhead({ ...letterhead, tagline: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                    className="w-full rounded-xl border bg-background px-3 py-2"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Address & Locality</label>
+                  <label className="block mb-1">Address</label>
                   <input
                     type="text"
                     value={letterhead.address}
                     onChange={(e) => setLetterhead({ ...letterhead, address: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                    className="w-full rounded-xl border bg-background px-3 py-2"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block font-semibold mb-1">Contact Phone</label>
+                    <label className="block mb-1">Contact Phone</label>
                     <input
                       type="text"
                       value={letterhead.phone}
                       onChange={(e) => setLetterhead({ ...letterhead, phone: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono outline-none focus:border-primary"
+                      className="w-full rounded-xl border bg-background px-3 py-2"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Email (Optional)</label>
+                    <label className="block mb-1">Email</label>
                     <input
                       type="text"
                       value={letterhead.email || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, email: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                      className="w-full rounded-xl border bg-background px-3 py-2"
                     />
                   </div>
                 </div>
-                <div>
-                  <label className="block font-semibold mb-1">Clinic Timings</label>
-                  <input
-                    type="text"
-                    value={letterhead.timings || "10:00 AM - 07:00 PM (Sunday Closed)"}
-                    onChange={(e) => setLetterhead({ ...letterhead, timings: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono outline-none focus:border-primary"
-                  />
-                </div>
               </div>
-
-              {/* 2. Doctor Credentials & Registration (Dual Doctor Setup) */}
               <div className="space-y-4">
-                {/* Doctor 1 (LHS) */}
-                <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
-                  <div className="flex items-center justify-between border-b border-border/50 pb-1">
-                    <h3 className="font-bold text-xs text-primary uppercase">
-                      Doctor 1: Senior Consultant (LHS)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => doc1InputRef.current?.focus()}
-                      className="text-primary hover:opacity-80 p-0.5 cursor-pointer"
-                      title="Edit Doctor 1 Credentials"
-                    >
-                      <Edit2 className="size-3.5" />
-                    </button>
-                  </div>
-
+                <div className="space-y-2.5 rounded-xl border bg-muted/10 p-3.5">
+                  <h3 className="font-bold text-xs text-primary uppercase">Doctor 1</h3>
                   <div>
-                    <label className="block font-semibold mb-1">Doctor Name</label>
                     <input
-                      ref={doc1InputRef}
                       type="text"
                       value={letterhead.doctor1Name || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor1Name: e.target.value })}
-                      placeholder="e.g. Dr. Hrishikesh Ghule"
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-bold"
+                      className="w-full rounded-xl border bg-background px-3 py-1.5 font-bold"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Qualifications & Degree</label>
                     <input
                       type="text"
                       value={letterhead.doctor1Qualifications || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor1Qualifications: e.target.value })}
-                      placeholder="e.g. MDS (Root Canal Specialist & Implantologist)"
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary"
+                      className="w-full rounded-xl border bg-background px-3 py-1.5"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">State Dental Council Registration No.</label>
                     <input
                       type="text"
                       value={letterhead.doctor1RegNo || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor1RegNo: e.target.value })}
-                      placeholder="e.g. MSDC-A-16133"
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 font-mono font-bold text-primary outline-none focus:border-primary"
+                      className="w-full rounded-xl border bg-background px-3 py-1.5 font-bold text-primary"
                     />
                   </div>
                 </div>
-
-                {/* Doctor 2 (RHS) */}
-                <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
-                  <div className="flex items-center justify-between border-b border-border/50 pb-1">
-                    <h3 className="font-bold text-xs text-primary uppercase">
-                      Doctor 2: Consulting Dental Surgeon (RHS)
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => doc2InputRef.current?.focus()}
-                      className="text-primary hover:opacity-80 p-0.5 cursor-pointer"
-                      title="Edit Doctor 2 Credentials"
-                    >
-                      <Edit2 className="size-3.5" />
-                    </button>
-                  </div>
-
+                <div className="space-y-2.5 rounded-xl border bg-muted/10 p-3.5">
+                  <h3 className="font-bold text-xs text-primary uppercase">Doctor 2</h3>
                   <div>
-                    <label className="block font-semibold mb-1">Doctor Name</label>
                     <input
-                      ref={doc2InputRef}
                       type="text"
                       value={letterhead.doctor2Name || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor2Name: e.target.value })}
-                      placeholder="e.g. Dr. Ashwini Shep Ghule"
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-bold"
+                      className="w-full rounded-xl border bg-background px-3 py-1.5 font-bold"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Qualifications & Degree</label>
                     <input
                       type="text"
                       value={letterhead.doctor2Qualifications || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor2Qualifications: e.target.value })}
-                      placeholder="e.g. BDS (Chief Dental Surgeon)"
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary"
+                      className="w-full rounded-xl border bg-background px-3 py-1.5"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">State Dental Council Registration No.</label>
                     <input
                       type="text"
                       value={letterhead.doctor2RegNo || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor2RegNo: e.target.value })}
-                      placeholder="e.g. MSDC-A-35976"
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 font-mono font-bold text-primary outline-none focus:border-primary"
+                      className="w-full rounded-xl border bg-background px-3 py-1.5 font-bold text-primary"
                     />
                   </div>
                 </div>
@@ -1168,7 +1306,7 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 2. PROCEDURES & COSTS MASTER (Alphabetically Sorted A-Z + Edit & Search) */}
+      {/* 2. PROCEDURES & COSTS MASTER */}
       {activeTab === "procedures" && (
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
@@ -1206,7 +1344,6 @@ export function MasterEntriesPage() {
             </div>
           </div>
 
-          {/* Search bar for Procedures */}
           <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
             <div className="flex items-center gap-2 flex-1">
               <Search className="size-4 text-muted-foreground" />
@@ -1218,7 +1355,10 @@ export function MasterEntriesPage() {
                 className="w-full bg-transparent text-xs outline-none"
               />
               {procSearch && (
-                <button onClick={() => setProcSearch("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                <button
+                  onClick={() => setProcSearch("")}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                >
                   <X className="size-4" />
                 </button>
               )}
@@ -1327,10 +1467,9 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 3. DRUG FORMULARY MASTER (Alphabetical A-Z + Editable Dropdown Options for TYPE, FREQUENCY, DURATION & TIMING) */}
+      {/* 3. DRUG FORMULARY MASTER */}
       {activeTab === "medicines" && (
         <div className="space-y-4" ref={medFormRef}>
-          {/* Top Bar: Manage Dynamic Formulary Columns */}
           <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -1339,9 +1478,8 @@ export function MasterEntriesPage() {
                   Drug Formulary Custom Columns ({formularyColumns.length})
                 </h3>
                 <p className="text-[11px] text-muted-foreground">
-                  Add, rename, or delete clinical reference columns (e.g. Drug Interactions, Dosage per Kg, Dosage as per Age). Columns marked{" "}
-                  <strong className="text-indigo-600">&quot;Show in Rx Reference&quot;</strong> appear inside the{" "}
-                  <em>Create New Prescription → Add Medication</em> box for doctor reference, but are <strong>never printed</strong> on the patient Rx slip.
+                  Add, rename, or delete clinical reference columns. Columns marked{" "}
+                  <strong className="text-indigo-600">&quot;Show in Rx Reference&quot;</strong> appear inside the Rx builder but are <strong>never printed</strong>.
                 </p>
               </div>
               <button
@@ -1356,7 +1494,6 @@ export function MasterEntriesPage() {
 
             {isColumnManagerOpen && (
               <div className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-xs">
-                {/* Add New Column Row */}
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pb-3 border-b border-border">
                   <input
                     type="text"
@@ -1387,10 +1524,9 @@ export function MasterEntriesPage() {
                   </button>
                 </div>
 
-                {/* Existing Custom Columns List */}
                 <div className="space-y-1.5">
                   <span className="text-[10px] font-bold uppercase text-muted-foreground block">
-                    Active Formulary Columns (Click Edit to rename, toggle Rx visibility, or Delete):
+                    Active Formulary Columns:
                   </span>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {formularyColumns.map((col) => {
@@ -1413,7 +1549,6 @@ export function MasterEntriesPage() {
                                 type="button"
                                 onClick={() => handleSaveRenameColumn(col.id)}
                                 className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
-                                title="Save Column Name"
                               >
                                 <Check className="size-3.5" />
                               </button>
@@ -1436,9 +1571,8 @@ export function MasterEntriesPage() {
                                     ? "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950 dark:text-indigo-300"
                                     : "bg-muted text-muted-foreground border-border"
                                 }`}
-                                title="Toggle whether this column is shown in Create New Prescription -> Add Medication"
                               >
-                                {col.showInRxReference ? "✓ Shown in Rx Builder" : "Hidden in Rx Builder"}
+                                {col.showInRxReference ? "✓ Shown in Rx" : "Hidden"}
                               </button>
                             </div>
                           )}
@@ -1451,7 +1585,6 @@ export function MasterEntriesPage() {
                                   setEditingColId(col.id);
                                   setEditingColLabel(col.label);
                                 }}
-                                title="Rename Column"
                                 className="p-1 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
                               >
                                 <Edit2 className="size-3" />
@@ -1459,7 +1592,6 @@ export function MasterEntriesPage() {
                               <button
                                 type="button"
                                 onClick={() => handleDeleteFormularyColumn(col.id)}
-                                title="Delete Column"
                                 className="p-1 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
                               >
                                 <Trash2 className="size-3" />
@@ -1475,7 +1607,6 @@ export function MasterEntriesPage() {
             )}
           </div>
 
-          {/* Add / Edit Medicine Master Form */}
           <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
             <div className="flex flex-wrap items-center justify-between border-b border-border/60 pb-2 gap-2">
               <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
@@ -1573,7 +1704,6 @@ export function MasterEntriesPage() {
               </div>
             </div>
 
-            {/* Inline Manager to Add / Edit / Delete Dropdown Options for TYPE, FREQUENCY, DURATION, or TIMING */}
             {activeDropdownManager && (
               <div className="rounded-xl border border-primary/40 bg-primary/5 p-3.5 space-y-3">
                 <div className="flex items-center justify-between border-b border-primary/20 pb-2">
@@ -1590,7 +1720,6 @@ export function MasterEntriesPage() {
                   </button>
                 </div>
 
-                {/* Add New Option Input */}
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -1615,7 +1744,6 @@ export function MasterEntriesPage() {
                   </button>
                 </div>
 
-                {/* Existing Options Pills with Edit & Delete */}
                 <div className="flex flex-wrap gap-2 pt-1">
                   {formularyDropdowns[activeDropdownManager].map((opt, optIdx) => {
                     const isEditingOpt = editingDropdownIdx === optIdx;
@@ -1645,7 +1773,6 @@ export function MasterEntriesPage() {
                                 handleSaveEditDropdownOption(activeDropdownManager, optIdx)
                               }
                               className="text-emerald-600 hover:text-emerald-700 cursor-pointer"
-                              title="Save Option"
                             >
                               <Check className="size-3.5" />
                             </button>
@@ -1653,7 +1780,6 @@ export function MasterEntriesPage() {
                               type="button"
                               onClick={() => setEditingDropdownIdx(null)}
                               className="text-muted-foreground hover:text-foreground cursor-pointer"
-                              title="Cancel"
                             >
                               <X className="size-3.5" />
                             </button>
@@ -1667,7 +1793,6 @@ export function MasterEntriesPage() {
                                 setEditingDropdownIdx(optIdx);
                                 setEditingDropdownText(opt);
                               }}
-                              title="Edit / Rename Option"
                               className="text-amber-600 hover:text-amber-700 ml-1 cursor-pointer"
                             >
                               <Edit2 className="size-3" />
@@ -1677,7 +1802,6 @@ export function MasterEntriesPage() {
                               onClick={() =>
                                 handleDeleteDropdownOption(activeDropdownManager, optIdx)
                               }
-                              title="Delete Option"
                               className="text-rose-600 hover:text-rose-700 cursor-pointer"
                             >
                               <Trash2 className="size-3" />
@@ -1691,7 +1815,6 @@ export function MasterEntriesPage() {
               </div>
             )}
 
-            {/* Row 1: Core Prescription Fields (Synced & Printed on Rx) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
               <div className="sm:col-span-2">
                 <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
@@ -1699,39 +1822,24 @@ export function MasterEntriesPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Augmentin 625mg / Zerodol-SP..."
+                  placeholder="e.g. Augmentin 625mg..."
                   value={medName}
                   onChange={(e) => setMedName(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold outline-none focus:border-primary"
                 />
               </div>
 
-              {/* 1. TYPE Dropdown + Quick Edit Trigger */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[10px] font-bold uppercase text-muted-foreground">
-                    Type
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveDropdownManager(activeDropdownManager === "types" ? null : "types")
-                    }
-                    className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                    title="Add/Edit/Delete Type Options"
-                  >
-                    + / Edit
-                  </button>
-                </div>
+                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                  Type
+                </label>
                 <select
                   value={medType}
                   onChange={(e) => setMedType(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs outline-none focus:border-primary"
                 >
                   {formularyDropdowns.types.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
+                    <option key={t} value={t}>{t}</option>
                   ))}
                   {!formularyDropdowns.types.includes(medType) && medType && (
                     <option value={medType}>{medType}</option>
@@ -1745,41 +1853,24 @@ export function MasterEntriesPage() {
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. 625 mg / 10 ml"
+                  placeholder="e.g. 625 mg"
                   value={medDosage}
                   onChange={(e) => setMedDosage(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none focus:border-primary"
                 />
               </div>
 
-              {/* 2. FREQUENCY Dropdown + Quick Edit Trigger */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[10px] font-bold uppercase text-muted-foreground">
-                    Frequency
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveDropdownManager(
-                        activeDropdownManager === "frequencies" ? null : "frequencies"
-                      )
-                    }
-                    className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                    title="Add/Edit/Delete Frequency Options"
-                  >
-                    + / Edit
-                  </button>
-                </div>
+                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                  Frequency
+                </label>
                 <select
                   value={medFreq}
                   onChange={(e) => setMedFreq(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs font-mono font-bold outline-none focus:border-primary"
                 >
                   {formularyDropdowns.frequencies.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
+                    <option key={f} value={f}>{f}</option>
                   ))}
                   {!formularyDropdowns.frequencies.includes(medFreq) && medFreq && (
                     <option value={medFreq}>{medFreq}</option>
@@ -1787,40 +1878,10 @@ export function MasterEntriesPage() {
                 </select>
               </div>
 
-              {/* 3. DURATION & TIMING Dropdowns + Quick Edit Triggers */}
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[10px] font-bold uppercase text-muted-foreground">
-                    Duration & Timing
-                  </label>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveDropdownManager(
-                          activeDropdownManager === "durations" ? null : "durations"
-                        )
-                      }
-                      className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                      title="Add/Edit/Delete Duration Options"
-                    >
-                      Dur
-                    </button>
-                    <span className="text-muted-foreground">·</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveDropdownManager(
-                          activeDropdownManager === "timings" ? null : "timings"
-                        )
-                      }
-                      className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                      title="Add/Edit/Delete Timing Options"
-                    >
-                      Tim
-                    </button>
-                  </div>
-                </div>
+                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                  Duration & Timing
+                </label>
                 <div className="grid grid-cols-2 gap-1">
                   <select
                     value={medDuration}
@@ -1828,9 +1889,7 @@ export function MasterEntriesPage() {
                     className="rounded-xl border border-border bg-background px-1.5 py-2 text-[11px] outline-none focus:border-primary"
                   >
                     {formularyDropdowns.durations.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
+                      <option key={d} value={d}>{d}</option>
                     ))}
                     {!formularyDropdowns.durations.includes(medDuration) && medDuration && (
                       <option value={medDuration}>{medDuration}</option>
@@ -1842,9 +1901,7 @@ export function MasterEntriesPage() {
                     className="rounded-xl border border-border bg-background px-1.5 py-2 text-[11px] font-semibold outline-none focus:border-primary"
                   >
                     {formularyDropdowns.timings.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
+                      <option key={t} value={t}>{t}</option>
                     ))}
                     {!formularyDropdowns.timings.includes(medTiming) && medTiming && (
                       <option value={medTiming}>{medTiming}</option>
@@ -1854,26 +1911,21 @@ export function MasterEntriesPage() {
               </div>
             </div>
 
-            {/* Row 2: Specific Instructions */}
             <div>
               <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                Specific Instructions (Autofills in Rx & Printed on Slip)
+                Specific Instructions
               </label>
               <input
                 type="text"
-                placeholder="e.g. Dissolve in half glass of warm water / Do not eat or drink for 30 mins after rinse..."
+                placeholder="e.g. Dissolve in half glass of warm water..."
                 value={medSpecificInstructions}
                 onChange={(e) => setMedSpecificInstructions(e.target.value)}
                 className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary"
               />
             </div>
 
-            {/* Row 3: Dynamic Formulary Columns (Drug Interactions, Dosage per Kg, Dosage as per Age, etc.) */}
             {formularyColumns.length > 0 && (
               <div className="rounded-xl border border-indigo-200/70 dark:border-indigo-900 bg-indigo-50/30 dark:bg-indigo-950/20 p-3 space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block">
-                  Clinical Reference Columns (Shown in &quot;Add Medication&quot; on Rx Screen · Not Printed on Rx Slip):
-                </span>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   {formularyColumns.map((col) => (
                     <div key={col.id}>
@@ -1910,19 +1962,21 @@ export function MasterEntriesPage() {
             </div>
           </div>
 
-          {/* Search Bar for Drug Formulary */}
           <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
             <div className="flex items-center gap-2 flex-1">
               <Search className="size-4 text-muted-foreground" />
               <input
                 type="text"
-                placeholder="Search medicine in formulary by name, dosage, or interaction..."
+                placeholder="Search medicine by name, dosage..."
                 value={medSearch}
                 onChange={(e) => setMedSearch(e.target.value)}
                 className="w-full bg-transparent text-xs outline-none"
               />
               {medSearch && (
-                <button onClick={() => setMedSearch("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                <button
+                  onClick={() => setMedSearch("")}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer"
+                >
                   <X className="size-4" />
                 </button>
               )}
@@ -1933,7 +1987,6 @@ export function MasterEntriesPage() {
             </span>
           </div>
 
-          {/* Drug Formulary Master Table (Alphabetically Sorted A-Z) */}
           <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -1997,7 +2050,6 @@ export function MasterEntriesPage() {
                             <button
                               type="button"
                               onClick={() => handleStartEditMedicine(idx)}
-                              title="Edit Medicine"
                               className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
                             >
                               <Edit2 className="size-3.5" />
@@ -2005,7 +2057,6 @@ export function MasterEntriesPage() {
                             <button
                               type="button"
                               onClick={() => handleDeleteMedicine(idx)}
-                              title="Delete Medicine"
                               className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                             >
                               <Trash2 className="size-3.5" />
