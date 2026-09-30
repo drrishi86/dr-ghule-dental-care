@@ -51,6 +51,7 @@ const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 export function RegistrationPage() {
   const navigate = useNavigate();
@@ -540,7 +541,8 @@ export function RegistrationPage() {
   };
 
   const handleConfirmDelete = async () => {
-    if (adminPassword !== "ADMIN123") {
+    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    if (adminPassword !== storedPassword) {
       setPasswordError(true);
       return;
     }
@@ -905,7 +907,7 @@ export function RegistrationPage() {
                           title={
                             !isDentist
                               ? "Delete Not Allowed for Receptionist"
-                              : "Delete Patient (ADMIN123 Required)"
+                              : "Delete Patient"
                           }
                           className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                         >
@@ -1550,7 +1552,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal (ADMIN123) */}
+      {/* Delete Confirmation Modal (Secured by Master Password) */}
       {deletePatientId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3">
