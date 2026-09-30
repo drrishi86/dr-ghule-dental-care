@@ -13,6 +13,7 @@ import {
   Download,
   FileSpreadsheet,
   IndianRupee,
+  BarChart3,
 } from "lucide-react";
 import {
   Patient,
@@ -37,6 +38,21 @@ const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
+
+const FY_MONTHS_ORDER = [
+  { monthNum: 4, short: "Apr", full: "April" },
+  { monthNum: 5, short: "May", full: "May" },
+  { monthNum: 6, short: "Jun", full: "June" },
+  { monthNum: 7, short: "Jul", full: "July" },
+  { monthNum: 8, short: "Aug", full: "August" },
+  { monthNum: 9, short: "Sep", full: "September" },
+  { monthNum: 10, short: "Oct", full: "October" },
+  { monthNum: 11, short: "Nov", full: "November" },
+  { monthNum: 12, short: "Dec", full: "December" },
+  { monthNum: 1, short: "Jan", full: "January" },
+  { monthNum: 2, short: "Feb", full: "February" },
+  { monthNum: 3, short: "Mar", full: "March" },
+];
 
 // Helper to parse both ISO dates (YYYY-MM-DD) and Indian locale dates (DD/MM/YYYY or DD-MM-YYYY)
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
@@ -108,6 +124,11 @@ export function AnalysisPage() {
     new Date().toISOString().substring(0, 7)
   );
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
+
+  // Controls for Month-wise Across Financial Years Comparison Matrix
+  const [fyMatrixLayout, setFyMatrixLayout] = useState<"yearsAsRows" | "monthsAsRows">("yearsAsRows");
+  const [fyComparisonSpan, setFyComparisonSpan] = useState<"5yrs" | "all">("5yrs");
+
   const [loading, setLoading] = useState(true);
 
   // Read data states
@@ -280,6 +301,7 @@ export function AnalysisPage() {
     const events: {
       patientId: string;
       monthKey: string;
+      monthNum: number;
       fyKey: string;
       consultAmt: number;
       iopaAmt: number;
@@ -321,6 +343,7 @@ export function AnalysisPage() {
           rec.isoDate || rec.created_at || p.createdAt
         );
         const mKey = getMonthKeyFromDate(recDate, p.registrationId);
+        const mNum = parseInt(mKey.substring(5, 7), 10) || 4;
         const fKey = getFYKeyFromDate(recDate, p.registrationId);
 
         const cAlloc = Math.min(amt, remConsult);
@@ -334,6 +357,7 @@ export function AnalysisPage() {
         events.push({
           patientId: patId,
           monthKey: mKey,
+          monthNum: mNum,
           fyKey: fKey,
           consultAmt: cAlloc,
           iopaAmt: iAlloc,
@@ -348,6 +372,7 @@ export function AnalysisPage() {
       if (unrecordedPaid > 0) {
         const regDate = parseClinicDate(p.createdAt, p.createdAt);
         const mKey = getMonthKeyFromDate(regDate, p.registrationId);
+        const mNum = parseInt(mKey.substring(5, 7), 10) || 4;
         const fKey = getFYKeyFromDate(regDate, p.registrationId);
 
         const cAlloc = Math.min(unrecordedPaid, remConsult);
@@ -358,6 +383,7 @@ export function AnalysisPage() {
         events.push({
           patientId: patId,
           monthKey: mKey,
+          monthNum: mNum,
           fyKey: fKey,
           consultAmt: cAlloc,
           iopaAmt: iAlloc,
@@ -369,6 +395,47 @@ export function AnalysisPage() {
 
     return events;
   }, [patients, bills, receipts]);
+
+  // Month-wise Collection Comparison Matrix across Financial Years (2026-2027 onwards)
+  const fyComparisonYearsList = useMemo(() => {
+    const baseYears: string[] = [];
+    const endYr = fyComparisonSpan === "5yrs" ? 2030 : 2035;
+    for (let yr = 2026; yr <= endYr; yr++) {
+      baseYears.push(`${yr}-${yr + 1}`);
+    }
+    // Also include any earlier Financial Year if it has actual recorded collections
+    allocatedPaymentEvents.forEach((ev) => {
+      if (!baseYears.includes(ev.fyKey)) {
+        baseYears.push(ev.fyKey);
+      }
+    });
+    return baseYears.sort((a, b) => a.localeCompare(b));
+  }, [allocatedPaymentEvents, fyComparisonSpan]);
+
+  const fyMonthlyComparisonMatrix = useMemo(() => {
+    const matrix: Record<string, { months: Record<number, number>; fyTotal: number }> = {};
+
+    fyComparisonYearsList.forEach((fy) => {
+      matrix[fy] = {
+        months: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 },
+        fyTotal: 0,
+      };
+    });
+
+    allocatedPaymentEvents.forEach((ev) => {
+      if (!matrix[ev.fyKey]) {
+        matrix[ev.fyKey] = {
+          months: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 },
+          fyTotal: 0,
+        };
+      }
+      matrix[ev.fyKey].months[ev.monthNum] =
+        (matrix[ev.fyKey].months[ev.monthNum] || 0) + ev.totalAmt;
+      matrix[ev.fyKey].fyTotal += ev.totalAmt;
+    });
+
+    return matrix;
+  }, [fyComparisonYearsList, allocatedPaymentEvents]);
 
   // Available Month Keys for the Monthly selector
   const availableMonths = useMemo(() => {
@@ -788,7 +855,7 @@ export function AnalysisPage() {
         </div>
       </div>
 
-      {/* NEW: 3-Way Clinic Collection Summary (Consultation / IOPA / Treatment Cost) — Monthly & Financial Yearly */}
+      {/* 3-Way Clinic Collection Summary (Consultation / IOPA / Treatment Cost) — Monthly & Financial Yearly */}
       <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-card p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
           <div className="flex items-center gap-2.5">
@@ -823,7 +890,7 @@ export function AnalysisPage() {
               </div>
             )}
 
-            {/* Monthly / Financial Yearly Toggle (Daily & Weekly removed as requested) */}
+            {/* Monthly / Financial Yearly Toggle */}
             <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 text-xs font-semibold">
               <button
                 type="button"
@@ -902,6 +969,191 @@ export function AnalysisPage() {
               FY {selectedFY}: ₹{fyCollectionSplit.treatment.toLocaleString("en-IN")}
             </span>
           </div>
+        </div>
+      </div>
+
+      {/* NEW: Month-wise Collection Comparison Across Financial Years (Apr – Mar for 2026-2027, 2027-2028, etc. Onwards) */}
+      <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-card p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+              <BarChart3 className="size-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-foreground">
+                Month-wise Total Collection Comparison Across Financial Years (2026–2027 Onwards)
+              </h2>
+              <p className="text-[10px] text-muted-foreground">
+                Side-by-side comparison of total amount collected in every month (April – March) across each Financial Year.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Year Span Filter */}
+            <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setFyComparisonSpan("5yrs")}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  fyComparisonSpan === "5yrs"
+                    ? "bg-indigo-600 text-white shadow-xs font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                2026–2031 (5 Yrs)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFyComparisonSpan("all")}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  fyComparisonSpan === "all"
+                    ? "bg-indigo-600 text-white shadow-xs font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                All Years (to 2036)
+              </button>
+            </div>
+
+            {/* Matrix Orientation Toggle */}
+            <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 text-[11px] font-semibold">
+              <button
+                type="button"
+                onClick={() => setFyMatrixLayout("yearsAsRows")}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  fyMatrixLayout === "yearsAsRows"
+                    ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Years as Rows
+              </button>
+              <button
+                type="button"
+                onClick={() => setFyMatrixLayout("monthsAsRows")}
+                className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  fyMatrixLayout === "monthsAsRows"
+                    ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Months as Rows
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          {fyMatrixLayout === "yearsAsRows" ? (
+            <table className="w-full text-left border border-border/60 rounded-xl overflow-hidden">
+              <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2.5 sticky left-0 bg-muted/90">Financial Year</th>
+                  {FY_MONTHS_ORDER.map((m) => (
+                    <th key={m.monthNum} className="px-2.5 py-2.5 text-right">
+                      {m.short}
+                    </th>
+                  ))}
+                  <th className="px-3 py-2.5 text-right text-emerald-700 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/30">
+                    FY Total (₹)
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {fyComparisonYearsList.map((fyKey) => {
+                  const rowData = fyMonthlyComparisonMatrix[fyKey];
+                  const isCurrentSelectedFY = fyKey === selectedFY;
+                  return (
+                    <tr
+                      key={fyKey}
+                      className={`hover:bg-muted/30 transition-colors ${
+                        isCurrentSelectedFY ? "bg-indigo-50/40 dark:bg-indigo-950/20" : ""
+                      }`}
+                    >
+                      <td className="px-3 py-2.5 font-mono font-bold text-primary whitespace-nowrap sticky left-0 bg-card">
+                        FY {fyKey}
+                      </td>
+                      {FY_MONTHS_ORDER.map((m) => {
+                        const val = rowData?.months[m.monthNum] || 0;
+                        return (
+                          <td
+                            key={m.monthNum}
+                            className={`px-2.5 py-2.5 font-mono text-right whitespace-nowrap ${
+                              val > 0
+                                ? "font-bold text-foreground"
+                                : "text-muted-foreground/60"
+                            }`}
+                          >
+                            ₹{val.toLocaleString("en-IN")}
+                          </td>
+                        );
+                      })}
+                      <td className="px-3 py-2.5 font-mono font-bold text-right text-emerald-600 bg-emerald-50/30 dark:bg-emerald-950/20 whitespace-nowrap">
+                        ₹{(rowData?.fyTotal || 0).toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full text-left border border-border/60 rounded-xl overflow-hidden">
+              <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2.5 sticky left-0 bg-muted/90">Month (Apr – Mar)</th>
+                  {fyComparisonYearsList.map((fyKey) => (
+                    <th
+                      key={fyKey}
+                      className={`px-3 py-2.5 text-right ${
+                        fyKey === selectedFY ? "text-primary font-extrabold" : ""
+                      }`}
+                    >
+                      FY {fyKey}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {FY_MONTHS_ORDER.map((m) => (
+                  <tr key={m.monthNum} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-3 py-2 font-semibold text-foreground sticky left-0 bg-card whitespace-nowrap">
+                      {m.full}
+                    </td>
+                    {fyComparisonYearsList.map((fyKey) => {
+                      const val = fyMonthlyComparisonMatrix[fyKey]?.months[m.monthNum] || 0;
+                      return (
+                        <td
+                          key={fyKey}
+                          className={`px-3 py-2 font-mono text-right whitespace-nowrap ${
+                            val > 0
+                              ? "font-bold text-emerald-600"
+                              : "text-muted-foreground/60"
+                          }`}
+                        >
+                          ₹{val.toLocaleString("en-IN")}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+                {/* Bottom Totals Row */}
+                <tr className="bg-emerald-50/50 dark:bg-emerald-950/30 font-bold border-t-2 border-border">
+                  <td className="px-3 py-2.5 text-emerald-800 dark:text-emerald-300 sticky left-0 bg-emerald-50/90 dark:bg-emerald-950">
+                    Total FY Collection
+                  </td>
+                  {fyComparisonYearsList.map((fyKey) => (
+                    <td
+                      key={fyKey}
+                      className="px-3 py-2.5 font-mono text-right text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
+                    >
+                      ₹{(fyMonthlyComparisonMatrix[fyKey]?.fyTotal || 0).toLocaleString("en-IN")}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 
