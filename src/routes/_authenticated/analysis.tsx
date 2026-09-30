@@ -12,6 +12,7 @@ import {
   Filter,
   Download,
   FileSpreadsheet,
+  IndianRupee,
 } from "lucide-react";
 import {
   Patient,
@@ -37,8 +38,75 @@ const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 
+// Helper to parse both ISO dates (YYYY-MM-DD) and Indian locale dates (DD/MM/YYYY or DD-MM-YYYY)
+function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
+  if (fallbackIso) {
+    const dIso = new Date(fallbackIso);
+    if (!isNaN(dIso.getTime())) return dIso;
+  }
+  if (!rawDate) return null;
+  const trimmed = String(rawDate).trim();
+
+  const dmyMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmyMatch) {
+    const day = Number(dmyMatch[1]);
+    const month = Number(dmyMatch[2]) - 1;
+    const year = Number(dmyMatch[3]);
+    return new Date(year, month, day);
+  }
+
+  const ymdMatch = trimmed.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (ymdMatch) {
+    const year = Number(ymdMatch[1]);
+    const month = Number(ymdMatch[2]) - 1;
+    const day = Number(ymdMatch[3]);
+    return new Date(year, month, day);
+  }
+
+  const parsed = new Date(trimmed);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function getMonthKeyFromDate(d: Date | null, fallbackRegId?: string): string {
+  if (d && !isNaN(d.getTime())) {
+    const yr = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    return `${yr}-${m}`;
+  }
+  if (fallbackRegId && /^\d{4}-\d{2}/.test(fallbackRegId)) {
+    return fallbackRegId.substring(0, 7);
+  }
+  return new Date().toISOString().substring(0, 7);
+}
+
+function getFYKeyFromDate(d: Date | null, fallbackRegId?: string): string {
+  if (d && !isNaN(d.getTime())) {
+    const yr = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const startYr = m >= 4 ? yr : yr - 1;
+    return `${startYr}-${startYr + 1}`;
+  }
+  if (fallbackRegId && /^\d{4}-\d{2}/.test(fallbackRegId)) {
+    const regYear = parseInt(fallbackRegId.substring(0, 4), 10);
+    const regMonth = parseInt(fallbackRegId.substring(5, 7), 10);
+    if (regYear && regMonth) {
+      const fyStart = regMonth >= 4 ? regYear : regYear - 1;
+      return `${fyStart}-${fyStart + 1}`;
+    }
+  }
+  const now = new Date();
+  const curYr = now.getFullYear();
+  const curM = now.getMonth() + 1;
+  const startYr = curM >= 4 ? curYr : curYr - 1;
+  return `${startYr}-${startYr + 1}`;
+}
+
 export function AnalysisPage() {
   const [periodMode, setPeriodMode] = useState<"month" | "financialYear">("month");
+  const [collectionSplitMode, setCollectionSplitMode] = useState<"monthly" | "financialYearly">("monthly");
+  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() =>
+    new Date().toISOString().substring(0, 7)
+  );
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
   const [loading, setLoading] = useState(true);
 
@@ -160,14 +228,8 @@ export function AnalysisPage() {
 
     expenses.forEach((e) => {
       if (e.date) {
-        let d: Date;
-        if (e.date.includes("/")) {
-          const parts = e.date.split("/");
-          d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-        } else {
-          d = new Date(e.date);
-        }
-        if (!isNaN(d.getTime())) {
+        const d = parseClinicDate(e.date);
+        if (d && !isNaN(d.getTime())) {
           const yr = d.getFullYear();
           const m = d.getMonth() + 1;
           const startYr = m >= 4 ? yr : yr - 1;
@@ -182,13 +244,7 @@ export function AnalysisPage() {
   // Helper to check if a date falls into a given Financial Year (April 1 to March 31)
   const isDateInFY = (dateStr: string | undefined, fy: string) => {
     if (!dateStr || fy === "All") return true;
-    let d: Date | null = null;
-    if (dateStr.includes("/")) {
-      const parts = dateStr.split("/");
-      if (parts.length === 3) d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-    } else if (dateStr.includes("-")) {
-      d = new Date(dateStr);
-    }
+    const d = parseClinicDate(dateStr);
     if (!d || isNaN(d.getTime())) return true;
 
     const [startYearStr, endYearStr] = fy.split("-");
@@ -215,18 +271,157 @@ export function AnalysisPage() {
     });
   }, [patients, selectedFY]);
 
-  const fyFilteredReceipts = useMemo(() => {
-    return receipts.filter((r) => isDateInFY(r.date || r.isoDate, selectedFY));
-  }, [receipts, selectedFY]);
-
   const fyFilteredExpenses = useMemo(() => {
     return expenses.filter((e) => isDateInFY(e.date, selectedFY));
   }, [expenses, selectedFY]);
 
-  // Total Income collected from receipts
-  const totalRevenueCollected = useMemo(() => {
-    return fyFilteredReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
-  }, [fyFilteredReceipts]);
+  // Unified Payment Allocation Engine (Splits every payment into 1. Consultation, 2. IOPA, 3. Treatment Cost)
+  const allocatedPaymentEvents = useMemo(() => {
+    const events: {
+      patientId: string;
+      monthKey: string;
+      fyKey: string;
+      consultAmt: number;
+      iopaAmt: number;
+      treatmentAmt: number;
+      totalAmt: number;
+    }[] = [];
+
+    patients.forEach((p) => {
+      const patId = String(p.id);
+      const patBill = bills.find((b) => String(b.patientId) === patId);
+
+      const isComp = Boolean((p as any).isComplimentary);
+      const consultCharge = isComp
+        ? 0
+        : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
+      const iopaCharge = isComp
+        ? 0
+        : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+
+      const patReceipts = receipts
+        .filter((r) => String(r.patientId || r.patient_id) === patId)
+        .sort((a, b) => {
+          const dA = parseClinicDate(a.date, a.isoDate || a.created_at)?.getTime() || 0;
+          const dB = parseClinicDate(b.date, b.isoDate || b.created_at)?.getTime() || 0;
+          return dA - dB;
+        });
+
+      let remConsult = consultCharge;
+      let remIopa = iopaCharge;
+      let receiptsSum = 0;
+
+      patReceipts.forEach((rec) => {
+        const amt = Number(rec.amount) || 0;
+        if (amt <= 0) return;
+        receiptsSum += amt;
+
+        const recDate = parseClinicDate(
+          rec.date,
+          rec.isoDate || rec.created_at || p.createdAt
+        );
+        const mKey = getMonthKeyFromDate(recDate, p.registrationId);
+        const fKey = getFYKeyFromDate(recDate, p.registrationId);
+
+        const cAlloc = Math.min(amt, remConsult);
+        remConsult = Math.max(0, remConsult - cAlloc);
+        const remAfterConsult = amt - cAlloc;
+
+        const iAlloc = Math.min(remAfterConsult, remIopa);
+        remIopa = Math.max(0, remIopa - iAlloc);
+        const tAlloc = Math.max(0, remAfterConsult - iAlloc);
+
+        events.push({
+          patientId: patId,
+          monthKey: mKey,
+          fyKey: fKey,
+          consultAmt: cAlloc,
+          iopaAmt: iAlloc,
+          treatmentAmt: tAlloc,
+          totalAmt: amt,
+        });
+      });
+
+      // Fallback if patient has totalPaid greater than individual receipt rows
+      const patientPaidTotal = Number(p.totalPaid) || 0;
+      const unrecordedPaid = Math.max(0, patientPaidTotal - receiptsSum);
+      if (unrecordedPaid > 0) {
+        const regDate = parseClinicDate(p.createdAt, p.createdAt);
+        const mKey = getMonthKeyFromDate(regDate, p.registrationId);
+        const fKey = getFYKeyFromDate(regDate, p.registrationId);
+
+        const cAlloc = Math.min(unrecordedPaid, remConsult);
+        const remAfterConsult = unrecordedPaid - cAlloc;
+        const iAlloc = Math.min(remAfterConsult, remIopa);
+        const tAlloc = Math.max(0, remAfterConsult - iAlloc);
+
+        events.push({
+          patientId: patId,
+          monthKey: mKey,
+          fyKey: fKey,
+          consultAmt: cAlloc,
+          iopaAmt: iAlloc,
+          treatmentAmt: tAlloc,
+          totalAmt: unrecordedPaid,
+        });
+      }
+    });
+
+    return events;
+  }, [patients, bills, receipts]);
+
+  // Available Month Keys for the Monthly selector
+  const availableMonths = useMemo(() => {
+    const mSet = new Set<string>();
+    mSet.add(new Date().toISOString().substring(0, 7));
+    patients.forEach((p) => {
+      if (p.registrationId && /^\d{4}-\d{2}/.test(p.registrationId)) {
+        mSet.add(p.registrationId.substring(0, 7));
+      }
+    });
+    allocatedPaymentEvents.forEach((ev) => mSet.add(ev.monthKey));
+    return Array.from(mSet).sort().reverse();
+  }, [patients, allocatedPaymentEvents]);
+
+  // 3-Way Collection Split for the Selected Financial Year
+  const fyCollectionSplit = useMemo(() => {
+    const filtered =
+      selectedFY === "All"
+        ? allocatedPaymentEvents
+        : allocatedPaymentEvents.filter((ev) => ev.fyKey === selectedFY);
+
+    return filtered.reduce(
+      (acc, ev) => {
+        acc.consultation += ev.consultAmt;
+        acc.iopa += ev.iopaAmt;
+        acc.treatment += ev.treatmentAmt;
+        acc.total += ev.totalAmt;
+        return acc;
+      },
+      { consultation: 0, iopa: 0, treatment: 0, total: 0 }
+    );
+  }, [allocatedPaymentEvents, selectedFY]);
+
+  // 3-Way Collection Split for the Selected Month
+  const monthlyCollectionSplit = useMemo(() => {
+    const filtered = allocatedPaymentEvents.filter(
+      (ev) => ev.monthKey === selectedMonthKey
+    );
+
+    return filtered.reduce(
+      (acc, ev) => {
+        acc.consultation += ev.consultAmt;
+        acc.iopa += ev.iopaAmt;
+        acc.treatment += ev.treatmentAmt;
+        acc.total += ev.totalAmt;
+        return acc;
+      },
+      { consultation: 0, iopa: 0, treatment: 0, total: 0 }
+    );
+  }, [allocatedPaymentEvents, selectedMonthKey]);
+
+  // Total Income collected for selected FY
+  const totalRevenueCollected = fyCollectionSplit.total;
 
   // Total clinic expenses
   const totalClinicExpenses = useMemo(() => {
@@ -235,14 +430,35 @@ export function AnalysisPage() {
 
   const netClinicMargin = totalRevenueCollected - totalClinicExpenses;
 
-  // Monthly Period-Wise Patient Volume Breakdown
+  // Monthly Period-Wise Patient Volume & 3-Way Collection Breakdown
   const monthlyBreakdown = useMemo(() => {
-    const map: Record<string, { total: number; consultOnly: number; treatment: number; income: number }> = {};
-    
+    const map: Record<
+      string,
+      {
+        total: number;
+        consultOnly: number;
+        treatment: number;
+        consultIncome: number;
+        iopaIncome: number;
+        treatmentIncome: number;
+        income: number;
+      }
+    > = {};
+
     fyFilteredPatients.forEach((p) => {
-      const monthKey = p.registrationId ? p.registrationId.substring(0, 7) : new Date().toISOString().substring(0, 7);
+      const monthKey = p.registrationId
+        ? p.registrationId.substring(0, 7)
+        : new Date().toISOString().substring(0, 7);
       if (!map[monthKey]) {
-        map[monthKey] = { total: 0, consultOnly: 0, treatment: 0, income: 0 };
+        map[monthKey] = {
+          total: 0,
+          consultOnly: 0,
+          treatment: 0,
+          consultIncome: 0,
+          iopaIncome: 0,
+          treatmentIncome: 0,
+          income: 0,
+        };
       }
       map[monthKey].total += 1;
       if (p.treatmentCharges && p.treatmentCharges > 0) {
@@ -252,36 +468,61 @@ export function AnalysisPage() {
       }
     });
 
-    fyFilteredReceipts.forEach((r) => {
-      let key = new Date().toISOString().substring(0, 7);
-      if (r.date && r.date.includes("/")) {
-        const parts = r.date.split("/");
-        if (parts.length === 3) key = `${parts[2]}-${parts[1].padStart(2, "0")}`;
-      } else if (r.date && r.date.includes("-")) {
-        key = r.date.substring(0, 7);
+    const fyEvents =
+      selectedFY === "All"
+        ? allocatedPaymentEvents
+        : allocatedPaymentEvents.filter((ev) => ev.fyKey === selectedFY);
+
+    fyEvents.forEach((ev) => {
+      if (!map[ev.monthKey]) {
+        map[ev.monthKey] = {
+          total: 0,
+          consultOnly: 0,
+          treatment: 0,
+          consultIncome: 0,
+          iopaIncome: 0,
+          treatmentIncome: 0,
+          income: 0,
+        };
       }
-      if (!map[key]) {
-        map[key] = { total: 0, consultOnly: 0, treatment: 0, income: 0 };
-      }
-      map[key].income += Number(r.amount) || 0;
+      map[ev.monthKey].consultIncome += ev.consultAmt;
+      map[ev.monthKey].iopaIncome += ev.iopaAmt;
+      map[ev.monthKey].treatmentIncome += ev.treatmentAmt;
+      map[ev.monthKey].income += ev.totalAmt;
     });
 
     return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [fyFilteredPatients, fyFilteredReceipts]);
+  }, [fyFilteredPatients, allocatedPaymentEvents, selectedFY]);
 
-  // Financial Year Breakdown (Grouped by FY)
+  // Financial Year Breakdown (Grouped by FY with 3-Way Split)
   const fyBreakdown = useMemo(() => {
-    const map: Record<string, { total: number; consultOnly: number; treatment: number; income: number }> = {};
+    const map: Record<
+      string,
+      {
+        total: number;
+        consultOnly: number;
+        treatment: number;
+        consultIncome: number;
+        iopaIncome: number;
+        treatmentIncome: number;
+        income: number;
+      }
+    > = {};
 
     patients.forEach((p) => {
-      let fyKey = "2026-2027";
-      const regYear = p.registrationId ? parseInt(p.registrationId.substring(0, 4), 10) : 0;
-      const regMonth = p.registrationId ? parseInt(p.registrationId.substring(5, 7), 10) : 0;
-      if (regYear && regMonth) {
-        const fyStart = regMonth >= 4 ? regYear : regYear - 1;
-        fyKey = `${fyStart}-${fyStart + 1}`;
+      const regDate = parseClinicDate(p.createdAt, p.createdAt);
+      const fyKey = getFYKeyFromDate(regDate, p.registrationId);
+      if (!map[fyKey]) {
+        map[fyKey] = {
+          total: 0,
+          consultOnly: 0,
+          treatment: 0,
+          consultIncome: 0,
+          iopaIncome: 0,
+          treatmentIncome: 0,
+          income: 0,
+        };
       }
-      if (!map[fyKey]) map[fyKey] = { total: 0, consultOnly: 0, treatment: 0, income: 0 };
       map[fyKey].total += 1;
       if (p.treatmentCharges && p.treatmentCharges > 0) {
         map[fyKey].treatment += 1;
@@ -290,26 +531,26 @@ export function AnalysisPage() {
       }
     });
 
-    receipts.forEach((r) => {
-      let d: Date | null = null;
-      if (r.date && r.date.includes("/")) {
-        const parts = r.date.split("/");
-        if (parts.length === 3) d = new Date(`${parts[2]}-${parts[1]}-${parts[0]}`);
-      } else if (r.date && r.date.includes("-")) {
-        d = new Date(r.date);
+    allocatedPaymentEvents.forEach((ev) => {
+      if (!map[ev.fyKey]) {
+        map[ev.fyKey] = {
+          total: 0,
+          consultOnly: 0,
+          treatment: 0,
+          consultIncome: 0,
+          iopaIncome: 0,
+          treatmentIncome: 0,
+          income: 0,
+        };
       }
-      if (d && !isNaN(d.getTime())) {
-        const yr = d.getFullYear();
-        const m = d.getMonth() + 1;
-        const startYr = m >= 4 ? yr : yr - 1;
-        const fyKey = `${startYr}-${startYr + 1}`;
-        if (!map[fyKey]) map[fyKey] = { total: 0, consultOnly: 0, treatment: 0, income: 0 };
-        map[fyKey].income += Number(r.amount) || 0;
-      }
+      map[ev.fyKey].consultIncome += ev.consultAmt;
+      map[ev.fyKey].iopaIncome += ev.iopaAmt;
+      map[ev.fyKey].treatmentIncome += ev.treatmentAmt;
+      map[ev.fyKey].income += ev.totalAmt;
     });
 
     return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [patients, receipts]);
+  }, [patients, allocatedPaymentEvents]);
 
   // Procedure Popularity & Revenue Breakdown
   const procedureAnalytics = useMemo(() => {
@@ -372,6 +613,9 @@ export function AnalysisPage() {
       "Gender",
       "Mobile",
       "Address",
+      "Consultation Fee",
+      "IOPA Charges",
+      "Treatment Charges",
       "Total Charges",
       "Total Paid",
       "Outstanding Balance",
@@ -383,6 +627,9 @@ export function AnalysisPage() {
       `"${p.gender}"`,
       `"${p.mobile}"`,
       `"${p.address || ""}"`,
+      (p as any).consultationFee ?? 200,
+      (p as any).iopaCharges ?? 0,
+      (p as any).treatmentCharges ?? 0,
       p.totalCharges || 0,
       p.totalPaid || 0,
       p.outstandingBalance || 0,
@@ -405,6 +652,9 @@ export function AnalysisPage() {
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
     downloadCSV(`Expenses-FY-${selectedFY}.csv`, csvContent);
   };
+
+  const activeSplitStats =
+    collectionSplitMode === "monthly" ? monthlyCollectionSplit : fyCollectionSplit;
 
   return (
     <div className="space-y-4 font-sans text-xs">
@@ -466,7 +716,10 @@ export function AnalysisPage() {
         <span className="font-bold text-foreground">Analysis Display Mode:</span>
         <div className="flex rounded-xl border border-border p-0.5 bg-muted/40">
           <button
-            onClick={() => setPeriodMode("month")}
+            onClick={() => {
+              setPeriodMode("month");
+              setCollectionSplitMode("monthly");
+            }}
             className={`rounded-lg px-3 py-1.5 font-bold transition cursor-pointer ${
               periodMode === "month"
                 ? "bg-primary text-primary-foreground shadow-xs"
@@ -476,7 +729,10 @@ export function AnalysisPage() {
             Month-wise
           </button>
           <button
-            onClick={() => setPeriodMode("financialYear")}
+            onClick={() => {
+              setPeriodMode("financialYear");
+              setCollectionSplitMode("financialYearly");
+            }}
             className={`rounded-lg px-3 py-1.5 font-bold transition cursor-pointer ${
               periodMode === "financialYear"
                 ? "bg-primary text-primary-foreground shadow-xs"
@@ -532,15 +788,132 @@ export function AnalysisPage() {
         </div>
       </div>
 
-      {/* Period-wise Patient Breakdown Table */}
+      {/* NEW: 3-Way Clinic Collection Summary (Consultation / IOPA / Treatment Cost) — Monthly & Financial Yearly */}
+      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-card p-4 sm:p-5 shadow-xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+              <IndianRupee className="size-4" />
+            </span>
+            <div>
+              <h2 className="text-sm font-bold text-foreground">
+                Clinic Collection Summary (1. Consultation · 2. IOPA · 3. Treatment Cost)
+              </h2>
+              <p className="text-[10px] text-muted-foreground">
+                Itemized 3-way collection breakdown synced with Registration, Treatment Plan, and Billing receipts.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {collectionSplitMode === "monthly" && (
+              <div className="flex items-center gap-1.5 bg-muted/40 border border-border rounded-xl px-2.5 py-1">
+                <span className="text-[10px] font-semibold text-muted-foreground">Month:</span>
+                <select
+                  value={selectedMonthKey}
+                  onChange={(e) => setSelectedMonthKey(e.target.value)}
+                  className="bg-transparent text-xs font-mono font-bold text-primary outline-none cursor-pointer"
+                >
+                  {availableMonths.map((mKey) => (
+                    <option key={mKey} value={mKey}>
+                      {mKey}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* Monthly / Financial Yearly Toggle (Daily & Weekly removed as requested) */}
+            <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setCollectionSplitMode("monthly")}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  collectionSplitMode === "monthly"
+                    ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Monthly
+              </button>
+              <button
+                type="button"
+                onClick={() => setCollectionSplitMode("financialYearly")}
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  collectionSplitMode === "financialYearly"
+                    ? "bg-primary text-primary-foreground shadow-xs font-bold"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Financial Yearly
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* 4-Card Breakdown Row: Total Period Collection + 1. Consultation + 2. IOPA + 3. Treatment Cost */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 p-3.5 flex flex-col justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+              {collectionSplitMode === "monthly"
+                ? `Monthly Collection (${selectedMonthKey})`
+                : `Financial Year Collection (${selectedFY})`}
+            </span>
+            <p className="font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+              ₹{loading ? "..." : activeSplitStats.total.toLocaleString("en-IN")}
+            </p>
+            <span className="text-[10px] text-muted-foreground mt-0.5">
+              FY {selectedFY} Total: ₹{fyCollectionSplit.total.toLocaleString("en-IN")}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-border bg-muted/20 p-3.5 flex flex-col justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              1. Consultation Collected
+            </span>
+            <p className="font-mono text-xl font-bold text-foreground mt-1">
+              ₹{loading ? "..." : activeSplitStats.consultation.toLocaleString("en-IN")}
+            </p>
+            <span className="text-[10px] text-muted-foreground mt-0.5">
+              FY {selectedFY}: ₹{fyCollectionSplit.consultation.toLocaleString("en-IN")}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-border bg-muted/20 p-3.5 flex flex-col justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              2. IOPA Charges Collected
+            </span>
+            <p className="font-mono text-xl font-bold text-foreground mt-1">
+              ₹{loading ? "..." : activeSplitStats.iopa.toLocaleString("en-IN")}
+            </p>
+            <span className="text-[10px] text-muted-foreground mt-0.5">
+              FY {selectedFY}: ₹{fyCollectionSplit.iopa.toLocaleString("en-IN")}
+            </span>
+          </div>
+
+          <div className="rounded-xl border border-border bg-muted/20 p-3.5 flex flex-col justify-between">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              3. Treatment / Procedure Cost
+            </span>
+            <p className="font-mono text-xl font-bold text-emerald-600 mt-1">
+              ₹{loading ? "..." : activeSplitStats.treatment.toLocaleString("en-IN")}
+            </p>
+            <span className="text-[10px] text-muted-foreground mt-0.5">
+              FY {selectedFY}: ₹{fyCollectionSplit.treatment.toLocaleString("en-IN")}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Period-wise Patient & 3-Way Collection Breakdown Table */}
       <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
         <div className="flex items-center justify-between border-b border-border/60 pb-2">
           <div>
             <h2 className="text-sm font-bold text-foreground">
-              Period-wise Patient Breakdown ({periodMode === "month" ? "Monthly" : "Financial Year"})
+              Period-wise Patient & Collection Breakdown ({periodMode === "month" ? "Monthly" : "Financial Year"})
             </h2>
             <p className="text-[10px] text-muted-foreground">
-              Total registered patients, consultation only visits vs. full treatment patients.
+              Total registered patients, consultation only visits vs. treatment patients, and 3-way income split.
             </p>
           </div>
           <span className="rounded-md bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary font-mono">
@@ -555,20 +928,23 @@ export function AnalysisPage() {
                 <th className="px-4 py-2.5">Total Registered Patients</th>
                 <th className="px-4 py-2.5">Consultation Only (No Treatment)</th>
                 <th className="px-4 py-2.5">Treatment Patients</th>
+                <th className="px-4 py-2.5 text-right">1. Consultation (₹)</th>
+                <th className="px-4 py-2.5 text-right">2. IOPA (₹)</th>
+                <th className="px-4 py-2.5 text-right">3. Treatment Cost (₹)</th>
                 <th className="px-4 py-2.5 text-right">Income Generated</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
                     Syncing analytics from cloud...
                   </td>
                 </tr>
               ) : periodMode === "month" ? (
                 monthlyBreakdown.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
+                    <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
                       No monthly data recorded yet for {selectedFY}.
                     </td>
                   </tr>
@@ -579,6 +955,15 @@ export function AnalysisPage() {
                       <td className="px-4 py-2.5 font-mono font-semibold">{stat.total}</td>
                       <td className="px-4 py-2.5 font-mono text-muted-foreground">{stat.consultOnly}</td>
                       <td className="px-4 py-2.5 font-mono font-semibold text-emerald-600">{stat.treatment}</td>
+                      <td className="px-4 py-2.5 font-mono text-right text-muted-foreground">
+                        ₹{stat.consultIncome.toLocaleString("en-IN")}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-right text-muted-foreground">
+                        ₹{stat.iopaIncome.toLocaleString("en-IN")}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-right text-emerald-600 font-semibold">
+                        ₹{stat.treatmentIncome.toLocaleString("en-IN")}
+                      </td>
                       <td className="px-4 py-2.5 font-mono font-bold text-right text-foreground">
                         ₹{stat.income.toLocaleString("en-IN")}
                       </td>
@@ -587,7 +972,7 @@ export function AnalysisPage() {
                 )
               ) : fyBreakdown.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
                     No financial year data available yet.
                   </td>
                 </tr>
@@ -598,6 +983,15 @@ export function AnalysisPage() {
                     <td className="px-4 py-2.5 font-mono font-semibold">{stat.total}</td>
                     <td className="px-4 py-2.5 font-mono text-muted-foreground">{stat.consultOnly}</td>
                     <td className="px-4 py-2.5 font-mono font-semibold text-emerald-600">{stat.treatment}</td>
+                    <td className="px-4 py-2.5 font-mono text-right text-muted-foreground">
+                      ₹{stat.consultIncome.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-right text-muted-foreground">
+                      ₹{stat.iopaIncome.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-right text-emerald-600 font-semibold">
+                      ₹{stat.treatmentIncome.toLocaleString("en-IN")}
+                    </td>
                     <td className="px-4 py-2.5 font-mono font-bold text-right text-foreground">
                       ₹{stat.income.toLocaleString("en-IN")}
                     </td>
