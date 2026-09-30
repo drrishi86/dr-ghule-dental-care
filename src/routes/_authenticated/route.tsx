@@ -32,6 +32,8 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedLayout,
 });
 
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
+
 export function AuthenticatedLayout() {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
@@ -146,7 +148,8 @@ export function AuthenticatedLayout() {
   };
 
   const confirmDentistSwitch = () => {
-    if (rolePassword === "ADMIN123") {
+    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    if (rolePassword === storedPassword) {
       setShowRolePasswordModal(false);
       setRole("dentist");
     } else {
