@@ -31,6 +31,8 @@ export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
 });
 
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
+
 export function ReportsPage() {
   const navigate = useNavigate();
 
@@ -173,9 +175,10 @@ export function ReportsPage() {
     }
   };
 
-  // Deletion logic with ADMIN123 password
+  // Deletion logic with dynamic master password
   const handleConfirmDelete = async () => {
-    if (adminPassword !== "ADMIN123") {
+    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    if (adminPassword !== storedPassword) {
       setPasswordError(true);
       return;
     }
@@ -377,7 +380,7 @@ export function ReportsPage() {
                               setAdminPassword("");
                               setPasswordError(false);
                             }}
-                            title="Delete Report (ADMIN123 Required)"
+                            title="Delete Report"
                             className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
@@ -568,7 +571,7 @@ export function ReportsPage() {
         </div>
       )}
 
-      {/* Delete Report Modal (ADMIN123 Password Protected) */}
+      {/* Delete Report Modal (Password Protected) */}
       {deleteReportId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
