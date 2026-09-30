@@ -248,9 +248,9 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 2. Key Metric Stat Cards */}
-      <div className={`grid gap-3 sm:gap-4 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2"}`}>
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+      {/* 2. Top Row: Total Patients & Today's Schedule (Swapped from bottom) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500">Total Patients</span>
             <span className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg text-sm">👥</span>
@@ -263,24 +263,69 @@ export function DashboardView() {
           </div>
         </div>
 
-        {/* Doctor-Only Total Revenue Card */}
-        {!isReceptionist && (
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-500">Total Revenue</span>
-              <span className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg text-sm">💰</span>
-            </div>
-            <div className="mt-3">
-              <div className="text-2xl font-bold text-emerald-600">
-                ₹ {loading ? "..." : totalCollections.toLocaleString("en-IN")}
+        {/* Today's Appointments Schedule (Swapped into Total Revenue's old position) */}
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between">
+          <div>
+            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span>📅</span> Today's Schedule ({todayAppointments.length})
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Consultations and procedures booked for today.
+                </p>
               </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">Total collected to date</p>
+              <Link
+                to="/appointments"
+                search={isReceptionist ? { role: "receptionist" } : undefined}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+              >
+                View Calendar →
+              </Link>
+            </div>
+
+            <div className="divide-y divide-slate-100">
+              {todayAppointments.length === 0 ? (
+                <div className="p-6 text-center">
+                  <p className="text-xs sm:text-sm font-medium text-slate-600">
+                    No appointments scheduled for today.
+                  </p>
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Click "Book Slot" above to schedule a patient visit.
+                  </p>
+                </div>
+              ) : (
+                todayAppointments.map((appt) => (
+                  <div
+                    key={appt.id}
+                    className="p-3 sm:p-4 flex items-center justify-between gap-2 hover:bg-slate-50/80 transition"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="px-2 py-1 text-xs font-bold bg-blue-50 text-blue-700 rounded-lg border border-blue-100 whitespace-nowrap">
+                        {appt.timeSlot}
+                      </span>
+                      <div>
+                        <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                          {appt.patientName}
+                        </h3>
+                        <p className="text-[11px] text-slate-500">
+                          Reg: {appt.registrationId} · {appt.visitType}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
+                      {appt.status}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
-        )}
+        </div>
       </div>
 
-      {/* 3. NEW: Patient Follow-Up Calendar & Synced Follow-Up Notes Box */}
+      {/* 3. Patient Follow-Up Calendar & Synced Follow-Up Notes Box */}
       <div className="bg-white rounded-2xl border border-indigo-200 shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-indigo-50/40">
           <div className="flex items-center gap-2.5">
@@ -662,8 +707,8 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 5. Treatment Pending Watchlist & Today's Schedule */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      {/* 5. Treatment Pending Watchlist & Doctor-Only Total Revenue (Swapped from top) */}
+      <div className={`grid gap-4 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
         {/* Treatment Pending Watchlist */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between">
           <div>
@@ -714,66 +759,34 @@ export function DashboardView() {
           </div>
         </div>
 
-        {/* Today's Appointments Schedule */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between">
-          <div>
-            <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+        {/* Doctor-Only Total Revenue Card (Swapped into Today's Schedule's old position) */}
+        {!isReceptionist && (
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span>📅</span> Today's Schedule ({todayAppointments.length})
+                  <span>💰</span> Total Revenue
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Consultations and procedures booked for today.
+                  Cumulative clinic revenue collected across all settled receipts.
                 </p>
               </div>
               <Link
-                to="/appointments"
-                search={isReceptionist ? { role: "receptionist" } : undefined}
+                to="/analysis"
                 className="text-xs font-semibold text-blue-600 hover:text-blue-700"
               >
-                View Calendar →
+                View Analytics →
               </Link>
             </div>
 
-            <div className="divide-y divide-slate-100">
-              {todayAppointments.length === 0 ? (
-                <div className="p-8 text-center">
-                  <p className="text-xs sm:text-sm font-medium text-slate-600">
-                    No appointments scheduled for today.
-                  </p>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Click "Book Slot" above to schedule a patient visit.
-                  </p>
-                </div>
-              ) : (
-                todayAppointments.map((appt) => (
-                  <div
-                    key={appt.id}
-                    className="p-3 sm:p-4 flex items-center justify-between gap-2 hover:bg-slate-50/80 transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="px-2 py-1 text-xs font-bold bg-blue-50 text-blue-700 rounded-lg border border-blue-100 whitespace-nowrap">
-                        {appt.timeSlot}
-                      </span>
-                      <div>
-                        <h3 className="text-xs sm:text-sm font-bold text-slate-900">
-                          {appt.patientName}
-                        </h3>
-                        <p className="text-[11px] text-slate-500">
-                          Reg: {appt.registrationId} · {appt.visitType}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span className="px-2 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
-                      {appt.status}
-                    </span>
-                  </div>
-                ))
-              )}
+            <div className="py-6">
+              <div className="text-3xl font-bold text-emerald-600">
+                ₹ {loading ? "..." : totalCollections.toLocaleString("en-IN")}
+              </div>
+              <p className="text-xs text-slate-500 mt-1">Total collected to date</p>
             </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* 6. Quick Navigation Hub Cards */}
