@@ -276,11 +276,48 @@ export function RegistrationPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
+  // Directly lock patient AND trigger the target module's specific creation modal / dossier view
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
     localStorage.setItem("clinic_active_patient_id", patient.id);
+    localStorage.setItem("clinic_active_patient", patient.id);
     setOpenActionDropdownId(null);
+
+    let eventName = "";
+
+    if (routePath === "/appointments") {
+      localStorage.setItem("clinic_auto_open_appointment", "true");
+      eventName = "clinic_trigger_appointment_modal";
+    } else if (routePath === "/clinical-records") {
+      localStorage.setItem("clinic_auto_open_exam", "true");
+      eventName = "clinic_trigger_exam_modal";
+    } else if (routePath === "/reports") {
+      localStorage.setItem("clinic_auto_open_report", "true");
+      eventName = "clinic_trigger_report_modal";
+    } else if (routePath === "/prescriptions") {
+      localStorage.setItem("clinic_auto_open_prescription", "true");
+      eventName = "clinic_trigger_prescription_modal";
+    } else if (routePath === "/treatment-plan") {
+      localStorage.setItem("clinic_auto_open_treatment_plan", "true");
+      eventName = "clinic_trigger_treatment_plan_modal";
+    } else if (routePath === "/workdone") {
+      localStorage.setItem("clinic_auto_open_workdone", "true");
+      eventName = "clinic_trigger_workdone_modal";
+    } else if (routePath === "/billing") {
+      localStorage.setItem("clinic_auto_open_billing", "true");
+      eventName = "clinic_trigger_billing_modal";
+    } else if (routePath === "/complete-report") {
+      localStorage.setItem("clinic_auto_open_dossier", "true");
+      eventName = "clinic_trigger_dossier_modal";
+    }
+
     navigate({ to: routePath });
+
+    if (eventName) {
+      setTimeout(() => {
+        window.dispatchEvent(new Event(eventName));
+      }, 60);
+    }
   };
 
   const createPaymentReceipt = (patient: Patient, amount: number, mode: "Cash" | "UPI" | "Card" | "Bank Transfer") => {
@@ -693,71 +730,71 @@ export function RegistrationPage() {
                                 className="fixed inset-0 z-30"
                                 onClick={() => setOpenActionDropdownId(null)}
                               />
-                              <div className="absolute right-0 mt-1 w-52 rounded-xl bg-card border border-border shadow-xl py-1 z-40 text-left text-xs divide-y divide-border/40">
+                              <div className="absolute right-0 mt-1 w-60 rounded-xl bg-card border border-border shadow-xl py-1 z-40 text-left text-xs divide-y divide-border/40">
                                 <div className="px-3 py-1.5 font-bold text-[10px] text-muted-foreground uppercase tracking-wider bg-muted/40">
-                                  Jump to Patient File
+                                  Direct Patient Action ({p.name})
                                 </div>
                                 <div className="py-1">
                                   <button
                                     onClick={() => navigateToPatientModule(p, "/appointments")}
-                                    className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                    className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
                                   >
                                     <Calendar className="size-3.5 text-blue-500" />
-                                    <span>Appointments</span>
+                                    <span>Book Appointment</span>
                                   </button>
                                   {isDentist && (
                                     <>
                                       <button
                                         onClick={() => navigateToPatientModule(p, "/clinical-records")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
                                       >
                                         <Stethoscope className="size-3.5 text-indigo-500" />
-                                        <span>Clinical Records</span>
+                                        <span>New Clinical Examination</span>
                                       </button>
                                       <button
                                         onClick={() => navigateToPatientModule(p, "/reports")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
                                       >
                                         <FileText className="size-3.5 text-cyan-500" />
-                                        <span>Reports & X-rays</span>
+                                        <span>Upload Diagnostic Report</span>
                                       </button>
                                       <button
                                         onClick={() => navigateToPatientModule(p, "/prescriptions")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
                                       >
                                         <Pill className="size-3.5 text-emerald-500" />
-                                        <span>Prescriptions</span>
+                                        <span>Create New Prescription</span>
                                       </button>
                                       <button
                                         onClick={() => navigateToPatientModule(p, "/treatment-plan")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
                                       >
                                         <ClipboardList className="size-3.5 text-amber-500" />
-                                        <span>Treatment Plan</span>
+                                        <span>Add Treatment Plan</span>
                                       </button>
                                       <button
                                         onClick={() => navigateToPatientModule(p, "/workdone")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
                                       >
                                         <CheckSquare className="size-3.5 text-purple-500" />
-                                        <span>Workdone</span>
+                                        <span>Add Workdone & Log</span>
                                       </button>
                                     </>
                                   )}
                                   <button
                                     onClick={() => navigateToPatientModule(p, "/billing")}
-                                    className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                    className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
                                   >
                                     <Receipt className="size-3.5 text-emerald-600" />
-                                    <span>Billing & Receipts</span>
+                                    <span>Generate Bill / Receipt</span>
                                   </button>
                                   {isDentist && (
                                     <button
                                       onClick={() => navigateToPatientModule(p, "/complete-report")}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground"
+                                      className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
                                     >
                                       <FileSpreadsheet className="size-3.5 text-blue-600" />
-                                      <span>Complete Patient Dossier</span>
+                                      <span>View Complete Dossier</span>
                                     </button>
                                   )}
                                 </div>

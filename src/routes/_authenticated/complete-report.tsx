@@ -22,6 +22,7 @@ import {
 import {
   getActivePatientId,
   setActivePatientId,
+  getLocalPatients,
   Patient,
   ClinicalRecord,
   PatientReport,
@@ -66,15 +67,7 @@ interface PrintSectionsConfig {
 }
 
 export function CompleteReportPage() {
-  const [patients, setPatients] = useState<Patient[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
 
   const [clinicalRecords, setClinicalRecords] = useState<ClinicalRecord[]>(() => {
     if (typeof window === "undefined") return [];
@@ -190,7 +183,7 @@ export function CompleteReportPage() {
           syncReceiptsFromCloud(),
         ]);
 
-        if (cloudPts) setPatients(cloudPts);
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         if (cloudExams) setClinicalRecords(cloudExams);
         if (cloudReps) setReports(cloudReps);
         if (cloudRx) setPrescriptions(cloudRx);
@@ -207,14 +200,33 @@ export function CompleteReportPage() {
     loadCloudDossierData();
   }, []);
 
+  // Listen for direct module jump from Registration ("View Complete Dossier")
   useEffect(() => {
-    const lockedId = getActivePatientId();
-    if (lockedId && !selectedPatientId) {
-      setSelectedPatientId(lockedId);
-    }
-  }, []);
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      const autoOpen = localStorage.getItem("clinic_auto_open_dossier");
+      if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_dossier");
+        const localPts = getLocalPatients();
+        const found =
+          localPts.find((p) => String(p.id) === String(lockedId)) ||
+          patients.find((p) => String(p.id) === String(lockedId));
+        if (found) {
+          setViewingPatient(found);
+        }
+      }
+    };
 
-  const activePatient = patients.find((p) => p.id === selectedPatientId);
+    handleTrigger();
+    window.addEventListener("clinic_trigger_dossier_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_dossier_modal", handleTrigger);
+  }, [patients]);
+
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
   const togglePrintSection = (key: keyof PrintSectionsConfig) => {
     setPrintConfig((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -268,13 +280,13 @@ export function CompleteReportPage() {
   });
 
   const targetPatient = viewingPatient || activePatient;
-  const targetExam = targetPatient ? clinicalRecords.find((r) => r.patientId === targetPatient.id) : null;
-  const targetReports = targetPatient ? reports.filter((r) => r.patientId === targetPatient.id) : [];
-  const targetPrescriptions = targetPatient ? prescriptions.filter((r) => r.patientId === targetPatient.id) : [];
-  const targetPlans = targetPatient ? treatmentPlans.filter((r) => r.patientId === targetPatient.id) : [];
-  const targetWorkdone = targetPatient ? workdoneList.filter((r) => r.patientId === targetPatient.id) : [];
-  const targetBills = targetPatient ? bills.filter((r) => r.patientId === targetPatient.id) : [];
-  const targetReceipts = targetPatient ? receipts.filter((r) => r.patientId === targetPatient.id) : [];
+  const targetExam = targetPatient ? clinicalRecords.find((r) => String(r.patientId) === String(targetPatient.id)) : null;
+  const targetReports = targetPatient ? reports.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
+  const targetPrescriptions = targetPatient ? prescriptions.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
+  const targetPlans = targetPatient ? treatmentPlans.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
+  const targetWorkdone = targetPatient ? workdoneList.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
+  const targetBills = targetPatient ? bills.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
+  const targetReceipts = targetPatient ? receipts.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
 
   return (
     <div className="space-y-4 font-sans text-xs [text-decoration:none]">
@@ -370,8 +382,8 @@ export function CompleteReportPage() {
                 </tr>
               ) : (
                 filteredPatients.map((p) => {
-                  const patExams = clinicalRecords.filter((r) => r.patientId === p.id);
-                  const patReps = reports.filter((r) => r.patientId === p.id);
+                  const patExams = clinicalRecords.filter((r) => String(r.patientId) === String(p.id));
+                  const patReps = reports.filter((r) => String(r.patientId) === String(p.id));
                   return (
                     <tr key={p.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono font-bold text-primary">{p.registrationId}</td>

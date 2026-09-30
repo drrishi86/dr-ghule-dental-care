@@ -18,6 +18,7 @@ import {
 import {
   getActivePatientId,
   setActivePatientId,
+  getLocalPatients,
   Patient,
   PatientReport,
   syncPatientsFromCloud,
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/_authenticated/reports")({
 export function ReportsPage() {
   const navigate = useNavigate();
 
-  const [patients, setPatients] = useState<Patient[]>([]);
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [reports, setReports] = useState<PatientReport[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -64,7 +65,7 @@ export function ReportsPage() {
           syncPatientsFromCloud(),
           syncReportsFromCloud(),
         ]);
-        setPatients(cloudPts || []);
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setReports(cloudReps || []);
       } catch (e) {
         console.error("Failed to sync reports data:", e);
@@ -75,7 +76,7 @@ export function ReportsPage() {
     fetchData();
   }, []);
 
-  // Keep patient locked in & listen for auto-open event from Clinical Examination
+  // Keep patient locked in & listen for auto-open event from Registration or Clinical Examination
   useEffect(() => {
     const handleTrigger = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -99,10 +100,12 @@ export function ReportsPage() {
     return () => window.removeEventListener("clinic_trigger_report_modal", handleTrigger);
   }, []);
 
-  const activePatient = patients.find((p) => p.id === selectedPatientId);
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
   // Open modal for uploading
   const openNewUpload = () => {
+    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId;
+    if (lockedId) setSelectedPatientId(lockedId);
     setEditingReportId(null);
     setReportType("IOPA");
     setReportNotes("");
@@ -136,7 +139,7 @@ export function ReportsPage() {
   // Save report & proceed to prescriptions
   const handleSaveReport = async (proceedToPrescription: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
-    const pat = patients.find((p) => p.id === patId);
+    const pat = patients.find((p) => String(p.id) === String(patId));
 
     if (patId) {
       const reportId = editingReportId || `rep_${Date.now()}`;
@@ -188,13 +191,13 @@ export function ReportsPage() {
 
   // Search filter
   const filteredReports = reports.filter((r) => {
-    const pat = patients.find((p) => p.id === r.patientId) || patients[0];
+    const pat = patients.find((p) => String(p.id) === String(r.patientId)) || patients[0];
     const term = searchTerm.toLowerCase();
     return (
-      pat?.name.toLowerCase().includes(term) ||
-      pat?.registrationId.toLowerCase().includes(term) ||
-      r.reportType.toLowerCase().includes(term) ||
-      r.date.includes(term) ||
+      (pat?.name || "").toLowerCase().includes(term) ||
+      (pat?.registrationId || "").toLowerCase().includes(term) ||
+      (r.reportType || "").toLowerCase().includes(term) ||
+      (r.date || "").includes(term) ||
       (r.notes && r.notes.toLowerCase().includes(term))
     );
   });
@@ -288,12 +291,12 @@ export function ReportsPage() {
                 </tr>
               ) : (
                 filteredReports.map((rep) => {
-                  const pat = patients.find((p) => p.id === rep.patientId) || patients[0];
+                  const pat = patients.find((p) => String(p.id) === String(rep.patientId)) || patients[0];
                   return (
                     <tr key={rep.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono text-muted-foreground">{rep.date}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || "2026-09-0001"}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || "Dr. Ghule Patient"}</td>
+                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || rep.registrationId || "—"}</td>
+                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || rep.patientName || "Dr. Ghule Patient"}</td>
                       <td className="px-4 py-3">
                         <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
                           {rep.reportType}
@@ -628,7 +631,7 @@ export function ReportsPage() {
               </div>
 
               {(() => {
-                const pat = patients.find((p) => p.id === viewingReport.patientId) || patients[0];
+                const pat = patients.find((p) => String(p.id) === String(viewingReport.patientId)) || patients[0];
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>

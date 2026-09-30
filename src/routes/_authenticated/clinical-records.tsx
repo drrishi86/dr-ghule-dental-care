@@ -17,6 +17,7 @@ import {
 import {
   getActivePatientId,
   setActivePatientId,
+  getLocalPatients,
   Patient,
   ClinicalRecord,
   MASTER_CONDITIONS,
@@ -108,7 +109,7 @@ export function ClinicalRecordsPage() {
     }
   }, [currentSession, navigate]);
 
-  const [patients, setPatients] = useState<Patient[]>([]);
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -202,61 +203,10 @@ export function ClinicalRecordsPage() {
   const [recallPeriod, setRecallPeriod] = useState<string>("");
   const [clinicalNotes, setClinicalNotes] = useState("");
 
-  // Fetch live patients and clinical records from Supabase cloud on mount
-  useEffect(() => {
-    async function fetchData() {
-      try {
-        const [cloudPts, cloudRecs] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncClinicalRecordsFromCloud(),
-        ]);
-        setPatients(cloudPts || []);
-        setRecords(cloudRecs || []);
-      } catch (e) {
-        console.error("Failed to sync clinical data:", e);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchData();
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem(MEDICAL_HISTORY_MASTER_KEY, JSON.stringify(medicalMaster));
-  }, [medicalMaster]);
-
-  useEffect(() => {
-    localStorage.setItem(DIAGNOSIS_MASTER_KEY, JSON.stringify(diagnosisMaster));
-  }, [diagnosisMaster]);
-
-  useEffect(() => {
-    localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
-  }, [toothConditionsMaster]);
-
-  // Listen for flow open triggers
-  useEffect(() => {
-    const checkAutoOpen = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        setSelectedPatientId(lockedId);
-      }
-      const autoOpen = localStorage.getItem("clinic_auto_open_exam");
-      if (autoOpen === "true") {
-        localStorage.removeItem("clinic_auto_open_exam");
-        handleOpenNewExam(lockedId || "");
-      }
-    };
-
-    checkAutoOpen();
-    window.addEventListener("clinic_trigger_exam_modal", checkAutoOpen);
-    return () => window.removeEventListener("clinic_trigger_exam_modal", checkAutoOpen);
-  }, []);
-
-  const activePatient = patients.find((p) => p.id === selectedPatientId);
-
   const handleOpenNewExam = (patIdToUse?: string) => {
-    const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
+    const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(pId);
+    setActivePatientId(pId);
     setEditingRecordId(null);
     setChiefComplaint("");
     setHistoryOfPresentIllness("");
@@ -291,6 +241,59 @@ export function ClinicalRecordsPage() {
     setToothConditionSearch("");
     setIsFormOpen(true);
   };
+
+  // Fetch live patients and clinical records from Supabase cloud on mount
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const [cloudPts, cloudRecs] = await Promise.all([
+          syncPatientsFromCloud(),
+          syncClinicalRecordsFromCloud(),
+        ]);
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+        setRecords(cloudRecs || []);
+      } catch (e) {
+        console.error("Failed to sync clinical data:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem(MEDICAL_HISTORY_MASTER_KEY, JSON.stringify(medicalMaster));
+  }, [medicalMaster]);
+
+  useEffect(() => {
+    localStorage.setItem(DIAGNOSIS_MASTER_KEY, JSON.stringify(diagnosisMaster));
+  }, [diagnosisMaster]);
+
+  useEffect(() => {
+    localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
+  }, [toothConditionsMaster]);
+
+  // Listen for direct module jump from Registration
+  useEffect(() => {
+    const checkAutoOpen = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      const autoOpen = localStorage.getItem("clinic_auto_open_exam");
+      if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_exam");
+        handleOpenNewExam(lockedId || "");
+      }
+    };
+
+    checkAutoOpen();
+    window.addEventListener("clinic_trigger_exam_modal", checkAutoOpen);
+    return () => window.removeEventListener("clinic_trigger_exam_modal", checkAutoOpen);
+  }, []);
+
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
   const handleAddMedicalHistory = (cond: string) => {
     const trimmed = cond.trim();
@@ -514,13 +517,13 @@ export function ClinicalRecordsPage() {
   };
 
   const filteredRecords = records.filter((r) => {
-    const pat = patients.find((p) => p.id === r.patientId) || patients[0];
+    const pat = patients.find((p) => String(p.id) === String(r.patientId)) || patients[0];
     const term = ledgerSearch.toLowerCase();
     return (
-      pat?.name.toLowerCase().includes(term) ||
-      pat?.registrationId.toLowerCase().includes(term) ||
-      r.chiefComplaint.toLowerCase().includes(term) ||
-      r.date.includes(term)
+      (pat?.name || "").toLowerCase().includes(term) ||
+      (pat?.registrationId || "").toLowerCase().includes(term) ||
+      (r.chiefComplaint || "").toLowerCase().includes(term) ||
+      (r.date || "").includes(term)
     );
   });
 
@@ -643,7 +646,7 @@ export function ClinicalRecordsPage() {
                 </tr>
               ) : (
                 filteredRecords.map((rec) => {
-                  const pat = patients.find((p) => p.id === rec.patientId) || patients[0];
+                  const pat = patients.find((p) => String(p.id) === String(rec.patientId)) || patients[0];
                   return (
                     <tr key={rec.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono text-muted-foreground">{rec.date}</td>
@@ -1858,7 +1861,7 @@ export function ClinicalRecordsPage() {
               </div>
 
               {(() => {
-                const pat = patients.find((p) => p.id === viewRecord.patientId) || patients[0];
+                const pat = patients.find((p) => String(p.id) === String(viewRecord.patientId)) || patients[0];
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2">
                     <div>

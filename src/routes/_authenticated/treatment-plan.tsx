@@ -18,6 +18,7 @@ import {
 import {
   getActivePatientId,
   setActivePatientId,
+  getLocalPatients,
   Patient,
   getCurrentUserSession,
   syncPatientsFromCloud,
@@ -150,15 +151,7 @@ export function TreatmentPlanPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
-  const [patients, setPatients] = useState<Patient[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
 
   const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>(() => {
     if (typeof window === "undefined") return [];
@@ -235,6 +228,75 @@ export function TreatmentPlanPage() {
     };
   }, []);
 
+  // Robust Autofetch: Checks odontogramData, teeth arrays, and tooth conditions across clinical records
+  const fetchTeethFromClinicalRecords = (patientId: string, customList?: any[]): string[] => {
+    if (!patientId) return [];
+    try {
+      const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
+      const recordsList: any[] = customList || (saved ? JSON.parse(saved) : clinicalRecords);
+      const records = recordsList.filter((r) => String(r.patientId) === String(patientId));
+      if (!records || records.length === 0) return [];
+
+      const latest = records[0];
+      if (!latest) return [];
+
+      const teethSet = new Set<string>();
+
+      if (latest.odontogramData && typeof latest.odontogramData === "object") {
+        Object.keys(latest.odontogramData).forEach((key) => {
+          const item = latest.odontogramData[key];
+          if (item && (item.selected || item.tender || (item.cariousSurfaces && item.cariousSurfaces.length > 0) || item.notes)) {
+            teethSet.add(String(key));
+          }
+        });
+      }
+
+      if (Array.isArray(latest.selectedTeeth)) {
+        latest.selectedTeeth.forEach((t: any) => teethSet.add(String(t)));
+      }
+
+      return Array.from(teethSet).sort((a, b) => Number(a) - Number(b));
+    } catch (e) {
+      console.error("Error fetching teeth:", e);
+      return [];
+    }
+  };
+
+  const populateRowsFromOdontogram = (patientId: string, customRecs?: any[]) => {
+    const teeth = fetchTeethFromClinicalRecords(patientId, customRecs);
+    if (teeth.length > 0) {
+      const generatedRows = teeth.map((tooth, idx) => ({
+        id: `proc_${Date.now()}_${idx}`,
+        toothNo: tooth,
+        procedure: "",
+        cost: 0,
+      }));
+      setProcedureRows(generatedRows);
+    } else {
+      setProcedureRows([
+        { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
+      ]);
+    }
+  };
+
+  const openNewTreatmentPlan = (patIdToUse?: string) => {
+    const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+    setSelectedPatientId(pId);
+    setActivePatientId(pId);
+    localStorage.setItem("clinic_active_patient_id", pId);
+    setEditingPlanId(null);
+    setDiscountAmount(0);
+
+    if (pId) {
+      populateRowsFromOdontogram(pId);
+    } else {
+      setProcedureRows([
+        { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
+      ]);
+    }
+    setIsModalOpen(true);
+  };
+
   // Sync patients, clinical records (for odontogram teeth), and treatment plans from Supabase on mount
   useEffect(() => {
     async function loadFromCloud() {
@@ -303,7 +365,7 @@ export function TreatmentPlanPage() {
     }
   }, [proceduresMaster]);
 
-  // Keep patient locked in & trigger modal from auto-open events (Prescriptions -> Treatment Plan)
+  // Keep patient locked in & trigger modal from auto-open events (Registration or Prescriptions -> Treatment Plan)
   useEffect(() => {
     const handleTrigger = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -324,75 +386,6 @@ export function TreatmentPlanPage() {
   }, []);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
-
-  // Robust Autofetch: Checks odontogramData, teeth arrays, and tooth conditions across clinical records
-  const fetchTeethFromClinicalRecords = (patientId: string): string[] => {
-    if (!patientId) return [];
-    try {
-      const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
-      const recordsList: any[] = saved ? JSON.parse(saved) : clinicalRecords;
-      const records = recordsList.filter((r) => String(r.patientId) === String(patientId));
-      if (!records || records.length === 0) return [];
-
-      const latest = records[0];
-      if (!latest) return [];
-
-      const teethSet = new Set<string>();
-
-      if (latest.odontogramData && typeof latest.odontogramData === "object") {
-        Object.keys(latest.odontogramData).forEach((key) => {
-          const item = latest.odontogramData[key];
-          if (item && (item.selected || item.tender || (item.cariousSurfaces && item.cariousSurfaces.length > 0) || item.notes)) {
-            teethSet.add(String(key));
-          }
-        });
-      }
-
-      if (Array.isArray(latest.selectedTeeth)) {
-        latest.selectedTeeth.forEach((t: any) => teethSet.add(String(t)));
-      }
-
-      return Array.from(teethSet).sort((a, b) => Number(a) - Number(b));
-    } catch (e) {
-      console.error("Error fetching teeth:", e);
-      return [];
-    }
-  };
-
-  const populateRowsFromOdontogram = (patientId: string) => {
-    const teeth = fetchTeethFromClinicalRecords(patientId);
-    if (teeth.length > 0) {
-      const generatedRows = teeth.map((tooth, idx) => ({
-        id: `proc_${Date.now()}_${idx}`,
-        toothNo: tooth,
-        procedure: "",
-        cost: 0,
-      }));
-      setProcedureRows(generatedRows);
-    } else {
-      setProcedureRows([
-        { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
-      ]);
-    }
-  };
-
-  const openNewTreatmentPlan = (patIdToUse?: string) => {
-    const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
-    setSelectedPatientId(pId);
-    setActivePatientId(pId);
-    localStorage.setItem("clinic_active_patient_id", pId);
-    setEditingPlanId(null);
-    setDiscountAmount(0);
-
-    if (pId) {
-      populateRowsFromOdontogram(pId);
-    } else {
-      setProcedureRows([
-        { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
-      ]);
-    }
-    setIsModalOpen(true);
-  };
 
   const openEditPlan = (plan: LocalTreatmentPlanRecord) => {
     setEditingPlanId(plan.id);

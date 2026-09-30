@@ -17,6 +17,7 @@ import {
 import {
   getActivePatientId,
   setActivePatientId,
+  getLocalPatients,
   Patient,
   PrescriptionRecord,
   PrescriptionItem,
@@ -59,7 +60,7 @@ const MEDICINES_STORAGE_KEY = "clinic_medicines_master_data";
 export function PrescriptionsPage() {
   const navigate = useNavigate();
 
-  const [patients, setPatients] = useState<Patient[]>([]);
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -97,6 +98,28 @@ export function PrescriptionsPage() {
   const [medTiming, setMedTiming] = useState<"Before Food" | "After Food">("After Food");
   const [medInstructions, setMedInstructions] = useState("");
 
+  const resetMedBuilder = () => {
+    setMedSearch("");
+    setSelectedMed(null);
+    setMedDosage("");
+    setMedFrequency("1-0-1");
+    setMedDuration("5 days");
+    setMedTiming("After Food");
+    setMedInstructions("");
+  };
+
+  const openNewPrescription = (patIdToUse?: string) => {
+    const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+    setSelectedPatientId(pId);
+    setActivePatientId(pId);
+    setEditingPrescriptionId(null);
+    setItems([]);
+    setSpecialInstructions("");
+    setNextVisit("");
+    resetMedBuilder();
+    setIsModalOpen(true);
+  };
+
   // Fetch live patients and prescriptions from Supabase cloud on mount
   useEffect(() => {
     async function fetchData() {
@@ -105,7 +128,7 @@ export function PrescriptionsPage() {
           syncPatientsFromCloud(),
           syncPrescriptionsFromCloud(),
         ]);
-        setPatients(cloudPts || []);
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setPrescriptions(cloudRxs || []);
       } catch (e) {
         console.error("Failed to sync prescriptions data:", e);
@@ -116,7 +139,7 @@ export function PrescriptionsPage() {
     fetchData();
   }, []);
 
-  // Keep patient locked in & listen for auto-open event from Reports
+  // Keep patient locked in & listen for auto-open event from Registration or Reports
   useEffect(() => {
     const handleTrigger = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -136,28 +159,7 @@ export function PrescriptionsPage() {
     return () => window.removeEventListener("clinic_trigger_prescription_modal", handleTrigger);
   }, []);
 
-  const activePatient = patients.find((p) => p.id === selectedPatientId);
-
-  const openNewPrescription = (patIdToUse?: string) => {
-    const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
-    setSelectedPatientId(pId);
-    setEditingPrescriptionId(null);
-    setItems([]);
-    setSpecialInstructions("");
-    setNextVisit("");
-    resetMedBuilder();
-    setIsModalOpen(true);
-  };
-
-  const resetMedBuilder = () => {
-    setMedSearch("");
-    setSelectedMed(null);
-    setMedDosage("");
-    setMedFrequency("1-0-1");
-    setMedDuration("5 days");
-    setMedTiming("After Food");
-    setMedInstructions("");
-  };
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
   const handleSelectMed = (med: MedicineMasterItem) => {
     setSelectedMed(med);
@@ -193,7 +195,7 @@ export function PrescriptionsPage() {
 
   const handleSavePrescription = async (proceedToTreatmentPlan: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
-    const pat = patients.find((p) => p.id === patId);
+    const pat = patients.find((p) => String(p.id) === String(patId));
 
     if (!patId) {
       alert("Please select a patient first.");
@@ -252,7 +254,7 @@ export function PrescriptionsPage() {
   );
 
   const filteredPrescriptions = prescriptions.filter((rx) => {
-    const pat = patients.find((p) => p.id === rx.patientId);
+    const pat = patients.find((p) => String(p.id) === String(rx.patientId));
     const term = searchTerm.toLowerCase();
     const patName = pat?.name || rx.patientName || "";
     const regId = pat?.registrationId || "";
@@ -260,7 +262,7 @@ export function PrescriptionsPage() {
     return (
       patName.toLowerCase().includes(term) ||
       regId.toLowerCase().includes(term) ||
-      rx.date.includes(term) ||
+      (rx.date || "").includes(term) ||
       medsText.includes(term)
     );
   });
@@ -332,7 +334,7 @@ export function PrescriptionsPage() {
                 </tr>
               ) : (
                 filteredPrescriptions.map((rx) => {
-                  const pat = patients.find((p) => p.id === rx.patientId);
+                  const pat = patients.find((p) => String(p.id) === String(rx.patientId));
                   return (
                     <tr key={rx.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-mono text-muted-foreground">{rx.date}</td>
@@ -385,7 +387,7 @@ export function PrescriptionsPage() {
                           {/* Share: Emerald */}
                           <button
                             onClick={() => {
-                              const patObj = patients.find((p) => p.id === rx.patientId);
+                              const patObj = patients.find((p) => String(p.id) === String(rx.patientId));
                               const phone = patObj?.mobile || "";
                               const itemsText = (rx.items || [])
                                 .map((m, i) => `${i + 1}. *${m.medicineName}* (${m.dosage}) - ${m.frequency} for ${m.duration} (${m.instructions})`)
@@ -778,7 +780,7 @@ export function PrescriptionsPage() {
               <ClinicLetterhead compact={true} />
 
               {(() => {
-                const pat = patients.find((p) => p.id === viewingRx.patientId);
+                const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>

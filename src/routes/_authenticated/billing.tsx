@@ -17,6 +17,7 @@ import {
 import {
   getActivePatientId,
   setActivePatientId,
+  getLocalPatients,
   Patient,
   BillRecord,
   TreatmentPlanRecord,
@@ -51,15 +52,7 @@ export function BillingPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
-  const [patients, setPatients] = useState<Patient[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
 
   const [bills, setBills] = useState<BillRecord[]>(() => {
     if (typeof window === "undefined") return [];
@@ -109,109 +102,23 @@ export function BillingPage() {
   const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
   const [billDiscount, setBillDiscount] = useState<number>(0);
 
-  // Sync with Supabase cloud directly on component mount
-  useEffect(() => {
-    async function loadCloudBillingData() {
-      try {
-        const cloudPts = await syncPatientsFromCloud();
-        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+  const populateBillFormForPatient = (
+    patId: string,
+    customPts?: Patient[],
+    customPlans?: TreatmentPlanRecord[],
+    customReceipts?: any[]
+  ) => {
+    const ptsList = customPts || patients;
+    const plansList = customPlans || treatmentPlans;
+    const recsList = customReceipts || receipts;
 
-        const { data: cloudBills } = await supabase
-          .from("bills")
-          .select("*")
-          .order("created_at", { ascending: false });
-
-        if (cloudBills && cloudBills.length > 0) {
-          const formattedBills: BillRecord[] = cloudBills.map((b: any) => ({
-            id: b.id,
-            billNo: b.bill_no,
-            patientId: b.patient_id,
-            patientName: b.patient_name,
-            registrationId: b.registration_id,
-            date: b.date,
-            items: b.items || [],
-            totalAmount: Number(b.total_amount || 0),
-            discount: Number(b.discount || 0),
-            finalAmount: Number(b.final_amount || b.total_amount || 0),
-            paidAmount: Number(b.paid_amount || 0),
-            balanceDue: Number(b.balance_due || b.outstanding_balance || 0),
-            status: b.status || "Unpaid",
-            consultationFee: Number(b.consultation_fee || 200),
-            iopaFee: Number(b.iopa_fee || 0),
-            treatmentsTotal: Number(b.treatments_total || 0),
-            receipts: b.receipts || [],
-          }));
-          setBills(formattedBills);
-          localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills));
-        }
-
-        const { data: cloudReceipts } = await supabase
-          .from("receipts")
-          .select("*")
-          .order("created_at", { ascending: false });
-
-        if (cloudReceipts && cloudReceipts.length > 0) {
-          const formattedReceipts = cloudReceipts.map((r: any) => ({
-            id: r.id,
-            receiptNo: r.receipt_no,
-            patientId: r.patient_id,
-            patientName: r.patient_name,
-            registrationId: r.registration_id,
-            date: r.date,
-            amount: Number(r.amount || 0),
-            modeOfPayment: r.mode_of_payment || r.payment_mode || "Cash",
-          }));
-          setReceipts(formattedReceipts);
-          localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(formattedReceipts));
-        }
-
-        const { data: cloudPlans } = await supabase
-          .from("treatment_plans")
-          .select("*")
-          .order("created_at", { ascending: false });
-
-        if (cloudPlans && cloudPlans.length > 0) {
-          setTreatmentPlans(cloudPlans);
-          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(cloudPlans));
-        }
-      } catch (e) {
-        console.error("Cloud billing sync error:", e);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadCloudBillingData();
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(bills));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [bills]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [receipts]);
-
-  useEffect(() => {
-    const lockedId = getActivePatientId();
-    if (lockedId && !selectedPatientId) {
-      setSelectedPatientId(lockedId);
-    }
-  }, []);
-
-  const activePatient = patients.find((p) => p.id === selectedPatientId);
-
-  const populateBillFormForPatient = (patId: string) => {
-    const pat = patients.find((p) => p.id === patId);
-    const patPlans = treatmentPlans.filter((tp) => (tp.patientId || (tp as any).patient_id) === patId);
-    const patReceipts = receipts.filter((r) => r.patientId === patId || r.patient_id === patId);
+    const pat = ptsList.find((p) => String(p.id) === String(patId));
+    const patPlans = plansList.filter(
+      (tp) => String(tp.patientId || (tp as any).patient_id) === String(patId)
+    );
+    const patReceipts = recsList.filter(
+      (r) => String(r.patientId || r.patient_id) === String(patId)
+    );
 
     setConsultationFee(pat?.isComplimentary ? 0 : pat?.consultationFee ?? 200);
     setIopaFee(pat?.isComplimentary ? 0 : pat?.iopaCharges ?? 0);
@@ -268,10 +175,17 @@ export function BillingPage() {
     setTreatmentRows(rows);
   };
 
-  const openGenerateBill = () => {
+  const openGenerateBill = (patIdToUse?: string) => {
     setEditingBillNo(null);
-    const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
+    const patId =
+      patIdToUse ||
+      localStorage.getItem("clinic_active_patient_id") ||
+      getActivePatientId() ||
+      selectedPatientId ||
+      (patients.length > 0 ? patients[0].id : "");
     if (patId) {
+      setSelectedPatientId(patId);
+      setActivePatientId(patId);
       populateBillFormForPatient(patId);
     } else {
       setConsultationFee(200);
@@ -282,9 +196,123 @@ export function BillingPage() {
     setIsModalOpen(true);
   };
 
+  // Sync with Supabase cloud directly on component mount
+  useEffect(() => {
+    async function loadCloudBillingData() {
+      try {
+        const cloudPts = await syncPatientsFromCloud();
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+
+        const { data: cloudBills } = await supabase
+          .from("bills")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (cloudBills && cloudBills.length > 0) {
+          const formattedBills: BillRecord[] = cloudBills.map((b: any) => ({
+            id: b.id,
+            billNo: b.bill_no,
+            patientId: b.patient_id,
+            patientName: b.patient_name,
+            registrationId: b.registration_id,
+            date: b.date,
+            items: b.items || [],
+            totalAmount: Number(b.total_amount || 0),
+            discount: Number(b.discount || 0),
+            finalAmount: Number(b.final_amount || b.total_amount || 0),
+            paidAmount: Number(b.paid_amount || 0),
+            balanceDue: Number(b.balance_due || b.outstanding_balance || 0),
+            status: b.status || "Unpaid",
+            consultationFee: Number(b.consultation_fee || 200),
+            iopaFee: Number(b.iopa_fee || 0),
+            treatmentsTotal: Number(b.treatments_total || 0),
+            receipts: b.receipts || [],
+          }));
+          setBills(formattedBills);
+          localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills));
+        }
+
+        const { data: cloudReceipts } = await supabase
+          .from("receipts")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        let formattedReceipts: any[] = receipts;
+        if (cloudReceipts && cloudReceipts.length > 0) {
+          formattedReceipts = cloudReceipts.map((r: any) => ({
+            id: r.id,
+            receiptNo: r.receipt_no,
+            patientId: r.patient_id,
+            patientName: r.patient_name,
+            registrationId: r.registration_id,
+            date: r.date,
+            amount: Number(r.amount || 0),
+            modeOfPayment: r.mode_of_payment || r.payment_mode || "Cash",
+          }));
+          setReceipts(formattedReceipts);
+          localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(formattedReceipts));
+        }
+
+        const { data: cloudPlans } = await supabase
+          .from("treatment_plans")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (cloudPlans && cloudPlans.length > 0) {
+          setTreatmentPlans(cloudPlans);
+          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(cloudPlans));
+        }
+      } catch (e) {
+        console.error("Cloud billing sync error:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadCloudBillingData();
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(bills));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [bills]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [receipts]);
+
+  // Listen for direct module jump from Registration or Workdone
+  useEffect(() => {
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      const autoOpen = localStorage.getItem("clinic_auto_open_billing");
+      if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_billing");
+        openGenerateBill(lockedId || "");
+      }
+    };
+
+    handleTrigger();
+    window.addEventListener("clinic_trigger_billing_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_billing_modal", handleTrigger);
+  }, []);
+
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
+
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
+    localStorage.setItem("clinic_active_patient_id", patId);
     if (patId && !editingBillNo) {
       populateBillFormForPatient(patId);
     }
@@ -323,7 +351,7 @@ export function BillingPage() {
 
   const handleSaveBill = async (printImmediately: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
-    const pat = patients.find((p) => p.id === patId);
+    const pat = patients.find((p) => String(p.id) === String(patId));
 
     if (patId && pat) {
       const currentYear = new Date().getFullYear().toString();
@@ -374,7 +402,7 @@ export function BillingPage() {
       }
 
       const patientReceiptsAccumulated = updatedReceiptsList.filter(
-        (r) => r.patientId === patId || r.patient_id === patId
+        (r) => String(r.patientId || r.patient_id) === String(patId)
       );
 
       const billRecord: BillRecord = {
@@ -435,7 +463,7 @@ export function BillingPage() {
 
       // Update patient financial ledger
       const updatedPatients = patients.map((p) => {
-        if (p.id === patId) {
+        if (String(p.id) === String(patId)) {
           return {
             ...p,
             consultationFee,
@@ -495,7 +523,7 @@ export function BillingPage() {
   };
 
   const filteredBills = bills.filter((b) => {
-    const pat = patients.find((p) => p.id === b.patientId);
+    const pat = patients.find((p) => String(p.id) === String(b.patientId));
     const term = searchTerm.toLowerCase();
     const patName = (pat?.name || b.patientName || "").toLowerCase();
     const regId = (pat?.registrationId || b.registrationId || "").toLowerCase();
@@ -524,7 +552,7 @@ export function BillingPage() {
           </p>
         </div>
         <button
-          onClick={openGenerateBill}
+          onClick={() => openGenerateBill()}
           className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
         >
           <Plus className="size-4" />
@@ -580,9 +608,9 @@ export function BillingPage() {
                 </tr>
               ) : (
                 filteredBills.map((bill) => {
-                  const pat = patients.find((p) => p.id === bill.patientId);
+                  const pat = patients.find((p) => String(p.id) === String(bill.patientId));
                   const patientReceipts = receipts.filter(
-                    (r) => r.patientId === bill.patientId || r.patient_id === bill.patientId
+                    (r) => String(r.patientId || r.patient_id) === String(bill.patientId)
                   );
                   const totalActuallyPaid = patientReceipts.length > 0
                     ? patientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
@@ -995,7 +1023,7 @@ export function BillingPage() {
               <ClinicLetterhead />
 
               {(() => {
-                const pat = patients.find((p) => p.id === viewingBill.patientId);
+                const pat = patients.find((p) => String(p.id) === String(viewingBill.patientId));
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
                     <div>
@@ -1084,7 +1112,7 @@ export function BillingPage() {
               <SharePDFButton
                 elementId="printable-invoice"
                 fileName={`Invoice-${viewingBill.billNo || (viewingBill as any).bill_no}`}
-                patientMobile={patients.find((p) => p.id === viewingBill.patientId)?.mobile}
+                patientMobile={patients.find((p) => String(p.id) === String(viewingBill.patientId))?.mobile}
                 buttonText="Share Bill PDF"
                 shareTitle={`Invoice ${viewingBill.billNo || (viewingBill as any).bill_no}`}
               />

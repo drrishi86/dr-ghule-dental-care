@@ -19,7 +19,9 @@ import {
 import {
   getActivePatientId,
   setActivePatientId,
+  getLocalPatients,
   Patient,
+  syncPatientsFromCloud,
   syncAppointmentsFromCloud,
   upsertAppointmentToCloud,
 } from "@/lib/clinicStore";
@@ -41,7 +43,7 @@ interface AppointmentItem {
   timeSlot: string;
   visitType: string;
   notes?: string;
-  status: "Confirmed" | "Completed" | "Cancelled";
+  status: "Confirmed" | "Scheduled" | "Completed" | "Cancelled";
 }
 
 interface BlockedDateRange {
@@ -78,11 +80,7 @@ export function AppointmentsPage() {
     new Date().toISOString().split("T")[0]
   );
 
-  const [patients, setPatients] = useState<Patient[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
 
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -114,12 +112,27 @@ export function AppointmentsPage() {
   // Search filter
   const [searchFilter, setSearchFilter] = useState("");
 
-  // Fetch live appointments from Supabase Cloud on mount
+  const openBookModal = (prefillDate?: string, prefillSlot?: string) => {
+    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId;
+    if (lockedId) setSelectedPatientId(lockedId);
+    const today = new Date().toISOString().split("T")[0];
+    setBookDate(prefillDate || today);
+    setBookTimeSlot(prefillSlot || "10:00 AM");
+    setBookVisitType("Consultation / Check-up");
+    setBookNotes("");
+    setIsBookModalOpen(true);
+  };
+
+  // Fetch live appointments and patients from Supabase Cloud on mount
   useEffect(() => {
     async function fetchAppointments() {
       try {
-        const cloudApps = await syncAppointmentsFromCloud();
-        setAppointments(cloudApps || []);
+        const [cloudPts, cloudApps] = await Promise.all([
+          syncPatientsFromCloud(),
+          syncAppointmentsFromCloud(),
+        ]);
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+        setAppointments((cloudApps as any) || []);
       } catch (e) {
         console.error("Failed to sync appointments from cloud:", e);
       } finally {
@@ -133,27 +146,31 @@ export function AppointmentsPage() {
     localStorage.setItem(BLOCKED_DATES_STORAGE_KEY, JSON.stringify(blockedDates));
   }, [blockedDates]);
 
+  // Listen for direct module jump from Registration ("Book Appointment")
   useEffect(() => {
-    const lockedId = getActivePatientId();
-    if (lockedId && !selectedPatientId) {
-      setSelectedPatientId(lockedId);
-    }
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      const autoOpen = localStorage.getItem("clinic_auto_open_appointment");
+      if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_appointment");
+        openBookModal();
+      }
+    };
+
+    handleTrigger();
+    window.addEventListener("clinic_trigger_appointment_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_appointment_modal", handleTrigger);
   }, []);
 
-  const activePatient: Patient | undefined = patients.find((p) => p.id === selectedPatientId);
+  const activePatient: Patient | undefined = patients.find((p) => String(p.id) === String(selectedPatientId));
 
   // Check if a date is blocked
   const isDateBlocked = (dateStr: string) => {
     return blockedDates.some((b) => dateStr >= b.fromDate && dateStr <= b.toDate);
-  };
-
-  const openBookModal = (prefillDate?: string, prefillSlot?: string) => {
-    const today = new Date().toISOString().split("T")[0];
-    setBookDate(prefillDate || today);
-    setBookTimeSlot(prefillSlot || "10:00 AM");
-    setBookVisitType("Consultation / Check-up");
-    setBookNotes("");
-    setIsBookModalOpen(true);
   };
 
   const handleConfirmAppointment = async () => {
@@ -173,13 +190,13 @@ export function AppointmentsPage() {
       return;
     }
 
-    const pat = patients.find((p) => p.id === selectedPatientId);
+    const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
     if (!pat) {
       alert("Please register the patient first.");
       return;
     }
 
-    const newApp: AppointmentItem = {
+    const newApp: any = {
       id: `app_${Date.now()}`,
       patientId: pat.id,
       patientName: pat.name,
@@ -188,12 +205,12 @@ export function AppointmentsPage() {
       timeSlot: bookTimeSlot,
       visitType: bookVisitType,
       notes: bookNotes,
-      status: "Confirmed",
+      status: "Scheduled",
     };
 
     await upsertAppointmentToCloud(newApp);
     const updatedApps = await syncAppointmentsFromCloud();
-    setAppointments(updatedApps);
+    setAppointments((updatedApps as any) || []);
 
     setActivePatientId(pat.id);
     setIsBookModalOpen(false);
@@ -224,10 +241,10 @@ export function AppointmentsPage() {
   const handleCancelAppointment = async (id: string) => {
     const target = appointments.find((a) => a.id === id);
     if (!target) return;
-    const updated = { ...target, status: "Cancelled" as const };
+    const updated: any = { ...target, status: "Cancelled" as const };
     await upsertAppointmentToCloud(updated);
     const updatedApps = await syncAppointmentsFromCloud();
-    setAppointments(updatedApps);
+    setAppointments((updatedApps as any) || []);
   };
 
   // Helper date generators for calendar views
@@ -274,9 +291,9 @@ export function AppointmentsPage() {
     const term = patientSearchTerm.toLowerCase();
     if (!term) return false;
     return (
-      p.name.toLowerCase().includes(term) ||
-      p.registrationId.toLowerCase().includes(term) ||
-      p.mobile.includes(term)
+      (p.name || "").toLowerCase().includes(term) ||
+      (p.registrationId || "").toLowerCase().includes(term) ||
+      (p.mobile || "").includes(term)
     );
   });
 
@@ -296,14 +313,14 @@ export function AppointmentsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setIsBlockModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs font-bold text-destructive hover:bg-destructive/10 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs font-bold text-destructive hover:bg-destructive/10 transition cursor-pointer"
           >
             <Ban className="size-3.5" />
             Block Appointments
           </button>
           <button
             onClick={() => openBookModal()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
           >
             <Plus className="size-4" />
             Book Appointment
@@ -319,7 +336,7 @@ export function AppointmentsPage() {
               <button
                 key={view}
                 onClick={() => setCalendarView(view)}
-                className={`rounded-lg px-3 py-1.5 font-bold capitalize transition ${
+                className={`rounded-lg px-3 py-1.5 font-bold capitalize transition cursor-pointer ${
                   calendarView === view
                     ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
@@ -349,7 +366,7 @@ export function AppointmentsPage() {
             className="w-full bg-transparent text-xs outline-none placeholder:text-muted-foreground"
           />
           {searchFilter && (
-            <button onClick={() => setSearchFilter("")} className="text-muted-foreground">
+            <button onClick={() => setSearchFilter("")} className="text-muted-foreground cursor-pointer">
               <X className="size-3.5" />
             </button>
           )}
@@ -376,7 +393,7 @@ export function AppointmentsPage() {
                 <button
                   onClick={() => handleUnblockDate(b.id)}
                   title="Unblock this date range"
-                  className="rounded p-0.5 text-destructive hover:bg-destructive/10 font-bold ml-1"
+                  className="rounded p-0.5 text-destructive hover:bg-destructive/10 font-bold ml-1 cursor-pointer"
                 >
                   <Trash2 className="size-3" />
                 </button>
@@ -434,13 +451,13 @@ export function AppointmentsPage() {
                           <div className="flex items-center gap-1">
                             <button
                               onClick={() => setViewingAppointment(appForSlot)}
-                              className="rounded p-1 text-muted-foreground hover:text-foreground"
+                              className="rounded p-1 text-muted-foreground hover:text-foreground cursor-pointer"
                             >
                               <Eye className="size-3.5" />
                             </button>
                             <button
                               onClick={() => handleCancelAppointment(appForSlot.id)}
-                              className="rounded p-1 text-destructive hover:bg-destructive/10"
+                              className="rounded p-1 text-destructive hover:bg-destructive/10 cursor-pointer"
                             >
                               <Ban className="size-3.5" />
                             </button>
@@ -449,7 +466,7 @@ export function AppointmentsPage() {
                       ) : (
                         <button
                           onClick={() => openBookModal(selectedDate, slot)}
-                          className="text-[11px] text-muted-foreground hover:text-primary border border-dashed border-border rounded-lg px-3 py-1 hover:border-primary transition"
+                          className="text-[11px] text-muted-foreground hover:text-primary border border-dashed border-border rounded-lg px-3 py-1 hover:border-primary transition cursor-pointer"
                         >
                           + Book Slot
                         </button>
@@ -514,7 +531,7 @@ export function AppointmentsPage() {
                               className="rounded-lg bg-primary/10 border border-primary/20 p-1.5 cursor-pointer hover:bg-primary/20 transition"
                             >
                               <p className="font-bold text-[10px] text-primary truncate">
-                                {app.patientName.split(" ")[0]}
+                                {(app.patientName || "Patient").split(" ")[0]}
                               </p>
                               <p className="text-[9px] font-mono text-muted-foreground">
                                 {app.timeSlot}
@@ -524,7 +541,7 @@ export function AppointmentsPage() {
 
                           <button
                             onClick={() => openBookModal(dateStr)}
-                            className="w-full text-center text-[10px] text-muted-foreground hover:text-primary py-1 border border-dashed border-border/80 rounded mt-1"
+                            className="w-full text-center text-[10px] text-muted-foreground hover:text-primary py-1 border border-dashed border-border/80 rounded mt-1 cursor-pointer"
                           >
                             + Book
                           </button>
@@ -587,7 +604,7 @@ export function AppointmentsPage() {
                             key={a.id}
                             className="rounded bg-primary/10 px-1 py-0.5 text-[9px] truncate font-semibold text-primary"
                           >
-                            {a.timeSlot} {a.patientName.split(" ")[0]}
+                            {a.timeSlot} {(a.patientName || "Patient").split(" ")[0]}
                           </div>
                         ))}
                         {dayApps.length > 2 && (
@@ -614,7 +631,7 @@ export function AppointmentsPage() {
                 <CalendarDays className="size-4 text-primary" />
                 Book Appointment (Registered Patients Only)
               </h2>
-              <button onClick={() => setIsBookModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setIsBookModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -635,7 +652,7 @@ export function AppointmentsPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedPatientId("")}
-                    className="text-[10px] text-muted-foreground underline"
+                    className="text-[10px] text-muted-foreground underline cursor-pointer"
                   >
                     Change Patient
                   </button>
@@ -746,14 +763,14 @@ export function AppointmentsPage() {
               <button
                 type="button"
                 onClick={() => setIsBookModalOpen(false)}
-                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted"
+                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmAppointment}
-                className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90"
+                className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
               >
                 Confirm Appointment
               </button>
@@ -771,7 +788,7 @@ export function AppointmentsPage() {
                 <Ban className="size-4" />
                 Block Clinic Appointment Dates
               </h2>
-              <button onClick={() => setIsBlockModalOpen(false)} className="text-muted-foreground hover:text-foreground">
+              <button onClick={() => setIsBlockModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -816,14 +833,14 @@ export function AppointmentsPage() {
               <button
                 type="button"
                 onClick={() => setIsBlockModalOpen(false)}
-                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted"
+                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleBlockDates}
-                className="rounded-xl bg-destructive px-4 py-2 font-bold text-destructive-foreground hover:opacity-90"
+                className="rounded-xl bg-destructive px-4 py-2 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
               >
                 Confirm Block Dates
               </button>
@@ -838,7 +855,7 @@ export function AppointmentsPage() {
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="font-bold text-sm text-foreground">Appointment Details</h3>
-              <button onClick={() => setViewingAppointment(null)} className="text-muted-foreground">
+              <button onClick={() => setViewingAppointment(null)} className="text-muted-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -856,7 +873,7 @@ export function AppointmentsPage() {
             <div className="flex justify-end pt-2">
               <button
                 onClick={() => setViewingAppointment(null)}
-                className="rounded-xl border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted"
+                className="rounded-xl border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Close
               </button>
