@@ -47,6 +47,26 @@ export function AuthenticatedLayout() {
     }
   }, [routerState.location.search]);
 
+  // Keep user role & greeting synced across all open browser tabs instantly without refreshing
+  useEffect(() => {
+    const syncSessionAcrossTabs = () => {
+      const latest = getCurrentUserSession();
+      setUser((prev) => {
+        if (prev.role !== latest.role || prev.name !== latest.name) {
+          return latest;
+        }
+        return prev;
+      });
+    };
+
+    window.addEventListener("storage", syncSessionAcrossTabs);
+    window.addEventListener("clinic_user_role_changed", syncSessionAcrossTabs);
+    return () => {
+      window.removeEventListener("storage", syncSessionAcrossTabs);
+      window.removeEventListener("clinic_user_role_changed", syncSessionAcrossTabs);
+    };
+  }, []);
+
   // Route Guard: Prevent receptionist mode from accessing dentist-only modules
   // (Redirects cleanly to /dashboard WITHOUT injecting ?role=receptionist into the URL)
   useEffect(() => {
@@ -82,8 +102,11 @@ export function AuthenticatedLayout() {
     setCurrentUserSession(updated);
     setUser(updated);
 
-    if (typeof window !== "undefined" && window.location.search.includes("role=")) {
-      window.history.replaceState({}, "", window.location.pathname);
+    if (typeof window !== "undefined") {
+      if (window.location.search.includes("role=")) {
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+      window.dispatchEvent(new Event("clinic_user_role_changed"));
     }
   };
 
@@ -415,9 +438,9 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA ---------------- */}
+      {/* ---------------- 4. MAIN CONTENT AREA (key={user.role} forces instant greeting/permission update without refresh) ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-5 sm:py-7 max-w-7xl pb-20 lg:pb-8">
-        <Outlet />
+        <Outlet key={user.role} />
       </main>
 
       {/* ---------------- 5. MOBILE BOTTOM QUICK ACTION BAR (lg:hidden) ---------------- */}
