@@ -9,14 +9,19 @@ import {
   Clock,
   FileText,
   Stethoscope,
+  IndianRupee,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
   syncAppointmentsFromCloud,
+  syncBillsFromCloud,
+  syncReceiptsFromCloud,
   upsertAppointmentToCloud,
   setActivePatientId,
+  getLocalPatients,
   Patient,
   AppointmentRecord,
+  BillRecord,
   getCurrentUserSession,
 } from "@/lib/clinicStore";
 
@@ -31,12 +36,68 @@ const MONTH_NAMES = [
 
 const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+const BILLS_STORAGE_KEY = "clinic_bills_data";
+const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
+
+// Helper to parse both ISO dates (YYYY-MM-DD) and Indian locale dates (DD/MM/YYYY or DD-MM-YYYY)
+function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
+  if (fallbackIso) {
+    const dIso = new Date(fallbackIso);
+    if (!isNaN(dIso.getTime())) return dIso;
+  }
+  if (!rawDate) return null;
+  const trimmed = String(rawDate).trim();
+
+  // Match DD/MM/YYYY or DD-MM-YYYY
+  const dmyMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmyMatch) {
+    const day = Number(dmyMatch[1]);
+    const month = Number(dmyMatch[2]) - 1;
+    const year = Number(dmyMatch[3]);
+    return new Date(year, month, day);
+  }
+
+  // Match YYYY-MM-DD
+  const ymdMatch = trimmed.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (ymdMatch) {
+    const year = Number(ymdMatch[1]);
+    const month = Number(ymdMatch[2]) - 1;
+    const day = Number(ymdMatch[3]);
+    return new Date(year, month, day);
+  }
+
+  const parsed = new Date(trimmed);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
 export function DashboardView() {
   const navigate = useNavigate();
-  const [patients, setPatients] = useState<Patient[]>([]);
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [bills, setBills] = useState<BillRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [receipts, setReceipts] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [loading, setLoading] = useState(true);
   const user = getCurrentUserSession();
+
+  // Collection Period Filter State: Daily / Weekly / Monthly
+  const [collectionPeriod, setCollectionPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
 
   // Calendar State for Follow-Up Box
   const todayObj = new Date();
@@ -46,21 +107,22 @@ export function DashboardView() {
   const [selectedFollowUpDate, setSelectedFollowUpDate] = useState<string>(todayStr);
   const [followUpFilterMode, setFollowUpFilterMode] = useState<"selected" | "upcoming">("upcoming");
 
-  // Detect if this device is opened as receptionist
-  const isReceptionist =
-    user.role === "receptionist" ||
-    (typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("role")?.toLowerCase() === "receptionist");
+  // Detect if this session is in Receptionist Mode
+  const isReceptionist = user.role === "receptionist";
 
   useEffect(() => {
     async function loadData() {
       try {
-        const [pts, appts] = await Promise.all([
+        const [pts, appts, cloudBills, cloudReceipts] = await Promise.all([
           syncPatientsFromCloud(),
           syncAppointmentsFromCloud(),
+          syncBillsFromCloud(),
+          syncReceiptsFromCloud(),
         ]);
-        setPatients(pts || []);
+        if (pts && pts.length > 0) setPatients(pts);
         setAppointments(appts || []);
+        if (cloudBills && cloudBills.length > 0) setBills(cloudBills);
+        if (cloudReceipts && cloudReceipts.length > 0) setReceipts(cloudReceipts);
       } catch (e) {
         console.error("Dashboard data load error:", e);
       } finally {
@@ -84,10 +146,124 @@ export function DashboardView() {
   const patientsWithDues = patients.filter(
     (p) => Number(p.outstandingBalance || 0) > 0
   );
-  const totalCollections = patients.reduce(
+  const totalAllTimeCollections = patients.reduce(
     (sum, p) => sum + (Number(p.totalPaid) || 0),
     0
   );
+
+  // Date range check for Daily / Weekly / Monthly Collection filter
+  const isDateWithinSelectedPeriod = (d: Date | null): boolean => {
+    if (!d) return false;
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const targetDay = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+    if (collectionPeriod === "daily") {
+      return targetDay.getTime() === startOfToday.getTime();
+    }
+
+    if (collectionPeriod === "weekly") {
+      // Current week (Monday to Sunday)
+      const dayOfWeek = startOfToday.getDay();
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      const startOfWeek = new Date(startOfToday);
+      startOfWeek.setDate(startOfToday.getDate() + diffToMonday);
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(startOfWeek.getDate() + 6);
+      return targetDay >= startOfWeek && targetDay <= endOfWeek;
+    }
+
+    // Monthly: Current month & year
+    return (
+      targetDay.getMonth() === startOfToday.getMonth() &&
+      targetDay.getFullYear() === startOfToday.getFullYear()
+    );
+  };
+
+  // Synced Collection Breakdown (Consultation, IOPA, Treatment / Procedure Cost) for Daily / Weekly / Monthly
+  const collectionStats = (() => {
+    let consultationCollected = 0;
+    let iopaCollected = 0;
+    let treatmentCollected = 0;
+
+    patients.forEach((p) => {
+      const patId = String(p.id);
+      const patBill = bills.find((b) => String(b.patientId) === patId);
+
+      const isComp = Boolean((p as any).isComplimentary);
+      const consultCharge = isComp
+        ? 0
+        : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
+      const iopaCharge = isComp
+        ? 0
+        : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+
+      // Gather all receipts for this patient sorted chronologically
+      const patReceipts = receipts
+        .filter((r) => String(r.patientId || r.patient_id) === patId)
+        .sort((a, b) => {
+          const dA = parseClinicDate(a.date, a.isoDate || a.created_at)?.getTime() || 0;
+          const dB = parseClinicDate(b.date, b.isoDate || b.created_at)?.getTime() || 0;
+          return dA - dB;
+        });
+
+      if (patReceipts.length > 0) {
+        let remConsult = consultCharge;
+        let remIopa = iopaCharge;
+
+        patReceipts.forEach((rec) => {
+          const amt = Number(rec.amount) || 0;
+          if (amt <= 0) return;
+
+          const recDate = parseClinicDate(
+            rec.date,
+            rec.isoDate || rec.created_at || p.createdAt
+          );
+          const inPeriod = isDateWithinSelectedPeriod(recDate);
+
+          const cAlloc = Math.min(amt, remConsult);
+          remConsult = Math.max(0, remConsult - cAlloc);
+          const remAfterConsult = amt - cAlloc;
+
+          const iAlloc = Math.min(remAfterConsult, remIopa);
+          remIopa = Math.max(0, remIopa - iAlloc);
+          const tAlloc = Math.max(0, remAfterConsult - iAlloc);
+
+          if (inPeriod) {
+            consultationCollected += cAlloc;
+            iopaCollected += iAlloc;
+            treatmentCollected += tAlloc;
+          }
+        });
+      } else {
+        // Fallback if patient has totalPaid recorded directly without separate receipt rows
+        const totalPaid = Number(p.totalPaid) || 0;
+        if (totalPaid > 0) {
+          const regDate = parseClinicDate(p.createdAt, p.createdAt);
+          if (isDateWithinSelectedPeriod(regDate)) {
+            const cAlloc = Math.min(totalPaid, consultCharge);
+            const remAfterConsult = totalPaid - cAlloc;
+            const iAlloc = Math.min(remAfterConsult, iopaCharge);
+            const tAlloc = Math.max(0, remAfterConsult - iAlloc);
+
+            consultationCollected += cAlloc;
+            iopaCollected += iAlloc;
+            treatmentCollected += tAlloc;
+          }
+        }
+      }
+    });
+
+    const totalPeriodCollected =
+      consultationCollected + iopaCollected + treatmentCollected;
+
+    return {
+      consultationCollected,
+      iopaCollected,
+      treatmentCollected,
+      totalPeriodCollected,
+    };
+  })();
 
   // Treatment Pending Watchlist (Patients with scheduled or ongoing visits/exams)
   const treatmentPendingWatchlist = patients
@@ -205,6 +381,12 @@ export function DashboardView() {
     navigate({ to: isReceptionist ? "/registration" : "/workdone" });
   };
 
+  const periodLabels: Record<"daily" | "weekly" | "monthly", string> = {
+    daily: "Today's Collection",
+    weekly: "This Week's Collection",
+    monthly: `This Month's Collection (${MONTH_NAMES[todayObj.getMonth()]})`,
+  };
+
   return (
     <div className="space-y-6">
       {/* 1. Header & Quick Actions */}
@@ -221,7 +403,6 @@ export function DashboardView() {
         <div className="flex items-center gap-2 flex-wrap">
           <Link
             to="/registration"
-            search={isReceptionist ? { role: "receptionist" } : undefined}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition"
           >
             <span>👤+</span>
@@ -230,7 +411,6 @@ export function DashboardView() {
 
           <Link
             to="/appointments"
-            search={isReceptionist ? { role: "receptionist" } : undefined}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl shadow-xs transition"
           >
             <span>📅</span>
@@ -239,7 +419,6 @@ export function DashboardView() {
 
           <Link
             to="/billing"
-            search={isReceptionist ? { role: "receptionist" } : undefined}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-xl shadow-xs transition"
           >
             <span>💳</span>
@@ -248,7 +427,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 2. Top Row: Total Patients & Today's Schedule (Swapped from bottom) */}
+      {/* 2. Top Row: Total Patients & Today's Schedule */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4">
         <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
           <div className="flex items-center justify-between">
@@ -263,7 +442,7 @@ export function DashboardView() {
           </div>
         </div>
 
-        {/* Today's Appointments Schedule (Swapped into Total Revenue's old position) */}
+        {/* Today's Appointments Schedule */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between">
           <div>
             <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
@@ -277,7 +456,6 @@ export function DashboardView() {
               </div>
               <Link
                 to="/appointments"
-                search={isReceptionist ? { role: "receptionist" } : undefined}
                 className="text-xs font-semibold text-blue-600 hover:text-blue-700"
               >
                 View Calendar →
@@ -463,7 +641,8 @@ export function DashboardView() {
               })}
             </div>
 
-            <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100">
+            {/* Legend Footer ("Click any date to view" removed as requested) */}
+            <div className="pt-2 flex items-center justify-start text-[11px] text-slate-500 border-t border-slate-100">
               <div className="flex items-center gap-3">
                 <span className="inline-flex items-center gap-1">
                   <span className="size-2.5 rounded-full bg-indigo-600 inline-block" />
@@ -474,9 +653,6 @@ export function DashboardView() {
                   Today
                 </span>
               </div>
-              <span className="font-mono text-[10px] text-slate-400">
-                Click any date to view
-              </span>
             </div>
           </div>
 
@@ -628,7 +804,6 @@ export function DashboardView() {
               </span>
               <Link
                 to="/registration"
-                search={isReceptionist ? { role: "receptionist" } : undefined}
                 className="font-bold text-indigo-600 hover:text-indigo-800"
               >
                 + Schedule New Follow-Up →
@@ -651,7 +826,6 @@ export function DashboardView() {
           </div>
           <Link
             to="/billing"
-            search={isReceptionist ? { role: "receptionist" } : undefined}
             className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 transition"
           >
             <span>Open Billing Ledger</span>
@@ -693,7 +867,6 @@ export function DashboardView() {
                     <td className="py-2.5 px-4 text-right">
                       <Link
                         to="/billing"
-                        search={isReceptionist ? { role: "receptionist" } : undefined}
                         className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition"
                       >
                         Collect Due →
@@ -707,7 +880,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 5. Treatment Pending Watchlist & Doctor-Only Total Revenue (Swapped from top) */}
+      {/* 5. Treatment Pending Watchlist & Doctor-Only Clinic Collection Summary (Daily / Weekly / Monthly) */}
       <div className={`grid gap-4 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
         {/* Treatment Pending Watchlist */}
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between">
@@ -723,7 +896,6 @@ export function DashboardView() {
               </div>
               <Link
                 to={isReceptionist ? "/registration" : "/treatment-plan"}
-                search={isReceptionist ? { role: "receptionist" } : undefined}
                 className="text-xs font-semibold text-blue-600 hover:text-blue-700"
               >
                 View Details →
@@ -759,97 +931,99 @@ export function DashboardView() {
           </div>
         </div>
 
-        {/* Doctor-Only Total Revenue Card (Swapped into Today's Schedule's old position) */}
+        {/* Doctor-Only Clinic Collection Summary Card (Synced with Registration, Treatment Plan, Billing & Analysis) */}
         {!isReceptionist && (
-          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span>💰</span> Total Revenue
+                  <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
+                    <IndianRupee className="size-4" />
+                  </span>
+                  Clinic Collection Summary
                 </h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Cumulative clinic revenue collected across all settled receipts.
+                  Amount collected across Consultation, IOPA, and Treatment / Procedure charges.
                 </p>
               </div>
+
+              {/* Daily / Weekly / Monthly Period Switcher */}
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold self-start sm:self-auto shrink-0">
+                {(["daily", "weekly", "monthly"] as const).map((period) => (
+                  <button
+                    key={period}
+                    type="button"
+                    onClick={() => setCollectionPeriod(period)}
+                    className={`px-2.5 py-1 rounded-lg capitalize transition cursor-pointer ${
+                      collectionPeriod === period
+                        ? "bg-white text-emerald-700 shadow-xs font-bold"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {period}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Total Period Collection Banner */}
+            <div className="flex items-baseline justify-between bg-emerald-50/50 border border-emerald-200/70 rounded-xl px-4 py-3">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block">
+                  {periodLabels[collectionPeriod]}
+                </span>
+                <div className="text-2xl sm:text-3xl font-bold text-emerald-600 font-mono mt-0.5">
+                  ₹ {loading ? "..." : collectionStats.totalPeriodCollected.toLocaleString("en-IN")}
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="text-[10px] text-slate-500 block">Cumulative Total</span>
+                <span className="text-xs font-mono font-bold text-slate-700">
+                  ₹ {loading ? "..." : totalAllTimeCollections.toLocaleString("en-IN")}
+                </span>
+              </div>
+            </div>
+
+            {/* 3-Column Synced Breakdown: Consultation | IOPA | Treatment / Procedure Cost */}
+            <div className="grid grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  1. Consultation
+                </span>
+                <span className="text-sm sm:text-base font-mono font-bold text-slate-900 mt-1 block">
+                  ₹ {loading ? "..." : collectionStats.consultationCollected.toLocaleString("en-IN")}
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  2. IOPA Charges
+                </span>
+                <span className="text-sm sm:text-base font-mono font-bold text-slate-900 mt-1 block">
+                  ₹ {loading ? "..." : collectionStats.iopaCollected.toLocaleString("en-IN")}
+                </span>
+              </div>
+
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  3. Treatment Cost
+                </span>
+                <span className="text-sm sm:text-base font-mono font-bold text-emerald-600 mt-1 block">
+                  ₹ {loading ? "..." : collectionStats.treatmentCollected.toLocaleString("en-IN")}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1 border-t border-slate-100 text-[11px] text-slate-500">
+              <span>Auto-synced with Registration, Billing & Receipts</span>
               <Link
                 to="/analysis"
-                className="text-xs font-semibold text-blue-600 hover:text-blue-700"
+                className="font-bold text-blue-600 hover:text-blue-700"
               >
-                View Analytics →
+                View Detailed Analytics →
               </Link>
             </div>
-
-            <div className="py-6">
-              <div className="text-3xl font-bold text-emerald-600">
-                ₹ {loading ? "..." : totalCollections.toLocaleString("en-IN")}
-              </div>
-              <p className="text-xs text-slate-500 mt-1">Total collected to date</p>
-            </div>
           </div>
-        )}
-      </div>
-
-      {/* 6. Quick Navigation Hub Cards */}
-      <div className={`grid gap-3 sm:gap-4 ${isReceptionist ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
-        <Link
-          to="/registration"
-          search={isReceptionist ? { role: "receptionist" } : undefined}
-          className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-blue-400 hover:shadow-md transition group flex flex-col justify-between"
-        >
-          <div>
-            <div className="text-2xl mb-2">📋</div>
-            <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition">
-              Patient Directory
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Search patient records, view case details, and register new patients.
-            </p>
-          </div>
-          <div className="text-xs font-semibold text-blue-600 mt-3 flex items-center gap-1">
-            <span>Open Directory</span>
-            <span>→</span>
-          </div>
-        </Link>
-
-        <Link
-          to="/billing"
-          search={isReceptionist ? { role: "receptionist" } : undefined}
-          className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-blue-400 hover:shadow-md transition group flex flex-col justify-between"
-        >
-          <div>
-            <div className="text-2xl mb-2">💳</div>
-            <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition">
-              Billing & Invoices
-            </h3>
-            <p className="text-xs text-slate-500 mt-1">
-              Generate itemized clinic invoices, record payments, and track balances.
-            </p>
-          </div>
-          <div className="text-xs font-semibold text-blue-600 mt-3 flex items-center gap-1">
-            <span>Open Billing Ledger</span>
-            <span>→</span>
-          </div>
-        </Link>
-
-        {!isReceptionist && (
-          <Link
-            to="/analysis"
-            className="p-4 bg-white rounded-2xl border border-slate-200 shadow-xs hover:border-blue-400 hover:shadow-md transition group flex flex-col justify-between"
-          >
-            <div>
-              <div className="text-2xl mb-2">📈</div>
-              <h3 className="text-sm font-bold text-slate-900 group-hover:text-blue-600 transition">
-                Detailed Analysis
-              </h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Visual revenue analytics, monthly trends, patient demographics, and clinic KPIs.
-              </p>
-            </div>
-            <div className="text-xs font-semibold text-blue-600 mt-3 flex items-center gap-1">
-              <span>View Detailed Analysis</span>
-              <span>→</span>
-            </div>
-          </Link>
         )}
       </div>
     </div>
