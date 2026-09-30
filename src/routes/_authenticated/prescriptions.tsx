@@ -285,6 +285,7 @@ const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
 const MEDICINES_KEY = "clinic_medicines_master";
 const MEDICINES_STORAGE_KEY = "clinic_medicines_master_data";
 const FORMULARY_COLUMNS_KEY = "clinic_formulary_columns_master";
+const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
 
 function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
   const dosageVal = raw.dosage || raw.strength || "Standard";
@@ -327,6 +328,16 @@ export function PrescriptionsPage() {
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem(PATIENT_WEIGHTS_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
 
   // Synced Formulary Columns from Master Entries
   const [formularyColumns, setFormularyColumns] = useState<FormularyColumnConfig[]>(() => {
@@ -424,7 +435,7 @@ export function PrescriptionsPage() {
     setIsModalOpen(true);
   };
 
-  // Fetch live patients, prescriptions, and latest Drug Formulary settings from Supabase cloud on mount
+  // Fetch live patients, prescriptions, and latest Drug Formulary / Patient Weight settings from Supabase cloud on mount
   useEffect(() => {
     async function fetchData() {
       try {
@@ -447,6 +458,13 @@ export function PrescriptionsPage() {
               setMedicinesMaster(normalized);
               localStorage.setItem(MEDICINES_KEY, JSON.stringify(normalized));
               localStorage.setItem(MEDICINES_STORAGE_KEY, JSON.stringify(normalized));
+            }
+            if (row.key === "patient_weights" && row.value && typeof row.value === "object") {
+              setPatientWeights((prev) => {
+                const merged = { ...prev, ...row.value };
+                localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(merged));
+                return merged;
+              });
             }
           });
         }
@@ -480,6 +498,9 @@ export function PrescriptionsPage() {
   }, []);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
+  const activePatientWeight = activePatient
+    ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
+    : "";
 
   // Selecting a medicine autofills ALL synced properties (Dosage, Freq, Duration, Timing, Specific Instructions & Custom Columns)
   const handleSelectMed = (med: MedicineMasterItem) => {
@@ -864,17 +885,20 @@ export function PrescriptionsPage() {
               </button>
             </div>
 
-            {/* Patient Header Lock */}
+            {/* Patient Header Lock (Displays Weight Beside Age & Gender strictly on Create New Prescription Modal) */}
             <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex-1">
                 <label className="block font-bold text-foreground mb-1">
                   Patient Name * (Locked In)
                 </label>
                 {activePatient ? (
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sm text-primary">{activePatient.name}</span>
                     <span className="font-mono text-muted-foreground text-xs">({activePatient.registrationId})</span>
-                    <span className="text-muted-foreground text-xs">· {activePatient.age} yrs · {activePatient.gender}</span>
+                    <span className="text-muted-foreground text-xs">
+                      · {activePatient.age} yrs · {activePatient.gender}
+                      {activePatientWeight ? ` · ${activePatientWeight} kg` : ""}
+                    </span>
                   </div>
                 ) : (
                   <p className="text-destructive font-semibold">No patient locked in. Select from directory:</p>
@@ -1335,7 +1359,7 @@ export function PrescriptionsPage() {
         </div>
       )}
 
-      {/* Printable Rx Slip Modal (Strictly Excludes Drug Interactions / Per-Kg / Age Reference Columns) */}
+      {/* Printable Rx Slip Modal (Strictly Excludes Drug Interactions / Per-Kg / Age Reference Columns & Weight) */}
       {viewingRx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">

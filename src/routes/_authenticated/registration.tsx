@@ -40,6 +40,7 @@ import {
   upsertAppointmentToCloud,
   AppointmentRecord,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/registration")({
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/_authenticated/registration")({
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
+const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
 
 export function RegistrationPage() {
   const navigate = useNavigate();
@@ -57,6 +59,16 @@ export function RegistrationPage() {
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem(PATIENT_WEIGHTS_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
 
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
@@ -103,6 +115,7 @@ export function RegistrationPage() {
   const [mobile, setMobile] = useState("");
   const [dob, setDob] = useState("");
   const [age, setAge] = useState<number | "">("");
+  const [weight, setWeight] = useState<number | "">("");
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
   const [referredBy, setReferredBy] = useState<"Self" | "Friend" | "Patient" | "Google" | "Doctor">("Self");
   const [doctorName, setDoctorName] = useState("");
@@ -114,12 +127,22 @@ export function RegistrationPage() {
   const [iopaCount, setIopaCount] = useState(0);
   const [treatmentCharges, setTreatmentCharges] = useState(0);
 
-  // Fetch live patients from Supabase cloud on page load
+  // Fetch live patients and synced weights from Supabase cloud on page load
   useEffect(() => {
     async function fetchPatients() {
       try {
-        const cloudPatients = await syncPatientsFromCloud();
+        const [cloudPatients, weightsRes] = await Promise.all([
+          syncPatientsFromCloud(),
+          supabase.from("clinic_settings").select("*").eq("key", "patient_weights").maybeSingle(),
+        ]);
         setPatients(cloudPatients || []);
+        if (weightsRes?.data?.value && typeof weightsRes.data.value === "object") {
+          setPatientWeights((prev) => {
+            const merged = { ...prev, ...weightsRes.data.value };
+            localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(merged));
+            return merged;
+          });
+        }
       } catch (e) {
         console.error("Failed to sync patients from cloud:", e);
       } finally {
@@ -160,6 +183,7 @@ export function RegistrationPage() {
     setMobile("");
     setDob("");
     setAge("");
+    setWeight("");
     setGender("Male");
     setReferredBy("Self");
     setDoctorName("");
@@ -180,6 +204,8 @@ export function RegistrationPage() {
     setMobile(p.mobile || "");
     setDob((p as any).dob || "");
     setAge(p.age === "0" || (p as any).age === 0 ? "" : (Number(p.age) || ""));
+    const savedWeight = (p as any).weight || patientWeights[p.id] || "";
+    setWeight(savedWeight !== "" && Number(savedWeight) > 0 ? Number(savedWeight) : "");
     setGender((p.gender as any) || "Male");
     setReferredBy((p as any).referredBy || "Self");
     setDoctorName((p as any).doctorName || "");
@@ -407,13 +433,17 @@ export function RegistrationPage() {
       totalPaid += consultFee;
     }
 
+    const patId = editingPatient ? editingPatient.id : `pat_${Date.now()}`;
+    const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
+
     const patientRecord: any = {
-      id: editingPatient ? editingPatient.id : `pat_${Date.now()}`,
+      id: patId,
       registrationId: nextRegId,
       name: `${firstName.trim()} ${lastName.trim()}`,
       mobile,
       dob,
       age: String(age || "0"),
+      weight: cleanWeight,
       gender,
       referredBy,
       doctorName: referredBy === "Doctor" ? doctorName : undefined,
@@ -428,6 +458,25 @@ export function RegistrationPage() {
       outstandingBalance: Math.max(0, totalCharges - totalPaid),
       isComplimentary,
     };
+
+    // Persist patient weight in localStorage & Supabase clinic_settings so Prescriptions module always has it
+    const updatedWeightsMap = { ...patientWeights };
+    if (cleanWeight) {
+      updatedWeightsMap[patId] = cleanWeight;
+    } else {
+      delete updatedWeightsMap[patId];
+    }
+    setPatientWeights(updatedWeightsMap);
+    localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeightsMap));
+    try {
+      await supabase.from("clinic_settings").upsert({
+        key: "patient_weights",
+        value: updatedWeightsMap,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (err) {
+      console.error("Failed to sync patient weight:", err);
+    }
 
     if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
       initialReceipt = createPaymentReceipt(patientRecord, consultFee, "Cash");
@@ -1313,7 +1362,8 @@ export function RegistrationPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              {/* DOB, Age *, and Weight (kg) Beside Age */}
+              <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">DOB</label>
                   <input
@@ -1338,6 +1388,26 @@ export function RegistrationPage() {
                       } else {
                         const cleaned = raw.replace(/^0+(?=\d)/, "");
                         setAge(Number(cleaned) || 0);
+                      }
+                    }}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Weight (kg)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={300}
+                    step="0.5"
+                    placeholder="e.g. 65"
+                    value={weight}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      if (raw === "") {
+                        setWeight("");
+                      } else {
+                        setWeight(Number(raw) || "");
                       }
                     }}
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono"
