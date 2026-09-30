@@ -35,6 +35,7 @@ export const Route = createFileRoute("/_authenticated/clinical-records")({
 const MEDICAL_HISTORY_MASTER_KEY = "clinic_medical_history_master";
 const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
 const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 const DEFAULT_TOOTH_CONDITIONS = [
   "Caries",
@@ -139,7 +140,7 @@ export function ClinicalRecordsPage() {
   const [ledgerSearch, setLedgerSearch] = useState("");
   const [viewRecord, setViewRecord] = useState<ClinicalRecord | null>(null);
 
-  // Password Deletion ADMIN123
+  // Password Deletion Master Check
   const [deleteRecordId, setDeleteRecordId] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
@@ -502,7 +503,8 @@ export function ClinicalRecordsPage() {
   };
 
   const handleConfirmDelete = async () => {
-    if (adminPassword !== "ADMIN123") {
+    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    if (adminPassword !== storedPassword) {
       setPasswordError(true);
       return;
     }
@@ -740,7 +742,7 @@ export function ClinicalRecordsPage() {
                               setAdminPassword("");
                               setPasswordError(false);
                             }}
-                            title="Delete Exam (ADMIN123 Required)"
+                            title="Delete Exam"
                             className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
