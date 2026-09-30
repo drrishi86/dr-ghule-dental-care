@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Eye,
+  Lock,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -33,6 +34,7 @@ export const Route = createFileRoute("/_authenticated/appointments")({
 
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const BLOCKED_DATES_STORAGE_KEY = "clinic_blocked_dates_data";
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 interface AppointmentItem {
   id: string;
