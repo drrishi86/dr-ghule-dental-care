@@ -19,7 +19,6 @@ import {
   Upload,
   Menu,
   X,
-  Sparkles,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -36,36 +35,20 @@ export function AuthenticatedLayout() {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
   const navigate = useNavigate();
-  const [user, setUser] = useState(getCurrentUserSession());
-  const [isReceptionistDevice, setIsReceptionistDevice] = useState(false);
+  const [user, setUser] = useState(() => getCurrentUserSession());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Clean up any stray ?role=receptionist URL query parameters from browser history/autocomplete
+  // so the browser never unexpectedly switches out of Dentist Mode
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      const isReceptionistParam = params.get("role")?.toLowerCase() === "receptionist";
-
-      if (isReceptionistParam) {
-        const receptionistUser = {
-          name: "Clinic Reception Desk",
-          role: "receptionist" as const,
-        };
-        setUser(receptionistUser);
-        setCurrentUserSession(receptionistUser);
-        setIsReceptionistDevice(true);
-      } else {
-        const defaultDentist = {
-          name: "Dr. Hrishikesh Ghule",
-          role: "dentist" as const,
-        };
-        setUser(defaultDentist);
-        setCurrentUserSession(defaultDentist);
-        setIsReceptionistDevice(false);
-      }
+    if (typeof window !== "undefined" && window.location.search.includes("role=")) {
+      const cleanUrl = window.location.pathname;
+      window.history.replaceState({}, "", cleanUrl);
     }
   }, [routerState.location.search]);
 
-  // Route Guard: Prevent receptionist from accessing dentist-only modules
+  // Route Guard: Prevent receptionist mode from accessing dentist-only modules
+  // (Redirects cleanly to /dashboard WITHOUT injecting ?role=receptionist into the URL)
   useEffect(() => {
     if (user.role === "receptionist") {
       const dentistOnlyPaths = [
@@ -80,7 +63,7 @@ export function AuthenticatedLayout() {
         "/analysis",
       ];
       if (dentistOnlyPaths.includes(currentPath)) {
-        navigate({ to: "/dashboard", search: { role: "receptionist" } });
+        navigate({ to: "/dashboard" });
       }
     }
   }, [currentPath, user.role, navigate]);
@@ -91,11 +74,6 @@ export function AuthenticatedLayout() {
   };
 
   const setRole = (role: "dentist" | "receptionist") => {
-    if (isReceptionistDevice && role === "dentist") {
-      alert("Access Denied: This workstation is locked to the Reception Desk.");
-      return;
-    }
-
     const updated = {
       ...user,
       role,
@@ -103,9 +81,13 @@ export function AuthenticatedLayout() {
     };
     setCurrentUserSession(updated);
     setUser(updated);
+
+    if (typeof window !== "undefined" && window.location.search.includes("role=")) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
   };
 
-  // 13 Full Clinic Modules with previous Lucide vector icons
+  // 13 Full Clinic Modules with Lucide vector icons
   const allNavLinks = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard, receptionistAllowed: true, group: "General" },
     { label: "Registration", path: "/registration", icon: Users, receptionistAllowed: true, group: "Patients" },
@@ -231,7 +213,6 @@ export function AuthenticatedLayout() {
                     <Link
                       key={item.path}
                       to={item.path}
-                      search={isReceptionistDevice ? { role: "receptionist" } : undefined}
                       onClick={() => setMobileMenuOpen(false)}
                       className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition ${
                         active
@@ -248,7 +229,7 @@ export function AuthenticatedLayout() {
             </div>
 
             <div className="pt-4 border-t border-slate-100 space-y-3">
-              {user.role === "dentist" && !isReceptionistDevice && (
+              {user.role === "dentist" && (
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -269,38 +250,36 @@ export function AuthenticatedLayout() {
                 </div>
               )}
 
-              {!isReceptionistDevice && (
-                <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRole("dentist");
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`flex-1 py-1 rounded-md text-[11px] transition ${
-                      user.role === "dentist"
-                        ? "bg-blue-600 text-white font-semibold shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Dentist
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRole("receptionist");
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`flex-1 py-1 rounded-md text-[11px] transition ${
-                      user.role === "receptionist"
-                        ? "bg-blue-600 text-white font-semibold shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Receptionist
-                  </button>
-                </div>
-              )}
+              <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRole("dentist");
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex-1 py-1 rounded-md text-[11px] transition ${
+                    user.role === "dentist"
+                      ? "bg-blue-600 text-white font-semibold shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Dentist
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRole("receptionist");
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`flex-1 py-1 rounded-md text-[11px] transition ${
+                    user.role === "receptionist"
+                      ? "bg-blue-600 text-white font-semibold shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Receptionist
+                </button>
+              </div>
 
               <button
                 type="button"
@@ -342,7 +321,6 @@ export function AuthenticatedLayout() {
                 <Link
                   key={item.path}
                   to={item.path}
-                  search={isReceptionistDevice ? { role: "receptionist" } : undefined}
                   className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all group ${
                     active
                       ? "bg-blue-600 text-white font-semibold shadow-xs shadow-blue-500/20 translate-x-0.5"
@@ -364,12 +342,12 @@ export function AuthenticatedLayout() {
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/40">
           {/* Backup & Restore: Strictly for Dentist */}
-          {user.role === "dentist" && !isReceptionistDevice && (
+          {user.role === "dentist" && (
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleBackup}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold py-1.5 px-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 shadow-2xs transition"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold py-1.5 px-2 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-slate-700 shadow-2xs transition cursor-pointer"
               >
                 <Database className="size-3.5 text-blue-600" />
                 <span>Backup</span>
@@ -403,39 +381,37 @@ export function AuthenticatedLayout() {
               type="button"
               onClick={handleLogout}
               title="Sign Out"
-              className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-slate-100 transition shrink-0"
+              className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-slate-100 transition shrink-0 cursor-pointer"
             >
               <LogOut className="size-4" />
             </button>
           </div>
 
-          {/* Mode Switcher: Only displayed on Doctor's computer */}
-          {!isReceptionistDevice && (
-            <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-medium">
-              <button
-                type="button"
-                onClick={() => setRole("dentist")}
-                className={`flex-1 py-1 rounded-lg text-[11px] transition ${
-                  user.role === "dentist"
-                    ? "bg-white text-blue-700 font-bold shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Dentist Mode
-              </button>
-              <button
-                type="button"
-                onClick={() => setRole("receptionist")}
-                className={`flex-1 py-1 rounded-lg text-[11px] transition ${
-                  user.role === "receptionist"
-                    ? "bg-white text-blue-700 font-bold shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Receptionist Mode
-              </button>
-            </div>
-          )}
+          {/* Mode Switcher */}
+          <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setRole("dentist")}
+              className={`flex-1 py-1 rounded-lg text-[11px] transition cursor-pointer ${
+                user.role === "dentist"
+                  ? "bg-white text-blue-700 font-bold shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Dentist Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => setRole("receptionist")}
+              className={`flex-1 py-1 rounded-lg text-[11px] transition cursor-pointer ${
+                user.role === "receptionist"
+                  ? "bg-white text-blue-700 font-bold shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Receptionist Mode
+            </button>
+          </div>
         </div>
       </aside>
 
@@ -448,7 +424,6 @@ export function AuthenticatedLayout() {
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 flex items-center justify-around py-1.5 px-2 shadow-lg">
         <Link
           to="/dashboard"
-          search={isReceptionistDevice ? { role: "receptionist" } : undefined}
           className={`flex flex-col items-center py-1 px-3 text-[10px] font-medium transition ${
             currentPath === "/dashboard" ? "text-blue-600 font-bold" : "text-slate-500"
           }`}
@@ -459,7 +434,6 @@ export function AuthenticatedLayout() {
 
         <Link
           to="/registration"
-          search={isReceptionistDevice ? { role: "receptionist" } : undefined}
           className={`flex flex-col items-center py-1 px-3 text-[10px] font-medium transition ${
             currentPath === "/registration" ? "text-blue-600 font-bold" : "text-slate-500"
           }`}
@@ -470,7 +444,6 @@ export function AuthenticatedLayout() {
 
         <Link
           to="/appointments"
-          search={isReceptionistDevice ? { role: "receptionist" } : undefined}
           className={`flex flex-col items-center py-1 px-3 text-[10px] font-medium transition ${
             currentPath === "/appointments" ? "text-blue-600 font-bold" : "text-slate-500"
           }`}
@@ -481,7 +454,6 @@ export function AuthenticatedLayout() {
 
         <Link
           to="/billing"
-          search={isReceptionistDevice ? { role: "receptionist" } : undefined}
           className={`flex flex-col items-center py-1 px-3 text-[10px] font-medium transition ${
             currentPath === "/billing" ? "text-blue-600 font-bold" : "text-slate-500"
           }`}
