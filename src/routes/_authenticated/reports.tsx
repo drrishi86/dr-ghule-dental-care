@@ -4,15 +4,10 @@ import {
   FolderArchive,
   Upload,
   Search,
-  Trash2,
-  Edit,
   Printer,
-  Share2,
   X,
-  Lock,
   ArrowLeft,
   Save,
-  Eye,
   FileText,
 } from "lucide-react";
 import {
@@ -26,12 +21,11 @@ import {
   upsertReportToCloud,
   deleteReportFromCloud,
 } from "@/lib/clinicStore";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
 });
-
-const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 export function ReportsPage() {
   const navigate = useNavigate();
@@ -45,11 +39,6 @@ export function ReportsPage() {
   const [editingReportId, setEditingReportId] = useState<string | null>(null);
   const [viewingReport, setViewingReport] = useState<PatientReport | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-
-  // Owner Delete Password protection
-  const [deleteReportId, setDeleteReportId] = useState<string | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
 
   // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
@@ -175,21 +164,10 @@ export function ReportsPage() {
     }
   };
 
-  // Deletion logic with dynamic master password
-  const handleConfirmDelete = async () => {
-    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
-    if (adminPassword !== storedPassword) {
-      setPasswordError(true);
-      return;
-    }
-    if (deleteReportId) {
-      await deleteReportFromCloud(deleteReportId);
-      const updatedList = await syncReportsFromCloud();
-      setReports(updatedList);
-      setDeleteReportId(null);
-      setAdminPassword("");
-      setPasswordError(false);
-    }
+  const handleDeleteReport = async (reportId: string) => {
+    await deleteReportFromCloud(reportId);
+    const updatedList = await syncReportsFromCloud();
+    setReports(updatedList);
   };
 
   // Search filter
@@ -310,82 +288,39 @@ export function ReportsPage() {
                       </td>
                       <td className="px-4 py-3 text-foreground line-clamp-1">{rep.notes || "—"}</td>
                       <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {/* 1. View: Blue */}
-                          <button
-                            type="button"
-                            onClick={() => setViewingReport(rep)}
-                            title="View Report & Images"
-                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                          >
-                            <Eye className="size-3.5" />
-                          </button>
-
-                          {/* 2. Edit: Amber */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingReportId(rep.id);
-                              setSelectedPatientId(rep.patientId);
-                              setReportType(rep.reportType as any);
-                              setReportNotes(rep.notes || "");
-                              setUploadedFiles(
-                                (rep.fileUrls || []).map((u, i) => ({
-                                  name: `Attachment_${i + 1}`,
-                                  url: u,
-                                  type: "image/jpeg",
-                                }))
-                              );
-                              setIsUploadModalOpen(true);
-                            }}
-                            title="Edit Report"
-                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                          >
-                            <Edit className="size-3.5" />
-                          </button>
-
-                          {/* 3. Print: Purple */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setViewingReport(rep);
-                              setTimeout(() => window.print(), 200);
-                            }}
-                            title="Print Report"
-                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
-                          >
-                            <Printer className="size-3.5" />
-                          </button>
-
-                          {/* 4. Share: Emerald */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const patName = pat?.name || "Patient";
-                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Diagnostic Investigation Report*\nPatient: ${patName} (${pat?.registrationId || ""})\nDate: ${rep.date}\nReport Type: ${rep.reportType}\nFiles Attached: ${rep.fileUrls?.length || 0}\nNotes: ${rep.notes || "—"}`;
-                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                              window.open(waUrl, "_blank", "noopener,noreferrer");
-                            }}
-                            title="Share via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                          >
-                            <Share2 className="size-3.5" />
-                          </button>
-
-                          {/* 5. Delete: Rose */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteReportId(rep.id);
-                              setAdminPassword("");
-                              setPasswordError(false);
-                            }}
-                            title="Delete Report"
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                        <ActionSuiteButtons
+                          onView={() => setViewingReport(rep)}
+                          onEdit={() => {
+                            setEditingReportId(rep.id);
+                            setSelectedPatientId(rep.patientId);
+                            setReportType(rep.reportType as any);
+                            setReportNotes(rep.notes || "");
+                            setUploadedFiles(
+                              (rep.fileUrls || []).map((u, i) => ({
+                                name: `Attachment_${i + 1}`,
+                                url: u,
+                                type: "image/jpeg",
+                              }))
+                            );
+                            setIsUploadModalOpen(true);
+                          }}
+                          onPrint={() => {
+                            setViewingReport(rep);
+                            setTimeout(() => window.print(), 200);
+                          }}
+                          onShare={() => {
+                            const patName = pat?.name || "Patient";
+                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Diagnostic Investigation Report*\nPatient: ${patName} (${pat?.registrationId || ""})\nDate: ${rep.date}\nReport Type: ${rep.reportType}\nFiles Attached: ${rep.fileUrls?.length || 0}\nNotes: ${rep.notes || "—"}`;
+                            const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                            window.open(waUrl, "_blank", "noopener,noreferrer");
+                          }}
+                          onDelete={() => handleDeleteReport(rep.id)}
+                          viewTitle="View Report & Images"
+                          editTitle="Edit Report"
+                          printTitle="Print Report"
+                          deleteTitle="Delete Report"
+                          deleteDescription={`Deleting diagnostic report (${rep.reportType}) for ${pat?.name || "Patient"} is restricted to the clinic owner. Please enter administrator password:`}
+                        />
                       </td>
                     </tr>
                   );
@@ -566,46 +501,6 @@ export function ReportsPage() {
                   Save & Prescription →
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Report Modal (Password Protected) */}
-      {deleteReportId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Authentication Required
-            </div>
-            <p className="text-muted-foreground">
-              Deleting a diagnostic report is restricted to the clinic owner. Please enter password:
-            </p>
-            <input
-              type="password"
-              placeholder="Enter password..."
-              value={adminPassword}
-              onChange={(e) => {
-                setAdminPassword(e.target.value);
-                setPasswordError(false);
-              }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
-            />
-            {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setDeleteReportId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
-              >
-                Confirm Delete
-              </button>
             </div>
           </div>
         </div>
