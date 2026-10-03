@@ -478,15 +478,14 @@ export function PrescriptionsPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [cloudPts, cloudRxs, settingsRes] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncPrescriptionsFromCloud(),
-          supabase.from("clinic_settings").select("*"),
-        ]);
+        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
+        const cloudRxs = await syncPrescriptionsFromCloud().catch(() => []);
+        const settingsRes = await supabase.from("clinic_settings").select("*").catch(() => ({ data: null }));
+
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setPrescriptions(cloudRxs || []);
 
-        if (settingsRes.data) {
+        if (settingsRes?.data) {
           settingsRes.data.forEach((row: any) => {
             if (row.key === "formulary_columns" && Array.isArray(row.value)) {
               setFormularyColumns(row.value);
@@ -1661,9 +1660,7 @@ export function PrescriptionsPage() {
                   <thead className="bg-muted/40 border-b border-border/60 text-[10px] font-bold text-muted-foreground uppercase">
                     <tr>
                       <th className="p-2">#</th>
-                      <th className="p-2">Type</th>
                       <th className="p-2">Medication</th>
-                      <th className="p-2">Dosage</th>
                       <th className="p-2">Frequency</th>
                       <th className="p-2">Duration</th>
                       <th className="p-2">Instructions</th>
@@ -1673,11 +1670,11 @@ export function PrescriptionsPage() {
                     {viewingRx.items?.map((it, idx) => (
                       <tr key={idx}>
                         <td className="p-2 font-bold text-muted-foreground">{idx + 1}</td>
-                        <td className="p-2 font-bold text-blue-700">{it.type || "Tablet"}</td>
-                        <td className="p-2 font-bold text-foreground">{it.medicineName}</td>
-                        <td className="p-2 font-mono">{it.dosage || "—"}</td>
+                        <td className="p-2 font-bold text-foreground">
+                          {it.type} {it.medicineName} {it.dosage ? `(${it.dosage})` : ""}
+                        </td>
                         <td className="p-2 font-mono font-bold text-primary">{it.frequency}</td>
-                        <td className="p-2">{it.duration}</td>
+                        <td className="p-2 text-foreground">{it.duration}</td>
                         <td className="p-2 text-muted-foreground">{it.instructions}</td>
                       </tr>
                     ))}
@@ -1706,7 +1703,7 @@ export function PrescriptionsPage() {
                 Close
               </button>
               <button
-                onClick={handleDownloadPDF}
+                onClick={() => window.print()}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
@@ -1717,5 +1714,12 @@ export function PrescriptionsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function viewViewingNextVisit(viewingRx: PrescriptionRecord) {
+  if (!viewingRx.nextVisit) return null;
+  return (
+    <p><strong className="text-muted-foreground">Next Review Visit:</strong> {viewingRx.nextVisit}</p>
   );
 }
