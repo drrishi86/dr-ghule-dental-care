@@ -27,6 +27,7 @@ import {
   Scissors,
   CheckCircle2,
   TestTube,
+  ArrowRight,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -312,16 +313,20 @@ export function ClinicalRecordsPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [cloudPts, cloudRecs, checklistRes] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncClinicalRecordsFromCloud(),
-          supabase.from("clinic_settings").select("*").eq("key", "implant_checklist_template").maybeSingle(),
-        ]);
+        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
+        const cloudRecs = await syncClinicalRecordsFromCloud().catch(() => []);
+        
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setRecords(cloudRecs || []);
-        if (checklistRes?.data?.value && Array.isArray(checklistRes.data.value)) {
-          setImplantChecklist(checklistRes.data.value);
-          localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
+
+        try {
+          const checklistRes = await supabase.from("clinic_settings").select("*").eq("key", "implant_checklist_template").maybeSingle();
+          if (checklistRes?.data?.value && Array.isArray(checklistRes.data.value)) {
+            setImplantChecklist(checklistRes.data.value);
+            localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
+          }
+        } catch {
+          // Table might not exist yet; fallback to local
         }
       } catch (e) {
         console.error("Failed to sync clinical data:", e);
