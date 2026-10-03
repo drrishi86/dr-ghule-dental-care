@@ -77,7 +77,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      {
+        name: "viewport",
+        content: "width=1366, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes",
+      },
       { title: "Dr. Ghule Dental Care — Practice Manager" },
       {
         name: "description",
@@ -112,11 +115,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className="min-w-[1366px]">
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className="min-w-[1366px] overflow-x-auto bg-background text-foreground antialiased">
         {children}
         <Scripts />
       </body>
