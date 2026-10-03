@@ -26,6 +26,7 @@ import {
   User,
   Scissors,
   CheckCircle2,
+  TestTube,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -154,7 +155,6 @@ export function ClinicalRecordsPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
-  // Role Guard
   useEffect(() => {
     if (currentSession?.role?.toLowerCase() === "receptionist") {
       alert("Access Denied: Clinical Records are restricted to the Dentist.");
@@ -185,7 +185,6 @@ export function ClinicalRecordsPage() {
   });
   const [toothConditionSearch, setToothConditionSearch] = useState("");
 
-  // Implant Pre-requisites State
   const [implantChecklist, setImplantChecklist] = useState<ImplantChecklistItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_IMPLANT_CHECKLIST;
     const saved = localStorage.getItem(IMPLANT_CHECKLIST_TEMPLATE_KEY);
@@ -201,12 +200,11 @@ export function ClinicalRecordsPage() {
     "Hard Tissue": "",
   });
 
-  // Active Workspace Tab within Examination Modal
+  // Active Workspace Tab
   const [examActiveTab, setExamActiveTab] = useState<
-    "history" | "odontogram" | "implant" | "perio" | "diagnosis"
+    "history" | "odontogram" | "implant" | "perio" | "investigations" | "diagnosis"
   >("history");
 
-  // State controls
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [ledgerSearch, setLedgerSearch] = useState("");
@@ -214,7 +212,6 @@ export function ClinicalRecordsPage() {
 
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
 
-  // Clinical Exam Form State
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [historyOfPresentIllness, setHistoryOfPresentIllness] = useState("");
   const [selectedMedicalHistory, setSelectedMedicalHistory] = useState<string[]>([]);
@@ -225,7 +222,6 @@ export function ClinicalRecordsPage() {
   const [pastDentalHistory, setPastDentalHistory] = useState("");
   const [extraoralExam, setExtraoralExam] = useState("");
 
-  // Odontogram State
   const [chartingMode, setChartingMode] = useState<"Dentulous" | "Edentulous">("Dentulous");
   const [dentitionType, setDentitionType] = useState<"Adult" | "Deciduous" | "Mixed">("Adult");
   const [edentulousArch, setEdentulousArch] = useState<"Maxilla" | "Mandible" | "Maxilla & Mandible">("Maxilla & Mandible");
@@ -233,7 +229,6 @@ export function ClinicalRecordsPage() {
   const [activeTooth, setActiveTooth] = useState<number | null>(null);
   const [manualToothInput, setManualToothInput] = useState("");
 
-  // Investigations & Vitals
   const [iopaToothInput, setIopaToothInput] = useState("");
   const [iopaTeeth, setIopaTeeth] = useState<string[]>([]);
   const [selectedRadiographs, setSelectedRadiographs] = useState<string[]>([]);
@@ -250,17 +245,14 @@ export function ClinicalRecordsPage() {
     respiratoryRate: "",
   });
 
-  // Soft Tissue & Orthodontic Findings
   const [periodontalNotes, setPeriodontalNotes] = useState("");
   const [occlusionNotes, setOcclusionNotes] = useState("");
   const [orthodonticFindings, setOrthodonticFindings] = useState<string[]>([]);
   const [otherOrthoFinding, setOtherOrthoFinding] = useState("");
 
-  // Diagnosis
   const [diagnosisList, setDiagnosisList] = useState<string[]>([]);
   const [diagnosisInput, setDiagnosisInput] = useState("");
 
-  // Prognosis
   const [prognosisData, setPrognosisData] = useState<{
     Endodontic?: { status: string; notes: string };
     Restorative?: { status: string; notes: string };
@@ -907,12 +899,12 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. CLINICAL EXAMINATION MODAL WITH PHASED WORKSPACE TABS & PERSISTENT FOOTER */}
+      {/* 4. CLINICAL EXAMINATION MODAL (ORGANIZED AT IDENTICAL HORIZONTAL LEVEL) */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border max-h-[96vh] flex flex-col overflow-hidden text-xs font-sans">
-            {/* Modal Header */}
-            <div className="p-4 sm:p-5 border-b border-border bg-slate-50/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+            {/* Modal Top Header */}
+            <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs shrink-0">
                   <Stethoscope className="size-5" />
@@ -927,7 +919,7 @@ export function ClinicalRecordsPage() {
                     )}
                   </h2>
                   <p className="text-[11px] text-muted-foreground font-medium">
-                    Sequential Workspace Decks · Optimized for Maximum Clinical Efficiency
+                    Dr. Ghule Dental Care & Root Canal Centre · Sequential Diagnostic & Odontogram Suite
                   </p>
                 </div>
               </div>
@@ -954,8 +946,8 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* PHASED WORKSPACE TABS STRIP */}
-            <div className="px-4 sm:px-5 pt-3 pb-2 border-b border-border bg-white flex items-center gap-1.5 overflow-x-auto shrink-0">
+            {/* PHASED WORKSPACE TABS STRIP (UNIFIED 6 TABS) */}
+            <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-border bg-white flex items-center gap-1.5 overflow-x-auto shrink-0 shadow-2xs">
               <button
                 type="button"
                 onClick={() => setExamActiveTab("history")}
@@ -1018,6 +1010,19 @@ export function ClinicalRecordsPage() {
 
               <button
                 type="button"
+                onClick={() => setExamActiveTab("investigations")}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "investigations"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                }`}
+              >
+                <TestTube className="size-3.5" />
+                <span>5. Investigations</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setExamActiveTab("diagnosis")}
                 className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
                   examActiveTab === "diagnosis"
@@ -1026,7 +1031,7 @@ export function ClinicalRecordsPage() {
                 }`}
               >
                 <FileText className="size-3.5" />
-                <span>5. Diagnosis & Prognosis</span>
+                <span>6. Diagnosis & Prognosis</span>
                 {diagnosisList.length > 0 && (
                   <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-white text-purple-700">
                     {diagnosisList.length}
@@ -1035,12 +1040,12 @@ export function ClinicalRecordsPage() {
               </button>
             </div>
 
-            {/* TAB WORKSPACE CONTENT BODY (CLEAN & NON-OVERWHELMING) */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
+            {/* UNIFIED WORKSPACE BODY (OPENING AT THE EXACT SAME TOP HORIZONTAL LEVEL) */}
+            <div className="flex-1 overflow-y-auto p-5 pt-3 space-y-4">
               {/* TAB 1: HISTORY & VITALS */}
               {examActiveTab === "history" && (
-                <div className="space-y-4">
-                  {/* Patient Locked Card */}
+                <div className="space-y-4 pt-1">
+                  {/* Patient Header */}
                   <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                     <div className="flex-1">
                       <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
@@ -1222,91 +1227,57 @@ export function ClinicalRecordsPage() {
                     </div>
                   </div>
 
-                  {/* Vitals & Investigations Mini-Deck */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="rounded-2xl border border-border bg-muted/20 p-4 shadow-xs space-y-2.5">
-                      <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                        <HeartPulse className="size-3.5 text-rose-600" />
-                        Patient Vitals
-                      </h4>
-                      <div className="grid grid-cols-2 gap-2.5">
-                        <div>
-                          <label className="block text-[10px] text-muted-foreground font-bold">Heart Rate</label>
-                          <input
-                            type="text"
-                            placeholder="e.g. 72 bpm"
-                            value={vitals.heartRate}
-                            onChange={(e) => setVitals({ ...vitals, heartRate: e.target.value })}
-                            className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-muted-foreground font-bold">Pulse</label>
-                          <input
-                            type="text"
-                            placeholder="e.g. 74/min"
-                            value={vitals.pulse}
-                            onChange={(e) => setVitals({ ...vitals, pulse: e.target.value })}
-                            className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-muted-foreground font-bold">Blood Pressure</label>
-                          <input
-                            type="text"
-                            placeholder="e.g. 120/80 mmHg"
-                            value={vitals.bloodPressure}
-                            onChange={(e) => setVitals({ ...vitals, bloodPressure: e.target.value })}
-                            className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-mono font-bold"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-muted-foreground font-bold">Respiratory Rate</label>
-                          <input
-                            type="text"
-                            placeholder="e.g. 16/min"
-                            value={vitals.respiratoryRate}
-                            onChange={(e) => setVitals({ ...vitals, respiratoryRate: e.target.value })}
-                            className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
-                          />
-                        </div>
+                  {/* Vitals Card */}
+                  <div className="rounded-2xl border border-border bg-muted/20 p-4 shadow-xs space-y-2.5">
+                    <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <HeartPulse className="size-3.5 text-rose-600" />
+                      Patient Vitals
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div>
+                        <label className="block text-[10px] text-muted-foreground font-bold">Heart Rate</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 72 bpm"
+                          value={vitals.heartRate}
+                          onChange={(e) => setVitals({ ...vitals, heartRate: e.target.value })}
+                          className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
+                        />
                       </div>
-                    </div>
-
-                    <div className="rounded-2xl border border-border bg-muted/20 p-4 shadow-xs space-y-2.5">
-                      <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                        <Activity className="size-3.5 text-emerald-600" />
-                        Blood Investigations
-                      </h4>
-                      <div className="grid grid-cols-2 gap-2">
-                        {BLOOD_TESTS_OPTIONS.map((bt) => {
-                          const isSel = selectedBloodTests.includes(bt);
-                          return (
-                            <label key={bt} className="flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
-                              <input
-                                type="checkbox"
-                                checked={isSel}
-                                onChange={(e) => {
-                                  if (e.target.checked) setSelectedBloodTests([...selectedBloodTests, bt]);
-                                  else setSelectedBloodTests(selectedBloodTests.filter((x) => x !== bt));
-                                }}
-                                className="rounded size-3.5"
-                              />
-                              {bt}
-                            </label>
-                          );
-                        })}
+                      <div>
+                        <label className="block text-[10px] text-muted-foreground font-bold">Pulse</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 74/min"
+                          value={vitals.pulse}
+                          onChange={(e) => setVitals({ ...vitals, pulse: e.target.value })}
+                          className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
+                        />
                       </div>
-                      <input
-                        type="text"
-                        placeholder="Other blood investigations..."
-                        value={otherBloodTest}
-                        onChange={(e) => setOtherBloodTest(e.target.value)}
-                        className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs mt-1 font-medium"
-                      />
+                      <div>
+                        <label className="block text-[10px] text-muted-foreground font-bold">Blood Pressure</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 120/80 mmHg"
+                          value={vitals.bloodPressure}
+                          onChange={(e) => setVitals({ ...vitals, bloodPressure: e.target.value })}
+                          className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-mono font-bold"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] text-muted-foreground font-bold">Respiratory Rate</label>
+                        <input
+                          type="text"
+                          placeholder="e.g. 16/min"
+                          value={vitals.respiratoryRate}
+                          onChange={(e) => setVitals({ ...vitals, respiratoryRate: e.target.value })}
+                          className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
+                        />
+                      </div>
                     </div>
                   </div>
 
+                  {/* Dental & Extraoral */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="rounded-2xl border border-border bg-card p-4 space-y-1 shadow-xs">
                       <label className="block font-bold text-foreground">Past Dental History</label>
@@ -1334,7 +1305,7 @@ export function ClinicalRecordsPage() {
 
               {/* TAB 2: FDI ODONTOGRAM WORKSPACE */}
               {examActiveTab === "odontogram" && (
-                <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xs">
+                <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xs pt-4">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
                     <div>
                       <h3 className="font-extrabold text-sm text-foreground flex items-center gap-2">
@@ -1710,7 +1681,7 @@ export function ClinicalRecordsPage() {
 
               {/* TAB 3: IMPLANT PRE-REQUISITES WORKSPACE */}
               {examActiveTab === "implant" && (
-                <div className="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/20 dark:bg-sky-950/20 p-5 space-y-4 shadow-sm">
+                <div className="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/20 dark:bg-sky-950/20 p-5 space-y-4 shadow-sm pt-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 dark:border-sky-800 pb-3 gap-2">
                     <div>
                       <h3 className="font-extrabold text-sm text-sky-900 dark:text-sky-200 flex items-center gap-2">
@@ -1876,7 +1847,7 @@ export function ClinicalRecordsPage() {
 
               {/* TAB 4: PERIODONTAL & ORTHODONTIC FINDINGS */}
               {examActiveTab === "perio" && (
-                <div className="space-y-4">
+                <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div className="space-y-3">
                       <div className="rounded-2xl border border-border bg-card p-4 space-y-1 shadow-xs">
@@ -1944,8 +1915,13 @@ export function ClinicalRecordsPage() {
                       </div>
                     </div>
                   </div>
+                </div>
+              )}
 
-                  {/* Radiographs Deck */}
+              {/* TAB 5: INVESTIGATIONS (RADIOGRAPHS & BLOOD INVESTIGATIONS PAIRED TOGETHER) */}
+              {examActiveTab === "investigations" && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                  {/* Left Deck: Radiographs */}
                   <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs">
                     <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
                       <Eye className="size-3.5 text-blue-600" />
@@ -2057,12 +2033,51 @@ export function ClinicalRecordsPage() {
                       />
                     </div>
                   </div>
+
+                  {/* Right Deck: Blood Investigations */}
+                  <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs">
+                    <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <TestTube className="size-3.5 text-emerald-600" />
+                      Blood & Serology Investigations
+                    </h4>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {BLOOD_TESTS_OPTIONS.map((bt) => {
+                        const isSel = selectedBloodTests.includes(bt);
+                        return (
+                          <label key={bt} className="flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isSel}
+                              onChange={(e) => {
+                                if (e.target.checked) setSelectedBloodTests([...selectedBloodTests, bt]);
+                                else setSelectedBloodTests(selectedBloodTests.filter((x) => x !== bt));
+                              }}
+                              className="rounded size-3.5"
+                            />
+                            {bt}
+                          </label>
+                        );
+                      })}
+                    </div>
+                    <div className="pt-2 border-t border-border/40">
+                      <label className="block text-[10px] font-bold text-muted-foreground mb-1 uppercase">
+                        Additional Lab Tests:
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Other blood / serological investigations..."
+                        value={otherBloodTest}
+                        onChange={(e) => setOtherBloodTest(e.target.value)}
+                        className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
+                      />
+                    </div>
+                  </div>
                 </div>
               )}
 
-              {/* TAB 5: DIAGNOSIS & PROGNOSIS */}
+              {/* TAB 6: DIAGNOSIS & PROGNOSIS */}
               {examActiveTab === "diagnosis" && (
-                <div className="space-y-4">
+                <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                     {/* Diagnosis Deck */}
                     <div className="space-y-3 rounded-2xl border border-border bg-muted/20 p-4 flex flex-col justify-between shadow-xs">
@@ -2164,39 +2179,39 @@ export function ClinicalRecordsPage() {
                               <div className="flex items-center justify-between">
                                 <span className="font-extrabold text-xs text-foreground">{cat} Prognosis</span>
                                 <select
-                              value={entry?.status || ""}
-                              onChange={(e) =>
-                                setPrognosisData({
-                                  ...prognosisData,
-                                  [cat]: { status: e.target.value, notes: entry?.notes || "" },
-                                })
-                              }
-                              className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold w-44"
-                            >
-                              <option value="">-- Select Status --</option>
-                              <option value="Excellent">Excellent</option>
-                              <option value="Good">Good</option>
-                              <option value="Fair">Fair</option>
-                              <option value="Compromised">Compromised</option>
-                              <option value="Poor">Poor</option>
-                            </select>
-                          </div>
+                                  value={entry?.status || ""}
+                                  onChange={(e) =>
+                                    setPrognosisData({
+                                      ...prognosisData,
+                                      [cat]: { status: e.target.value, notes: entry?.notes || "" },
+                                    })
+                                  }
+                                  className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold w-44"
+                                >
+                                  <option value="">-- Select Status --</option>
+                                  <option value="Excellent">Excellent</option>
+                                  <option value="Good">Good</option>
+                                  <option value="Fair">Fair</option>
+                                  <option value="Compromised">Compromised</option>
+                                  <option value="Poor">Poor</option>
+                                </select>
+                              </div>
 
-                          {entry?.status && (
-                            <input
-                              type="text"
-                              placeholder={`${cat} prognosis notes / observations...`}
-                              value={entry.notes || ""}
-                              onChange={(e) =>
-                                setPrognosisData({
-                                  ...prognosisData,
-                                  [cat]: { status: entry.status, notes: e.target.value },
-                                })
-                              }
-                              className="w-full rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px] outline-none focus:border-primary font-medium"
-                            />
-                          )}
-                        </div>
+                              {entry?.status && (
+                                <input
+                                  type="text"
+                                  placeholder={`${cat} prognosis notes / observations...`}
+                                  value={entry.notes || ""}
+                                  onChange={(e) =>
+                                    setPrognosisData({
+                                      ...prognosisData,
+                                      [cat]: { status: entry.status, notes: e.target.value },
+                                    })
+                                  }
+                                  className="w-full rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px] outline-none focus:border-primary font-medium"
+                                />
+                              )}
+                            </div>
                           );
                         })}
                       </div>
@@ -2235,7 +2250,7 @@ export function ClinicalRecordsPage() {
               )}
             </div>
 
-            {/* PERSISTENT STICKY BOTTOM FOOTER (ALWAYS VISIBLE - NEVER HIDDEN BY SCROLL) */}
+            {/* PERSISTENT STICKY BOTTOM FOOTER (ALWAYS VISIBLE & ANCHORED) */}
             <div className="p-4 border-t border-border bg-slate-50/90 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-500 font-semibold">Active Workspace:</span>
