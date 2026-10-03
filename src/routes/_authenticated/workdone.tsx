@@ -1889,16 +1889,27 @@ export function WorkdonePage() {
                                 className="rounded-lg border border-border bg-background px-1.5 py-1 text-[11px] outline-none focus:border-primary"
                               />
                               <select
-                                value={row.nextAppointmentSlot}
-                                onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
-                                className="rounded-lg border border-border bg-background px-1 py-1 text-[10px] outline-none focus:border-primary"
-                              >
-                                <option value="10:00 AM">10:00 AM</option>
-                                <option value="11:00 AM">11:00 AM</option>
-                                <option value="05:00 PM">05:00 PM</option>
-                                <option value="06:00 PM">06:00 PM</option>
-                                <option value="07:00 PM">07:00 PM</option>
-                              </select>
+  value={row.nextAppointmentSlot}
+  onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
+  className="rounded-lg border border-border bg-background px-1 py-1 text-[10px] outline-none focus:border-primary font-mono"
+>
+  {[
+    "09:00 AM", "09:30 AM",
+    "10:00 AM", "10:30 AM",
+    "11:00 AM", "11:30 AM",
+    "12:00 PM", "12:30 PM",
+    "01:00 PM", "01:30 PM",
+    "02:00 PM", "02:30 PM",
+    "03:00 PM", "03:30 PM",
+    "04:00 PM", "04:30 PM",
+    "05:00 PM", "05:30 PM",
+    "06:00 PM", "06:30 PM",
+    "07:00 PM", "07:30 PM",
+    "08:00 PM"
+  ].map((slot) => (
+    <option key={slot} value={slot}>{slot}</option>
+  ))}
+</select>
                             </div>
                           </td>
 
