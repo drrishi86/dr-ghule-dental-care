@@ -16,8 +16,10 @@ import {
   AlertCircle,
   Eye,
   Lock,
-  UserCheck,
-  XCircle,
+  Sun,
+  Sunset,
+  Moon,
+  Sparkles,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -38,7 +40,7 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const BLOCKED_DATES_STORAGE_KEY = "clinic_blocked_dates_data";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
-interface AppointmentItem {
+export interface AppointmentItem {
   id: string;
   patientId: string;
   patientName: string;
@@ -50,20 +52,30 @@ interface AppointmentItem {
   status: "Confirmed" | "Scheduled" | "Completed" | "Cancelled";
 }
 
-interface BlockedDateRange {
+export interface BlockedDateRange {
   id: string;
   fromDate: string;
   toDate: string;
   reason: string;
 }
 
-const TIME_SLOTS_30MIN = [
-  "09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM",
-  "12:00 PM", "12:30 PM", "04:00 PM", "04:30 PM", "05:00 PM", "05:30 PM",
-  "06:00 PM", "06:30 PM", "07:00 PM", "07:30 PM", "08:00 PM",
+// Complete 30-minute continuous intervals from 09:00 AM till 08:00 PM
+export const TIME_SLOTS_30MIN = [
+  "09:00 AM", "09:30 AM",
+  "10:00 AM", "10:30 AM",
+  "11:00 AM", "11:30 AM",
+  "12:00 PM", "12:30 PM",
+  "01:00 PM", "01:30 PM",
+  "02:00 PM", "02:30 PM",
+  "03:00 PM", "03:30 PM",
+  "04:00 PM", "04:30 PM",
+  "05:00 PM", "05:30 PM",
+  "06:00 PM", "06:30 PM",
+  "07:00 PM", "07:30 PM",
+  "08:00 PM",
 ];
 
-const VISIT_TYPES = [
+export const VISIT_TYPES = [
   "Consultation / Check-up",
   "Root Canal Treatment (RCT)",
   "Re-RCT",
@@ -77,42 +89,6 @@ const VISIT_TYPES = [
   "Orthodontic Adjustment / Braces",
   "Post-Op Follow-Up",
 ];
-
-// Unified Status Badge Component
-export function StatusBadge({ status }: { status: string }) {
-  const styles: Record<string, { className: string; icon: React.ReactNode }> = {
-    Confirmed: {
-      className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-400",
-      icon: <CheckCircle2 className="size-3 mr-1 inline" />,
-    },
-    Scheduled: {
-      className: "bg-blue-500/10 text-blue-600 border-blue-500/30 dark:bg-blue-500/20 dark:text-blue-400",
-      icon: <Clock className="size-3 mr-1 inline" />,
-    },
-    Completed: {
-      className: "bg-purple-500/10 text-purple-600 border-purple-500/30 dark:bg-purple-500/20 dark:text-purple-400",
-      icon: <UserCheck className="size-3 mr-1 inline" />,
-    },
-    Cancelled: {
-      className: "bg-rose-500/10 text-rose-600 border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-400",
-      icon: <XCircle className="size-3 mr-1 inline" />,
-    },
-  };
-
-  const config = styles[status] || {
-    className: "bg-muted text-muted-foreground border-border",
-    icon: null,
-  };
-
-  return (
-    <span
-      className={`inline-flex items-center rounded-lg border px-2.5 py-0.5 text-[11px] font-semibold tracking-wide ${config.className}`}
-    >
-      {config.icon}
-      {status}
-    </span>
-  );
-}
 
 export function AppointmentsPage() {
   const [calendarView, setCalendarView] = useState<"daily" | "weekly" | "monthly">("weekly");
@@ -347,48 +323,58 @@ export function AppointmentsPage() {
     );
   });
 
+  // Calculate occupied slots on the selected date
+  const occupiedSlotsOnBookDate = appointments
+    .filter((a) => a.date === bookDate && a.status !== "Cancelled")
+    .map((a) => a.timeSlot);
+
+  // Categorize slots for visual clarity
+  const morningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("AM") && !s.startsWith("12:"));
+  const afternoonSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && (s.startsWith("12:") || parseInt(s) <= 3));
+  const eveningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && parseInt(s) >= 4 && parseInt(s) <= 8);
+
   return (
     <div className="space-y-4 font-sans text-xs">
       {/* Top Banner */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
+          <h1 className="text-lg font-bold text-foreground flex items-center gap-2">
             <CalendarDays className="size-5 text-primary" />
             Appointments & Schedule Manager
           </h1>
           <p className="text-xs text-muted-foreground">
-            Calendar schedules, live cloud slot bookings, backdating protection, and block/unblock dates.
+            Calendar schedules, continuous 30-min intervals (09:00 AM to 08:00 PM), live cloud sync, and date blocking.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => setIsBlockModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs font-bold text-destructive hover:bg-destructive/10 transition cursor-pointer shadow-2xs backdrop-blur-md"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs font-semibold text-destructive hover:bg-destructive/20 transition cursor-pointer"
           >
             <Ban className="size-3.5" />
             Block Appointments
           </button>
           <button
             onClick={() => openBookModal()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-sm hover:opacity-90 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
           >
-            <Plus className="size-4" />
+            <Plus className="size-3.5" />
             Book Appointment
           </button>
         </div>
       </div>
 
       {/* Calendar View Selector & Date Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card/70 backdrop-blur-md p-3 rounded-2xl border border-border/60 shadow-2xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-muted/40 p-3 rounded-xl border border-border">
         <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-border/80 p-0.5 bg-background/80 shadow-2xs">
+          <div className="flex rounded-lg border border-border p-0.5 bg-background">
             {(["daily", "weekly", "monthly"] as const).map((view) => (
               <button
                 key={view}
                 onClick={() => setCalendarView(view)}
-                className={`rounded-lg px-3 py-1.5 font-bold capitalize transition cursor-pointer ${
+                className={`rounded px-3 py-1 text-xs font-medium capitalize transition cursor-pointer ${
                   calendarView === view
-                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -401,12 +387,12 @@ export function AppointmentsPage() {
             type="date"
             value={selectedDate}
             onChange={(e) => setSelectedDate(e.target.value)}
-            className="rounded-xl border border-border bg-background/80 px-3 py-1.5 text-xs font-mono outline-none focus:border-primary shadow-2xs"
+            className="rounded-lg border border-border bg-background px-3 py-1 text-xs font-mono outline-none focus:border-primary"
           />
         </div>
 
         {/* Global Search Bar */}
-        <div className="flex items-center gap-2 rounded-xl border border-border bg-background/80 px-3 py-1.5 w-full sm:w-80 shadow-2xs">
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-1 w-full sm:w-72">
           <Search className="size-3.5 text-muted-foreground" />
           <input
             type="text"
@@ -425,7 +411,7 @@ export function AppointmentsPage() {
 
       {/* Blocked Dates Notification with UNBLOCK PROVISION */}
       {blockedDates.length > 0 && (
-        <div className="rounded-2xl border border-destructive/30 bg-destructive/5 backdrop-blur-md p-3 space-y-2 shadow-2xs">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 space-y-2">
           <span className="font-bold text-destructive flex items-center gap-1.5 text-xs">
             <Ban className="size-4" />
             Active Blocked Dates (Click Unblock to remove):
@@ -434,7 +420,7 @@ export function AppointmentsPage() {
             {blockedDates.map((b) => (
               <div
                 key={b.id}
-                className="flex items-center gap-2 rounded-xl bg-background/80 border border-destructive/40 px-2.5 py-1 text-xs shadow-2xs"
+                className="flex items-center gap-2 rounded-lg bg-background border border-destructive/20 px-2.5 py-1 text-xs"
               >
                 <span className="font-mono text-destructive font-semibold">
                   {b.fromDate} to {b.toDate}
@@ -455,62 +441,64 @@ export function AppointmentsPage() {
 
       {/* CALENDAR VIEW DISPLAY */}
       {loading ? (
-        <div className="p-12 text-center text-muted-foreground bg-card/40 rounded-2xl backdrop-blur-md">
+        <div className="p-8 text-center text-muted-foreground bg-card rounded-xl">
           Syncing appointments from cloud...
         </div>
       ) : (
         <>
           {calendarView === "daily" && (
-            <div className="rounded-2xl border border-border/60 bg-card/70 backdrop-blur-md p-4 space-y-3 shadow-sm hover:shadow-md transition-all">
-              <div className="flex items-center justify-between border-b border-border/50 pb-2">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-border pb-2">
                 <div>
                   <h2 className="text-sm font-bold text-foreground">
                     Daily Schedule: {selectedDate}
                   </h2>
                   <p className="text-[10px] text-muted-foreground">
-                    30-minute intervals schedule for the day
+                    30-minute intervals schedule for the day (09:00 AM – 08:00 PM)
                   </p>
                 </div>
                 {isDateBlocked(selectedDate) && (
-                  <span className="rounded-lg bg-destructive/10 px-2.5 py-1 text-[11px] font-bold text-destructive border border-destructive/20">
+                  <span className="rounded bg-destructive/10 px-2 py-0.5 text-[10px] font-bold text-destructive">
                     Date is Blocked
                   </span>
                 )}
               </div>
 
-              <div className="divide-y divide-border/40 max-h-[60vh] overflow-y-auto">
+              <div className="divide-y divide-border max-h-[60vh] overflow-y-auto">
                 {TIME_SLOTS_30MIN.map((slot) => {
                   const appForSlot = filteredAppointments.find(
                     (a) => a.date === selectedDate && a.timeSlot === slot && a.status !== "Cancelled"
                   );
 
                   return (
-                    <div key={slot} className="flex items-center py-2.5 gap-4 hover:bg-muted/30 px-2 rounded-xl transition-colors">
-                      <span className="font-mono font-bold text-muted-foreground w-20 shrink-0">
+                    <div key={slot} className="flex items-center py-2 gap-4">
+                      <span className="font-mono font-medium text-muted-foreground w-20 shrink-0">
                         {slot}
                       </span>
 
                       {appForSlot ? (
-                        <div className="flex-1 flex items-center justify-between bg-card/90 border border-border/80 rounded-xl p-3 shadow-2xs backdrop-blur-xs">
+                        <div className="flex-1 flex items-center justify-between bg-muted/40 border border-border rounded-lg p-2">
                           <div>
                             <div className="flex items-center gap-2">
-                              <p className="font-bold text-foreground text-xs">{appForSlot.patientName}</p>
-                              <StatusBadge status={appForSlot.status} />
+                              <p className="font-bold text-foreground">{appForSlot.patientName}</p>
+                              <span className="rounded bg-primary/10 text-primary text-[10px] px-1.5 py-0.5 font-semibold">
+                                {appForSlot.status}
+                              </span>
                             </div>
-                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                            <p className="text-[10px] text-muted-foreground">
                               {appForSlot.registrationId} · {appForSlot.visitType}
                             </p>
                           </div>
                           <div className="flex items-center gap-1">
                             <button
                               onClick={() => setViewingAppointment(appForSlot)}
-                              className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer"
+                              className="rounded p-1 text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer"
                             >
                               <Eye className="size-3.5" />
                             </button>
                             <button
                               onClick={() => handleCancelAppointment(appForSlot.id)}
-                              className="rounded-lg p-1.5 text-destructive hover:bg-destructive/10 transition cursor-pointer"
+                              className="rounded p-1 text-destructive hover:bg-destructive/10 cursor-pointer"
                             >
                               <Ban className="size-3.5" />
                             </button>
@@ -520,7 +508,7 @@ export function AppointmentsPage() {
                         <button
                           disabled={isDateBlocked(selectedDate)}
                           onClick={() => openBookModal(selectedDate, slot)}
-                          className="flex-1 border border-dashed border-border/80 bg-background/30 rounded-xl p-2 text-left text-muted-foreground hover:border-primary hover:text-primary transition disabled:opacity-50 cursor-pointer backdrop-blur-2xs"
+                          className="flex-1 border border-dashed border-border rounded-lg p-2 text-left text-muted-foreground hover:border-primary hover:text-primary transition disabled:opacity-50 cursor-pointer"
                         >
                           + Book Slot
                         </button>
@@ -533,8 +521,8 @@ export function AppointmentsPage() {
           )}
 
           {calendarView === "weekly" && (
-            <div className="rounded-2xl border border-border/60 bg-card/70 backdrop-blur-md p-4 space-y-3 shadow-sm hover:shadow-md transition-all">
-              <div className="flex items-center justify-between border-b border-border/50 pb-2">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+              <div className="flex items-center justify-between border-b border-border pb-2">
                 <div>
                   <h2 className="text-sm font-bold text-foreground">
                     Weekly Schedule ({currentWeekDates[0]} to {currentWeekDates[6]})
@@ -559,17 +547,17 @@ export function AppointmentsPage() {
                   return (
                     <div
                       key={dateStr}
-                      className={`rounded-2xl border p-2 flex flex-col min-h-[220px] transition-all backdrop-blur-xs shadow-2xs ${
+                      className={`rounded-lg border p-2 flex flex-col min-h-[200px] ${
                         isToday
-                          ? "border-primary/50 bg-primary/10"
+                          ? "border-primary bg-primary/5"
                           : blocked
-                          ? "border-destructive/40 bg-destructive/5"
-                          : "border-border/60 bg-background/50 hover:bg-background/80"
+                          ? "border-destructive/30 bg-destructive/5"
+                          : "border-border bg-background"
                       }`}
                     >
-                      <div className="flex items-center justify-between pb-1.5 border-b border-border/40">
+                      <div className="flex items-center justify-between pb-1 border-b border-border">
                         <span className="font-bold text-[11px]">{dayName}</span>
-                        <span className="font-mono font-bold text-xs">{dayNum}</span>
+                        <span className="font-mono text-xs">{dayNum}</span>
                       </div>
 
                       {blocked ? (
@@ -577,18 +565,17 @@ export function AppointmentsPage() {
                           Blocked
                         </div>
                       ) : (
-                        <div className="flex-1 space-y-1.5 pt-1.5 overflow-y-auto max-h-48">
+                        <div className="flex-1 space-y-1 pt-1 overflow-y-auto max-h-48">
                           {dayApps.map((app) => (
                             <div
                               key={app.id}
                               onClick={() => setViewingAppointment(app)}
-                              className="rounded-xl bg-card/90 border border-border/80 p-2 cursor-pointer hover:border-primary/50 transition shadow-2xs space-y-1"
+                              className="rounded bg-muted/60 border border-border p-1.5 cursor-pointer hover:border-primary transition space-y-0.5"
                             >
-                              <div className="flex items-center justify-between gap-1">
-                                <p className="font-bold text-[10px] text-foreground truncate">
-                                  {(app.patientName || "Patient").split(" ")[0]}
+                              <div className="flex items-center justify-between">
+                                <p className="font-semibold text-[10px] truncate text-foreground">
+                                  {app.patientName}
                                 </p>
-                                <StatusBadge status={app.status} />
                               </div>
                               <p className="text-[9px] font-mono text-muted-foreground">
                                 {app.timeSlot}
@@ -598,7 +585,7 @@ export function AppointmentsPage() {
 
                           <button
                             onClick={() => openBookModal(dateStr)}
-                            className="w-full text-center text-[10px] text-muted-foreground hover:text-primary py-1 border border-dashed border-border/80 rounded-xl mt-1 cursor-pointer transition backdrop-blur-2xs"
+                            className="w-full text-center text-[10px] text-muted-foreground hover:text-primary py-1 border border-dashed border-border rounded mt-1 cursor-pointer"
                           >
                             + Book
                           </button>
@@ -612,8 +599,8 @@ export function AppointmentsPage() {
           )}
 
           {calendarView === "monthly" && (
-            <div className="rounded-2xl border border-border/60 bg-card/70 backdrop-blur-md p-4 space-y-3 shadow-sm hover:shadow-md transition-all">
-              <div className="border-b border-border/50 pb-2">
+            <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+              <div className="border-b border-border pb-2">
                 <h2 className="text-sm font-bold text-foreground">
                   Monthly Calendar: {selectedDate.substring(0, 7)}
                 </h2>
@@ -626,10 +613,10 @@ export function AppointmentsPage() {
                 <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1">
                 {currentMonthDays.map((cell, idx) => {
                   if (!cell.isCurrentMonth) {
-                    return <div key={idx} className="h-20 bg-muted/10 rounded-xl" />;
+                    return <div key={idx} className="h-16 bg-muted/20 rounded" />;
                   }
 
                   const blocked = isDateBlocked(cell.dateStr);
@@ -642,30 +629,30 @@ export function AppointmentsPage() {
                     <div
                       key={cell.dateStr}
                       onClick={() => openBookModal(cell.dateStr)}
-                      className={`h-20 p-1.5 rounded-xl border flex flex-col justify-between cursor-pointer transition shadow-2xs backdrop-blur-xs ${
+                      className={`h-16 p-1 rounded border flex flex-col justify-between cursor-pointer transition ${
                         isToday
-                          ? "border-primary/50 bg-primary/10"
+                          ? "border-primary bg-primary/5"
                           : blocked
                           ? "border-destructive/30 bg-destructive/5"
-                          : "border-border/60 bg-background/50 hover:border-primary/50 hover:bg-background/80"
+                          : "border-border bg-background hover:border-primary"
                       }`}
                     >
                       <div className="flex justify-between items-center text-[10px]">
                         <span className="font-mono font-bold">{cell.dayNum}</span>
-                        {blocked && <span className="text-[9px] text-destructive font-bold">Blocked</span>}
+                        {blocked && <span className="text-[8px] text-destructive font-bold">Blocked</span>}
                       </div>
 
-                      <div className="overflow-hidden space-y-1">
+                      <div className="overflow-hidden space-y-0.5">
                         {dayApps.slice(0, 2).map((a) => (
                           <div
                             key={a.id}
-                            className="rounded-lg bg-card/90 border border-border/80 px-1.5 py-0.5 text-[9px] truncate font-semibold text-foreground flex items-center justify-between"
+                            className="rounded bg-primary/10 text-primary text-[8px] px-1 truncate font-medium"
                           >
-                            <span className="truncate">{a.timeSlot} {(a.patientName || "Patient").split(" ")[0]}</span>
+                            {a.timeSlot} {a.patientName}
                           </div>
                         ))}
                         {dayApps.length > 2 && (
-                          <span className="text-[9px] text-muted-foreground font-mono pl-0.5">
+                          <span className="text-[8px] text-muted-foreground font-mono">
                             +{dayApps.length - 2} more
                           </span>
                         )}
@@ -679,22 +666,31 @@ export function AppointmentsPage() {
         </>
       )}
 
-      {/* Book Appointment Modal */}
+      {/* ELEVATED & INTERACTIVE BOOK APPOINTMENT MODAL */}
       {isBookModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3">
-          <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl border border-border/80 space-y-4 max-h-[92vh] overflow-y-auto text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs">
+            {/* Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <CalendarDays className="size-4 text-primary" />
-                Book Appointment (Registered Patients Only)
-              </h2>
+              <div>
+                <h2 className="text-sm sm:text-base font-extrabold text-foreground flex items-center gap-2">
+                  <span className="p-1.5 rounded-xl bg-primary/10 text-primary">
+                    <CalendarDays className="size-4" />
+                  </span>
+                  Book Patient Appointment
+                </h2>
+                <p className="text-[10px] text-muted-foreground mt-0.5">
+                  Synchronized with registration records & Workdone clinical schedule.
+                </p>
+              </div>
               <button onClick={() => setIsBookModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="space-y-2">
-              <label className="block font-semibold">
+            {/* Patient Picker / Locked Badge */}
+            <div className="space-y-1.5">
+              <label className="block font-bold text-foreground">
                 Patient Name & Unique Registration ID *
               </label>
 
@@ -702,21 +698,21 @@ export function AppointmentsPage() {
                 <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex items-center justify-between shadow-2xs">
                   <div>
                     <p className="font-bold text-sm text-primary">{activePatient.name}</p>
-                    <p className="text-[10px] text-muted-foreground font-mono">
-                      Reg ID: {activePatient.registrationId} · {activePatient.mobile}
+                    <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                      Reg ID: <strong className="text-foreground">{activePatient.registrationId}</strong> · {activePatient.mobile} · {activePatient.age} yrs
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setSelectedPatientId("")}
-                    className="text-[10px] text-muted-foreground underline cursor-pointer hover:text-foreground"
+                    className="text-[11px] text-primary font-bold underline cursor-pointer hover:opacity-80"
                   >
                     Change Patient
                   </button>
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 shadow-2xs">
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
                     <Search className="size-3.5 text-muted-foreground" />
                     <input
                       type="text"
@@ -728,7 +724,7 @@ export function AppointmentsPage() {
                   </div>
 
                   {matchingPatients.length > 0 && (
-                    <div className="max-h-36 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1 shadow-2xs">
+                    <div className="max-h-40 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1 shadow-inner">
                       {matchingPatients.map((p) => (
                         <div
                           key={p.id}
@@ -737,15 +733,15 @@ export function AppointmentsPage() {
                             setActivePatientId(p.id);
                             setPatientSearchTerm("");
                           }}
-                          className="flex items-center justify-between p-2 rounded-lg hover:bg-muted cursor-pointer"
+                          className="flex items-center justify-between p-2 rounded-lg hover:bg-muted cursor-pointer transition-colors"
                         >
                           <div>
-                            <p className="font-semibold text-foreground">{p.name}</p>
+                            <p className="font-bold text-foreground">{p.name}</p>
                             <p className="text-[10px] text-muted-foreground font-mono">
                               {p.registrationId} · {p.mobile}
                             </p>
                           </div>
-                          <span className="rounded-lg bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+                          <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
                             Select
                           </span>
                         </div>
@@ -754,80 +750,176 @@ export function AppointmentsPage() {
                   )}
 
                   {patientSearchTerm && matchingPatients.length === 0 && (
-                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-600 dark:text-amber-400">
-                      Patient not found! Please complete registration first in the Registration panel.
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-700 font-semibold flex items-center gap-2">
+                      <AlertCircle className="size-4 shrink-0" />
+                      <span>Patient not found! Please register the patient first in the Registration section.</span>
                     </div>
                   )}
                 </div>
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            {/* Date & Visit Type Picker */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block font-semibold mb-1">Date *</label>
+                <label className="block font-bold mb-1">Appointment Date *</label>
                 <input
                   type="date"
                   min={new Date().toISOString().split("T")[0]}
                   value={bookDate}
                   onChange={(e) => setBookDate(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary shadow-2xs"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono font-bold text-primary"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Time Slot (30-min intervals) *</label>
+                <label className="block font-bold mb-1">Visit Type *</label>
                 <select
-                  value={bookTimeSlot}
-                  onChange={(e) => setBookTimeSlot(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono outline-none focus:border-primary shadow-2xs"
+                  value={bookVisitType}
+                  onChange={(e) => setBookVisitType(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold"
                 >
-                  {TIME_SLOTS_30MIN.map((slot) => (
-                    <option key={slot} value={slot}>
-                      {slot}
-                    </option>
+                  {VISIT_TYPES.map((vt) => (
+                    <option key={vt} value={vt}>{vt}</option>
                   ))}
                 </select>
               </div>
             </div>
 
-            <div>
-              <label className="block font-semibold mb-1">Visit Type</label>
-              <select
-                value={bookVisitType}
-                onChange={(e) => setBookVisitType(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary shadow-2xs"
-              >
-                {VISIT_TYPES.map((vt) => (
-                  <option key={vt} value={vt}>
-                    {vt}
-                  </option>
-                ))}
-              </select>
+            {/* Interactive 30-Minute Time Slot Picker (09:00 AM - 08:00 PM) */}
+            <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
+              <div className="flex items-center justify-between">
+                <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
+                  <Clock className="size-3.5 text-primary" />
+                  Select Time Slot (09:00 AM till 08:00 PM)
+                </label>
+                <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-md text-[11px]">
+                  Selected: {bookTimeSlot}
+                </span>
+              </div>
+
+              {/* Morning Slots (09:00 AM - 11:30 AM) */}
+              <div className="space-y-1">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
+                  <Sun className="size-3 text-amber-500" /> Morning:
+                </span>
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                  {morningSlots.map((slot) => {
+                    const isSelected = bookTimeSlot === slot;
+                    const isOccupied = occupiedSlotsOnBookDate.includes(slot);
+
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setBookTimeSlot(slot)}
+                        className={`py-1.5 px-1 rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-primary text-primary-foreground border-primary shadow-xs scale-102"
+                            : isOccupied
+                            ? "bg-amber-100/70 border-amber-300 text-amber-900"
+                            : "bg-background border-border text-foreground hover:border-primary"
+                        }`}
+                        title={isOccupied ? "Slot already occupied by another booking" : slot}
+                      >
+                        {slot}
+                        {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700">Booked</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Afternoon Slots (12:00 PM - 03:30 PM) */}
+              <div className="space-y-1 pt-1">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
+                  <Sunset className="size-3 text-orange-500" /> Afternoon:
+                </span>
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                  {afternoonSlots.map((slot) => {
+                    const isSelected = bookTimeSlot === slot;
+                    const isOccupied = occupiedSlotsOnBookDate.includes(slot);
+
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setBookTimeSlot(slot)}
+                        className={`py-1.5 px-1 rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-primary text-primary-foreground border-primary shadow-xs scale-102"
+                            : isOccupied
+                            ? "bg-amber-100/70 border-amber-300 text-amber-900"
+                            : "bg-background border-border text-foreground hover:border-primary"
+                        }`}
+                        title={isOccupied ? "Slot already occupied by another booking" : slot}
+                      >
+                        {slot}
+                        {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700">Booked</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Evening Slots (04:00 PM - 08:00 PM) */}
+              <div className="space-y-1 pt-1">
+                <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
+                  <Moon className="size-3 text-indigo-500" /> Evening:
+                </span>
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                  {eveningSlots.map((slot) => {
+                    const isSelected = bookTimeSlot === slot;
+                    const isOccupied = occupiedSlotsOnBookDate.includes(slot);
+
+                    return (
+                      <button
+                        key={slot}
+                        type="button"
+                        onClick={() => setBookTimeSlot(slot)}
+                        className={`py-1.5 px-1 rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-primary text-primary-foreground border-primary shadow-xs scale-102"
+                            : isOccupied
+                            ? "bg-amber-100/70 border-amber-300 text-amber-900"
+                            : "bg-background border-border text-foreground hover:border-primary"
+                        }`}
+                        title={isOccupied ? "Slot already occupied by another booking" : slot}
+                      >
+                        {slot}
+                        {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700">Booked</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
+            {/* Notes */}
             <div>
-              <label className="block font-semibold mb-1">Clinical Notes / Reason for Visit</label>
+              <label className="block font-bold mb-1">Clinical Notes / Purpose of Visit</label>
               <input
                 type="text"
-                placeholder="Optional notes..."
+                placeholder="e.g. Suture removal, Next RCT Sitting, Crown seating, Implant evaluation..."
                 value={bookNotes}
                 onChange={(e) => setBookNotes(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary shadow-2xs"
+                className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+            {/* Actions */}
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
               <button
                 type="button"
                 onClick={() => setIsBookModalOpen(false)}
-                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted cursor-pointer transition"
+                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted cursor-pointer font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmAppointment}
-                className="rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer transition"
+                className="rounded-xl bg-primary px-5 py-2 font-bold text-primary-foreground hover:opacity-90 cursor-pointer shadow-xs"
               >
                 Confirm Appointment
               </button>
@@ -838,8 +930,8 @@ export function AppointmentsPage() {
 
       {/* Block Appointments Modal */}
       {isBlockModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3">
-          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-xl border border-border/80 space-y-4 text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3">
+          <div className="w-full max-w-md rounded-xl bg-card p-5 shadow-lg border border-border space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h2 className="text-sm font-bold text-destructive flex items-center gap-2">
                 <Ban className="size-4" />
@@ -861,7 +953,7 @@ export function AppointmentsPage() {
                   type="date"
                   value={blockFromDate}
                   onChange={(e) => setBlockFromDate(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-destructive shadow-2xs"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-1.5 outline-none focus:border-destructive"
                 />
               </div>
               <div>
@@ -870,7 +962,7 @@ export function AppointmentsPage() {
                   type="date"
                   value={blockToDate}
                   onChange={(e) => setBlockToDate(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-destructive shadow-2xs"
+                  className="w-full rounded-lg border border-border bg-background px-3 py-1.5 outline-none focus:border-destructive"
                 />
               </div>
             </div>
@@ -882,7 +974,7 @@ export function AppointmentsPage() {
                 placeholder="e.g. Conference, Clinic Renovation, Holiday..."
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-destructive shadow-2xs"
+                className="w-full rounded-lg border border-border bg-background px-3 py-1.5 outline-none focus:border-destructive"
               />
             </div>
 
@@ -890,14 +982,14 @@ export function AppointmentsPage() {
               <button
                 type="button"
                 onClick={() => setIsBlockModalOpen(false)}
-                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted cursor-pointer transition"
+                className="rounded-lg border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleBlockDates}
-                className="rounded-xl bg-destructive px-4 py-2 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer transition"
+                className="rounded-lg bg-destructive px-4 py-1.5 font-semibold text-destructive-foreground hover:opacity-90 cursor-pointer"
               >
                 Confirm Block Dates
               </button>
@@ -908,32 +1000,29 @@ export function AppointmentsPage() {
 
       {/* View Appointment Details Modal */}
       {viewingAppointment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-xl border border-border/80 space-y-3 text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-sm rounded-xl bg-card p-5 shadow-lg border border-border space-y-3 text-xs">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="font-bold text-sm text-foreground">Appointment Details</h3>
               <button onClick={() => setViewingAppointment(null)} className="text-muted-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-muted-foreground">Status:</span>
-                <StatusBadge status={viewingAppointment.status} />
-              </div>
+            <div className="space-y-1.5">
               <p><span className="text-muted-foreground">Patient:</span> <strong>{viewingAppointment.patientName}</strong></p>
-              <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{viewingAppointment.registrationId}</span></p>
+              <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono">{viewingAppointment.registrationId}</span></p>
               <p><span className="text-muted-foreground">Date:</span> <strong>{viewingAppointment.date}</strong></p>
-              <p><span className="text-muted-foreground">Time Slot:</span> <span className="font-mono font-bold">{viewingAppointment.timeSlot}</span></p>
+              <p><span className="text-muted-foreground">Time Slot:</span> <span className="font-mono">{viewingAppointment.timeSlot}</span></p>
               <p><span className="text-muted-foreground">Visit Type:</span> <span>{viewingAppointment.visitType}</span></p>
+              <p><span className="text-muted-foreground">Status:</span> <span className="font-semibold text-primary">{viewingAppointment.status}</span></p>
               {viewingAppointment.notes && (
                 <p><span className="text-muted-foreground">Notes:</span> <span>{viewingAppointment.notes}</span></p>
               )}
             </div>
-            <div className="flex justify-end pt-2 border-t border-border/50">
+            <div className="flex justify-end pt-2 border-t border-border">
               <button
                 onClick={() => setViewingAppointment(null)}
-                className="rounded-xl border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer transition"
+                className="rounded-lg border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Close
               </button>
