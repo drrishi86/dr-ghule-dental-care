@@ -922,10 +922,10 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. CLINICAL EXAMINATION MODAL (WIDER MAX-W-7XL & UNIFORM TOP HORIZONTAL LEVEL WITH ITEMS-STRETCH) */}
+      {/* 4. CLINICAL EXAMINATION MODAL (LOCKED TO H-[90VH] FOR ROCK-SOLID STABLE VERTICAL LEVEL ACROSS ALL TABS) */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
-          <div className="w-full max-w-7xl rounded-2xl bg-card shadow-2xl border border-border max-h-[96vh] flex flex-col overflow-hidden text-xs font-sans">
+          <div className="w-full max-w-7xl h-[90vh] max-h-[90vh] rounded-2xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
             {/* Modal Top Header */}
             <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3">
@@ -1063,7 +1063,7 @@ export function ClinicalRecordsPage() {
               </button>
             </div>
 
-            {/* UNIFIED WORKSPACE BODY WITH UNIFORM HORIZONTAL STRETCHED CARDS */}
+            {/* UNIFIED WORKSPACE BODY WITH STRETCHED CARDS & LOCKED CONTAINER HEIGHT */}
             <div className="flex-1 overflow-y-auto p-5 bg-slate-50/40">
               {/* TAB 1: HISTORY & VITALS */}
               {examActiveTab === "history" && (
@@ -1872,8 +1872,8 @@ export function ClinicalRecordsPage() {
               {examActiveTab === "perio" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                    <div className="space-y-4 flex flex-col">
-                      <div className="rounded-2xl border border-border bg-white p-5 flex-1 shadow-xs flex flex-col justify-center">
+                    <div className="space-y-4 flex flex-col justify-between">
+                      <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-center">
                         <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] mb-2 text-amber-700">
                           Periodontal Status
                         </label>
@@ -1886,7 +1886,7 @@ export function ClinicalRecordsPage() {
                           className="w-full rounded-xl border border-border bg-slate-50 p-3 font-medium outline-none focus:border-amber-500 resize-none"
                         />
                       </div>
-                      <div className="rounded-2xl border border-border bg-white p-5 flex-1 shadow-xs flex flex-col justify-center">
+                      <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-center">
                         <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] mb-2 text-amber-700">
                           Occlusal Analysis
                         </label>
@@ -1901,28 +1901,30 @@ export function ClinicalRecordsPage() {
                       </div>
                     </div>
 
-                    <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col">
-                      <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] mb-3 text-amber-700">
-                        Orthodontic Findings Checklist
-                      </label>
-                      <div className="flex-1 bg-slate-50 border border-slate-100 rounded-xl p-3 max-h-72 overflow-y-auto space-y-2 mb-4">
-                        {ORTHO_FINDINGS_OPTIONS.map((ortho) => {
-                          const isSel = orthodonticFindings.includes(ortho);
-                          return (
-                            <label key={ortho} className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer hover:bg-white p-1.5 rounded-lg transition-colors border border-transparent hover:border-slate-200">
-                              <input
-                                type="checkbox"
-                                checked={isSel}
-                                onChange={(e) => {
-                                  if (e.target.checked) setOrthodonticFindings([...orthodonticFindings, ortho]);
-                                  else setOrthodonticFindings(orthodonticFindings.filter((x) => x !== ortho));
-                                }}
-                                className="rounded size-4 text-amber-600"
-                              />
-                              {ortho}
-                            </label>
-                          );
-                        })}
+                    <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
+                      <div>
+                        <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] mb-3 text-amber-700">
+                          Orthodontic Findings Checklist
+                        </label>
+                        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 max-h-56 overflow-y-auto space-y-2 mb-3">
+                          {ORTHO_FINDINGS_OPTIONS.map((ortho) => {
+                            const isSel = orthodonticFindings.includes(ortho);
+                            return (
+                              <label key={ortho} className="flex items-center gap-2.5 text-xs font-semibold cursor-pointer hover:bg-white p-1.5 rounded-lg transition-colors border border-transparent hover:border-slate-200">
+                                <input
+                                  type="checkbox"
+                                  checked={isSel}
+                                  onChange={(e) => {
+                                    if (e.target.checked) setOrthodonticFindings([...orthodonticFindings, ortho]);
+                                    else setOrthodonticFindings(orthodonticFindings.filter((x) => x !== ortho));
+                                  }}
+                                  className="rounded size-4 text-amber-600"
+                                />
+                                {ortho}
+                              </label>
+                            );
+                          })}
+                        </div>
                       </div>
                       <div className="border-t border-border pt-3">
                         <label className="block text-[10px] font-extrabold text-slate-500 mb-1.5 uppercase">
