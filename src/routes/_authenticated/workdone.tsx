@@ -4,16 +4,11 @@ import {
   CheckSquare,
   Plus,
   Search,
-  Trash2,
-  Edit,
   Printer,
   Share2,
   X,
-  Lock,
   ArrowLeft,
   Save,
-  Eye,
-  Calendar,
   CalendarCheck,
   Activity,
   ChevronDown,
@@ -32,6 +27,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { generateAndSharePDF } from "@/lib/pdfShare";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/workdone")({
   component: WorkdonePage,
@@ -41,7 +37,6 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
-const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 interface EndoDetails {
   accessOpening?: string;
@@ -209,11 +204,6 @@ export function WorkdonePage() {
   const [followUpTimeSlot, setFollowUpTimeSlot] = useState("10:30 AM");
   const [followUpNotes, setFollowUpNotes] = useState("Post-treatment clinical evaluation & checkup");
   const [savingFollowUp, setSavingFollowUp] = useState(false);
-
-  // Owner Delete Password Prompt
-  const [deleteRecordId, setDeleteRecordId] = useState<string | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
 
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
 
@@ -738,26 +728,15 @@ export function WorkdonePage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
-    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
-    if (adminPassword !== storedPassword) {
-      setPasswordError(true);
-      return;
-    }
-    if (deleteRecordId) {
-      const updated = workdoneRecords.filter((w) => w.id !== deleteRecordId);
-      setWorkdoneRecords(updated);
-      localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updated));
+  const handleDeleteRecord = async (recordId: string) => {
+    const updated = workdoneRecords.filter((w) => w.id !== recordId);
+    setWorkdoneRecords(updated);
+    localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updated));
 
-      try {
-        await supabase.from("workdone").delete().eq("id", deleteRecordId);
-      } catch (e) {
-        console.error("Supabase workdone delete error:", e);
-      }
-
-      setDeleteRecordId(null);
-      setAdminPassword("");
-      setPasswordError(false);
+    try {
+      await supabase.from("workdone").delete().eq("id", recordId);
+    } catch (e) {
+      console.error("Supabase workdone delete error:", e);
     }
   };
 
@@ -930,20 +909,10 @@ export function WorkdonePage() {
                             <span>Post-Op Sheet</span>
                           </button>
 
-                          {/* 1. View: Blue */}
-                          <button
-                            type="button"
-                            onClick={() => setViewingRecord(record)}
-                            title="View Details"
-                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                          >
-                            <Eye className="size-3.5" />
-                          </button>
-
-                          {/* 2. Edit: Amber */}
-                          <button
-                            type="button"
-                            onClick={() => {
+                          {/* Centralized ActionSuiteButtons Component */}
+                          <ActionSuiteButtons
+                            onView={() => setViewingRecord(record)}
+                            onEdit={() => {
                               setEditingRecordId(record.id);
                               setSelectedPatientId(record.patientId);
                               setWorkLogRows([
@@ -967,29 +936,11 @@ export function WorkdonePage() {
                               loadPlannedProceduresForPatient(record.patientId);
                               setIsModalOpen(true);
                             }}
-                            title="Edit Log"
-                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                          >
-                            <Edit className="size-3.5" />
-                          </button>
-
-                          {/* 3. Print: Purple */}
-                          <button
-                            type="button"
-                            onClick={() => {
+                            onPrint={() => {
                               setViewingRecord(record);
                               setTimeout(() => window.print(), 200);
                             }}
-                            title="Print Log"
-                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
-                          >
-                            <Printer className="size-3.5" />
-                          </button>
-
-                          {/* 4. Share: Emerald */}
-                          <button
-                            type="button"
-                            onClick={() => {
+                            onShare={() => {
                               const patName = pat?.name || record.patientName || "Patient";
                               const regId = pat?.registrationId || record.registrationId || "";
                               const nextApp = record.nextAppointmentDate
@@ -999,25 +950,14 @@ export function WorkdonePage() {
                               const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
                               window.open(waUrl, "_blank", "noopener,noreferrer");
                             }}
-                            title="Share via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                          >
-                            <Share2 className="size-3.5" />
-                          </button>
-
-                          {/* 5. Delete: Rose */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteRecordId(record.id);
-                              setAdminPassword("");
-                              setPasswordError(false);
-                            }}
-                            title="Delete Record (Owner Password Required)"
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
+                            onDelete={() => handleDeleteRecord(record.id)}
+                            viewTitle="View Details"
+                            editTitle="Edit Log"
+                            printTitle="Print Log"
+                            shareTitle="Share via WhatsApp"
+                            deleteTitle="Delete Record"
+                            deleteDescription={`Deleting clinical workdone record for ${pat?.name || record.patientName || "Patient"} (${record.date}) is restricted to the clinic owner. Please enter administrator password:`}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -1679,46 +1619,6 @@ export function WorkdonePage() {
                   <span>{savingFollowUp ? "Saving..." : "Save Follow-Up"}</span>
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Record Modal (Dynamic Master Password Check) */}
-      {deleteRecordId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Authentication Required
-            </div>
-            <p className="text-muted-foreground">
-              Deleting a workdone record is restricted to the clinic owner. Please enter password:
-            </p>
-            <input
-              type="password"
-              placeholder="Enter Owner Password..."
-              value={adminPassword}
-              onChange={(e) => {
-                setAdminPassword(e.target.value);
-                setPasswordError(false);
-              }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
-            />
-            {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setDeleteRecordId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
-              >
-                Confirm Delete
-              </button>
             </div>
           </div>
         </div>
