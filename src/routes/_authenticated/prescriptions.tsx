@@ -14,6 +14,10 @@ import {
   Settings2,
   Edit2,
   Trash2,
+  Sparkles,
+  FileText,
+  Clock,
+  Calendar,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -975,48 +979,56 @@ export function PrescriptionsPage() {
         </div>
       </div>
 
-      {/* Create / Edit Prescription Modal */}
+      {/* Create / Edit Prescription Modal - REORGANIZED FOR SIMPLICITY, APPEAL & CLARITY */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
-          <div className="w-full max-w-4xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4 text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
+            
+            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Pill className="size-4 text-primary" />
-                  {editingPrescriptionId ? "Edit Prescription Slip" : "Create New Prescription"}
-                </h2>
-                <p className="text-[10px] text-muted-foreground">
-                  Dr. Ghule Dental Care & Root Canal Centre · Patient Medication Rx
-                </p>
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <Pill className="size-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-extrabold text-foreground">
+                    {editingPrescriptionId ? "Edit Prescription Slip" : "Create New Prescription"}
+                  </h2>
+                  <p className="text-[10px] text-muted-foreground font-medium">
+                    Dr. Ghule Dental Care & Root Canal Centre · Patient Medication Rx Builder
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1 rounded-lg hover:bg-slate-100">
                 <X className="size-4" />
               </button>
             </div>
 
-            {/* Patient Header Lock */}
-            <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Patient Header Card */}
+            <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className="flex-1">
-                <label className="block font-bold text-foreground mb-1">
-                  Patient Name * (Locked In)
-                </label>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
+                  Selected Patient Profile
+                </span>
                 {activePatient ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold text-sm text-primary">{activePatient.name}</span>
-                    <span className="font-mono text-muted-foreground text-xs">({activePatient.registrationId})</span>
-                    <span className="text-muted-foreground text-xs">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
+                    <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                      Reg: {activePatient.registrationId}
+                    </span>
+                    <span className="text-slate-600 font-semibold text-xs">
                       · {activePatient.age} yrs · {activePatient.gender}
                       {activePatientWeight ? ` · ${activePatientWeight} kg` : ""}
                     </span>
                   </div>
                 ) : (
-                  <p className="text-destructive font-semibold">No patient locked in. Select from directory:</p>
+                  <p className="text-destructive font-bold">No patient locked in.</p>
                 )}
               </div>
 
-              <div className="w-full sm:w-64">
-                <label className="block text-[10px] uppercase font-bold text-muted-foreground mb-1">
-                  Search Patient Directory
+              <div className="w-full sm:w-72">
+                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                  Change Patient
                 </label>
                 <select
                   value={selectedPatientId}
@@ -1025,7 +1037,7 @@ export function PrescriptionsPage() {
                     setActivePatientId(e.target.value);
                     localStorage.setItem("clinic_active_patient_id", e.target.value);
                   }}
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                 >
                   <option value="">-- Choose Patient --</option>
                   {patients.map((p) => (
@@ -1037,40 +1049,46 @@ export function PrescriptionsPage() {
               </div>
             </div>
 
-            {/* Medicine Selector & Dosage Form */}
-            <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-bold text-foreground flex items-center gap-2">
-                  <span>{editingItemIdx !== null ? `Edit Medication Row #${editingItemIdx + 1}` : "Add Medication"}</span>
+            {/* REORGANIZED & STREAMLINED MEDICATION BUILDER */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="p-1 rounded-lg bg-indigo-50 text-indigo-600 font-bold">
+                    <Plus className="size-4" />
+                  </span>
+                  <h3 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider">
+                    {editingItemIdx !== null ? `Editing Medication Row #${editingItemIdx + 1}` : "Add Medication to Rx Slip"}
+                  </h3>
                   {selectedMed && (
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
-                      Autofilled from Drug Formulary (Editable)
+                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      Autofilled from Formulary
                     </span>
                   )}
-                </h3>
+                </div>
+
                 {editingItemIdx !== null && (
                   <button
                     type="button"
                     onClick={resetMedBuilder}
-                    className="text-[11px] font-semibold text-muted-foreground hover:text-foreground underline cursor-pointer"
+                    className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
                   >
                     Cancel Row Edit
                   </button>
                 )}
               </div>
 
-              {/* Inline Manager to Add / Edit / Delete Dropdown Options */}
+              {/* Inline Dropdown Options Manager Card */}
               {activeDropdownManager && (
-                <div className="rounded-xl border border-primary/40 bg-card p-3 space-y-2.5 shadow-xs">
-                  <div className="flex items-center justify-between border-b border-border pb-1.5">
-                    <span className="font-bold text-xs text-primary flex items-center gap-1.5">
+                <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between border-b border-blue-200 pb-2">
+                    <span className="font-bold text-xs text-blue-900 flex items-center gap-1.5">
                       <Settings2 className="size-3.5" />
                       Manage {dropdownCategoryTitles[activeDropdownManager]}
                     </span>
                     <button
                       type="button"
                       onClick={() => setActiveDropdownManager(null)}
-                      className="text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
                     >
                       <X className="size-4" />
                     </button>
@@ -1088,25 +1106,25 @@ export function PrescriptionsPage() {
                           handleAddDropdownOption(activeDropdownManager);
                         }
                       }}
-                      className="flex-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-primary"
+                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-500 font-medium"
                     />
                     <button
                       type="button"
                       onClick={() => handleAddDropdownOption(activeDropdownManager)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1 text-xs font-bold text-primary-foreground cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 cursor-pointer"
                     >
-                      <Plus className="size-3" />
+                      <Plus className="size-3.5" />
                       Add Option
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1.5 pt-1">
                     {formularyDropdowns[activeDropdownManager].map((opt, optIdx) => {
                       const isEditingOpt = editingDropdownIdx === optIdx;
                       return (
                         <span
                           key={optIdx}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-muted/30 px-2 py-0.5 text-[11px] font-semibold"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold shadow-2xs text-slate-800"
                         >
                           {isEditingOpt ? (
                             <>
@@ -1120,7 +1138,7 @@ export function PrescriptionsPage() {
                                     handleSaveEditDropdownOption(activeDropdownManager, optIdx);
                                   }
                                 }}
-                                className="w-24 rounded border border-primary bg-background px-1.5 py-0.5 text-xs outline-none"
+                                className="w-28 rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs outline-none font-bold"
                                 autoFocus
                               />
                               <button
@@ -1128,16 +1146,16 @@ export function PrescriptionsPage() {
                                 onClick={() =>
                                   handleSaveEditDropdownOption(activeDropdownManager, optIdx)
                                 }
-                                className="text-emerald-600 cursor-pointer"
+                                className="text-emerald-600 font-bold cursor-pointer"
                               >
-                                <Check className="size-3" />
+                                ✓
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setEditingDropdownIdx(null)}
-                                className="text-muted-foreground cursor-pointer"
+                                className="text-slate-400 font-bold cursor-pointer"
                               >
-                                <X className="size-3" />
+                                ×
                               </button>
                             </>
                           ) : (
@@ -1150,9 +1168,9 @@ export function PrescriptionsPage() {
                                   setEditingDropdownText(opt);
                                 }}
                                 title="Edit Option"
-                                className="text-amber-600 hover:text-amber-700 ml-0.5 cursor-pointer"
+                                className="text-amber-600 hover:text-amber-700 ml-1 cursor-pointer font-bold"
                               >
-                                <Edit2 className="size-3" />
+                                ✎
                               </button>
                               <button
                                 type="button"
@@ -1160,9 +1178,9 @@ export function PrescriptionsPage() {
                                   handleDeleteDropdownOption(activeDropdownManager, optIdx)
                                 }
                                 title="Delete Option"
-                                className="text-rose-600 hover:text-rose-700 cursor-pointer"
+                                className="text-rose-600 hover:text-rose-700 cursor-pointer font-extrabold"
                               >
-                                <Trash2 className="size-3" />
+                                ×
                               </button>
                             </>
                           )}
@@ -1173,14 +1191,17 @@ export function PrescriptionsPage() {
                 </div>
               )}
 
+              {/* STEP 1: MEDICINE SEARCH & IDENTITY */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {/* 1. Search / Select Medicine (A-Z) */}
-                <div className="space-y-1.5">
-                  <label className="block font-semibold">Search / Select Medicine (A–Z) *</label>
+                <div className="space-y-1 md:col-span-2">
+                  <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                    1. Search / Select Medicine (A–Z) *
+                  </label>
                   <div className="relative">
+                    <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                     <input
                       type="text"
-                      placeholder="Click or type medicine name (e.g. Amoxicillin)..."
+                      placeholder="Type medicine name (e.g. Amoxicillin, Augmentin)..."
                       value={medSearch}
                       onFocus={() => setIsMedDropdownOpen(true)}
                       onChange={(e) => {
@@ -1196,49 +1217,49 @@ export function PrescriptionsPage() {
                           setSelectedMed(null);
                         }
                       }}
-                      className="w-full rounded-lg border border-border bg-background pl-2.5 pr-7 py-1.5 text-xs outline-none focus:border-primary font-semibold"
+                      className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-8 py-2.5 text-xs outline-none focus:border-blue-600 font-bold shadow-2xs text-slate-900"
                     />
                     <button
                       type="button"
                       onClick={() => setIsMedDropdownOpen(!isMedDropdownOpen)}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                     >
-                      <ChevronDown className="size-3.5" />
+                      <ChevronDown className="size-4" />
                     </button>
                   </div>
 
                   {isMedDropdownOpen && (
-                    <div className="max-h-40 overflow-y-auto rounded-lg border border-border bg-background p-1 space-y-0.5 mt-1 shadow-md">
-                      <div className="flex items-center justify-between px-2 py-1 text-[10px] text-muted-foreground border-b border-border/50">
-                        <span>Select medicine (Sorted A–Z) to autofill:</span>
+                    <div className="absolute z-30 max-h-48 w-[92%] max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 space-y-1 mt-1 shadow-xl">
+                      <div className="flex items-center justify-between px-2 py-1 text-[10px] text-slate-500 font-bold border-b border-slate-100">
+                        <span>Formulary Directory (Sorted A–Z):</span>
                         <button
                           type="button"
                           onClick={() => setIsMedDropdownOpen(false)}
-                          className="hover:text-foreground cursor-pointer font-bold"
+                          className="hover:text-slate-900 cursor-pointer font-extrabold"
                         >
                           ✕
                         </button>
                       </div>
                       {filteredMedicines.length === 0 ? (
-                        <div className="p-2 text-[11px] text-muted-foreground italic">
-                          Custom medicine: &quot;{medSearch}&quot;
+                        <div className="p-2.5 text-xs text-slate-500 italic">
+                          Custom medicine: &quot;{medSearch}&quot; (Will be saved as new)
                         </div>
                       ) : (
                         filteredMedicines.map((m) => (
                           <div
                             key={m.id}
                             onClick={() => handleSelectMed(m)}
-                            className="p-1.5 hover:bg-primary/10 rounded cursor-pointer flex items-center justify-between transition"
+                            className="p-2 hover:bg-blue-50 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
                           >
                             <div>
-                              <span className="font-bold text-foreground">{m.name}</span>
+                              <span className="font-bold text-slate-900">{m.name}</span>
                               {(m.dosage || m.strength) && (
-                                <span className="text-[10px] text-muted-foreground font-mono ml-1.5">
+                                <span className="text-[10px] text-slate-500 font-mono ml-2 font-semibold">
                                   ({m.dosage || m.strength})
                                 </span>
                               )}
                             </div>
-                            <span className="text-[10px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                            <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                               {m.type} · {m.freq || m.frequency || "1-0-1"}
                             </span>
                           </div>
@@ -1246,60 +1267,66 @@ export function PrescriptionsPage() {
                       )}
                     </div>
                   )}
-
-                  <div className="grid grid-cols-2 gap-1.5 pt-1">
-                    <div>
-                      <div className="flex items-center justify-between mb-0.5">
-                        <label className="block text-[10px] text-muted-foreground font-semibold">
-                          1. Type
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActiveDropdownManager(
-                              activeDropdownManager === "types" ? null : "types"
-                            )
-                          }
-                          className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                          title="Add/Edit/Delete Type Options"
-                        >
-                          + / Edit
-                        </button>
-                      </div>
-                      <select
-                        value={medType}
-                        onChange={(e) => setMedType(e.target.value)}
-                        className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
-                      >
-                        {formularyDropdowns.types.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
-                          </option>
-                        ))}
-                        {!formularyDropdowns.types.includes(medType) && medType && (
-                          <option value={medType}>{medType}</option>
-                        )}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[10px] text-muted-foreground font-semibold mb-0.5">
-                        Strength / Dosage
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. 625 mg"
-                        value={medDosage}
-                        onChange={(e) => setMedDosage(e.target.value)}
-                        className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs font-mono outline-none focus:border-primary"
-                      />
-                    </div>
-                  </div>
                 </div>
 
-                {/* 2. Frequency */}
-                <div className="space-y-1">
+                {/* Type & Strength */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider">
+                        Type
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveDropdownManager(
+                            activeDropdownManager === "types" ? null : "types"
+                          )
+                        }
+                        className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
+                      >
+                        + Edit
+                      </button>
+                    </div>
+                    <select
+                      value={medType}
+                      onChange={(e) => setMedType(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs"
+                    >
+                      {formularyDropdowns.types.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                      {!formularyDropdowns.types.includes(medType) && medType && (
+                        <option value={medType}>{medType}</option>
+                      )}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-1">
+                      Dosage
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 625 mg"
+                      value={medDosage}
+                      onChange={(e) => setMedDosage(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* STEP 2: FREQUENCY & DURATION & TIMING */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-200/80">
+                {/* Frequency */}
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="block font-semibold">2. Frequency (Timing)</label>
+                    <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                      2. Frequency
+                    </label>
                     <button
                       type="button"
                       onClick={() =>
@@ -1307,32 +1334,33 @@ export function PrescriptionsPage() {
                           activeDropdownManager === "frequencies" ? null : "frequencies"
                         )
                       }
-                      className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                      title="Add/Edit/Delete Frequency Options"
+                      className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
                     >
-                      + / Edit Options
+                      + Edit Options
                     </button>
                   </div>
+
                   <div className="grid grid-cols-4 gap-1">
                     {formularyDropdowns.frequencies.slice(0, 4).map((freq) => (
                       <button
                         key={freq}
                         type="button"
                         onClick={() => setMedFrequency(freq)}
-                        className={`rounded-lg py-1.5 text-center font-mono text-[11px] font-bold border cursor-pointer truncate px-1 ${
+                        className={`rounded-lg py-1.5 text-center font-mono text-[11px] font-bold border cursor-pointer truncate px-1 transition-all ${
                           medFrequency === freq
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "border-border bg-background text-muted-foreground hover:bg-muted"
+                            ? "bg-blue-600 text-white border-blue-700 shadow-2xs scale-105"
+                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                         }`}
                       >
                         {freq}
                       </button>
                     ))}
                   </div>
+
                   <select
                     value={medFrequency}
                     onChange={(e) => setMedFrequency(e.target.value)}
-                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-mono font-bold mt-1 outline-none focus:border-primary"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 mt-1"
                   >
                     {formularyDropdowns.frequencies.map((f) => (
                       <option key={f} value={f}>
@@ -1345,110 +1373,113 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* 3. Duration & Timing */}
-                <div className="space-y-1">
+                {/* Duration */}
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <label className="block font-semibold">3. Duration & Timing</label>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveDropdownManager(
-                            activeDropdownManager === "durations" ? null : "durations"
-                          )
-                        }
-                        className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                        title="Add/Edit/Delete Duration Options"
-                      >
-                        +Duration
-                      </button>
-                      <span className="text-muted-foreground">·</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveDropdownManager(
-                            activeDropdownManager === "timings" ? null : "timings"
-                          )
-                        }
-                        className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                        title="Add/Edit/Delete Timing Options"
-                      >
-                        +Timing
-                      </button>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <select
-                      value={medDuration}
-                      onChange={(e) => setMedDuration(e.target.value)}
-                      className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
-                    >
-                      {formularyDropdowns.durations.map((d) => (
-                        <option key={d} value={d}>
-                          {d}
-                        </option>
-                      ))}
-                      {!formularyDropdowns.durations.includes(medDuration) && medDuration && (
-                        <option value={medDuration}>{medDuration}</option>
-                      )}
-                    </select>
-
-                    <select
-                      value={medTiming}
-                      onChange={(e) => setMedTiming(e.target.value)}
-                      className="rounded-lg border border-border bg-background px-2 py-1.5 text-xs font-semibold outline-none focus:border-primary"
-                    >
-                      {formularyDropdowns.timings.map((t) => (
-                        <option key={t} value={t}>
-                          {t}
-                        </option>
-                      ))}
-                      {!formularyDropdowns.timings.includes(medTiming) && medTiming && (
-                        <option value={medTiming}>{medTiming}</option>
-                      )}
-                    </select>
-                  </div>
-
-                  <div className="pt-1">
-                    <label className="block text-[10px] text-muted-foreground font-semibold mb-0.5">
-                      Specific Instructions (Synced & Editable)
+                    <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                      3. Duration
                     </label>
-                    <input
-                      type="text"
-                      placeholder="Specific instruction (e.g. with warm water)..."
-                      value={medInstructions}
-                      onChange={(e) => setMedInstructions(e.target.value)}
-                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-primary"
-                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveDropdownManager(
+                          activeDropdownManager === "durations" ? null : "durations"
+                        )
+                      }
+                      className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      + Edit Options
+                    </button>
                   </div>
+                  <select
+                    value={medDuration}
+                    onChange={(e) => setMedDuration(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs mt-6"
+                  >
+                    {formularyDropdowns.durations.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                    {!formularyDropdowns.durations.includes(medDuration) && medDuration && (
+                      <option value={medDuration}>{medDuration}</option>
+                    )}
+                  </select>
                 </div>
+
+                {/* Timing */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                      4. Timing
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setActiveDropdownManager(
+                          activeDropdownManager === "timings" ? null : "timings"
+                        )
+                      }
+                      className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
+                    >
+                      + Edit Options
+                    </button>
+                  </div>
+                  <select
+                    value={medTiming}
+                    onChange={(e) => setMedTiming(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs mt-6"
+                  >
+                    {formularyDropdowns.timings.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                    {!formularyDropdowns.timings.includes(medTiming) && medTiming && (
+                      <option value={medTiming}>{medTiming}</option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              {/* Specific Instructions */}
+              <div className="pt-1">
+                <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-1">
+                  Specific Instructions / Notes (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Dissolve in half glass of warm water, do not chew..."
+                  value={medInstructions}
+                  onChange={(e) => setMedInstructions(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs text-slate-900"
+                />
               </div>
 
               {/* Doctor-Only Reference Panel */}
               {visibleReferenceColumns.length > 0 && (
-                <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/25 p-3 space-y-2">
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5 shadow-2xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
-                      <Info className="size-3.5" />
-                      Clinical Reference & Dosage Guide (Synced with Medicine · Editable · Not Printed on Rx Slip)
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                      <Info className="size-3.5 text-indigo-600" />
+                      Clinical Reference & Dosage Guide (Synced · Editable · Not Printed on Rx Slip)
                     </span>
                     {masterSavedFeedback && (
-                      <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1">
-                        <Check className="size-3" />
-                        Saved to Master Formulary!
+                      <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1 bg-white px-2 py-0.5 rounded-md border border-emerald-200">
+                        ✓ Saved to Master Formulary!
                       </span>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     {visibleReferenceColumns.map((col) => (
                       <div key={col.id}>
-                        <label className="block text-[10px] font-bold text-slate-700 dark:text-slate-300 mb-0.5">
+                        <label className="block text-[10px] font-bold text-slate-700 mb-1">
                           {col.label}
                         </label>
                         <input
                           type="text"
-                          placeholder={`No ${col.label} noted (Click to edit)...`}
+                          placeholder={`No ${col.label} noted...`}
                           value={medCustomFields[col.id] || ""}
                           onChange={(e) =>
                             setMedCustomFields({
@@ -1456,7 +1487,7 @@ export function PrescriptionsPage() {
                               [col.id]: e.target.value,
                             })
                           }
-                          className="w-full rounded-lg border border-indigo-200/80 dark:border-indigo-800 bg-background px-2.5 py-1 text-[11px] text-foreground outline-none focus:border-indigo-600"
+                          className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-600 font-medium shadow-2xs"
                         />
                       </div>
                     ))}
@@ -1464,138 +1495,148 @@ export function PrescriptionsPage() {
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              {/* Action Buttons for Medication Builder */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
                 <button
                   type="button"
                   onClick={handleSaveCurrentMedToMasterFormulary}
                   disabled={!selectedMed && !medSearch.trim()}
-                  className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 dark:border-indigo-800 bg-background hover:bg-indigo-50 dark:hover:bg-indigo-950/40 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 transition cursor-pointer disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 transition cursor-pointer shadow-2xs disabled:opacity-40"
                   title="Save current Dosage, Frequency, Instructions, and Reference fields permanently to Drug Formulary"
                 >
-                  <Save className="size-3" />
+                  <Save className="size-3.5" />
                   Save Edits to Master Formulary
                 </button>
 
                 <button
                   type="button"
                   onClick={handleAddMedicineItem}
-                  className="inline-flex items-center gap-1 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-black px-5 py-2.5 text-xs font-bold text-white shadow-sm cursor-pointer transition-all"
                 >
-                  <Plus className="size-3.5" />
+                  <Plus className="size-4" />
                   {editingItemIdx !== null ? "Update Medication Row" : "+ Add to Prescription Slip"}
                 </button>
               </div>
             </div>
 
             {/* Added Medications Table */}
-            <div className="rounded-xl border border-border overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-muted/50 border-b border-border text-muted-foreground uppercase text-[10px] font-bold">
-                  <tr>
-                    <th className="px-3 py-2 w-10 text-center">#</th>
-                    <th className="px-3 py-2">Medicine</th>
-                    <th className="px-3 py-2">Frequency</th>
-                    <th className="px-3 py-2">Duration</th>
-                    <th className="px-3 py-2">Instructions</th>
-                    <th className="px-3 py-2 text-right">Edit / Remove</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {items.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">
+                  Prescription Rx Items ({items.length})
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium">Verified for print & WhatsApp sharing</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-100 text-slate-500 uppercase text-[10px] font-bold">
                     <tr>
-                      <td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
-                        No medications added yet. Use the section above to add medicines.
-                      </td>
+                      <th className="px-4 py-2.5 w-10 text-center">#</th>
+                      <th className="px-4 py-2.5">Medication & Dosage</th>
+                      <th className="px-4 py-2.5">Frequency</th>
+                      <th className="px-4 py-2.5">Duration</th>
+                      <th className="px-4 py-2.5">Instructions</th>
+                      <th className="px-4 py-2.5 text-right">Actions</th>
                     </tr>
-                  ) : (
-                    items.map((item, idx) => (
-                      <tr
-                        key={idx}
-                        className={`hover:bg-muted/20 ${
-                          editingItemIdx === idx ? "bg-amber-50/60 dark:bg-amber-950/20" : ""
-                        }`}
-                      >
-                        <td className="px-3 py-2 text-center font-bold text-muted-foreground">{idx + 1}</td>
-                        <td className="px-3 py-2 font-bold text-foreground">
-                          {item.type} {item.medicineName} {item.dosage ? `(${item.dosage})` : ""}
-                        </td>
-                        <td className="px-3 py-2 font-mono font-bold text-primary">{item.frequency}</td>
-                        <td className="px-3 py-2 text-foreground">{item.duration}</td>
-                        <td className="px-3 py-2 text-muted-foreground">{item.instructions}</td>
-                        <td className="px-3 py-2 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => handleEditAddedItem(idx)}
-                            title="Edit this medication row"
-                            className="p-1 text-amber-600 hover:text-amber-700 mr-1 cursor-pointer"
-                          >
-                            <Edit2 className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveMedicineItem(idx)}
-                            title="Remove medication"
-                            className="p-1 text-muted-foreground hover:text-destructive cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {items.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-slate-400 font-medium">
+                          No medications added yet. Use the medication builder above to add medicines.
                         </td>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+                    ) : (
+                      items.map((item, idx) => (
+                        <tr
+                          key={idx}
+                          className={`hover:bg-slate-50/80 transition-colors ${
+                            editingItemIdx === idx ? "bg-amber-50/60" : ""
+                          }`}
+                        >
+                          <td className="px-4 py-3 text-center font-bold text-slate-400">{idx + 1}</td>
+                          <td className="px-4 py-3 font-bold text-slate-900">
+                            <span className="text-blue-600 mr-1.5 font-extrabold">{item.type}</span>
+                            {item.medicineName} {item.dosage ? <span className="font-mono text-slate-500 font-normal">({item.dosage})</span> : ""}
+                          </td>
+                          <td className="px-4 py-3 font-mono font-extrabold text-blue-700">{item.frequency}</td>
+                          <td className="px-4 py-3 font-semibold text-slate-700">{item.duration}</td>
+                          <td className="px-4 py-3 text-slate-600 font-medium">{item.instructions}</td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => handleEditAddedItem(idx)}
+                              title="Edit this medication row"
+                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 mr-1 cursor-pointer transition-colors"
+                            >
+                              <Edit2 className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveMedicineItem(idx)}
+                              title="Remove medication"
+                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
-            {/* Instructions & Next Visit */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* General Advice & Next Visit */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
               <div>
-                <label className="block font-semibold mb-1">General / Special Advice</label>
+                <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">General / Special Advice</label>
                 <textarea
                   rows={2}
                   placeholder="e.g. Drink plenty of water, soft diet for 3 days, do not spit vigorously..."
                   value={specialInstructions}
                   onChange={(e) => setSpecialInstructions(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background p-2.5 outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">Next Visit / Review Date</label>
+                <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">Next Review Visit Date</label>
                 <input
                   type="date"
                   value={nextVisit}
                   onChange={(e) => setNextVisit(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 outline-none focus:border-blue-600 font-semibold text-slate-900 shadow-2xs"
                 />
               </div>
             </div>
 
-            {/* Modal Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-border pt-4 gap-2">
+            {/* Modal Footer Actions */}
+            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
               <button
                 type="button"
                 onClick={() => {
                   if (activePatient) setActivePatientId(activePatient.id);
                   navigate({ to: "/reports" });
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 <ArrowLeft className="size-3.5" />
-                ← Back to Reports
+                Back to Reports
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSavePrescription(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
                 >
                   <Save className="size-3.5" />
                   Save Prescription Only
@@ -1603,7 +1644,7 @@ export function PrescriptionsPage() {
                 <button
                   type="button"
                   onClick={() => handleSavePrescription(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
                 >
                   Save & Treatment Plan →
                 </button>
@@ -1676,9 +1717,7 @@ export function PrescriptionsPage() {
                 {viewingRx.instructions && (
                   <p className="pt-2"><strong className="text-muted-foreground">Advice:</strong> {viewingRx.instructions}</p>
                 )}
-                {viewingRx.nextVisit && (
-                  <p><strong className="text-muted-foreground">Next Review Visit:</strong> {viewingRx.nextVisit}</p>
-                )}
+                {viewViewingNextVisit(viewingRx)}
               </div>
 
               <div className="pt-6 text-right border-t border-border/60">
@@ -1706,5 +1745,12 @@ export function PrescriptionsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function viewViewingNextVisit(viewingRx: PrescriptionRecord) {
+  if (!viewingRx.nextVisit) return null;
+  return (
+    <p><strong className="text-muted-foreground">Next Review Visit:</strong> {viewingRx.nextVisit}</p>
   );
 }
