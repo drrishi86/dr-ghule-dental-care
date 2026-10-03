@@ -303,6 +303,7 @@ const MEDICINES_STORAGE_KEY = "clinic_medicines_master_data";
 const FORMULARY_COLUMNS_KEY = "clinic_formulary_columns_master";
 const FORMULARY_DROPDOWNS_KEY = "clinic_formulary_dropdowns_master";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 function sortMedicinesAlphabetically(list: MedicineMasterItem[]): MedicineMasterItem[] {
   return [...list].sort((a, b) =>
@@ -827,7 +828,8 @@ export function PrescriptionsPage() {
   };
 
   const handleConfirmDelete = async () => {
-    if (adminPassword !== "ADMIN123") {
+    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    if (adminPassword !== storedPassword) {
       setPasswordError(true);
       return;
     }
@@ -1013,7 +1015,7 @@ export function PrescriptionsPage() {
                               setAdminPassword("");
                               setPasswordError(false);
                             }}
-                            title="Delete Rx (ADMIN123 Required)"
+                            title="Delete Rx"
                             className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
@@ -1048,7 +1050,7 @@ export function PrescriptionsPage() {
               </button>
             </div>
 
-            {/* Patient Header Lock (Displays Weight Beside Age & Gender strictly on Create New Prescription Modal) */}
+            {/* Patient Header Lock */}
             <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex-1">
                 <label className="block font-bold text-foreground mb-1">
@@ -1091,7 +1093,7 @@ export function PrescriptionsPage() {
               </div>
             </div>
 
-            {/* Medicine Selector & Dosage Form (With Full Autofill + Customizable Dropdowns + Clinical Reference Columns) */}
+            {/* Medicine Selector & Dosage Form */}
             <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-bold text-foreground flex items-center gap-2">
@@ -1113,7 +1115,7 @@ export function PrescriptionsPage() {
                 )}
               </div>
 
-              {/* Inline Manager to Add / Edit / Delete Dropdown Options for TYPE, FREQUENCY, DURATION, or TIMING */}
+              {/* Inline Manager to Add / Edit / Delete Dropdown Options */}
               {activeDropdownManager && (
                 <div className="rounded-xl border border-primary/40 bg-card p-3 space-y-2.5 shadow-xs">
                   <div className="flex items-center justify-between border-b border-border pb-1.5">
@@ -1228,7 +1230,7 @@ export function PrescriptionsPage() {
               )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {/* 1. Search / Select Medicine (A-Z) & Editable Type/Dosage */}
+                {/* 1. Search / Select Medicine (A-Z) */}
                 <div className="space-y-1.5">
                   <label className="block font-semibold">Search / Select Medicine (A–Z) *</label>
                   <div className="relative">
@@ -1301,7 +1303,6 @@ export function PrescriptionsPage() {
                     </div>
                   )}
 
-                  {/* Editable Formulation Type & Strength/Dosage */}
                   <div className="grid grid-cols-2 gap-1.5 pt-1">
                     <div>
                       <div className="flex items-center justify-between mb-0.5">
@@ -1351,7 +1352,7 @@ export function PrescriptionsPage() {
                   </div>
                 </div>
 
-                {/* 2. Frequency (Timing) */}
+                {/* 2. Frequency */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="block font-semibold">2. Frequency (Timing)</label>
@@ -1400,7 +1401,7 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* 3. Duration, Timing & Specific Instructions */}
+                {/* 3. Duration & Timing */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between">
                     <label className="block font-semibold">3. Duration & Timing</label>
@@ -1479,7 +1480,7 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* DOCTOR-ONLY CLINICAL REFERENCE PANEL (Synced from Drug Formulary · Strictly Excluded from Print) */}
+              {/* Doctor-Only Reference Panel */}
               {visibleReferenceColumns.length > 0 && (
                 <div className="rounded-xl border border-indigo-200/80 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/25 p-3 space-y-2">
                   <div className="flex items-center justify-between">
@@ -1668,7 +1669,7 @@ export function PrescriptionsPage() {
         </div>
       )}
 
-      {/* Delete Modal ADMIN123 */}
+      {/* Delete Modal (Secured with Dynamic Master Password) */}
       {deleteRxId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
@@ -1708,7 +1709,7 @@ export function PrescriptionsPage() {
         </div>
       )}
 
-      {/* Printable Rx Slip Modal (Strictly Excludes Drug Interactions / Per-Kg / Age Reference Columns & Weight) */}
+      {/* Printable Rx Slip Modal */}
       {viewingRx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
