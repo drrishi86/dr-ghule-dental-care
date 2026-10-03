@@ -18,6 +18,7 @@ import {
   Receipt,
   UserCheck,
   UserX,
+  Hourglass,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -120,7 +121,7 @@ export function DashboardView() {
   const [calYear, setCalYear] = useState(todayObj.getFullYear());
   const [selectedFollowUpDate, setSelectedFollowUpDate] = useState<string>(todayStr);
   const [followUpFilterMode, setFollowUpFilterMode] = useState<
-    "selected" | "upcoming" | "missed" | "visited"
+    "upcoming" | "missed" | "grace" | "visited" | "selected"
   >("upcoming");
 
   // Detect if this session is in Receptionist Mode
@@ -198,7 +199,7 @@ export function DashboardView() {
     );
   };
 
-  // Synced Collection Breakdown (Consultation, IOPA, Treatment / Procedure Cost) for Daily / Weekly / Monthly
+  // Synced Collection Breakdown (Consultation, IOPA, Treatment / Procedure Cost)
   const collectionStats = (() => {
     let consultationCollected = 0;
     let iopaCollected = 0;
@@ -288,7 +289,7 @@ export function DashboardView() {
     )
     .slice(0, 8);
 
-  // Unified Follow-Up Records (with Visited vs Missed status classification)
+  // Unified Follow-Up Records (with Visited, Grace, and Automatic Missed status)
   const allFollowUps: AppointmentRecord[] = (() => {
     const fromAppointments = appointments.filter(
       (a) =>
@@ -325,17 +326,31 @@ export function DashboardView() {
     );
   })();
 
-  // Follow-Up Categories: Visited, Missed, and Upcoming
+  // Follow-Up Categories: Visited, Grace Period, and Automatic Missed (>7 days past due)
   const isFollowUpVisited = (item: AppointmentRecord) => {
     return item.status === "Completed";
   };
 
+  const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  const nowMs = new Date(todayStr).getTime();
+
+  // Patient missed follow-up ONLY IF date has passed AND > 7 days have elapsed without visit
   const isFollowUpMissed = (item: AppointmentRecord) => {
-    return !isFollowUpVisited(item) && Boolean(item.date && item.date < todayStr);
+    if (isFollowUpVisited(item) || !item.date) return false;
+    const targetMs = new Date(item.date).getTime();
+    return nowMs > targetMs + ONE_WEEK_MS;
+  };
+
+  // Follow-up date has passed but is still within the 1-week grace window
+  const isFollowUpInGrace = (item: AppointmentRecord) => {
+    if (isFollowUpVisited(item) || !item.date) return false;
+    const targetMs = new Date(item.date).getTime();
+    return nowMs > targetMs && nowMs <= targetMs + ONE_WEEK_MS;
   };
 
   const upcomingFollowUps = allFollowUps.filter((f) => f.date && f.date >= todayStr && !isFollowUpVisited(f));
   const missedFollowUps = allFollowUps.filter((f) => isFollowUpMissed(f));
+  const graceFollowUps = allFollowUps.filter((f) => isFollowUpInGrace(f));
   const visitedFollowUps = allFollowUps.filter((f) => isFollowUpVisited(f));
 
   // Count of follow-ups per date for Calendar badges
@@ -354,11 +369,14 @@ export function DashboardView() {
     if (followUpFilterMode === "missed") {
       return missedFollowUps;
     }
+    if (followUpFilterMode === "grace") {
+      return graceFollowUps;
+    }
     if (followUpFilterMode === "visited") {
       return visitedFollowUps;
     }
-    // Default: All Upcoming (Plus any Missed pinned to top)
-    return [...missedFollowUps, ...upcomingFollowUps];
+    // Default Upcoming view: Shows Missed pinned to top, followed by Grace, then Upcoming
+    return [...missedFollowUps, ...graceFollowUps, ...upcomingFollowUps];
   })();
 
   // Calendar Grid Helpers
@@ -401,7 +419,6 @@ export function DashboardView() {
     };
     await upsertAppointmentToCloud(updatedAppt);
 
-    // Also update patient metadata
     const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
     if (matchedPat) {
       const updatedPat: any = {
@@ -495,7 +512,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 2. EXECUTIVE KPI SUMMARY STRIP (4 Balanced Cards) */}
+      {/* 2. EXECUTIVE KPI SUMMARY STRIP */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Total Patients */}
         <div
@@ -545,7 +562,7 @@ export function DashboardView() {
           </div>
         </div>
 
-        {/* Card 3: Scheduled Follow-Ups (with Missed & Visited breakdown) */}
+        {/* Card 3: Scheduled Follow-Ups (with Automatic Missed beyond 7 days) */}
         <div
           onClick={() => setActiveDashboardTab("followUps")}
           className="bg-white p-4 rounded-2xl border border-indigo-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-indigo-400 transition"
@@ -566,10 +583,15 @@ export function DashboardView() {
               </span>
               <span className="text-[11px] text-slate-500">Upcoming</span>
             </div>
-            <div className="flex items-center gap-2 mt-1 text-[10px] font-bold">
+            <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold flex-wrap">
               {missedFollowUps.length > 0 && (
-                <span className="text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-200">
-                  {missedFollowUps.length} Missed
+                <span className="text-red-700 bg-red-100 px-1.5 py-0.5 rounded border border-red-300 font-black animate-pulse">
+                  {missedFollowUps.length} Missed (&gt;7d)
+                </span>
+              )}
+              {graceFollowUps.length > 0 && (
+                <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                  {graceFollowUps.length} Grace (≤7d)
                 </span>
               )}
               {visitedFollowUps.length > 0 && (
@@ -636,7 +658,7 @@ export function DashboardView() {
             <CalendarCheck className="size-3.5" />
             2. Follow-Up Calendar & Notes ({allFollowUps.length})
             {missedFollowUps.length > 0 && (
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-red-500 text-white animate-pulse">
+              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-red-600 text-white">
                 {missedFollowUps.length} Missed
               </span>
             )}
@@ -912,7 +934,7 @@ export function DashboardView() {
       )}
 
       {/* =====================================================================================
-          TAB 2: PATIENT FOLLOW-UP CALENDAR & SCHEDULED NOTES (Green Visited vs Big Red Missed)
+          TAB 2: PATIENT FOLLOW-UP CALENDAR & SCHEDULED NOTES (7-Day Grace & Automatic Missed)
          ===================================================================================== */}
       {(activeDashboardTab === "followUps" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-indigo-200 shadow-xs overflow-hidden">
@@ -926,13 +948,13 @@ export function DashboardView() {
                   Follow-Up Surveillance & Recalls ({allFollowUps.length})
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Green indicates attended visits; permanent Big Bold Red highlights missed follow-ups until attended.
+                  Allows 1 week (7 days) grace period. Beyond 7 days unattended, patients turn permanently Big Bold Bright Red.
                 </p>
               </div>
             </div>
 
-            {/* Filter Modes: Upcoming / Missed (Red) / Visited (Green) / Selected Date */}
-            <div className="flex items-center gap-2 flex-wrap">
+            {/* Filter Modes: Upcoming / Missed (>7d Red) / Grace (≤7d Amber) / Visited (Green) / Selected */}
+            <div className="flex items-center gap-1.5 flex-wrap">
               <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
                 <button
                   type="button"
@@ -956,7 +978,20 @@ export function DashboardView() {
                   }`}
                 >
                   <UserX className="size-3.5" />
-                  <span>Missed ({missedFollowUps.length})</span>
+                  <span>Missed &gt;7d ({missedFollowUps.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFollowUpFilterMode("grace")}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                    followUpFilterMode === "grace"
+                      ? "bg-amber-500 text-white shadow-xs font-bold"
+                      : "text-amber-800 hover:bg-amber-50 font-semibold"
+                  }`}
+                >
+                  <Hourglass className="size-3.5" />
+                  <span>In Grace ≤7d ({graceFollowUps.length})</span>
                 </button>
 
                 <button
@@ -1045,9 +1080,11 @@ export function DashboardView() {
                   const isSelected = selectedFollowUpDate === dateIso && followUpFilterMode === "selected";
                   const isToday = dateIso === todayStr;
 
-                  // Check if any follow-up on this date was missed
                   const hasMissed = allFollowUps.some(
                     (f) => f.date === dateIso && isFollowUpMissed(f)
+                  );
+                  const hasGrace = allFollowUps.some(
+                    (f) => f.date === dateIso && isFollowUpInGrace(f)
                   );
 
                   return (
@@ -1064,7 +1101,9 @@ export function DashboardView() {
                           : isToday
                           ? "bg-indigo-50 text-indigo-700 border-indigo-300 font-bold"
                           : hasMissed
-                          ? "bg-red-50 text-red-900 border-red-300 font-bold hover:bg-red-100"
+                          ? "bg-red-50 text-red-900 border-red-300 font-black hover:bg-red-100"
+                          : hasGrace
+                          ? "bg-amber-50 text-amber-900 border-amber-300 font-bold hover:bg-amber-100"
                           : count > 0
                           ? "bg-emerald-50/70 text-slate-900 border-emerald-200 font-semibold hover:bg-emerald-100/70"
                           : "bg-white text-slate-700 border-slate-100 hover:bg-slate-50"
@@ -1078,6 +1117,8 @@ export function DashboardView() {
                               ? "bg-white text-indigo-700"
                               : hasMissed
                               ? "bg-red-600 text-white"
+                              : hasGrace
+                              ? "bg-amber-600 text-white"
                               : "bg-indigo-600 text-white"
                           }`}
                         >
@@ -1093,11 +1134,15 @@ export function DashboardView() {
               <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1">
                   <span className="size-2.5 rounded-full bg-red-600 inline-block" />
-                  Missed / Overdue
+                  Missed (&gt;7d)
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full bg-amber-500 inline-block" />
+                  Grace Window (≤7d)
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="size-2.5 rounded-full bg-emerald-600 inline-block" />
-                  Visited / Completed
+                  Visited
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="size-2.5 rounded-full bg-indigo-600 inline-block" />
@@ -1115,21 +1160,25 @@ export function DashboardView() {
                       {followUpFilterMode === "selected"
                         ? `Follow-Ups on ${selectedFollowUpDate}`
                         : followUpFilterMode === "missed"
-                        ? "🚨 Patients Who Missed Follow-Up (Overdue)"
+                        ? "🚨 Patients Who Missed Follow-Up (>7 Days Unattended)"
+                        : followUpFilterMode === "grace"
+                        ? "⏳ Patients in 7-Day Grace Period"
                         : followUpFilterMode === "visited"
                         ? "✅ Visited / Completed Follow-Ups"
-                        : "Active Follow-Up Surveillance"}
+                        : "Active Follow-Up Surveillance (Missed Pinned to Top)"}
                     </h3>
                     <p className="text-[11px] text-slate-500">
                       {followUpFilterMode === "missed"
-                        ? "These patients missed their scheduled recall. Contact them via WhatsApp to reschedule."
-                        : "Showing scheduled time, clinical purpose, and attendance status."}
+                        ? "Patients who did not attend within 7 days of their scheduled date. Click WhatsApp to recall."
+                        : "Patient review objective, target date, and attendance status."}
                     </p>
                   </div>
                   <span
                     className={`px-2.5 py-1 rounded-full text-xs font-bold ${
                       followUpFilterMode === "missed"
                         ? "bg-red-100 text-red-700 border border-red-300"
+                        : followUpFilterMode === "grace"
+                        ? "bg-amber-100 text-amber-800 border border-amber-300"
                         : followUpFilterMode === "visited"
                         ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
                         : "bg-indigo-50 text-indigo-700 border border-indigo-200"
@@ -1146,10 +1195,12 @@ export function DashboardView() {
                     </div>
                     <p className="text-xs sm:text-sm font-semibold text-slate-600">
                       {followUpFilterMode === "missed"
-                        ? "Zero missed follow-ups! All past patients have attended."
+                        ? "Zero missed patients! No one is overdue beyond the 7-day grace window."
+                        : followUpFilterMode === "grace"
+                        ? "No patients currently in the 7-day grace window."
                         : followUpFilterMode === "visited"
                         ? "No visited follow-ups recorded yet."
-                        : `No follow-ups found for this filter.`}
+                        : "No follow-ups found for this filter."}
                     </p>
                     <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
                       Use the <strong>Schedule Follow-Up</strong> action in Registration or Workdone to assign 3M, 6M, 1Y, 2Y, or 4Y recalls.
@@ -1164,13 +1215,16 @@ export function DashboardView() {
                       const phoneStr = matchedPatient?.mobile || "";
                       const isVisited = isFollowUpVisited(item);
                       const isMissed = isFollowUpMissed(item);
+                      const inGrace = isFollowUpInGrace(item);
 
                       return (
                         <div
                           key={item.id}
                           className={`p-3.5 rounded-xl border transition ${
                             isMissed
-                              ? "bg-red-50/70 border-red-300 shadow-xs"
+                              ? "bg-red-50/80 border-red-300 shadow-xs"
+                              : inGrace
+                              ? "bg-amber-50/60 border-amber-300"
                               : isVisited
                               ? "bg-emerald-50/60 border-emerald-300"
                               : "bg-white border-slate-200 hover:border-indigo-300 shadow-2xs"
@@ -1179,10 +1233,14 @@ export function DashboardView() {
                           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                             <div className="space-y-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                {/* PATIENT NAME: PERMANENT BIG BOLD BRIGHT RED IF MISSED, GREEN IF VISITED */}
+                                {/* NAME: PERMANENT BIG BOLD BRIGHT RED IF MISSED (>7d), GREEN IF VISITED */}
                                 {isMissed ? (
                                   <span className="text-sm sm:text-base font-black text-red-600 tracking-wide uppercase">
-                                    🚨 {item.patientName} (MISSED VISIT)
+                                    🚨 {item.patientName} (MISSED VISIT — OVERDUE &gt;7D)
+                                  </span>
+                                ) : inGrace ? (
+                                  <span className="text-sm font-bold text-amber-800">
+                                    ⏳ {item.patientName} (PENDING IN 7-DAY GRACE)
                                   </span>
                                 ) : isVisited ? (
                                   <span className="text-sm font-bold text-emerald-700">
@@ -1209,6 +1267,8 @@ export function DashboardView() {
                                 className={`mt-1.5 p-2 rounded-lg border text-xs flex items-start gap-1.5 ${
                                   isMissed
                                     ? "bg-red-100/70 border-red-200 text-red-950 font-medium"
+                                    : inGrace
+                                    ? "bg-amber-100/60 border-amber-200 text-amber-950 font-medium"
                                     : isVisited
                                     ? "bg-emerald-100/60 border-emerald-200 text-emerald-950"
                                     : "bg-amber-50/70 border-amber-200/80 text-slate-800"
@@ -1218,6 +1278,8 @@ export function DashboardView() {
                                   className={`size-3.5 shrink-0 mt-0.5 ${
                                     isMissed
                                       ? "text-red-600"
+                                      : inGrace
+                                      ? "text-amber-600"
                                       : isVisited
                                       ? "text-emerald-600"
                                       : "text-amber-600"
@@ -1227,6 +1289,8 @@ export function DashboardView() {
                                   <span className="font-bold text-[10px] uppercase tracking-wider block">
                                     {isMissed
                                       ? "Missed Recall Purpose:"
+                                      : inGrace
+                                      ? "Grace Period Recall Purpose:"
                                       : isVisited
                                       ? "Completed Recall Purpose:"
                                       : "Recall Note & Objective:"}
@@ -1245,6 +1309,8 @@ export function DashboardView() {
                                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[11px] font-black shadow-2xs ${
                                     isMissed
                                       ? "bg-red-600 text-white"
+                                      : inGrace
+                                      ? "bg-amber-500 text-white"
                                       : isVisited
                                       ? "bg-emerald-600 text-white"
                                       : "bg-indigo-600 text-white"
@@ -1311,7 +1377,7 @@ export function DashboardView() {
 
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                 <span>
-                  Tip: Recall options include <strong>3M, 6M, 1Y, 2Y, 4Y</strong> in the Follow-Up modal.
+                  Recall intervals supported: <strong>3M, 6M, 1Y, 2Y, 4Y</strong> in Follow-Up modal.
                 </span>
                 <Link
                   to="/registration"

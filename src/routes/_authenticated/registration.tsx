@@ -4,27 +4,14 @@ import {
   Users,
   UserPlus,
   Search,
-  Trash2,
-  Edit,
   Printer,
   Share2,
-  Stethoscope,
-  Lock,
   X,
   DollarSign,
   Receipt,
   Eye,
   CheckCircle,
-  Calendar,
   CalendarCheck,
-  FileText,
-  Pill,
-  ClipboardList,
-  CheckSquare,
-  FileSpreadsheet,
-  ChevronDown,
-  Clock,
-  Sparkles,
 } from "lucide-react";
 import {
   Patient,
@@ -37,11 +24,11 @@ import {
   syncPatientsFromCloud,
   upsertPatientToCloud,
   deletePatientFromCloud,
-  upsertAppointmentToCloud,
-  AppointmentRecord,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { FollowUpModal } from "@/components/FollowUpModal";
 
 export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
@@ -49,9 +36,7 @@ export const Route = createFileRoute("/_authenticated/registration")({
 
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
-const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
-const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 export function RegistrationPage() {
   const navigate = useNavigate();
@@ -86,30 +71,16 @@ export function RegistrationPage() {
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
-  const [openActionDropdownId, setOpenActionDropdownId] = useState<string | null>(null);
 
-  // Follow-Up Modal States
+  // Centralized Follow-Up Modal State
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
-  const [followUpSearchTerm, setFollowUpSearchTerm] = useState("");
-  const [followUpDate, setFollowUpDate] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 7);
-    return d.toISOString().slice(0, 10);
-  });
-  const [followUpTimeSlot, setFollowUpTimeSlot] = useState("10:30 AM");
-  const [followUpNotes, setFollowUpNotes] = useState("Post-treatment clinical evaluation & checkup");
-  const [savingFollowUp, setSavingFollowUp] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [depositSearchTerm, setDepositSearchTerm] = useState("");
   const [selectedDepositPatient, setSelectedDepositPatient] = useState<Patient | null>(null);
   const [depositAmount, setDepositAmount] = useState<number | "">(200);
   const [depositMode, setDepositMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("Cash");
-
-  const [deletePatientId, setDeletePatientId] = useState<string | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -128,7 +99,6 @@ export function RegistrationPage() {
   const [iopaCount, setIopaCount] = useState(0);
   const [treatmentCharges, setTreatmentCharges] = useState(0);
 
-  // Fetch live patients and synced weights from Supabase cloud on page load
   useEffect(() => {
     async function fetchPatients() {
       try {
@@ -219,96 +189,15 @@ export function RegistrationPage() {
     setIsRegisterModalOpen(true);
   };
 
-  const openFollowUpModal = (p?: Patient) => {
-    if (p) {
-      setFollowUpPatient(p);
-      setFollowUpSearchTerm("");
-    } else {
-      setFollowUpPatient(patients.length > 0 ? patients[0] : null);
-      setFollowUpSearchTerm("");
-    }
-    const defaultD = new Date();
-    defaultD.setDate(defaultD.getDate() + 7);
-    setFollowUpDate(defaultD.toISOString().slice(0, 10));
-    setFollowUpTimeSlot("10:30 AM");
-    setFollowUpNotes("Post-treatment clinical evaluation & checkup");
+  const openFollowUp = (p?: Patient) => {
+    setFollowUpPatient(p || (patients.length > 0 ? patients[0] : null));
     setIsFollowUpModalOpen(true);
   };
 
-  const setQuickFollowUpDays = (days: number) => {
-    const d = new Date();
-    d.setDate(d.getDate() + days);
-    setFollowUpDate(d.toISOString().slice(0, 10));
-  };
-
-  const handleSaveFollowUp = async () => {
-    if (!followUpPatient || !followUpDate) {
-      alert("Please select a patient and a valid follow-up date.");
-      return;
-    }
-    setSavingFollowUp(true);
-    try {
-      const apptId = `appt_fu_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-      const newFollowUpAppt: AppointmentRecord = {
-        id: apptId,
-        patientId: followUpPatient.id,
-        patientName: followUpPatient.name,
-        registrationId: followUpPatient.registrationId,
-        date: followUpDate,
-        timeSlot: followUpTimeSlot,
-        visitType: "Follow-Up",
-        status: "Scheduled",
-        notes: followUpNotes.trim(),
-      };
-
-      await upsertAppointmentToCloud(newFollowUpAppt);
-
-      // Save locally to appointments cache
-      try {
-        const rawAppts = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
-        const list: AppointmentRecord[] = rawAppts ? JSON.parse(rawAppts) : [];
-        localStorage.setItem(APPOINTMENTS_STORAGE_KEY, JSON.stringify([newFollowUpAppt, ...list]));
-      } catch (err) {
-        console.error(err);
-      }
-
-      // Also record follow-up metadata on patient object
-      const updatedPatient: any = {
-        ...followUpPatient,
-        followUpDate,
-        followUpNotes: followUpNotes.trim(),
-      };
-      await upsertPatientToCloud(updatedPatient);
-      const cloudPatients = await syncPatientsFromCloud();
-      setPatients(cloudPatients);
-
-      alert(`Follow-up scheduled for ${followUpPatient.name} on ${followUpDate} at ${followUpTimeSlot}!`);
-      setIsFollowUpModalOpen(false);
-      setFollowUpPatient(null);
-    } catch (e) {
-      console.error("Error scheduling follow-up:", e);
-      alert("Could not save follow-up. Please check internet connection.");
-    } finally {
-      setSavingFollowUp(false);
-    }
-  };
-
-  const shareFollowUpWhatsApp = () => {
-    if (!followUpPatient) return;
-    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${followUpPatient.name}* (Reg ID: ${followUpPatient.registrationId}),\nYour dental follow-up visit is scheduled on:\n📅 *Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}\n📝 *Purpose:* ${followUpNotes}\n\n📍 *Clinic Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
-    const cleanPhone = (followUpPatient.mobile || "").replace(/\D/g, "");
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-  };
-
-  // Directly lock patient AND trigger the target module's specific creation modal / dossier view
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
     localStorage.setItem("clinic_active_patient_id", patient.id);
     localStorage.setItem("clinic_active_patient", patient.id);
-    setOpenActionDropdownId(null);
 
     let eventName = "";
 
@@ -460,7 +349,6 @@ export function RegistrationPage() {
       isComplimentary,
     };
 
-    // Persist patient weight in localStorage & Supabase clinic_settings so Prescriptions module always has it
     const updatedWeightsMap = { ...patientWeights };
     if (cleanWeight) {
       updatedWeightsMap[patId] = cleanWeight;
@@ -483,7 +371,6 @@ export function RegistrationPage() {
       initialReceipt = createPaymentReceipt(patientRecord, consultFee, "Cash");
     }
 
-    // Push to Supabase Cloud & update local state instantly
     await upsertPatientToCloud(patientRecord);
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
@@ -517,7 +404,11 @@ export function RegistrationPage() {
     const updatedPatient = {
       ...selectedDepositPatient,
       totalPaid: Number((selectedDepositPatient as any).totalPaid || 0) + parsedAmount,
-      outstandingBalance: Math.max(0, Number((selectedDepositPatient as any).totalCharges || 0) - (Number((selectedDepositPatient as any).totalPaid || 0) + parsedAmount)),
+      outstandingBalance: Math.max(
+        0,
+        Number((selectedDepositPatient as any).totalCharges || 0) -
+          (Number((selectedDepositPatient as any).totalPaid || 0) + parsedAmount)
+      ),
     };
 
     await upsertPatientToCloud(updatedPatient);
@@ -530,30 +421,10 @@ export function RegistrationPage() {
     setActiveReceiptForPrint(receipt);
   };
 
-  const handleDeleteClick = (patientId: string) => {
-    if (!isDentist) {
-      alert("Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist.");
-      return;
-    }
-    setDeletePatientId(patientId);
-    setAdminPassword("");
-    setPasswordError(false);
-  };
-
-  const handleConfirmDelete = async () => {
-    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
-    if (adminPassword !== storedPassword) {
-      setPasswordError(true);
-      return;
-    }
-    if (deletePatientId) {
-      await deletePatientFromCloud(deletePatientId);
-      const cloudPatients = await syncPatientsFromCloud();
-      setPatients(cloudPatients);
-      setDeletePatientId(null);
-      setAdminPassword("");
-      setPasswordError(false);
-    }
+  const handleDeletePatient = async (patientId: string) => {
+    await deletePatientFromCloud(patientId);
+    const cloudPatients = await syncPatientsFromCloud();
+    setPatients(cloudPatients);
   };
 
   const handleShareReceipt = (p: Patient) => {
@@ -585,16 +456,6 @@ export function RegistrationPage() {
     );
   });
 
-  const followUpCandidatePatients = patients.filter((p) => {
-    const term = followUpSearchTerm.toLowerCase().trim();
-    if (!term) return true;
-    return (
-      (p.name || "").toLowerCase().includes(term) ||
-      (p.mobile || "").includes(term) ||
-      (p.registrationId || "").toLowerCase().includes(term)
-    );
-  });
-
   return (
     <div className="space-y-4">
       {/* Header & Main Actions */}
@@ -609,10 +470,9 @@ export function RegistrationPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Top Line Colored Follow-Up Button */}
           <button
             type="button"
-            onClick={() => openFollowUpModal()}
+            onClick={() => openFollowUp()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer"
           >
             <CalendarCheck className="size-4" />
@@ -661,7 +521,7 @@ export function RegistrationPage() {
         )}
       </div>
 
-      {/* Patient Directory Ledger - Consolidated Columns */}
+      {/* Patient Directory Ledger */}
       <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -706,7 +566,6 @@ export function RegistrationPage() {
                         {index + 1}
                       </td>
 
-                      {/* Consolidated Patient Details Column */}
                       <td className="px-4 py-3 font-semibold text-foreground">
                         <div className="text-sm font-bold text-foreground">{p.name}</div>
                         <div className="text-[11px] text-muted-foreground font-normal mt-0.5">
@@ -758,161 +617,23 @@ export function RegistrationPage() {
                           <span className="font-bold text-emerald-600 dark:text-emerald-400">Nil</span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right space-x-1 whitespace-nowrap relative">
-                        {/* Modules Jump Dropdown */}
-                        <div className="inline-block text-left relative mr-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setOpenActionDropdownId(
-                                openActionDropdownId === p.id ? null : p.id
-                              )
-                            }
-                            className="inline-flex items-center gap-1 rounded-lg bg-primary/10 hover:bg-primary/20 px-2 py-1 text-[11px] font-bold text-primary transition cursor-pointer"
-                          >
-                            <Stethoscope className="size-3" />
-                            <span>Modules</span>
-                            <ChevronDown className="size-3" />
-                          </button>
-
-                          {openActionDropdownId === p.id && (
-                            <>
-                              <div
-                                className="fixed inset-0 z-30"
-                                onClick={() => setOpenActionDropdownId(null)}
-                              />
-                              <div className="absolute right-0 mt-1 w-60 rounded-xl bg-card border border-border shadow-xl py-1 z-40 text-left text-xs divide-y divide-border/40">
-                                <div className="px-3 py-1.5 font-bold text-[10px] text-muted-foreground uppercase tracking-wider bg-muted/40">
-                                  Direct Patient Action ({p.name})
-                                </div>
-                                <div className="py-1">
-                                  <button
-                                    onClick={() => navigateToPatientModule(p, "/appointments")}
-                                    className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
-                                  >
-                                    <Calendar className="size-3.5 text-blue-500" />
-                                    <span>Book Appointment</span>
-                                  </button>
-                                  {isDentist && (
-                                    <>
-                                      <button
-                                        onClick={() => navigateToPatientModule(p, "/clinical-records")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
-                                      >
-                                        <Stethoscope className="size-3.5 text-indigo-500" />
-                                        <span>New Clinical Examination</span>
-                                      </button>
-                                      <button
-                                        onClick={() => navigateToPatientModule(p, "/reports")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
-                                      >
-                                        <FileText className="size-3.5 text-cyan-500" />
-                                        <span>Upload Diagnostic Report</span>
-                                      </button>
-                                      <button
-                                        onClick={() => navigateToPatientModule(p, "/prescriptions")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
-                                      >
-                                        <Pill className="size-3.5 text-emerald-500" />
-                                        <span>Create New Prescription</span>
-                                      </button>
-                                      <button
-                                        onClick={() => navigateToPatientModule(p, "/treatment-plan")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
-                                      >
-                                        <ClipboardList className="size-3.5 text-amber-500" />
-                                        <span>Add Treatment Plan</span>
-                                      </button>
-                                      <button
-                                        onClick={() => navigateToPatientModule(p, "/workdone")}
-                                        className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
-                                      >
-                                        <CheckSquare className="size-3.5 text-purple-500" />
-                                        <span>Add Workdone & Log</span>
-                                      </button>
-                                    </>
-                                  )}
-                                  <button
-                                    onClick={() => navigateToPatientModule(p, "/billing")}
-                                    className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
-                                  >
-                                    <Receipt className="size-3.5 text-emerald-600" />
-                                    <span>Generate Bill / Receipt</span>
-                                  </button>
-                                  {isDentist && (
-                                    <button
-                                      onClick={() => navigateToPatientModule(p, "/complete-report")}
-                                      className="w-full flex items-center gap-2 px-3 py-1.5 hover:bg-muted transition text-foreground cursor-pointer"
-                                    >
-                                      <FileSpreadsheet className="size-3.5 text-blue-600" />
-                                      <span>View Complete Dossier</span>
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                            </>
-                          )}
-                        </div>
-
-                        {/* COLORED FOLLOW-UP BUTTON (Vibrant Violet / Indigo) */}
-                        <button
-                          type="button"
-                          onClick={() => openFollowUpModal(p)}
-                          title="Schedule Follow-Up Date & Notes"
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs font-bold text-[11px] transition cursor-pointer"
-                        >
-                          <CalendarCheck className="size-3.5" />
-                          <span>Follow-Up</span>
-                        </button>
-
-                        {/* 1. View: Blue */}
-                        <button
-                          onClick={() => setViewingPatient(p)}
-                          title="View Patient Details"
-                          className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
-
-                        {/* 2. Edit: Amber */}
-                        <button
-                          onClick={() => openEditPatient(p)}
-                          title="Edit Patient"
-                          className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                        >
-                          <Edit className="size-3.5" />
-                        </button>
-
-                        {/* 3. Print: Purple */}
-                        <button
-                          onClick={() => handleShareReceipt(p)}
-                          title="Print Latest Receipt"
-                          className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
-                        >
-                          <Printer className="size-3.5" />
-                        </button>
-
-                        {/* 4. Share: Emerald */}
-                        <button
-                          onClick={() => handleShareReceipt(p)}
-                          title="Share Receipt PDF"
-                          className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                        >
-                          <Share2 className="size-3.5" />
-                        </button>
-
-                        {/* 5. Delete: Rose */}
-                        <button
-                          onClick={() => handleDeleteClick(p.id)}
-                          title={
-                            !isDentist
-                              ? "Delete Not Allowed for Receptionist"
-                              : "Delete Patient"
-                          }
-                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                      <td className="px-4 py-3 text-right">
+                        <ActionSuiteButtons
+                          showModulesDropdown={true}
+                          patientName={p.name}
+                          isDentist={isDentist}
+                          onNavigateModule={(path) => navigateToPatientModule(p, path)}
+                          showFollowUp={true}
+                          onFollowUp={() => openFollowUp(p)}
+                          onView={() => setViewingPatient(p)}
+                          onEdit={() => openEditPatient(p)}
+                          onPrint={() => handleShareReceipt(p)}
+                          onShare={() => handleShareReceipt(p)}
+                          onDelete={() => handleDeletePatient(p.id)}
+                          canDelete={isDentist}
+                          deleteDisabledTooltip="Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist."
+                          deleteDescription={`Deleting patient ${p.name} (${p.registrationId}) is restricted to the clinic owner. Please enter administrator password:`}
+                        />
                       </td>
                     </tr>
                   );
@@ -923,234 +644,17 @@ export function RegistrationPage() {
         </div>
       </div>
 
-      {/* FOLLOW-UP SCHEDULING MODAL (Supports selection from top bar or patient row) */}
-      {isFollowUpModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
-                  <CalendarCheck className="size-4" />
-                </span>
-                <div>
-                  <h3 className="text-sm font-bold text-foreground">Schedule Patient Follow-Up</h3>
-                  <p className="text-[10px] text-muted-foreground">
-                    Syncs to Dashboard Follow-Up Calendar & Appointments ledger.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsFollowUpModalOpen(false);
-                  setFollowUpPatient(null);
-                }}
-                className="text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            {/* Patient Header Badge or Patient Selector */}
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-bold text-muted-foreground">
-                Selected Patient *
-              </label>
-
-              {followUpPatient ? (
-                <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/30 p-3 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-sm text-foreground">{followUpPatient.name}</p>
-                    <p className="text-[10px] text-muted-foreground font-mono">
-                      Reg ID: <strong className="text-primary">{followUpPatient.registrationId}</strong> · Phone: {followUpPatient.mobile || "—"} · {followUpPatient.age} yrs, {followUpPatient.gender}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setFollowUpPatient(null)}
-                    className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                  >
-                    Change
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
-                    <Search className="size-3.5 text-muted-foreground" />
-                    <input
-                      type="text"
-                      placeholder="Search patient by Name, Mobile, or Reg ID..."
-                      value={followUpSearchTerm}
-                      onChange={(e) => setFollowUpSearchTerm(e.target.value)}
-                      className="w-full bg-transparent text-xs outline-none"
-                    />
-                  </div>
-
-                  <div className="max-h-40 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
-                    {followUpCandidatePatients.slice(0, 8).map((p) => (
-                      <div
-                        key={p.id}
-                        onClick={() => {
-                          setFollowUpPatient(p);
-                          setFollowUpSearchTerm("");
-                        }}
-                        className="flex items-center justify-between p-2 rounded-lg hover:bg-muted cursor-pointer"
-                      >
-                        <div>
-                          <p className="font-semibold text-foreground">{p.name}</p>
-                          <p className="text-[10px] text-muted-foreground font-mono">
-                            {p.registrationId} · {p.mobile}
-                          </p>
-                        </div>
-                        <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded">
-                          Select
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Quick Pick Date Pills */}
-            <div className="space-y-1.5">
-              <label className="block text-[11px] font-bold text-muted-foreground">
-                Quick Select Interval:
-              </label>
-              <div className="grid grid-cols-4 gap-1.5 text-center">
-                <button
-                  type="button"
-                  onClick={() => setQuickFollowUpDays(3)}
-                  className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 transition cursor-pointer"
-                >
-                  +3 Days
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQuickFollowUpDays(7)}
-                  className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 transition cursor-pointer"
-                >
-                  +1 Week
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQuickFollowUpDays(15)}
-                  className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 transition cursor-pointer"
-                >
-                  +15 Days
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQuickFollowUpDays(30)}
-                  className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 transition cursor-pointer"
-                >
-                  +1 Month
-                </button>
-              </div>
-            </div>
-
-            {/* Date & Time Slot Input */}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-semibold mb-1">Follow-Up Date *</label>
-                <input
-                  type="date"
-                  required
-                  value={followUpDate}
-                  onChange={(e) => setFollowUpDate(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Preferred Slot</label>
-                <select
-                  value={followUpTimeSlot}
-                  onChange={(e) => setFollowUpTimeSlot(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs outline-none focus:border-indigo-500"
-                >
-                  <option value="10:00 AM">10:00 AM</option>
-                  <option value="10:30 AM">10:30 AM</option>
-                  <option value="11:00 AM">11:00 AM</option>
-                  <option value="11:30 AM">11:30 AM</option>
-                  <option value="12:00 PM">12:00 PM</option>
-                  <option value="05:00 PM">05:00 PM</option>
-                  <option value="05:30 PM">05:30 PM</option>
-                  <option value="06:00 PM">06:00 PM</option>
-                  <option value="06:30 PM">06:30 PM</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Follow-Up Purpose & Clinical Notes */}
-            <div className="space-y-1.5">
-              <label className="block font-semibold">Follow-Up Notes & Instructions *</label>
-              <textarea
-                rows={3}
-                required
-                placeholder="e.g. Suture removal, Cap trial & cementation, Scaling review, or post-extraction checkup..."
-                value={followUpNotes}
-                onChange={(e) => setFollowUpNotes(e.target.value)}
-                className="w-full rounded-xl border border-border bg-background p-2.5 text-xs outline-none focus:border-indigo-500 resize-none"
-              />
-              <div className="flex flex-wrap gap-1">
-                {[
-                  "Suture Removal",
-                  "Crown / Cap Trial",
-                  "Post-Op RCT Check",
-                  "Scaling Recall",
-                  "Denture Adjustment",
-                ].map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => setFollowUpNotes(tag)}
-                    className="px-2 py-0.5 rounded-md border border-border/70 bg-muted/30 text-[10px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
-                  >
-                    + {tag}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Modal Actions */}
-            <div className="flex items-center justify-between pt-3 border-t border-border">
-              <button
-                type="button"
-                onClick={shareFollowUpWhatsApp}
-                title="Send Reminder on WhatsApp"
-                disabled={!followUpPatient}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
-              >
-                <Share2 className="size-3.5" />
-                <span>WhatsApp</span>
-              </button>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsFollowUpModalOpen(false);
-                    setFollowUpPatient(null);
-                  }}
-                  className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={savingFollowUp || !followUpPatient}
-                  onClick={handleSaveFollowUp}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer disabled:opacity-50"
-                >
-                  <CalendarCheck className="size-3.5" />
-                  <span>{savingFollowUp ? "Saving..." : "Save Follow-Up"}</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Centralized Follow-Up Modal */}
+      <FollowUpModal
+        isOpen={isFollowUpModalOpen}
+        onClose={() => setIsFollowUpModalOpen(false)}
+        patients={patients}
+        defaultPatient={followUpPatient}
+        onSaved={async () => {
+          const cloudPts = await syncPatientsFromCloud();
+          if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+        }}
+      />
 
       {/* DEPOSIT PAYMENT MODAL */}
       {isDepositModalOpen && (
@@ -1364,7 +868,7 @@ export function RegistrationPage() {
                 </div>
               </div>
 
-              {/* DOB, Age *, and Weight (kg) Beside Age */}
+              {/* DOB, Age, and Weight */}
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">DOB</label>
@@ -1552,47 +1056,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal (Secured by Master Password) */}
-      {deletePatientId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Dentist Authentication
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Deleting a patient record is restricted to the clinic owner. Please enter the administrator password:
-            </p>
-            <input
-              type="password"
-              placeholder="Enter password..."
-              value={adminPassword}
-              onChange={(e) => {
-                setAdminPassword(e.target.value);
-                setPasswordError(false);
-              }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
-            />
-            {passwordError && <p className="text-[11px] font-semibold text-destructive">Incorrect password!</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setDeletePatientId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 text-xs font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Printable Receipt Modal with Dynamic ClinicLetterhead */}
+      {/* Printable Receipt Modal */}
       {activeReceiptForPrint && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4">
