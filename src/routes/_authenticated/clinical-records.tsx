@@ -9,6 +9,16 @@ import {
   ArrowLeft,
   Save,
   Sparkles,
+  Calendar,
+  Activity,
+  HeartPulse,
+  Eye,
+  FileText,
+  ClipboardList,
+  Layers,
+  Thermometer,
+  ShieldAlert,
+  ChevronRight,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -98,6 +108,7 @@ export function ClinicalRecordsPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
+  // Role Guard: Redirect Receptionist back to Registration
   useEffect(() => {
     if (currentSession?.role?.toLowerCase() === "receptionist") {
       alert("Access Denied: Clinical Records are restricted to the Dentist.");
@@ -121,6 +132,7 @@ export function ClinicalRecordsPage() {
     return saved ? JSON.parse(saved) : MASTER_CONDITIONS;
   });
 
+  // Tooth Condition Notes Master
   const [toothConditionsMaster, setToothConditionsMaster] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_TOOTH_CONDITIONS;
     const saved = localStorage.getItem(TOOTH_CONDITIONS_MASTER_KEY);
@@ -128,13 +140,16 @@ export function ClinicalRecordsPage() {
   });
   const [toothConditionSearch, setToothConditionSearch] = useState("");
 
+  // State controls
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [ledgerSearch, setLedgerSearch] = useState("");
   const [viewRecord, setViewRecord] = useState<ClinicalRecord | null>(null);
 
+  // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
 
+  // Clinical Exam Form State
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [historyOfPresentIllness, setHistoryOfPresentIllness] = useState("");
   const [selectedMedicalHistory, setSelectedMedicalHistory] = useState<string[]>([]);
@@ -145,6 +160,7 @@ export function ClinicalRecordsPage() {
   const [pastDentalHistory, setPastDentalHistory] = useState("");
   const [extraoralExam, setExtraoralExam] = useState("");
 
+  // Odontogram State
   const [chartingMode, setChartingMode] = useState<"Dentulous" | "Edentulous">("Dentulous");
   const [dentitionType, setDentitionType] = useState<"Adult" | "Deciduous" | "Mixed">("Adult");
   const [edentulousArch, setEdentulousArch] = useState<"Maxilla" | "Mandible" | "Maxilla & Mandible">("Maxilla & Mandible");
@@ -152,6 +168,7 @@ export function ClinicalRecordsPage() {
   const [activeTooth, setActiveTooth] = useState<number | null>(null);
   const [manualToothInput, setManualToothInput] = useState("");
 
+  // Investigations & Vitals
   const [iopaToothInput, setIopaToothInput] = useState("");
   const [iopaTeeth, setIopaTeeth] = useState<string[]>([]);
   const [selectedRadiographs, setSelectedRadiographs] = useState<string[]>([]);
@@ -168,14 +185,17 @@ export function ClinicalRecordsPage() {
     respiratoryRate: "",
   });
 
+  // Soft Tissue & Orthodontic Findings
   const [periodontalNotes, setPeriodontalNotes] = useState("");
   const [occlusionNotes, setOcclusionNotes] = useState("");
   const [orthodonticFindings, setOrthodonticFindings] = useState<string[]>([]);
   const [otherOrthoFinding, setOtherOrthoFinding] = useState("");
 
+  // Diagnosis
   const [diagnosisList, setDiagnosisList] = useState<string[]>([]);
   const [diagnosisInput, setDiagnosisInput] = useState("");
 
+  // Prognosis
   const [prognosisData, setPrognosisData] = useState<{
     Endodontic?: { status: string; notes: string };
     Restorative?: { status: string; notes: string };
@@ -224,6 +244,7 @@ export function ClinicalRecordsPage() {
     setIsFormOpen(true);
   };
 
+  // Fetch live patients and clinical records from Supabase cloud on mount
   useEffect(() => {
     async function fetchData() {
       try {
@@ -254,6 +275,7 @@ export function ClinicalRecordsPage() {
     localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
   }, [toothConditionsMaster]);
 
+  // Listen for direct module jump from Registration
   useEffect(() => {
     const checkAutoOpen = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -544,6 +566,13 @@ export function ClinicalRecordsPage() {
     c.toLowerCase().includes(toothConditionSearch.toLowerCase())
   );
 
+  const scrollToExamSection = (sectionId: string) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
+
   if (currentSession?.role?.toLowerCase() === "receptionist") {
     return null;
   }
@@ -721,10 +750,11 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. ELEVATED CLINICAL EXAMINATION MODAL */}
+      {/* 4. REORGANIZED & STREAMLINED CLINICAL EXAMINATION MODAL */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
-          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-5 text-xs font-sans">
+          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[96vh] overflow-y-auto space-y-5 text-xs font-sans">
+            {/* Modal Title & Actions */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
               <div>
                 <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
@@ -733,8 +763,8 @@ export function ClinicalRecordsPage() {
                   </span>
                   {editingRecordId ? "Edit Clinical Examination" : "New Patient Clinical Examination"}
                 </h2>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
-                  Dr. Ghule Dental Care & Root Canal Centre · Clinical Record
+                <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">
+                  Dr. Ghule Dental Care & Root Canal Centre · Sequential Diagnostic & Odontogram Suite
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -744,7 +774,7 @@ export function ClinicalRecordsPage() {
                     if (activePatient) setActivePatientId(activePatient.id);
                     navigate({ to: "/registration" });
                   }}
-                  className="inline-flex items-center gap-1 rounded-xl border border-border px-3.5 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 rounded-xl border border-border px-3.5 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer transition-colors shadow-2xs"
                 >
                   <ArrowLeft className="size-3.5" />
                   Back to Registration
@@ -755,199 +785,266 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-primary/30 bg-primary/5 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-              <div className="flex-1">
-                <label className="block font-bold text-foreground mb-1">
-                  Patient Name * (Locked In)
-                </label>
-                {activePatient ? (
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-primary">{activePatient.name}</span>
-                    <span className="font-mono text-muted-foreground text-xs">({activePatient.registrationId})</span>
-                    <span className="text-muted-foreground text-xs">· {activePatient.age} yrs · {activePatient.gender}</span>
-                  </div>
-                ) : (
-                  <p className="text-destructive font-semibold">No patient locked in. Select from directory below.</p>
-                )}
-              </div>
-
-              <div className="w-full sm:w-72">
-                <label className="block text-[10px] uppercase font-bold text-muted-foreground mb-1">
-                  Or Search from Directory
-                </label>
-                <select
-                  value={selectedPatientId}
-                  onChange={(e) => {
-                    setSelectedPatientId(e.target.value);
-                    setActivePatientId(e.target.value);
-                  }}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium outline-none focus:border-primary shadow-2xs"
-                >
-                  <option value="">-- Choose Registered Patient --</option>
-                  {patients.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.registrationId}) - {p.mobile}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {/* STICKY WORKFLOW SUB-NAVIGATION BAR */}
+            <div className="sticky top-0 z-20 flex items-center gap-1.5 overflow-x-auto py-2 px-1 bg-card/95 backdrop-blur-md border-b border-border/80 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => scrollToExamSection("sec-patient-history")}
+                className="px-3 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 transition cursor-pointer whitespace-nowrap"
+              >
+                1. Patient & History
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToExamSection("sec-odontogram")}
+                className="px-3 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition cursor-pointer whitespace-nowrap"
+              >
+                2. FDI Odontogram
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToExamSection("sec-investigations")}
+                className="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition cursor-pointer whitespace-nowrap"
+              >
+                3. Investigations & Vitals
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToExamSection("sec-perio-ortho")}
+                className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 transition cursor-pointer whitespace-nowrap"
+              >
+                4. Perio & Occlusion
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToExamSection("sec-diagnosis-prognosis")}
+                className="px-3 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 transition cursor-pointer whitespace-nowrap"
+              >
+                5. Diagnosis & Prognosis
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block font-bold mb-1">Chief Complaint *</label>
-                <textarea
-                  rows={2}
-                  required
-                  placeholder="e.g. Pain in lower right back tooth since 3 days"
-                  value={chiefComplaint}
-                  onChange={(e) => setChiefComplaint(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background p-3 outline-none focus:border-primary font-medium"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1">History of Present Illness</label>
-                <textarea
-                  rows={2}
-                  placeholder="Onset, duration, intensity, radiating pain, triggers..."
-                  value={historyOfPresentIllness}
-                  onChange={(e) => setHistoryOfPresentIllness(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background p-3 outline-none focus:border-primary font-medium"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2.5 rounded-2xl border border-border bg-muted/20 p-4">
-              <label className="block font-bold text-foreground">Past Medical History (Search or Add New)</label>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {selectedMedicalHistory.map((cond) => (
-                  <span
-                    key={cond}
-                    className="inline-flex items-center gap-1 rounded-lg bg-primary/10 border border-primary/20 px-2.5 py-1 text-[11px] font-bold text-primary shadow-2xs"
-                  >
-                    {cond}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMedicalHistory(selectedMedicalHistory.filter((c) => c !== cond))}
-                      className="hover:text-destructive cursor-pointer font-bold ml-0.5"
-                    >
-                      ×
-                    </button>
+            {/* PHASE 1: PATIENT & CLINICAL HISTORY */}
+            <div id="sec-patient-history" className="space-y-4">
+              {/* Patient Header Card */}
+              <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
+                    Locked-In Patient
                   </span>
-                ))}
+                  {activePatient ? (
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
+                      <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                        Reg ID: {activePatient.registrationId}
+                      </span>
+                      <span className="text-slate-600 font-semibold text-xs">
+                        · {activePatient.age} yrs · {activePatient.gender} · 📞 {activePatient.mobile || "—"}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-destructive font-bold">No patient locked in. Select from directory below.</p>
+                  )}
+                </div>
+
+                <div className="w-full sm:w-72">
+                  <label className="block text-[10px] uppercase font-bold text-muted-foreground mb-1">
+                    Or Switch Registered Patient
+                  </label>
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => {
+                      setSelectedPatientId(e.target.value);
+                      setActivePatientId(e.target.value);
+                    }}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
+                  >
+                    <option value="">-- Choose Registered Patient --</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.registrationId}) - {p.mobile}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1.5 border border-border/60 rounded-xl bg-background shadow-inner">
-                {medicalMaster.map((cond) => {
-                  const isSel = selectedMedicalHistory.includes(cond);
-                  return (
-                    <button
-                      key={cond}
-                      type="button"
-                      onClick={() => {
-                        if (isSel) {
-                          setSelectedMedicalHistory(selectedMedicalHistory.filter((c) => c !== cond));
-                        } else {
-                          setSelectedMedicalHistory([...selectedMedicalHistory, cond]);
-                        }
-                      }}
-                      className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold border transition cursor-pointer ${
-                        isSel
-                          ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                          : "border-border/60 bg-muted/30 text-muted-foreground hover:bg-muted"
-                      }`}
-                    >
-                      {cond}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-2 pt-1">
-                <input
-                  type="text"
-                  placeholder="Type new medical condition & press enter..."
-                  value={newMedicalInput}
-                  onChange={(e) => setNewMedicalInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      handleAddMedicalHistory(newMedicalInput);
-                    }
-                  }}
-                  className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs w-64 outline-none focus:border-primary shadow-2xs font-medium"
-                />
-                <button
-                  type="button"
-                  onClick={() => handleAddMedicalHistory(newMedicalInput)}
-                  className="rounded-xl bg-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer hover:opacity-90 shadow-2xs"
-                >
-                  + Add Condition
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
-                <div>
-                  <label className="block font-bold mb-1">Medications Patient is Taking</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Metformin 500mg, Telmisartan 40mg"
-                    value={medications}
-                    onChange={(e) => setMedications(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium"
+              {/* Chief Complaint & HPI */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-1.5 shadow-xs">
+                  <label className="block font-bold text-foreground flex items-center justify-between">
+                    <span>Chief Complaint *</span>
+                    <span className="text-[10px] font-normal text-muted-foreground">Patient's words</span>
+                  </label>
+                  <textarea
+                    rows={2}
+                    required
+                    placeholder="e.g. Pain in lower right back tooth since 3 days"
+                    value={chiefComplaint}
+                    onChange={(e) => setChiefComplaint(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background p-3 outline-none focus:border-primary font-medium"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold mb-1">Physician Name</label>
-                  <input
-                    type="text"
-                    placeholder="Consulting Physician Dr. Name"
-                    value={physicianName}
-                    onChange={(e) => setPhysicianName(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium"
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-1.5 shadow-xs">
+                  <label className="block font-bold text-foreground">History of Present Illness (HPI)</label>
+                  <textarea
+                    rows={2}
+                    placeholder="Onset, duration, intensity, radiating pain, triggers, night pain..."
+                    value={historyOfPresentIllness}
+                    onChange={(e) => setHistoryOfPresentIllness(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background p-3 outline-none focus:border-primary font-medium"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold mb-1">Physician Contact No.</label>
+              </div>
+
+              {/* Medical History */}
+              <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3 shadow-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-foreground uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                    <HeartPulse className="size-3.5 text-rose-600" />
+                    Past Medical History & Systemic Status
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">Select tags or add new</span>
+                </div>
+
+                {selectedMedicalHistory.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedMedicalHistory.map((cond) => (
+                      <span
+                        key={cond}
+                        className="inline-flex items-center gap-1 rounded-lg bg-rose-50 border border-rose-200 px-2.5 py-1 text-[11px] font-bold text-rose-800 shadow-2xs"
+                      >
+                        {cond}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedMedicalHistory(selectedMedicalHistory.filter((c) => c !== cond))}
+                          className="hover:text-destructive cursor-pointer font-bold ml-0.5"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-2 border border-border/60 rounded-xl bg-background shadow-inner">
+                  {medicalMaster.map((cond) => {
+                    const isSel = selectedMedicalHistory.includes(cond);
+                    return (
+                      <button
+                        key={cond}
+                        type="button"
+                        onClick={() => {
+                          if (isSel) {
+                            setSelectedMedicalHistory(selectedMedicalHistory.filter((c) => c !== cond));
+                          } else {
+                            setSelectedMedicalHistory([...selectedMedicalHistory, cond]);
+                          }
+                        }}
+                        className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold border transition cursor-pointer ${
+                          isSel
+                            ? "bg-rose-600 text-white border-rose-700 shadow-2xs"
+                            : "border-border/60 bg-muted/30 text-muted-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {cond}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
                   <input
                     type="text"
-                    placeholder="Doctor contact number"
-                    value={physicianContact}
-                    onChange={(e) => setPhysicianContact(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs font-bold"
+                    placeholder="Type new medical condition & press enter..."
+                    value={newMedicalInput}
+                    onChange={(e) => setNewMedicalInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddMedicalHistory(newMedicalInput);
+                      }
+                    }}
+                    className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs w-64 outline-none focus:border-primary shadow-2xs font-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAddMedicalHistory(newMedicalInput)}
+                    className="rounded-xl bg-secondary px-3.5 py-1.5 text-xs font-bold cursor-pointer hover:opacity-90 shadow-2xs"
+                  >
+                    + Add Condition
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-border/40">
+                  <div>
+                    <label className="block font-bold mb-1">Medications Currently Taking</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Metformin 500mg, Telmisartan 40mg"
+                      value={medications}
+                      onChange={(e) => setMedications(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1">Consulting Physician</label>
+                    <input
+                      type="text"
+                      placeholder="Physician / Dr. Name"
+                      value={physicianName}
+                      onChange={(e) => setPhysicianName(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-medium"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1">Physician Contact No.</label>
+                    <input
+                      type="text"
+                      placeholder="Phone number"
+                      value={physicianContact}
+                      onChange={(e) => setPhysicianContact(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs font-bold"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Past Dental & Extraoral */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-1 shadow-xs">
+                  <label className="block font-bold text-foreground">Past Dental History</label>
+                  <input
+                    type="text"
+                    placeholder="Previous extractions, fillings, root canals, trauma, local anesthesia allergy..."
+                    value={pastDentalHistory}
+                    onChange={(e) => setPastDentalHistory(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-medium"
+                  />
+                </div>
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-1 shadow-xs">
+                  <label className="block font-bold text-foreground">Extraoral Examination</label>
+                  <input
+                    type="text"
+                    placeholder="Facial asymmetry, lymph nodes, swelling, TMJ clicking, tenderness..."
+                    value={extraoralExam}
+                    onChange={(e) => setExtraoralExam(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-medium"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block font-bold mb-1">Past Dental History</label>
-                <input
-                  type="text"
-                  placeholder="Previous extractions, fillings, root canals, trauma..."
-                  value={pastDentalHistory}
-                  onChange={(e) => setPastDentalHistory(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-medium"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Extraoral Examination</label>
-                <input
-                  type="text"
-                  placeholder="Facial asymmetry, lymph nodes, swelling, TMJ clicking..."
-                  value={extraoralExam}
-                  onChange={(e) => setExtraoralExam(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-medium"
-                />
-              </div>
-            </div>
-
-            {/* Hard Tissue Odontogram */}
-            <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xs">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3 gap-2">
+            {/* PHASE 2: HARD TISSUE ODONTOGRAM */}
+            <div id="sec-odontogram" className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xs">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
                 <div>
-                  <h3 className="font-extrabold text-sm text-foreground">Intraoral Examination — Hard Tissue Odontogram</h3>
+                  <h3 className="font-extrabold text-sm text-foreground flex items-center gap-2">
+                    <span className="p-1 rounded-lg bg-indigo-50 text-indigo-600">
+                      <Layers className="size-4" />
+                    </span>
+                    Intraoral Examination — Hard Tissue Odontogram
+                  </h3>
                   <p className="text-[11px] text-muted-foreground mt-0.5">
                     FDI Notations inside circle. Click tooth to toggle selection, carious surfaces & tenderness.
                   </p>
@@ -973,7 +1070,7 @@ export function ClinicalRecordsPage() {
                       onClick={handleAddManualTooth}
                       className="rounded-xl bg-secondary px-3 py-1.5 text-xs font-bold hover:opacity-90 cursor-pointer shadow-2xs"
                     >
-                      + Add Tooth
+                      + Add
                     </button>
                   </div>
 
@@ -1312,10 +1409,14 @@ export function ClinicalRecordsPage() {
               )}
             </div>
 
-            {/* Investigations & Vitals */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* PHASE 3: INVESTIGATIONS & VITALS */}
+            <div id="sec-investigations" className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Radiographs Deck */}
               <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs">
-                <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider">Radiographs</h4>
+                <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                  <Eye className="size-3.5 text-blue-600" />
+                  Radiographic Investigations
+                </h4>
 
                 <div className="space-y-1">
                   <label className="block font-bold text-[11px]">IOPA Tooth Numbers</label>
@@ -1364,11 +1465,11 @@ export function ClinicalRecordsPage() {
                     }}
                     className="rounded size-3.5"
                   />
-                  OPG
+                  OPG (Orthopantomogram)
                 </label>
 
                 <div className="space-y-1 pt-0.5">
-                  <label className="block font-bold text-[11px]">CBCT</label>
+                  <label className="block font-bold text-[11px]">CBCT (Cone Beam CT)</label>
                   <div className="flex items-center gap-1.5">
                     <select
                       value={cbctSelection}
@@ -1423,9 +1524,13 @@ export function ClinicalRecordsPage() {
                 </div>
               </div>
 
+              {/* Blood Investigations & Vitals Deck */}
               <div className="space-y-3">
                 <div className="rounded-2xl border border-border p-4 space-y-2.5 bg-muted/20 shadow-xs">
-                  <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider">Blood Investigations</h4>
+                  <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <Activity className="size-3.5 text-emerald-600" />
+                    Blood Investigations
+                  </h4>
                   <div className="grid grid-cols-2 gap-2">
                     {BLOOD_TESTS_OPTIONS.map((bt) => {
                       const isSel = selectedBloodTests.includes(bt);
@@ -1455,7 +1560,10 @@ export function ClinicalRecordsPage() {
                 </div>
 
                 <div className="rounded-2xl border border-border p-4 bg-muted/20 shadow-xs">
-                  <h4 className="font-extrabold text-xs text-foreground mb-2.5 uppercase tracking-wider">Vitals</h4>
+                  <h4 className="font-extrabold text-xs text-foreground mb-2.5 uppercase tracking-wider flex items-center gap-1.5">
+                    <HeartPulse className="size-3.5 text-rose-600" />
+                    Patient Vitals
+                  </h4>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-[10px] text-muted-foreground font-bold">Heart Rate</label>
@@ -1502,11 +1610,11 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Soft Tissue & Orthodontic Findings */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* PHASE 4: PERIODONTAL, OCCLUSION & ORTHODONTIC FINDINGS */}
+            <div id="sec-perio-ortho" className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-3">
-                <div>
-                  <label className="block font-bold mb-1">
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-1 shadow-xs">
+                  <label className="block font-bold text-foreground">
                     Periodontal Status (BOP / Pocket / Mobility Grade 1,2,3 / Recession)
                   </label>
                   <input
@@ -1514,11 +1622,11 @@ export function ClinicalRecordsPage() {
                     placeholder="Notes & findings..."
                     value={periodontalNotes}
                     onChange={(e) => setPeriodontalNotes(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-medium"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-medium"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold mb-1">
+                <div className="rounded-2xl border border-border bg-card p-4 space-y-1 shadow-xs">
+                  <label className="block font-bold text-foreground">
                     Occlusion (Class 1 / 2 / 3 / Deep Bite / Open Bite / Cross Bite / Overjet)
                   </label>
                   <input
@@ -1526,15 +1634,17 @@ export function ClinicalRecordsPage() {
                     placeholder="Occlusion assessment..."
                     value={occlusionNotes}
                     onChange={(e) => setOcclusionNotes(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-medium"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-medium"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-bold mb-1">Orthodontic Findings</label>
-                <div className="rounded-2xl border border-border bg-background p-3.5 space-y-2 shadow-2xs">
-                  <div className="max-h-32 overflow-y-auto space-y-1.5">
+                <div className="rounded-2xl border border-border bg-background p-4 space-y-2 shadow-xs">
+                  <label className="block font-bold text-foreground uppercase tracking-wider text-[11px]">
+                    Orthodontic Findings
+                  </label>
+                  <div className="max-h-32 overflow-y-auto space-y-1.5 pr-1">
                     {ORTHO_FINDINGS_OPTIONS.map((ortho) => {
                       const isSel = orthodonticFindings.includes(ortho);
                       return (
@@ -1569,171 +1679,179 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* Diagnosis & Prognosis Assessment */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="space-y-3 rounded-2xl border border-border bg-muted/20 p-4 flex flex-col justify-between shadow-xs">
-                <div className="space-y-2.5">
-                  <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px]">Diagnosis</label>
+            {/* PHASE 5: DIAGNOSIS, PROGNOSIS & RECALL */}
+            <div id="sec-diagnosis-prognosis" className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {/* Diagnosis Deck */}
+                <div className="space-y-3 rounded-2xl border border-border bg-muted/20 p-4 flex flex-col justify-between shadow-xs">
+                  <div className="space-y-2.5">
+                    <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px]">
+                      Diagnosis
+                    </label>
 
-                  <div className="flex flex-wrap gap-1.5 min-h-6">
-                    {diagnosisList.map((diag) => (
-                      <span
-                        key={diag}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs"
-                      >
-                        {diag}
-                        <button
-                          type="button"
-                          onClick={() => setDiagnosisList(diagnosisList.filter((d) => d !== diag))}
-                          className="hover:text-destructive cursor-pointer font-bold ml-0.5"
+                    <div className="flex flex-wrap gap-1.5 min-h-6">
+                      {diagnosisList.map((diag) => (
+                        <span
+                          key={diag}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 shadow-2xs"
                         >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="flex items-center gap-2 pt-1">
-                    <input
-                      type="text"
-                      placeholder="Type diagnosis and press Enter to save..."
-                      value={diagnosisInput}
-                      onChange={(e) => setDiagnosisInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddDiagnosis(diagnosisInput);
-                        }
-                      }}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-medium shadow-2xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleAddDiagnosis(diagnosisInput)}
-                      className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs shrink-0 cursor-pointer hover:opacity-90"
-                    >
-                      Add
-                    </button>
-                  </div>
-                </div>
-
-                <div className="pt-2.5 border-t border-border/50">
-                  <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1.5">
-                    Master Directory (Click + to select, × to remove from directory):
-                  </span>
-                  <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1.5 bg-background rounded-xl border border-border/60 shadow-inner">
-                    {diagnosisMaster.map((d) => (
-                      <span
-                        key={d}
-                        className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-muted/30 px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-muted shadow-2xs"
-                      >
-                        <button
-                          type="button"
-                          onClick={() => handleAddDiagnosis(d)}
-                          className="hover:text-foreground font-bold cursor-pointer"
-                        >
-                          + {d}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteMasterDiagnosis(d);
-                          }}
-                          title="Remove from directory"
-                          className="text-muted-foreground hover:text-destructive ml-0.5 text-[11px] cursor-pointer font-bold"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3.5 shadow-xs">
-                <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px]">Prognosis Assessment</label>
-
-                <div className="flex flex-col gap-2.5">
-                  {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
-                    const entry = prognosisData[cat];
-                    return (
-                      <div
-                        key={cat}
-                        className="rounded-xl border border-border/80 bg-background p-3 space-y-2 shadow-2xs"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-extrabold text-xs text-foreground">{cat} Prognosis</span>
-                          <select
-                            value={entry?.status || ""}
-                            onChange={(e) =>
-                              setPrognosisData({
-                                ...prognosisData,
-                                [cat]: { status: e.target.value, notes: entry?.notes || "" },
-                              })
-                            }
-                            className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold w-44"
+                          {diag}
+                          <button
+                            type="button"
+                            onClick={() => setDiagnosisList(diagnosisList.filter((d) => d !== diag))}
+                            className="hover:text-destructive cursor-pointer font-bold ml-0.5"
                           >
-                            <option value="">-- Select Status --</option>
-                            <option value="Excellent">Excellent</option>
-                            <option value="Good">Good</option>
-                            <option value="Fair">Fair</option>
-                            <option value="Compromised">Compromised</option>
-                            <option value="Poor">Poor</option>
-                          </select>
-                        </div>
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
 
-                        {entry?.status && (
-                          <input
-                            type="text"
-                            placeholder={`${cat} prognosis notes / observations...`}
-                            value={entry.notes || ""}
-                            onChange={(e) =>
-                              setPrognosisData({
-                                ...prognosisData,
-                                [cat]: { status: entry.status, notes: e.target.value },
-                              })
-                            }
-                            className="w-full rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px] outline-none focus:border-primary font-medium"
-                          />
-                        )}
-                      </div>
-                    );
-                  })}
+                    <div className="flex items-center gap-2 pt-1">
+                      <input
+                        type="text"
+                        placeholder="Type diagnosis and press Enter to save..."
+                        value={diagnosisInput}
+                        onChange={(e) => setDiagnosisInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddDiagnosis(diagnosisInput);
+                          }
+                        }}
+                        className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-medium shadow-2xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddDiagnosis(diagnosisInput)}
+                        className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs shrink-0 cursor-pointer hover:opacity-90"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-border/50">
+                    <span className="text-[10px] text-muted-foreground font-bold uppercase block mb-1.5">
+                      Master Directory (Click + to select, × to remove from directory):
+                    </span>
+                    <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1.5 bg-background rounded-xl border border-border/60 shadow-inner">
+                      {diagnosisMaster.map((d) => (
+                        <span
+                          key={d}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border/80 bg-muted/30 px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-muted shadow-2xs"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleAddDiagnosis(d)}
+                            className="hover:text-foreground font-bold cursor-pointer"
+                          >
+                            + {d}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteMasterDiagnosis(d);
+                            }}
+                            title="Remove from directory"
+                            className="text-muted-foreground hover:text-destructive ml-0.5 text-[11px] cursor-pointer font-bold"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Prognosis Deck */}
+                <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3.5 shadow-xs">
+                  <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px]">
+                    Prognosis Assessment
+                  </label>
+
+                  <div className="flex flex-col gap-2.5">
+                    {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
+                      const entry = prognosisData[cat];
+                      return (
+                        <div
+                          key={cat}
+                          className="rounded-xl border border-border/80 bg-background p-3 space-y-2 shadow-2xs"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-extrabold text-xs text-foreground">{cat} Prognosis</span>
+                            <select
+                              value={entry?.status || ""}
+                              onChange={(e) =>
+                                setPrognosisData({
+                                  ...prognosisData,
+                                  [cat]: { status: e.target.value, notes: entry?.notes || "" },
+                                })
+                              }
+                              className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold w-44"
+                            >
+                              <option value="">-- Select Status --</option>
+                              <option value="Excellent">Excellent</option>
+                              <option value="Good">Good</option>
+                              <option value="Fair">Fair</option>
+                              <option value="Compromised">Compromised</option>
+                              <option value="Poor">Poor</option>
+                            </select>
+                          </div>
+
+                          {entry?.status && (
+                            <input
+                              type="text"
+                              placeholder={`${cat} prognosis notes / observations...`}
+                              value={entry.notes || ""}
+                              onChange={(e) =>
+                                setPrognosisData({
+                                  ...prognosisData,
+                                  [cat]: { status: entry.status, notes: e.target.value },
+                                })
+                              }
+                              className="w-full rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px] outline-none focus:border-primary font-medium"
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Recall Period & Clinical Notes */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label className="block font-bold mb-1">Recall Period</label>
+                  <select
+                    value={recallPeriod}
+                    onChange={(e) => setRecallPeriod(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs font-bold"
+                  >
+                    <option value="">-- Select Recall Period --</option>
+                    <option value="1 week">1 week</option>
+                    <option value="2 week">2 week</option>
+                    <option value="1 month">1 month</option>
+                    <option value="6 month">6 month</option>
+                    <option value="1 Year">1 Year</option>
+                  </select>
+                </div>
+                <div className="md:col-span-3">
+                  <label className="block font-bold mb-1">Clinical Notes</label>
+                  <input
+                    type="text"
+                    placeholder="Additional observations, patient preferences, post-op instructions..."
+                    value={clinicalNotes}
+                    onChange={(e) => setClinicalNotes(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs font-medium"
+                  />
                 </div>
               </div>
             </div>
 
-            {/* Recall & Notes */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div>
-                <label className="block font-bold mb-1">Recall Period</label>
-                <select
-                  value={recallPeriod}
-                  onChange={(e) => setRecallPeriod(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs font-bold"
-                >
-                  <option value="">-- Select Recall Period --</option>
-                  <option value="1 week">1 week</option>
-                  <option value="2 week">2 week</option>
-                  <option value="1 month">1 month</option>
-                  <option value="6 month">6 month</option>
-                  <option value="1 Year">1 Year</option>
-                </select>
-              </div>
-              <div className="md:col-span-3">
-                <label className="block font-bold mb-1">Clinical Notes</label>
-                <input
-                  type="text"
-                  placeholder="Additional observations, patient preferences, post-op instructions..."
-                  value={clinicalNotes}
-                  onChange={(e) => setClinicalNotes(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs font-medium"
-                />
-              </div>
-            </div>
-
-            {/* Actions */}
+            {/* Actions Footer */}
             <div className="flex flex-col sm:flex-row items-center justify-between border-t border-border pt-4 gap-2">
               <button
                 type="button"
