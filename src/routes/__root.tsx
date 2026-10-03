@@ -16,6 +16,7 @@ import { AuthProvider } from "../lib/auth";
 
 const CLINIC_ACCESS_TOKEN_KEY = "clinic_portal_unlocked";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
+const STAFF_PIN_KEY = "clinic_staff_pin";
 
 function NotFoundComponent() {
   return (
@@ -149,9 +150,12 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
-    const targetPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    // 2-Tier Password System
+    const adminPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    const staffPass = localStorage.getItem(STAFF_PIN_KEY) || "CLINIC123";
 
-    if (enteredPass.trim() === targetPass.trim()) {
+    // Grant access if they enter EITHER the Staff PIN or the Admin Passphrase
+    if (enteredPass.trim() === adminPass.trim() || enteredPass.trim() === staffPass.trim()) {
       sessionStorage.setItem(CLINIC_ACCESS_TOKEN_KEY, "true");
       setIsUnlocked(true);
       setPassError(false);
@@ -192,13 +196,13 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
                 <KeyRound className="size-3.5 text-blue-400" />
-                Clinic Master Passphrase / PIN
+                Staff PIN or Admin Passphrase
               </label>
               <input
                 type="password"
                 required
                 autoFocus
-                placeholder="Enter authorized clinic PIN / password"
+                placeholder="Enter authorized credentials"
                 value={enteredPass}
                 onChange={(e) => {
                   setEnteredPass(e.target.value);
@@ -224,9 +228,19 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
             </button>
           </form>
 
-          <p className="text-[11px] text-slate-500 font-medium">
-            Default master PIN: <code className="text-slate-400 font-mono">ADMIN123</code> (customizable inside Master Entries & Clinic Settings)
-          </p>
+          <div className="text-[11px] text-slate-500 font-medium space-y-1 bg-slate-800/50 p-3 rounded-xl border border-slate-800 text-left">
+            <p className="flex justify-between">
+              <span>Front Desk / Staff PIN:</span>
+              <code className="text-slate-300 font-mono font-bold">CLINIC123</code>
+            </p>
+            <p className="flex justify-between">
+              <span>Owner Admin Passphrase:</span>
+              <code className="text-slate-300 font-mono font-bold">ADMIN123</code>
+            </p>
+            <p className="text-[9px] text-slate-500 italic text-center pt-1.5 mt-1.5 border-t border-slate-700/50">
+              Only the Admin Passphrase can delete clinical records.
+            </p>
+          </div>
         </div>
       </div>
     );
