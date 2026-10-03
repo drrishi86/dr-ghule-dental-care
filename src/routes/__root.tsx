@@ -1,6 +1,5 @@
 import { createRootRoute, Link, Outlet } from "@tanstack/react-router";
-import { TanStackRouterDevtools } from "@tanstack/router-devtools";
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense } from "react";
 import {
   LayoutDashboard,
   UserPlus,
@@ -23,8 +22,18 @@ import {
   Sparkles,
 } from "lucide-react";
 
-// Correct path to styles.css relative to src/routes/__root.tsx
+// Global CSS Import
 import "../styles.css";
+
+// Lazy load Devtools only during development
+const TanStackRouterDevtools =
+  process.env.NODE_ENV === "production"
+    ? () => null
+    : React.lazy(() =>
+        import("@tanstack/router-devtools").then((res) => ({
+          default: res.TanStackRouterDevtools,
+        }))
+      );
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -243,7 +252,9 @@ function RootComponent() {
         <Outlet />
       </main>
 
-      <TanStackRouterDevtools position="bottom-right" />
+      <Suspense fallback={null}>
+        <TanStackRouterDevtools position="bottom-right" />
+      </Suspense>
     </div>
   );
 }
