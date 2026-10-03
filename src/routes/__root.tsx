@@ -7,11 +7,15 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Lock, ShieldCheck, KeyRound, AlertCircle } from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth";
+
+const CLINIC_ACCESS_TOKEN_KEY = "clinic_portal_unlocked";
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 function NotFoundComponent() {
   return (
@@ -127,13 +131,119 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
+  const [isUnlocked, setIsUnlocked] = useState<boolean | null>(null);
+  const [enteredPass, setEnteredPass] = useState("");
+  const [passError, setPassError] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const token = sessionStorage.getItem(CLINIC_ACCESS_TOKEN_KEY);
+      if (token === "true") {
+        setIsUnlocked(true);
+      } else {
+        setIsUnlocked(false);
+      }
+    }
+  }, []);
+
+  const handleUnlock = (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+
+    if (enteredPass.trim() === targetPass.trim()) {
+      sessionStorage.setItem(CLINIC_ACCESS_TOKEN_KEY, "true");
+      setIsUnlocked(true);
+      setPassError(false);
+    } else {
+      setPassError(true);
+    }
+  };
+
+  if (isUnlocked === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-900 text-slate-100 font-sans">
+        <div className="flex items-center gap-2 text-sm font-bold">
+          <div className="size-5 rounded-full border-2 border-blue-500 border-t-transparent animate-spin" />
+          <span>Securing practice workspace...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isUnlocked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 font-sans p-6 text-slate-100">
+        <div className="max-w-md w-full bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6 text-center">
+          <div className="size-16 rounded-2xl bg-blue-600/10 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto shadow-inner">
+            <Lock className="size-8" />
+          </div>
+
+          <div>
+            <h1 className="text-xl font-extrabold tracking-tight text-white">
+              Dr. Ghule Dental Care & Root Canal Centre
+            </h1>
+            <p className="text-xs text-slate-400 mt-1 font-medium">
+              Private Clinical Software · Authorized Practice Access Only
+            </p>
+          </div>
+
+          <form onSubmit={handleUnlock} className="space-y-4 text-left">
+            <div>
+              <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
+                <KeyRound className="size-3.5 text-blue-400" />
+                Clinic Master Passphrase / PIN
+              </label>
+              <input
+                type="password"
+                required
+                autoFocus
+                placeholder="Enter authorized clinic PIN / password"
+                value={enteredPass}
+                onChange={(e) => {
+                  setEnteredPass(e.target.value);
+                  setPassError(false);
+                }}
+                className="w-full rounded-2xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-sm text-white outline-none focus:border-blue-500 transition-colors tracking-widest font-mono"
+              />
+            </div>
+
+            {passError && (
+              <div className="flex items-center gap-1.5 text-rose-400 text-xs font-bold bg-rose-500/10 border border-rose-500/20 p-2.5 rounded-xl">
+                <AlertCircle className="size-4 shrink-0" />
+                <span>Incorrect credentials. Unauthorized access prohibited.</span>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 py-3 text-xs font-extrabold text-white shadow-lg shadow-blue-600/20 transition-all cursor-pointer"
+            >
+              <ShieldCheck className="size-4" />
+              Unlock Practice Workspace
+            </button>
+          </form>
+
+          <p className="text-[11px] text-slate-500 font-medium">
+            Default master PIN: <code className="text-slate-400 font-mono">ADMIN123</code> (customizable inside Master Entries & Clinic Settings)
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Outlet />
+        <ClinicSecurityGatekeeper>
+          <Outlet />
+        </ClinicSecurityGatekeeper>
       </AuthProvider>
     </QueryClientProvider>
   );
