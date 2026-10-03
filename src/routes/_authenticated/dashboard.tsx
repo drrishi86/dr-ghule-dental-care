@@ -19,6 +19,8 @@ import {
   UserCheck,
   UserX,
   Hourglass,
+  ArrowUpRight,
+  Sparkles,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -49,7 +51,6 @@ const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 
-// Helper to parse both ISO dates (YYYY-MM-DD) and Indian locale dates (DD/MM/YYYY or DD-MM-YYYY)
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   if (fallbackIso) {
     const dIso = new Date(fallbackIso);
@@ -58,7 +59,6 @@ function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   if (!rawDate) return null;
   const trimmed = String(rawDate).trim();
 
-  // Match DD/MM/YYYY or DD-MM-YYYY
   const dmyMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
   if (dmyMatch) {
     const day = Number(dmyMatch[1]);
@@ -67,7 +67,6 @@ function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
     return new Date(year, month, day);
   }
 
-  // Match YYYY-MM-DD
   const ymdMatch = trimmed.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
   if (ymdMatch) {
     const year = Number(ymdMatch[1]);
@@ -106,15 +105,12 @@ export function DashboardView() {
   const [loading, setLoading] = useState(true);
   const user = getCurrentUserSession();
 
-  // Organized Dashboard Section Tab State
   const [activeDashboardTab, setActiveDashboardTab] = useState<
     "todayAndCollection" | "followUps" | "dues" | "watchlist" | "all"
   >("todayAndCollection");
 
-  // Collection Period Filter State: Daily / Weekly / Monthly
   const [collectionPeriod, setCollectionPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
 
-  // Calendar State for Follow-Up Box
   const todayObj = new Date();
   const todayStr = todayObj.toISOString().slice(0, 10);
   const [calMonth, setCalMonth] = useState(todayObj.getMonth());
@@ -124,7 +120,6 @@ export function DashboardView() {
     "upcoming" | "missed" | "grace" | "visited" | "selected"
   >("upcoming");
 
-  // Detect if this session is in Receptionist Mode
   const isReceptionist = user.role === "receptionist";
 
   useEffect(() => {
@@ -159,7 +154,6 @@ export function DashboardView() {
   const todayAppointments = appointments.filter((a) => a.date === todayStr);
   const totalPatients = patients.length;
 
-  // Outstanding Dues Calculations
   const patientsWithDues = patients.filter(
     (p) => Number(p.outstandingBalance || 0) > 0
   );
@@ -172,7 +166,6 @@ export function DashboardView() {
     0
   );
 
-  // Date range check for Daily / Weekly / Monthly Collection filter
   const isDateWithinSelectedPeriod = (d: Date | null): boolean => {
     if (!d) return false;
     const now = new Date();
@@ -199,7 +192,6 @@ export function DashboardView() {
     );
   };
 
-  // Synced Collection Breakdown (Consultation, IOPA, Treatment / Procedure Cost)
   const collectionStats = (() => {
     let consultationCollected = 0;
     let iopaCollected = 0;
@@ -282,14 +274,12 @@ export function DashboardView() {
     };
   })();
 
-  // Treatment Pending Watchlist
   const treatmentPendingWatchlist = patients
     .filter(
       (p) => Number(p.clinicalExamCount || 0) > 0 || Number(p.outstandingBalance || 0) > 0
     )
     .slice(0, 8);
 
-  // Unified Follow-Up Records (with Visited, Grace, and Automatic Missed status)
   const allFollowUps: AppointmentRecord[] = (() => {
     const fromAppointments = appointments.filter(
       (a) =>
@@ -326,7 +316,6 @@ export function DashboardView() {
     );
   })();
 
-  // Follow-Up Categories: Visited, Grace Period, and Automatic Missed (>7 days past due)
   const isFollowUpVisited = (item: AppointmentRecord) => {
     return item.status === "Completed";
   };
@@ -334,14 +323,12 @@ export function DashboardView() {
   const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
   const nowMs = new Date(todayStr).getTime();
 
-  // Patient missed follow-up ONLY IF date has passed AND > 7 days have elapsed without visit
   const isFollowUpMissed = (item: AppointmentRecord) => {
     if (isFollowUpVisited(item) || !item.date) return false;
     const targetMs = new Date(item.date).getTime();
     return nowMs > targetMs + ONE_WEEK_MS;
   };
 
-  // Follow-up date has passed but is still within the 1-week grace window
   const isFollowUpInGrace = (item: AppointmentRecord) => {
     if (isFollowUpVisited(item) || !item.date) return false;
     const targetMs = new Date(item.date).getTime();
@@ -353,7 +340,6 @@ export function DashboardView() {
   const graceFollowUps = allFollowUps.filter((f) => isFollowUpInGrace(f));
   const visitedFollowUps = allFollowUps.filter((f) => isFollowUpVisited(f));
 
-  // Count of follow-ups per date for Calendar badges
   const followUpCountByDate = allFollowUps.reduce((acc, item) => {
     if (item.date) {
       acc[item.date] = (acc[item.date] || 0) + 1;
@@ -361,7 +347,6 @@ export function DashboardView() {
     return acc;
   }, {} as Record<string, number>);
 
-  // Filtered follow-ups to display in the list
   const displayedFollowUps = (() => {
     if (followUpFilterMode === "selected") {
       return allFollowUps.filter((f) => f.date === selectedFollowUpDate);
@@ -375,11 +360,9 @@ export function DashboardView() {
     if (followUpFilterMode === "visited") {
       return visitedFollowUps;
     }
-    // Default Upcoming view: Shows Missed pinned to top, followed by Grace, then Upcoming
     return [...missedFollowUps, ...graceFollowUps, ...upcomingFollowUps];
   })();
 
-  // Calendar Grid Helpers
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
   const firstDayOfWeek = new Date(calYear, calMonth, 1).getDay();
 
@@ -409,7 +392,6 @@ export function DashboardView() {
     setFollowUpFilterMode("selected");
   };
 
-  // Toggle Visited / Completed vs Scheduled
   const handleToggleFollowUpVisited = async (appt: AppointmentRecord) => {
     const newStatus = appt.status === "Completed" ? "Scheduled" : "Completed";
 
@@ -473,22 +455,23 @@ export function DashboardView() {
   };
 
   return (
-    <div className="space-y-5 font-sans">
+    <div className="space-y-6 font-sans">
       {/* 1. TOP EXECUTIVE HEADER & QUICK ACTIONS BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
-            Welcome back, {user.name}
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+            <span>Welcome back, {user.name}</span>
+            <Sparkles className="size-4 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
             Clinic Overview for {todayDateFormatted}
           </p>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
           <Link
             to="/registration"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5"
           >
             <UserPlus className="size-3.5" />
             <span>Register Patient</span>
@@ -496,7 +479,7 @@ export function DashboardView() {
 
           <Link
             to="/appointments"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5"
           >
             <Calendar className="size-3.5 text-blue-600" />
             <span>Book Slot</span>
@@ -504,7 +487,7 @@ export function DashboardView() {
 
           <Link
             to="/billing"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-xs transition"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5"
           >
             <Receipt className="size-3.5 text-emerald-600" />
             <span>New Bill</span>
@@ -512,90 +495,92 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 2. EXECUTIVE KPI SUMMARY STRIP */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Card 1: Total Patients */}
+      {/* 2. COLORFUL & INTERACTIVE EXECUTIVE KPI SUMMARY STRIP */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Total Patients (Sky Blue Gradient) */}
         <div
           onClick={() => navigate({ to: "/registration" })}
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between cursor-pointer hover:border-blue-400 transition"
+          className="group relative bg-gradient-to-br from-white via-sky-50/30 to-blue-50/40 p-5 rounded-2xl border border-sky-100 hover:border-sky-300 border-t-4 border-t-blue-500 shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-1 cursor-pointer flex flex-col justify-between"
           title="Click to open Patient Directory"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 group-hover:text-blue-700 transition-colors">
               Total Patients
             </span>
-            <span className="p-1.5 bg-blue-50 text-blue-600 rounded-lg">
+            <span className="p-2 bg-blue-100/70 text-blue-600 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-all shadow-xs">
               <Users className="size-4" />
             </span>
           </div>
-          <div className="mt-2">
-            <div className="text-2xl font-bold text-slate-900 font-mono">
+          <div className="mt-3">
+            <div className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight">
               {loading ? "..." : totalPatients}
             </div>
-            <p className="text-[10px] text-blue-600 font-semibold mt-0.5">
-              Active in clinic directory →
+            <p className="text-[11px] text-blue-600 font-semibold mt-1 flex items-center gap-1 group-hover:gap-1.5 transition-all">
+              <span>Active in clinic directory</span>
+              <ArrowUpRight className="size-3" />
             </p>
           </div>
         </div>
 
-        {/* Card 2: Today's Schedule */}
+        {/* Card 2: Today's Schedule (Emerald Mint Gradient) */}
         <div
           onClick={() => setActiveDashboardTab("todayAndCollection")}
-          className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between cursor-pointer hover:border-blue-400 transition"
+          className="group relative bg-gradient-to-br from-white via-emerald-50/30 to-teal-50/40 p-5 rounded-2xl border border-emerald-100 hover:border-emerald-300 border-t-4 border-t-emerald-500 shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-1 cursor-pointer flex flex-col justify-between"
           title="Click to view Today's Schedule"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 group-hover:text-emerald-700 transition-colors">
               Today's Schedule
             </span>
-            <span className="p-1.5 bg-emerald-50 text-emerald-600 rounded-lg">
+            <span className="p-2 bg-emerald-100/70 text-emerald-600 rounded-xl group-hover:bg-emerald-600 group-hover:text-white transition-all shadow-xs">
               <Calendar className="size-4" />
             </span>
           </div>
-          <div className="mt-2">
-            <div className="text-2xl font-bold text-slate-900 font-mono">
+          <div className="mt-3">
+            <div className="text-3xl font-extrabold text-slate-900 font-mono tracking-tight">
               {loading ? "..." : todayAppointments.length}
             </div>
-            <p className="text-[10px] text-emerald-600 font-semibold mt-0.5">
-              Appointment(s) booked today →
+            <p className="text-[11px] text-emerald-600 font-semibold mt-1 flex items-center gap-1 group-hover:gap-1.5 transition-all">
+              <span>Appointment(s) booked today</span>
+              <ArrowUpRight className="size-3" />
             </p>
           </div>
         </div>
 
-        {/* Card 3: Scheduled Follow-Ups (with Automatic Missed beyond 7 days) */}
+        {/* Card 3: Scheduled Follow-Ups (Violet Indigo Gradient) */}
         <div
           onClick={() => setActiveDashboardTab("followUps")}
-          className="bg-white p-4 rounded-2xl border border-indigo-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-indigo-400 transition"
+          className="group relative bg-gradient-to-br from-white via-indigo-50/30 to-purple-50/40 p-5 rounded-2xl border border-indigo-100 hover:border-indigo-300 border-t-4 border-t-indigo-500 shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-1 cursor-pointer flex flex-col justify-between"
           title="Click to open Follow-Up Calendar & Notes"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 group-hover:text-indigo-700 transition-colors">
               Follow-Up Surveillance
             </span>
-            <span className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg">
+            <span className="p-2 bg-indigo-100/70 text-indigo-600 rounded-xl group-hover:bg-indigo-600 group-hover:text-white transition-all shadow-xs">
               <CalendarCheck className="size-4" />
             </span>
           </div>
-          <div className="mt-2">
+          <div className="mt-3">
             <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-indigo-600 font-mono">
+              <span className="text-3xl font-extrabold text-indigo-600 font-mono tracking-tight">
                 {loading ? "..." : upcomingFollowUps.length}
               </span>
-              <span className="text-[11px] text-slate-500">Upcoming</span>
+              <span className="text-xs text-slate-500 font-medium">Upcoming</span>
             </div>
-            <div className="flex items-center gap-1.5 mt-1 text-[10px] font-bold flex-wrap">
+            <div className="flex items-center gap-1.5 mt-1.5 text-[10px] font-bold flex-wrap">
               {missedFollowUps.length > 0 && (
-                <span className="text-red-700 bg-red-100 px-1.5 py-0.5 rounded border border-red-300 font-black animate-pulse">
+                <span className="text-red-700 bg-red-100/80 px-2 py-0.5 rounded-md border border-red-200 font-black animate-pulse">
                   {missedFollowUps.length} Missed (&gt;7d)
                 </span>
               )}
               {graceFollowUps.length > 0 && (
-                <span className="text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                <span className="text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-md border border-amber-200">
                   {graceFollowUps.length} Grace (≤7d)
                 </span>
               )}
               {visitedFollowUps.length > 0 && (
-                <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                <span className="text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded-md border border-emerald-200">
                   {visitedFollowUps.length} Visited
                 </span>
               )}
@@ -603,26 +588,27 @@ export function DashboardView() {
           </div>
         </div>
 
-        {/* Card 4: Outstanding Patient Dues */}
+        {/* Card 4: Outstanding Patient Dues (Warm Amber Gradient) */}
         <div
           onClick={() => setActiveDashboardTab("dues")}
-          className="bg-white p-4 rounded-2xl border border-amber-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-amber-400 transition"
+          className="group relative bg-gradient-to-br from-white via-amber-50/30 to-orange-50/40 p-5 rounded-2xl border border-amber-100 hover:border-amber-300 border-t-4 border-t-amber-500 shadow-xs hover:shadow-md transition-all duration-200 hover:-translate-y-1 cursor-pointer flex flex-col justify-between"
           title="Click to view Outstanding Patient Dues"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 group-hover:text-amber-700 transition-colors">
               Outstanding Dues
             </span>
-            <span className="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
+            <span className="p-2 bg-amber-100/70 text-amber-600 rounded-xl group-hover:bg-amber-600 group-hover:text-white transition-all shadow-xs">
               <AlertCircle className="size-4" />
             </span>
           </div>
-          <div className="mt-2">
-            <div className="text-2xl font-bold text-amber-600 font-mono">
+          <div className="mt-3">
+            <div className="text-3xl font-extrabold text-amber-600 font-mono tracking-tight">
               ₹{loading ? "..." : totalOutstandingDuesAmount.toLocaleString("en-IN")}
             </div>
-            <p className="text-[10px] text-amber-700 font-semibold mt-0.5">
-              {patientsWithDues.length} patient(s) with pending balance →
+            <p className="text-[11px] text-amber-700 font-semibold mt-1 flex items-center gap-1 group-hover:gap-1.5 transition-all">
+              <span>{patientsWithDues.length} patient(s) with balance</span>
+              <ArrowUpRight className="size-3" />
             </p>
           </div>
         </div>
@@ -634,9 +620,9 @@ export function DashboardView() {
           <button
             type="button"
             onClick={() => setActiveDashboardTab("todayAndCollection")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer ${
               activeDashboardTab === "todayAndCollection"
-                ? "bg-blue-600 text-white shadow-xs"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
@@ -649,16 +635,16 @@ export function DashboardView() {
           <button
             type="button"
             onClick={() => setActiveDashboardTab("followUps")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer ${
               activeDashboardTab === "followUps"
-                ? "bg-blue-600 text-white shadow-xs"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             <CalendarCheck className="size-3.5" />
-            2. Follow-Up Calendar & Notes ({allFollowUps.length})
+            <span>2. Follow-Up Calendar & Notes ({allFollowUps.length})</span>
             {missedFollowUps.length > 0 && (
-              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-red-600 text-white">
+              <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-red-500 text-white animate-pulse">
                 {missedFollowUps.length} Missed
               </span>
             )}
@@ -667,9 +653,9 @@ export function DashboardView() {
           <button
             type="button"
             onClick={() => setActiveDashboardTab("dues")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer ${
               activeDashboardTab === "dues"
-                ? "bg-blue-600 text-white shadow-xs"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
@@ -680,9 +666,9 @@ export function DashboardView() {
           <button
             type="button"
             onClick={() => setActiveDashboardTab("watchlist")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer ${
               activeDashboardTab === "watchlist"
-                ? "bg-blue-600 text-white shadow-xs"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
@@ -694,10 +680,10 @@ export function DashboardView() {
         <button
           type="button"
           onClick={() => setActiveDashboardTab("all")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold border transition cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] font-bold border transition-all cursor-pointer ${
             activeDashboardTab === "all"
               ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-              : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900"
+              : "border-slate-200 bg-slate-50 text-slate-600 hover:text-slate-900 hover:bg-slate-100"
           }`}
         >
           <Layers className="size-3.5" />
@@ -709,14 +695,14 @@ export function DashboardView() {
           TAB 1: TODAY'S SCHEDULE & CLINIC COLLECTION SUMMARY
          ===================================================================================== */}
       {(activeDashboardTab === "todayAndCollection" || activeDashboardTab === "all") && (
-        <div className={`grid gap-4 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
+        <div className={`grid gap-5 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
           {/* Left Card: Today's Appointments Schedule */}
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
-              <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/40">
                 <div>
                   <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
+                    <span className="p-1.5 rounded-lg bg-blue-100 text-blue-700 shadow-2xs">
                       <Calendar className="size-4" />
                     </span>
                     Today's Schedule ({todayAppointments.length})
@@ -727,30 +713,34 @@ export function DashboardView() {
                 </div>
                 <Link
                   to="/appointments"
-                  className="text-xs font-bold text-blue-600 hover:text-blue-700"
+                  className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group"
                 >
-                  Open Calendar →
+                  <span>Open Calendar</span>
+                  <span className="group-hover:translate-x-0.5 transition-transform">→</span>
                 </Link>
               </div>
 
               <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
                 {todayAppointments.length === 0 ? (
-                  <div className="p-8 text-center">
-                    <p className="text-xs sm:text-sm font-semibold text-slate-600">
+                  <div className="p-10 text-center space-y-2">
+                    <div className="mx-auto size-12 rounded-2xl bg-blue-50 text-blue-400 flex items-center justify-center">
+                      <Calendar className="size-6" />
+                    </div>
+                    <p className="text-xs sm:text-sm font-semibold text-slate-700">
                       No appointments scheduled for today.
                     </p>
-                    <p className="text-[11px] text-slate-400 mt-1">
-                      Click &quot;Book Slot&quot; at the top right to schedule a patient visit.
+                    <p className="text-[11px] text-slate-400 max-w-xs mx-auto">
+                      Click &quot;Book Slot&quot; at the top right to schedule a patient consultation.
                     </p>
                   </div>
                 ) : (
                   todayAppointments.map((appt) => (
                     <div
                       key={appt.id}
-                      className="p-3.5 sm:p-4 flex items-center justify-between gap-2 hover:bg-slate-50/80 transition"
+                      className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
                     >
                       <div className="flex items-center gap-3">
-                        <span className="px-2.5 py-1 text-xs font-mono font-bold bg-blue-50 text-blue-700 rounded-lg border border-blue-100 whitespace-nowrap">
+                        <span className="px-3 py-1.5 text-xs font-mono font-bold bg-blue-50 text-blue-700 rounded-xl border border-blue-100 whitespace-nowrap shadow-2xs">
                           {appt.timeSlot}
                         </span>
                         <div>
@@ -763,7 +753,7 @@ export function DashboardView() {
                         </div>
                       </div>
 
-                      <span className="px-2.5 py-0.5 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-md">
+                      <span className="px-3 py-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg shadow-2xs">
                         {appt.status}
                       </span>
                     </div>
@@ -772,7 +762,7 @@ export function DashboardView() {
               </div>
             </div>
 
-            <div className="p-3 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+            <div className="p-3.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
               <span>Showing live schedule for {todayStr}</span>
               <Link to="/appointments" className="font-bold text-blue-600 hover:text-blue-700">
                 + Book New Appointment →
@@ -782,11 +772,11 @@ export function DashboardView() {
 
           {/* Right Card: Doctor-Only Clinic Collection Summary */}
           {!isReceptionist && (
-            <div className="bg-white p-4 sm:p-5 rounded-2xl border border-emerald-200/80 shadow-xs flex flex-col justify-between space-y-4">
+            <div className="bg-white p-5 rounded-2xl border border-emerald-200/90 shadow-xs flex flex-col justify-between space-y-4 hover:border-emerald-300 transition-colors">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
                   <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600">
+                    <span className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700 shadow-2xs">
                       <IndianRupee className="size-4" />
                     </span>
                     Clinic Collection Summary
@@ -796,15 +786,15 @@ export function DashboardView() {
                   </p>
                 </div>
 
-                <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold self-start sm:self-auto shrink-0">
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold self-start sm:self-auto shrink-0 shadow-2xs">
                   {(["daily", "weekly", "monthly"] as const).map((period) => (
                     <button
                       key={period}
                       type="button"
                       onClick={() => setCollectionPeriod(period)}
-                      className={`px-2.5 py-1 rounded-lg capitalize transition cursor-pointer ${
+                      className={`px-3 py-1 rounded-lg capitalize transition-all cursor-pointer ${
                         collectionPeriod === period
-                          ? "bg-white text-emerald-700 shadow-xs font-bold"
+                          ? "bg-white text-emerald-800 shadow-xs font-bold"
                           : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -815,43 +805,44 @@ export function DashboardView() {
               </div>
 
               {/* Total Period Collection Banner */}
-              <div className="flex items-baseline justify-between bg-emerald-50/50 border border-emerald-200/70 rounded-xl px-4 py-3">
+              <div className="flex items-baseline justify-between bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-emerald-500/5 border border-emerald-200/90 rounded-2xl px-5 py-4 shadow-2xs">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 block">
                     {periodLabels[collectionPeriod]}
                   </span>
-                  <div className="text-2xl sm:text-3xl font-bold text-emerald-600 font-mono mt-0.5">
+                  <div className="text-3xl sm:text-4xl font-extrabold text-emerald-600 font-mono mt-0.5 tracking-tight">
                     ₹{loading ? "..." : collectionStats.totalPeriodCollected.toLocaleString("en-IN")}
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-slate-500 block">Cumulative Total</span>
-                  <span className="text-xs font-mono font-bold text-slate-700">
+                  <span className="text-[10px] text-slate-500 block uppercase font-bold">Cumulative Total</span>
+                  <span className="text-sm font-mono font-bold text-slate-800">
                     ₹{loading ? "..." : totalAllTimeCollections.toLocaleString("en-IN")}
                   </span>
                 </div>
               </div>
 
               {/* 3-Column Synced Breakdown */}
-              <div className="grid grid-cols-3 gap-2.5 text-xs">
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-1.5">
+              <div className="grid grid-cols-3 gap-3 text-xs">
+                {/* 1. Consultation */}
+                <div className="rounded-xl border border-blue-200/80 bg-blue-50/40 p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">
+                    <span className="text-[10px] font-bold uppercase text-blue-900">
                       1. Consultation
                     </span>
-                    <span className="text-[9px] font-mono font-bold text-blue-600">
+                    <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded">
                       {getPercentage(
                         collectionStats.consultationCollected,
                         collectionStats.totalPeriodCollected
                       )}%
                     </span>
                   </div>
-                  <span className="text-sm sm:text-base font-mono font-bold text-slate-900 block">
+                  <span className="text-base sm:text-lg font-mono font-extrabold text-blue-900 block">
                     ₹{loading ? "..." : collectionStats.consultationCollected.toLocaleString("en-IN")}
                   </span>
-                  <div className="w-full h-1 bg-slate-200 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-blue-200/70 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-blue-600 rounded-full"
+                      className="h-full bg-blue-600 rounded-full transition-all duration-500"
                       style={{
                         width: `${getPercentage(
                           collectionStats.consultationCollected,
@@ -862,24 +853,25 @@ export function DashboardView() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-1.5">
+                {/* 2. IOPA Charges */}
+                <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">
+                    <span className="text-[10px] font-bold uppercase text-indigo-900">
                       2. IOPA Charges
                     </span>
-                    <span className="text-[9px] font-mono font-bold text-indigo-600">
+                    <span className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">
                       {getPercentage(
                         collectionStats.iopaCollected,
                         collectionStats.totalPeriodCollected
                       )}%
                     </span>
                   </div>
-                  <span className="text-sm sm:text-base font-mono font-bold text-slate-900 block">
+                  <span className="text-base sm:text-lg font-mono font-extrabold text-indigo-900 block">
                     ₹{loading ? "..." : collectionStats.iopaCollected.toLocaleString("en-IN")}
                   </span>
-                  <div className="w-full h-1 bg-slate-200 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-indigo-200/70 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-indigo-600 rounded-full"
+                      className="h-full bg-indigo-600 rounded-full transition-all duration-500"
                       style={{
                         width: `${getPercentage(
                           collectionStats.iopaCollected,
@@ -890,24 +882,25 @@ export function DashboardView() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-1.5">
+                {/* 3. Treatment Cost */}
+                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/40 p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase text-slate-500">
+                    <span className="text-[10px] font-bold uppercase text-emerald-900">
                       3. Treatment Cost
                     </span>
-                    <span className="text-[9px] font-mono font-bold text-emerald-600">
+                    <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
                       {getPercentage(
                         collectionStats.treatmentCollected,
                         collectionStats.totalPeriodCollected
                       )}%
                     </span>
                   </div>
-                  <span className="text-sm sm:text-base font-mono font-bold text-emerald-600 block">
+                  <span className="text-base sm:text-lg font-mono font-extrabold text-emerald-700 block">
                     ₹{loading ? "..." : collectionStats.treatmentCollected.toLocaleString("en-IN")}
                   </span>
-                  <div className="w-full h-1 bg-slate-200 rounded-full overflow-hidden">
+                  <div className="w-full h-1.5 bg-emerald-200/70 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-emerald-600 rounded-full"
+                      className="h-full bg-emerald-600 rounded-full transition-all duration-500"
                       style={{
                         width: `${getPercentage(
                           collectionStats.treatmentCollected,
@@ -923,9 +916,10 @@ export function DashboardView() {
                 <span>Auto-synced with Registration, Billing & Receipts</span>
                 <Link
                   to="/analysis"
-                  className="font-bold text-blue-600 hover:text-blue-700"
+                  className="font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1"
                 >
-                  View Detailed Analytics →
+                  <span>View Detailed Analytics</span>
+                  <span>→</span>
                 </Link>
               </div>
             </div>
@@ -938,9 +932,9 @@ export function DashboardView() {
          ===================================================================================== */}
       {(activeDashboardTab === "followUps" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-indigo-200 shadow-xs overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-indigo-50/40">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-indigo-600 text-white shadow-xs">
+          <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-gradient-to-r from-indigo-50/60 via-purple-50/30 to-blue-50/40">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-indigo-600 text-white shadow-xs">
                 <CalendarCheck className="size-5" />
               </div>
               <div>
@@ -953,15 +947,15 @@ export function DashboardView() {
               </div>
             </div>
 
-            {/* Filter Modes: Upcoming / Missed (>7d Red) / Grace (≤7d Amber) / Visited (Green) / Selected */}
+            {/* Filter Modes */}
             <div className="flex items-center gap-1.5 flex-wrap">
-              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+              <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold shadow-2xs">
                 <button
                   type="button"
                   onClick={() => setFollowUpFilterMode("upcoming")}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     followUpFilterMode === "upcoming"
-                      ? "bg-white text-indigo-600 shadow-xs font-bold"
+                      ? "bg-white text-indigo-700 shadow-xs font-bold"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -971,7 +965,7 @@ export function DashboardView() {
                 <button
                   type="button"
                   onClick={() => setFollowUpFilterMode("missed")}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                     followUpFilterMode === "missed"
                       ? "bg-red-600 text-white shadow-xs font-black"
                       : "text-red-700 hover:bg-red-50 font-bold"
@@ -984,7 +978,7 @@ export function DashboardView() {
                 <button
                   type="button"
                   onClick={() => setFollowUpFilterMode("grace")}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                     followUpFilterMode === "grace"
                       ? "bg-amber-500 text-white shadow-xs font-bold"
                       : "text-amber-800 hover:bg-amber-50 font-semibold"
@@ -997,7 +991,7 @@ export function DashboardView() {
                 <button
                   type="button"
                   onClick={() => setFollowUpFilterMode("visited")}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                     followUpFilterMode === "visited"
                       ? "bg-emerald-600 text-white shadow-xs font-bold"
                       : "text-emerald-700 hover:bg-emerald-50 font-semibold"
@@ -1010,9 +1004,9 @@ export function DashboardView() {
                 <button
                   type="button"
                   onClick={() => setFollowUpFilterMode("selected")}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     followUpFilterMode === "selected"
-                      ? "bg-white text-indigo-600 shadow-xs font-bold"
+                      ? "bg-white text-indigo-700 shadow-xs font-bold"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -1024,16 +1018,16 @@ export function DashboardView() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
             {/* Left Column: Interactive Monthly Calendar View */}
-            <div className="lg:col-span-5 p-4 sm:p-5 space-y-3">
+            <div className="lg:col-span-5 p-5 space-y-3.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-900">
                   {MONTH_NAMES[calMonth]} {calYear}
                 </h3>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={handlePrevMonth}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
+                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer shadow-2xs"
                     title="Previous Month"
                   >
                     <ChevronLeft className="size-4" />
@@ -1041,14 +1035,14 @@ export function DashboardView() {
                   <button
                     type="button"
                     onClick={handleGoToToday}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                    className="px-3 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer shadow-2xs"
                   >
                     Today
                   </button>
                   <button
                     type="button"
                     onClick={handleNextMonth}
-                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
+                    className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer shadow-2xs"
                     title="Next Month"
                   >
                     <ChevronRight className="size-4" />
@@ -1066,7 +1060,7 @@ export function DashboardView() {
               </div>
 
               {/* Calendar Days Matrix */}
-              <div className="grid grid-cols-7 gap-1 text-xs">
+              <div className="grid grid-cols-7 gap-1.5 text-xs">
                 {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
                   <div key={`empty_${idx}`} className="h-10 rounded-lg" />
                 ))}
@@ -1095,9 +1089,9 @@ export function DashboardView() {
                         setSelectedFollowUpDate(dateIso);
                         setFollowUpFilterMode("selected");
                       }}
-                      className={`h-11 rounded-xl flex flex-col items-center justify-center relative transition border cursor-pointer ${
+                      className={`h-11 rounded-xl flex flex-col items-center justify-center relative transition-all border cursor-pointer ${
                         isSelected
-                          ? "bg-indigo-600 text-white border-indigo-600 font-bold shadow-xs"
+                          ? "bg-indigo-600 text-white border-indigo-600 font-bold shadow-sm"
                           : isToday
                           ? "bg-indigo-50 text-indigo-700 border-indigo-300 font-bold"
                           : hasMissed
@@ -1112,7 +1106,7 @@ export function DashboardView() {
                       <span className="text-xs leading-none">{dayNum}</span>
                       {count > 0 && (
                         <span
-                          className={`mt-1 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold leading-tight ${
+                          className={`mt-1 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold leading-tight shadow-2xs ${
                             isSelected
                               ? "bg-white text-indigo-700"
                               : hasMissed
@@ -1131,30 +1125,30 @@ export function DashboardView() {
               </div>
 
               {/* Legend Footer */}
-              <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 flex-wrap gap-2">
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2.5 rounded-full bg-red-600 inline-block" />
+              <div className="pt-3 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 flex-wrap gap-2">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-red-600 inline-block" />
                   Missed (&gt;7d)
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2.5 rounded-full bg-amber-500 inline-block" />
-                  Grace Window (≤7d)
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-amber-500 inline-block" />
+                  Grace (≤7d)
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2.5 rounded-full bg-emerald-600 inline-block" />
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-emerald-600 inline-block" />
                   Visited
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2.5 rounded-full bg-indigo-600 inline-block" />
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="size-2 rounded-full bg-indigo-600 inline-block" />
                   Scheduled
                 </span>
               </div>
             </div>
 
             {/* Right Column: Scheduled Patients & Follow-Up Notes List */}
-            <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between space-y-4">
+            <div className="lg:col-span-7 p-5 flex flex-col justify-between space-y-4">
               <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
                     <h3 className="text-xs sm:text-sm font-bold text-slate-900">
                       {followUpFilterMode === "selected"
@@ -1174,13 +1168,13 @@ export function DashboardView() {
                     </p>
                   </div>
                   <span
-                    className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                    className={`px-3 py-1 rounded-full text-xs font-bold shadow-2xs ${
                       followUpFilterMode === "missed"
-                        ? "bg-red-100 text-red-700 border border-red-300"
+                        ? "bg-red-100 text-red-800 border border-red-300"
                         : followUpFilterMode === "grace"
-                        ? "bg-amber-100 text-amber-800 border border-amber-300"
+                        ? "bg-amber-100 text-amber-900 border border-amber-300"
                         : followUpFilterMode === "visited"
-                        ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
+                        ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
                         : "bg-indigo-50 text-indigo-700 border border-indigo-200"
                     }`}
                   >
@@ -1189,11 +1183,11 @@ export function DashboardView() {
                 </div>
 
                 {displayedFollowUps.length === 0 ? (
-                  <div className="py-10 text-center space-y-2">
-                    <div className="mx-auto size-10 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
-                      <CalendarCheck className="size-5" />
+                  <div className="py-12 text-center space-y-2">
+                    <div className="mx-auto size-12 rounded-2xl bg-indigo-50 text-indigo-400 flex items-center justify-center">
+                      <CalendarCheck className="size-6" />
                     </div>
-                    <p className="text-xs sm:text-sm font-semibold text-slate-600">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-700">
                       {followUpFilterMode === "missed"
                         ? "Zero missed patients! No one is overdue beyond the 7-day grace window."
                         : followUpFilterMode === "grace"
@@ -1207,7 +1201,7 @@ export function DashboardView() {
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                  <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
                     {displayedFollowUps.map((item) => {
                       const matchedPatient = patients.find(
                         (p) => String(p.id) === String(item.patientId)
@@ -1220,20 +1214,19 @@ export function DashboardView() {
                       return (
                         <div
                           key={item.id}
-                          className={`p-3.5 rounded-xl border transition ${
+                          className={`p-4 rounded-xl border transition-all duration-200 hover:-translate-y-0.5 ${
                             isMissed
-                              ? "bg-red-50/80 border-red-300 shadow-xs"
+                              ? "bg-gradient-to-r from-red-50/90 via-red-50/50 to-white border-red-300 shadow-xs"
                               : inGrace
-                              ? "bg-amber-50/60 border-amber-300"
+                              ? "bg-gradient-to-r from-amber-50/80 via-amber-50/40 to-white border-amber-300 shadow-2xs"
                               : isVisited
-                              ? "bg-emerald-50/60 border-emerald-300"
+                              ? "bg-gradient-to-r from-emerald-50/70 via-emerald-50/30 to-white border-emerald-300 shadow-2xs"
                               : "bg-white border-slate-200 hover:border-indigo-300 shadow-2xs"
                           }`}
                         >
-                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                            <div className="space-y-1">
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                            <div className="space-y-1.5">
                               <div className="flex items-center gap-2 flex-wrap">
-                                {/* NAME: PERMANENT BIG BOLD BRIGHT RED IF MISSED (>7d), GREEN IF VISITED */}
                                 {isMissed ? (
                                   <span className="text-sm sm:text-base font-black text-red-600 tracking-wide uppercase">
                                     🚨 {item.patientName} (MISSED VISIT — OVERDUE &gt;7D)
@@ -1252,7 +1245,7 @@ export function DashboardView() {
                                   </span>
                                 )}
 
-                                <span className="font-mono text-[10px] font-bold bg-white/80 px-2 py-0.5 rounded-md border border-slate-200">
+                                <span className="font-mono text-[10px] font-bold bg-white px-2 py-0.5 rounded-md border border-slate-200 shadow-2xs">
                                   Reg: {item.registrationId || matchedPatient?.registrationId || "—"}
                                 </span>
                                 {phoneStr && (
@@ -1264,7 +1257,7 @@ export function DashboardView() {
 
                               {/* Follow-Up Clinical Note Box */}
                               <div
-                                className={`mt-1.5 p-2 rounded-lg border text-xs flex items-start gap-1.5 ${
+                                className={`p-2.5 rounded-xl border text-xs flex items-start gap-2 ${
                                   isMissed
                                     ? "bg-red-100/70 border-red-200 text-red-950 font-medium"
                                     : inGrace
@@ -1306,7 +1299,7 @@ export function DashboardView() {
                             <div className="flex sm:flex-col items-end justify-between gap-2 shrink-0">
                               <div className="text-right">
                                 <span
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[11px] font-black shadow-2xs ${
+                                  className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg font-mono text-[11px] font-black shadow-xs ${
                                     isMissed
                                       ? "bg-red-600 text-white"
                                       : inGrace
@@ -1329,7 +1322,7 @@ export function DashboardView() {
                                   type="button"
                                   onClick={() => handleShareFollowUpWhatsApp(item)}
                                   title="Send WhatsApp Reminder / Recall"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition-colors cursor-pointer shadow-2xs"
                                 >
                                   <Share2 className="size-3" />
                                   <span>WhatsApp</span>
@@ -1339,13 +1332,12 @@ export function DashboardView() {
                                   type="button"
                                   onClick={() => handleOpenPatientFromFollowUp(item)}
                                   title="Open Patient File"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-bold transition cursor-pointer"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-bold transition-colors cursor-pointer shadow-2xs"
                                 >
                                   <Stethoscope className="size-3" />
                                   <span>File</span>
                                 </button>
 
-                                {/* 1-Click Visited Toggle Button */}
                                 <button
                                   type="button"
                                   onClick={() => handleToggleFollowUpVisited(item)}
@@ -1354,11 +1346,11 @@ export function DashboardView() {
                                       ? "Click to revert to Unattended"
                                       : "Click to mark as Visited (turns patient Green)"
                                   }
-                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                                  className={`inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[10px] font-bold border transition-all cursor-pointer shadow-xs ${
                                     isVisited
                                       ? "bg-emerald-600 text-white border-emerald-700"
                                       : isMissed
-                                      ? "bg-red-600 hover:bg-red-700 text-white border-red-700 font-black shadow-xs animate-bounce"
+                                      ? "bg-red-600 hover:bg-red-700 text-white border-red-700 font-black animate-bounce"
                                       : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
                                   }`}
                                 >
@@ -1395,11 +1387,11 @@ export function DashboardView() {
           TAB 3: OUTSTANDING PATIENT DUES & OVERDUE COLLECTION LEDGER
          ===================================================================================== */}
       {(activeDashboardTab === "dues" || activeDashboardTab === "all") && (
-        <div className="bg-white rounded-2xl border border-amber-200/80 shadow-xs overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden hover:border-amber-300 transition-colors">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-amber-50 text-amber-600">
+                <span className="p-1.5 rounded-lg bg-amber-100 text-amber-700 shadow-2xs">
                   <AlertCircle className="size-4" />
                 </span>
                 Outstanding Patient Dues ({patientsWithDues.length})
@@ -1410,10 +1402,10 @@ export function DashboardView() {
             </div>
             <Link
               to="/billing"
-              className="text-xs font-bold text-blue-600 hover:text-blue-700 flex items-center gap-1 transition"
+              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group"
             >
               <span>Open Billing Ledger</span>
-              <span>→</span>
+              <span className="group-hover:translate-x-0.5 transition-transform">→</span>
             </Link>
           </div>
 
@@ -1421,37 +1413,37 @@ export function DashboardView() {
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[10px] tracking-wider">
                 <tr>
-                  <th className="py-2.5 px-4">Patient Name</th>
-                  <th className="py-2.5 px-4">Reg ID</th>
-                  <th className="py-2.5 px-4">Phone</th>
-                  <th className="py-2.5 px-4 text-right">Total Paid (₹)</th>
-                  <th className="py-2.5 px-4 text-right font-bold text-amber-700">Due Amount (₹)</th>
-                  <th className="py-2.5 px-4 text-right">Action</th>
+                  <th className="py-3 px-4">Patient Name</th>
+                  <th className="py-3 px-4">Reg ID</th>
+                  <th className="py-3 px-4">Phone</th>
+                  <th className="py-3 px-4 text-right">Total Paid (₹)</th>
+                  <th className="py-3 px-4 text-right font-bold text-amber-700">Due Amount (₹)</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {patientsWithDues.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400">
+                    <td colSpan={6} className="py-10 text-center text-slate-400">
                       No pending patient dues. All accounts are settled!
                     </td>
                   </tr>
                 ) : (
                   patientsWithDues.slice(0, 10).map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/80 transition">
-                      <td className="py-2.5 px-4 font-bold text-slate-900">{p.name}</td>
-                      <td className="py-2.5 px-4 font-mono text-slate-500">{p.registrationId || "—"}</td>
-                      <td className="py-2.5 px-4 font-mono text-slate-600">{p.mobile || "—"}</td>
-                      <td className="py-2.5 px-4 font-mono font-medium text-right text-emerald-600">
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3 px-4 font-bold text-slate-900">{p.name}</td>
+                      <td className="py-3 px-4 font-mono text-slate-500">{p.registrationId || "—"}</td>
+                      <td className="py-3 px-4 font-mono text-slate-600">{p.mobile || "—"}</td>
+                      <td className="py-3 px-4 font-mono font-medium text-right text-emerald-600">
                         ₹{Number(p.totalPaid || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="py-2.5 px-4 font-mono font-bold text-right text-amber-600">
+                      <td className="py-3 px-4 font-mono font-bold text-right text-amber-600">
                         ₹{Number(p.outstandingBalance || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="py-2.5 px-4 text-right">
+                      <td className="py-3 px-4 text-right">
                         <Link
                           to="/billing"
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition"
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 px-3 py-1 rounded-lg transition-colors shadow-2xs"
                         >
                           Collect Due →
                         </Link>
@@ -1469,11 +1461,11 @@ export function DashboardView() {
           TAB 4: TREATMENT PENDING WATCHLIST
          ===================================================================================== */}
       {(activeDashboardTab === "watchlist" || activeDashboardTab === "all") && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="bg-white rounded-2xl border border-blue-200/90 shadow-xs overflow-hidden hover:border-blue-300 transition-colors">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-blue-50/40">
             <div>
               <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600">
+                <span className="p-1.5 rounded-lg bg-blue-100 text-blue-700 shadow-2xs">
                   <Stethoscope className="size-4" />
                 </span>
                 Treatment Pending Watchlist ({treatmentPendingWatchlist.length})
@@ -1484,22 +1476,23 @@ export function DashboardView() {
             </div>
             <Link
               to={isReceptionist ? "/registration" : "/treatment-plan"}
-              className="text-xs font-bold text-blue-600 hover:text-blue-700"
+              className="text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 group"
             >
-              View Details →
+              <span>View Details</span>
+              <span className="group-hover:translate-x-0.5 transition-transform">→</span>
             </Link>
           </div>
 
           <div className="divide-y divide-slate-100">
             {treatmentPendingWatchlist.length === 0 ? (
-              <div className="p-8 text-center text-slate-400 text-xs">
+              <div className="p-10 text-center text-slate-400 text-xs">
                 No active treatments pending on the watchlist.
               </div>
             ) : (
               treatmentPendingWatchlist.map((pt) => (
                 <div
                   key={pt.id}
-                  className="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition"
+                  className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
                 >
                   <div>
                     <h3 className="text-xs sm:text-sm font-bold text-slate-900">{pt.name}</h3>
@@ -1508,7 +1501,7 @@ export function DashboardView() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-1 text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-100 rounded-lg">
+                    <span className="px-3 py-1 text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-100 rounded-lg shadow-2xs">
                       {pt.clinicalExamCount || 0} Procedure(s)
                     </span>
                   </div>
