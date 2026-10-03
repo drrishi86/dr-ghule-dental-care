@@ -41,6 +41,7 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 interface EndoDetails {
   accessOpening?: string;
@@ -365,7 +366,6 @@ export function WorkdonePage() {
       setFollowUpTimeSlot(record.nextAppointmentSlot || "10:30 AM");
       setFollowUpNotes(`Follow-up for: ${record.procedureDone || "Clinical procedure"}`);
     } else {
-      // Triggered from inside "+ Add Workdone" modal between Treatment Pending & Total Treatment Completed
       const defaultPat =
         patients.find((p) => String(p.id) === String(selectedPatientId)) ||
         (patients.length > 0 ? patients[0] : null);
@@ -739,7 +739,8 @@ export function WorkdonePage() {
   };
 
   const handleConfirmDelete = async () => {
-    if (adminPassword !== "ADMIN123") {
+    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    if (adminPassword !== storedPassword) {
       setPasswordError(true);
       return;
     }
@@ -1452,7 +1453,7 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* FOLLOW-UP SCHEDULING MODAL (z-[60] so it cleanly overlays on top of Add Workdone Modal) */}
+      {/* FOLLOW-UP SCHEDULING MODAL */}
       {isFollowUpModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
@@ -1683,7 +1684,7 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* Delete Record Modal (Masked Password Prompt) */}
+      {/* Delete Record Modal (Dynamic Master Password Check) */}
       {deleteRecordId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
@@ -1708,7 +1709,7 @@ export function WorkdonePage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setDeleteRecordId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
               >
                 Cancel
               </button>
