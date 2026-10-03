@@ -14,6 +14,7 @@ import {
   ChevronDown,
   FileText,
   Loader2,
+  Wrench,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -45,11 +46,21 @@ interface EndoDetails {
   obturation?: string;
 }
 
+export interface ImplantDetails {
+  rehabTypes?: string[];
+  companyName?: string;
+  size?: string;
+  abutmentType?: string;
+  prosthesisType?: string;
+  otherNotes?: string;
+}
+
 interface WorkLogEntry {
   id: string;
   date: string;
   procedureDone: string;
   endo?: EndoDetails;
+  implant?: ImplantDetails;
   nextAppointmentDate: string;
   nextAppointmentSlot: string;
   postOpType?: string;
@@ -59,6 +70,45 @@ const DEFAULT_IRRIGATION_SOLUTIONS = [
   "5% Sod. Hypochlorite",
   "EDTA Solution",
   "Saline",
+];
+
+const REHAB_TYPE_OPTIONS = [
+  "Single Tooth",
+  "Multiple Teeth",
+  "Maxillary Arch",
+  "Mandibular Arch",
+  "Full Mouth Rehabilitation (FMR)",
+];
+
+const IMPLANT_COMPANY_SUGGESTIONS = [
+  "Bredent (SKY / copaSKY)",
+  "Osstem",
+  "Straumann",
+  "Nobel Biocare",
+  "Adin",
+  "Dentium",
+  "MegaGen",
+];
+
+const ABUTMENT_SUGGESTIONS = [
+  "Straight Abutment",
+  "Angled Abutment (15°)",
+  "Angled Abutment (25°)",
+  "Multi-Unit Abutment (MUA)",
+  "Custom Titanium Abutment",
+  "Zirconia Abutment",
+  "Healing Abutment / Cap",
+  "Locater / Ball Attachment",
+];
+
+const PROSTHESIS_SUGGESTIONS = [
+  "Screw-Retained Crown",
+  "Cement-Retained Crown",
+  "Screw-Retained Bridge",
+  "Cement-Retained Bridge",
+  "Hybrid Malo / FP-3 Denture",
+  "All-on-4 / All-on-6 Prosthesis",
+  "Implant-Supported Overdenture",
 ];
 
 const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
@@ -188,7 +238,9 @@ export function WorkdonePage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isSharingPdf, setIsSharingPdf] = useState(false);
 
+  // Clinical Popups State
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
+  const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
 
   // Centralized Follow-Up Modal State
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
@@ -208,6 +260,14 @@ export function WorkdonePage() {
         irrigationSolutions: [],
         obturation: "",
       },
+      implant: {
+        rehabTypes: ["Single Tooth"],
+        companyName: "",
+        size: "",
+        abutmentType: "",
+        prosthesisType: "",
+        otherNotes: "",
+      },
       nextAppointmentDate: "",
       nextAppointmentSlot: "10:00 AM",
       postOpType: "extraction",
@@ -225,7 +285,6 @@ export function WorkdonePage() {
           setPatients(cloudPts);
         }
 
-        // Fetch treatment plans from cloud to keep planned procedures accurate
         const { data: plansData } = await supabase
           .from("treatment_plans")
           .select("*")
@@ -234,7 +293,6 @@ export function WorkdonePage() {
           localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(plansData));
         }
 
-        // Fetch workdone records from cloud
         const { data: workData, error } = await supabase
           .from("workdone")
           .select("*")
@@ -301,6 +359,7 @@ export function WorkdonePage() {
     setActivePatientId(pId);
     setEditingRecordId(null);
     setOpenEndoRowId(null);
+    setOpenImplantRowId(null);
     setWorkLogRows([
       {
         id: `wrow_${Date.now()}_1`,
@@ -312,6 +371,14 @@ export function WorkdonePage() {
           irrigation: "",
           irrigationSolutions: [],
           obturation: "",
+        },
+        implant: {
+          rehabTypes: ["Single Tooth"],
+          companyName: "",
+          size: "",
+          abutmentType: "",
+          prosthesisType: "",
+          otherNotes: "",
         },
         nextAppointmentDate: "",
         nextAppointmentSlot: "10:00 AM",
@@ -373,6 +440,14 @@ export function WorkdonePage() {
           irrigationSolutions: [],
           obturation: "",
         },
+        implant: {
+          rehabTypes: ["Single Tooth"],
+          companyName: "",
+          size: "",
+          abutmentType: "",
+          prosthesisType: "",
+          otherNotes: "",
+        },
         nextAppointmentDate: "",
         nextAppointmentSlot: "10:00 AM",
         postOpType: "extraction",
@@ -384,6 +459,7 @@ export function WorkdonePage() {
     if (workLogRows.length > 1) {
       setWorkLogRows(workLogRows.filter((r) => r.id !== id));
       if (openEndoRowId === id) setOpenEndoRowId(null);
+      if (openImplantRowId === id) setOpenImplantRowId(null);
     }
   };
 
@@ -393,6 +469,7 @@ export function WorkdonePage() {
     );
   };
 
+  // Endo Helpers
   const handleUpdateEndoField = (rowId: string, field: keyof EndoDetails, value: any) => {
     setWorkLogRows(
       workLogRows.map((r) => {
@@ -427,6 +504,41 @@ export function WorkdonePage() {
     );
   };
 
+  // Implant Helpers
+  const handleUpdateImplantField = (rowId: string, field: keyof ImplantDetails, value: any) => {
+    setWorkLogRows(
+      workLogRows.map((r) => {
+        if (r.id === rowId) {
+          const currentImp = r.implant || {};
+          return {
+            ...r,
+            implant: { ...currentImp, [field]: value },
+          };
+        }
+        return r;
+      })
+    );
+  };
+
+  const handleToggleImplantRehabType = (rowId: string, type: string) => {
+    setWorkLogRows(
+      workLogRows.map((r) => {
+        if (r.id === rowId) {
+          const currentImp = r.implant || {};
+          const currentTypes = currentImp.rehabTypes || [];
+          const updated = currentTypes.includes(type)
+            ? currentTypes.filter((t) => t !== type)
+            : [...currentTypes, type];
+          return {
+            ...r,
+            implant: { ...currentImp, rehabTypes: updated },
+          };
+        }
+        return r;
+      })
+    );
+  };
+
   const syncAppointmentsToStore = async (pat: Patient, dateStr: string, slot: string, notes: string) => {
     if (!dateStr) return;
     try {
@@ -445,9 +557,7 @@ export function WorkdonePage() {
         status: "Scheduled",
       };
       localStorage.setItem(APPOINTMENTS_STORAGE_KEY, JSON.stringify([newAppointment, ...appList]));
-
-      // Sync appointment to cloud via clinicStore helper
-      await upsertAppointmentToCloud(newAppointment);
+      await supabase.from("appointments").upsert(newAppointment);
     } catch (e) {
       console.error("Failed to sync appointment:", e);
     }
@@ -475,6 +585,8 @@ export function WorkdonePage() {
       const combinedProcedures = rowsToSave
         .map((r) => {
           let desc = r.procedureDone;
+
+          // Append Endo Module notes
           const e = r.endo;
           const endoParts: string[] = [];
           if (e?.accessOpening) endoParts.push(`Access: ${e.accessOpening}`);
@@ -482,12 +594,29 @@ export function WorkdonePage() {
           if (e?.irrigationSolutions && e.irrigationSolutions.length > 0) {
             endoParts.push(`Irrigation: ${e.irrigationSolutions.join(", ")}`);
           }
-          if (e?.irrigation) endoParts.push(`Irrigation Notes: ${e.irrigation}`);
+          if (e?.irrigation) endoParts.push(`Notes: ${e.irrigation}`);
           if (e?.obturation) endoParts.push(`Obt-: ${e.obturation}`);
 
           if (endoParts.length > 0) {
             desc = desc ? `${desc} [Endo: ${endoParts.join(" | ")}]` : `Endo: ${endoParts.join(" | ")}`;
           }
+
+          // Append Implant Module notes
+          const imp = r.implant;
+          const impParts: string[] = [];
+          if (imp?.rehabTypes && imp.rehabTypes.length > 0) {
+            impParts.push(`Rehab: ${imp.rehabTypes.join(", ")}`);
+          }
+          if (imp?.companyName) impParts.push(`System: ${imp.companyName}`);
+          if (imp?.size) impParts.push(`Size: ${imp.size}`);
+          if (imp?.abutmentType) impParts.push(`Abutment: ${imp.abutmentType}`);
+          if (imp?.prosthesisType) impParts.push(`Prosthesis: ${imp.prosthesisType}`);
+          if (imp?.otherNotes) impParts.push(`Notes: ${imp.otherNotes}`);
+
+          if (impParts.length > 0) {
+            desc = desc ? `${desc} [Implant: ${impParts.join(" | ")}]` : `Implant: ${impParts.join(" | ")}`;
+          }
+
           return desc;
         })
         .filter(Boolean)
@@ -584,7 +713,7 @@ export function WorkdonePage() {
 
   return (
     <div className="space-y-4">
-      {/* Print Specific CSS to isolate sheet and remove screen headers */}
+      {/* Print Specific CSS */}
       <style>{`
         @media print {
           body * {
@@ -614,7 +743,7 @@ export function WorkdonePage() {
             Workdone Manager & Clinical Work Log
           </h1>
           <p className="text-xs text-muted-foreground">
-            Recorded clinical work log, specialized Endo module, post-op instructions sheet generator, and cloud sync.
+            Specialized Endo & Implant Modules, tooth-by-tooth procedures log, Marathi post-op instructions sheet, and cloud sync.
           </p>
         </div>
         <button
@@ -743,6 +872,14 @@ export function WorkdonePage() {
                                     irrigationSolutions: [],
                                     obturation: "",
                                   },
+                                  implant: {
+                                    rehabTypes: ["Single Tooth"],
+                                    companyName: "",
+                                    size: "",
+                                    abutmentType: "",
+                                    prosthesisType: "",
+                                    otherNotes: "",
+                                  },
                                   nextAppointmentDate: record.nextAppointmentDate || "",
                                   nextAppointmentSlot: record.nextAppointmentSlot || "10:00 AM",
                                   postOpType: "extraction",
@@ -785,10 +922,10 @@ export function WorkdonePage() {
         </div>
       </div>
 
-      {/* Add Workdone Modal with Endo Module */}
+      {/* Add Workdone Modal with Endo & Implant Modules */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
-          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4 text-xs font-sans">
+          <div className="w-full max-w-6xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4 text-xs font-sans">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -796,7 +933,7 @@ export function WorkdonePage() {
                   {editingRecordId ? "Edit Workdone Entry" : "Add Workdone & Treatment Log"}
                 </h2>
                 <p className="text-[10px] text-muted-foreground">
-                  Record procedures performed, access specialized Endo module, sync next appointment, and select post-op instructions sheet.
+                  Record procedures performed, access specialized Endo & Implant modules, sync next appointment, and select post-op instructions sheet.
                 </p>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
@@ -900,13 +1037,14 @@ export function WorkdonePage() {
                 <table className="w-full text-left">
                   <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
                     <tr>
-                      <th className="p-2.5 w-10">Sr. No.</th>
+                      <th className="p-2.5 w-10">#</th>
                       <th className="p-2.5 w-28">Date</th>
-                      <th className="p-2.5">Workdone</th>
-                      <th className="p-2.5 w-36">Endo Module</th>
-                      <th className="p-2.5 w-44">Post-Op Sheet</th>
+                      <th className="p-2.5">Workdone Description</th>
+                      <th className="p-2.5 w-32">Endo Module</th>
+                      <th className="p-2.5 w-32">Implant Module</th>
+                      <th className="p-2.5 w-40">Post-Op Sheet</th>
                       <th className="p-2.5 w-48">Next Appointment</th>
-                      <th className="p-2.5 w-10 text-right"></th>
+                      <th className="p-2.5 w-8 text-right"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
@@ -918,6 +1056,16 @@ export function WorkdonePage() {
                         (row.endo?.irrigationSolutions && row.endo.irrigationSolutions.length > 0) ||
                         row.endo?.irrigation ||
                         row.endo?.obturation
+                      );
+
+                      const isImplantOpen = openImplantRowId === row.id;
+                      const hasImplantData = Boolean(
+                        (row.implant?.rehabTypes && row.implant.rehabTypes.length > 0 && row.implant.rehabTypes[0] !== "Single Tooth") ||
+                        row.implant?.companyName ||
+                        row.implant?.size ||
+                        row.implant?.abutmentType ||
+                        row.implant?.prosthesisType ||
+                        row.implant?.otherNotes
                       );
 
                       return (
@@ -934,18 +1082,21 @@ export function WorkdonePage() {
                           <td className="p-2.5">
                             <input
                               type="text"
-                              placeholder="e.g. BMP done wrt 46, calcium hydroxide dressing given..."
+                              placeholder="e.g. Tooth #46 implant placed / BMP done..."
                               value={row.procedureDone}
                               onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
                               className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-primary"
                             />
                           </td>
 
-                          {/* Endo Module Column */}
+                          {/* 1. ENDO MODULE COLUMN */}
                           <td className="p-2.5 relative">
                             <button
                               type="button"
-                              onClick={() => setOpenEndoRowId(isEndoOpen ? null : row.id)}
+                              onClick={() => {
+                                setOpenEndoRowId(isEndoOpen ? null : row.id);
+                                if (!isEndoOpen) setOpenImplantRowId(null);
+                              }}
                               className={`w-full inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
                                 hasEndoData
                                   ? "bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300"
@@ -1062,6 +1213,176 @@ export function WorkdonePage() {
                             )}
                           </td>
 
+                          {/* 2. IMPLANT MODULE COLUMN */}
+                          <td className="p-2.5 relative">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenImplantRowId(isImplantOpen ? null : row.id);
+                                if (!isImplantOpen) setOpenEndoRowId(null);
+                              }}
+                              className={`w-full inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                                hasImplantData
+                                  ? "bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/40 dark:text-sky-300"
+                                  : "border-border bg-background text-muted-foreground hover:bg-muted"
+                              }`}
+                            >
+                              <span className="flex items-center gap-1">
+                                <Wrench className="size-3 text-sky-600" />
+                                {hasImplantData ? "Implant (Logged)" : "Implant Module"}
+                              </span>
+                              <ChevronDown className={`size-3 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
+                            </button>
+
+                            {/* Implant Popup Panel */}
+                            {isImplantOpen && (
+                              <div className="absolute right-0 top-full z-50 mt-1 w-[440px] rounded-2xl border border-sky-300 bg-card p-4 shadow-2xl space-y-3 dark:border-sky-800">
+                                <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                                  <span className="font-bold text-xs text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                                    <Wrench className="size-3.5" />
+                                    Implant Clinical Specifications (Row #{idx + 1})
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setOpenImplantRowId(null)}
+                                    className="text-muted-foreground hover:text-foreground cursor-pointer"
+                                  >
+                                    <X className="size-3.5" />
+                                  </button>
+                                </div>
+
+                                <div className="space-y-2.5 text-xs">
+                                  {/* 1. Type of Implant Rehabilitation (Multi-Select) */}
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-muted-foreground mb-1">
+                                      1. Type of Implant Rehabilitation (Select 1 or more):
+                                    </label>
+                                    <div className="flex flex-wrap gap-1">
+                                      {REHAB_TYPE_OPTIONS.map((opt) => {
+                                        const isSel = (row.implant?.rehabTypes || []).includes(opt);
+                                        return (
+                                          <button
+                                            key={opt}
+                                            type="button"
+                                            onClick={() => handleToggleImplantRehabType(row.id, opt)}
+                                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition cursor-pointer ${
+                                              isSel
+                                                ? "bg-sky-600 text-white border-sky-700"
+                                                : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
+                                            }`}
+                                          >
+                                            {isSel ? "✓ " : "+ "}
+                                            {opt}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* 2. Implant Company Name & Implant Size */}
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                        2. Implant Company:
+                                      </label>
+                                      <input
+                                        type="text"
+                                        list="implant-companies-list"
+                                        placeholder="e.g. Bredent SKY / Osstem..."
+                                        value={row.implant?.companyName || ""}
+                                        onChange={(e) => handleUpdateImplantField(row.id, "companyName", e.target.value)}
+                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500 font-semibold"
+                                      />
+                                      <datalist id="implant-companies-list">
+                                        {IMPLANT_COMPANY_SUGGESTIONS.map((c) => (
+                                          <option key={c} value={c} />
+                                        ))}
+                                      </datalist>
+                                    </div>
+
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                        3. Implant Size:
+                                      </label>
+                                      <input
+                                        type="text"
+                                        placeholder="e.g. Ø 4.0 x 10 mm"
+                                        value={row.implant?.size || ""}
+                                        onChange={(e) => handleUpdateImplantField(row.id, "size", e.target.value)}
+                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500 font-mono"
+                                      />
+                                    </div>
+                                  </div>
+
+                                  {/* 3. Abutment Type & Prosthesis Type */}
+                                  <div className="grid grid-cols-2 gap-2">
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                        4. Abutment Type:
+                                      </label>
+                                      <input
+                                        type="text"
+                                        list="implant-abutment-list"
+                                        placeholder="Straight / Angled / MUA..."
+                                        value={row.implant?.abutmentType || ""}
+                                        onChange={(e) => handleUpdateImplantField(row.id, "abutmentType", e.target.value)}
+                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
+                                      />
+                                      <datalist id="implant-abutment-list">
+                                        {ABUTMENT_SUGGESTIONS.map((a) => (
+                                          <option key={a} value={a} />
+                                        ))}
+                                      </datalist>
+                                    </div>
+
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                        5. Prosthesis Type:
+                                      </label>
+                                      <input
+                                        type="text"
+                                        list="implant-prosthesis-list"
+                                        placeholder="Screw-Retained Crown..."
+                                        value={row.implant?.prosthesisType || ""}
+                                        onChange={(e) => handleUpdateImplantField(row.id, "prosthesisType", e.target.value)}
+                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
+                                      />
+                                      <datalist id="implant-prosthesis-list">
+                                        {PROSTHESIS_SUGGESTIONS.map((p) => (
+                                          <option key={p} value={p} />
+                                        ))}
+                                      </datalist>
+                                    </div>
+                                  </div>
+
+                                  {/* 4. Any Other / Surgical Notes */}
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                      6. Additional Surgical / Prosthetic Notes:
+                                    </label>
+                                    <input
+                                      type="text"
+                                      placeholder="e.g. Insertion Torque: 35 Ncm, GBR done, healing cap placed..."
+                                      value={row.implant?.otherNotes || ""}
+                                      onChange={(e) => handleUpdateImplantField(row.id, "otherNotes", e.target.value)}
+                                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="flex justify-end pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setOpenImplantRowId(null)}
+                                    className="rounded-lg bg-sky-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-sky-700 cursor-pointer"
+                                  >
+                                    Done
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </td>
+
                           {/* Post-Op Template Selector Column */}
                           <td className="p-2.5">
                             <select
@@ -1121,7 +1442,7 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* Treatment Status Section with Follow-Up Button Between Treatment Pending & Total Treatment Completed */}
+            {/* Treatment Status Section with Follow-Up Button */}
             <div className="rounded-xl border border-border bg-muted/20 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <span className="font-bold text-foreground block">Treatment Status</span>
@@ -1142,7 +1463,6 @@ export function WorkdonePage() {
                   Treatment Pending
                 </button>
 
-                {/* Colored Follow-Up Button Placed Between Treatment Pending & Total Treatment Completed */}
                 <button
                   type="button"
                   onClick={() => openFollowUp()}
@@ -1216,7 +1536,6 @@ export function WorkdonePage() {
         patients={patients}
         defaultPatient={followUpPatient}
         onSaved={async (newAppt) => {
-          // If workdone modal is open, auto-populate the latest row's appointment fields
           if (isModalOpen && workLogRows.length > 0) {
             const lastIdx = workLogRows.length - 1;
             setWorkLogRows(
@@ -1241,7 +1560,7 @@ export function WorkdonePage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
             
-            {/* Modal Title Bar (Excluded in print) */}
+            {/* Modal Title Bar */}
             <div className="print:hidden flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <FileText className="size-4 text-primary" />
@@ -1252,7 +1571,7 @@ export function WorkdonePage() {
               </button>
             </div>
 
-            {/* Post-Op Selector Bar (Excluded in print) */}
+            {/* Post-Op Selector Bar */}
             <div className="print:hidden flex items-center gap-2 bg-muted/40 p-2.5 rounded-xl border border-border">
               <span className="font-bold text-[11px] text-muted-foreground">Instruction Sheet:</span>
               <select
