@@ -34,7 +34,6 @@ export const Route = createFileRoute("/_authenticated")({
     // Intercept unauthorized URL visits and redirect to the root login page (/)
     if (typeof window !== "undefined") {
       const session = getCurrentUserSession();
-      // Use .name instead of .username
       if (!session || !session.name) {
         throw redirect({
           to: "/",
@@ -259,158 +258,158 @@ export function AuthenticatedLayout() {
   }
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen bg-slate-50/60 font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900">
+    <div className="flex flex-col lg:flex-row min-h-screen bg-slate-50/60 font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
+      
       {/* ---------------- 1. MOBILE TOP HEADER (Phones: lg:hidden) ---------------- */}
-      <header className="lg:hidden sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-2.5 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2.5">
+      <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between shadow-xs">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="p-1.5 -ml-1 text-slate-700 hover:bg-slate-100/80 rounded-lg transition"
+            className="p-1.5 -ml-1.5 text-slate-700 hover:bg-slate-100/80 rounded-lg transition"
             aria-label="Open Navigation Menu"
           >
-            <Menu className="size-5" />
+            <Menu className="size-6" />
           </button>
-          <div className="size-8 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+          <div className="size-9 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
             DG
           </div>
           <div>
-            <h1 className="text-xs font-bold leading-tight text-slate-900">Dr. Ghule Dental Care</h1>
-            <p className="text-[10px] text-slate-500 font-medium">Root Canal & Implant Centre</p>
+            <h1 className="text-[13px] font-bold leading-tight text-slate-900">Dr. Ghule Dental</h1>
+            <p className="text-[10px] text-slate-500 font-medium">Root Canal & Implant</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70">
+        <div className="flex items-center gap-2.5">
+          <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/70 shadow-2xs">
             {user.role === "dentist" ? "Doctor" : "Reception"}
           </span>
-          <button
-            type="button"
-            onClick={handleLogout}
-            title="Sign Out"
-            className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-slate-100 transition"
-          >
-            <LogOut className="size-4" />
-          </button>
         </div>
       </header>
 
-      {/* ---------------- 2. MOBILE SLIDE-OVER DRAWER (lg:hidden) ---------------- */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div
-            className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs transition-opacity"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-          <div className="relative w-72 max-w-[85vw] bg-white h-full shadow-2xl p-4 flex flex-col justify-between z-10 overflow-y-auto">
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="flex items-center gap-2.5">
-                  <div className="size-9 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
-                    DG
-                  </div>
-                  <div>
-                    <h2 className="text-xs font-bold text-slate-900">Dr. Ghule Dental</h2>
-                    <p className="text-[10px] text-slate-500">{user.name}</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition"
-                >
-                  <X className="size-5" />
-                </button>
-              </div>
+      {/* ---------------- 2. SMOOTH ANIMATED MOBILE SLIDE-OVER DRAWER (lg:hidden) ---------------- */}
+      
+      {/* Backdrop Fade */}
+      <div
+        className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden z-40 ${
+          mobileMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+        }`}
+        onClick={() => setMobileMenuOpen(false)}
+        aria-hidden="true"
+      />
 
-              <nav className="space-y-1">
-                {visibleNavLinks.map((item) => {
-                  const active = currentPath === item.path;
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.path}
-                      to={item.path}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={`flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium transition ${
-                        active
-                          ? "bg-blue-600 text-white font-semibold shadow-xs"
-                          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-                      }`}
-                    >
-                      <Icon className={`size-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`} />
-                      <span>{item.label}</span>
-                    </Link>
-                  );
-                })}
-              </nav>
+      {/* Sliding Drawer */}
+      <div
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white shadow-2xl ring-1 ring-slate-900/5 transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="space-y-4 p-4">
+          <div className="flex items-center justify-between pb-4 border-b border-slate-100">
+            <div className="flex items-center gap-3">
+              <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+                DG
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">Dr. Ghule Dental</h2>
+                <p className="text-[11px] text-slate-500 font-medium">{user.name}</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="p-2 -mr-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition"
+            >
+              <X className="size-5" />
+            </button>
+          </div>
 
-            <div className="pt-4 border-t border-slate-100 space-y-3">
-              {user.role === "dentist" && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleBackup();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition"
-                  >
-                    <Database className="size-3.5" />
-                    <span>Backup</span>
-                  </button>
-                  <label className="flex-1 inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold py-1.5 px-2 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-700 transition cursor-pointer">
-                    <Upload className="size-3.5" />
-                    <span>Restore</span>
-                    <input type="file" accept=".json" onChange={handleRestore} className="hidden" />
-                  </label>
-                </div>
-              )}
-
-              <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs font-medium">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    handleDentistSwitchClick();
-                  }}
-                  className={`flex-1 py-1 rounded-md text-[11px] transition ${
-                    user.role === "dentist"
-                      ? "bg-blue-600 text-white font-semibold shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
+          <nav className="space-y-1">
+            {visibleNavLinks.map((item) => {
+              const active = currentPath === item.path;
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 px-3 py-3 rounded-xl text-[13px] font-bold transition ${
+                    active
+                      ? "bg-blue-600 text-white shadow-md shadow-blue-500/20 translate-x-1"
+                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
                   }`}
                 >
-                  Dentist
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRole("receptionist");
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`flex-1 py-1 rounded-md text-[11px] transition ${
-                    user.role === "receptionist"
-                      ? "bg-blue-600 text-white font-semibold shadow-xs"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Receptionist
-                </button>
-              </div>
+                  <Icon className={`size-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`} />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
 
+        <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/50">
+          {user.role === "dentist" && (
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={handleLogout}
-                className="w-full flex items-center justify-center gap-2 py-2 text-xs font-bold text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition"
+                onClick={() => {
+                  handleBackup();
+                  setMobileMenuOpen(false);
+                }}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-2 bg-white shadow-2xs border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-700 transition"
               >
-                <LogOut className="size-4" />
-                <span>Sign Out</span>
+                <Database className="size-4 text-blue-600" />
+                <span>Backup</span>
               </button>
+              <label className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-2 bg-white shadow-2xs border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-700 transition cursor-pointer">
+                <Upload className="size-4 text-blue-600" />
+                <span>Restore</span>
+                <input type="file" accept=".json" onChange={handleRestore} className="hidden" />
+              </label>
             </div>
+          )}
+
+          <div className="flex rounded-xl bg-slate-200/60 p-1 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                handleDentistSwitchClick();
+              }}
+              className={`flex-1 py-2 rounded-lg transition ${
+                user.role === "dentist"
+                  ? "bg-white text-blue-700 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Dentist Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setRole("receptionist");
+                setMobileMenuOpen(false);
+              }}
+              className={`flex-1 py-2 rounded-lg transition ${
+                user.role === "receptionist"
+                  ? "bg-white text-blue-700 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Receptionist Mode
+            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="w-full flex items-center justify-center gap-2 py-3 mt-2 text-[13px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl hover:bg-red-100 transition"
+          >
+            <LogOut className="size-4" />
+            <span>Secure Sign Out</span>
+          </button>
         </div>
-      )}
+      </div>
 
       {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR (hidden lg:flex) ---------------- */}
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)]">
@@ -459,7 +458,6 @@ export function AuthenticatedLayout() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/40">
-          {/* Backup & Restore: Strictly for Dentist */}
           {user.role === "dentist" && (
             <div className="flex items-center gap-1.5">
               <button
@@ -540,36 +538,37 @@ export function AuthenticatedLayout() {
 
       {/* ---------------- ROLE SWITCH PASSWORD MODAL ---------------- */}
       {showRolePasswordModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-3">
-            <div className="flex items-center gap-2 text-blue-600 font-bold text-sm">
-              <Lock className="size-4" />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center gap-2.5 text-blue-700 font-extrabold text-sm border-b border-slate-100 pb-3">
+              <span className="p-1.5 bg-blue-50 rounded-lg"><Lock className="size-4" /></span>
               Owner Dentist Authentication
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-[13px] text-slate-600 font-medium">
               Switching to Dentist Mode requires the administrator password:
             </p>
             <input
               type="password"
+              autoFocus
               placeholder="Enter password..."
               value={rolePassword}
               onChange={(e) => {
                 setRolePassword(e.target.value);
                 setRolePasswordError(false);
               }}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs outline-none focus:border-blue-500 tracking-widest text-slate-900"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 tracking-widest text-slate-900 transition-all font-mono"
             />
-            {rolePasswordError && <p className="text-[11px] font-bold text-red-500">Incorrect password!</p>}
+            {rolePasswordError && <p className="text-[11px] font-bold text-red-500 bg-red-50 p-2 rounded-lg border border-red-100">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setShowRolePasswordModal(false)}
-                className="rounded-xl border border-slate-200 px-3.5 py-1.5 text-xs text-slate-500 hover:bg-slate-50 cursor-pointer font-semibold"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs text-slate-600 hover:bg-slate-50 cursor-pointer font-bold transition-colors"
               >
                 Cancel
               </button>
               <button
                 onClick={confirmDentistSwitch}
-                className="rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer shadow-xs"
+                className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer shadow-md shadow-blue-500/20 transition-all"
               >
                 Authenticate
               </button>
