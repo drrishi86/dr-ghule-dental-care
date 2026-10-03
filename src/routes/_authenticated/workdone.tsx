@@ -15,6 +15,7 @@ import {
   FileText,
   Loader2,
   Wrench,
+  Layers,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -37,6 +38,9 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
+const IMPLANT_LIBRARY_KEY = "clinic_implant_library_master";
+const BONE_GRAFT_LIBRARY_KEY = "clinic_bone_graft_library_master";
+const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
 
 interface EndoDetails {
   accessOpening?: string;
@@ -52,6 +56,8 @@ export interface ImplantDetails {
   size?: string;
   abutmentType?: string;
   prosthesisType?: string;
+  boneGraft?: string;
+  membrane?: string;
   otherNotes?: string;
 }
 
@@ -78,37 +84,6 @@ const REHAB_TYPE_OPTIONS = [
   "Maxillary Arch",
   "Mandibular Arch",
   "Full Mouth Rehabilitation (FMR)",
-];
-
-const IMPLANT_COMPANY_SUGGESTIONS = [
-  "Bredent (SKY / copaSKY)",
-  "Osstem",
-  "Straumann",
-  "Nobel Biocare",
-  "Adin",
-  "Dentium",
-  "MegaGen",
-];
-
-const ABUTMENT_SUGGESTIONS = [
-  "Straight Abutment",
-  "Angled Abutment (15°)",
-  "Angled Abutment (25°)",
-  "Multi-Unit Abutment (MUA)",
-  "Custom Titanium Abutment",
-  "Zirconia Abutment",
-  "Healing Abutment / Cap",
-  "Locater / Ball Attachment",
-];
-
-const PROSTHESIS_SUGGESTIONS = [
-  "Screw-Retained Crown",
-  "Cement-Retained Crown",
-  "Screw-Retained Bridge",
-  "Cement-Retained Bridge",
-  "Hybrid Malo / FP-3 Denture",
-  "All-on-4 / All-on-6 Prosthesis",
-  "Implant-Supported Overdenture",
 ];
 
 const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
@@ -242,6 +217,23 @@ export function WorkdonePage() {
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
 
+  // Master Libraries fetched from settings
+  const [implantLibraries, setImplantLibraries] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [boneGraftLibraries, setBoneGraftLibraries] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(BONE_GRAFT_LIBRARY_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+  const [membraneLibraries, setMembraneLibraries] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    const saved = localStorage.getItem(MEMBRANE_LIBRARY_KEY);
+    return saved ? JSON.parse(saved) : [];
+  });
+
   // Centralized Follow-Up Modal State
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
@@ -266,6 +258,8 @@ export function WorkdonePage() {
         size: "",
         abutmentType: "",
         prosthesisType: "",
+        boneGraft: "",
+        membrane: "",
         otherNotes: "",
       },
       nextAppointmentDate: "",
@@ -276,7 +270,7 @@ export function WorkdonePage() {
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
   const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
 
-  // Fetch live patients, treatment plans, and workdone records from Supabase on mount
+  // Fetch live patients, treatment plans, workdone records, and implant libraries
   useEffect(() => {
     async function loadCloudData() {
       try {
@@ -291,6 +285,24 @@ export function WorkdonePage() {
           .order("created_at", { ascending: false });
         if (plansData) {
           localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(plansData));
+        }
+
+        const { data: settingsData } = await supabase.from("clinic_settings").select("*");
+        if (settingsData) {
+          settingsData.forEach((row: any) => {
+            if (row.key === "implant_library" && Array.isArray(row.value)) {
+              setImplantLibraries(row.value);
+              localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "bone_graft_library" && Array.isArray(row.value)) {
+              setBoneGraftLibraries(row.value);
+              localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "membrane_library" && Array.isArray(row.value)) {
+              setMembraneLibraries(row.value);
+              localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(row.value));
+            }
+          });
         }
 
         const { data: workData, error } = await supabase
@@ -378,6 +390,8 @@ export function WorkdonePage() {
           size: "",
           abutmentType: "",
           prosthesisType: "",
+          boneGraft: "",
+          membrane: "",
           otherNotes: "",
         },
         nextAppointmentDate: "",
@@ -446,6 +460,8 @@ export function WorkdonePage() {
           size: "",
           abutmentType: "",
           prosthesisType: "",
+          boneGraft: "",
+          membrane: "",
           otherNotes: "",
         },
         nextAppointmentDate: "",
@@ -469,16 +485,12 @@ export function WorkdonePage() {
     );
   };
 
-  // Endo Helpers
   const handleUpdateEndoField = (rowId: string, field: keyof EndoDetails, value: any) => {
     setWorkLogRows(
       workLogRows.map((r) => {
         if (r.id === rowId) {
           const currentEndo = r.endo || {};
-          return {
-            ...r,
-            endo: { ...currentEndo, [field]: value },
-          };
+          return { ...r, endo: { ...currentEndo, [field]: value } };
         }
         return r;
       })
@@ -494,26 +506,19 @@ export function WorkdonePage() {
           const updated = currentSols.includes(sol)
             ? currentSols.filter((s) => s !== sol)
             : [...currentSols, sol];
-          return {
-            ...r,
-            endo: { ...currentEndo, irrigationSolutions: updated },
-          };
+          return { ...r, endo: { ...currentEndo, irrigationSolutions: updated } };
         }
         return r;
       })
     );
   };
 
-  // Implant Helpers
   const handleUpdateImplantField = (rowId: string, field: keyof ImplantDetails, value: any) => {
     setWorkLogRows(
       workLogRows.map((r) => {
         if (r.id === rowId) {
           const currentImp = r.implant || {};
-          return {
-            ...r,
-            implant: { ...currentImp, [field]: value },
-          };
+          return { ...r, implant: { ...currentImp, [field]: value } };
         }
         return r;
       })
@@ -529,10 +534,7 @@ export function WorkdonePage() {
           const updated = currentTypes.includes(type)
             ? currentTypes.filter((t) => t !== type)
             : [...currentTypes, type];
-          return {
-            ...r,
-            implant: { ...currentImp, rehabTypes: updated },
-          };
+          return { ...r, implant: { ...currentImp, rehabTypes: updated } };
         }
         return r;
       })
@@ -586,7 +588,6 @@ export function WorkdonePage() {
         .map((r) => {
           let desc = r.procedureDone;
 
-          // Append Endo Module notes
           const e = r.endo;
           const endoParts: string[] = [];
           if (e?.accessOpening) endoParts.push(`Access: ${e.accessOpening}`);
@@ -601,7 +602,6 @@ export function WorkdonePage() {
             desc = desc ? `${desc} [Endo: ${endoParts.join(" | ")}]` : `Endo: ${endoParts.join(" | ")}`;
           }
 
-          // Append Implant Module notes
           const imp = r.implant;
           const impParts: string[] = [];
           if (imp?.rehabTypes && imp.rehabTypes.length > 0) {
@@ -611,6 +611,8 @@ export function WorkdonePage() {
           if (imp?.size) impParts.push(`Size: ${imp.size}`);
           if (imp?.abutmentType) impParts.push(`Abutment: ${imp.abutmentType}`);
           if (imp?.prosthesisType) impParts.push(`Prosthesis: ${imp.prosthesisType}`);
+          if (imp?.boneGraft) impParts.push(`Graft: ${imp.boneGraft}`);
+          if (imp?.membrane) impParts.push(`Membrane: ${imp.membrane}`);
           if (imp?.otherNotes) impParts.push(`Notes: ${imp.otherNotes}`);
 
           if (impParts.length > 0) {
@@ -637,7 +639,6 @@ export function WorkdonePage() {
         status: treatmentStatus,
       };
 
-      // Optimistic local update
       let updatedList: WorkdoneItem[];
       if (editingRecordId) {
         updatedList = workdoneRecords.map((w) => (w.id === editingRecordId ? newRecord : w));
@@ -648,8 +649,7 @@ export function WorkdonePage() {
       setWorkdoneRecords(updatedList);
       localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updatedList));
 
-      // Push to Supabase Cloud
-      const { error } = await supabase.from("workdone").upsert({
+      await supabase.from("workdone").upsert({
         id: recordId,
         patient_id: patId,
         patient_name: pat.name,
@@ -663,10 +663,6 @@ export function WorkdonePage() {
         status: treatmentStatus,
         performed_by: "Dr. Hrishikesh Ghule",
       });
-
-      if (error) {
-        console.error("Supabase workdone upsert error:", error);
-      }
 
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
@@ -687,12 +683,7 @@ export function WorkdonePage() {
     const updated = workdoneRecords.filter((w) => w.id !== recordId);
     setWorkdoneRecords(updated);
     localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updated));
-
-    try {
-      await supabase.from("workdone").delete().eq("id", recordId);
-    } catch (e) {
-      console.error("Supabase workdone delete error:", e);
-    }
+    await supabase.from("workdone").delete().eq("id", recordId);
   };
 
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
@@ -713,7 +704,7 @@ export function WorkdonePage() {
 
   return (
     <div className="space-y-4">
-      {/* Print Specific CSS */}
+      {/* Print Styles */}
       <style>{`
         @media print {
           body * {
@@ -743,7 +734,7 @@ export function WorkdonePage() {
             Workdone Manager & Clinical Work Log
           </h1>
           <p className="text-xs text-muted-foreground">
-            Specialized Endo & Implant Modules, tooth-by-tooth procedures log, Marathi post-op instructions sheet, and cloud sync.
+            Specialized Endo & Implant Modules (Grafts, Membranes, Abutments), tooth-by-tooth procedures log, Marathi post-op instructions sheet, and cloud sync.
           </p>
         </div>
         <button
@@ -878,6 +869,8 @@ export function WorkdonePage() {
                                     size: "",
                                     abutmentType: "",
                                     prosthesisType: "",
+                                    boneGraft: "",
+                                    membrane: "",
                                     otherNotes: "",
                                   },
                                   nextAppointmentDate: record.nextAppointmentDate || "",
@@ -992,22 +985,6 @@ export function WorkdonePage() {
                         const targetRowId = workLogRows[0]?.id;
                         if (targetRowId) {
                           handleUpdateRow(targetRowId, "procedureDone", proc);
-                          const pLower = proc.toLowerCase();
-                          if (pLower.includes("rct") || pLower.includes("root canal")) {
-                            handleUpdateRow(targetRowId, "postOpType", "rct");
-                          } else if (pLower.includes("scal")) {
-                            handleUpdateRow(targetRowId, "postOpType", "scaling");
-                          } else if (pLower.includes("resto") || pLower.includes("fill")) {
-                            handleUpdateRow(targetRowId, "postOpType", "restoration");
-                          } else if (pLower.includes("flap")) {
-                            handleUpdateRow(targetRowId, "postOpType", "flap");
-                          } else if (pLower.includes("denture")) {
-                            handleUpdateRow(targetRowId, "postOpType", "denture");
-                          } else if (pLower.includes("sinus") || pLower.includes("implant")) {
-                            handleUpdateRow(targetRowId, "postOpType", "sinus");
-                          } else {
-                            handleUpdateRow(targetRowId, "postOpType", "extraction");
-                          }
                         }
                       }}
                       className="rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 px-2 py-1 text-[11px] font-semibold text-primary transition cursor-pointer"
@@ -1065,6 +1042,8 @@ export function WorkdonePage() {
                         row.implant?.size ||
                         row.implant?.abutmentType ||
                         row.implant?.prosthesisType ||
+                        row.implant?.boneGraft ||
+                        row.implant?.membrane ||
                         row.implant?.otherNotes
                       );
 
@@ -1236,7 +1215,7 @@ export function WorkdonePage() {
 
                             {/* Implant Popup Panel */}
                             {isImplantOpen && (
-                              <div className="absolute right-0 top-full z-50 mt-1 w-[440px] rounded-2xl border border-sky-300 bg-card p-4 shadow-2xl space-y-3 dark:border-sky-800">
+                              <div className="absolute right-0 top-full z-50 mt-1 w-[460px] rounded-2xl border border-sky-300 bg-card p-4 shadow-2xl space-y-3 dark:border-sky-800">
                                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
                                   <span className="font-bold text-xs text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
                                     <Wrench className="size-3.5" />
@@ -1252,7 +1231,7 @@ export function WorkdonePage() {
                                 </div>
 
                                 <div className="space-y-2.5 text-xs">
-                                  {/* 1. Type of Implant Rehabilitation (Multi-Select) */}
+                                  {/* 1. Type of Implant Rehabilitation */}
                                   <div>
                                     <label className="block text-[10px] font-bold text-muted-foreground mb-1">
                                       1. Type of Implant Rehabilitation (Select 1 or more):
@@ -1279,23 +1258,23 @@ export function WorkdonePage() {
                                     </div>
                                   </div>
 
-                                  {/* 2. Implant Company Name & Implant Size */}
+                                  {/* 2. Implant Company & Implant Size */}
                                   <div className="grid grid-cols-2 gap-2">
                                     <div>
                                       <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                        2. Implant Company:
+                                        2. Implant Company (Search/Type):
                                       </label>
                                       <input
                                         type="text"
-                                        list="implant-companies-list"
+                                        list="workdone-implant-companies-list"
                                         placeholder="e.g. Bredent SKY / Osstem..."
                                         value={row.implant?.companyName || ""}
                                         onChange={(e) => handleUpdateImplantField(row.id, "companyName", e.target.value)}
                                         className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500 font-semibold"
                                       />
-                                      <datalist id="implant-companies-list">
-                                        {IMPLANT_COMPANY_SUGGESTIONS.map((c) => (
-                                          <option key={c} value={c} />
+                                      <datalist id="workdone-implant-companies-list">
+                                        {implantLibraries.map((imp: any) => (
+                                          <option key={imp.id} value={imp.companyName} />
                                         ))}
                                       </datalist>
                                     </div>
@@ -1318,18 +1297,18 @@ export function WorkdonePage() {
                                   <div className="grid grid-cols-2 gap-2">
                                     <div>
                                       <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                        4. Abutment Type:
+                                        4. Abutment Type (Search/Type):
                                       </label>
                                       <input
                                         type="text"
-                                        list="implant-abutment-list"
+                                        list="workdone-abutment-list"
                                         placeholder="Straight / Angled / MUA..."
                                         value={row.implant?.abutmentType || ""}
                                         onChange={(e) => handleUpdateImplantField(row.id, "abutmentType", e.target.value)}
                                         className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
                                       />
-                                      <datalist id="implant-abutment-list">
-                                        {ABUTMENT_SUGGESTIONS.map((a) => (
+                                      <datalist id="workdone-abutment-list">
+                                        {["Straight Abutment", "Angled Abutment (15°)", "Angled Abutment (25°)", "Multi-Unit Abutment (MUA)", "Custom Titanium Abutment", "Zirconia Abutment", "Healing Cap"].map((a) => (
                                           <option key={a} value={a} />
                                         ))}
                                       </datalist>
@@ -1337,32 +1316,75 @@ export function WorkdonePage() {
 
                                     <div>
                                       <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                        5. Prosthesis Type:
+                                        5. Prosthesis Type (Search/Type):
                                       </label>
                                       <input
                                         type="text"
-                                        list="implant-prosthesis-list"
+                                        list="workdone-prosthesis-list"
                                         placeholder="Screw-Retained Crown..."
                                         value={row.implant?.prosthesisType || ""}
                                         onChange={(e) => handleUpdateImplantField(row.id, "prosthesisType", e.target.value)}
                                         className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
                                       />
-                                      <datalist id="implant-prosthesis-list">
-                                        {PROSTHESIS_SUGGESTIONS.map((p) => (
+                                      <datalist id="workdone-prosthesis-list">
+                                        {["Screw-Retained Crown", "Cement-Retained Crown", "Screw-Retained Bridge", "Hybrid Malo Bridge", "All-on-4 / All-on-6", "Overdenture"].map((p) => (
                                           <option key={p} value={p} />
                                         ))}
                                       </datalist>
                                     </div>
                                   </div>
 
-                                  {/* 4. Any Other / Surgical Notes */}
+                                  {/* 4. Bone Graft & Barrier Membrane */}
+                                  <div className="grid grid-cols-2 gap-2 pt-0.5">
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-0.5 flex items-center gap-1">
+                                        <Layers className="size-3" />
+                                        6. Bone Graft (Search/Type):
+                                      </label>
+                                      <input
+                                        type="text"
+                                        list="workdone-bonegraft-list"
+                                        placeholder="e.g. Bio-Oss 0.5g / NovaBone..."
+                                        value={row.implant?.boneGraft || ""}
+                                        onChange={(e) => handleUpdateImplantField(row.id, "boneGraft", e.target.value)}
+                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-emerald-600"
+                                      />
+                                      <datalist id="workdone-bonegraft-list">
+                                        {boneGraftLibraries.map((bg: any) => (
+                                          <option key={bg.id} value={`${bg.brand} (${bg.type})`} />
+                                        ))}
+                                      </datalist>
+                                    </div>
+
+                                    <div>
+                                      <label className="block text-[10px] font-bold text-purple-700 dark:text-purple-400 mb-0.5 flex items-center gap-1">
+                                        <Layers className="size-3" />
+                                        7. Membrane (Search/Type):
+                                      </label>
+                                      <input
+                                        type="text"
+                                        list="workdone-membrane-list"
+                                        placeholder="e.g. Bio-Gide 13x25mm..."
+                                        value={row.implant?.membrane || ""}
+                                        onChange={(e) => handleUpdateImplantField(row.id, "membrane", e.target.value)}
+                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-600"
+                                      />
+                                      <datalist id="workdone-membrane-list">
+                                        {membraneLibraries.map((mem: any) => (
+                                          <option key={mem.id} value={`${mem.brand} (${mem.type})`} />
+                                        ))}
+                                      </datalist>
+                                    </div>
+                                  </div>
+
+                                  {/* 5. Additional Surgical / Prosthetic Notes */}
                                   <div>
                                     <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                      6. Additional Surgical / Prosthetic Notes:
+                                      8. Additional Surgical / Prosthetic Notes:
                                     </label>
                                     <input
                                       type="text"
-                                      placeholder="e.g. Insertion Torque: 35 Ncm, GBR done, healing cap placed..."
+                                      placeholder="e.g. Insertion Torque: 35 Ncm, GBR done, healing cap placed, ISQ: 74..."
                                       value={row.implant?.otherNotes || ""}
                                       onChange={(e) => handleUpdateImplantField(row.id, "otherNotes", e.target.value)}
                                       className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"

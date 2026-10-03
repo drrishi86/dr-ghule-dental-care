@@ -1492,10 +1492,9 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 2. DENTAL IMPLANT LIBRARY (NEW COMPREHENSIVE TAB) */}
+      {/* 2. DENTAL IMPLANT LIBRARY */}
       {activeTab === "implantLibrary" && (
         <div className="space-y-6">
-          {/* Section A: Implant Systems Library */}
           <div className="rounded-2xl border border-sky-300 dark:border-sky-800 bg-card p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
               <div>
@@ -1663,7 +1662,6 @@ export function MasterEntriesPage() {
             </div>
           </div>
 
-          {/* Section B & C: Bone Grafts & Membranes */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* BONE GRAFTS LIBRARY */}
             <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
