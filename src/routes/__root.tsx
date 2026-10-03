@@ -18,15 +18,12 @@ import {
   Database,
   RotateCcw,
   LogOut,
-  UserCheck,
-  Shield,
-  Stethoscope,
   ChevronLeft,
   ChevronRight,
   Sparkles,
 } from "lucide-react";
 
-// CSS Import
+// Global CSS Import
 import "../styles/app.css";
 
 export const Route = createRootRoute({
