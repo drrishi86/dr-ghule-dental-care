@@ -4,15 +4,10 @@ import {
   Stethoscope,
   Plus,
   Search,
-  Trash2,
-  Edit,
   Printer,
-  Share2,
   X,
-  Lock,
   ArrowLeft,
   Save,
-  Eye,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -27,6 +22,7 @@ import {
   deleteClinicalRecordFromCloud,
   syncPatientsFromCloud,
 } from "@/lib/clinicStore";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsPage,
@@ -35,7 +31,6 @@ export const Route = createFileRoute("/_authenticated/clinical-records")({
 const MEDICAL_HISTORY_MASTER_KEY = "clinic_medical_history_master";
 const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
 const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
-const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 const DEFAULT_TOOTH_CONDITIONS = [
   "Caries",
@@ -139,11 +134,6 @@ export function ClinicalRecordsPage() {
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [ledgerSearch, setLedgerSearch] = useState("");
   const [viewRecord, setViewRecord] = useState<ClinicalRecord | null>(null);
-
-  // Password Deletion Master Check
-  const [deleteRecordId, setDeleteRecordId] = useState<string | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
 
   // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
@@ -502,20 +492,10 @@ export function ClinicalRecordsPage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
-    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
-    if (adminPassword !== storedPassword) {
-      setPasswordError(true);
-      return;
-    }
-    if (deleteRecordId) {
-      await deleteClinicalRecordFromCloud(deleteRecordId);
-      const updatedRecords = await syncClinicalRecordsFromCloud();
-      setRecords(updatedRecords);
-      setDeleteRecordId(null);
-      setAdminPassword("");
-      setPasswordError(false);
-    }
+  const handleDeleteRecord = async (recordId: string) => {
+    await deleteClinicalRecordFromCloud(recordId);
+    const updatedRecords = await syncClinicalRecordsFromCloud();
+    setRecords(updatedRecords);
   };
 
   const filteredRecords = records.filter((r) => {
@@ -664,90 +644,43 @@ export function ClinicalRecordsPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {/* 1. View: Blue */}
-                          <button
-                            type="button"
-                            onClick={() => setViewRecord(rec)}
-                            title="View Complete Exam"
-                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                          >
-                            <Eye className="size-3.5" />
-                          </button>
-
-                          {/* 2. Edit: Amber */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingRecordId(rec.id);
-                              setSelectedPatientId(rec.patientId);
-                              setChiefComplaint(rec.chiefComplaint);
-                              setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
-                              setSelectedMedicalHistory(rec.pastMedicalHistory || []);
-                              setMedications(rec.medications || "");
-                              setPhysicianName(rec.physicianName || "");
-                              setPhysicianContact(rec.physicianContact || "");
-                              setPastDentalHistory(rec.pastDentalHistory || "");
-                              setExtraoralExam(rec.extraoralExamination || "");
-                              setOdontogramData(rec.odontogramData || {});
-                              const keys = Object.keys(rec.odontogramData || {});
-                              setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
-                              setPeriodontalNotes(rec.periodontalStatus || "");
-                              setOcclusionNotes(rec.occlusion || "");
-                              setOrthodonticFindings(rec.orthodonticFindings || []);
-                              setDiagnosisList(rec.diagnosis || []);
-                              setRecallPeriod(rec.recallPeriod === "Not Specified" ? "" : rec.recallPeriod || "");
-                              setClinicalNotes(rec.clinicalNotes || "");
-                              setIsFormOpen(true);
-                            }}
-                            title="Edit Clinical Examination"
-                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                          >
-                            <Edit className="size-3.5" />
-                          </button>
-
-                          {/* 3. Print: Purple */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setViewRecord(rec);
-                              setTimeout(() => window.print(), 200);
-                            }}
-                            title="Print Record"
-                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
-                          >
-                            <Printer className="size-3.5" />
-                          </button>
-
-                          {/* 4. Share: Emerald */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const patName = pat?.name || "Patient";
-                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\nPatient: ${patName} (${pat?.registrationId || ""})\nDate: ${rec.date}\nChief Complaint: ${rec.chiefComplaint}\nDiagnosis: ${rec.diagnosis?.join(", ") || "—"}\nRecall: ${rec.recallPeriod || "As advised"}`;
-                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                              window.open(waUrl, "_blank", "noopener,noreferrer");
-                            }}
-                            title="Share via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                          >
-                            <Share2 className="size-3.5" />
-                          </button>
-
-                          {/* 5. Delete: Rose */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeleteRecordId(rec.id);
-                              setAdminPassword("");
-                              setPasswordError(false);
-                            }}
-                            title="Delete Exam"
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                        <ActionSuiteButtons
+                          onView={() => setViewRecord(rec)}
+                          onEdit={() => {
+                            setEditingRecordId(rec.id);
+                            setSelectedPatientId(rec.patientId);
+                            setChiefComplaint(rec.chiefComplaint);
+                            setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
+                            setSelectedMedicalHistory(rec.pastMedicalHistory || []);
+                            setMedications(rec.medications || "");
+                            setPhysicianName(rec.physicianName || "");
+                            setPhysicianContact(rec.physicianContact || "");
+                            setPastDentalHistory(rec.pastDentalHistory || "");
+                            setExtraoralExam(rec.extraoralExamination || "");
+                            setOdontogramData(rec.odontogramData || {});
+                            const keys = Object.keys(rec.odontogramData || {});
+                            setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
+                            setPeriodontalNotes(rec.periodontalStatus || "");
+                            setOcclusionNotes(rec.occlusion || "");
+                            setOrthodonticFindings(rec.orthodonticFindings || []);
+                            setDiagnosisList(rec.diagnosis || []);
+                            setRecallPeriod(rec.recallPeriod === "Not Specified" ? "" : rec.recallPeriod || "");
+                            setClinicalNotes(rec.clinicalNotes || "");
+                            setIsFormOpen(true);
+                          }}
+                          onPrint={() => {
+                            setViewRecord(rec);
+                            setTimeout(() => window.print(), 200);
+                          }}
+                          onShare={() => {
+                            const patName = pat?.name || "Patient";
+                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\nPatient: ${patName} (${pat?.registrationId || ""})\nDate: ${rec.date}\nChief Complaint: ${rec.chiefComplaint}\nDiagnosis: ${rec.diagnosis?.join(", ") || "—"}\nRecall: ${rec.recallPeriod || "As advised"}`;
+                            const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                            window.open(waUrl, "_blank", "noopener,noreferrer");
+                          }}
+                          onDelete={() => handleDeleteRecord(rec.id)}
+                          deleteDescription={`Deleting clinical examination for ${pat?.name || "Patient"} (${rec.date}) is restricted to the clinic owner. Please enter administrator password:`}
+                        />
                       </td>
                     </tr>
                   );
@@ -1797,45 +1730,6 @@ export function ClinicalRecordsPage() {
                   Save & Proceed to Reports →
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {deleteRecordId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Authentication Required
-            </div>
-            <p className="text-muted-foreground">
-              Deleting a clinical history record is restricted to the clinic owner. Please enter password:
-            </p>
-            <input
-              type="password"
-              placeholder="Enter password..."
-              value={adminPassword}
-              onChange={(e) => {
-                setAdminPassword(e.target.value);
-                setPasswordError(false);
-              }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
-            />
-            {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setDeleteRecordId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
-              >
-                Confirm Delete
-              </button>
             </div>
           </div>
         </div>
