@@ -34,7 +34,8 @@ export const Route = createFileRoute("/_authenticated")({
     // Intercept unauthorized URL visits and redirect to the root login page (/)
     if (typeof window !== "undefined") {
       const session = getCurrentUserSession();
-      if (!session || !session.username) {
+      // FIX: Changed from .username to .name
+      if (!session || !session.name) {
         throw redirect({
           to: "/",
           search: {
@@ -64,7 +65,8 @@ export function AuthenticatedLayout() {
   // Strict Client-Side Session Verification Guard
   useEffect(() => {
     const session = getCurrentUserSession();
-    if (!session || !session.username) {
+    // FIX: Changed from .username to .name
+    if (!session || !session.name) {
       navigate({ to: "/" });
     }
   }, [navigate]);
@@ -232,8 +234,8 @@ export function AuthenticatedLayout() {
     reader.readAsText(file);
   };
 
-  // If no user session is detected, halt rendering of protected content
-  if (!user || !user.username) {
+  // FIX: Changed from .username to .name
+  if (!user || !user.name) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-100 font-sans p-4">
         <div className="max-w-md w-full bg-white rounded-2xl border border-rose-200 p-6 shadow-xl text-center space-y-4">
