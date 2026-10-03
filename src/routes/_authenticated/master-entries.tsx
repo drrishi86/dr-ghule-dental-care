@@ -14,7 +14,6 @@ import {
   HeartPulse,
   Printer,
   Sparkles,
-  RotateCcw,
   Columns,
   Check,
   Search,
@@ -377,10 +376,6 @@ export function MasterEntriesPage() {
     };
   });
   const [letterheadSaved, setLetterheadSaved] = useState(false);
-
-  const doc1InputRef = useRef<HTMLInputElement>(null);
-  const doc2InputRef = useRef<HTMLInputElement>(null);
-  const clinicNameInputRef = useRef<HTMLInputElement>(null);
 
   // 2. PROCEDURES & COSTS STATE (Sorted Alphabetically A-Z)
   const [procedures, setProcedures] = useState<{ name: string; defaultCost: number; cost: number }[]>(() => {
@@ -1080,7 +1075,7 @@ export function MasterEntriesPage() {
         </button>
       </div>
 
-      {/* 6. SECURITY & ACCESS TAB (New Password Master Setup) */}
+      {/* 6. SECURITY & ACCESS TAB (Master Password Setup) */}
       {activeTab === "security" && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-card p-5 shadow-xs space-y-4 max-w-xl">
@@ -1099,7 +1094,7 @@ export function MasterEntriesPage() {
             {pwdSuccess && (
               <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
                 <CheckCircle2 className="size-4 shrink-0" />
-                <span>Master password successfully updated and secured!</span>
+                <span>Master password successfully updated and secured across all modules!</span>
               </div>
             )}
 
@@ -1411,7 +1406,7 @@ export function MasterEntriesPage() {
                             min={0}
                             value={editProcCost}
                             onChange={(e) => setEditProcCost(Number(e.target.value))}
-                            className="w-28 rounded-lg border border-primary bg-background px-2 py-1 text-xs font-mono text-right outline-none"
+                            className="w-28 rounded-lg border border-primary bg-background px-2.5 py-1 text-xs font-mono text-right outline-none"
                           />
                         ) : (
                           `₹${p.defaultCost}`
