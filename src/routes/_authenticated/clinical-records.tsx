@@ -922,7 +922,7 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. CLINICAL EXAMINATION MODAL (LOCKED TO H-[90VH] FOR ROCK-SOLID STABLE VERTICAL LEVEL ACROSS ALL TABS) */}
+      {/* 4. CLINICAL EXAMINATION MODAL (LOCKED HEIGHT FOR ROCK-SOLID STABILITY ACROSS TABS) */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl h-[90vh] max-h-[90vh] rounded-2xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
@@ -1063,7 +1063,7 @@ export function ClinicalRecordsPage() {
               </button>
             </div>
 
-            {/* UNIFIED WORKSPACE BODY WITH STRETCHED CARDS & LOCKED CONTAINER HEIGHT */}
+            {/* UNIFIED WORKSPACE BODY WITH STRETCHED CARDS */}
             <div className="flex-1 overflow-y-auto p-5 bg-slate-50/40">
               {/* TAB 1: HISTORY & VITALS */}
               {examActiveTab === "history" && (
@@ -1698,7 +1698,7 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
 
-              {/* TAB 3: IMPLANT PRE-REQUISITES WORKSPACE */}
+              {/* TAB 3: IMPLANT PRE-REQUISITES WORKSPACE (REORGANIZED IN CLINICAL ORDER: EXTRA-ORAL, INTRA-ORAL, SOFT TISSUE, HARD TISSUE) */}
               {examActiveTab === "implant" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/20 dark:bg-sky-950/20 p-5 shadow-sm">
@@ -1711,7 +1711,7 @@ export function ClinicalRecordsPage() {
                           Implant Pre-requisite Checklist & Clinical Parameter Assessment
                         </h3>
                         <p className="text-[11px] text-sky-700 dark:text-sky-300 mt-1 font-medium">
-                          Comprehensive diagnostic checklist evaluating Extra-Oral, Intra-Oral, Soft Tissue, and Hard Tissue parameters.
+                          Comprehensive diagnostic evaluation: Extra-Oral Aesthetics, Intra-Oral Space, Soft Tissue Biotype, and Hard Tissue Bone Architecture.
                         </p>
                       </div>
                       <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
@@ -1734,13 +1734,21 @@ export function ClinicalRecordsPage() {
                           ? "bg-purple-100 text-purple-800 border-purple-200"
                           : "bg-amber-100 text-amber-800 border-amber-200";
 
+                        const subtitleText = isExtraOral
+                          ? "Facial aesthetics, lip support & smile line"
+                          : isIntraOral
+                          ? "Prosthetic space, clearance & hygiene"
+                          : isSoftTissue
+                          ? "Attached gingiva, biotype & papilla"
+                          : "CBCT bone density & anatomical safety";
+
                         return (
                           <div
                             key={cat}
-                            className="rounded-2xl border border-sky-200/80 dark:border-sky-900 bg-white p-4 shadow-sm flex flex-col justify-between"
+                            className="rounded-2xl border border-sky-200/80 dark:border-sky-900 bg-white p-4 shadow-sm flex flex-col justify-between items-stretch"
                           >
                             <div>
-                              <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+                              <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-2">
                                 <span className={`px-3 py-1 rounded-xl text-[10px] font-extrabold border uppercase tracking-wider ${badgeColor}`}>
                                   {cat} Analysis
                                 </span>
@@ -1748,8 +1756,9 @@ export function ClinicalRecordsPage() {
                                   {itemsInCat.length} Parameters
                                 </span>
                               </div>
+                              <p className="text-[10px] text-slate-400 font-medium mb-3 italic">{subtitleText}</p>
 
-                              <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
                                 {itemsInCat.map((item) => {
                                   const isEditing = editingChecklistId === item.id;
                                   return (
