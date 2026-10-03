@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, Link, useRouterState, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Outlet, Link, useRouterState, useNavigate, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -20,6 +20,7 @@ import {
   Menu,
   X,
   Lock,
+  ShieldAlert,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -29,6 +30,20 @@ import {
 } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/_authenticated")({
+  beforeLoad: ({ location }) => {
+    // Intercept unauthorized URL visits and redirect to login
+    if (typeof window !== "undefined") {
+      const session = getCurrentUserSession();
+      if (!session || !session.username) {
+        throw redirect({
+          to: "/login",
+          search: {
+            redirect: location.href,
+          },
+        });
+      }
+    }
+  },
   component: AuthenticatedLayout,
 });
 
@@ -46,6 +61,14 @@ export function AuthenticatedLayout() {
   const [rolePassword, setRolePassword] = useState("");
   const [rolePasswordError, setRolePasswordError] = useState(false);
 
+  // Strict Client-Side Session Verification Guard
+  useEffect(() => {
+    const session = getCurrentUserSession();
+    if (!session || !session.username) {
+      navigate({ to: "/login" });
+    }
+  }, [navigate]);
+
   // 1. Read ?role= parameter, enforce it securely, then clean the URL
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -54,17 +77,16 @@ export function AuthenticatedLayout() {
 
       if (roleParam === "receptionist") {
         const baseSession = getCurrentUserSession();
-        if (baseSession.role !== "receptionist") {
+        if (baseSession?.role !== "receptionist") {
           const updated = { ...baseSession, role: "receptionist" as const, name: "Clinic Reception Desk" };
           setCurrentUserSession(updated);
           setUser(updated);
           window.dispatchEvent(new Event("clinic_user_role_changed"));
         }
-        // Clean URL after applying lock
         window.history.replaceState({}, "", window.location.pathname);
       } else if (roleParam === "dentist") {
         const baseSession = getCurrentUserSession();
-        if (baseSession.role !== "dentist") {
+        if (baseSession?.role !== "dentist") {
           const updated = { ...baseSession, role: "dentist" as const, name: "Dr. Hrishikesh Ghule" };
           setCurrentUserSession(updated);
           setUser(updated);
@@ -72,7 +94,6 @@ export function AuthenticatedLayout() {
         }
         window.history.replaceState({}, "", window.location.pathname);
       } else if (window.location.search.includes("role=")) {
-        // Clean stray tags
         window.history.replaceState({}, "", window.location.pathname);
       }
     }
@@ -83,6 +104,7 @@ export function AuthenticatedLayout() {
     const syncSessionAcrossTabs = () => {
       const latest = getCurrentUserSession();
       setUser((prev) => {
+        if (!prev || !latest) return latest;
         if (prev.role !== latest.role || prev.name !== latest.name) {
           return latest;
         }
@@ -100,7 +122,7 @@ export function AuthenticatedLayout() {
 
   // Route Guard: Prevent receptionist from navigating to dentist-only modules
   useEffect(() => {
-    if (user.role === "receptionist") {
+    if (user?.role === "receptionist") {
       const dentistOnlyPaths = [
         "/expenses",
         "/clinical-records",
@@ -116,7 +138,7 @@ export function AuthenticatedLayout() {
         navigate({ to: "/dashboard" });
       }
     }
-  }, [currentPath, user.role, navigate]);
+  }, [currentPath, user?.role, navigate]);
 
   const handleLogout = () => {
     setCurrentUserSession(null);
@@ -141,7 +163,7 @@ export function AuthenticatedLayout() {
   };
 
   const handleDentistSwitchClick = () => {
-    if (user.role === "dentist") return;
+    if (user?.role === "dentist") return;
     setShowRolePasswordModal(true);
     setRolePassword("");
     setRolePasswordError(false);
@@ -175,14 +197,14 @@ export function AuthenticatedLayout() {
   ];
 
   const visibleNavLinks = allNavLinks.filter((item) => {
-    if (user.role === "receptionist") {
+    if (user?.role === "receptionist") {
       return item.receptionistAllowed;
     }
     return true;
   });
 
   const handleBackup = () => {
-    if (user.role === "receptionist") return;
+    if (user?.role === "receptionist") return;
     const data = exportAllClinicData();
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -194,7 +216,7 @@ export function AuthenticatedLayout() {
   };
 
   const handleRestore = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (user.role === "receptionist") return;
+    if (user?.role === "receptionist") return;
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -209,6 +231,32 @@ export function AuthenticatedLayout() {
     };
     reader.readAsText(file);
   };
+
+  // If no user session is detected, halt rendering of protected content
+  if (!user || !user.username) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-100 font-sans p-4">
+        <div className="max-w-md w-full bg-white rounded-2xl border border-rose-200 p-6 shadow-xl text-center space-y-4">
+          <div className="size-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+            <ShieldAlert className="size-6" />
+          </div>
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900">Restricted Clinic Portal</h2>
+            <p className="text-xs text-slate-500 mt-1">
+              You must sign in with verified dental staff credentials to access this practice management system.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate({ to: "/login" })}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
+          >
+            Go to Login
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-slate-50/60 font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900">
@@ -411,7 +459,6 @@ export function AuthenticatedLayout() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/40">
-          {/* Backup & Restore: Strictly for Dentist */}
           {user.role === "dentist" && (
             <div className="flex items-center gap-1.5">
               <button
