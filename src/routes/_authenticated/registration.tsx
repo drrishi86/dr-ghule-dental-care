@@ -12,6 +12,11 @@ import {
   Eye,
   CheckCircle,
   CalendarCheck,
+  Sparkles,
+  ArrowUpRight,
+  ShieldCheck,
+  Phone,
+  Calendar,
 } from "lucide-react";
 import {
   Patient,
@@ -457,26 +462,31 @@ export function RegistrationPage() {
   });
 
   return (
-    <div className="space-y-4">
-      {/* Header & Main Actions */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+    <div className="space-y-6 font-sans text-xs">
+      {/* 1. TOP EXECUTIVE BANNER & QUICK ACTIONS */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <Users className="size-5 text-primary" />
-            Patient Registration & Directory
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <span className="size-2 rounded-full bg-blue-600 animate-ping" />
+            Practice Directory & Clinical Admissions
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span>Patient Registration & Directory</span>
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
             Sequential registration IDs, live cloud sync, billing receipts, and patient follow-up scheduling.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+
+        <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
             onClick={() => openFollowUp()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <CalendarCheck className="size-4" />
-            Schedule Follow-Up
+            <span>Schedule Follow-Up</span>
           </button>
 
           <button
@@ -487,64 +497,64 @@ export function RegistrationPage() {
               setDepositAmount(200);
               setIsDepositModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <DollarSign className="size-4" />
-            Deposit Payment
+            <span>Deposit Payment</span>
           </button>
 
           <button
             type="button"
             onClick={openNewRegistration}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <UserPlus className="size-4" />
-            Register New Patient
+            <span>Register New Patient</span>
           </button>
         </div>
       </div>
 
-      {/* Global Search Bar */}
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
-        <Search className="size-4 text-muted-foreground" />
+      {/* 2. ELEVATED GLOBAL SEARCH BAR */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
+        <Search className="size-4 text-slate-400" />
         <input
           type="text"
           placeholder="Search patient by Name, Mobile number, or Registration ID (e.g. 2026-09-0001)..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+          className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
+          <button type="button" onClick={() => setSearchTerm("")} className="text-slate-400 hover:text-slate-700 cursor-pointer">
             <X className="size-4" />
           </button>
         )}
       </div>
 
-      {/* Patient Directory Ledger */}
-      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+      {/* 3. PATIENT DIRECTORY LEDGER (ELEVATED TABLE) */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-3 py-3 w-12 text-center">Sr. No.</th>
-                <th className="px-4 py-3">Patient Details</th>
-                <th className="px-4 py-3">Final Treatment Cost</th>
-                <th className="px-4 py-3">Charges / Paid</th>
-                <th className="px-4 py-3">Balance</th>
-                <th className="px-4 py-3 text-right">Actions & Clinical Hub</th>
+                <th className="px-4 py-3.5 w-14 text-center">Sr. No.</th>
+                <th className="px-5 py-3.5">Patient Details</th>
+                <th className="px-4 py-3.5">Final Treatment Cost</th>
+                <th className="px-4 py-3.5">Charges / Paid</th>
+                <th className="px-4 py-3.5">Balance</th>
+                <th className="px-5 py-3.5 text-right">Actions & Clinical Hub</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
                     Syncing patient directory from cloud...
                   </td>
                 </tr>
               ) : filteredPatients.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
                     No registered patients found. Click &quot;Register New Patient&quot; above to create one.
                   </td>
                 </tr>
@@ -561,63 +571,75 @@ export function RegistrationPage() {
                   const treatmentCostSynced = Number((p as any).treatmentCharges) || 0;
 
                   return (
-                    <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-3 py-3 text-center font-mono font-bold text-muted-foreground">
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
 
-                      <td className="px-4 py-3 font-semibold text-foreground">
-                        <div className="text-sm font-bold text-foreground">{p.name}</div>
-                        <div className="text-[11px] text-muted-foreground font-normal mt-0.5">
-                          {p.age} yrs · {p.gender} {p.mobile ? `· 📞 ${p.mobile}` : ""}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[10px] font-mono">
-                          <span className="bg-primary/10 text-primary font-bold px-2 py-0.5 rounded-md">
-                            Reg ID: {p.registrationId}
-                          </span>
-                          <span className="bg-muted px-2 py-0.5 rounded-md text-muted-foreground">
-                            Reg Date: {regDateFormatted}
-                          </span>
-                          {(p as any).followUpDate && (
-                            <span className="bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-bold px-2 py-0.5 rounded-md flex items-center gap-1">
-                              <CalendarCheck className="size-3" />
-                              Next: {(p as any).followUpDate}
-                            </span>
-                          )}
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                            {p.name.charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="text-sm font-bold text-slate-900">{p.name}</div>
+                            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                              {p.age} yrs · {p.gender} {p.mobile ? `· 📞 ${p.mobile}` : ""}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] font-mono">
+                              <span className="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100">
+                                Reg ID: {p.registrationId}
+                              </span>
+                              <span className="bg-slate-100 px-2 py-0.5 rounded-md text-slate-600">
+                                Reg Date: {regDateFormatted}
+                              </span>
+                              {(p as any).followUpDate && (
+                                <span className="bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded-md flex items-center gap-1 border border-indigo-100">
+                                  <CalendarCheck className="size-3" />
+                                  Next: {(p as any).followUpDate}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </div>
                       </td>
 
-                      <td className="px-4 py-3 font-mono font-bold">
+                      <td className="px-4 py-3.5 font-mono font-bold">
                         {treatmentCostSynced > 0 ? (
-                          <span className="text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-md">
+                          <span className="text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                             ₹{treatmentCostSynced.toLocaleString("en-IN")}
                           </span>
                         ) : (
-                          <span className="text-muted-foreground font-normal">₹0</span>
+                          <span className="text-slate-400 font-normal">₹0</span>
                         )}
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="font-semibold text-foreground">
+
+                      <td className="px-4 py-3.5">
+                        <span className="font-semibold text-slate-900 font-mono">
                           ₹{Number((p as any).totalCharges || 200).toLocaleString("en-IN")}
                         </span>
-                        <span className="text-[10px] text-muted-foreground ml-1">
+                        <span className="text-[11px] text-slate-400 ml-1 font-mono">
                           / ₹{Number((p as any).totalPaid || 0).toLocaleString("en-IN")}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+
+                      <td className="px-4 py-3.5">
                         {(p as any).isComplimentary ? (
-                          <span className="rounded-md bg-blue-100 dark:bg-blue-950 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300">
+                          <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700 border border-blue-200">
                             Complimentary
                           </span>
                         ) : Number((p as any).outstandingBalance) > 0 ? (
-                          <span className="font-bold text-destructive font-mono">
+                          <span className="font-bold text-red-600 font-mono bg-red-50 px-2 py-0.5 rounded-md border border-red-200">
                             ₹{Number((p as any).outstandingBalance).toLocaleString("en-IN")}
                           </span>
                         ) : (
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">Nil</span>
+                          <span className="font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
+                            Nil
+                          </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
+
+                      <td className="px-5 py-3.5 text-right">
                         <ActionSuiteButtons
                           showModulesDropdown={true}
                           patientName={p.name}
@@ -656,16 +678,19 @@ export function RegistrationPage() {
         }}
       />
 
-      {/* DEPOSIT PAYMENT MODAL */}
+      {/* 4. DEPOSIT PAYMENT MODAL */}
       {isDepositModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
-          <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-4 text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-lg rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs font-sans">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <DollarSign className="size-4 text-emerald-600" />
+                <span className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600">
+                  <DollarSign className="size-4" />
+                </span>
                 Deposit / Advance Payment Receipt
               </h2>
               <button
+                type="button"
                 onClick={() => setIsDepositModalOpen(false)}
                 className="text-muted-foreground hover:text-foreground cursor-pointer"
               >
@@ -674,16 +699,16 @@ export function RegistrationPage() {
             </div>
 
             <div className="space-y-2">
-              <label className="block font-semibold">Select Patient *</label>
+              <label className="block font-bold text-foreground">Select Patient *</label>
 
               {selectedDepositPatient ? (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 flex items-center justify-between">
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 flex items-center justify-between">
                   <div>
                     <p className="font-bold text-sm text-foreground">{selectedDepositPatient.name}</p>
-                    <p className="text-[10px] text-muted-foreground font-mono">
+                    <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
                       Reg ID: {selectedDepositPatient.registrationId} · {selectedDepositPatient.mobile}
                     </p>
-                    <div className="mt-1 flex items-center gap-3 text-[11px]">
+                    <div className="mt-2 flex items-center gap-3 text-[11px]">
                       <span>Total Charges: <strong>₹{Number((selectedDepositPatient as any).totalCharges || 0)}</strong></span>
                       <span>Paid: <strong className="text-emerald-600">₹{Number((selectedDepositPatient as any).totalPaid || 0)}</strong></span>
                       <span>Due: <strong className="text-destructive">₹{Number(selectedDepositPatient.outstandingBalance || 0)}</strong></span>
@@ -692,15 +717,15 @@ export function RegistrationPage() {
                   <button
                     type="button"
                     onClick={() => setSelectedDepositPatient(null)}
-                    className="text-[11px] text-muted-foreground hover:text-destructive underline cursor-pointer"
+                    className="text-[11px] text-emerald-700 font-semibold hover:underline cursor-pointer"
                   >
                     Change
                   </button>
                 </div>
               ) : (
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
-                    <Search className="size-3.5 text-muted-foreground" />
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-2.5">
+                    <Search className="size-4 text-muted-foreground" />
                     <input
                       type="text"
                       placeholder="Search patient by Name, Mobile, or Reg ID..."
@@ -711,7 +736,7 @@ export function RegistrationPage() {
                   </div>
 
                   {depositCandidatePatients.length > 0 && (
-                    <div className="max-h-40 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
+                    <div className="max-h-44 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
                       {depositCandidatePatients.map((p) => (
                         <div
                           key={p.id}
@@ -719,7 +744,7 @@ export function RegistrationPage() {
                             setSelectedDepositPatient(p);
                             setDepositSearchTerm("");
                           }}
-                          className="flex items-center justify-between p-2 rounded-lg hover:bg-muted cursor-pointer"
+                          className="flex items-center justify-between p-2.5 rounded-lg hover:bg-muted cursor-pointer transition-colors"
                         >
                           <div>
                             <p className="font-semibold text-foreground">{p.name}</p>
@@ -749,7 +774,7 @@ export function RegistrationPage() {
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div>
-                <label className="block font-semibold mb-1">Deposit Amount (₹) *</label>
+                <label className="block font-bold mb-1">Deposit Amount (₹) *</label>
                 <input
                   type="number"
                   min={1}
@@ -759,16 +784,16 @@ export function RegistrationPage() {
                     const val = e.target.value === "" ? "" : Number(e.target.value.replace(/^0+/, "") || 0);
                     setDepositAmount(val);
                   }}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 font-mono text-xs outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-mono text-xs outline-none focus:border-primary font-bold"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Payment Mode</label>
+                <label className="block font-bold mb-1">Payment Mode</label>
                 <select
                   value={depositMode}
                   onChange={(e) => setDepositMode(e.target.value as any)}
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-primary font-semibold"
                 >
                   <option value="Cash">Cash</option>
                   <option value="UPI">UPI</option>
@@ -778,20 +803,20 @@ export function RegistrationPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <div className="flex justify-end gap-2 pt-4 border-t border-border">
               <button
                 type="button"
                 onClick={() => setIsDepositModalOpen(false)}
-                className="rounded-xl border border-border px-4 py-2 text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-border px-4 py-2.5 font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDeposit}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 font-bold text-white shadow-xs transition cursor-pointer"
               >
-                <CheckCircle className="size-3.5" />
+                <CheckCircle className="size-4" />
                 Issue Payment Receipt
               </button>
             </div>
@@ -799,16 +824,19 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* Registration Modal */}
+      {/* 5. NEW / EDIT REGISTRATION MODAL */}
       {isRegisterModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3">
-          <div className="w-full max-w-xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
-              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <UserPlus className="size-4 text-primary" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h2 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+                <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
+                  <UserPlus className="size-4" />
+                </span>
                 {editingPatient ? "Edit Registered Patient" : "New Patient Registration"}
               </h2>
               <button
+                type="button"
                 onClick={() => setIsRegisterModalOpen(false)}
                 className="text-muted-foreground hover:text-foreground cursor-pointer"
               >
@@ -819,47 +847,47 @@ export function RegistrationPage() {
             <div className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">First Name *</label>
+                  <label className="block font-bold mb-1">First Name *</label>
                   <input
                     type="text"
                     required
                     placeholder="First Name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-semibold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Last Name *</label>
+                  <label className="block font-bold mb-1">Last Name *</label>
                   <input
                     type="text"
                     required
                     placeholder="Last Name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-semibold"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Mobile Number *</label>
+                  <label className="block font-bold mb-1">Mobile Number *</label>
                   <input
                     type="text"
                     maxLength={10}
                     placeholder="10-digit number"
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Gender</label>
+                  <label className="block font-bold mb-1">Gender</label>
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value as any)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-semibold"
                   >
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
@@ -871,16 +899,16 @@ export function RegistrationPage() {
               {/* DOB, Age, and Weight */}
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">DOB</label>
+                  <label className="block font-bold mb-1">DOB</label>
                   <input
                     type="date"
                     value={dob}
                     onChange={(e) => handleDobChange(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Age *</label>
+                  <label className="block font-bold mb-1">Age *</label>
                   <input
                     type="number"
                     min={0}
@@ -896,11 +924,11 @@ export function RegistrationPage() {
                         setAge(Number(cleaned) || 0);
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold mb-1">Weight (kg)</label>
+                  <label className="block font-bold mb-1">Weight (kg)</label>
                   <input
                     type="number"
                     min={0}
@@ -916,23 +944,23 @@ export function RegistrationPage() {
                         setWeight(Number(raw) || "");
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono font-bold"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Referred By</label>
+                <label className="block font-bold mb-1.5">Referred By</label>
                 <div className="grid grid-cols-5 gap-1.5">
                   {(["Self", "Friend", "Patient", "Google", "Doctor"] as const).map((opt) => (
                     <button
                       key={opt}
                       type="button"
                       onClick={() => setReferredBy(opt)}
-                      className={`rounded-lg py-1.5 text-center text-xs font-semibold border transition cursor-pointer ${
+                      className={`rounded-xl py-2 text-center text-xs font-bold border transition cursor-pointer shadow-2xs ${
                         referredBy === opt
                           ? "bg-primary text-primary-foreground border-primary"
-                          : "border-border bg-muted/30 text-muted-foreground hover:bg-muted"
+                          : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
                       }`}
                     >
                       {opt}
@@ -940,38 +968,40 @@ export function RegistrationPage() {
                   ))}
                 </div>
                 {referredBy === "Doctor" && (
-                  <div className="mt-2">
+                  <div className="mt-2.5">
                     <input
                       type="text"
                       placeholder="Doctor's Name"
                       value={doctorName}
                       onChange={(e) => setDoctorName(e.target.value)}
-                      className="w-full max-w-sm rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary font-semibold"
                     />
                   </div>
                 )}
               </div>
 
               <div>
-                <label className="block font-semibold mb-1">Address</label>
+                <label className="block font-bold mb-1">Address</label>
                 <input
                   type="text"
                   placeholder="Short area / locality"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-primary font-medium"
                 />
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2.5">
+              <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-foreground">Clinic Charges</span>
-                  <label className="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-muted-foreground">
+                  <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider">
+                    Clinic Charges
+                  </span>
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
                     <input
                       type="checkbox"
                       checked={isComplimentary}
                       onChange={(e) => setIsComplimentary(e.target.checked)}
-                      className="rounded border-border"
+                      className="rounded border-slate-300 size-4 text-primary"
                     />
                     Complimentary (Friend/Relative)
                   </label>
@@ -979,66 +1009,67 @@ export function RegistrationPage() {
 
                 {!isComplimentary ? (
                   <div className="grid grid-cols-3 gap-2.5 pt-1">
-                    <div className="rounded-lg border border-border/80 bg-background p-2.5">
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px]">1. Consultation</span>
-                        <span className="font-bold text-primary">₹200</span>
+                        <span className="font-bold text-[11px] text-slate-800">1. Consultation</span>
+                        <span className="font-extrabold text-primary font-mono">₹200</span>
                       </div>
-                      <label className="flex items-center gap-1.5 mt-2 cursor-pointer text-[10px] text-muted-foreground">
+                      <label className="flex items-center gap-1.5 mt-2.5 cursor-pointer text-[11px] font-semibold text-slate-600">
                         <input
                           type="checkbox"
                           checked={collectConsultationNow}
                           onChange={(e) => setCollectConsultationNow(e.target.checked)}
+                          className="rounded border-slate-300 text-primary"
                         />
                         Collect Now
                       </label>
                     </div>
 
-                    <div className="rounded-lg border border-border/80 bg-background p-2.5">
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px]">2. IOPA (₹200/ea)</span>
-                        <span className="font-bold text-foreground">₹{iopaCount * 200}</span>
+                        <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
+                        <span className="font-extrabold text-slate-900 font-mono">₹{iopaCount * 200}</span>
                       </div>
                       <input
                         type="number"
                         min={0}
                         value={iopaCount}
                         onChange={(e) => setIopaCount(Number(e.target.value))}
-                        className="w-full rounded-md border border-border px-2 py-1 text-xs mt-1.5 font-mono"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs mt-2 font-mono font-bold"
                         placeholder="IOPA Count"
                       />
                     </div>
 
-                    <div className="rounded-lg border border-border/80 bg-background p-2.5">
+                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs flex flex-col justify-between">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px]">3. Treatment Plan</span>
-                        <span className="font-bold text-emerald-600">₹{treatmentCharges}</span>
+                        <span className="font-bold text-[11px] text-slate-800">3. Treatment</span>
+                        <span className="font-extrabold text-emerald-600 font-mono">₹{treatmentCharges}</span>
                       </div>
-                      <p className="text-[10px] text-muted-foreground mt-1">
-                        Synced from Treatment Plan post-exam.
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        Synced from Treatment Plan.
                       </p>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-blue-600 dark:text-blue-400 italic">
+                  <p className="text-xs text-blue-700 font-semibold italic bg-blue-50 p-2.5 rounded-xl border border-blue-100">
                     Charges waived under complimentary clinic policy.
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end">
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border">
               <button
                 type="button"
                 onClick={() => setIsRegisterModalOpen(false)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-border px-4 py-2.5 font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={() => handleSavePatient(false)}
-                className="rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
+                className="rounded-xl bg-secondary px-4 py-2.5 font-bold text-secondary-foreground hover:opacity-90 cursor-pointer shadow-2xs"
               >
                 Save Patient Only
               </button>
@@ -1046,7 +1077,7 @@ export function RegistrationPage() {
                 <button
                   type="button"
                   onClick={() => handleSavePatient(true)}
-                  className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer"
                 >
                   Save & Proceed to Clinical Examination →
                 </button>
@@ -1056,29 +1087,31 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* Printable Receipt Modal */}
+      {/* 6. PRINTABLE RECEIPT MODAL */}
       {activeReceiptForPrint && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <Receipt className="size-4 text-primary" />
+                <span className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600">
+                  <Receipt className="size-4" />
+                </span>
                 Payment Receipt Generated
               </h3>
-              <button onClick={() => setActiveReceiptForPrint(null)} className="text-muted-foreground cursor-pointer">
+              <button type="button" onClick={() => setActiveReceiptForPrint(null)} className="text-muted-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="rounded-xl border border-border/80 bg-background p-4 text-xs space-y-3 font-sans">
+            <div className="rounded-xl border border-border/80 bg-background p-4 text-xs space-y-3 font-sans shadow-inner">
               <ClinicLetterhead compact={true} />
 
-              <div className="flex justify-between items-center text-[11px]">
+              <div className="flex justify-between items-center text-[11px] pt-1">
                 <span className="font-mono font-bold text-primary">Receipt: {activeReceiptForPrint.receiptNo}</span>
                 <span className="text-muted-foreground">{activeReceiptForPrint.date}</span>
               </div>
 
-              <div className="space-y-1 text-[11px]">
+              <div className="space-y-1 text-[11px] bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                 <p>
                   <span className="text-muted-foreground">Patient Name:</span>{" "}
                   <strong>{activeReceiptForPrint.patientName}</strong>
@@ -1093,9 +1126,9 @@ export function RegistrationPage() {
                 </p>
               </div>
 
-              <div className="flex justify-between items-center border-t border-b border-border/60 py-2 text-xs">
+              <div className="flex justify-between items-center border-t border-b border-border/60 py-2.5 text-xs">
                 <span className="font-bold text-foreground">Amount Paid:</span>
-                <span className="font-mono font-bold text-emerald-600 text-sm">
+                <span className="font-mono font-extrabold text-emerald-600 text-base">
                   ₹{activeReceiptForPrint.amount}
                 </span>
               </div>
@@ -1108,14 +1141,16 @@ export function RegistrationPage() {
 
             <div className="flex justify-end gap-2 pt-2">
               <button
+                type="button"
                 onClick={() => setActiveReceiptForPrint(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-4 py-2 font-semibold text-xs text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Close
               </button>
               <button
+                type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print / Save PDF
@@ -1125,47 +1160,53 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* View Patient Details Modal */}
+      {/* 7. VIEW PATIENT DETAILS MODAL */}
       {viewingPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-4 text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs">
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-sm font-bold text-foreground">Patient Ledger Details</h3>
-              <button onClick={() => setViewingPatient(null)} className="text-muted-foreground cursor-pointer">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
+                  <Eye className="size-4" />
+                </span>
+                Patient Ledger Details
+              </h3>
+              <button type="button" onClick={() => setViewingPatient(null)} className="text-muted-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
-            <div className="space-y-2">
-              <p><span className="text-muted-foreground">Registration ID:</span> <strong className="font-mono text-primary">{viewingPatient.registrationId}</strong></p>
-              <p><span className="text-muted-foreground">Full Name:</span> <strong>{viewingPatient.name}</strong></p>
-              <p><span className="text-muted-foreground">Mobile:</span> <strong className="font-mono">{viewingPatient.mobile}</strong></p>
-              <p><span className="text-muted-foreground">Age / Gender:</span> <strong>{viewingPatient.age} yrs · {viewingPatient.gender}</strong></p>
-              <p><span className="text-muted-foreground">Address:</span> <span>{viewingPatient.address || "N/A"}</span></p>
-              <p><span className="text-muted-foreground">Referred By:</span> <span>{(viewingPatient as any).referredBy} {(viewingPatient as any).doctorName ? `(Dr. ${(viewingPatient as any).doctorName})` : ""}</span></p>
+            <div className="space-y-2 text-slate-700">
+              <p><span className="text-slate-400">Registration ID:</span> <strong className="font-mono text-primary">{viewingPatient.registrationId}</strong></p>
+              <p><span className="text-slate-400">Full Name:</span> <strong className="text-slate-900 text-sm">{viewingPatient.name}</strong></p>
+              <p><span className="text-slate-400">Mobile:</span> <strong className="font-mono text-slate-900">{viewingPatient.mobile}</strong></p>
+              <p><span className="text-slate-400">Age / Gender:</span> <strong>{viewingPatient.age} yrs · {viewingPatient.gender}</strong></p>
+              <p><span className="text-slate-400">Address:</span> <span>{viewingPatient.address || "N/A"}</span></p>
+              <p><span className="text-slate-400">Referred By:</span> <span>{(viewingPatient as any).referredBy} {(viewingPatient as any).doctorName ? `(Dr. ${(viewingPatient as any).doctorName})` : ""}</span></p>
               {(viewingPatient as any).followUpDate && (
-                <div className="rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800 p-2 text-indigo-700 dark:text-indigo-300">
-                  <p className="font-bold flex items-center gap-1">
-                    <CalendarCheck className="size-3.5" />
+                <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-2.5 text-indigo-800">
+                  <p className="font-bold flex items-center gap-1.5">
+                    <CalendarCheck className="size-4 text-indigo-600" />
                     Next Follow-Up: {(viewingPatient as any).followUpDate}
                   </p>
                   {(viewingPatient as any).followUpNotes && (
-                    <p className="text-[11px] text-muted-foreground mt-0.5">{(viewingPatient as any).followUpNotes}</p>
+                    <p className="text-[11px] text-indigo-600 mt-1">{(viewingPatient as any).followUpNotes}</p>
                   )}
                 </div>
               )}
-              <div className="border-t border-border pt-2 space-y-1">
-                <p><span className="text-muted-foreground">Consultation Fee:</span> ₹{(viewingPatient as any).consultationFee || 200}</p>
-                <p><span className="text-muted-foreground">IOPA Charges ({(viewingPatient as any).iopaCount || 0} units):</span> ₹{(viewingPatient as any).iopaCharges || 0}</p>
-                <p><span className="text-muted-foreground">Final Treatment Charges:</span> <strong className="text-emerald-600">₹{(viewingPatient as any).treatmentCharges || 0}</strong></p>
-                <p className="font-bold"><span className="text-muted-foreground">Total Bill:</span> ₹{(viewingPatient as any).totalCharges || 200}</p>
-                <p className="font-bold text-emerald-600"><span className="text-muted-foreground">Amount Paid:</span> ₹{(viewingPatient as any).totalPaid || 0}</p>
-                <p className="font-bold text-destructive"><span className="text-muted-foreground">Outstanding Due:</span> ₹{viewingPatient.outstandingBalance || 0}</p>
+              <div className="border-t border-slate-200 pt-3 space-y-1.5 bg-slate-50 p-3 rounded-xl">
+                <p><span className="text-slate-500">Consultation Fee:</span> ₹{(viewingPatient as any).consultationFee || 200}</p>
+                <p><span className="text-slate-500">IOPA Charges ({(viewingPatient as any).iopaCount || 0} units):</span> ₹{(viewingPatient as any).iopaCharges || 0}</p>
+                <p><span className="text-slate-500">Final Treatment Charges:</span> <strong className="text-emerald-600 font-mono">₹{(viewingPatient as any).treatmentCharges || 0}</strong></p>
+                <p className="font-bold pt-1 border-t border-slate-200"><span className="text-slate-500">Total Bill:</span> <span className="font-mono">₹{(viewingPatient as any).totalCharges || 200}</span></p>
+                <p className="font-bold text-emerald-600"><span className="text-slate-500">Amount Paid:</span> <span className="font-mono">₹{(viewingPatient as any).totalPaid || 0}</span></p>
+                <p className="font-bold text-red-600"><span className="text-slate-500">Outstanding Due:</span> <span className="font-mono">₹{viewingPatient.outstandingBalance || 0}</span></p>
               </div>
             </div>
             <div className="flex justify-end pt-2">
               <button
+                type="button"
                 onClick={() => setViewingPatient(null)}
-                className="rounded-xl border border-border px-4 py-1.5 text-xs text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-border px-4 py-2 font-semibold text-xs text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Close
               </button>
