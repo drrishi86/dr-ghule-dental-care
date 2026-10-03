@@ -4,20 +4,16 @@ import {
   Pill,
   Plus,
   Search,
-  Trash2,
-  Edit,
-  Edit2,
   Printer,
-  Share2,
   X,
-  Lock,
   ArrowLeft,
   Save,
-  Eye,
   Info,
   Check,
   ChevronDown,
   Settings2,
+  Edit2,
+  Trash2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -33,6 +29,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   component: PrescriptionsPage,
@@ -303,7 +300,6 @@ const MEDICINES_STORAGE_KEY = "clinic_medicines_master_data";
 const FORMULARY_COLUMNS_KEY = "clinic_formulary_columns_master";
 const FORMULARY_DROPDOWNS_KEY = "clinic_formulary_dropdowns_master";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
-const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 function sortMedicinesAlphabetically(list: MedicineMasterItem[]): MedicineMasterItem[] {
   return [...list].sort((a, b) =>
@@ -428,11 +424,6 @@ export function PrescriptionsPage() {
   const [editingPrescriptionId, setEditingPrescriptionId] = useState<string | null>(null);
   const [viewingRx, setViewingRx] = useState<PrescriptionRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-
-  // Owner Delete Password protection
-  const [deleteRxId, setDeleteRxId] = useState<string | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
 
   // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
@@ -827,20 +818,10 @@ export function PrescriptionsPage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
-    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
-    if (adminPassword !== storedPassword) {
-      setPasswordError(true);
-      return;
-    }
-    if (deleteRxId) {
-      await deletePrescriptionFromCloud(deleteRxId);
-      const updatedList = await syncPrescriptionsFromCloud();
-      setPrescriptions(updatedList);
-      setDeleteRxId(null);
-      setAdminPassword("");
-      setPasswordError(false);
-    }
+  const handleDeletePrescription = async (prescriptionId: string) => {
+    await deletePrescriptionFromCloud(prescriptionId);
+    const updatedList = await syncPrescriptionsFromCloud();
+    setPrescriptions(updatedList);
   };
 
   const filteredMedicines = sortMedicinesAlphabetically(
@@ -949,78 +930,41 @@ export function PrescriptionsPage() {
                         {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          {/* View: Blue */}
-                          <button
-                            onClick={() => setViewingRx(rx)}
-                            title="View / Print Rx Slip"
-                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                          >
-                            <Eye className="size-3.5" />
-                          </button>
-
-                          {/* Edit: Amber */}
-                          <button
-                            onClick={() => {
-                              setEditingPrescriptionId(rx.id);
-                              setSelectedPatientId(rx.patientId);
-                              setActivePatientId(rx.patientId);
-                              localStorage.setItem("clinic_active_patient_id", rx.patientId);
-                              setItems(rx.items || []);
-                              setSpecialInstructions(rx.instructions || "");
-                              setNextVisit(rx.nextVisit || "");
-                              resetMedBuilder();
-                              setIsModalOpen(true);
-                            }}
-                            title="Edit Prescription"
-                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                          >
-                            <Edit className="size-3.5" />
-                          </button>
-
-                          {/* Print: Purple */}
-                          <button
-                            onClick={() => {
-                              setViewingRx(rx);
-                              setTimeout(() => window.print(), 200);
-                            }}
-                            title="Print Rx"
-                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
-                          >
-                            <Printer className="size-3.5" />
-                          </button>
-
-                          {/* Share: Emerald */}
-                          <button
-                            onClick={() => {
-                              const patObj = patients.find((p) => String(p.id) === String(rx.patientId));
-                              const phone = patObj?.mobile || "";
-                              const itemsText = (rx.items || [])
-                                .map((m, i) => `${i + 1}. *${m.medicineName}* (${m.dosage}) - ${m.frequency} for ${m.duration} (${m.instructions})`)
-                                .join("\n");
-                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Prescription (Rx) for ${patObj?.name || rx.patientName || "Patient"}*\nDate: ${rx.date}\n\n*Medicines:*\n${itemsText}\n\n*Next Visit:* ${rx.nextVisit || "As advised"}\nHelpline: 9067801333`;
-                              const waUrl = `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(text)}`;
-                              window.open(waUrl, "_blank", "noopener,noreferrer");
-                            }}
-                            title="Share Rx via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                          >
-                            <Share2 className="size-3.5" />
-                          </button>
-
-                          {/* Delete: Rose */}
-                          <button
-                            onClick={() => {
-                              setDeleteRxId(rx.id);
-                              setAdminPassword("");
-                              setPasswordError(false);
-                            }}
-                            title="Delete Rx"
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                        <ActionSuiteButtons
+                          onView={() => setViewingRx(rx)}
+                          onEdit={() => {
+                            setEditingPrescriptionId(rx.id);
+                            setSelectedPatientId(rx.patientId);
+                            setActivePatientId(rx.patientId);
+                            localStorage.setItem("clinic_active_patient_id", rx.patientId);
+                            setItems(rx.items || []);
+                            setSpecialInstructions(rx.instructions || "");
+                            setNextVisit(rx.nextVisit || "");
+                            resetMedBuilder();
+                            setIsModalOpen(true);
+                          }}
+                          onPrint={() => {
+                            setViewingRx(rx);
+                            setTimeout(() => window.print(), 200);
+                          }}
+                          onShare={() => {
+                            const patObj = patients.find((p) => String(p.id) === String(rx.patientId));
+                            const phone = patObj?.mobile || "";
+                            const itemsText = (rx.items || [])
+                              .map((m, i) => `${i + 1}. *${m.medicineName}* (${m.dosage}) - ${m.frequency} for ${m.duration} (${m.instructions})`)
+                              .join("\n");
+                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Prescription (Rx) for ${patObj?.name || rx.patientName || "Patient"}*\nDate: ${rx.date}\n\n*Medicines:*\n${itemsText}\n\n*Next Visit:* ${rx.nextVisit || "As advised"}\nHelpline: 9067801333`;
+                            const waUrl = `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(text)}`;
+                            window.open(waUrl, "_blank", "noopener,noreferrer");
+                          }}
+                          onDelete={() => handleDeletePrescription(rx.id)}
+                          viewTitle="View / Print Rx Slip"
+                          editTitle="Edit Prescription"
+                          printTitle="Print Rx"
+                          shareTitle="Share Rx via WhatsApp"
+                          deleteTitle="Delete Rx"
+                          deleteDescription={`Deleting prescription for ${pat?.name || rx.patientName || "Patient"} (${rx.date}) is restricted to the clinic owner. Please enter administrator password:`}
+                        />
                       </td>
                     </tr>
                   );
@@ -1585,7 +1529,7 @@ export function PrescriptionsPage() {
                             title="Edit this medication row"
                             className="p-1 text-amber-600 hover:text-amber-700 mr-1 cursor-pointer"
                           >
-                            <Edit className="size-3.5" />
+                            <Edit2 className="size-3.5" />
                           </button>
                           <button
                             type="button"
@@ -1664,46 +1608,6 @@ export function PrescriptionsPage() {
                   Save & Treatment Plan →
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Modal (Secured with Dynamic Master Password) */}
-      {deleteRxId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Authentication Required
-            </div>
-            <p className="text-muted-foreground">
-              Deleting a prescription record is restricted to the clinic owner. Please enter password:
-            </p>
-            <input
-              type="password"
-              placeholder="Enter password..."
-              value={adminPassword}
-              onChange={(e) => {
-                setAdminPassword(e.target.value);
-                setPasswordError(false);
-              }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
-            />
-            {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setDeleteRxId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
-              >
-                Confirm Delete
-              </button>
             </div>
           </div>
         </div>
