@@ -1,0 +1,453 @@
+import { useState } from "react";
+import {
+  X,
+  Search,
+  CalendarCheck,
+  Share2,
+  Clock,
+  Calendar,
+  AlertCircle,
+} from "lucide-react";
+import {
+  Patient,
+  AppointmentRecord,
+  upsertAppointmentToCloud,
+  upsertPatientToCloud,
+  syncPatientsFromCloud,
+} from "@/lib/clinicStore";
+
+const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
+
+export interface FollowUpModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  patients: Patient[];
+  defaultPatient?: Patient | null;
+  onSaved?: (appt: AppointmentRecord) => void;
+}
+
+interface RecallPreset {
+  label: string;
+  calculateDate: () => string;
+  defaultNote: string;
+}
+
+export function FollowUpModal({
+  isOpen,
+  onClose,
+  patients,
+  defaultPatient,
+  onSaved,
+}: FollowUpModalProps) {
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(
+    () => defaultPatient || null
+  );
+  const [searchTerm, setSearchTerm] = useState("");
+
+  const [followUpDate, setFollowUpDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().slice(0, 10);
+  });
+  const [followUpTimeSlot, setFollowUpTimeSlot] = useState("10:30 AM");
+  const [followUpNotes, setFollowUpNotes] = useState(
+    "Post-treatment clinical evaluation & checkup"
+  );
+  const [isSaving, setIsSaving] = useState(false);
+
+  if (!isOpen) return null;
+
+  // Date calculation helpers
+  const addDays = (days: number): string => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+
+  const addMonths = (months: number): string => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + months);
+    return d.toISOString().slice(0, 10);
+  };
+
+  const addYears = (years: number): string => {
+    const d = new Date();
+    d.setFullYear(d.getFullYear() + years);
+    return d.toISOString().slice(0, 10);
+  };
+
+  const shortTermPresets: RecallPreset[] = [
+    {
+      label: "+3 Days",
+      calculateDate: () => addDays(3),
+      defaultNote: "Post-op healing evaluation & pain check",
+    },
+    {
+      label: "+1 Week",
+      calculateDate: () => addDays(7),
+      defaultNote: "Suture removal & post-op healing review",
+    },
+    {
+      label: "+15 Days",
+      calculateDate: () => addDays(15),
+      defaultNote: "Soft tissue healing check & crown trial/seating",
+    },
+    {
+      label: "+1 Month",
+      calculateDate: () => addMonths(1),
+      defaultNote: "1-Month clinical follow-up & post-endo review",
+    },
+  ];
+
+  const longTermPresets: RecallPreset[] = [
+    {
+      label: "+3 Months",
+      calculateDate: () => addMonths(3),
+      defaultNote: "3-Month review: Periodontal maintenance & oral hygiene check",
+    },
+    {
+      label: "+6 Months",
+      calculateDate: () => addMonths(6),
+      defaultNote: "6-Month recall: Routine dental checkup, scaling & oral prophylaxis",
+    },
+    {
+      label: "+1 Year",
+      calculateDate: () => addYears(1),
+      defaultNote: "1-Year annual clinical recall & radiographic follow-up IOPA",
+    },
+    {
+      label: "+2 Years",
+      calculateDate: () => addYears(2),
+      defaultNote: "2-Year restorative & implant bone stability evaluation",
+    },
+    {
+      label: "+4 Years",
+      calculateDate: () => addYears(4),
+      defaultNote: "4-Year prosthetic integrity & long-term rehabilitation review",
+    },
+  ];
+
+  const handleApplyPreset = (preset: RecallPreset) => {
+    const targetDate = preset.calculateDate();
+    setFollowUpDate(targetDate);
+    setFollowUpNotes(preset.defaultNote);
+  };
+
+  const handleSave = async () => {
+    if (!selectedPatient || !followUpDate) {
+      alert("Please select a patient and a valid follow-up date.");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const apptId = `appt_fu_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+      const newFollowUpAppt: AppointmentRecord = {
+        id: apptId,
+        patientId: selectedPatient.id,
+        patientName: selectedPatient.name,
+        registrationId: selectedPatient.registrationId,
+        date: followUpDate,
+        timeSlot: followUpTimeSlot,
+        visitType: "Follow-Up",
+        status: "Scheduled",
+        notes: followUpNotes.trim(),
+      };
+
+      await upsertAppointmentToCloud(newFollowUpAppt);
+
+      // Save locally to appointments cache
+      try {
+        const rawAppts = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
+        const list: AppointmentRecord[] = rawAppts ? JSON.parse(rawAppts) : [];
+        localStorage.setItem(
+          APPOINTMENTS_STORAGE_KEY,
+          JSON.stringify([newFollowUpAppt, ...list])
+        );
+      } catch (err) {
+        console.error("Local appointment store error:", err);
+      }
+
+      // Record follow-up metadata on patient object
+      const updatedPatient: any = {
+        ...selectedPatient,
+        followUpDate,
+        followUpNotes: followUpNotes.trim(),
+        followUpStatus: "Scheduled",
+      };
+      await upsertPatientToCloud(updatedPatient);
+      await syncPatientsFromCloud();
+
+      if (onSaved) onSaved(newFollowUpAppt);
+
+      alert(`Follow-up scheduled for ${selectedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);
+      onClose();
+    } catch (e) {
+      console.error("Error scheduling follow-up:", e);
+      alert("Could not save follow-up. Please check internet connection.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const shareWhatsApp = () => {
+    if (!selectedPatient) return;
+    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${selectedPatient.name}* (Reg ID: ${selectedPatient.registrationId}),\nYour dental follow-up review is scheduled on:\n📅 *Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}\n📝 *Purpose:* ${followUpNotes}\n\n📍 *Clinic Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
+    const cleanPhone = (selectedPatient.mobile || "").replace(/\D/g, "");
+    const waUrl =
+      cleanPhone.length === 10
+        ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
+        : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const candidatePatients = patients.filter((p) => {
+    const term = searchTerm.toLowerCase().trim();
+    if (!term) return true;
+    return (
+      (p.name || "").toLowerCase().includes(term) ||
+      (p.mobile || "").includes(term) ||
+      (p.registrationId || "").toLowerCase().includes(term)
+    );
+  });
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+      <div className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-2xl border border-indigo-200 dark:border-indigo-900 space-y-4 text-xs font-sans max-h-[94vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-border pb-3">
+          <div className="flex items-center gap-2">
+            <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+              <CalendarCheck className="size-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-bold text-foreground">
+                Schedule Clinical Follow-Up & Recall
+              </h3>
+              <p className="text-[10px] text-muted-foreground">
+                Syncs to Dashboard Recall Calendar (Short-term & Long-term 3M/6M/1Y/2Y/4Y).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {/* Patient Selection */}
+        <div className="space-y-1.5">
+          <label className="block text-[11px] font-bold text-muted-foreground">
+            Selected Patient *
+          </label>
+          {selectedPatient ? (
+            <div className="rounded-xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/50 dark:bg-indigo-950/30 p-3 flex items-center justify-between">
+              <div>
+                <p className="font-bold text-sm text-foreground">{selectedPatient.name}</p>
+                <p className="text-[10px] text-muted-foreground font-mono">
+                  Reg ID: <strong className="text-primary">{selectedPatient.registrationId}</strong> · Phone: {selectedPatient.mobile || "—"} · {selectedPatient.age} yrs
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPatient(null)}
+                className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer font-bold"
+              >
+                Change
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
+                <Search className="size-3.5 text-muted-foreground" />
+                <input
+                  type="text"
+                  placeholder="Search patient by Name, Mobile, or Reg ID..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-full bg-transparent text-xs outline-none"
+                />
+              </div>
+
+              <div className="max-h-36 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
+                {candidatePatients.slice(0, 8).map((p) => (
+                  <div
+                    key={p.id}
+                    onClick={() => {
+                      setSelectedPatient(p);
+                      setSearchTerm("");
+                    }}
+                    className="flex items-center justify-between p-2 rounded-lg hover:bg-muted cursor-pointer"
+                  >
+                    <div>
+                      <p className="font-semibold text-foreground">{p.name}</p>
+                      <p className="text-[10px] text-muted-foreground font-mono">
+                        {p.registrationId} · {p.mobile}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 px-2 py-0.5 rounded">
+                      Select
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Short-Term Recall Presets */}
+        <div className="space-y-1.5">
+          <label className="block text-[11px] font-bold text-muted-foreground">
+            1. Short-Term Recall Presets:
+          </label>
+          <div className="grid grid-cols-4 gap-1.5">
+            {shortTermPresets.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => handleApplyPreset(preset)}
+                className="rounded-lg border border-border bg-background py-1.5 text-[11px] font-semibold hover:border-indigo-500 hover:text-indigo-600 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/30 transition cursor-pointer"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Long-Term Surveillance & Recall Presets */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="block text-[11px] font-bold text-indigo-700 dark:text-indigo-400">
+              2. Long-Term Dental Recalls (Surveillance):
+            </label>
+            <span className="text-[10px] text-muted-foreground font-semibold">
+              Auto-fills date & clinical note
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5 text-center">
+            {longTermPresets.map((preset) => (
+              <button
+                key={preset.label}
+                type="button"
+                onClick={() => handleApplyPreset(preset)}
+                className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/40 dark:bg-indigo-950/20 py-2 text-[11px] font-bold text-indigo-800 dark:text-indigo-300 hover:bg-indigo-600 hover:text-white transition cursor-pointer"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Date & Time Slot Input */}
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <div>
+            <label className="block font-semibold mb-1">Target Date *</label>
+            <input
+              type="date"
+              required
+              value={followUpDate}
+              onChange={(e) => setFollowUpDate(e.target.value)}
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none focus:border-indigo-500 font-bold text-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Preferred Time Slot</label>
+            <select
+              value={followUpTimeSlot}
+              onChange={(e) => setFollowUpTimeSlot(e.target.value)}
+              className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs outline-none focus:border-indigo-500"
+            >
+              <option value="10:00 AM">10:00 AM</option>
+              <option value="10:30 AM">10:30 AM</option>
+              <option value="11:00 AM">11:00 AM</option>
+              <option value="11:30 AM">11:30 AM</option>
+              <option value="12:00 PM">12:00 PM</option>
+              <option value="05:00 PM">05:00 PM</option>
+              <option value="05:30 PM">05:30 PM</option>
+              <option value="06:00 PM">06:00 PM</option>
+              <option value="06:30 PM">06:30 PM</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Follow-Up Purpose & Clinical Notes (Editable per selection) */}
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label className="block font-semibold">
+              Recall Notes & Clinical Objective *
+            </label>
+            <span className="text-[10px] text-muted-foreground">
+              (Freely editable / custom typing supported)
+            </span>
+          </div>
+          <textarea
+            rows={3}
+            required
+            placeholder="Type specific instructions or objective for this recall..."
+            value={followUpNotes}
+            onChange={(e) => setFollowUpNotes(e.target.value)}
+            className="w-full rounded-xl border border-border bg-background p-2.5 text-xs outline-none focus:border-indigo-500 resize-none font-medium leading-relaxed"
+          />
+
+          {/* Quick-Pills for routine procedures */}
+          <div className="flex flex-wrap gap-1">
+            {[
+              "Suture Removal",
+              "Next RCT Sitting / Obturation",
+              "Crown Trial & Cementation",
+              "Scaling & Polishing Recall",
+              "Implant Stability & Bone Level Check",
+              "Full Mouth Review",
+            ].map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setFollowUpNotes(tag)}
+                className="px-2 py-0.5 rounded-md border border-border/70 bg-muted/30 text-[10px] font-medium text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                + {tag}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Footer Actions */}
+        <div className="flex items-center justify-between pt-3 border-t border-border">
+          <button
+            type="button"
+            onClick={shareWhatsApp}
+            title="Send Recall Reminder on WhatsApp"
+            disabled={!selectedPatient}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
+          >
+            <Share2 className="size-3.5" />
+            <span>WhatsApp</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={isSaving || !selectedPatient}
+              onClick={handleSave}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer disabled:opacity-50"
+            >
+              <CalendarCheck className="size-3.5" />
+              <span>{isSaving ? "Saving..." : "Save Follow-Up"}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

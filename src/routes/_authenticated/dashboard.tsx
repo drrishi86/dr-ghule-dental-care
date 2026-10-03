@@ -16,6 +16,8 @@ import {
   Layers,
   UserPlus,
   Receipt,
+  UserCheck,
+  UserX,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -23,6 +25,7 @@ import {
   syncBillsFromCloud,
   syncReceiptsFromCloud,
   upsertAppointmentToCloud,
+  upsertPatientToCloud,
   setActivePatientId,
   getLocalPatients,
   Patient,
@@ -116,7 +119,9 @@ export function DashboardView() {
   const [calMonth, setCalMonth] = useState(todayObj.getMonth());
   const [calYear, setCalYear] = useState(todayObj.getFullYear());
   const [selectedFollowUpDate, setSelectedFollowUpDate] = useState<string>(todayStr);
-  const [followUpFilterMode, setFollowUpFilterMode] = useState<"selected" | "upcoming">("upcoming");
+  const [followUpFilterMode, setFollowUpFilterMode] = useState<
+    "selected" | "upcoming" | "missed" | "visited"
+  >("upcoming");
 
   // Detect if this session is in Receptionist Mode
   const isReceptionist = user.role === "receptionist";
@@ -276,14 +281,14 @@ export function DashboardView() {
     };
   })();
 
-  // Treatment Pending Watchlist (Patients with scheduled or ongoing visits/exams)
+  // Treatment Pending Watchlist
   const treatmentPendingWatchlist = patients
     .filter(
       (p) => Number(p.clinicalExamCount || 0) > 0 || Number(p.outstandingBalance || 0) > 0
     )
     .slice(0, 8);
 
-  // Unified Follow-Up Records (Synced from Registration & Workdone modules)
+  // Unified Follow-Up Records (with Visited vs Missed status classification)
   const allFollowUps: AppointmentRecord[] = (() => {
     const fromAppointments = appointments.filter(
       (a) =>
@@ -300,6 +305,7 @@ export function DashboardView() {
     patients.forEach((p) => {
       const fDate = (p as any).followUpDate;
       if (fDate && !existingKeys.has(`${p.id}_${fDate}`)) {
+        const isVisited = (p as any).followUpStatus === "Completed" || (p as any).followUpVisited === true;
         fromPatients.push({
           id: `pat_fu_${p.id}_${fDate}`,
           patientId: p.id,
@@ -308,7 +314,7 @@ export function DashboardView() {
           date: fDate,
           timeSlot: "10:30 AM",
           visitType: "Follow-Up",
-          status: "Scheduled",
+          status: isVisited ? "Completed" : "Scheduled",
           notes: (p as any).followUpNotes || "Scheduled patient follow-up",
         });
       }
@@ -319,9 +325,20 @@ export function DashboardView() {
     );
   })();
 
-  const upcomingFollowUpsCount = allFollowUps.filter((f) => f.date >= todayStr).length;
+  // Follow-Up Categories: Visited, Missed, and Upcoming
+  const isFollowUpVisited = (item: AppointmentRecord) => {
+    return item.status === "Completed";
+  };
 
-  // Count of follow-ups per date (YYYY-MM-DD) for Calendar badges
+  const isFollowUpMissed = (item: AppointmentRecord) => {
+    return !isFollowUpVisited(item) && Boolean(item.date && item.date < todayStr);
+  };
+
+  const upcomingFollowUps = allFollowUps.filter((f) => f.date && f.date >= todayStr && !isFollowUpVisited(f));
+  const missedFollowUps = allFollowUps.filter((f) => isFollowUpMissed(f));
+  const visitedFollowUps = allFollowUps.filter((f) => isFollowUpVisited(f));
+
+  // Count of follow-ups per date for Calendar badges
   const followUpCountByDate = allFollowUps.reduce((acc, item) => {
     if (item.date) {
       acc[item.date] = (acc[item.date] || 0) + 1;
@@ -329,11 +346,20 @@ export function DashboardView() {
     return acc;
   }, {} as Record<string, number>);
 
-  // Filtered follow-ups to display in the right-hand list
-  const displayedFollowUps =
-    followUpFilterMode === "selected"
-      ? allFollowUps.filter((f) => f.date === selectedFollowUpDate)
-      : allFollowUps.filter((f) => f.date >= todayStr);
+  // Filtered follow-ups to display in the list
+  const displayedFollowUps = (() => {
+    if (followUpFilterMode === "selected") {
+      return allFollowUps.filter((f) => f.date === selectedFollowUpDate);
+    }
+    if (followUpFilterMode === "missed") {
+      return missedFollowUps;
+    }
+    if (followUpFilterMode === "visited") {
+      return visitedFollowUps;
+    }
+    // Default: All Upcoming (Plus any Missed pinned to top)
+    return [...missedFollowUps, ...upcomingFollowUps];
+  })();
 
   // Calendar Grid Helpers
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
@@ -365,20 +391,44 @@ export function DashboardView() {
     setFollowUpFilterMode("selected");
   };
 
-  const handleMarkFollowUpDone = async (appt: AppointmentRecord) => {
+  // Toggle Visited / Completed vs Scheduled
+  const handleToggleFollowUpVisited = async (appt: AppointmentRecord) => {
+    const newStatus = appt.status === "Completed" ? "Scheduled" : "Completed";
+
     const updatedAppt: AppointmentRecord = {
       ...appt,
-      status: appt.status === "Completed" ? "Scheduled" : "Completed",
+      status: newStatus,
     };
     await upsertAppointmentToCloud(updatedAppt);
-    const refreshed = await syncAppointmentsFromCloud();
-    setAppointments(refreshed || []);
+
+    // Also update patient metadata
+    const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
+    if (matchedPat) {
+      const updatedPat: any = {
+        ...matchedPat,
+        followUpStatus: newStatus,
+        followUpVisited: newStatus === "Completed",
+      };
+      await upsertPatientToCloud(updatedPat);
+    }
+
+    const [refreshedAppts, refreshedPts] = await Promise.all([
+      syncAppointmentsFromCloud(),
+      syncPatientsFromCloud(),
+    ]);
+    setAppointments(refreshedAppts || []);
+    if (refreshedPts && refreshedPts.length > 0) setPatients(refreshedPts);
   };
 
   const handleShareFollowUpWhatsApp = (appt: AppointmentRecord) => {
     const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
     const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "");
-    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nThis is a gentle reminder for your scheduled dental follow-up:\n📅 *Date:* ${appt.date}\n⏰ *Time:* ${appt.timeSlot || "10:30 AM"}\n📝 *Follow-Up Note:* ${appt.notes || "Post-treatment evaluation"}\n\n📍 *Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
+    const missed = isFollowUpMissed(appt);
+
+    const msg = missed
+      ? `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nWe noticed that your scheduled dental review on *${appt.date}* was missed.\n📝 *Purpose:* ${appt.notes || "Dental follow-up"}\n\nRegular checkups ensure the longevity of your dental treatment. Please contact us at 9067801333 to reschedule.\n📍 *Clinic:* Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai.`
+      : `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nThis is a gentle reminder for your scheduled dental follow-up:\n📅 *Date:* ${appt.date}\n⏰ *Time:* ${appt.timeSlot || "10:30 AM"}\n📝 *Follow-Up Note:* ${appt.notes || "Post-treatment evaluation"}\n\n📍 *Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
+
     const waUrl =
       cleanPhone.length === 10
         ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
@@ -445,7 +495,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 2. EXECUTIVE KPI SUMMARY STRIP (4 Balanced Cards — Always Visible & Interactive) */}
+      {/* 2. EXECUTIVE KPI SUMMARY STRIP (4 Balanced Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* Card 1: Total Patients */}
         <div
@@ -495,7 +545,7 @@ export function DashboardView() {
           </div>
         </div>
 
-        {/* Card 3: Scheduled Follow-Ups */}
+        {/* Card 3: Scheduled Follow-Ups (with Missed & Visited breakdown) */}
         <div
           onClick={() => setActiveDashboardTab("followUps")}
           className="bg-white p-4 rounded-2xl border border-indigo-200/80 shadow-xs flex flex-col justify-between cursor-pointer hover:border-indigo-400 transition"
@@ -503,19 +553,31 @@ export function DashboardView() {
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              Upcoming Follow-Ups
+              Follow-Up Surveillance
             </span>
             <span className="p-1.5 bg-indigo-50 text-indigo-600 rounded-lg">
               <CalendarCheck className="size-4" />
             </span>
           </div>
           <div className="mt-2">
-            <div className="text-2xl font-bold text-indigo-600 font-mono">
-              {loading ? "..." : upcomingFollowUpsCount}
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-indigo-600 font-mono">
+                {loading ? "..." : upcomingFollowUps.length}
+              </span>
+              <span className="text-[11px] text-slate-500">Upcoming</span>
             </div>
-            <p className="text-[10px] text-indigo-600 font-semibold mt-0.5">
-              View Follow-Up Calendar ({allFollowUps.length} total) →
-            </p>
+            <div className="flex items-center gap-2 mt-1 text-[10px] font-bold">
+              {missedFollowUps.length > 0 && (
+                <span className="text-red-600 bg-red-50 px-1.5 py-0.5 rounded border border-red-200">
+                  {missedFollowUps.length} Missed
+                </span>
+              )}
+              {visitedFollowUps.length > 0 && (
+                <span className="text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                  {visitedFollowUps.length} Visited
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -544,7 +606,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 3. ORGANIZED DASHBOARD NAVIGATION TABS (Clean, Uncluttered Switching + "Show All" Mode) */}
+      {/* 3. ORGANIZED DASHBOARD NAVIGATION TABS */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -573,6 +635,11 @@ export function DashboardView() {
           >
             <CalendarCheck className="size-3.5" />
             2. Follow-Up Calendar & Notes ({allFollowUps.length})
+            {missedFollowUps.length > 0 && (
+              <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-black bg-red-500 text-white animate-pulse">
+                {missedFollowUps.length} Missed
+              </span>
+            )}
           </button>
 
           <button
@@ -617,7 +684,7 @@ export function DashboardView() {
       </div>
 
       {/* =====================================================================================
-          TAB 1: TODAY'S SCHEDULE & CLINIC COLLECTION SUMMARY (Side-by-Side Balanced Grid)
+          TAB 1: TODAY'S SCHEDULE & CLINIC COLLECTION SUMMARY
          ===================================================================================== */}
       {(activeDashboardTab === "todayAndCollection" || activeDashboardTab === "all") && (
         <div className={`grid gap-4 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
@@ -691,7 +758,7 @@ export function DashboardView() {
             </div>
           </div>
 
-          {/* Right Card: Doctor-Only Clinic Collection Summary (Daily / Weekly / Monthly 3-Way Split) */}
+          {/* Right Card: Doctor-Only Clinic Collection Summary */}
           {!isReceptionist && (
             <div className="bg-white p-4 sm:p-5 rounded-2xl border border-emerald-200/80 shadow-xs flex flex-col justify-between space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -707,7 +774,6 @@ export function DashboardView() {
                   </p>
                 </div>
 
-                {/* Daily / Weekly / Monthly Period Switcher */}
                 <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold self-start sm:self-auto shrink-0">
                   {(["daily", "weekly", "monthly"] as const).map((period) => (
                     <button
@@ -744,7 +810,7 @@ export function DashboardView() {
                 </div>
               </div>
 
-              {/* 3-Column Synced Breakdown: 1. Consultation | 2. IOPA | 3. Treatment Cost */}
+              {/* 3-Column Synced Breakdown */}
               <div className="grid grid-cols-3 gap-2.5 text-xs">
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -846,7 +912,7 @@ export function DashboardView() {
       )}
 
       {/* =====================================================================================
-          TAB 2: PATIENT FOLLOW-UP CALENDAR & SCHEDULED NOTES
+          TAB 2: PATIENT FOLLOW-UP CALENDAR & SCHEDULED NOTES (Green Visited vs Big Red Missed)
          ===================================================================================== */}
       {(activeDashboardTab === "followUps" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-indigo-200 shadow-xs overflow-hidden">
@@ -857,27 +923,17 @@ export function DashboardView() {
               </div>
               <div>
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
-                  Patient Follow-Up Calendar & Schedule ({allFollowUps.length})
+                  Follow-Up Surveillance & Recalls ({allFollowUps.length})
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Synced live with Follow-Up buttons in Registration and Workdone modules.
+                  Green indicates attended visits; permanent Big Bold Red highlights missed follow-ups until attended.
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            {/* Filter Modes: Upcoming / Missed (Red) / Visited (Green) / Selected Date */}
+            <div className="flex items-center gap-2 flex-wrap">
               <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setFollowUpFilterMode("selected")}
-                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                    followUpFilterMode === "selected"
-                      ? "bg-white text-indigo-600 shadow-xs font-bold"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Selected Date ({selectedFollowUpDate})
-                </button>
                 <button
                   type="button"
                   onClick={() => setFollowUpFilterMode("upcoming")}
@@ -887,14 +943,52 @@ export function DashboardView() {
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  All Upcoming ({upcomingFollowUpsCount})
+                  Upcoming ({upcomingFollowUps.length})
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFollowUpFilterMode("missed")}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                    followUpFilterMode === "missed"
+                      ? "bg-red-600 text-white shadow-xs font-black"
+                      : "text-red-700 hover:bg-red-50 font-bold"
+                  }`}
+                >
+                  <UserX className="size-3.5" />
+                  <span>Missed ({missedFollowUps.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFollowUpFilterMode("visited")}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1 ${
+                    followUpFilterMode === "visited"
+                      ? "bg-emerald-600 text-white shadow-xs font-bold"
+                      : "text-emerald-700 hover:bg-emerald-50 font-semibold"
+                  }`}
+                >
+                  <UserCheck className="size-3.5" />
+                  <span>Visited ({visitedFollowUps.length})</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setFollowUpFilterMode("selected")}
+                  className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                    followUpFilterMode === "selected"
+                      ? "bg-white text-indigo-600 shadow-xs font-bold"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  On {selectedFollowUpDate}
                 </button>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-            {/* Left Column: Interactive Monthly Calendar View (5 cols on lg) */}
+            {/* Left Column: Interactive Monthly Calendar View */}
             <div className="lg:col-span-5 p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-900">
@@ -951,6 +1045,11 @@ export function DashboardView() {
                   const isSelected = selectedFollowUpDate === dateIso && followUpFilterMode === "selected";
                   const isToday = dateIso === todayStr;
 
+                  // Check if any follow-up on this date was missed
+                  const hasMissed = allFollowUps.some(
+                    (f) => f.date === dateIso && isFollowUpMissed(f)
+                  );
+
                   return (
                     <button
                       key={dateIso}
@@ -964,6 +1063,8 @@ export function DashboardView() {
                           ? "bg-indigo-600 text-white border-indigo-600 font-bold shadow-xs"
                           : isToday
                           ? "bg-indigo-50 text-indigo-700 border-indigo-300 font-bold"
+                          : hasMissed
+                          ? "bg-red-50 text-red-900 border-red-300 font-bold hover:bg-red-100"
                           : count > 0
                           ? "bg-emerald-50/70 text-slate-900 border-emerald-200 font-semibold hover:bg-emerald-100/70"
                           : "bg-white text-slate-700 border-slate-100 hover:bg-slate-50"
@@ -975,6 +1076,8 @@ export function DashboardView() {
                           className={`mt-1 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold leading-tight ${
                             isSelected
                               ? "bg-white text-indigo-700"
+                              : hasMissed
+                              ? "bg-red-600 text-white"
                               : "bg-indigo-600 text-white"
                           }`}
                         >
@@ -987,36 +1090,52 @@ export function DashboardView() {
               </div>
 
               {/* Legend Footer */}
-              <div className="pt-2 flex items-center justify-start text-[11px] text-slate-500 border-t border-slate-100">
-                <div className="flex items-center gap-3">
-                  <span className="inline-flex items-center gap-1">
-                    <span className="size-2.5 rounded-full bg-indigo-600 inline-block" />
-                    Scheduled Follow-Up
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <span className="size-2.5 rounded-full bg-indigo-200 border border-indigo-400 inline-block" />
-                    Today
-                  </span>
-                </div>
+              <div className="pt-2 flex items-center justify-between text-[11px] text-slate-500 border-t border-slate-100 flex-wrap gap-2">
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full bg-red-600 inline-block" />
+                  Missed / Overdue
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full bg-emerald-600 inline-block" />
+                  Visited / Completed
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="size-2.5 rounded-full bg-indigo-600 inline-block" />
+                  Scheduled
+                </span>
               </div>
             </div>
 
-            {/* Right Column: Scheduled Patients & Follow-Up Notes List (7 cols on lg) */}
+            {/* Right Column: Scheduled Patients & Follow-Up Notes List */}
             <div className="lg:col-span-7 p-4 sm:p-5 flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                   <div>
                     <h3 className="text-xs sm:text-sm font-bold text-slate-900">
                       {followUpFilterMode === "selected"
-                        ? `Follow-Ups Scheduled for ${selectedFollowUpDate}`
-                        : "All Upcoming Patient Follow-Ups"}
+                        ? `Follow-Ups on ${selectedFollowUpDate}`
+                        : followUpFilterMode === "missed"
+                        ? "🚨 Patients Who Missed Follow-Up (Overdue)"
+                        : followUpFilterMode === "visited"
+                        ? "✅ Visited / Completed Follow-Ups"
+                        : "Active Follow-Up Surveillance"}
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Showing patient details, scheduled slot, and clinical follow-up notes.
+                      {followUpFilterMode === "missed"
+                        ? "These patients missed their scheduled recall. Contact them via WhatsApp to reschedule."
+                        : "Showing scheduled time, clinical purpose, and attendance status."}
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    {displayedFollowUps.length} Scheduled
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-xs font-bold ${
+                      followUpFilterMode === "missed"
+                        ? "bg-red-100 text-red-700 border border-red-300"
+                        : followUpFilterMode === "visited"
+                        ? "bg-emerald-100 text-emerald-700 border border-emerald-300"
+                        : "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                    }`}
+                  >
+                    {displayedFollowUps.length} Record(s)
                   </span>
                 </div>
 
@@ -1026,13 +1145,14 @@ export function DashboardView() {
                       <CalendarCheck className="size-5" />
                     </div>
                     <p className="text-xs sm:text-sm font-semibold text-slate-600">
-                      {followUpFilterMode === "selected"
-                        ? `No patient follow-ups scheduled on ${selectedFollowUpDate}.`
-                        : "No upcoming follow-ups scheduled yet."}
+                      {followUpFilterMode === "missed"
+                        ? "Zero missed follow-ups! All past patients have attended."
+                        : followUpFilterMode === "visited"
+                        ? "No visited follow-ups recorded yet."
+                        : `No follow-ups found for this filter.`}
                     </p>
                     <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
-                      Use the colored <strong>Follow-Up</strong> button in the{" "}
-                      <strong>Registration</strong> or <strong>Workdone</strong> module to assign a follow-up date and note.
+                      Use the <strong>Schedule Follow-Up</strong> action in Registration or Workdone to assign 3M, 6M, 1Y, 2Y, or 4Y recalls.
                     </p>
                   </div>
                 ) : (
@@ -1042,50 +1162,94 @@ export function DashboardView() {
                         (p) => String(p.id) === String(item.patientId)
                       );
                       const phoneStr = matchedPatient?.mobile || "";
+                      const isVisited = isFollowUpVisited(item);
+                      const isMissed = isFollowUpMissed(item);
 
                       return (
                         <div
                           key={item.id}
                           className={`p-3.5 rounded-xl border transition ${
-                            item.status === "Completed"
-                              ? "bg-slate-50 border-slate-200 opacity-75"
+                            isMissed
+                              ? "bg-red-50/70 border-red-300 shadow-xs"
+                              : isVisited
+                              ? "bg-emerald-50/60 border-emerald-300"
                               : "bg-white border-slate-200 hover:border-indigo-300 shadow-2xs"
                           }`}
                         >
                           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                             <div className="space-y-1">
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-sm font-bold text-slate-900">
-                                  {item.patientName}
-                                </span>
-                                <span className="font-mono text-[10px] font-bold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md border border-indigo-100">
+                                {/* PATIENT NAME: PERMANENT BIG BOLD BRIGHT RED IF MISSED, GREEN IF VISITED */}
+                                {isMissed ? (
+                                  <span className="text-sm sm:text-base font-black text-red-600 tracking-wide uppercase">
+                                    🚨 {item.patientName} (MISSED VISIT)
+                                  </span>
+                                ) : isVisited ? (
+                                  <span className="text-sm font-bold text-emerald-700">
+                                    ✓ {item.patientName} (VISITED)
+                                  </span>
+                                ) : (
+                                  <span className="text-sm font-bold text-slate-900">
+                                    {item.patientName}
+                                  </span>
+                                )}
+
+                                <span className="font-mono text-[10px] font-bold bg-white/80 px-2 py-0.5 rounded-md border border-slate-200">
                                   Reg: {item.registrationId || matchedPatient?.registrationId || "—"}
                                 </span>
                                 {phoneStr && (
-                                  <span className="text-[11px] text-slate-500 font-mono">
+                                  <span className="text-[11px] text-slate-600 font-mono">
                                     📞 {phoneStr}
                                   </span>
                                 )}
                               </div>
 
                               {/* Follow-Up Clinical Note Box */}
-                              <div className="mt-1.5 p-2 rounded-lg bg-amber-50/70 border border-amber-200/80 text-xs text-slate-800 flex items-start gap-1.5">
-                                <FileText className="size-3.5 text-amber-600 shrink-0 mt-0.5" />
+                              <div
+                                className={`mt-1.5 p-2 rounded-lg border text-xs flex items-start gap-1.5 ${
+                                  isMissed
+                                    ? "bg-red-100/70 border-red-200 text-red-950 font-medium"
+                                    : isVisited
+                                    ? "bg-emerald-100/60 border-emerald-200 text-emerald-950"
+                                    : "bg-amber-50/70 border-amber-200/80 text-slate-800"
+                                }`}
+                              >
+                                <FileText
+                                  className={`size-3.5 shrink-0 mt-0.5 ${
+                                    isMissed
+                                      ? "text-red-600"
+                                      : isVisited
+                                      ? "text-emerald-600"
+                                      : "text-amber-600"
+                                  }`}
+                                />
                                 <div>
-                                  <span className="font-bold text-[10px] uppercase tracking-wider text-amber-800 block">
-                                    Follow-Up Note:
+                                  <span className="font-bold text-[10px] uppercase tracking-wider block">
+                                    {isMissed
+                                      ? "Missed Recall Purpose:"
+                                      : isVisited
+                                      ? "Completed Recall Purpose:"
+                                      : "Recall Note & Objective:"}
                                   </span>
-                                  <span className="text-xs font-medium text-slate-800">
+                                  <span className="text-xs">
                                     {item.notes || "Post-treatment evaluation & checkup"}
                                   </span>
                                 </div>
                               </div>
                             </div>
 
-                            {/* Date / Time Badge & Quick Actions */}
+                            {/* Date / Time Badge & Action Controls */}
                             <div className="flex sm:flex-col items-end justify-between gap-2 shrink-0">
                               <div className="text-right">
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-mono text-[11px] font-bold shadow-2xs">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-[11px] font-black shadow-2xs ${
+                                    isMissed
+                                      ? "bg-red-600 text-white"
+                                      : isVisited
+                                      ? "bg-emerald-600 text-white"
+                                      : "bg-indigo-600 text-white"
+                                  }`}
+                                >
                                   📅 {item.date}
                                 </span>
                                 <div className="text-[10px] text-slate-500 font-mono mt-0.5 flex items-center justify-end gap-1">
@@ -1098,7 +1262,7 @@ export function DashboardView() {
                                 <button
                                   type="button"
                                   onClick={() => handleShareFollowUpWhatsApp(item)}
-                                  title="Send Follow-Up Reminder via WhatsApp"
+                                  title="Send WhatsApp Reminder / Recall"
                                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-bold transition cursor-pointer"
                                 >
                                   <Share2 className="size-3" />
@@ -1108,29 +1272,32 @@ export function DashboardView() {
                                 <button
                                   type="button"
                                   onClick={() => handleOpenPatientFromFollowUp(item)}
-                                  title="Open Patient Clinical Record / Workdone"
+                                  title="Open Patient File"
                                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[10px] font-bold transition cursor-pointer"
                                 >
                                   <Stethoscope className="size-3" />
-                                  <span>Open File</span>
+                                  <span>File</span>
                                 </button>
 
+                                {/* 1-Click Visited Toggle Button */}
                                 <button
                                   type="button"
-                                  onClick={() => handleMarkFollowUpDone(item)}
+                                  onClick={() => handleToggleFollowUpVisited(item)}
                                   title={
-                                    item.status === "Completed"
-                                      ? "Mark as Scheduled"
-                                      : "Mark Follow-Up Completed"
+                                    isVisited
+                                      ? "Click to revert to Unattended"
+                                      : "Click to mark as Visited (turns patient Green)"
                                   }
-                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                                    item.status === "Completed"
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                                    isVisited
                                       ? "bg-emerald-600 text-white border-emerald-700"
+                                      : isMissed
+                                      ? "bg-red-600 hover:bg-red-700 text-white border-red-700 font-black shadow-xs animate-bounce"
                                       : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
                                   }`}
                                 >
                                   <CheckCircle className="size-3" />
-                                  <span>{item.status === "Completed" ? "Done" : "Mark Done"}</span>
+                                  <span>{isVisited ? "Visited ✓" : "Mark Visited"}</span>
                                 </button>
                               </div>
                             </div>
@@ -1144,14 +1311,13 @@ export function DashboardView() {
 
               <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
                 <span>
-                  Tip: Schedule follow-ups directly from <strong>Registration</strong> or{" "}
-                  <strong>Workdone</strong>.
+                  Tip: Recall options include <strong>3M, 6M, 1Y, 2Y, 4Y</strong> in the Follow-Up modal.
                 </span>
                 <Link
                   to="/registration"
                   className="font-bold text-indigo-600 hover:text-indigo-800"
                 >
-                  + Schedule New Follow-Up →
+                  + Schedule Follow-Up →
                 </Link>
               </div>
             </div>
