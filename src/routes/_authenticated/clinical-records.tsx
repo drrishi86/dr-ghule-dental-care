@@ -19,6 +19,11 @@ import {
   Thermometer,
   ShieldAlert,
   ChevronRight,
+  CheckSquare,
+  Edit2,
+  Trash2,
+  Check,
+  Wrench,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -42,6 +47,45 @@ export const Route = createFileRoute("/_authenticated/clinical-records")({
 const MEDICAL_HISTORY_MASTER_KEY = "clinic_medical_history_master";
 const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
 const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
+const IMPLANT_CHECKLIST_TEMPLATE_KEY = "clinic_implant_checklist_template";
+
+export interface ImplantChecklistItem {
+  id: string;
+  category: "Extra-Oral" | "Intra-Oral" | "Soft Tissue" | "Hard Tissue";
+  label: string;
+  checked: boolean;
+  value: string;
+}
+
+const DEFAULT_IMPLANT_CHECKLIST: ImplantChecklistItem[] = [
+  // 1. Extra-Oral Checklist
+  { id: "eo_1", category: "Extra-Oral", label: "Facial Symmetry", checked: false, value: "" },
+  { id: "eo_2", category: "Extra-Oral", label: "Lip Line", checked: false, value: "" },
+  { id: "eo_3", category: "Extra-Oral", label: "Smile Line - High (Gummy Smile) / Low Smile Line", checked: false, value: "" },
+  { id: "eo_4", category: "Extra-Oral", label: "Lip Support", checked: false, value: "" },
+  { id: "eo_5", category: "Extra-Oral", label: "Interincisal Mouth Opening (mm)", checked: false, value: "" },
+  { id: "eo_6", category: "Extra-Oral", label: "Parafunctional Habits (Bruxism / Clenching / Masseter Hypertrophy / Muscle Tenderness)", checked: false, value: "" },
+
+  // 2. Intra-Oral Checklist
+  { id: "io_1", category: "Intra-Oral", label: "Interarch Prosthetic Space (Vertical Clearance)", checked: false, value: "" },
+  { id: "io_2", category: "Intra-Oral", label: "Mesiodistal Space (Horizontal Clearance)", checked: false, value: "" },
+  { id: "io_3", category: "Intra-Oral", label: "Oral Hygiene Status (Plaque Index)", checked: false, value: "" },
+  { id: "io_4", category: "Intra-Oral", label: "Patient Compliance Evaluation", checked: false, value: "" },
+  { id: "io_5", category: "Intra-Oral", label: "Caries and Endodontic Pathology in Adjacent / Opposing Teeth", checked: false, value: "" },
+
+  // 3. Soft Tissue Checklist
+  { id: "st_1", category: "Soft Tissue", label: "Keratinized Tissue Width (Attached Gingiva Band)", checked: false, value: "" },
+  { id: "st_2", category: "Soft Tissue", label: "Gingival Biotype - Thin Scalloped / Thick Flat", checked: false, value: "" },
+  { id: "st_3", category: "Soft Tissue", label: "Interdental Papilla - Presence and Height of Interproximal Tissue", checked: false, value: "" },
+  { id: "st_4", category: "Soft Tissue", label: "Frenum Attachments (High Pull / Muscle Tension)", checked: false, value: "" },
+  { id: "st_5", category: "Soft Tissue", label: "Mucosal Pathology (Lesions, Stomatitis, Lichen Planus, Leukoplakia)", checked: false, value: "" },
+
+  // 4. Hard Tissue Checklist
+  { id: "ht_1", category: "Hard Tissue", label: "Bone Quantity - Height & Ridge Width (CBCT Measurement)", checked: false, value: "" },
+  { id: "ht_2", category: "Hard Tissue", label: "Bone Quality - Misch Density (D1 / D2 / D3 / D4)", checked: false, value: "" },
+  { id: "ht_3", category: "Hard Tissue", label: "Vital Structures Safety Zone (IAN / Mental Foramen / Maxillary Sinus / Nasal Cavity)", checked: false, value: "" },
+  { id: "ht_4", category: "Hard Tissue", label: "Skeletal Relationships - Vertical Dimension of Occlusion (VDO) & Ridge Morphology", checked: false, value: "" },
+];
 
 const DEFAULT_TOOTH_CONDITIONS = [
   "Caries",
@@ -108,7 +152,7 @@ export function ClinicalRecordsPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
-  // Role Guard: Redirect Receptionist back to Registration
+  // Role Guard
   useEffect(() => {
     if (currentSession?.role?.toLowerCase() === "receptionist") {
       alert("Access Denied: Clinical Records are restricted to the Dentist.");
@@ -132,13 +176,29 @@ export function ClinicalRecordsPage() {
     return saved ? JSON.parse(saved) : MASTER_CONDITIONS;
   });
 
-  // Tooth Condition Notes Master
   const [toothConditionsMaster, setToothConditionsMaster] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_TOOTH_CONDITIONS;
     const saved = localStorage.getItem(TOOTH_CONDITIONS_MASTER_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_TOOTH_CONDITIONS;
   });
   const [toothConditionSearch, setToothConditionSearch] = useState("");
+
+  // Implant Pre-requisites State
+  const [implantChecklist, setImplantChecklist] = useState<ImplantChecklistItem[]>(() => {
+    if (typeof window === "undefined") return DEFAULT_IMPLANT_CHECKLIST;
+    const saved = localStorage.getItem(IMPLANT_CHECKLIST_TEMPLATE_KEY);
+    return saved ? JSON.parse(saved) : DEFAULT_IMPLANT_CHECKLIST;
+  });
+
+  // State for Add/Edit Checklist items
+  const [editingChecklistId, setEditingChecklistId] = useState<string | null>(null);
+  const [editingChecklistLabel, setEditingChecklistLabel] = useState("");
+  const [newChecklistLabels, setNewChecklistLabels] = useState<Record<string, string>>({
+    "Extra-Oral": "",
+    "Intra-Oral": "",
+    "Soft Tissue": "",
+    "Hard Tissue": "",
+  });
 
   // State controls
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -241,19 +301,28 @@ export function ClinicalRecordsPage() {
     setRecallPeriod("");
     setClinicalNotes("");
     setToothConditionSearch("");
+
+    // Reset checklist values but keep template labels
+    setImplantChecklist(
+      implantChecklist.map((item) => ({ ...item, checked: false, value: "" }))
+    );
     setIsFormOpen(true);
   };
 
-  // Fetch live patients and clinical records from Supabase cloud on mount
   useEffect(() => {
     async function fetchData() {
       try {
-        const [cloudPts, cloudRecs] = await Promise.all([
+        const [cloudPts, cloudRecs, checklistRes] = await Promise.all([
           syncPatientsFromCloud(),
           syncClinicalRecordsFromCloud(),
+          supabase.from("clinic_settings").select("*").eq("key", "implant_checklist_template").maybeSingle(),
         ]);
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setRecords(cloudRecs || []);
+        if (checklistRes?.data?.value && Array.isArray(checklistRes.data.value)) {
+          setImplantChecklist(checklistRes.data.value);
+          localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
+        }
       } catch (e) {
         console.error("Failed to sync clinical data:", e);
       } finally {
@@ -275,7 +344,6 @@ export function ClinicalRecordsPage() {
     localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
   }, [toothConditionsMaster]);
 
-  // Listen for direct module jump from Registration
   useEffect(() => {
     const checkAutoOpen = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -429,6 +497,84 @@ export function ClinicalRecordsPage() {
     setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
   };
 
+  // Implant Checklist Handlers (Add, Edit, Delete, Toggle, Update Value)
+  const handleToggleChecklistItem = (id: string) => {
+    setImplantChecklist(
+      implantChecklist.map((item) =>
+        item.id === id ? { ...item, checked: !item.checked } : item
+      )
+    );
+  };
+
+  const handleUpdateChecklistValue = (id: string, value: string) => {
+    setImplantChecklist(
+      implantChecklist.map((item) =>
+        item.id === id ? { ...item, value } : item
+      )
+    );
+  };
+
+  const handleAddNewChecklistParameter = async (cat: "Extra-Oral" | "Intra-Oral" | "Soft Tissue" | "Hard Tissue") => {
+    const label = (newChecklistLabels[cat] || "").trim();
+    if (!label) return;
+    const newItem: ImplantChecklistItem = {
+      id: `ic_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      category: cat,
+      label,
+      checked: false,
+      value: "",
+    };
+    const updated = [...implantChecklist, newItem];
+    setImplantChecklist(updated);
+    localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(updated));
+    setNewChecklistLabels({ ...newChecklistLabels, [cat]: "" });
+    try {
+      await supabase.from("clinic_settings").upsert({
+        key: "implant_checklist_template",
+        value: updated,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error("Failed to sync checklist template:", e);
+    }
+  };
+
+  const handleSaveEditChecklistLabel = async (id: string) => {
+    if (!editingChecklistLabel.trim()) return;
+    const updated = implantChecklist.map((item) =>
+      item.id === id ? { ...item, label: editingChecklistLabel.trim() } : item
+    );
+    setImplantChecklist(updated);
+    localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(updated));
+    setEditingChecklistId(null);
+    setEditingChecklistLabel("");
+    try {
+      await supabase.from("clinic_settings").upsert({
+        key: "implant_checklist_template",
+        value: updated,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error("Failed to sync checklist template:", e);
+    }
+  };
+
+  const handleDeleteChecklistItem = async (id: string) => {
+    if (!confirm("Remove this checklist parameter from template?")) return;
+    const updated = implantChecklist.filter((item) => item.id !== id);
+    setImplantChecklist(updated);
+    localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(updated));
+    try {
+      await supabase.from("clinic_settings").upsert({
+        key: "implant_checklist_template",
+        value: updated,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error("Failed to sync checklist template:", e);
+    }
+  };
+
   const handleSaveClinicalRecord = async (proceedToReports: boolean = false) => {
     if (!selectedPatientId) {
       alert("Please select or search a registered patient first.");
@@ -443,6 +589,19 @@ export function ClinicalRecordsPage() {
       ...orthodonticFindings,
       ...(otherOrthoFinding.trim() ? [otherOrthoFinding.trim()] : []),
     ];
+
+    // Serialize checklist into clinical notes
+    const activeChecklistEntries = implantChecklist
+      .filter((item) => item.checked || item.value.trim().length > 0)
+      .map((item) => `${item.label}: ${item.value || (item.checked ? "Checked (OK)" : "N/A")}`);
+
+    let compiledClinicalNotes = clinicalNotes;
+    if (activeChecklistEntries.length > 0) {
+      const checklistSummary = `[Implant Pre-requisites: ${activeChecklistEntries.join("; ")}]`;
+      compiledClinicalNotes = compiledClinicalNotes
+        ? `${compiledClinicalNotes} | ${checklistSummary}`
+        : checklistSummary;
+    }
 
     const recordId = editingRecordId || `rec_${Date.now()}`;
     const newRecord: ClinicalRecord = {
@@ -483,7 +642,7 @@ export function ClinicalRecordsPage() {
         notes: val.notes,
       })),
       recallPeriod: recallPeriod || "Not Specified",
-      clinicalNotes,
+      clinicalNotes: compiledClinicalNotes,
     };
 
     await upsertClinicalRecordToCloud(newRecord);
@@ -591,7 +750,7 @@ export function ClinicalRecordsPage() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Complete clinical examinations, tooth charting, investigations, and cloud-synced diagnostic records.
+            Complete clinical examinations, tooth charting, investigations, implant pre-requisites, and cloud-synced diagnostic records.
           </p>
         </div>
 
@@ -750,7 +909,7 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. REORGANIZED & STREAMLINED CLINICAL EXAMINATION MODAL */}
+      {/* 4. REORGANIZED & ELEVATED CLINICAL EXAMINATION MODAL */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[96vh] overflow-y-auto space-y-5 text-xs font-sans">
@@ -785,7 +944,7 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* STICKY WORKFLOW SUB-NAVIGATION BAR */}
+            {/* STICKY WORKFLOW SUB-NAVIGATION BAR (INCLUDING IMPLANT PRE-REQUISITES) */}
             <div className="sticky top-0 z-20 flex items-center gap-1.5 overflow-x-auto py-2 px-1 bg-card/95 backdrop-blur-md border-b border-border/80 text-[11px] font-bold">
               <button
                 type="button"
@@ -810,23 +969,29 @@ export function ClinicalRecordsPage() {
               </button>
               <button
                 type="button"
+                onClick={() => scrollToExamSection("sec-implant-prerequisites")}
+                className="px-3 py-1 rounded-lg bg-sky-600 text-white hover:bg-sky-700 transition cursor-pointer whitespace-nowrap shadow-2xs"
+              >
+                4. Implant Pre-requisites ★
+              </button>
+              <button
+                type="button"
                 onClick={() => scrollToExamSection("sec-perio-ortho")}
                 className="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 transition cursor-pointer whitespace-nowrap"
               >
-                4. Perio & Occlusion
+                5. Perio & Occlusion
               </button>
               <button
                 type="button"
                 onClick={() => scrollToExamSection("sec-diagnosis-prognosis")}
                 className="px-3 py-1 rounded-lg bg-purple-50 hover:bg-purple-100 text-purple-700 transition cursor-pointer whitespace-nowrap"
               >
-                5. Diagnosis & Prognosis
+                6. Diagnosis & Prognosis
               </button>
             </div>
 
             {/* PHASE 1: PATIENT & CLINICAL HISTORY */}
             <div id="sec-patient-history" className="space-y-4">
-              {/* Patient Header Card */}
               <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
@@ -1411,7 +1576,6 @@ export function ClinicalRecordsPage() {
 
             {/* PHASE 3: INVESTIGATIONS & VITALS */}
             <div id="sec-investigations" className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Radiographs Deck */}
               <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs">
                 <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
                   <Eye className="size-3.5 text-blue-600" />
@@ -1524,7 +1688,7 @@ export function ClinicalRecordsPage() {
                 </div>
               </div>
 
-              {/* Blood Investigations & Vitals Deck */}
+              {/* Blood Investigations & Vitals */}
               <div className="space-y-3">
                 <div className="rounded-2xl border border-border p-4 space-y-2.5 bg-muted/20 shadow-xs">
                   <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
@@ -1610,7 +1774,175 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* PHASE 4: PERIODONTAL, OCCLUSION & ORTHODONTIC FINDINGS */}
+            {/* PHASE 4: IMPLANT PRE-REQUISITE CHECKLIST (NEW PHASED DECK CARD PLACED ABOVE PERIODONTAL STATUS) */}
+            <div id="sec-implant-prerequisites" className="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/20 dark:bg-sky-950/20 p-5 space-y-4 shadow-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 dark:border-sky-800 pb-3 gap-2">
+                <div>
+                  <h3 className="font-extrabold text-sm text-sky-900 dark:text-sky-200 flex items-center gap-2">
+                    <span className="p-1 rounded-lg bg-sky-600 text-white shadow-2xs">
+                      <Wrench className="size-4" />
+                    </span>
+                    Implant Pre-requisite Checklist & Clinical Parameter Assessment
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground mt-0.5 font-medium">
+                    Diagnostic checklist evaluating Extra-Oral, Intra-Oral, Soft Tissue, and Hard Tissue parameters for single implant and full-mouth rehabilitation.
+                  </p>
+                </div>
+                <span className="text-[10px] font-bold text-sky-700 bg-sky-100 px-2.5 py-1 rounded-lg border border-sky-200 shrink-0">
+                  {implantChecklist.filter((i) => i.checked).length} of {implantChecklist.length} Checked
+                </span>
+              </div>
+
+              {/* 4 Grouped Cards: Extra-Oral, Intra-Oral, Soft Tissue, Hard Tissue */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(["Extra-Oral", "Intra-Oral", "Soft Tissue", "Hard Tissue"] as const).map((cat) => {
+                  const itemsInCat = implantChecklist.filter((item) => item.category === cat);
+                  const isExtraOral = cat === "Extra-Oral";
+                  const isIntraOral = cat === "Intra-Oral";
+                  const isSoftTissue = cat === "Soft Tissue";
+
+                  const badgeColor = isExtraOral
+                    ? "bg-blue-100 text-blue-800 border-blue-200"
+                    : isIntraOral
+                    ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                    : isSoftTissue
+                    ? "bg-purple-100 text-purple-800 border-purple-200"
+                    : "bg-amber-100 text-amber-800 border-amber-200";
+
+                  return (
+                    <div
+                      key={cat}
+                      className="rounded-2xl border border-sky-200/80 dark:border-sky-900 bg-card p-4 space-y-3 shadow-2xs"
+                    >
+                      <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                        <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold border uppercase tracking-wider ${badgeColor}`}>
+                          {cat} Checklist ({itemsInCat.length})
+                        </span>
+                        <span className="text-[10px] text-muted-foreground font-semibold">
+                          Check + Add findings
+                        </span>
+                      </div>
+
+                      {/* Items List */}
+                      <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                        {itemsInCat.map((item) => {
+                          const isEditing = editingChecklistId === item.id;
+                          return (
+                            <div
+                              key={item.id}
+                              className={`rounded-xl border p-2.5 space-y-1.5 transition-all ${
+                                item.checked
+                                  ? "bg-sky-50/70 border-sky-300 dark:bg-sky-950/40"
+                                  : "bg-muted/10 border-border/80 hover:bg-muted/20"
+                              }`}
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <label className="flex items-start gap-2 cursor-pointer flex-1">
+                                  <input
+                                    type="checkbox"
+                                    checked={item.checked}
+                                    onChange={() => handleToggleChecklistItem(item.id)}
+                                    className="rounded size-4 text-sky-600 mt-0.5 cursor-pointer"
+                                  />
+                                  {isEditing ? (
+                                    <div className="flex items-center gap-1 flex-1">
+                                      <input
+                                        type="text"
+                                        value={editingChecklistLabel}
+                                        onChange={(e) => setEditingChecklistLabel(e.target.value)}
+                                        className="flex-1 rounded border px-2 py-0.5 text-xs font-semibold outline-none focus:border-sky-500"
+                                        autoFocus
+                                      />
+                                      <button
+                                        type="button"
+                                        onClick={() => handleSaveEditChecklistLabel(item.id)}
+                                        className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                                      >
+                                        <Check className="size-3" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingChecklistId(null)}
+                                        className="p-1 rounded bg-muted text-muted-foreground cursor-pointer"
+                                      >
+                                        <X className="size-3" />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <span className={`text-[11px] font-bold leading-tight ${item.checked ? "text-sky-900 dark:text-sky-200" : "text-foreground"}`}>
+                                      {item.label}
+                                    </span>
+                                  )}
+                                </label>
+
+                                {!isEditing && (
+                                  <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setEditingChecklistId(item.id);
+                                        setEditingChecklistLabel(item.label);
+                                      }}
+                                      title="Edit label"
+                                      className="p-1 rounded text-slate-400 hover:text-amber-600 cursor-pointer"
+                                    >
+                                      <Edit2 className="size-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteChecklistItem(item.id)}
+                                      title="Delete checklist item"
+                                      className="p-1 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
+                                    >
+                                      <Trash2 className="size-3" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Input box for clinical observations / findings */}
+                              <input
+                                type="text"
+                                placeholder={`Findings for ${item.label.split("-")[0].trim()}...`}
+                                value={item.value}
+                                onChange={(e) => handleUpdateChecklistValue(item.id, e.target.value)}
+                                className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] outline-none focus:border-sky-500 font-medium"
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      {/* Add New Item to this Category */}
+                      <div className="pt-2 border-t border-border/60 flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          placeholder={`+ Add ${cat} parameter...`}
+                          value={newChecklistLabels[cat] || ""}
+                          onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, [cat]: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddNewChecklistParameter(cat);
+                            }
+                          }}
+                          className="flex-1 rounded-xl border border-border bg-background px-2.5 py-1 text-[11px] outline-none focus:border-sky-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddNewChecklistParameter(cat)}
+                          className="px-2.5 py-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] cursor-pointer shadow-2xs"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* PHASE 5: PERIODONTAL, OCCLUSION & ORTHODONTIC FINDINGS */}
             <div id="sec-perio-ortho" className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-3">
                 <div className="rounded-2xl border border-border bg-card p-4 space-y-1 shadow-xs">
@@ -1622,7 +1954,7 @@ export function ClinicalRecordsPage() {
                     placeholder="Notes & findings..."
                     value={periodontalNotes}
                     onChange={(e) => setPeriodontalNotes(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-medium"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-medium"
                   />
                 </div>
                 <div className="rounded-2xl border border-border bg-card p-4 space-y-1 shadow-xs">
@@ -1634,7 +1966,7 @@ export function ClinicalRecordsPage() {
                     placeholder="Occlusion assessment..."
                     value={occlusionNotes}
                     onChange={(e) => setOcclusionNotes(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2 font-medium"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-medium"
                   />
                 </div>
               </div>
@@ -1679,7 +2011,7 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* PHASE 5: DIAGNOSIS, PROGNOSIS & RECALL */}
+            {/* PHASE 6: DIAGNOSIS, PROGNOSIS & RECALL */}
             <div id="sec-diagnosis-prognosis" className="space-y-4">
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {/* Diagnosis Deck */}
