@@ -23,8 +23,8 @@ import {
   Sparkles,
 } from "lucide-react";
 
-// Global CSS Import using path alias
-import "@/styles/app.css";
+// Correct path to styles.css relative to src/routes/__root.tsx
+import "../styles.css";
 
 export const Route = createRootRoute({
   component: RootComponent,
