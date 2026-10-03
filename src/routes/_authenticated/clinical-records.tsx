@@ -905,7 +905,7 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. CLINICAL EXAMINATION MODAL (WIDER MAX-W-6XL & UNIFORM TOP HORIZONTAL LEVEL) */}
+      {/* 4. CLINICAL EXAMINATION MODAL (WIDER, W/ IDENTICAL HORIZONTAL LEVEL) */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-6xl rounded-2xl bg-card shadow-2xl border border-border max-h-[96vh] flex flex-col overflow-hidden text-xs font-sans">
@@ -1304,7 +1304,7 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
 
-              {/* TAB 2: FDI ODONTOGRAM & MIXED EDENTULOUS ARCHES WORKSPACE */}
+              {/* TAB 2: FDI ODONTOGRAM WORKSPACE */}
               {examActiveTab === "odontogram" && (
                 <div className="rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xs pt-1">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
@@ -2034,7 +2034,7 @@ export function ClinicalRecordsPage() {
                     </div>
                   </div>
 
-                  {/* Right Deck: Blood Investigations (Including Vit.D, HBsAg, HIV) */}
+                  {/* Right Deck: Blood Investigations */}
                   <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs flex flex-col justify-between">
                     <div>
                       <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5 mb-3">
