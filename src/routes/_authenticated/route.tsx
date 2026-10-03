@@ -34,7 +34,7 @@ export const Route = createFileRoute("/_authenticated")({
     // Intercept unauthorized URL visits and redirect to the root login page (/)
     if (typeof window !== "undefined") {
       const session = getCurrentUserSession();
-      // FIX: Changed from .username to .name
+      // Use .name instead of .username
       if (!session || !session.name) {
         throw redirect({
           to: "/",
@@ -65,7 +65,6 @@ export function AuthenticatedLayout() {
   // Strict Client-Side Session Verification Guard
   useEffect(() => {
     const session = getCurrentUserSession();
-    // FIX: Changed from .username to .name
     if (!session || !session.name) {
       navigate({ to: "/" });
     }
@@ -234,7 +233,6 @@ export function AuthenticatedLayout() {
     reader.readAsText(file);
   };
 
-  // FIX: Changed from .username to .name
   if (!user || !user.name) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-100 font-sans p-4">
@@ -536,61 +534,9 @@ export function AuthenticatedLayout() {
       </aside>
 
       {/* ---------------- 4. MAIN CONTENT AREA ---------------- */}
-      <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-5 sm:py-7 max-w-7xl pb-20 lg:pb-8">
+      <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-5 sm:py-7 max-w-7xl pb-8">
         <Outlet key={user.role} />
       </main>
-
-      {/* ---------------- 5. MOBILE BOTTOM QUICK ACTION BAR (lg:hidden) ---------------- */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200/80 flex items-center justify-around py-1.5 px-2 shadow-lg">
-        <Link
-          to="/dashboard"
-          className={`flex flex-col items-center py-1 px-3 text-[10px] font-medium transition ${
-            currentPath === "/dashboard" ? "text-blue-600 font-bold" : "text-slate-500"
-          }`}
-        >
-          <LayoutDashboard className="size-4 mb-0.5" />
-          <span>Home</span>
-        </Link>
-
-        <Link
-          to="/registration"
-          className={`flex flex-col items-center py-1 px-3 text-[10px] font-medium transition ${
-            currentPath === "/registration" ? "text-blue-600 font-bold" : "text-slate-500"
-          }`}
-        >
-          <Users className="size-4 mb-0.5" />
-          <span>Patients</span>
-        </Link>
-
-        <Link
-          to="/appointments"
-          className={`flex flex-col items-center py-1 px-3 text-[10px] font-medium transition ${
-            currentPath === "/appointments" ? "text-blue-600 font-bold" : "text-slate-500"
-          }`}
-        >
-          <Calendar className="size-4 mb-0.5" />
-          <span>Appts</span>
-        </Link>
-
-        <Link
-          to="/billing"
-          className={`flex flex-col items-center py-1 px-3 text-[10px] font-medium transition ${
-            currentPath === "/billing" ? "text-blue-600 font-bold" : "text-slate-500"
-          }`}
-        >
-          <Receipt className="size-4 mb-0.5" />
-          <span>Billing</span>
-        </Link>
-
-        <button
-          type="button"
-          onClick={() => setMobileMenuOpen(true)}
-          className="flex flex-col items-center py-1 px-3 text-[10px] font-medium text-slate-500 hover:text-slate-900 transition"
-        >
-          <Menu className="size-4 mb-0.5" />
-          <span>Menu</span>
-        </button>
-      </nav>
 
       {/* ---------------- ROLE SWITCH PASSWORD MODAL ---------------- */}
       {showRolePasswordModal && (

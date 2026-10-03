@@ -227,20 +227,6 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
               Unlock Practice Workspace
             </button>
           </form>
-
-          <div className="text-[11px] text-slate-500 font-medium space-y-1 bg-slate-800/50 p-3 rounded-xl border border-slate-800 text-left">
-            <p className="flex justify-between">
-              <span>Front Desk / Staff PIN:</span>
-              <code className="text-slate-300 font-mono font-bold">CLINIC123</code>
-            </p>
-            <p className="flex justify-between">
-              <span>Owner Admin Passphrase:</span>
-              <code className="text-slate-300 font-mono font-bold">ADMIN123</code>
-            </p>
-            <p className="text-[9px] text-slate-500 italic text-center pt-1.5 mt-1.5 border-t border-slate-700/50">
-              Only the Admin Passphrase can delete clinical records.
-            </p>
-          </div>
         </div>
       </div>
     );
