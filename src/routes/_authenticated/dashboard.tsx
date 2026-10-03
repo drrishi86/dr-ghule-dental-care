@@ -457,21 +457,25 @@ export function DashboardView() {
   return (
     <div className="space-y-6 font-sans">
       {/* 1. TOP EXECUTIVE HEADER & QUICK ACTIONS BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <span className="size-2 rounded-full bg-blue-600 animate-ping" />
+            Dr. Ghule Dental Care & Root Canal Centre
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
             <span>Welcome back, {user.name}</span>
-            <Sparkles className="size-4 text-amber-500 animate-pulse" />
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Clinic Overview for {todayDateFormatted}
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
+            Practice Overview & Clinical Surveillance for <span className="font-semibold text-slate-700">{todayDateFormatted}</span>
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <Link
             to="/registration"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <UserPlus className="size-3.5" />
             <span>Register Patient</span>
@@ -479,7 +483,7 @@ export function DashboardView() {
 
           <Link
             to="/appointments"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Calendar className="size-3.5 text-blue-600" />
             <span>Book Slot</span>
@@ -487,7 +491,7 @@ export function DashboardView() {
 
           <Link
             to="/billing"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold rounded-xl shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Receipt className="size-3.5 text-emerald-600" />
             <span>New Bill</span>
@@ -615,7 +619,7 @@ export function DashboardView() {
       </div>
 
       {/* 3. ORGANIZED DASHBOARD NAVIGATION TABS */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
