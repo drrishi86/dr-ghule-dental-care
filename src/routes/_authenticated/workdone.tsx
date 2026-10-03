@@ -94,6 +94,63 @@ const REHAB_TYPE_OPTIONS = [
   "Full Mouth Rehabilitation (FMR)",
 ];
 
+const DEFAULT_COMPANIES = [
+  "Bredent",
+  "Osstem",
+  "Straumann",
+  "Nobel Biocare",
+  "Adin",
+  "Dentium",
+  "MegaGen",
+];
+
+const DEFAULT_ABUTMENTS = [
+  "Straight Abutment",
+  "Angled Abutment (15°)",
+  "Angled Abutment (25°)",
+  "Multi-Unit Abutment (MUA)",
+  "Custom Titanium Abutment",
+  "Zirconia Abutment",
+  "Ti-Base / Elegance",
+  "Healing Cap / Abutment",
+  "Locater / Ball Attachment",
+];
+
+const DEFAULT_PROSTHESES = [
+  "Screw-Retained Crown",
+  "Cement-Retained Crown",
+  "Screw-Retained Bridge",
+  "Cement-Retained Bridge",
+  "Hybrid Malo / FP-3 Bridge",
+  "All-on-4 / All-on-6 Prosthesis",
+  "Implant-Supported Overdenture",
+];
+
+const DEFAULT_GRAFTS = [
+  "Geistlich Bio-Oss (Xenograft 0.5g)",
+  "NovaBone Dental Putty (Synthetic 0.5cc)",
+  "Osseograft DMBM (Demineralized Bone Matrix)",
+  "Autograft Bone Scraping / Block",
+];
+
+const DEFAULT_MEMBRANES = [
+  "Geistlich Bio-Gide (13x25mm)",
+  "Geistlich Bio-Gide (25x25mm)",
+  "Healiguide Collagen (15x20mm)",
+  "Cytoplast TXT-200 (Non-Resorbable dPTFE)",
+  "Titanium Mesh / Reinforced",
+];
+
+const DEFAULT_SUTURES = [
+  "Vicryl 3-0 (Ethicon)",
+  "Vicryl 4-0 (Ethicon)",
+  "Prolene 5-0 (Ethicon)",
+  "Prolene 6-0 (Ethicon)",
+  "Black Braided Silk 3-0",
+  "PTFE 4-0 (Cytoplast)",
+  "Monocryl 4-0 (Ethicon)",
+];
+
 const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
   extraction: {
     title: "दात काढल्यानंतरच्या सूचना (Extraction Instructions)",
@@ -213,7 +270,7 @@ export function WorkdonePage() {
 
   const [loading, setLoading] = useState(true);
 
-  // Modal and Search controls
+  // Modals & Search
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
@@ -225,7 +282,7 @@ export function WorkdonePage() {
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
 
-  // Live Libraries fetched from cloud settings
+  // Libraries
   const [implantLibraries, setImplantLibraries] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
@@ -543,7 +600,7 @@ export function WorkdonePage() {
     );
   };
 
-  // Implant Sub-Entry Handlers
+  // Implant Multi-Row & Cascading Autofetch Updates
   const handleAddImplantSubEntry = (rowId: string) => {
     setWorkLogRows(
       workLogRows.map((r) => {
@@ -607,14 +664,34 @@ export function WorkdonePage() {
             implants: currentImplants.map((item) => {
               if (item.id === impSubId) {
                 const updatedItem = { ...item, [field]: value };
+
+                // Cascading System Autofetch
                 if (field === "implantSystem") {
-                  const matchedSys = implantLibraries.find(
-                    (sys: any) =>
-                      (sys.implantSystem || "").toLowerCase().trim() === String(value).toLowerCase().trim()
-                  );
+                  const cleanVal = String(value || "").toLowerCase().trim();
+                  const matchedSys = implantLibraries.find((sys: any) => {
+                    const sysName = String(sys.implantSystem || "").toLowerCase().trim();
+                    return sysName === cleanVal || sysName.includes(cleanVal);
+                  });
+
                   if (matchedSys) {
-                    if (matchedSys.companyName && !updatedItem.companyName) updatedItem.companyName = matchedSys.companyName;
-                    if (matchedSys.implantType) updatedItem.implantType = matchedSys.implantType;
+                    if (matchedSys.companyName && !updatedItem.companyName) {
+                      updatedItem.companyName = matchedSys.companyName;
+                    }
+                    if (matchedSys.implantType) {
+                      updatedItem.implantType = matchedSys.implantType;
+                    }
+                    if (matchedSys.sizes) {
+                      const firstSize = matchedSys.sizes.split(/[|,]/)[0]?.trim();
+                      if (firstSize && !updatedItem.size) updatedItem.size = firstSize;
+                    }
+                    if (matchedSys.abutmentTypes) {
+                      const firstAb = matchedSys.abutmentTypes.split(/[|,]/)[0]?.trim();
+                      if (firstAb && !updatedItem.abutmentType) updatedItem.abutmentType = firstAb;
+                    }
+                    if (matchedSys.prosthesisTypes) {
+                      const firstPr = matchedSys.prosthesisTypes.split(/[|,]/)[0]?.trim();
+                      if (firstPr && !updatedItem.prosthesisType) updatedItem.prosthesisType = firstPr;
+                    }
                   }
                 }
                 return updatedItem;
@@ -1067,15 +1144,15 @@ export function WorkdonePage() {
 
       {/* Add Workdone Modal with Endo & Implant Modules */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
-          <div className="w-full max-w-6xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4 text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4">
+          <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[750px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
-                <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <h2 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
                   <CheckSquare className="size-4 text-primary" />
                   {editingRecordId ? "Edit Workdone Entry" : "Add Workdone & Treatment Log"}
                 </h2>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Record procedures performed, access specialized Endo & Implant modules, sync next appointment, and select post-op instructions sheet.
                 </p>
               </div>
@@ -1231,7 +1308,7 @@ export function WorkdonePage() {
                           <td className="p-2.5">
                             <input
                               type="text"
-                              placeholder="e.g. BMP done wrt 46, calcium hydroxide dressing given / Implant placed..."
+                              placeholder="e.g. Tooth #46 implant placed / BMP done..."
                               value={row.procedureDone}
                               onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
                               className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-primary"
@@ -1385,7 +1462,7 @@ export function WorkdonePage() {
 
                             {/* Vertically Enlarged Implant Popup Panel */}
                             {isImplantOpen && (
-                              <div className="absolute right-0 top-full z-50 mt-1 w-[580px] max-h-[92vh] overflow-y-auto rounded-2xl border border-sky-300 bg-card p-5 shadow-2xl space-y-4">
+                              <div className="absolute right-0 top-full z-50 mt-1 w-[600px] max-h-[88vh] overflow-y-auto rounded-2xl border border-sky-300 bg-card p-5 shadow-2xl space-y-4">
                                 <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
                                   <div className="flex items-center gap-2">
                                     <span className="font-bold text-sm text-sky-700 flex items-center gap-1.5">
@@ -1406,7 +1483,7 @@ export function WorkdonePage() {
                                       <Plus className="size-3.5" />
                                       Add Another Implant
                                     </button>
-                                    <button onClick={() => setOpenImplantRowId(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                                    <button onClick={() => setOpenImplantRowId(null)} className="text-muted-foreground hover:text-foreground">
                                       <X className="size-4" />
                                     </button>
                                   </div>
@@ -1414,28 +1491,63 @@ export function WorkdonePage() {
 
                                 <div className="space-y-4">
                                   {impList.map((impSub, subIdx) => {
-                                    // Autofetch library filtered by company
-                                    const filteredLibByCompany = implantLibraries.filter(
-                                      (lib: any) =>
-                                        !impSub.companyName ||
-                                        (lib.companyName || "").toLowerCase().trim() === (impSub.companyName || "").toLowerCase().trim()
+                                    // Match library case-insensitively
+                                    const cleanCo = String(impSub.companyName || "").toLowerCase().trim();
+                                    const filteredLibByCompany = implantLibraries.filter((lib: any) => {
+                                      const libCo = String(lib.companyName || "").toLowerCase().trim();
+                                      return !cleanCo || libCo.includes(cleanCo) || cleanCo.includes(libCo);
+                                    });
+
+                                    const cleanSys = String(impSub.implantSystem || "").toLowerCase().trim();
+                                    const matchedSys = implantLibraries.find((lib: any) => {
+                                      const sysName = String(lib.implantSystem || "").toLowerCase().trim();
+                                      return sysName === cleanSys || sysName.includes(cleanSys);
+                                    });
+
+                                    // Extract options
+                                    const availableCompanies = Array.from(
+                                      new Set([
+                                        ...implantLibraries.map((l: any) => l.companyName).filter(Boolean),
+                                        ...DEFAULT_COMPANIES,
+                                      ])
                                     );
 
-                                    const matchedSys = implantLibraries.find(
-                                      (lib: any) =>
-                                        (lib.implantSystem || "").toLowerCase().trim() === (impSub.implantSystem || "").toLowerCase().trim()
+                                    const availableSystems = Array.from(
+                                      new Set(filteredLibByCompany.map((lib: any) => lib.implantSystem).filter(Boolean))
                                     );
 
-                                    const availableSystems = Array.from(new Set(filteredLibByCompany.map((lib: any) => lib.implantSystem).filter(Boolean)));
                                     const availableSizes = matchedSys?.sizes
                                       ? matchedSys.sizes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
                                       : [];
+
                                     const availableAbutments = matchedSys?.abutmentTypes
                                       ? matchedSys.abutmentTypes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
-                                      : [];
+                                      : DEFAULT_ABUTMENTS;
+
                                     const availableProsthesis = matchedSys?.prosthesisTypes
                                       ? matchedSys.prosthesisTypes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
-                                      : [];
+                                      : DEFAULT_PROSTHESES;
+
+                                    const availableGrafts = Array.from(
+                                      new Set([
+                                        ...boneGraftLibraries.map((bg: any) => `${bg.brand} (${bg.type} ${bg.details || ""})`.trim()),
+                                        ...DEFAULT_GRAFTS,
+                                      ])
+                                    );
+
+                                    const availableMembranes = Array.from(
+                                      new Set([
+                                        ...membraneLibraries.map((mem: any) => `${mem.brand} (${mem.type} ${mem.details || ""})`.trim()),
+                                        ...DEFAULT_MEMBRANES,
+                                      ])
+                                    );
+
+                                    const availableSutures = Array.from(
+                                      new Set([
+                                        ...sutureLibraries.map((s: any) => `${s.name} ${s.size} (${s.company || ""})`.trim()),
+                                        ...DEFAULT_SUTURES,
+                                      ])
+                                    );
 
                                     return (
                                       <div key={impSub.id} className="rounded-xl border border-sky-200 bg-sky-50/30 p-3.5 space-y-3">
@@ -1494,169 +1606,221 @@ export function WorkdonePage() {
                                           />
                                         </div>
 
-                                        {/* Company & System */}
+                                        {/* Company & System (Selectable with Dropdown & Typing) */}
                                         <div className="grid grid-cols-2 gap-2.5">
                                           <div>
-                                            <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                              Implant Company
-                                            </label>
+                                            <div className="flex justify-between items-center mb-0.5">
+                                              <label className="block text-[10px] font-bold text-muted-foreground">
+                                                Implant Company
+                                              </label>
+                                              <select
+                                                value={impSub.companyName || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
+                                                className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                              >
+                                                <option value="">▼ Select from Library</option>
+                                                {availableCompanies.map((c) => (
+                                                  <option key={c} value={c}>{c}</option>
+                                                ))}
+                                              </select>
+                                            </div>
                                             <input
                                               type="text"
-                                              list={`co-list-${impSub.id}`}
-                                              placeholder="Search/Select Company..."
+                                              placeholder="Type or pick company..."
                                               value={impSub.companyName || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
                                               className="w-full rounded border px-2.5 py-1 text-xs font-semibold"
                                             />
-                                            <datalist id={`co-list-${impSub.id}`}>
-                                              {Array.from(new Set(implantLibraries.map((l: any) => l.companyName))).map((c: any) => (
-                                                <option key={c} value={c} />
-                                              ))}
-                                            </datalist>
                                           </div>
 
                                           <div>
-                                            <label className="block text-[10px] font-bold text-sky-800 mb-0.5">
-                                              Implant System
-                                            </label>
+                                            <div className="flex justify-between items-center mb-0.5">
+                                              <label className="block text-[10px] font-bold text-sky-800">
+                                                Implant System
+                                              </label>
+                                              {availableSystems.length > 0 && (
+                                                <select
+                                                  value={impSub.implantSystem || ""}
+                                                  onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
+                                                  className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                                >
+                                                  <option value="">▼ Autofetched</option>
+                                                  {availableSystems.map((s) => (
+                                                    <option key={s} value={s}>{s}</option>
+                                                  ))}
+                                                </select>
+                                              )}
+                                            </div>
                                             <input
                                               type="text"
-                                              list={`sys-list-${impSub.id}`}
-                                              placeholder={availableSystems.length > 0 ? "Autofetched systems..." : "Select system..."}
+                                              placeholder={availableSystems.length > 0 ? "Select or type system..." : "e.g. blueSKY / TS III"}
                                               value={impSub.implantSystem || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
                                               className="w-full rounded border px-2.5 py-1 text-xs font-bold text-sky-700"
                                             />
-                                            <datalist id={`sys-list-${impSub.id}`}>
-                                              {availableSystems.map((sys: any) => (
-                                                <option key={sys} value={sys} />
-                                              ))}
-                                            </datalist>
                                           </div>
                                         </div>
 
-                                        {/* Size & Abutment */}
+                                        {/* Size & Abutment (Selectable with Dropdown & Typing) */}
                                         <div className="grid grid-cols-2 gap-2.5">
                                           <div>
-                                            <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                              Implant Size
-                                            </label>
+                                            <div className="flex justify-between items-center mb-0.5">
+                                              <label className="block text-[10px] font-bold text-muted-foreground">
+                                                Implant Size
+                                              </label>
+                                              {availableSizes.length > 0 && (
+                                                <select
+                                                  value={impSub.size || ""}
+                                                  onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
+                                                  className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                                >
+                                                  <option value="">▼ Pick Size</option>
+                                                  {availableSizes.map((sz) => (
+                                                    <option key={sz} value={sz}>{sz}</option>
+                                                  ))}
+                                                </select>
+                                              )}
+                                            </div>
                                             <input
                                               type="text"
-                                              list={`sz-list-${impSub.id}`}
-                                              placeholder={availableSizes.length > 0 ? "Autofetched sizes..." : "e.g. Ø 4.0 x 10 mm"}
+                                              placeholder={availableSizes.length > 0 ? "e.g. Ø 4.0 x 10 mm" : "e.g. Ø 4.0 x 10 mm"}
                                               value={impSub.size || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
                                               className="w-full rounded border px-2.5 py-1 text-xs font-mono"
                                             />
-                                            <datalist id={`sz-list-${impSub.id}`}>
-                                              {availableSizes.map((s: string) => (
-                                                <option key={s} value={s} />
-                                              ))}
-                                            </datalist>
                                           </div>
 
                                           <div>
-                                            <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                              Abutment Type
-                                            </label>
+                                            <div className="flex justify-between items-center mb-0.5">
+                                              <label className="block text-[10px] font-bold text-muted-foreground">
+                                                Abutment Type
+                                              </label>
+                                              <select
+                                                value={impSub.abutmentType || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
+                                                className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                              >
+                                                <option value="">▼ Select Abutment</option>
+                                                {availableAbutments.map((ab) => (
+                                                  <option key={ab} value={ab}>{ab}</option>
+                                                ))}
+                                              </select>
+                                            </div>
                                             <input
                                               type="text"
-                                              list={`ab-list-${impSub.id}`}
-                                              placeholder={availableAbutments.length > 0 ? "Autofetched abutments..." : "Straight / Angled..."}
+                                              placeholder="Straight / Angled..."
                                               value={impSub.abutmentType || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
                                               className="w-full rounded border px-2.5 py-1 text-xs"
                                             />
-                                            <datalist id={`ab-list-${impSub.id}`}>
-                                              {availableAbutments.map((a: string) => (
-                                                <option key={a} value={a} />
-                                              ))}
-                                            </datalist>
                                           </div>
                                         </div>
 
-                                        {/* Prosthesis Type */}
+                                        {/* Prosthesis Type (Selectable with Dropdown & Typing) */}
                                         <div>
-                                          <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                            Prosthesis Type
-                                          </label>
+                                          <div className="flex justify-between items-center mb-0.5">
+                                            <label className="block text-[10px] font-bold text-muted-foreground">
+                                              Prosthesis Type
+                                            </label>
+                                            <select
+                                              value={impSub.prosthesisType || ""}
+                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
+                                              className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                            >
+                                              <option value="">▼ Select Prosthesis</option>
+                                              {availableProsthesis.map((pr) => (
+                                                <option key={pr} value={pr}>{pr}</option>
+                                              ))}
+                                            </select>
+                                          </div>
                                           <input
                                             type="text"
-                                            list={`pr-list-${impSub.id}`}
-                                            placeholder={availableProsthesis.length > 0 ? "Autofetched prosthesis..." : "Screw-Retained Crown..."}
+                                            placeholder="Screw-Retained Crown..."
                                             value={impSub.prosthesisType || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
                                             className="w-full rounded border px-2.5 py-1 text-xs"
                                           />
-                                          <datalist id={`pr-list-${impSub.id}`}>
-                                            {availableProsthesis.map((p: string) => (
-                                              <option key={p} value={p} />
-                                            ))}
-                                          </datalist>
                                         </div>
 
                                         {/* Suture Material Placed Right Below Prosthesis */}
                                         <div className="rounded-lg bg-blue-50/40 border border-blue-200 p-2.5 space-y-1">
-                                          <label className="block text-[10px] font-bold text-blue-800 flex items-center gap-1">
-                                            <Scissors className="size-3" />
-                                            Suture Material Used
-                                          </label>
+                                          <div className="flex justify-between items-center">
+                                            <label className="block text-[10px] font-bold text-blue-800 flex items-center gap-1">
+                                              <Scissors className="size-3" />
+                                              Suture Material Used
+                                            </label>
+                                            <select
+                                              value={impSub.sutureMaterial || ""}
+                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
+                                              className="text-[9px] font-semibold text-blue-700 bg-transparent border-none outline-none cursor-pointer"
+                                            >
+                                              <option value="">▼ Select from Library</option>
+                                              {availableSutures.map((sut) => (
+                                                <option key={sut} value={sut}>{sut}</option>
+                                              ))}
+                                            </select>
+                                          </div>
                                           <input
                                             type="text"
-                                            list={`sut-list-${impSub.id}`}
-                                            placeholder="Search/Select Suture (e.g. Vicryl 3-0, Prolene 5-0)..."
+                                            placeholder="Type or pick suture (e.g. Vicryl 3-0, Prolene 5-0)..."
                                             value={impSub.sutureMaterial || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
                                             className="w-full rounded border border-blue-200 bg-background px-2.5 py-1 text-xs"
                                           />
-                                          <datalist id={`sut-list-${impSub.id}`}>
-                                            {sutureLibraries.map((s: any) => (
-                                              <option key={s.id} value={`${s.name} ${s.size} (${s.company || ""})`.trim()} />
-                                            ))}
-                                          </datalist>
                                         </div>
 
-                                        {/* Bone Graft & Membrane */}
+                                        {/* Bone Graft & Membrane (Selectable with Dropdown & Typing) */}
                                         <div className="grid grid-cols-2 gap-2.5">
                                           <div>
-                                            <label className="block text-[10px] font-bold text-emerald-700 mb-0.5 flex items-center gap-1">
-                                              <Layers className="size-3" />
-                                              Bone Graft
-                                            </label>
+                                            <div className="flex justify-between items-center mb-0.5">
+                                              <label className="block text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                                                <Layers className="size-3" />
+                                                Bone Graft
+                                              </label>
+                                              <select
+                                                value={impSub.boneGraft || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
+                                                className="text-[9px] font-semibold text-emerald-700 bg-transparent border-none outline-none cursor-pointer"
+                                              >
+                                                <option value="">▼ Select Graft</option>
+                                                {availableGrafts.map((g) => (
+                                                  <option key={g} value={g}>{g}</option>
+                                                ))}
+                                              </select>
+                                            </div>
                                             <input
                                               type="text"
-                                              list={`bg-list-${impSub.id}`}
-                                              placeholder="Search/Select Graft..."
+                                              placeholder="Search/Type Graft..."
                                               value={impSub.boneGraft || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
                                               className="w-full rounded border px-2.5 py-1 text-xs"
                                             />
-                                            <datalist id={`bg-list-${impSub.id}`}>
-                                              {boneGraftLibraries.map((bg: any) => (
-                                                <option key={bg.id} value={`${bg.brand} (${bg.type} ${bg.details || ""})`.trim()} />
-                                              ))}
-                                            </datalist>
                                           </div>
 
                                           <div>
-                                            <label className="block text-[10px] font-bold text-purple-700 mb-0.5 flex items-center gap-1">
-                                              <Layers className="size-3" />
-                                              Membrane
-                                            </label>
+                                            <div className="flex justify-between items-center mb-0.5">
+                                              <label className="block text-[10px] font-bold text-purple-700 flex items-center gap-1">
+                                                <Layers className="size-3" />
+                                                Membrane
+                                              </label>
+                                              <select
+                                                value={impSub.membrane || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
+                                                className="text-[9px] font-semibold text-purple-700 bg-transparent border-none outline-none cursor-pointer"
+                                              >
+                                                <option value="">▼ Select Membrane</option>
+                                                {availableMembranes.map((m) => (
+                                                  <option key={m} value={m}>{m}</option>
+                                                ))}
+                                              </select>
+                                            </div>
                                             <input
                                               type="text"
-                                              list={`mem-list-${impSub.id}`}
-                                              placeholder="Search/Select Membrane..."
+                                              placeholder="Search/Type Membrane..."
                                               value={impSub.membrane || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
                                               className="w-full rounded border px-2.5 py-1 text-xs"
                                             />
-                                            <datalist id={`mem-list-${impSub.id}`}>
-                                              {membraneLibraries.map((mem: any) => (
-                                                <option key={mem.id} value={`${mem.brand} (${mem.type} ${mem.details || ""})`.trim()} />
-                                              ))}
-                                            </datalist>
                                           </div>
                                         </div>
 
@@ -1717,12 +1881,25 @@ export function WorkdonePage() {
 
                           {/* Next Appointment */}
                           <td className="p-2.5">
-                            <input
-                              type="date"
-                              value={row.nextAppointmentDate}
-                              onChange={(e) => handleUpdateRow(row.id, "nextAppointmentDate", e.target.value)}
-                              className="w-full rounded border px-2 py-1 text-xs"
-                            />
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="date"
+                                value={row.nextAppointmentDate}
+                                onChange={(e) => handleUpdateRow(row.id, "nextAppointmentDate", e.target.value)}
+                                className="rounded-lg border border-border bg-background px-1.5 py-1 text-[11px] outline-none focus:border-primary"
+                              />
+                              <select
+                                value={row.nextAppointmentSlot}
+                                onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
+                                className="rounded-lg border border-border bg-background px-1 py-1 text-[10px] outline-none focus:border-primary"
+                              >
+                                <option value="10:00 AM">10:00 AM</option>
+                                <option value="11:00 AM">11:00 AM</option>
+                                <option value="05:00 PM">05:00 PM</option>
+                                <option value="06:00 PM">06:00 PM</option>
+                                <option value="07:00 PM">07:00 PM</option>
+                              </select>
+                            </div>
                           </td>
 
                           <td className="p-2.5 text-right">
@@ -1730,7 +1907,7 @@ export function WorkdonePage() {
                               <button
                                 type="button"
                                 onClick={() => handleRemoveRow(row.id)}
-                                className="text-destructive p-1"
+                                className="text-destructive hover:opacity-80 p-1 cursor-pointer"
                               >
                                 <X className="size-3.5" />
                               </button>
@@ -1861,7 +2038,6 @@ export function WorkdonePage() {
       {viewingRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
-            
             {/* Modal Title Bar */}
             <div className="print:hidden flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1912,27 +2088,15 @@ export function WorkdonePage() {
               {/* Doctors Two-Column Row */}
               <div className="grid grid-cols-2 gap-4 border-b border-border/60 pb-3 text-xs leading-snug">
                 <div className="text-left space-y-0.5">
-                  <p className="font-extrabold text-foreground text-sm">
-                    डॉ. हृषिकेश घुले
-                  </p>
-                  <p className="text-[11px] font-semibold text-primary">
-                    एम.डी.एस. (रूट कॅनाल तज्ञ)
-                  </p>
-                  <p className="text-[10px] font-mono text-muted-foreground">
-                    रजि. नं. A-१६१३३
-                  </p>
+                  <p className="font-extrabold text-foreground text-sm">डॉ. हृषिकेश घुले</p>
+                  <p className="text-[11px] font-semibold text-primary">एम.डी.एस. (रूट कॅनाल तज्ञ)</p>
+                  <p className="text-[10px] font-mono text-muted-foreground">रजि. नं. A-१६१३३</p>
                 </div>
 
                 <div className="text-right space-y-0.5">
-                  <p className="font-extrabold text-foreground text-sm">
-                    डॉ. अश्विनी शेप घुले
-                  </p>
-                  <p className="text-[11px] font-semibold text-primary">
-                    बी.डी.एस.
-                  </p>
-                  <p className="text-[10px] font-mono text-muted-foreground">
-                    रजि. नं. A-३५९७६
-                  </p>
+                  <p className="font-extrabold text-foreground text-sm">डॉ. अश्विनी शेप घुले</p>
+                  <p className="text-[11px] font-semibold text-primary">बी.डी.एस.</p>
+                  <p className="text-[10px] font-mono text-muted-foreground">रजि. नं. A-३५९७६</p>
                 </div>
               </div>
 
@@ -1970,7 +2134,7 @@ export function WorkdonePage() {
                 </div>
               )}
 
-              {/* Footer Motto and Doctors Signature at bottom */}
+              {/* Footer */}
               <div className="pt-4 border-t border-border/60 flex justify-between items-end text-xs">
                 <p className="text-[10px] italic text-muted-foreground font-semibold">
                   &quot;निरोगी दात हे निरोगी आरोग्याचे लक्षण आहे.&quot;
@@ -1992,7 +2156,7 @@ export function WorkdonePage() {
                   const mobileNo = pat?.mobile || "";
                   const templateTitle = POST_OP_TEMPLATES[activePostOpKey || "extraction"]?.title || "Dental-Post-Op";
                   const cleanFileName = `Dr-Ghule-${templateTitle.slice(0, 18).replace(/\s+/g, "-")}`;
-                  
+
                   setIsSharingPdf(true);
                   try {
                     await generateAndSharePDF(
