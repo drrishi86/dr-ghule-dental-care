@@ -31,12 +31,12 @@ import {
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: ({ location }) => {
-    // Intercept unauthorized URL visits and redirect to login
+    // Intercept unauthorized URL visits and redirect to the root login page (/)
     if (typeof window !== "undefined") {
       const session = getCurrentUserSession();
       if (!session || !session.username) {
         throw redirect({
-          to: "/login",
+          to: "/",
           search: {
             redirect: location.href,
           },
@@ -65,7 +65,7 @@ export function AuthenticatedLayout() {
   useEffect(() => {
     const session = getCurrentUserSession();
     if (!session || !session.username) {
-      navigate({ to: "/login" });
+      navigate({ to: "/" });
     }
   }, [navigate]);
 
@@ -142,7 +142,7 @@ export function AuthenticatedLayout() {
 
   const handleLogout = () => {
     setCurrentUserSession(null);
-    navigate({ to: "/login" });
+    navigate({ to: "/" });
   };
 
   const setRole = (role: "dentist" | "receptionist") => {
@@ -248,7 +248,7 @@ export function AuthenticatedLayout() {
           </div>
           <button
             type="button"
-            onClick={() => navigate({ to: "/login" })}
+            onClick={() => navigate({ to: "/" })}
             className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 text-xs font-bold text-white shadow-xs transition cursor-pointer"
           >
             Go to Login
@@ -459,6 +459,7 @@ export function AuthenticatedLayout() {
 
         {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/40">
+          {/* Backup & Restore: Strictly for Dentist */}
           {user.role === "dentist" && (
             <div className="flex items-center gap-1.5">
               <button
