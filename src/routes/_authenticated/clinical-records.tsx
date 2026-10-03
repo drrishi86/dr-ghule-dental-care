@@ -922,7 +922,7 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. CLINICAL EXAMINATION MODAL (WIDER MAX-W-7XL & UNIFORM TOP HORIZONTAL LEVEL) */}
+      {/* 4. CLINICAL EXAMINATION MODAL (WIDER MAX-W-7XL & UNIFORM TOP HORIZONTAL LEVEL WITH ITEMS-STRETCH) */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl rounded-2xl bg-card shadow-2xl border border-border max-h-[96vh] flex flex-col overflow-hidden text-xs font-sans">
@@ -1063,7 +1063,7 @@ export function ClinicalRecordsPage() {
               </button>
             </div>
 
-            {/* UNIFIED WORKSPACE BODY (ANCHORED AT IDENTICAL HORIZONTAL LEVEL) */}
+            {/* UNIFIED WORKSPACE BODY WITH UNIFORM HORIZONTAL STRETCHED CARDS */}
             <div className="flex-1 overflow-y-auto p-5 bg-slate-50/40">
               {/* TAB 1: HISTORY & VITALS */}
               {examActiveTab === "history" && (
@@ -1108,28 +1108,32 @@ export function ClinicalRecordsPage() {
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col shadow-xs">
-                      <label className="block font-bold text-foreground flex items-center justify-between mb-1.5">
-                        <span>Chief Complaint *</span>
-                        <span className="text-[10px] font-normal text-muted-foreground">Patient's words</span>
-                      </label>
-                      <textarea
-                        required
-                        placeholder="e.g. Pain in lower right back tooth since 3 days, unable to chew..."
-                        value={chiefComplaint}
-                        onChange={(e) => setChiefComplaint(e.target.value)}
-                        className="w-full h-full min-h-[80px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none"
-                      />
+                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
+                      <div>
+                        <label className="block font-bold text-foreground flex items-center justify-between mb-1.5">
+                          <span>Chief Complaint *</span>
+                          <span className="text-[10px] font-normal text-muted-foreground">Patient's words</span>
+                        </label>
+                        <textarea
+                          required
+                          placeholder="e.g. Pain in lower right back tooth since 3 days, unable to chew..."
+                          value={chiefComplaint}
+                          onChange={(e) => setChiefComplaint(e.target.value)}
+                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none"
+                        />
+                      </div>
                     </div>
 
-                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col shadow-xs">
-                      <label className="block font-bold text-foreground mb-1.5">History of Present Illness (HPI)</label>
-                      <textarea
-                        placeholder="Onset, duration, intensity, radiating pain, triggers, night pain..."
-                        value={historyOfPresentIllness}
-                        onChange={(e) => setHistoryOfPresentIllness(e.target.value)}
-                        className="w-full h-full min-h-[80px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none"
-                      />
+                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
+                      <div>
+                        <label className="block font-bold text-foreground mb-1.5">History of Present Illness (HPI)</label>
+                        <textarea
+                          placeholder="Onset, duration, intensity, radiating pain, triggers, night pain..."
+                          value={historyOfPresentIllness}
+                          onChange={(e) => setHistoryOfPresentIllness(e.target.value)}
+                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none"
+                        />
+                      </div>
                     </div>
                   </div>
 
@@ -1295,25 +1299,29 @@ export function ClinicalRecordsPage() {
                   </div>
 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col shadow-xs">
-                      <label className="block font-bold text-foreground mb-1.5">Past Dental History</label>
-                      <input
-                        type="text"
-                        placeholder="Previous extractions, fillings, root canals, trauma..."
-                        value={pastDentalHistory}
-                        onChange={(e) => setPastDentalHistory(e.target.value)}
-                        className="w-full rounded-xl border border-border bg-slate-50 px-3.5 py-2.5 font-medium"
-                      />
+                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
+                      <div>
+                        <label className="block font-bold text-foreground mb-1.5">Past Dental History</label>
+                        <input
+                          type="text"
+                          placeholder="Previous extractions, fillings, root canals, trauma..."
+                          value={pastDentalHistory}
+                          onChange={(e) => setPastDentalHistory(e.target.value)}
+                          className="w-full rounded-xl border border-border bg-slate-50 px-3.5 py-2.5 font-medium"
+                        />
+                      </div>
                     </div>
-                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col shadow-xs">
-                      <label className="block font-bold text-foreground mb-1.5">Extraoral Examination</label>
-                      <input
-                        type="text"
-                        placeholder="Facial asymmetry, lymph nodes, swelling, TMJ clicking..."
-                        value={extraoralExam}
-                        onChange={(e) => setExtraoralExam(e.target.value)}
-                        className="w-full rounded-xl border border-border bg-slate-50 px-3.5 py-2.5 font-medium"
-                      />
+                    <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
+                      <div>
+                        <label className="block font-bold text-foreground mb-1.5">Extraoral Examination</label>
+                        <input
+                          type="text"
+                          placeholder="Facial asymmetry, lymph nodes, swelling, TMJ clicking..."
+                          value={extraoralExam}
+                          onChange={(e) => setExtraoralExam(e.target.value)}
+                          className="w-full rounded-xl border border-border bg-slate-50 px-3.5 py-2.5 font-medium"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
