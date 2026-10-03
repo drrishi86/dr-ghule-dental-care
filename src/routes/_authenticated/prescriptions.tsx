@@ -979,7 +979,7 @@ export function PrescriptionsPage() {
         </div>
       </div>
 
-      {/* Create / Edit Prescription Modal - REORGANIZED FOR SIMPLICITY, APPEAL & CLARITY */}
+      {/* Create / Edit Prescription Modal - REORGANIZED FOR SIMPLICITY & INTERACTIVE HARMONY */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
@@ -1049,7 +1049,7 @@ export function PrescriptionsPage() {
               </div>
             </div>
 
-            {/* REORGANIZED & STREAMLINED MEDICATION BUILDER */}
+            {/* STREAMLINED MEDICATION BUILDER */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4 shadow-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
                 <div className="flex items-center gap-2">
@@ -1191,7 +1191,7 @@ export function PrescriptionsPage() {
                 </div>
               )}
 
-              {/* STEP 1: MEDICINE SEARCH & IDENTITY */}
+              {/* MEDICINE SEARCH & IDENTITY ROW */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="space-y-1 md:col-span-2">
                   <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1269,7 +1269,7 @@ export function PrescriptionsPage() {
                   )}
                 </div>
 
-                {/* Type & Strength */}
+                {/* Type & Strength / Dosage */}
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <div className="flex items-center justify-between mb-1">
@@ -1319,13 +1319,13 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* STEP 2: FREQUENCY & DURATION & TIMING */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-200/80">
-                {/* Frequency */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+              {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS IN ONE CLEAN HORIZONTAL LINE WITH SMALL INPUT BOXES */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-200/80">
+                {/* Frequency Dropdown */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                      2. Frequency
+                      Frequency *
                     </label>
                     <button
                       type="button"
@@ -1336,31 +1336,13 @@ export function PrescriptionsPage() {
                       }
                       className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
                     >
-                      + Edit Options
+                      + Edit
                     </button>
                   </div>
-
-                  <div className="grid grid-cols-4 gap-1">
-                    {formularyDropdowns.frequencies.slice(0, 4).map((freq) => (
-                      <button
-                        key={freq}
-                        type="button"
-                        onClick={() => setMedFrequency(freq)}
-                        className={`rounded-lg py-1.5 text-center font-mono text-[11px] font-bold border cursor-pointer truncate px-1 transition-all ${
-                          medFrequency === freq
-                            ? "bg-blue-600 text-white border-blue-700 shadow-2xs scale-105"
-                            : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                        }`}
-                      >
-                        {freq}
-                      </button>
-                    ))}
-                  </div>
-
                   <select
                     value={medFrequency}
                     onChange={(e) => setMedFrequency(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 mt-1"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
                   >
                     {formularyDropdowns.frequencies.map((f) => (
                       <option key={f} value={f}>
@@ -1373,11 +1355,11 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Duration */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                {/* Duration Dropdown */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                      3. Duration
+                      Duration *
                     </label>
                     <button
                       type="button"
@@ -1388,13 +1370,13 @@ export function PrescriptionsPage() {
                       }
                       className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
                     >
-                      + Edit Options
+                      + Edit
                     </button>
                   </div>
                   <select
                     value={medDuration}
                     onChange={(e) => setMedDuration(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs mt-6"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs"
                   >
                     {formularyDropdowns.durations.map((d) => (
                       <option key={d} value={d}>
@@ -1407,11 +1389,11 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Timing */}
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                {/* Timing Dropdown */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                      4. Timing
+                      Timing *
                     </label>
                     <button
                       type="button"
@@ -1422,13 +1404,13 @@ export function PrescriptionsPage() {
                       }
                       className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
                     >
-                      + Edit Options
+                      + Edit
                     </button>
                   </div>
                   <select
                     value={medTiming}
                     onChange={(e) => setMedTiming(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs mt-6"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs"
                   >
                     {formularyDropdowns.timings.map((t) => (
                       <option key={t} value={t}>
@@ -1440,20 +1422,20 @@ export function PrescriptionsPage() {
                     )}
                   </select>
                 </div>
-              </div>
 
-              {/* Specific Instructions */}
-              <div className="pt-1">
-                <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-1">
-                  Specific Instructions / Notes (Optional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Dissolve in half glass of warm water, do not chew..."
-                  value={medInstructions}
-                  onChange={(e) => setMedInstructions(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs text-slate-900"
-                />
+                {/* Specific Instructions (No extra notes label) */}
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider mb-1">
+                    Specific Instructions
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. warm water..."
+                    value={medInstructions}
+                    onChange={(e) => setMedInstructions(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs text-slate-900"
+                  />
+                </div>
               </div>
 
               {/* Doctor-Only Reference Panel */}
