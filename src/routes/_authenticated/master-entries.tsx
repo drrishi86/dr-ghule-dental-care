@@ -58,6 +58,7 @@ const BONE_GRAFT_EXTRA_COLS_KEY = "clinic_bg_extra_cols_master";
 const MEMBRANE_EXTRA_COLS_KEY = "clinic_mem_extra_cols_master";
 const SUTURE_EXTRA_COLS_KEY = "clinic_suture_extra_cols_master";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
+const STAFF_PIN_KEY = "clinic_staff_pin";
 
 export interface DynamicColumn {
   id: string;
@@ -793,6 +794,16 @@ export function MasterEntriesPage() {
   const [confirmPwdInput, setConfirmPwdInput] = useState("");
   const [pwdSuccess, setPwdSuccess] = useState(false);
 
+  // STAFF PIN STATE
+  const [actualStaffPin, setActualStaffPin] = useState(() => {
+    if (typeof window === "undefined") return "CLINIC123";
+    return localStorage.getItem(STAFF_PIN_KEY) || "CLINIC123";
+  });
+  const [adminAuthForPinInput, setAdminAuthForPinInput] = useState("");
+  const [newPinInput, setNewPinInput] = useState("");
+  const [confirmPinInput, setConfirmPinInput] = useState("");
+  const [pinSuccess, setPinSuccess] = useState(false);
+
   const normalizeMedicineRecord = (raw: any, idx: number): MasterMedicineRecord => {
     const dosageVal = raw.dosage || raw.strength || "Standard";
     const freqVal = raw.freq || raw.frequency || "1-0-1";
@@ -956,6 +967,10 @@ export function MasterEntriesPage() {
               setActualAdminPassword(row.value);
               localStorage.setItem(ADMIN_PASSWORD_KEY, row.value);
             }
+            if (row.key === "staff_pin" && typeof row.value === "string") {
+              setActualStaffPin(row.value);
+              localStorage.setItem(STAFF_PIN_KEY, row.value);
+            }
           });
         }
       } catch (e) {
@@ -1001,6 +1016,31 @@ export function MasterEntriesPage() {
     setNewPwdInput("");
     setConfirmPwdInput("");
     setTimeout(() => setPwdSuccess(false), 3000);
+  };
+
+  const handleUpdateStaffPin = async () => {
+    if (adminAuthForPinInput !== actualAdminPassword) {
+      alert("Admin Master Password is required to authorize changing the Staff PIN.");
+      return;
+    }
+    if (newPinInput.length < 4) {
+      alert("New PIN must be at least 4 characters long.");
+      return;
+    }
+    if (newPinInput !== confirmPinInput) {
+      alert("New PINs do not match.");
+      return;
+    }
+
+    setActualStaffPin(newPinInput);
+    localStorage.setItem(STAFF_PIN_KEY, newPinInput);
+    await syncSettingToCloud("staff_pin", newPinInput);
+
+    setPinSuccess(true);
+    setAdminAuthForPinInput("");
+    setNewPinInput("");
+    setConfirmPinInput("");
+    setTimeout(() => setPinSuccess(false), 3000);
   };
 
   // Letterhead Handlers
@@ -3175,8 +3215,9 @@ export function MasterEntriesPage() {
 
       {/* 7. SECURITY & ACCESS TAB */}
       {activeTab === "security" && (
-        <div className="space-y-4">
-          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-card p-5 shadow-xs space-y-4 max-w-xl">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Card 1: Owner Admin Passphrase */}
+          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-card p-5 shadow-xs space-y-4">
             <div className="flex items-center gap-2.5 border-b border-border/60 pb-3">
               <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
                 <Lock className="size-5" />
@@ -3238,6 +3279,74 @@ export function MasterEntriesPage() {
                 >
                   <ShieldCheck className="size-4" />
                   Save & Secure New Password
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Front Desk / Staff PIN */}
+          <div className="rounded-2xl border border-sky-200 dark:border-sky-900 bg-card p-5 shadow-xs space-y-4">
+            <div className="flex items-center gap-2.5 border-b border-border/60 pb-3">
+              <span className="p-2 rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
+                <ShieldCheck className="size-5" />
+              </span>
+              <div>
+                <h2 className="font-bold text-sm text-foreground">Front Desk / Staff PIN</h2>
+                <p className="text-[10px] text-muted-foreground">
+                  Used by receptionists to unlock the portal front door. Does not allow deletions.
+                </p>
+              </div>
+            </div>
+
+            {pinSuccess && (
+              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 flex items-center gap-2 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
+                <CheckCircle2 className="size-4 shrink-0" />
+                <span>Staff PIN successfully updated!</span>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              <div>
+                <label className="block font-semibold mb-1 text-sky-900">Owner Admin Password (Authorization) *</label>
+                <input
+                  type="password"
+                  placeholder="Enter Admin Password to authorize change"
+                  value={adminAuthForPinInput}
+                  onChange={(e) => setAdminAuthForPinInput(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest"
+                />
+              </div>
+
+              <div className="pt-2">
+                <label className="block font-semibold mb-1 text-sky-900">New Staff PIN *</label>
+                <input
+                  type="password"
+                  placeholder="Enter new Staff PIN (min 4 chars)"
+                  value={newPinInput}
+                  onChange={(e) => setNewPinInput(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-bold text-sky-700"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1 text-sky-900">Confirm New Staff PIN *</label>
+                <input
+                  type="password"
+                  placeholder="Re-enter new Staff PIN"
+                  value={confirmPinInput}
+                  onChange={(e) => setConfirmPinInput(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-bold text-sky-700"
+                />
+              </div>
+
+              <div className="pt-3">
+                <button
+                  type="button"
+                  onClick={handleUpdateStaffPin}
+                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 transition cursor-pointer"
+                >
+                  <ShieldCheck className="size-4" />
+                  Save & Secure Staff PIN
                 </button>
               </div>
             </div>
