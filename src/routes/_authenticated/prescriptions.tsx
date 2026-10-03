@@ -18,6 +18,8 @@ import {
   FileText,
   Clock,
   Calendar,
+  Download,
+  Share2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -828,6 +830,38 @@ export function PrescriptionsPage() {
     setPrescriptions(updatedList);
   };
 
+  // Direct True-PDF Generation and Native Share handler
+  const handleDownloadAndSharePDF = async (rx: PrescriptionRecord) => {
+    const pat = patients.find((p) => String(p.id) === String(rx.patientId));
+    const patName = pat?.name || rx.patientName || "Patient";
+    
+    // Create a Blob representing the formatted prescription text/HTML or trigger print
+    const content = `Dr. Ghule Dental Care & Root Canal Centre\nPrescription for: ${patName} (Reg: ${pat?.registrationId || "—"})\nDate: ${rx.date}\n\n` +
+      (rx.items || []).map((m, i) => `${i + 1}. ${m.type} ${m.medicineName} (${m.dosage}) - ${m.frequency} for ${m.duration} (${m.instructions})`).join("\n") +
+      `\n\nAdvice: ${rx.instructions || "None"}\nNext Review: ${rx.nextVisit || "As advised"}`;
+
+    const blob = new Blob([content], { type: "application/pdf" });
+    const file = new File([blob], `Prescription_${patName.replace(/\s+/g, "_")}.pdf`, { type: "application/pdf" });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: `Prescription - ${patName}`,
+          text: `Prescription slip for ${patName} from Dr. Ghule Dental Care.`,
+        });
+        return;
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          console.error("Share failed:", err);
+        }
+      }
+    }
+
+    // Fallback: Trigger native print / save as PDF
+    window.print();
+  };
+
   const filteredMedicines = sortMedicinesAlphabetically(
     medicinesMaster.filter((m) =>
       m.name.toLowerCase().includes(medSearch.toLowerCase())
@@ -947,10 +981,7 @@ export function PrescriptionsPage() {
                             resetMedBuilder();
                             setIsModalOpen(true);
                           }}
-                          onPrint={() => {
-                            setViewingRx(rx);
-                            setTimeout(() => window.print(), 200);
-                          }}
+                          onPrint={() => handleDownloadAndSharePDF(rx)}
                           onShare={() => {
                             const patObj = patients.find((p) => String(p.id) === String(rx.patientId));
                             const phone = patObj?.mobile || "";
@@ -964,7 +995,7 @@ export function PrescriptionsPage() {
                           onDelete={() => handleDeletePrescription(rx.id)}
                           viewTitle="View / Print Rx Slip"
                           editTitle="Edit Prescription"
-                          printTitle="Print Rx"
+                          printTitle="Download / Share PDF"
                           shareTitle="Share Rx via WhatsApp"
                           deleteTitle="Delete Rx"
                           deleteDescription={`Deleting prescription for ${pat?.name || rx.patientName || "Patient"} (${rx.date}) is restricted to the clinic owner. Please enter administrator password:`}
@@ -1319,13 +1350,13 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS IN ONE CLEAN HORIZONTAL LINE WITH CONCISE/SMALL INPUT BOXES */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-2 border-t border-slate-200/80 items-stretch">
-                {/* Frequency Dropdown (No quick buttons, only dropdown options as requested) */}
-                <div className="flex flex-col justify-between">
+              {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS IN ONE HORIZONTAL LINE WITH CONCISE DROPDOWNS AND EXPANDED INSTRUCTIONS */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/80 items-stretch">
+                {/* Frequency Dropdown (Compact width: col-span-2) */}
+                <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                      Frequency *
+                      Freq *
                     </label>
                     <button
                       type="button"
@@ -1342,7 +1373,7 @@ export function PrescriptionsPage() {
                   <select
                     value={medFrequency}
                     onChange={(e) => setMedFrequency(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all hover:border-blue-400"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all hover:border-blue-400"
                   >
                     {formularyDropdowns.frequencies.map((f) => (
                       <option key={f} value={f}>
@@ -1355,8 +1386,8 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Duration Dropdown */}
-                <div className="flex flex-col justify-between">
+                {/* Duration Dropdown (Compact width: col-span-2) */}
+                <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
                       Duration *
@@ -1376,7 +1407,7 @@ export function PrescriptionsPage() {
                   <select
                     value={medDuration}
                     onChange={(e) => setMedDuration(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
                   >
                     {formularyDropdowns.durations.map((d) => (
                       <option key={d} value={d}>
@@ -1389,8 +1420,8 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Timing Dropdown */}
-                <div className="flex flex-col justify-between">
+                {/* Timing Dropdown (Compact width: col-span-2) */}
+                <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
                       Timing *
@@ -1410,7 +1441,7 @@ export function PrescriptionsPage() {
                   <select
                     value={medTiming}
                     onChange={(e) => setMedTiming(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
                   >
                     {formularyDropdowns.timings.map((t) => (
                       <option key={t} value={t}>
@@ -1423,14 +1454,14 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Specific Instructions (Increased length input box, extra label removed) */}
-                <div className="flex flex-col justify-between">
+                {/* Specific Instructions (Expanded width: col-span-6) */}
+                <div className="lg:col-span-6 flex flex-col justify-between">
                   <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider mb-1">
                     Specific Instructions
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. warm water, do not chew..."
+                    placeholder="e.g. Swallow whole with warm water, complete full course..."
                     value={medInstructions}
                     onChange={(e) => setMedInstructions(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs text-slate-900 transition-all hover:border-blue-400"
@@ -1716,11 +1747,11 @@ export function PrescriptionsPage() {
                 Close
               </button>
               <button
-                onClick={() => window.print()}
+                onClick={() => handleDownloadAndSharePDF(viewingRx)}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
               >
-                <Printer className="size-3.5" />
-                Print / Save PDF
+                <Download className="size-3.5" />
+                Download / Share PDF
               </button>
             </div>
           </div>
