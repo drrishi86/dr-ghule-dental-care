@@ -5,9 +5,7 @@ import {
   Search,
   Printer,
   Share2,
-  Trash2,
   Eye,
-  Lock,
   X,
   Check,
   Stethoscope,
@@ -42,6 +40,7 @@ import {
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { generateAndSharePDF } from "@/lib/pdfShare";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/complete-report")({
   component: CompleteReportPage,
@@ -55,7 +54,6 @@ const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
-const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 interface PrintSectionsConfig {
   demographics: boolean;
@@ -156,10 +154,6 @@ export function CompleteReportPage() {
     billing: true,
   });
 
-  const [deletePatientId, setDeletePatientId] = useState<string | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
-
   // Sync all clinical modules from Supabase cloud on mount
   useEffect(() => {
     async function loadCloudDossierData() {
@@ -233,20 +227,10 @@ export function CompleteReportPage() {
     setPrintConfig((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleConfirmDelete = async () => {
-    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
-    if (adminPassword !== storedPassword) {
-      setPasswordError(true);
-      return;
-    }
-    if (deletePatientId) {
-      await deletePatientFromCloud(deletePatientId);
-      const updated = await syncPatientsFromCloud();
-      setPatients(updated);
-      setDeletePatientId(null);
-      setAdminPassword("");
-      setPasswordError(false);
-    }
+  const handleDeletePatient = async (patientId: string) => {
+    await deletePatientFromCloud(patientId);
+    const updated = await syncPatientsFromCloud();
+    setPatients(updated);
   };
 
   const handleSharePatientPDF = async (patient: Patient) => {
@@ -402,62 +386,26 @@ export function CompleteReportPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                          {/* 1. View Dossier: Blue */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedPatientId(p.id);
-                              setActivePatientId(p.id);
-                              setViewingPatient(p);
-                            }}
-                            title="Generate Complete Dossier"
-                            className="inline-flex items-center gap-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 text-[11px] font-bold transition cursor-pointer"
-                          >
-                            <Eye className="size-3.5" />
-                            <span>View Dossier</span>
-                          </button>
-
-                          {/* 2. Print: Purple */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedPatientId(p.id);
-                              setActivePatientId(p.id);
-                              setViewingPatient(p);
-                              setTimeout(() => window.print(), 300);
-                            }}
-                            title="Print Complete Dossier"
-                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
-                          >
-                            <Printer className="size-3.5" />
-                          </button>
-
-                          {/* 3. Share Real PDF: Emerald */}
-                          <button
-                            type="button"
-                            disabled={isSharingPdf}
-                            onClick={() => handleSharePatientPDF(p)}
-                            title="Generate & Share Real PDF via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
-                          >
-                            <Share2 className="size-3.5" />
-                          </button>
-
-                          {/* 4. Delete: Rose */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeletePatientId(p.id);
-                              setAdminPassword("");
-                              setPasswordError(false);
-                            }}
-                            title="Delete Patient Record (Owner Password Required)"
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                        <ActionSuiteButtons
+                          onView={() => {
+                            setSelectedPatientId(p.id);
+                            setActivePatientId(p.id);
+                            setViewingPatient(p);
+                          }}
+                          onPrint={() => {
+                            setSelectedPatientId(p.id);
+                            setActivePatientId(p.id);
+                            setViewingPatient(p);
+                            setTimeout(() => window.print(), 300);
+                          }}
+                          onShare={() => handleSharePatientPDF(p)}
+                          onDelete={() => handleDeletePatient(p.id)}
+                          viewTitle="View Complete Dossier"
+                          printTitle="Print Complete Dossier"
+                          shareTitle="Generate & Share Real PDF via WhatsApp"
+                          deleteTitle="Delete Patient Dossier"
+                          deleteDescription={`Deleting patient dossier for ${p.name} (${p.registrationId}) is restricted to the clinic owner. Please enter administrator password:`}
+                        />
                       </td>
                     </tr>
                   );
@@ -900,46 +848,6 @@ export function CompleteReportPage() {
                   Print Selected Sections
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Patient Modal (Dynamic Master Password Check) */}
-      {deletePatientId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Authentication Required
-            </div>
-            <p className="text-muted-foreground">
-              Deleting a patient dossier is restricted to the clinic owner. Please enter password:
-            </p>
-            <input
-              type="password"
-              placeholder="Enter Owner Password..."
-              value={adminPassword}
-              onChange={(e) => {
-                setAdminPassword(e.target.value);
-                setPasswordError(false);
-              }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
-            />
-            {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setDeletePatientId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
-              >
-                Confirm Delete
-              </button>
             </div>
           </div>
         </div>
