@@ -18,8 +18,6 @@ import {
   FileText,
   Clock,
   Calendar,
-  Download,
-  Share2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -365,7 +363,6 @@ export function PrescriptionsPage() {
     }
   });
 
-  // Synced Formulary Columns from Master Entries
   const [formularyColumns, setFormularyColumns] = useState<FormularyColumnConfig[]>(() => {
     if (typeof window === "undefined") return DEFAULT_FORMULARY_COLUMNS;
     const saved = localStorage.getItem(FORMULARY_COLUMNS_KEY);
@@ -380,7 +377,6 @@ export function PrescriptionsPage() {
     return DEFAULT_FORMULARY_COLUMNS;
   });
 
-  // Synced Custom Dropdown Options (Types, Frequencies, Durations, Timings) from Master Entries
   const [formularyDropdowns, setFormularyDropdowns] = useState<FormularyDropdownsConfig>(() => {
     if (typeof window === "undefined") return DEFAULT_FORMULARY_DROPDOWNS;
     const saved = localStorage.getItem(FORMULARY_DROPDOWNS_KEY);
@@ -400,7 +396,6 @@ export function PrescriptionsPage() {
     return DEFAULT_FORMULARY_DROPDOWNS;
   });
 
-  // Inline Dropdown Options Manager State inside Rx Modal
   const [activeDropdownManager, setActiveDropdownManager] = useState<
     null | "types" | "frequencies" | "durations" | "timings"
   >(null);
@@ -408,7 +403,6 @@ export function PrescriptionsPage() {
   const [editingDropdownIdx, setEditingDropdownIdx] = useState<number | null>(null);
   const [editingDropdownText, setEditingDropdownText] = useState("");
 
-  // Synced Drug Formulary Medicines from Master Entries (Alphabetically Sorted A-Z)
   const [medicinesMaster, setMedicinesMaster] = useState<MedicineMasterItem[]>(() => {
     if (typeof window === "undefined") return sortMedicinesAlphabetically(DEFAULT_MASTER_MEDICINES);
     const saved = localStorage.getItem(MEDICINES_KEY) || localStorage.getItem(MEDICINES_STORAGE_KEY);
@@ -425,21 +419,17 @@ export function PrescriptionsPage() {
     return sortMedicinesAlphabetically(DEFAULT_MASTER_MEDICINES);
   });
 
-  // Modal controls
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPrescriptionId, setEditingPrescriptionId] = useState<string | null>(null);
   const [viewingRx, setViewingRx] = useState<PrescriptionRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
 
-  // Form Fields
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [nextVisit, setNextVisit] = useState("");
 
-  // Medicine Item Builder State (All Autofilled & Editable)
   const [medSearch, setMedSearch] = useState("");
   const [isMedDropdownOpen, setIsMedDropdownOpen] = useState(false);
   const [selectedMed, setSelectedMed] = useState<MedicineMasterItem | null>(null);
@@ -485,7 +475,6 @@ export function PrescriptionsPage() {
     setIsModalOpen(true);
   };
 
-  // Fetch live patients, prescriptions, and latest Drug Formulary / Dropdown / Weight settings from Supabase cloud on mount
   useEffect(() => {
     async function fetchData() {
       try {
@@ -539,7 +528,6 @@ export function PrescriptionsPage() {
     fetchData();
   }, []);
 
-  // Keep patient locked in & listen for auto-open event from Registration or Reports
   useEffect(() => {
     const handleTrigger = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -564,7 +552,6 @@ export function PrescriptionsPage() {
     ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
     : "";
 
-  // Handlers for Customizing Dropdown Options (TYPE, FREQUENCY, DURATION, TIMING) directly from Rx Builder
   const saveFormularyDropdowns = async (updated: FormularyDropdownsConfig) => {
     setFormularyDropdowns(updated);
     localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(updated));
@@ -645,7 +632,6 @@ export function PrescriptionsPage() {
     if (category === "timings" && medTiming === optToRemove) setMedTiming(updatedList[0] || "After Food");
   };
 
-  // Selecting a medicine autofills ALL synced properties (Dosage, Freq, Duration, Timing, Specific Instructions & Custom Columns)
   const handleSelectMed = (med: MedicineMasterItem) => {
     setSelectedMed(med);
     setMedSearch(med.name);
@@ -659,7 +645,6 @@ export function PrescriptionsPage() {
     setMedCustomFields({ ...(med.customFields || {}) });
   };
 
-  // Optional 1-click button to save any edited medicine defaults back to Master Drug Formulary (Sorted A-Z)
   const handleSaveCurrentMedToMasterFormulary = async () => {
     const medNameClean = (selectedMed ? selectedMed.name : medSearch).trim();
     if (!medNameClean) {
@@ -743,7 +728,6 @@ export function PrescriptionsPage() {
     resetMedBuilder();
   };
 
-  // Load an already-added row back into the Add Medication builder for editing
   const handleEditAddedItem = (idx: number) => {
     const it = items[idx];
     setEditingItemIdx(idx);
@@ -828,38 +812,6 @@ export function PrescriptionsPage() {
     await deletePrescriptionFromCloud(prescriptionId);
     const updatedList = await syncPrescriptionsFromCloud();
     setPrescriptions(updatedList);
-  };
-
-  // Direct True-PDF Generation and Native Share handler
-  const handleDownloadAndSharePDF = async (rx: PrescriptionRecord) => {
-    const pat = patients.find((p) => String(p.id) === String(rx.patientId));
-    const patName = pat?.name || rx.patientName || "Patient";
-    
-    // Create a Blob representing the formatted prescription text/HTML or trigger print
-    const content = `Dr. Ghule Dental Care & Root Canal Centre\nPrescription for: ${patName} (Reg: ${pat?.registrationId || "—"})\nDate: ${rx.date}\n\n` +
-      (rx.items || []).map((m, i) => `${i + 1}. ${m.type} ${m.medicineName} (${m.dosage}) - ${m.frequency} for ${m.duration} (${m.instructions})`).join("\n") +
-      `\n\nAdvice: ${rx.instructions || "None"}\nNext Review: ${rx.nextVisit || "As advised"}`;
-
-    const blob = new Blob([content], { type: "application/pdf" });
-    const file = new File([blob], `Prescription_${patName.replace(/\s+/g, "_")}.pdf`, { type: "application/pdf" });
-
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          files: [file],
-          title: `Prescription - ${patName}`,
-          text: `Prescription slip for ${patName} from Dr. Ghule Dental Care.`,
-        });
-        return;
-      } catch (err) {
-        if ((err as Error).name !== "AbortError") {
-          console.error("Share failed:", err);
-        }
-      }
-    }
-
-    // Fallback: Trigger native print / save as PDF
-    window.print();
   };
 
   const filteredMedicines = sortMedicinesAlphabetically(
@@ -981,7 +933,10 @@ export function PrescriptionsPage() {
                             resetMedBuilder();
                             setIsModalOpen(true);
                           }}
-                          onPrint={() => handleDownloadAndSharePDF(rx)}
+                          onPrint={() => {
+                            setViewingRx(rx);
+                            setTimeout(() => window.print(), 200);
+                          }}
                           onShare={() => {
                             const patObj = patients.find((p) => String(p.id) === String(rx.patientId));
                             const phone = patObj?.mobile || "";
@@ -995,7 +950,7 @@ export function PrescriptionsPage() {
                           onDelete={() => handleDeletePrescription(rx.id)}
                           viewTitle="View / Print Rx Slip"
                           editTitle="Edit Prescription"
-                          printTitle="Download / Share PDF"
+                          printTitle="Print / Save PDF"
                           shareTitle="Share Rx via WhatsApp"
                           deleteTitle="Delete Rx"
                           deleteDescription={`Deleting prescription for ${pat?.name || rx.patientName || "Patient"} (${rx.date}) is restricted to the clinic owner. Please enter administrator password:`}
@@ -1010,7 +965,7 @@ export function PrescriptionsPage() {
         </div>
       </div>
 
-      {/* Create / Edit Prescription Modal - ULTRA-CONCISE & INTERACTIVE */}
+      {/* Create / Edit Prescription Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
@@ -1350,9 +1305,9 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS IN ONE HORIZONTAL LINE WITH CONCISE DROPDOWNS AND EXPANDED INSTRUCTIONS */}
+              {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS IN ONE HORIZONTAL LINE WITH CONCISE INPUTS */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/80 items-stretch">
-                {/* Frequency Dropdown (Compact width: col-span-2) */}
+                {/* Frequency Dropdown */}
                 <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1386,7 +1341,7 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Duration Dropdown (Compact width: col-span-2) */}
+                {/* Duration Dropdown */}
                 <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1420,7 +1375,7 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Timing Dropdown (Compact width: col-span-2) */}
+                {/* Timing Dropdown */}
                 <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1454,14 +1409,14 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Specific Instructions (Expanded width: col-span-6) */}
+                {/* Specific Instructions (Expanded width) */}
                 <div className="lg:col-span-6 flex flex-col justify-between">
                   <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider mb-1">
                     Specific Instructions
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Swallow whole with warm water, complete full course..."
+                    placeholder="e.g. warm water, do not chew..."
                     value={medInstructions}
                     onChange={(e) => setMedInstructions(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs text-slate-900 transition-all hover:border-blue-400"
@@ -1747,11 +1702,11 @@ export function PrescriptionsPage() {
                 Close
               </button>
               <button
-                onClick={() => handleDownloadAndSharePDF(viewingRx)}
+                onClick={() => window.print()}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
               >
-                <Download className="size-3.5" />
-                Download / Share PDF
+                <Printer className="size-3.5" />
+                Print / Save PDF
               </button>
             </div>
           </div>
