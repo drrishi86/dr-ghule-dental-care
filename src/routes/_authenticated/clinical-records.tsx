@@ -2375,7 +2375,7 @@ export function ClinicalRecordsPage() {
               })()}
 
               <div className="space-y-2 text-slate-800">
-                <p><strong>Chief Complaint:</strong> {viewRecord.chiefComplaint}</p>
+                <p><strong>Chief Complaint:</strong> {viewResultChiefComplaint(viewRecord)}</p>
                 {viewRecord.historyOfPresentIllness && <p><strong>HPI:</strong> {viewRecord.historyOfPresentIllness}</p>}
                 {viewRecord.pastMedicalHistory && viewRecord.pastMedicalHistory.length > 0 && (
                   <p><strong>Medical History:</strong> {viewRecord.pastMedicalHistory.join(", ")}</p>
@@ -2399,7 +2399,7 @@ export function ClinicalRecordsPage() {
                 onClick={() => setViewRecord(null)}
                 className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
               >
-                Close
+                Close / Exit
               </button>
               <button
                 type="button"
@@ -2415,4 +2415,8 @@ export function ClinicalRecordsPage() {
       )}
     </div>
   );
+}
+
+function viewResultChiefComplaint(rec: ClinicalRecord) {
+  return rec.chiefComplaint;
 }
