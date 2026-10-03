@@ -16,6 +16,7 @@ import {
   Loader2,
   Wrench,
   Layers,
+  Trash2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -50,7 +51,9 @@ interface EndoDetails {
   obturation?: string;
 }
 
-export interface ImplantDetails {
+export interface ImplantSubEntry {
+  id: string;
+  toothNo?: string;
   rehabTypes?: string[];
   companyName?: string;
   size?: string;
@@ -66,7 +69,7 @@ interface WorkLogEntry {
   date: string;
   procedureDone: string;
   endo?: EndoDetails;
-  implant?: ImplantDetails;
+  implants?: ImplantSubEntry[];
   nextAppointmentDate: string;
   nextAppointmentSlot: string;
   postOpType?: string;
@@ -252,16 +255,20 @@ export function WorkdonePage() {
         irrigationSolutions: [],
         obturation: "",
       },
-      implant: {
-        rehabTypes: ["Single Tooth"],
-        companyName: "",
-        size: "",
-        abutmentType: "",
-        prosthesisType: "",
-        boneGraft: "",
-        membrane: "",
-        otherNotes: "",
-      },
+      implants: [
+        {
+          id: `imp_item_${Date.now()}_1`,
+          toothNo: "",
+          rehabTypes: ["Single Tooth"],
+          companyName: "",
+          size: "",
+          abutmentType: "",
+          prosthesisType: "",
+          boneGraft: "",
+          membrane: "",
+          otherNotes: "",
+        },
+      ],
       nextAppointmentDate: "",
       nextAppointmentSlot: "10:00 AM",
       postOpType: "extraction",
@@ -287,6 +294,7 @@ export function WorkdonePage() {
           localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(plansData));
         }
 
+        // Fetch libraries from settings
         const { data: settingsData } = await supabase.from("clinic_settings").select("*");
         if (settingsData) {
           settingsData.forEach((row: any) => {
@@ -384,16 +392,20 @@ export function WorkdonePage() {
           irrigationSolutions: [],
           obturation: "",
         },
-        implant: {
-          rehabTypes: ["Single Tooth"],
-          companyName: "",
-          size: "",
-          abutmentType: "",
-          prosthesisType: "",
-          boneGraft: "",
-          membrane: "",
-          otherNotes: "",
-        },
+        implants: [
+          {
+            id: `imp_item_${Date.now()}_1`,
+            toothNo: "",
+            rehabTypes: ["Single Tooth"],
+            companyName: "",
+            size: "",
+            abutmentType: "",
+            prosthesisType: "",
+            boneGraft: "",
+            membrane: "",
+            otherNotes: "",
+          },
+        ],
         nextAppointmentDate: "",
         nextAppointmentSlot: "10:00 AM",
         postOpType: "extraction",
@@ -454,16 +466,20 @@ export function WorkdonePage() {
           irrigationSolutions: [],
           obturation: "",
         },
-        implant: {
-          rehabTypes: ["Single Tooth"],
-          companyName: "",
-          size: "",
-          abutmentType: "",
-          prosthesisType: "",
-          boneGraft: "",
-          membrane: "",
-          otherNotes: "",
-        },
+        implants: [
+          {
+            id: `imp_item_${Date.now()}_1`,
+            toothNo: "",
+            rehabTypes: ["Single Tooth"],
+            companyName: "",
+            size: "",
+            abutmentType: "",
+            prosthesisType: "",
+            boneGraft: "",
+            membrane: "",
+            otherNotes: "",
+          },
+        ],
         nextAppointmentDate: "",
         nextAppointmentSlot: "10:00 AM",
         postOpType: "extraction",
@@ -485,6 +501,7 @@ export function WorkdonePage() {
     );
   };
 
+  // Endo Updates
   const handleUpdateEndoField = (rowId: string, field: keyof EndoDetails, value: any) => {
     setWorkLogRows(
       workLogRows.map((r) => {
@@ -513,28 +530,96 @@ export function WorkdonePage() {
     );
   };
 
-  const handleUpdateImplantField = (rowId: string, field: keyof ImplantDetails, value: any) => {
+  // Implant Multi-Row & Field Handlers
+  const handleAddImplantSubEntry = (rowId: string) => {
     setWorkLogRows(
       workLogRows.map((r) => {
         if (r.id === rowId) {
-          const currentImp = r.implant || {};
-          return { ...r, implant: { ...currentImp, [field]: value } };
+          const currentImplants = r.implants || [];
+          return {
+            ...r,
+            implants: [
+              ...currentImplants,
+              {
+                id: `imp_item_${Date.now()}_${currentImplants.length + 1}`,
+                toothNo: "",
+                rehabTypes: ["Single Tooth"],
+                companyName: currentImplants[0]?.companyName || "",
+                size: "",
+                abutmentType: "",
+                prosthesisType: "",
+                boneGraft: "",
+                membrane: "",
+                otherNotes: "",
+              },
+            ],
+          };
         }
         return r;
       })
     );
   };
 
-  const handleToggleImplantRehabType = (rowId: string, type: string) => {
+  const handleRemoveImplantSubEntry = (rowId: string, impSubId: string) => {
     setWorkLogRows(
       workLogRows.map((r) => {
         if (r.id === rowId) {
-          const currentImp = r.implant || {};
-          const currentTypes = currentImp.rehabTypes || [];
-          const updated = currentTypes.includes(type)
-            ? currentTypes.filter((t) => t !== type)
-            : [...currentTypes, type];
-          return { ...r, implant: { ...currentImp, rehabTypes: updated } };
+          const currentImplants = r.implants || [];
+          if (currentImplants.length <= 1) return r;
+          return {
+            ...r,
+            implants: currentImplants.filter((item) => item.id !== impSubId),
+          };
+        }
+        return r;
+      })
+    );
+  };
+
+  const handleUpdateImplantSubField = (
+    rowId: string,
+    impSubId: string,
+    field: keyof ImplantSubEntry,
+    value: any
+  ) => {
+    setWorkLogRows(
+      workLogRows.map((r) => {
+        if (r.id === rowId) {
+          const currentImplants = r.implants || [];
+          return {
+            ...r,
+            implants: currentImplants.map((item) =>
+              item.id === impSubId ? { ...item, [field]: value } : item
+            ),
+          };
+        }
+        return r;
+      })
+    );
+  };
+
+  const handleToggleImplantRehabType = (
+    rowId: string,
+    impSubId: string,
+    type: string
+  ) => {
+    setWorkLogRows(
+      workLogRows.map((r) => {
+        if (r.id === rowId) {
+          const currentImplants = r.implants || [];
+          return {
+            ...r,
+            implants: currentImplants.map((item) => {
+              if (item.id === impSubId) {
+                const currentTypes = item.rehabTypes || [];
+                const updated = currentTypes.includes(type)
+                  ? currentTypes.filter((t) => t !== type)
+                  : [...currentTypes, type];
+                return { ...item, rehabTypes: updated };
+              }
+              return item;
+            }),
+          };
         }
         return r;
       })
@@ -588,6 +673,7 @@ export function WorkdonePage() {
         .map((r) => {
           let desc = r.procedureDone;
 
+          // Endo Notes
           const e = r.endo;
           const endoParts: string[] = [];
           if (e?.accessOpening) endoParts.push(`Access: ${e.accessOpening}`);
@@ -602,21 +688,43 @@ export function WorkdonePage() {
             desc = desc ? `${desc} [Endo: ${endoParts.join(" | ")}]` : `Endo: ${endoParts.join(" | ")}`;
           }
 
-          const imp = r.implant;
-          const impParts: string[] = [];
-          if (imp?.rehabTypes && imp.rehabTypes.length > 0) {
-            impParts.push(`Rehab: ${imp.rehabTypes.join(", ")}`);
-          }
-          if (imp?.companyName) impParts.push(`System: ${imp.companyName}`);
-          if (imp?.size) impParts.push(`Size: ${imp.size}`);
-          if (imp?.abutmentType) impParts.push(`Abutment: ${imp.abutmentType}`);
-          if (imp?.prosthesisType) impParts.push(`Prosthesis: ${imp.prosthesisType}`);
-          if (imp?.boneGraft) impParts.push(`Graft: ${imp.boneGraft}`);
-          if (imp?.membrane) impParts.push(`Membrane: ${imp.membrane}`);
-          if (imp?.otherNotes) impParts.push(`Notes: ${imp.otherNotes}`);
+          // Implant Notes
+          const impList = r.implants || [];
+          const activeImplants = impList.filter(
+            (imp) =>
+              imp.toothNo ||
+              imp.companyName ||
+              imp.size ||
+              imp.abutmentType ||
+              imp.prosthesisType ||
+              imp.boneGraft ||
+              imp.membrane ||
+              imp.otherNotes
+          );
 
-          if (impParts.length > 0) {
-            desc = desc ? `${desc} [Implant: ${impParts.join(" | ")}]` : `Implant: ${impParts.join(" | ")}`;
+          if (activeImplants.length > 0) {
+            const serializedImpEntries = activeImplants.map((imp, impIdx) => {
+              const impParts: string[] = [];
+              if (imp.toothNo) impParts.push(`Tooth/Site #${imp.toothNo}`);
+              if (imp.rehabTypes && imp.rehabTypes.length > 0) {
+                impParts.push(`Rehab: ${imp.rehabTypes.join(", ")}`);
+              }
+              if (imp.companyName) impParts.push(`System: ${imp.companyName}`);
+              if (imp.size) impParts.push(`Size: ${imp.size}`);
+              if (imp.abutmentType) impParts.push(`Abutment: ${imp.abutmentType}`);
+              if (imp.prosthesisType) impParts.push(`Prosthesis: ${imp.prosthesisType}`);
+              if (imp.boneGraft) impParts.push(`Graft: ${imp.boneGraft}`);
+              if (imp.membrane) impParts.push(`Membrane: ${imp.membrane}`);
+              if (imp.otherNotes) impParts.push(`Notes: ${imp.otherNotes}`);
+
+              return activeImplants.length > 1
+                ? `Implant #${impIdx + 1} (${impParts.join(" | ")})`
+                : impParts.join(" | ");
+            });
+
+            desc = desc
+              ? `${desc} [Implant: ${serializedImpEntries.join("; ")}]`
+              : `Implant: ${serializedImpEntries.join("; ")}`;
           }
 
           return desc;
@@ -863,16 +971,20 @@ export function WorkdonePage() {
                                     irrigationSolutions: [],
                                     obturation: "",
                                   },
-                                  implant: {
-                                    rehabTypes: ["Single Tooth"],
-                                    companyName: "",
-                                    size: "",
-                                    abutmentType: "",
-                                    prosthesisType: "",
-                                    boneGraft: "",
-                                    membrane: "",
-                                    otherNotes: "",
-                                  },
+                                  implants: [
+                                    {
+                                      id: `imp_item_${Date.now()}_1`,
+                                      toothNo: "",
+                                      rehabTypes: ["Single Tooth"],
+                                      companyName: "",
+                                      size: "",
+                                      abutmentType: "",
+                                      prosthesisType: "",
+                                      boneGraft: "",
+                                      membrane: "",
+                                      otherNotes: "",
+                                    },
+                                  ],
                                   nextAppointmentDate: record.nextAppointmentDate || "",
                                   nextAppointmentSlot: record.nextAppointmentSlot || "10:00 AM",
                                   postOpType: "extraction",
@@ -1036,15 +1148,17 @@ export function WorkdonePage() {
                       );
 
                       const isImplantOpen = openImplantRowId === row.id;
-                      const hasImplantData = Boolean(
-                        (row.implant?.rehabTypes && row.implant.rehabTypes.length > 0 && row.implant.rehabTypes[0] !== "Single Tooth") ||
-                        row.implant?.companyName ||
-                        row.implant?.size ||
-                        row.implant?.abutmentType ||
-                        row.implant?.prosthesisType ||
-                        row.implant?.boneGraft ||
-                        row.implant?.membrane ||
-                        row.implant?.otherNotes
+                      const impList = row.implants || [];
+                      const hasImplantData = impList.some(
+                        (imp) =>
+                          imp.toothNo ||
+                          imp.companyName ||
+                          imp.size ||
+                          imp.abutmentType ||
+                          imp.prosthesisType ||
+                          imp.boneGraft ||
+                          imp.membrane ||
+                          imp.otherNotes
                       );
 
                       return (
@@ -1084,7 +1198,7 @@ export function WorkdonePage() {
                             >
                               <span className="flex items-center gap-1">
                                 <Activity className="size-3 text-purple-600" />
-                                {hasEndoData ? "Endo (Logged)" : "Endo Module"}
+                                {hasEndoData ? "Endo Recorded" : "Endo Module"}
                               </span>
                               <ChevronDown className={`size-3 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
                             </button>
@@ -1094,7 +1208,7 @@ export function WorkdonePage() {
                                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
                                   <span className="font-bold text-xs text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
                                     <Activity className="size-3.5" />
-                                    Endodontic Clinical Log (Row #{idx + 1})
+                                    Endodontic Clinical Log
                                   </span>
                                   <button
                                     type="button"
@@ -1192,7 +1306,7 @@ export function WorkdonePage() {
                             )}
                           </td>
 
-                          {/* 2. IMPLANT MODULE COLUMN */}
+                          {/* 2. IMPLANT MODULE COLUMN (MULTI-ROW & AUTOFETCH) */}
                           <td className="p-2.5 relative">
                             <button
                               type="button"
@@ -1208,195 +1322,401 @@ export function WorkdonePage() {
                             >
                               <span className="flex items-center gap-1">
                                 <Wrench className="size-3 text-sky-600" />
-                                {hasImplantData ? "Implant (Logged)" : "Implant Module"}
+                                {hasImplantData
+                                  ? `Implant (${(row.implants || []).length})`
+                                  : "Implant Module"}
                               </span>
                               <ChevronDown className={`size-3 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
                             </button>
 
                             {/* Implant Popup Panel */}
                             {isImplantOpen && (
-                              <div className="absolute right-0 top-full z-50 mt-1 w-[460px] rounded-2xl border border-sky-300 bg-card p-4 shadow-2xl space-y-3 dark:border-sky-800">
+                              <div className="absolute right-0 top-full z-50 mt-1 w-[520px] max-h-[85vh] overflow-y-auto rounded-2xl border border-sky-300 bg-card p-4 shadow-2xl space-y-3 dark:border-sky-800">
                                 <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                                  <span className="font-bold text-xs text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
-                                    <Wrench className="size-3.5" />
-                                    Implant Clinical Specifications (Row #{idx + 1})
-                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-bold text-xs text-sky-700 dark:text-sky-300 flex items-center gap-1.5">
+                                      <Wrench className="size-3.5" />
+                                      Implant Clinical Specifications
+                                    </span>
+                                    <span className="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
+                                      {(row.implants || []).length} Implant Site(s)
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAddImplantSubEntry(row.id)}
+                                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[10px] font-bold transition cursor-pointer"
+                                    >
+                                      <Plus className="size-3" />
+                                      Add Another Implant
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setOpenImplantRowId(null)}
+                                      className="text-muted-foreground hover:text-foreground cursor-pointer"
+                                    >
+                                      <X className="size-3.5" />
+                                    </button>
+                                  </div>
+                                </div>
+
+                                {/* List of Implant Sites in this Visit */}
+                                <div className="space-y-4">
+                                  {(row.implants || []).map((impSub, subIdx) => {
+                                    // Matched Company from Master Library for autofetch
+                                    const matchedLib = implantLibraries.find(
+                                      (m: any) =>
+                                        (m.companyName || "").toLowerCase().trim() ===
+                                        (impSub.companyName || "").toLowerCase().trim()
+                                    );
+
+                                    // Extract options parsed from comma/pipe in library
+                                    const availableSizes = matchedLib?.sizes
+                                      ? matchedLib.sizes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
+                                      : [];
+
+                                    const availableAbutments = matchedLib?.abutmentTypes
+                                      ? matchedLib.abutmentTypes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
+                                      : [
+                                          "Straight Abutment",
+                                          "Angled Abutment (15°)",
+                                          "Angled Abutment (25°)",
+                                          "Multi-Unit Abutment (MUA)",
+                                          "Custom Titanium Abutment",
+                                          "Zirconia Abutment",
+                                          "Healing Cap",
+                                        ];
+
+                                    const availableProsthesis = matchedLib?.prosthesisTypes
+                                      ? matchedLib.prosthesisTypes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
+                                      : [
+                                          "Screw-Retained Crown",
+                                          "Cement-Retained Crown",
+                                          "Screw-Retained Bridge",
+                                          "Hybrid Malo Bridge",
+                                          "All-on-4 / All-on-6",
+                                          "Overdenture",
+                                        ];
+
+                                    return (
+                                      <div
+                                        key={impSub.id}
+                                        className="rounded-xl border border-sky-200 dark:border-sky-900 bg-sky-50/30 dark:bg-sky-950/20 p-3 space-y-2.5 relative"
+                                      >
+                                        <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
+                                          <span className="font-bold text-[11px] text-sky-800 dark:text-sky-300">
+                                            Site #{subIdx + 1} {impSub.toothNo ? `— Tooth #${impSub.toothNo}` : ""}
+                                          </span>
+
+                                          {(row.implants || []).length > 1 && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleRemoveImplantSubEntry(row.id, impSub.id)}
+                                              className="text-rose-600 hover:text-rose-700 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                                            >
+                                              <Trash2 className="size-3" />
+                                              Remove Site
+                                            </button>
+                                          )}
+                                        </div>
+
+                                        {/* 1. Type of Implant Rehabilitation */}
+                                        <div>
+                                          <label className="block text-[10px] font-bold text-muted-foreground mb-1">
+                                            Type of Implant Rehabilitation
+                                          </label>
+                                          <div className="flex flex-wrap gap-1">
+                                            {REHAB_TYPE_OPTIONS.map((opt) => {
+                                              const isSel = (impSub.rehabTypes || []).includes(opt);
+                                              return (
+                                                <button
+                                                  key={opt}
+                                                  type="button"
+                                                  onClick={() => handleToggleImplantRehabType(row.id, impSub.id, opt)}
+                                                  className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition cursor-pointer ${
+                                                    isSel
+                                                      ? "bg-sky-600 text-white border-sky-700 shadow-2xs"
+                                                      : "border-border bg-background text-muted-foreground hover:bg-muted"
+                                                  }`}
+                                                >
+                                                  {isSel ? "✓ " : "+ "}
+                                                  {opt}
+                                                </button>
+                                              );
+                                            })}
+                                          </div>
+                                        </div>
+
+                                        {/* SPECIFIC TOOTH / SITE INPUT BOX (Directly Below Top Line) */}
+                                        <div className="rounded-lg bg-background p-2 border border-border space-y-1">
+                                          <div className="flex items-center justify-between">
+                                            <label className="block text-[10px] font-bold text-foreground">
+                                              Specific Implant / Tooth Number(s):
+                                            </label>
+                                            <span className="text-[9px] text-muted-foreground font-semibold">
+                                              e.g. 46 or 11, 21
+                                            </span>
+                                          </div>
+                                          <div className="flex items-center gap-1.5">
+                                            <input
+                                              type="text"
+                                              placeholder="Enter tooth # (e.g. 46, 36, 11, 21)..."
+                                              value={impSub.toothNo || ""}
+                                              onChange={(e) =>
+                                                handleUpdateImplantSubField(
+                                                  row.id,
+                                                  impSub.id,
+                                                  "toothNo",
+                                                  e.target.value
+                                                )
+                                              }
+                                              className="flex-1 rounded-md border border-border bg-card px-2.5 py-1 text-xs font-mono font-bold outline-none focus:border-sky-500"
+                                            />
+                                            {/* Quick Tooth Pills */}
+                                            <div className="flex gap-1">
+                                              {["16", "26", "36", "46", "11", "21"].map((t) => (
+                                                <button
+                                                  key={t}
+                                                  type="button"
+                                                  onClick={() =>
+                                                    handleUpdateImplantSubField(
+                                                      row.id,
+                                                      impSub.id,
+                                                      "toothNo",
+                                                      t
+                                                    )
+                                                  }
+                                                  className="px-1.5 py-0.5 text-[10px] font-mono font-bold rounded border border-border hover:bg-sky-100 hover:text-sky-800 cursor-pointer"
+                                                >
+                                                  #{t}
+                                                </button>
+                                              ))}
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        {/* 2. Implant Company & Implant Size with Autofetch */}
+                                        <div className="grid grid-cols-2 gap-2">
+                                          <div>
+                                            <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                              Implant Company:
+                                            </label>
+                                            <div className="relative">
+                                              <input
+                                                type="text"
+                                                list={`company-list-${impSub.id}`}
+                                                placeholder="Search or select company..."
+                                                value={impSub.companyName || ""}
+                                                onChange={(e) =>
+                                                  handleUpdateImplantSubField(
+                                                    row.id,
+                                                    impSub.id,
+                                                    "companyName",
+                                                    e.target.value
+                                                  )
+                                                }
+                                                className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500 font-semibold"
+                                              />
+                                              <datalist id={`company-list-${impSub.id}`}>
+                                                {implantLibraries.map((c: any) => (
+                                                  <option key={c.id} value={c.companyName} />
+                                                ))}
+                                              </datalist>
+                                            </div>
+                                          </div>
+
+                                          <div>
+                                            <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                              Implant Size:
+                                            </label>
+                                            <div className="relative">
+                                              <input
+                                                type="text"
+                                                list={`size-list-${impSub.id}`}
+                                                placeholder={
+                                                  availableSizes.length > 0
+                                                    ? "Autofetched sizes..."
+                                                    : "e.g. Ø 4.0 x 10 mm"
+                                                }
+                                                value={impSub.size || ""}
+                                                onChange={(e) =>
+                                                  handleUpdateImplantSubField(
+                                                    row.id,
+                                                    impSub.id,
+                                                    "size",
+                                                    e.target.value
+                                                  )
+                                                }
+                                                className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500 font-mono"
+                                              />
+                                              <datalist id={`size-list-${impSub.id}`}>
+                                                {availableSizes.map((s: string) => (
+                                                  <option key={s} value={s} />
+                                                ))}
+                                              </datalist>
+                                            </div>
+                                          </div>
+                                        </div>
+
+                                        {/* 3. Abutment Type & Prosthesis Type with Autofetch */}
+                                        <div className="grid grid-cols-2 gap-2">
+                                          <div>
+                                            <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                              Abutment Type:
+                                            </label>
+                                            <input
+                                              type="text"
+                                              list={`abutment-list-${impSub.id}`}
+                                              placeholder="Straight / Angled / MUA..."
+                                              value={impSub.abutmentType || ""}
+                                              onChange={(e) =>
+                                                handleUpdateImplantSubField(
+                                                  row.id,
+                                                  impSub.id,
+                                                  "abutmentType",
+                                                  e.target.value
+                                                )
+                                              }
+                                              className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
+                                            />
+                                            <datalist id={`abutment-list-${impSub.id}`}>
+                                              {availableAbutments.map((a: string) => (
+                                                <option key={a} value={a} />
+                                              ))}
+                                            </datalist>
+                                          </div>
+
+                                          <div>
+                                            <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                              Prosthesis Type:
+                                            </label>
+                                            <input
+                                              type="text"
+                                              list={`prosthesis-list-${impSub.id}`}
+                                              placeholder="Screw-Retained Crown..."
+                                              value={impSub.prosthesisType || ""}
+                                              onChange={(e) =>
+                                                handleUpdateImplantSubField(
+                                                  row.id,
+                                                  impSub.id,
+                                                  "prosthesisType",
+                                                  e.target.value
+                                                )
+                                              }
+                                              className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
+                                            />
+                                            <datalist id={`prosthesis-list-${impSub.id}`}>
+                                              {availableProsthesis.map((p: string) => (
+                                                <option key={p} value={p} />
+                                              ))}
+                                            </datalist>
+                                          </div>
+                                        </div>
+
+                                        {/* 4. Bone Graft & Membrane with Autofetch */}
+                                        <div className="grid grid-cols-2 gap-2 pt-0.5">
+                                          <div>
+                                            <label className="block text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-0.5 flex items-center gap-1">
+                                              <Layers className="size-3" />
+                                              Bone Graft:
+                                            </label>
+                                            <input
+                                              type="text"
+                                              list={`bonegraft-list-${impSub.id}`}
+                                              placeholder="e.g. Bio-Oss 0.5g / NovaBone..."
+                                              value={impSub.boneGraft || ""}
+                                              onChange={(e) =>
+                                                handleUpdateImplantSubField(
+                                                  row.id,
+                                                  impSub.id,
+                                                  "boneGraft",
+                                                  e.target.value
+                                                )
+                                              }
+                                              className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-emerald-600 font-semibold"
+                                            />
+                                            <datalist id={`bonegraft-list-${impSub.id}`}>
+                                              {boneGraftLibraries.map((bg: any) => (
+                                                <option
+                                                  key={bg.id}
+                                                  value={`${bg.brand} (${bg.type} ${bg.details || ""})`.trim()}
+                                                />
+                                              ))}
+                                            </datalist>
+                                          </div>
+
+                                          <div>
+                                            <label className="block text-[10px] font-bold text-purple-700 dark:text-purple-400 mb-0.5 flex items-center gap-1">
+                                              <Layers className="size-3" />
+                                              Membrane:
+                                            </label>
+                                            <input
+                                              type="text"
+                                              list={`membrane-list-${impSub.id}`}
+                                              placeholder="e.g. Bio-Gide 13x25mm..."
+                                              value={impSub.membrane || ""}
+                                              onChange={(e) =>
+                                                handleUpdateImplantSubField(
+                                                  row.id,
+                                                  impSub.id,
+                                                  "membrane",
+                                                  e.target.value
+                                                )
+                                              }
+                                              className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-600 font-semibold"
+                                            />
+                                            <datalist id={`membrane-list-${impSub.id}`}>
+                                              {membraneLibraries.map((mem: any) => (
+                                                <option
+                                                  key={mem.id}
+                                                  value={`${mem.brand} (${mem.type} ${mem.details || ""})`.trim()}
+                                                />
+                                              ))}
+                                            </datalist>
+                                          </div>
+                                        </div>
+
+                                        {/* 5. Additional Surgical / Prosthetic Notes */}
+                                        <div>
+                                          <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                            Additional Notes / Torque:
+                                          </label>
+                                          <input
+                                            type="text"
+                                            placeholder="e.g. Insertion Torque: 35 Ncm, GBR done, healing cap placed, ISQ: 74..."
+                                            value={impSub.otherNotes || ""}
+                                            onChange={(e) =>
+                                              handleUpdateImplantSubField(
+                                                row.id,
+                                                impSub.id,
+                                                "otherNotes",
+                                                e.target.value
+                                              )
+                                            }
+                                            className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
+                                          />
+                                        </div>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+
+                                <div className="flex items-center justify-between pt-2 border-t border-border/60">
                                   <button
                                     type="button"
-                                    onClick={() => setOpenImplantRowId(null)}
-                                    className="text-muted-foreground hover:text-foreground cursor-pointer"
+                                    onClick={() => handleAddImplantSubEntry(row.id)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-700 hover:text-sky-800 cursor-pointer"
                                   >
-                                    <X className="size-3.5" />
+                                    <Plus className="size-3.5" />
+                                    + Add Another Implant Site
                                   </button>
-                                </div>
 
-                                <div className="space-y-2.5 text-xs">
-                                  {/* 1. Type of Implant Rehabilitation */}
-                                  <div>
-                                    <label className="block text-[10px] font-bold text-muted-foreground mb-1">
-                                      1. Type of Implant Rehabilitation (Select 1 or more):
-                                    </label>
-                                    <div className="flex flex-wrap gap-1">
-                                      {REHAB_TYPE_OPTIONS.map((opt) => {
-                                        const isSel = (row.implant?.rehabTypes || []).includes(opt);
-                                        return (
-                                          <button
-                                            key={opt}
-                                            type="button"
-                                            onClick={() => handleToggleImplantRehabType(row.id, opt)}
-                                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition cursor-pointer ${
-                                              isSel
-                                                ? "bg-sky-600 text-white border-sky-700"
-                                                : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
-                                            }`}
-                                          >
-                                            {isSel ? "✓ " : "+ "}
-                                            {opt}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-
-                                  {/* 2. Implant Company & Implant Size */}
-                                  <div className="grid grid-cols-2 gap-2">
-                                    <div>
-                                      <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                        2. Implant Company (Search/Type):
-                                      </label>
-                                      <input
-                                        type="text"
-                                        list="workdone-implant-companies-list"
-                                        placeholder="e.g. Bredent SKY / Osstem..."
-                                        value={row.implant?.companyName || ""}
-                                        onChange={(e) => handleUpdateImplantField(row.id, "companyName", e.target.value)}
-                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500 font-semibold"
-                                      />
-                                      <datalist id="workdone-implant-companies-list">
-                                        {implantLibraries.map((imp: any) => (
-                                          <option key={imp.id} value={imp.companyName} />
-                                        ))}
-                                      </datalist>
-                                    </div>
-
-                                    <div>
-                                      <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                        3. Implant Size:
-                                      </label>
-                                      <input
-                                        type="text"
-                                        placeholder="e.g. Ø 4.0 x 10 mm"
-                                        value={row.implant?.size || ""}
-                                        onChange={(e) => handleUpdateImplantField(row.id, "size", e.target.value)}
-                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500 font-mono"
-                                      />
-                                    </div>
-                                  </div>
-
-                                  {/* 3. Abutment Type & Prosthesis Type */}
-                                  <div className="grid grid-cols-2 gap-2">
-                                    <div>
-                                      <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                        4. Abutment Type (Search/Type):
-                                      </label>
-                                      <input
-                                        type="text"
-                                        list="workdone-abutment-list"
-                                        placeholder="Straight / Angled / MUA..."
-                                        value={row.implant?.abutmentType || ""}
-                                        onChange={(e) => handleUpdateImplantField(row.id, "abutmentType", e.target.value)}
-                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
-                                      />
-                                      <datalist id="workdone-abutment-list">
-                                        {["Straight Abutment", "Angled Abutment (15°)", "Angled Abutment (25°)", "Multi-Unit Abutment (MUA)", "Custom Titanium Abutment", "Zirconia Abutment", "Healing Cap"].map((a) => (
-                                          <option key={a} value={a} />
-                                        ))}
-                                      </datalist>
-                                    </div>
-
-                                    <div>
-                                      <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                        5. Prosthesis Type (Search/Type):
-                                      </label>
-                                      <input
-                                        type="text"
-                                        list="workdone-prosthesis-list"
-                                        placeholder="Screw-Retained Crown..."
-                                        value={row.implant?.prosthesisType || ""}
-                                        onChange={(e) => handleUpdateImplantField(row.id, "prosthesisType", e.target.value)}
-                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
-                                      />
-                                      <datalist id="workdone-prosthesis-list">
-                                        {["Screw-Retained Crown", "Cement-Retained Crown", "Screw-Retained Bridge", "Hybrid Malo Bridge", "All-on-4 / All-on-6", "Overdenture"].map((p) => (
-                                          <option key={p} value={p} />
-                                        ))}
-                                      </datalist>
-                                    </div>
-                                  </div>
-
-                                  {/* 4. Bone Graft & Barrier Membrane */}
-                                  <div className="grid grid-cols-2 gap-2 pt-0.5">
-                                    <div>
-                                      <label className="block text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-0.5 flex items-center gap-1">
-                                        <Layers className="size-3" />
-                                        6. Bone Graft (Search/Type):
-                                      </label>
-                                      <input
-                                        type="text"
-                                        list="workdone-bonegraft-list"
-                                        placeholder="e.g. Bio-Oss 0.5g / NovaBone..."
-                                        value={row.implant?.boneGraft || ""}
-                                        onChange={(e) => handleUpdateImplantField(row.id, "boneGraft", e.target.value)}
-                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-emerald-600"
-                                      />
-                                      <datalist id="workdone-bonegraft-list">
-                                        {boneGraftLibraries.map((bg: any) => (
-                                          <option key={bg.id} value={`${bg.brand} (${bg.type})`} />
-                                        ))}
-                                      </datalist>
-                                    </div>
-
-                                    <div>
-                                      <label className="block text-[10px] font-bold text-purple-700 dark:text-purple-400 mb-0.5 flex items-center gap-1">
-                                        <Layers className="size-3" />
-                                        7. Membrane (Search/Type):
-                                      </label>
-                                      <input
-                                        type="text"
-                                        list="workdone-membrane-list"
-                                        placeholder="e.g. Bio-Gide 13x25mm..."
-                                        value={row.implant?.membrane || ""}
-                                        onChange={(e) => handleUpdateImplantField(row.id, "membrane", e.target.value)}
-                                        className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-600"
-                                      />
-                                      <datalist id="workdone-membrane-list">
-                                        {membraneLibraries.map((mem: any) => (
-                                          <option key={mem.id} value={`${mem.brand} (${mem.type})`} />
-                                        ))}
-                                      </datalist>
-                                    </div>
-                                  </div>
-
-                                  {/* 5. Additional Surgical / Prosthetic Notes */}
-                                  <div>
-                                    <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
-                                      8. Additional Surgical / Prosthetic Notes:
-                                    </label>
-                                    <input
-                                      type="text"
-                                      placeholder="e.g. Insertion Torque: 35 Ncm, GBR done, healing cap placed, ISQ: 74..."
-                                      value={row.implant?.otherNotes || ""}
-                                      onChange={(e) => handleUpdateImplantField(row.id, "otherNotes", e.target.value)}
-                                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-sky-500"
-                                    />
-                                  </div>
-                                </div>
-
-                                <div className="flex justify-end pt-1">
                                   <button
                                     type="button"
                                     onClick={() => setOpenImplantRowId(null)}
-                                    className="rounded-lg bg-sky-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-sky-700 cursor-pointer"
+                                    className="rounded-lg bg-sky-600 px-4 py-1 text-[11px] font-bold text-white hover:bg-sky-700 cursor-pointer shadow-xs"
                                   >
                                     Done
                                   </button>
