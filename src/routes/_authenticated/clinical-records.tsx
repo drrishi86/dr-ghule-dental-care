@@ -223,7 +223,7 @@ export function ClinicalRecordsPage() {
   const [pastDentalHistory, setPastDentalHistory] = useState("");
   const [extraoralExam, setExtraoralExam] = useState("");
 
-  // Odontogram & Edentulous Arches State (Independent simultaneous selection)
+  // Odontogram & Independent Arch Status Toggles for Hybrid / Partial Edentulism
   const [dentitionType, setDentitionType] = useState<"Adult" | "Deciduous" | "Mixed">("Adult");
   const [maxillaArchState, setMaxillaArchState] = useState<"Dentulous" | "Edentulous">("Dentulous");
   const [mandibleArchState, setMandibleArchState] = useState<"Dentulous" | "Edentulous">("Dentulous");
@@ -1355,7 +1355,7 @@ export function ClinicalRecordsPage() {
                       </select>
 
                       {/* Independent Arch Status Toggles for Hybrid / Partial Edentulism */}
-                      <div className="flex items-center gap-1.5 bg-indigo-50/70 border border-indigo-200 px-2 py-1 rounded-xl">
+                      <div className="flex items-center gap-1.5 bg-indigo-50/70 border border-indigo-200 px-2.5 py-1.5 rounded-xl">
                         <span className="text-[10px] font-bold text-indigo-900">Arches:</span>
                         <label className="flex items-center gap-1 text-[10px] font-bold text-indigo-800 cursor-pointer">
                           <input
@@ -1381,7 +1381,6 @@ export function ClinicalRecordsPage() {
                   </div>
 
                   <div className="space-y-4">
-                    {/* Active Edentulous Arch Banner if checked */}
                     {(maxillaArchState === "Edentulous" || mandibleArchState === "Edentulous") && (
                       <div className="rounded-xl bg-indigo-500/10 border border-indigo-500/30 p-2.5 text-indigo-900 dark:text-indigo-200 text-xs font-semibold flex items-center gap-2">
                         <span className="font-bold">Notice:</span>
@@ -1674,7 +1673,7 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
 
-              {/* TAB 3: IMPLANT PRE-REQUISITES WORKSPACE */}
+              {/* TAB 3: IMPLANT PRE-REQUISITES WORKSPACE (ITEMS STRETCHED TO IDENTICAL HEIGHT) */}
               {examActiveTab === "implant" && (
                 <div className="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/20 dark:bg-sky-950/20 p-5 space-y-4 shadow-sm pt-1">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 dark:border-sky-800 pb-3 gap-2">
@@ -1694,7 +1693,7 @@ export function ClinicalRecordsPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
                     {(["Extra-Oral", "Intra-Oral", "Soft Tissue", "Hard Tissue"] as const).map((cat) => {
                       const itemsInCat = implantChecklist.filter((item) => item.category === cat);
                       const isExtraOral = cat === "Extra-Oral";
@@ -1712,106 +1711,108 @@ export function ClinicalRecordsPage() {
                       return (
                         <div
                           key={cat}
-                          className="rounded-2xl border border-sky-200/80 dark:border-sky-900 bg-card p-4 space-y-3 shadow-2xs"
+                          className="rounded-2xl border border-sky-200/80 dark:border-sky-900 bg-card p-4 space-y-3 shadow-2xs flex flex-col justify-between"
                         >
-                          <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                            <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold border uppercase tracking-wider ${badgeColor}`}>
-                              {cat} Checklist ({itemsInCat.length})[cite: 1]
-                            </span>
-                            <span className="text-[10px] text-muted-foreground font-semibold">
-                              Check + Add findings
-                            </span>
-                          </div>
+                          <div>
+                            <div className="flex items-center justify-between border-b border-border/60 pb-2 mb-3">
+                              <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-extrabold border uppercase tracking-wider ${badgeColor}`}>
+                                {cat} Checklist ({itemsInCat.length})[cite: 1]
+                              </span>
+                              <span className="text-[10px] text-muted-foreground font-semibold">
+                                Check + Add findings
+                              </span>
+                            </div>
 
-                          <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                            {itemsInCat.map((item) => {
-                              const isEditing = editingChecklistId === item.id;
-                              return (
-                                <div
-                                  key={item.id}
-                                  className={`rounded-xl border p-2.5 space-y-1.5 transition-all ${
-                                    item.checked
-                                      ? "bg-sky-50/70 border-sky-300 dark:bg-sky-950/40"
-                                      : "bg-muted/10 border-border/80 hover:bg-muted/20"
-                                  }`}
-                                >
-                                  <div className="flex items-start justify-between gap-2">
-                                    <label className="flex items-start gap-2 cursor-pointer flex-1">
-                                      <input
-                                        type="checkbox"
-                                        checked={item.checked}
-                                        onChange={() => handleToggleChecklistItem(item.id)}
-                                        className="rounded size-4 text-sky-600 mt-0.5 cursor-pointer"
-                                      />
-                                      {isEditing ? (
-                                        <div className="flex items-center gap-1 flex-1">
-                                          <input
-                                            type="text"
-                                            value={editingChecklistLabel}
-                                            onChange={(e) => setEditingChecklistLabel(e.target.value)}
-                                            className="flex-1 rounded border px-2 py-0.5 text-xs font-semibold outline-none focus:border-sky-500"
-                                            autoFocus
-                                          />
+                            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                              {itemsInCat.map((item) => {
+                                const isEditing = editingChecklistId === item.id;
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className={`rounded-xl border p-2.5 space-y-1.5 transition-all ${
+                                      item.checked
+                                        ? "bg-sky-50/70 border-sky-300 dark:bg-sky-950/40"
+                                        : "bg-muted/10 border-border/80 hover:bg-muted/20"
+                                    }`}
+                                  >
+                                    <div className="flex items-start justify-between gap-2">
+                                      <label className="flex items-start gap-2 cursor-pointer flex-1">
+                                        <input
+                                          type="checkbox"
+                                          checked={item.checked}
+                                          onChange={() => handleToggleChecklistItem(item.id)}
+                                          className="rounded size-4 text-sky-600 mt-0.5 cursor-pointer"
+                                        />
+                                        {isEditing ? (
+                                          <div className="flex items-center gap-1 flex-1">
+                                            <input
+                                              type="text"
+                                              value={editingChecklistLabel}
+                                              onChange={(e) => setEditingChecklistLabel(e.target.value)}
+                                              className="flex-1 rounded border px-2 py-0.5 text-xs font-semibold outline-none focus:border-sky-500"
+                                              autoFocus
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() => handleSaveEditChecklistLabel(item.id)}
+                                              className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                                            >
+                                              <Check className="size-3" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => setEditingChecklistId(null)}
+                                              className="p-1 rounded bg-muted text-muted-foreground cursor-pointer"
+                                            >
+                                              <X className="size-3" />
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <span className={`text-[11px] font-bold leading-tight ${item.checked ? "text-sky-900 dark:text-sky-200" : "text-foreground"}`}>
+                                            {item.label}
+                                          </span>
+                                        )}
+                                      </label>
+
+                                      {!isEditing && (
+                                        <div className="flex items-center gap-1 shrink-0">
                                           <button
                                             type="button"
-                                            onClick={() => handleSaveEditChecklistLabel(item.id)}
-                                            className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                                            onClick={() => {
+                                              setEditingChecklistId(item.id);
+                                              setEditingChecklistLabel(item.label);
+                                            }}
+                                            title="Edit label"
+                                            className="p-1 rounded text-slate-400 hover:text-amber-600 cursor-pointer"
                                           >
-                                            <Check className="size-3" />
+                                            <Edit2 className="size-3" />
                                           </button>
                                           <button
                                             type="button"
-                                            onClick={() => setEditingChecklistId(null)}
-                                            className="p-1 rounded bg-muted text-muted-foreground cursor-pointer"
+                                            onClick={() => handleDeleteChecklistItem(item.id)}
+                                            title="Delete checklist item"
+                                            className="p-1 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
                                           >
-                                            <X className="size-3" />
+                                            <Trash2 className="size-3" />
                                           </button>
                                         </div>
-                                      ) : (
-                                        <span className={`text-[11px] font-bold leading-tight ${item.checked ? "text-sky-900 dark:text-sky-200" : "text-foreground"}`}>
-                                          {item.label}
-                                        </span>
                                       )}
-                                    </label>
+                                    </div>
 
-                                    {!isEditing && (
-                                      <div className="flex items-center gap-1 shrink-0">
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setEditingChecklistId(item.id);
-                                            setEditingChecklistLabel(item.label);
-                                          }}
-                                          title="Edit label"
-                                          className="p-1 rounded text-slate-400 hover:text-amber-600 cursor-pointer"
-                                        >
-                                          <Edit2 className="size-3" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => handleDeleteChecklistItem(item.id)}
-                                          title="Delete checklist item"
-                                          className="p-1 rounded text-slate-400 hover:text-rose-600 cursor-pointer"
-                                        >
-                                          <Trash2 className="size-3" />
-                                        </button>
-                                      </div>
-                                    )}
+                                    <input
+                                      type="text"
+                                      placeholder={`Findings for ${item.label.split("-")[0].trim()}...`}
+                                      value={item.value}
+                                      onChange={(e) => handleUpdateChecklistValue(item.id, e.target.value)}
+                                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] outline-none focus:border-sky-500 font-medium"
+                                    />
                                   </div>
-
-                                  <input
-                                    type="text"
-                                    placeholder={`Findings for ${item.label.split("-")[0].trim()}...`}
-                                    value={item.value}
-                                    onChange={(e) => handleUpdateChecklistValue(item.id, e.target.value)}
-                                    className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-[11px] outline-none focus:border-sky-500 font-medium"
-                                  />
-                                </div>
-                              );
-                            })}
+                                );
+                              })}
+                            </div>
                           </div>
 
-                          <div className="pt-2 border-t border-border/60 flex items-center gap-1.5">
+                          <div className="pt-3 border-t border-border/60 flex items-center gap-1.5 mt-2">
                             <input
                               type="text"
                               placeholder={`+ Add ${cat} parameter...`}
@@ -1823,12 +1824,12 @@ export function ClinicalRecordsPage() {
                                   handleAddNewChecklistParameter(cat);
                                 }
                               }}
-                              className="flex-1 rounded-xl border border-border bg-background px-2.5 py-1 text-[11px] outline-none focus:border-sky-500"
+                              className="flex-1 rounded-xl border border-border bg-background px-2.5 py-1.5 text-[11px] outline-none focus:border-sky-500"
                             />
                             <button
                               type="button"
                               onClick={() => handleAddNewChecklistParameter(cat)}
-                              className="px-2.5 py-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] cursor-pointer shadow-2xs"
+                              className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-[10px] cursor-pointer shadow-2xs"
                             >
                               + Add
                             </button>
@@ -1915,146 +1916,152 @@ export function ClinicalRecordsPage() {
 
               {/* TAB 5: INVESTIGATIONS (RADIOGRAPHS & BLOOD INVESTIGATIONS PAIRED TOGETHER) */}
               {examActiveTab === "investigations" && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1 items-stretch">
                   {/* Left Deck: Radiographs */}
-                  <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs">
-                    <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                      <Eye className="size-3.5 text-blue-600" />
-                      Radiographic Investigations
-                    </h4>
+                  <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs flex flex-col justify-between">
+                    <div>
+                      <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5 mb-3">
+                        <Eye className="size-3.5 text-blue-600" />
+                        Radiographic Investigations
+                      </h4>
 
-                    <div className="space-y-1">
-                      <label className="block font-bold text-[11px]">IOPA Tooth Numbers</label>
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          placeholder="Add tooth no (e.g. 16)"
-                          value={iopaToothInput}
-                          onChange={(e) => setIopaToothInput(e.target.value)}
-                          className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs w-36 font-mono font-bold"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (iopaToothInput.trim() && !iopaTeeth.includes(iopaToothInput.trim())) {
-                              setIopaTeeth([...iopaTeeth, iopaToothInput.trim()]);
-                              setIopaToothInput("");
-                            }
-                          }}
-                          className="rounded-xl bg-secondary px-3 py-1.5 text-xs font-bold cursor-pointer shadow-2xs hover:opacity-90"
-                        >
-                          + Add
-                        </button>
-                      </div>
-                      {iopaTeeth.length > 0 && (
-                        <div className="flex flex-wrap gap-1 pt-1">
-                          {iopaTeeth.map((t) => (
-                            <span key={t} className="rounded-md bg-primary/10 border border-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary font-mono shadow-2xs">
-                              #{t}{" "}
-                              <button type="button" onClick={() => setIopaTeeth(iopaTeeth.filter((x) => x !== t))} className="cursor-pointer font-bold ml-0.5 hover:text-destructive">
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-
-                    <label className="flex items-center gap-2 cursor-pointer font-bold text-[11px]">
-                      <input
-                        type="checkbox"
-                        checked={selectedRadiographs.includes("OPG")}
-                        onChange={(e) => {
-                          if (e.target.checked) setSelectedRadiographs([...selectedRadiographs, "OPG"]);
-                          else setSelectedRadiographs(selectedRadiographs.filter((r) => r !== "OPG"));
-                        }}
-                        className="rounded size-3.5"
-                      />
-                      OPG (Orthopantomogram)
-                    </label>
-
-                    <div className="space-y-1 pt-0.5">
-                      <label className="block font-bold text-[11px]">CBCT (Cone Beam CT)</label>
-                      <div className="flex items-center gap-1.5">
-                        <select
-                          value={cbctSelection}
-                          onChange={(e) => setCbctSelection(e.target.value)}
-                          className="flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
-                        >
-                          <option value="">-- Select CBCT Region --</option>
-                          <option value="Single Tooth">Single Tooth</option>
-                          <option value="Maxillary Anterior">Quadrant - Max. Anterior</option>
-                          <option value="Maxillary Right Posterior">Quadrant - Max. Right Post.</option>
-                          <option value="Maxillary Left Posterior">Quadrant - Max. Left Post.</option>
-                          <option value="Mandibular Anterior">Quadrant - Mand. Anterior</option>
-                          <option value="Mandibular Right Posterior">Quadrant - Mand. Right Post.</option>
-                          <option value="Mandibular Left Posterior">Quadrant - Mand. Left Post.</option>
-                          <option value="Maxilla">Maxilla</option>
-                          <option value="Mandible">Mandible</option>
-                          <option value="Full Mouth">Full Mouth</option>
-                          <option value="TMJ Open/Close">TMJ Open/Close</option>
-                        </select>
-                        {cbctSelection === "Single Tooth" && (
+                      <div className="space-y-1 mb-3">
+                        <label className="block font-bold text-[11px]">IOPA Tooth Numbers</label>
+                        <div className="flex items-center gap-1.5">
                           <input
                             type="text"
-                            placeholder="Tooth #"
-                            value={cbctToothNo}
-                            onChange={(e) => setCbctToothNo(e.target.value)}
-                            className="w-20 rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs font-mono font-bold"
+                            placeholder="Add tooth no (e.g. 16)"
+                            value={iopaToothInput}
+                            onChange={(e) => setIopaToothInput(e.target.value)}
+                            className="rounded-xl border border-border bg-background px-3 py-1.5 text-xs w-36 font-mono font-bold"
                           />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (iopaToothInput.trim() && !iopaTeeth.includes(iopaToothInput.trim())) {
+                                setIopaTeeth([...iopaTeeth, iopaToothInput.trim()]);
+                                setIopaToothInput("");
+                              }
+                            }}
+                            className="rounded-xl bg-secondary px-3 py-1.5 text-xs font-bold cursor-pointer shadow-2xs hover:opacity-90"
+                          >
+                            + Add
+                          </button>
+                        </div>
+                        {iopaTeeth.length > 0 && (
+                          <div className="flex flex-wrap gap-1 pt-1">
+                            {iopaTeeth.map((t) => (
+                              <span key={t} className="rounded-md bg-primary/10 border border-primary/20 px-2 py-0.5 text-[10px] font-bold text-primary font-mono shadow-2xs">
+                                #{t}{" "}
+                                <button type="button" onClick={() => setIopaTeeth(iopaTeeth.filter((x) => x !== t))} className="cursor-pointer font-bold ml-0.5 hover:text-destructive">
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
                         )}
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-2 pt-0.5">
-                      <label className="flex items-center gap-2 cursor-pointer font-bold text-[11px]">
-                        <input
-                          type="checkbox"
-                          checked={selectedRadiographs.includes("MRI")}
-                          onChange={(e) => {
-                            if (e.target.checked) setSelectedRadiographs([...selectedRadiographs, "MRI"]);
-                            else setSelectedRadiographs(selectedRadiographs.filter((r) => r !== "MRI"));
-                          }}
-                          className="rounded size-3.5"
-                        />
-                        MRI
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Other radiograph..."
-                        value={otherRadiograph}
-                        onChange={(e) => setOtherRadiograph(e.target.value)}
-                        className="flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
-                      />
+                      <div className="space-y-2.5">
+                        <label className="flex items-center gap-2 cursor-pointer font-bold text-[11px]">
+                          <input
+                            type="checkbox"
+                            checked={selectedRadiographs.includes("OPG")}
+                            onChange={(e) => {
+                              if (e.target.checked) setSelectedRadiographs([...selectedRadiographs, "OPG"]);
+                              else setSelectedRadiographs(selectedRadiographs.filter((r) => r !== "OPG"));
+                            }}
+                            className="rounded size-3.5"
+                          />
+                          OPG (Orthopantomogram)
+                        </label>
+
+                        <div className="space-y-1 pt-0.5">
+                          <label className="block font-bold text-[11px]">CBCT (Cone Beam CT)</label>
+                          <div className="flex items-center gap-1.5">
+                            <select
+                              value={cbctSelection}
+                              onChange={(e) => setCbctSelection(e.target.value)}
+                              className="flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
+                            >
+                              <option value="">-- Select CBCT Region --</option>
+                              <option value="Single Tooth">Single Tooth</option>
+                              <option value="Maxillary Anterior">Quadrant - Max. Anterior</option>
+                              <option value="Maxillary Right Posterior">Quadrant - Max. Right Post.</option>
+                              <option value="Maxillary Left Posterior">Quadrant - Max. Left Post.</option>
+                              <option value="Mandibular Anterior">Quadrant - Mand. Anterior</option>
+                              <option value="Mandibular Right Posterior">Quadrant - Mand. Right Post.</option>
+                              <option value="Mandibular Left Posterior">Quadrant - Mand. Left Post.</option>
+                              <option value="Maxilla">Maxilla</option>
+                              <option value="Mandible">Mandible</option>
+                              <option value="Full Mouth">Full Mouth</option>
+                              <option value="TMJ Open/Close">TMJ Open/Close</option>
+                            </select>
+                            {cbctSelection === "Single Tooth" && (
+                              <input
+                                type="text"
+                                placeholder="Tooth #"
+                                value={cbctToothNo}
+                                onChange={(e) => setCbctToothNo(e.target.value)}
+                                className="w-20 rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs font-mono font-bold"
+                              />
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 pt-0.5">
+                          <label className="flex items-center gap-2 cursor-pointer font-bold text-[11px]">
+                            <input
+                              type="checkbox"
+                              checked={selectedRadiographs.includes("MRI")}
+                              onChange={(e) => {
+                                if (e.target.checked) setSelectedRadiographs([...selectedRadiographs, "MRI"]);
+                                else setSelectedRadiographs(selectedRadiographs.filter((r) => r !== "MRI"));
+                              }}
+                              className="rounded size-3.5"
+                            />
+                            MRI
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="Other radiograph..."
+                            value={otherRadiograph}
+                            onChange={(e) => setOtherRadiograph(e.target.value)}
+                            className="flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-medium"
+                          />
+                        </div>
+                      </div>
                     </div>
                   </div>
 
                   {/* Right Deck: Blood Investigations (Including Vit.D, HBsAg, HIV) */}
-                  <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs">
-                    <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5">
-                      <TestTube className="size-3.5 text-emerald-600" />
-                      Blood & Serology Investigations
-                    </h4>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {BLOOD_TESTS_OPTIONS.map((bt) => {
-                        const isSel = selectedBloodTests.includes(bt);
-                        return (
-                          <label key={bt} className="flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={isSel}
-                              onChange={(e) => {
-                                if (e.target.checked) setSelectedBloodTests([...selectedBloodTests, bt]);
-                                else setSelectedBloodTests(selectedBloodTests.filter((x) => x !== bt));
-                              }}
-                              className="rounded size-3.5"
-                            />
-                            {bt}
-                          </label>
-                        );
-                      })}
+                  <div className="rounded-2xl border border-border p-4 space-y-3 bg-muted/20 shadow-xs flex flex-col justify-between">
+                    <div>
+                      <h4 className="font-extrabold text-xs text-foreground uppercase tracking-wider flex items-center gap-1.5 mb-3">
+                        <TestTube className="size-3.5 text-emerald-600" />
+                        Blood & Serology Investigations
+                      </h4>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {BLOOD_TESTS_OPTIONS.map((bt) => {
+                          const isSel = selectedBloodTests.includes(bt);
+                          return (
+                            <label key={bt} className="flex items-center gap-2 text-[11px] font-semibold cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={isSel}
+                                onChange={(e) => {
+                                  if (e.target.checked) setSelectedBloodTests([...selectedBloodTests, bt]);
+                                  else setSelectedBloodTests(selectedBloodTests.filter((x) => x !== bt));
+                                }}
+                                className="rounded size-3.5"
+                              />
+                              {bt}
+                            </label>
+                          );
+                        })}
+                      </div>
                     </div>
-                    <div className="pt-2 border-t border-border/40">
+                    <div className="pt-2 border-t border-border/40 mt-3">
                       <label className="block text-[10px] font-bold text-muted-foreground mb-1 uppercase">
                         Additional Lab Tests:
                       </label>
@@ -2073,7 +2080,7 @@ export function ClinicalRecordsPage() {
               {/* TAB 6: DIAGNOSIS & PROGNOSIS */}
               {examActiveTab === "diagnosis" && (
                 <div className="space-y-4 pt-1">
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                     {/* Diagnosis Deck */}
                     <div className="space-y-3 rounded-2xl border border-border bg-muted/20 p-4 flex flex-col justify-between shadow-xs">
                       <div className="space-y-2.5">
@@ -2158,57 +2165,59 @@ export function ClinicalRecordsPage() {
                     </div>
 
                     {/* Prognosis Deck */}
-                    <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3.5 shadow-xs">
-                      <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px]">
-                        Prognosis Assessment
-                      </label>
+                    <div className="rounded-2xl border border-border bg-muted/20 p-4 space-y-3.5 shadow-xs flex flex-col justify-between">
+                      <div>
+                        <label className="block font-extrabold text-foreground uppercase tracking-wider text-[11px] mb-3">
+                          Prognosis Assessment
+                        </label>
 
-                      <div className="flex flex-col gap-2.5">
-                        {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
-                          const entry = prognosisData[cat];
-                          return (
-                            <div
-                              key={cat}
-                              className="rounded-xl border border-border/80 bg-background p-3 space-y-2 shadow-2xs"
-                            >
-                              <div className="flex items-center justify-between">
-                                <span className="font-extrabold text-xs text-foreground">{cat} Prognosis</span>
-                                <select
-                                  value={entry?.status || ""}
-                                  onChange={(e) =>
-                                    setPrognosisData({
-                                      ...prognosisData,
-                                      [cat]: { status: e.target.value, notes: entry?.notes || "" },
-                                    })
-                                  }
-                                  className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold w-44"
-                                >
-                                  <option value="">-- Select Status --</option>
-                                  <option value="Excellent">Excellent</option>
-                                  <option value="Good">Good</option>
-                                  <option value="Fair">Fair</option>
-                                  <option value="Compromised">Compromised</option>
-                                  <option value="Poor">Poor</option>
-                                </select>
+                        <div className="flex flex-col gap-2.5">
+                          {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
+                            const entry = prognosisData[cat];
+                            return (
+                              <div
+                                key={cat}
+                                className="rounded-xl border border-border/80 bg-background p-3 space-y-2 shadow-2xs"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="font-extrabold text-xs text-foreground">{cat} Prognosis</span>
+                                  <select
+                                    value={entry?.status || ""}
+                                    onChange={(e) =>
+                                      setPrognosisData({
+                                        ...prognosisData,
+                                        [cat]: { status: e.target.value, notes: entry?.notes || "" },
+                                      })
+                                    }
+                                    className="rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-semibold w-44"
+                                  >
+                                    <option value="">-- Select Status --</option>
+                                    <option value="Excellent">Excellent</option>
+                                    <option value="Good">Good</option>
+                                    <option value="Fair">Fair</option>
+                                    <option value="Compromised">Compromised</option>
+                                    <option value="Poor">Poor</option>
+                                  </select>
+                                </div>
+
+                                {entry?.status && (
+                                  <input
+                                    type="text"
+                                    placeholder={`${cat} prognosis notes / observations...`}
+                                    value={entry.notes || ""}
+                                    onChange={(e) =>
+                                      setPrognosisData({
+                                        ...prognosisData,
+                                        [cat]: { status: entry.status, notes: e.target.value },
+                                      })
+                                    }
+                                    className="w-full rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px] outline-none focus:border-primary font-medium"
+                                  />
+                                )}
                               </div>
-
-                              {entry?.status && (
-                                <input
-                                  type="text"
-                                  placeholder={`${cat} prognosis notes / observations...`}
-                                  value={entry.notes || ""}
-                                  onChange={(e) =>
-                                    setPrognosisData({
-                                      ...prognosisData,
-                                      [cat]: { status: entry.status, notes: e.target.value },
-                                    })
-                                  }
-                                  className="w-full rounded-lg border border-border bg-muted/20 px-3 py-1.5 text-[11px] outline-none focus:border-primary font-medium"
-                                />
-                              )}
-                            </div>
-                          );
-                        })}
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   </div>
