@@ -55,6 +55,7 @@ const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
+const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
 interface PrintSectionsConfig {
   demographics: boolean;
@@ -233,7 +234,8 @@ export function CompleteReportPage() {
   };
 
   const handleConfirmDelete = async () => {
-    if (adminPassword !== "ADMIN123") {
+    const storedPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
+    if (adminPassword !== storedPassword) {
       setPasswordError(true);
       return;
     }
@@ -903,7 +905,7 @@ export function CompleteReportPage() {
         </div>
       )}
 
-      {/* Delete Patient Modal (Masked Password Prompt) */}
+      {/* Delete Patient Modal (Dynamic Master Password Check) */}
       {deletePatientId && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 print:hidden">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
