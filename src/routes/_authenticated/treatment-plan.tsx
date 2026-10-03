@@ -4,15 +4,10 @@ import {
   FlaskConical,
   Plus,
   Search,
-  Trash2,
-  Edit,
   Printer,
-  Share2,
   X,
-  Lock,
   ArrowLeft,
   Save,
-  Eye,
   RefreshCw,
 } from "lucide-react";
 import {
@@ -24,6 +19,7 @@ import {
   syncPatientsFromCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanPage,
@@ -194,11 +190,6 @@ export function TreatmentPlanPage() {
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [viewingPlan, setViewingPlan] = useState<LocalTreatmentPlanRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-
-  // Owner Delete Password ADMIN123
-  const [deletePlanId, setDeletePlanId] = useState<string | null>(null);
-  const [adminPassword, setAdminPassword] = useState("");
-  const [passwordError, setPasswordError] = useState(false);
 
   // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
@@ -563,25 +554,15 @@ export function TreatmentPlanPage() {
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (adminPassword !== "ADMIN123") {
-      setPasswordError(true);
-      return;
-    }
-    if (deletePlanId) {
-      const updated = treatmentPlans.filter((p) => p.id !== deletePlanId);
-      setTreatmentPlans(updated);
-      localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updated));
+  const handleDeletePlan = async (planId: string) => {
+    const updated = treatmentPlans.filter((p) => p.id !== planId);
+    setTreatmentPlans(updated);
+    localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updated));
 
-      try {
-        await supabase.from("treatment_plans").delete().eq("id", deletePlanId);
-      } catch (e) {
-        console.error("Supabase treatment plan delete error:", e);
-      }
-
-      setDeletePlanId(null);
-      setAdminPassword("");
-      setPasswordError(false);
+    try {
+      await supabase.from("treatment_plans").delete().eq("id", planId);
+    } catch (e) {
+      console.error("Supabase treatment plan delete error:", e);
     }
   };
 
@@ -691,71 +672,29 @@ export function TreatmentPlanPage() {
                         ₹{plan.finalTreatmentCost}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5">
-                          {/* 1. View: Blue */}
-                          <button
-                            type="button"
-                            onClick={() => setViewingPlan(plan)}
-                            title="View Plan"
-                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                          >
-                            <Eye className="size-3.5" />
-                          </button>
-
-                          {/* 2. Edit: Amber */}
-                          <button
-                            type="button"
-                            onClick={() => openEditPlan(plan)}
-                            title="Edit Plan"
-                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                          >
-                            <Edit className="size-3.5" />
-                          </button>
-
-                          {/* 3. Print: Purple */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setViewingPlan(plan);
-                              setTimeout(() => window.print(), 200);
-                            }}
-                            title="Print Estimate"
-                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
-                          >
-                            <Printer className="size-3.5" />
-                          </button>
-
-                          {/* 4. Share: Emerald */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const patName = pat?.name || plan.patientName || "Patient";
-                              const regId = pat?.registrationId || plan.registrationId || "";
-                              const procList = planProcs.map((p) => `• ${p.procedure}${p.toothNo ? ` (#${p.toothNo})` : ""}: ₹${p.cost}`).join("\n");
-                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Treatment Plan & Estimate*\nPatient: ${patName} (${regId})\nDate: ${plan.date}\n\n*Proposed Procedures:*\n${procList}\n\nEstimated Total: ₹${plan.estimatedTotal}\nDiscount: ₹${plan.discount || 0}\n*Final Treatment Cost: ₹${plan.finalTreatmentCost}*`;
-                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                              window.open(waUrl, "_blank", "noopener,noreferrer");
-                            }}
-                            title="Share via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
-                          >
-                            <Share2 className="size-3.5" />
-                          </button>
-
-                          {/* 5. Delete: Rose */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeletePlanId(plan.id);
-                              setAdminPassword("");
-                              setPasswordError(false);
-                            }}
-                            title="Delete Plan (Owner Password Required)"
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                        <ActionSuiteButtons
+                          onView={() => setViewingPlan(plan)}
+                          onEdit={() => openEditPlan(plan)}
+                          onPrint={() => {
+                            setViewingPlan(plan);
+                            setTimeout(() => window.print(), 200);
+                          }}
+                          onShare={() => {
+                            const patName = pat?.name || plan.patientName || "Patient";
+                            const regId = pat?.registrationId || plan.registrationId || "";
+                            const procList = planProcs.map((p) => `• ${p.procedure}${p.toothNo ? ` (#${p.toothNo})` : ""}: ₹${p.cost}`).join("\n");
+                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Treatment Plan & Estimate*\nPatient: ${patName} (${regId})\nDate: ${plan.date}\n\n*Proposed Procedures:*\n${procList}\n\nEstimated Total: ₹${plan.estimatedTotal}\nDiscount: ₹${plan.discount || 0}\n*Final Treatment Cost: ₹${plan.finalTreatmentCost}*`;
+                            const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                            window.open(waUrl, "_blank", "noopener,noreferrer");
+                          }}
+                          onDelete={() => handleDeletePlan(plan.id)}
+                          viewTitle="View Plan"
+                          editTitle="Edit Plan"
+                          printTitle="Print Estimate"
+                          shareTitle="Share via WhatsApp"
+                          deleteTitle="Delete Plan"
+                          deleteDescription={`Deleting treatment plan for ${pat?.name || plan.patientName || "Patient"} (${plan.date}) is restricted to the clinic owner. Please enter administrator password:`}
+                        />
                       </td>
                     </tr>
                   );
@@ -1043,46 +982,6 @@ export function TreatmentPlanPage() {
                   Save & Proceed to Work Done →
                 </button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Delete Plan Modal (Hidden Password Prompt) */}
-      {deletePlanId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Authentication Required
-            </div>
-            <p className="text-muted-foreground">
-              Deleting a treatment plan is restricted to the clinic owner. Please enter password:
-            </p>
-            <input
-              type="password"
-              placeholder="Enter Owner Password..."
-              value={adminPassword}
-              onChange={(e) => {
-                setAdminPassword(e.target.value);
-                setPasswordError(false);
-              }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
-            />
-            {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                onClick={() => setDeletePlanId(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-muted-foreground cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
-              >
-                Confirm Delete
-              </button>
             </div>
           </div>
         </div>
