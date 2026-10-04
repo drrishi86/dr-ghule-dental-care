@@ -4,15 +4,37 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useNavigate,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
-import { Lock, ShieldCheck, KeyRound, AlertCircle } from "lucide-react";
+import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  Lock,
+  ShieldCheck,
+  KeyRound,
+  AlertCircle,
+  Search,
+  User,
+  X,
+  Stethoscope,
+  Pill,
+  CreditCard,
+  FileText,
+  Sparkles,
+  Command,
+} from "lucide-react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth";
+import {
+  getLocalPatients,
+  setActivePatientId,
+  getActivePatientId,
+  Patient,
+  syncPatientsFromCloud,
+} from "../lib/clinicStore";
 
 const CLINIC_ACCESS_TOKEN_KEY = "clinic_portal_unlocked";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
@@ -132,6 +154,227 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function GlobalSpotlightSearch() {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const navigate = useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Sync patient data
+  useEffect(() => {
+    const list = getLocalPatients();
+    setPatients(list);
+    syncPatientsFromCloud().then((cloudList) => {
+      if (cloudList && cloudList.length > 0) setPatients(cloudList);
+    }).catch(() => {});
+  }, [isOpen]);
+
+  // Global Ctrl+K / Cmd+K keyboard shortcut
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setIsOpen((prev) => !prev);
+      }
+      if (e.key === "Escape") {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      setTimeout(() => inputRef.current?.focus(), 50);
+      setSelectedIndex(0);
+    } else {
+      setQuery("");
+    }
+  }, [isOpen]);
+
+  const filteredPatients = useMemo(() => {
+    if (!query.trim()) return patients.slice(0, 8);
+    const q = query.toLowerCase().trim();
+    return patients.filter((p) => {
+      const name = (p.name || "").toLowerCase();
+      const regId = (p.registrationId || "").toLowerCase();
+      const mobile = (p.mobile || "").toLowerCase();
+      return name.includes(q) || regId.includes(q) || mobile.includes(q);
+    }).slice(0, 10);
+  }, [patients, query]);
+
+  const selectPatientAndNavigate = (patient: Patient, destination?: string) => {
+    setActivePatientId(patient.id);
+    localStorage.setItem("clinic_active_patient_id", patient.id);
+    window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    setIsOpen(false);
+
+    if (destination) {
+      navigate({ to: destination as any });
+    }
+  };
+
+  const handleArrowNavigation = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev < filteredPatients.length - 1 ? prev + 1 : 0));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setSelectedIndex((prev) => (prev > 0 ? prev - 1 : filteredPatients.length - 1));
+    } else if (e.key === "Enter" && filteredPatients[selectedIndex]) {
+      e.preventDefault();
+      selectPatientAndNavigate(filteredPatients[selectedIndex]);
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-md p-4 pt-16 sm:pt-24 animate-in fade-in duration-150"
+      onClick={() => setIsOpen(false)}
+    >
+      <div
+        className="w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden font-sans text-xs divide-y divide-slate-100"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Search Input Bar */}
+        <div className="flex items-center gap-3 px-4 py-3.5 bg-slate-50/50">
+          <Search className="size-4 text-blue-600 shrink-0" />
+          <input
+            ref={inputRef}
+            type="text"
+            placeholder="Search patient by Name, Reg ID (e.g. 2026-09), or Mobile..."
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setSelectedIndex(0);
+            }}
+            onKeyDown={handleArrowNavigation}
+            className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400 font-medium"
+          />
+          <kbd className="hidden sm:inline-flex items-center gap-1 rounded bg-slate-200/80 px-2 py-0.5 text-[10px] font-mono text-slate-600 font-bold">
+            ESC
+          </kbd>
+          <button
+            onClick={() => setIsOpen(false)}
+            className="text-slate-400 hover:text-slate-700 cursor-pointer sm:hidden"
+          >
+            <X className="size-4" />
+          </button>
+        </div>
+
+        {/* Results List */}
+        <div className="max-h-80 overflow-y-auto p-2 space-y-1">
+          {filteredPatients.length === 0 ? (
+            <div className="py-8 text-center text-slate-400 font-medium">
+              No matching patient records found.
+            </div>
+          ) : (
+            filteredPatients.map((p, idx) => {
+              const isSelected = selectedIndex === idx;
+              return (
+                <div
+                  key={p.id}
+                  onClick={() => selectPatientAndNavigate(p)}
+                  onMouseEnter={() => setSelectedIndex(idx)}
+                  className={`flex items-center justify-between p-2.5 rounded-xl transition cursor-pointer ${
+                    isSelected
+                      ? "bg-blue-50/80 text-blue-900 border border-blue-200/70"
+                      : "hover:bg-slate-50 text-slate-800 border border-transparent"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                      {p.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs truncate flex items-center gap-2">
+                        <span>{p.name}</span>
+                        <span className="font-mono tabular-nums text-[10px] text-blue-700 font-bold bg-blue-100/70 px-1.5 py-0.2 rounded border border-blue-200/50">
+                          {p.registrationId}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-medium truncate">
+                        {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""} {p.mobile ? `· ${p.mobile}` : ""}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Direct Action Chips */}
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectPatientAndNavigate(p, "/clinical-records");
+                      }}
+                      title="Open Clinical Exam"
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-white transition"
+                    >
+                      <Stethoscope className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectPatientAndNavigate(p, "/prescriptions");
+                      }}
+                      title="Open Prescriptions"
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-white transition"
+                    >
+                      <Pill className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectPatientAndNavigate(p, "/billing");
+                      }}
+                      title="Open Billing"
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-white transition"
+                    >
+                      <CreditCard className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectPatientAndNavigate(p, "/complete-patient-report");
+                      }}
+                      title="Open Complete Dossier"
+                      className="p-1.5 rounded-lg text-slate-500 hover:text-blue-700 hover:bg-white transition"
+                    >
+                      <FileText className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        {/* Footer shortcuts hint */}
+        <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 text-[10px] text-slate-400 font-medium">
+          <span className="flex items-center gap-1">
+            <kbd className="px-1 py-0.5 rounded bg-slate-200 text-slate-700 font-mono font-bold">↑</kbd>
+            <kbd className="px-1 py-0.5 rounded bg-slate-200 text-slate-700 font-mono font-bold">↓</kbd>
+            to navigate
+          </span>
+          <span className="flex items-center gap-1">
+            <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono font-bold">Enter</kbd>
+            to lock patient
+          </span>
+          <span>Click any module icon to jump directly</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
   const [isUnlocked, setIsUnlocked] = useState<boolean | null>(null);
   const [enteredPass, setEnteredPass] = useState("");
@@ -150,11 +393,9 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
-    // 2-Tier Password System
     const adminPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
     const staffPass = localStorage.getItem(STAFF_PIN_KEY) || "CLINIC123";
 
-    // Grant access if they enter EITHER the Staff PIN or the Admin Passphrase
     if (enteredPass.trim() === adminPass.trim() || enteredPass.trim() === staffPass.trim()) {
       sessionStorage.setItem(CLINIC_ACCESS_TOKEN_KEY, "true");
       setIsUnlocked(true);
@@ -232,7 +473,12 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      <GlobalSpotlightSearch />
+      {children}
+    </>
+  );
 }
 
 function RootComponent() {
