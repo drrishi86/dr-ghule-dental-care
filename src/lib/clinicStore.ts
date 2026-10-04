@@ -1207,3 +1207,21 @@ export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
     console.error("Cloud delete workdone failed:", e);
   }
 }
+
+/**
+ * Universal Same-Day Encounter Resolver.
+ * Resolves whether a patient already has a record created today.
+ * If found, returns existing record ID to edit/resume without duplicates.
+ * If not found, returns null so the form opens clean for a new encounter.
+ */
+export function getSameDayRecordId<T extends { id: string; patientId: string; date?: string; createdAt?: string }>(
+  records: T[],
+  patientId: string
+): string | null {
+  if (!patientId) return null;
+  const todayStr = new Date().toLocaleDateString("en-IN");
+  const existing = records.find(
+    (r) => String(r.patientId) === String(patientId) && (r.date === todayStr || r.createdAt?.startsWith(new Date().toISOString().slice(0, 10)))
+  );
+  return existing ? existing.id : null;
+}
