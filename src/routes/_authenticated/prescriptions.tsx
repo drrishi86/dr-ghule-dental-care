@@ -19,6 +19,7 @@ import {
   Clock,
   Calendar,
   ArrowRight,
+  Share2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -365,6 +366,9 @@ export function PrescriptionsPage() {
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Print Mode State ("a4" | "a5_thermal")
+  const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
+
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -470,7 +474,6 @@ export function PrescriptionsPage() {
     setActiveDropdownManager(null);
   };
 
-  // Helper to load an existing prescription record into form
   const loadExistingPrescriptionIntoForm = (rx: PrescriptionRecord) => {
     setEditingPrescriptionId(rx.id);
     setSelectedPatientId(rx.patientId);
@@ -483,7 +486,6 @@ export function PrescriptionsPage() {
     setIsModalOpen(true);
   };
 
-  // Same-Day Encounter Grouping for Prescriptions
   const openNewPrescription = (patIdToUse?: string, currentRxs = prescriptions) => {
     const pId =
       patIdToUse ||
@@ -865,6 +867,30 @@ export function PrescriptionsPage() {
     setPrescriptions(updatedList);
   };
 
+  const sendPrescriptionWhatsApp = (rx: PrescriptionRecord) => {
+    const pat = patients.find((p) => String(p.id) === String(rx.patientId));
+    const phone = pat?.mobile || "";
+    const itemsList = (rx.items || [])
+      .map(
+        (m, idx) =>
+          `${idx + 1}. *${m.medicineName}* (${m.dosage || "Std"})\n   • Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Duration: ${m.duration}\n   • Instructions: ${m.instructions}`
+      )
+      .join("\n\n");
+
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${
+      rx.instructions ? `*Special Advice:* ${rx.instructions}\n` : ""
+    }${
+      rx.nextVisit ? `*Next Review Visit:* ${rx.nextVisit}\n` : ""
+    }\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+
+    const cleanPhone = phone.replace(/[^0-9]/g, "");
+    const waUrl = cleanPhone.length >= 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone.slice(-10)}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
   const handleDownloadPDF = () => {
     window.print();
   };
@@ -1006,16 +1032,7 @@ export function PrescriptionsPage() {
                             setViewingRx(rx);
                             setTimeout(() => window.print(), 200);
                           }}
-                          onShare={() => {
-                            const patObj = patients.find((p) => String(p.id) === String(rx.patientId));
-                            const phone = patObj?.mobile || "";
-                            const itemsText = (rx.items || [])
-                              .map((m, i) => `${i + 1}. *${m.medicineName}* (${m.dosage}) - ${m.frequency} for ${m.duration} (${m.instructions})`)
-                              .join("\n");
-                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Prescription (Rx) for ${patObj?.name || rx.patientName || "Patient"}*\nDate: ${rx.date}\n\n*Medicines:*\n${itemsText}\n\n*Next Visit:* ${rx.nextVisit || "As advised"}\nHelpline: 9067801333`;
-                            const waUrl = `https://api.whatsapp.com/send?phone=${phone}&text=${encodeURIComponent(text)}`;
-                            window.open(waUrl, "_blank", "noopener,noreferrer");
-                          }}
+                          onShare={() => sendPrescriptionWhatsApp(rx)}
                           onDelete={() => handleDeletePrescription(rx.id)}
                           viewTitle="View / Print Rx Slip"
                           editTitle="Edit Prescription"
@@ -1373,9 +1390,8 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS IN ONE HORIZONTAL LINE WITH CONCISE INPUTS */}
+              {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/80 items-stretch">
-                {/* Frequency Dropdown */}
                 <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1409,7 +1425,6 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Duration Dropdown */}
                 <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1443,7 +1458,6 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Timing Dropdown */}
                 <div className="lg:col-span-2 flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1477,7 +1491,6 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Specific Instructions */}
                 <div className="lg:col-span-6 flex flex-col justify-between">
                   <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider mb-1">
                     Specific Instructions
@@ -1690,22 +1703,75 @@ export function PrescriptionsPage() {
         </div>
       )}
 
-      {/* 5. VIEW / PRINTABLE RX SLIP MODAL */}
+      {/* 5. VIEW / PRINTABLE RX SLIP MODAL (WITH DUAL A4 vs A5/THERMAL PRESET & PRINT CSS ISOLATION) */}
       {viewingRx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <style>{`
+            @media print {
+              body * {
+                visibility: hidden !important;
+              }
+              #printable-rx-slip, #printable-rx-slip * {
+                visibility: visible !important;
+              }
+              #printable-rx-slip {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                padding: ${printLayoutPreset === "a5_thermal" ? "8mm" : "15mm"} !important;
+                background: white !important;
+                color: black !important;
+                border: none !important;
+                box-shadow: none !important;
+              }
+            }
+          `}</style>
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 gap-2">
+              <div className="flex items-center gap-2">
                 <Pill className="size-4 text-primary" />
-                Clinic Prescription Slip
-              </h3>
-              <button onClick={() => setViewingRx(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
-                <X className="size-4" />
-              </button>
+                <h3 className="text-sm font-bold text-foreground">
+                  Clinic Prescription Slip
+                </h3>
+              </div>
+
+              {/* Dual Print Format Switcher */}
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPrintLayoutPreset("a4")}
+                    className={`px-2.5 py-1 rounded-lg transition ${
+                      printLayoutPreset === "a4" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    A4 Full Page
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrintLayoutPreset("a5_thermal")}
+                    className={`px-2.5 py-1 rounded-lg transition ${
+                      printLayoutPreset === "a5_thermal" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    A5 / Half Slip
+                  </button>
+                </div>
+
+                <button onClick={() => setViewingRx(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                  <X className="size-4" />
+                </button>
+              </div>
             </div>
 
-            <div className="rounded-2xl border border-border/80 bg-background p-5 space-y-3 shadow-xs">
-              <ClinicLetterhead compact={true} />
+            <div
+              id="printable-rx-slip"
+              className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${
+                printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"
+              }`}
+            >
+              <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
 
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
@@ -1723,7 +1789,7 @@ export function PrescriptionsPage() {
                 );
               })()}
 
-              <div className="space-y-3 pt-2">
+              <div className="space-y-3 pt-1">
                 <div className="text-sm font-bold text-primary">℞</div>
                 <table className="w-full text-left text-xs border border-border/60">
                   <thead className="bg-muted/40 border-b border-border/60 text-[10px] font-bold text-muted-foreground uppercase">
@@ -1766,22 +1832,33 @@ export function PrescriptionsPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
-                onClick={() => setViewingRx(null)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                onClick={() => sendPrescriptionWhatsApp(viewingRx)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
               >
-                Close
+                <Share2 className="size-3.5" />
+                <span>Share via WhatsApp</span>
               </button>
-              <button
-                type="button"
-                onClick={handleDownloadPDF}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
-              >
-                <Printer className="size-3.5" />
-                Print / Save PDF
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewingRx(null)}
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadPDF}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  Print ({printLayoutPreset === "a5_thermal" ? "A5 Slip" : "A4 Page"})
+                </button>
+              </div>
             </div>
           </div>
         </div>

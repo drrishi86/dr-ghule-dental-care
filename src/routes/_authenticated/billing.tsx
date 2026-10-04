@@ -17,6 +17,7 @@ import {
   ArrowRight,
   CheckCircle2,
   AlertCircle,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -100,6 +101,9 @@ export function BillingPage() {
   });
 
   const [loading, setLoading] = useState(true);
+
+  // Print Mode State ("a4" | "a5_thermal")
+  const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBillNo, setEditingBillNo] = useState<string | null>(null);
@@ -190,7 +194,6 @@ export function BillingPage() {
     setTreatmentRows(rows);
   };
 
-  // Helper to load an existing bill into the form
   const loadExistingBillIntoForm = (bill: BillRecord) => {
     const bNo = bill.billNo || (bill as any).bill_no;
     setEditingBillNo(bNo);
@@ -217,7 +220,6 @@ export function BillingPage() {
     setIsModalOpen(true);
   };
 
-  // Same-Day Encounter Grouping for Billing
   const openGenerateBill = (patIdToUse?: string, currentBills = bills) => {
     const patId =
       patIdToUse ||
@@ -231,7 +233,6 @@ export function BillingPage() {
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
 
-      // Check if this patient already has a bill generated TODAY
       const existingTodayId = (typeof getSameDayRecordId === "function")
         ? getSameDayRecordId(currentBills, patId)
         : getSameDayBillId(currentBills, patId);
@@ -258,7 +259,6 @@ export function BillingPage() {
     setIsModalOpen(true);
   };
 
-  // Sync with Supabase cloud directly on component mount
   useEffect(() => {
     async function loadCloudBillingData() {
       try {
@@ -349,7 +349,6 @@ export function BillingPage() {
     }
   }, [receipts]);
 
-  // Listen for direct module jump from Registration or Workdone
   useEffect(() => {
     if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -459,7 +458,6 @@ export function BillingPage() {
       setReceipts(updatedReceiptsList);
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList));
 
-      // Push newly generated receipts to Supabase
       for (const nr of newlyAddedReceiptsToCloud) {
         await supabase.from("receipts").upsert({
           id: nr.id,
@@ -557,6 +555,20 @@ export function BillingPage() {
         setTimeout(() => window.print(), 300);
       }
     }
+  };
+
+  const sendInvoiceWhatsApp = (bill: BillRecord) => {
+    const pat = patients.find((p) => String(p.id) === String(bill.patientId));
+    const phone = pat?.mobile || "";
+
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*PATIENT BILL & TAX INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*\n• Consultation Fee: ₹${bill.consultationFee ?? (bill as any).consultation_fee ?? 200}\n• IOPA Charges: ₹${bill.iopaFee ?? (bill as any).iopa_fee ?? 0}\n• Treatments Cost: ₹${bill.treatmentsTotal ?? (bill as any).treatments_total ?? 0}\n${bill.discount ? `• Concession / Discount: -₹${bill.discount}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount}\n*Balance Due:* ₹${bill.balanceDue}\n------------------------\n\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+
+    const cleanPhone = phone.replace(/[^0-9]/g, "");
+    const waUrl = cleanPhone.length >= 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone.slice(-10)}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleDeleteClick = (billNo: string) => {
@@ -782,16 +794,8 @@ export function BillingPage() {
 
                           <button
                             type="button"
-                            onClick={() => {
-                              setViewingBill({
-                                ...bill,
-                                paidAmount: totalActuallyPaid,
-                                balanceDue: currentBalance,
-                                receipts: patientReceipts,
-                              });
-                              setTimeout(() => window.print(), 200);
-                            }}
-                            title="Share Bill PDF"
+                            onClick={() => sendInvoiceWhatsApp(bill)}
+                            title="Share Invoice on WhatsApp"
                             className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
                           >
                             <Share2 className="size-3.5" />
@@ -824,7 +828,6 @@ export function BillingPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
-            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1079,7 +1082,7 @@ export function BillingPage() {
         </div>
       )}
 
-      {/* Delete Bill Modal (Masked Password Prompt) */}
+      {/* Delete Bill Modal */}
       {deleteBillNo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
@@ -1098,7 +1101,7 @@ export function BillingPage() {
                 setAdminPassword(e.target.value);
                 setPasswordError(false);
               }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest"
+              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest font-mono"
             />
             {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
             <div className="flex justify-end gap-2 pt-2">
@@ -1121,20 +1124,73 @@ export function BillingPage() {
 
       {/* View / Printable Comprehensive Bill Modal */}
       {viewingBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <style>{`
+            @media print {
+              body * {
+                visibility: hidden !important;
+              }
+              #printable-invoice, #printable-invoice * {
+                visibility: visible !important;
+              }
+              #printable-invoice {
+                position: absolute !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                padding: ${printLayoutPreset === "a5_thermal" ? "8mm" : "15mm"} !important;
+                background: white !important;
+                color: black !important;
+                border: none !important;
+                box-shadow: none !important;
+              }
+            }
+          `}</style>
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 gap-2">
+              <div className="flex items-center gap-2">
                 <Receipt className="size-4 text-primary" />
-                Patient Consolidated Bill & Tax Invoice
-              </h3>
-              <button onClick={() => setViewingBill(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
-                <X className="size-4" />
-              </button>
+                <h3 className="text-sm font-bold text-foreground">
+                  Patient Consolidated Bill & Tax Invoice
+                </h3>
+              </div>
+
+              {/* Dual Print Format Switcher */}
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setPrintLayoutPreset("a4")}
+                    className={`px-2.5 py-1 rounded-lg transition ${
+                      printLayoutPreset === "a4" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    A4 Full Page
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPrintLayoutPreset("a5_thermal")}
+                    className={`px-2.5 py-1 rounded-lg transition ${
+                      printLayoutPreset === "a5_thermal" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    A5 / Thermal Slip
+                  </button>
+                </div>
+
+                <button onClick={() => setViewingBill(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                  <X className="size-4" />
+                </button>
+              </div>
             </div>
 
-            <div id="printable-invoice" className="rounded-2xl border border-border/80 bg-background p-5 space-y-4 shadow-xs">
-              <ClinicLetterhead />
+            <div
+              id="printable-invoice"
+              className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${
+                printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"
+              }`}
+            >
+              <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
 
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingBill.patientId));
@@ -1224,16 +1280,27 @@ export function BillingPage() {
               </div>
             </div>
 
-            <div className="flex justify-between items-center pt-2">
-              <SharePDFButton
-                elementId="printable-invoice"
-                fileName={`Invoice-${viewingBill.billNo || (viewingBill as any).bill_no}`}
-                patientMobile={patients.find((p) => String(p.id) === String(viewingBill.patientId))?.mobile}
-                buttonText="Share Bill PDF"
-                shareTitle={`Invoice ${viewingBill.billNo || (viewingBill as any).bill_no}`}
-              />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => sendInvoiceWhatsApp(viewingBill)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                >
+                  <Share2 className="size-3.5" />
+                  <span>Share via WhatsApp</span>
+                </button>
 
-              <div className="flex gap-2">
+                <SharePDFButton
+                  elementId="printable-invoice"
+                  fileName={`Invoice-${viewingBill.billNo || (viewingBill as any).bill_no}`}
+                  patientMobile={patients.find((p) => String(p.id) === String(viewingBill.patientId))?.mobile}
+                  buttonText="Share Bill PDF"
+                  shareTitle={`Invoice ${viewingBill.billNo || (viewingBill as any).bill_no}`}
+                />
+              </div>
+
+              <div className="flex items-center gap-2">
                 <button
                   onClick={() => setViewingBill(null)}
                   className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
@@ -1245,7 +1312,7 @@ export function BillingPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
                 >
                   <Printer className="size-3.5" />
-                  Print Bill & Receipts
+                  Print ({printLayoutPreset === "a5_thermal" ? "A5 Slip" : "A4 Page"})
                 </button>
               </div>
             </div>
