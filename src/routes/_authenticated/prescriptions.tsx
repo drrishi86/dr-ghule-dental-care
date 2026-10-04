@@ -18,8 +18,7 @@ import {
   FileText,
   Clock,
   Calendar,
-  Download,
-  Share2,
+  ArrowRight,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -32,6 +31,7 @@ import {
   syncPrescriptionsFromCloud,
   upsertPrescriptionToCloud,
   deletePrescriptionFromCloud,
+  getSameDayRecordId,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -40,6 +40,16 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   component: PrescriptionsPage,
 });
+
+// Self-contained fallback resolver for same-day prescriptions
+function getSameDayPrescriptionIdFallback(records: PrescriptionRecord[], patientId: string): string | null {
+  if (!patientId) return null;
+  const todayStr = new Date().toLocaleDateString("en-IN");
+  const existing = records.find(
+    (r) => String(r.patientId) === String(patientId) && r.date === todayStr
+  );
+  return existing ? existing.id : null;
+}
 
 export interface FormularyColumnConfig {
   id: string;
@@ -460,7 +470,20 @@ export function PrescriptionsPage() {
     setActiveDropdownManager(null);
   };
 
-  // CORE LOGIC UPDATE: Same-Day Encounter Grouping
+  // Helper to load an existing prescription record into form
+  const loadExistingPrescriptionIntoForm = (rx: PrescriptionRecord) => {
+    setEditingPrescriptionId(rx.id);
+    setSelectedPatientId(rx.patientId);
+    setActivePatientId(rx.patientId);
+    localStorage.setItem("clinic_active_patient_id", rx.patientId);
+    setItems(rx.items || []);
+    setSpecialInstructions(rx.instructions || "");
+    setNextVisit(rx.nextVisit || "");
+    resetMedBuilder();
+    setIsModalOpen(true);
+  };
+
+  // Same-Day Encounter Grouping for Prescriptions
   const openNewPrescription = (patIdToUse?: string, currentRxs = prescriptions) => {
     const pId =
       patIdToUse ||
@@ -470,27 +493,22 @@ export function PrescriptionsPage() {
       "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
+    if (pId) localStorage.setItem("clinic_active_patient_id", pId);
 
     if (pId) {
-      // Prevent Duplicates: Check if a prescription already exists for this patient TODAY
-      const todayStr = new Date().toLocaleDateString("en-IN");
-      const existingTodayRx = currentRxs.find(
-        (rx) => String(rx.patientId) === String(pId) && rx.date === todayStr
-      );
+      const existingTodayId = (typeof getSameDayRecordId === "function")
+        ? getSameDayRecordId(currentRxs, pId)
+        : getSameDayPrescriptionIdFallback(currentRxs, pId);
 
-      if (existingTodayRx) {
-        // Resume editing today's prescription
-        setEditingPrescriptionId(existingTodayRx.id);
-        setItems(existingTodayRx.items || []);
-        setSpecialInstructions(existingTodayRx.instructions || "");
-        setNextVisit(existingTodayRx.nextVisit || "");
-        resetMedBuilder();
-        setIsModalOpen(true);
-        return;
+      if (existingTodayId) {
+        const existingRx = currentRxs.find((rx) => rx.id === existingTodayId);
+        if (existingRx) {
+          loadExistingPrescriptionIntoForm(existingRx);
+          return;
+        }
       }
     }
 
-    // If no record today, completely clear the form to start a new historical record
     setEditingPrescriptionId(null);
     setItems([]);
     setSpecialInstructions("");
@@ -502,15 +520,14 @@ export function PrescriptionsPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [cloudPts, cloudRxs, settingsRes] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncPrescriptionsFromCloud(),
-          supabase.from("clinic_settings").select("*"),
-        ]);
+        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
+        const cloudRxs = await syncPrescriptionsFromCloud().catch(() => []);
+        const settingsRes = await supabase.from("clinic_settings").select("*").catch(() => ({ data: null }));
+
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setPrescriptions(cloudRxs || []);
 
-        if (settingsRes.data) {
+        if (settingsRes?.data) {
           settingsRes.data.forEach((row: any) => {
             if (row.key === "formulary_columns" && Array.isArray(row.value)) {
               setFormularyColumns(row.value);
@@ -552,7 +569,6 @@ export function PrescriptionsPage() {
     fetchData();
   }, []);
 
-  // Ensures auto-open only triggers after cloud data is loaded to prevent race-condition duplicates
   useEffect(() => {
     if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -580,7 +596,7 @@ export function PrescriptionsPage() {
 
     window.addEventListener("clinic_trigger_prescription_modal", handleTrigger);
     return () => window.removeEventListener("clinic_trigger_prescription_modal", handleTrigger);
-  }, [prescriptions]); // Rebinds when prescriptions change to ensure accurate same-day checks
+  }, [prescriptions]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
   const activePatientWeight = activePatient
@@ -883,67 +899,75 @@ export function PrescriptionsPage() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Top Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+    <div className="space-y-6 font-sans text-xs">
+      {/* 1. TOP EXECUTIVE HEADER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <Pill className="size-5 text-primary" />
-            Prescriptions Manager
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <Pill className="size-3 text-blue-600" />
+            Pharmacology & Prescription Suite
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span>Prescriptions Manager</span>
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
             Prescribe medications with dosages, frequencies, and instructions. Print cloud-synced clinic Rx slips.
           </p>
         </div>
-        <button
-          onClick={() => openNewPrescription()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
-        >
-          <Plus className="size-4" />
-          + Create New Prescription
-        </button>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => openNewPrescription()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            <span>+ Create New Prescription</span>
+          </button>
+        </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
-        <Search className="size-4 text-muted-foreground" />
+      {/* 2. GLOBAL SEARCH BAR */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
+        <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search prescriptions by patient name, registration ID, or medicine..."
+          placeholder="Search prescriptions by Patient Name, Registration ID, Date, or Medicine..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+          className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
+          <button type="button" onClick={() => setSearchTerm("")} className="text-slate-400 hover:text-slate-700 cursor-pointer">
             <X className="size-4" />
           </button>
         )}
       </div>
 
-      {/* Prescriptions Ledger */}
-      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+      {/* 3. PRESCRIPTIONS LEDGER TABLE */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Reg ID</th>
-                <th className="px-4 py-3">Patient Name</th>
-                <th className="px-4 py-3">Medicines Prescribed</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3.5 w-24">Date</th>
+                <th className="px-4 py-3.5 w-32">Reg ID</th>
+                <th className="px-5 py-3.5">Patient Details</th>
+                <th className="px-4 py-3.5">Medicines Prescribed</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
                     Syncing prescriptions from cloud...
                   </td>
                 </tr>
               ) : filteredPrescriptions.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
                     No prescriptions recorded yet. Click &quot;+ Create New Prescription&quot; to begin.
                   </td>
                 </tr>
@@ -951,27 +975,33 @@ export function PrescriptionsPage() {
                 filteredPrescriptions.map((rx) => {
                   const pat = patients.find((p) => String(p.id) === String(rx.patientId));
                   return (
-                    <tr key={rx.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{rx.date}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || "—"}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || rx.patientName || "Unknown"}</td>
-                      <td className="px-4 py-3 text-foreground">
+                    <tr key={rx.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{rx.date}</td>
+                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
+                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                          {pat?.registrationId || "—"}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                            {(pat?.name || rx.patientName || "P").charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-900">{pat?.name || rx.patientName || "Unknown Patient"}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">
+                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={rx.items?.map((i) => i.medicineName).join(", ") || "—"}>
                         {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingRx(rx)}
-                          onEdit={() => {
-                            setEditingPrescriptionId(rx.id);
-                            setSelectedPatientId(rx.patientId);
-                            setActivePatientId(rx.patientId);
-                            localStorage.setItem("clinic_active_patient_id", rx.patientId);
-                            setItems(rx.items || []);
-                            setSpecialInstructions(rx.instructions || "");
-                            setNextVisit(rx.nextVisit || "");
-                            resetMedBuilder();
-                            setIsModalOpen(true);
-                          }}
+                          onEdit={() => loadExistingPrescriptionIntoForm(rx)}
                           onPrint={() => {
                             setViewingRx(rx);
                             setTimeout(() => window.print(), 200);
@@ -989,7 +1019,7 @@ export function PrescriptionsPage() {
                           onDelete={() => handleDeletePrescription(rx.id)}
                           viewTitle="View / Print Rx Slip"
                           editTitle="Edit Prescription"
-                          printTitle="Print / Save PDF"
+                          printTitle="Print Rx"
                           shareTitle="Share Rx via WhatsApp"
                           deleteTitle="Delete Rx"
                           deleteDescription={`Deleting prescription for ${pat?.name || rx.patientName || "Patient"} (${rx.date}) is restricted to the clinic owner. Please enter administrator password:`}
@@ -1004,12 +1034,11 @@ export function PrescriptionsPage() {
         </div>
       </div>
 
-      {/* Create / Edit Prescription Modal */}
+      {/* 4. CREATE / EDIT PRESCRIPTION MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
-            
-            {/* Modal Header */}
+            {/* Modal Top Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1448,7 +1477,7 @@ export function PrescriptionsPage() {
                   </select>
                 </div>
 
-                {/* Specific Instructions (Expanded width) */}
+                {/* Specific Instructions */}
                 <div className="lg:col-span-6 flex flex-col justify-between">
                   <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider mb-1">
                     Specific Instructions
@@ -1661,9 +1690,9 @@ export function PrescriptionsPage() {
         </div>
       )}
 
-      {/* Printable Rx Slip Modal */}
+      {/* 5. VIEW / PRINTABLE RX SLIP MODAL */}
       {viewingRx && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
@@ -1675,13 +1704,13 @@ export function PrescriptionsPage() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-border/80 bg-background p-4 space-y-3">
+            <div className="rounded-2xl border border-border/80 bg-background p-5 space-y-3 shadow-xs">
               <ClinicLetterhead compact={true} />
 
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
                 return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <div>
                       <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingRx.patientName || "Unknown"}</strong></p>
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "—"}</span></p>
@@ -1699,24 +1728,24 @@ export function PrescriptionsPage() {
                 <table className="w-full text-left text-xs border border-border/60">
                   <thead className="bg-muted/40 border-b border-border/60 text-[10px] font-bold text-muted-foreground uppercase">
                     <tr>
-                      <th className="p-2">#</th>
-                      <th className="p-2">Type</th>
+                      <th className="p-2 text-center w-8">#</th>
+                      <th className="p-2 w-20">Type</th>
                       <th className="p-2">Medication</th>
-                      <th className="p-2">Dosage</th>
-                      <th className="p-2">Frequency</th>
-                      <th className="p-2">Duration</th>
+                      <th className="p-2 w-24">Dosage</th>
+                      <th className="p-2 w-20">Frequency</th>
+                      <th className="p-2 w-20">Duration</th>
                       <th className="p-2">Instructions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
                     {viewingRx.items?.map((it, idx) => (
                       <tr key={idx}>
-                        <td className="p-2 font-bold text-muted-foreground">{idx + 1}</td>
+                        <td className="p-2 font-mono text-center text-muted-foreground">{idx + 1}</td>
                         <td className="p-2 font-bold text-blue-700">{it.type || "Tablet"}</td>
                         <td className="p-2 font-bold text-foreground">{it.medicineName}</td>
-                        <td className="p-2 font-mono">{it.dosage || "—"}</td>
+                        <td className="p-2 font-mono font-semibold">{it.dosage || "—"}</td>
                         <td className="p-2 font-mono font-bold text-primary">{it.frequency}</td>
-                        <td className="p-2">{it.duration}</td>
+                        <td className="p-2 font-semibold text-foreground">{it.duration}</td>
                         <td className="p-2 text-muted-foreground">{it.instructions}</td>
                       </tr>
                     ))}
@@ -1731,7 +1760,7 @@ export function PrescriptionsPage() {
                 )}
               </div>
 
-              <div className="pt-6 text-right border-t border-border/60">
+              <div className="pt-6 text-right border-t border-slate-100">
                 <p className="text-[10px] text-muted-foreground">Doctor's Signature</p>
                 <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
@@ -1739,14 +1768,16 @@ export function PrescriptionsPage() {
 
             <div className="flex justify-end gap-2 pt-2">
               <button
+                type="button"
                 onClick={() => setViewingRx(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Close
               </button>
               <button
+                type="button"
                 onClick={handleDownloadPDF}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print / Save PDF
@@ -1756,12 +1787,5 @@ export function PrescriptionsPage() {
         </div>
       )}
     </div>
-  );
-}
-
-function viewViewingNextVisit(viewingRx: PrescriptionRecord) {
-  if (!viewingRx.nextVisit) return null;
-  return (
-    <p><strong className="text-muted-foreground">Next Review Visit:</strong> {viewingRx.nextVisit}</p>
   );
 }
