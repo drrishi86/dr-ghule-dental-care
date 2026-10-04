@@ -41,7 +41,6 @@ import {
   upsertClinicalRecordToCloud,
   deleteClinicalRecordFromCloud,
   syncPatientsFromCloud,
-  getSameDayRecordId,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -49,6 +48,16 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsPage,
 });
+
+// Self-contained Same-Day Encounter resolver
+function getSameDayClinicalRecordId(records: ClinicalRecord[], patientId: string): string | null {
+  if (!patientId) return null;
+  const todayStr = new Date().toLocaleDateString("en-IN");
+  const existing = records.find(
+    (r) => String(r.patientId) === String(patientId) && r.date === todayStr
+  );
+  return existing ? existing.id : null;
+}
 
 const MEDICAL_HISTORY_MASTER_KEY = "clinic_medical_history_master";
 const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
@@ -267,7 +276,6 @@ export function ClinicalRecordsPage() {
   const [recallPeriod, setRecallPeriod] = useState<string>("");
   const [clinicalNotes, setClinicalNotes] = useState("");
 
-  // Helper to load an existing clinical record into form state for continuing work
   const loadExistingRecordIntoForm = (rec: ClinicalRecord) => {
     setEditingRecordId(rec.id);
     setSelectedPatientId(rec.patientId);
@@ -302,7 +310,6 @@ export function ClinicalRecordsPage() {
     setClinicalNotes(rec.clinicalNotes || "");
     setVitals(rec.vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
 
-    // Extract IOPA and CBCT selections if present in radiographs list
     const rads = rec.investigations?.radiographs || [];
     const plainRads = rads.filter((r) => !r.startsWith("IOPA:") && !r.startsWith("CBCT:"));
     setSelectedRadiographs(plainRads);
@@ -319,19 +326,13 @@ export function ClinicalRecordsPage() {
     setIsFormOpen(true);
   };
 
-  // CORE LOGIC UPDATE: Same-Day Encounter Grouping
   const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
     const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
 
     if (pId) {
-      // Check if this patient already has a clinical examination record created TODAY
-      const todayStr = new Date().toLocaleDateString("en-IN");
-      const existingTodayId = (typeof getSameDayRecordId === "function")
-        ? getSameDayRecordId(currentRecs, pId)
-        : currentRecs.find((r) => String(r.patientId) === String(pId) && r.date === todayStr)?.id;
-
+      const existingTodayId = getSameDayClinicalRecordId(currentRecs, pId);
       if (existingTodayId) {
         const existingRecord = currentRecs.find((r) => r.id === existingTodayId);
         if (existingRecord) {
@@ -341,7 +342,6 @@ export function ClinicalRecordsPage() {
       }
     }
 
-    // New date / no record today: start clean for historical medicolegal separation
     setEditingRecordId(null);
     setExamActiveTab("history");
     setChiefComplaint("");
@@ -398,7 +398,7 @@ export function ClinicalRecordsPage() {
             localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
           }
         } catch {
-          // Table might not exist yet; fallback to local
+          // Table fallback
         }
       } catch (e) {
         console.error("Failed to sync clinical data:", e);
@@ -421,7 +421,6 @@ export function ClinicalRecordsPage() {
     localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
   }, [toothConditionsMaster]);
 
-  // Synchronize auto-open after data has loaded to prevent duplicate race conditions
   useEffect(() => {
     if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -585,7 +584,6 @@ export function ClinicalRecordsPage() {
     setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
   };
 
-  // Implant Checklist Handlers
   const handleToggleChecklistItem = (id: string) => {
     setImplantChecklist(
       implantChecklist.map((item) =>
@@ -1427,7 +1425,6 @@ export function ClinicalRecordsPage() {
                           <option value="Mixed">Mixed Dentition Layout</option>
                         </select>
 
-                        {/* Independent Arch Status Toggles for Hybrid / Partial Edentulism */}
                         <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-2 rounded-xl shadow-2xs">
                           <span className="text-[10px] font-extrabold text-indigo-900 uppercase tracking-wider">Edentulous Arch:</span>
                           <label className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-800 cursor-pointer hover:text-indigo-900">
