@@ -13,6 +13,12 @@ import {
   X,
   FileText,
   UserPlus,
+  CreditCard,
+  Building2,
+  Clock,
+  ArrowDownRight,
+  Receipt,
+  Users,
 } from "lucide-react";
 import {
   getLocalExpenses,
@@ -396,18 +402,18 @@ export function ExpensesView() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 text-xs text-foreground">
       {/* 1. Header Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-border/70">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
-            <span className="p-1.5 bg-blue-50 text-blue-600 rounded-lg text-sm">
+          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+            <span className="p-2 bg-blue-50 dark:bg-blue-950 text-blue-600 rounded-xl">
               <TrendingDown className="size-5" />
             </span>
             Clinic Expenses & Staff Payroll
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Manage operating expenses, vendor bills, purchases, and month-wise staff salary payroll records with cloud sync.
+          <p className="text-xs text-muted-foreground mt-1">
+            Manage operating expenses, vendor bills, purchases, and month-wise staff salary payroll records with real-time cloud sync.
           </p>
         </div>
 
@@ -436,53 +442,53 @@ export function ExpensesView() {
 
       {/* 2. Stat Cards & Quick Switcher */}
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Total Filtered Expenses</p>
-          <div className="text-2xl font-bold text-slate-900 mt-1">
-            ₹ {totalFiltered.toLocaleString("en-IN")}
+        <div className="bg-card p-4 rounded-2xl border border-border/80 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Total Filtered Expenses</p>
+          <div className="text-2xl font-bold text-foreground mt-1 font-mono tabular-nums">
+            ₹{totalFiltered.toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Across {filteredExpenses.length} entries</p>
+          <p className="text-[11px] text-muted-foreground/80 mt-0.5">Across {filteredExpenses.length} entries</p>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Total Outstanding Dues</p>
-          <div className="text-2xl font-bold text-amber-600 mt-1">
-            ₹ {totalOutstanding.toLocaleString("en-IN")}
+        <div className="bg-card p-4 rounded-2xl border border-border/80 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Total Outstanding Dues</p>
+          <div className="text-2xl font-bold text-amber-600 mt-1 font-mono tabular-nums">
+            ₹{totalOutstanding.toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Pending vendor / lab payments</p>
+          <p className="text-[11px] text-muted-foreground/80 mt-0.5">Pending vendor / lab payments</p>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">Settled / Paid Amount</p>
-          <div className="text-2xl font-bold text-emerald-600 mt-1">
-            ₹ {totalSettled.toLocaleString("en-IN")}
+        <div className="bg-card p-4 rounded-2xl border border-border/80 shadow-xs">
+          <p className="text-xs font-medium text-muted-foreground">Settled / Paid Amount</p>
+          <div className="text-2xl font-bold text-emerald-600 mt-1 font-mono tabular-nums">
+            ₹{totalSettled.toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Cleared payments</p>
+          <p className="text-[11px] text-muted-foreground/80 mt-0.5">Cleared payments</p>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between">
-          <p className="text-xs font-medium text-slate-500">Module Navigator</p>
-          <div className="flex rounded-xl bg-slate-100 p-1 text-xs font-semibold mt-2">
+        <div className="bg-card p-4 rounded-2xl border border-border/80 shadow-xs flex flex-col justify-between">
+          <p className="text-xs font-medium text-muted-foreground">Module Navigator</p>
+          <div className="flex rounded-xl bg-muted/50 p-1 text-xs font-semibold mt-2 gap-1 border border-border/40">
             <button
               onClick={() => setActiveTab("ledger")}
-              className={`flex-1 py-1.5 rounded-lg transition cursor-pointer ${
-                activeTab === "ledger" ? "bg-white text-blue-600 shadow-xs" : "text-slate-600"
+              className={`flex-1 py-1.5 rounded-lg transition cursor-pointer font-bold ${
+                activeTab === "ledger" ? "bg-card text-blue-600 shadow-2xs border border-border/40" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               Ledger
             </button>
             <button
               onClick={() => setActiveTab("payroll")}
-              className={`flex-1 py-1.5 rounded-lg transition cursor-pointer ${
-                activeTab === "payroll" ? "bg-white text-blue-600 shadow-xs" : "text-slate-600"
+              className={`flex-1 py-1.5 rounded-lg transition cursor-pointer font-bold ${
+                activeTab === "payroll" ? "bg-card text-blue-600 shadow-2xs border border-border/40" : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              Payroll Matrix
+              Payroll
             </button>
             <button
               onClick={() => setActiveTab("staff")}
-              className={`flex-1 py-1.5 rounded-lg transition cursor-pointer ${
-                activeTab === "staff" ? "bg-white text-blue-600 shadow-xs" : "text-slate-600"
+              className={`flex-1 py-1.5 rounded-lg transition cursor-pointer font-bold ${
+                activeTab === "staff" ? "bg-card text-blue-600 shadow-2xs border border-border/40" : "text-muted-foreground hover:text-foreground"
               }`}
             >
               Staff ({staffList.length})
@@ -498,10 +504,10 @@ export function ExpensesView() {
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition cursor-pointer ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                 selectedCategory === cat
-                  ? "bg-blue-600 text-white font-semibold shadow-xs"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
+                  ? "bg-blue-600 text-white shadow-xs"
+                  : "bg-card text-muted-foreground border border-border/60 hover:bg-muted/60 hover:text-foreground"
               }`}
             >
               {cat}
@@ -512,22 +518,30 @@ export function ExpensesView() {
 
       {/* 4. Search Bar */}
       <div className="relative">
-        <Search className="size-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search className="size-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <input
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search expenses by recipient, vendor, staff name, description, or date..."
-          className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition"
+          className="w-full pl-10 pr-4 py-2.5 bg-card border border-border/80 rounded-xl text-xs placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition shadow-2xs"
         />
+        {searchQuery && (
+          <button
+            onClick={() => setSearchQuery("")}
+            className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            <X className="size-4" />
+          </button>
+        )}
       </div>
 
       {/* TAB 1: Main Expenses & Salary Ledger */}
       {activeTab === "ledger" && (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div className="bg-card rounded-2xl border border-border/80 shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[10px] tracking-wider">
+              <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-bold uppercase text-[10px] tracking-wider">
                 <tr>
                   <th className="py-3 px-4">Date</th>
                   <th className="py-3 px-4">Title / Description</th>
@@ -539,40 +553,40 @@ export function ExpensesView() {
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-border/60 text-foreground">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-400">
+                    <td colSpan={8} className="py-8 text-center text-muted-foreground font-medium">
                       Syncing expenses from cloud...
                     </td>
                   </tr>
                 ) : filteredExpenses.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-8 text-center text-slate-400">
+                    <td colSpan={8} className="py-8 text-center text-muted-foreground font-medium">
                       No expense records found. Click &quot;Record New Expense&quot; to begin.
                     </td>
                   </tr>
                 ) : (
                   filteredExpenses.map((item) => (
-                    <tr key={item.id} className="hover:bg-slate-50/70 transition">
-                      <td className="py-3 px-4 whitespace-nowrap font-mono">{item.date}</td>
-                      <td className="py-3 px-4 font-semibold text-slate-900">{item.description}</td>
+                    <tr key={item.id} className="hover:bg-muted/30 transition">
+                      <td className="py-3 px-4 whitespace-nowrap font-mono tabular-nums text-muted-foreground">{item.date}</td>
+                      <td className="py-3 px-4 font-semibold text-foreground">{item.description}</td>
                       <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px]">
+                        <span className="px-2 py-0.5 rounded-md bg-muted text-foreground text-[11px] font-medium border border-border/50">
                           {item.category}
                         </span>
                       </td>
-                      <td className="py-3 px-4">{item.recipient || "—"}</td>
-                      <td className="py-3 px-4">{item.paymentMode}</td>
-                      <td className="py-3 px-4 font-bold text-slate-900 font-mono">
-                        ₹ {Number(item.amount).toLocaleString("en-IN")}
+                      <td className="py-3 px-4 text-muted-foreground">{item.recipient || "—"}</td>
+                      <td className="py-3 px-4 text-muted-foreground">{item.paymentMode}</td>
+                      <td className="py-3 px-4 font-bold text-foreground font-mono tabular-nums">
+                        ₹{Number(item.amount).toLocaleString("en-IN")}
                       </td>
                       <td className="py-3 px-4">
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                             item.status === "Due"
-                              ? "bg-amber-50 text-amber-700 border border-amber-200"
-                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-300 dark:border-amber-800"
+                              : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800"
                           }`}
                         >
                           {item.status || "Paid"}
@@ -585,7 +599,7 @@ export function ExpensesView() {
                             type="button"
                             onClick={() => setViewingExpense(item)}
                             title="View Details"
-                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 transition cursor-pointer"
                           >
                             <Eye className="size-3.5" />
                           </button>
@@ -595,7 +609,7 @@ export function ExpensesView() {
                             type="button"
                             onClick={() => openEditExpense(item)}
                             title="Edit Record"
-                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 transition cursor-pointer"
                           >
                             <Edit className="size-3.5" />
                           </button>
@@ -608,7 +622,7 @@ export function ExpensesView() {
                               setTimeout(() => window.print(), 200);
                             }}
                             title="Print Voucher"
-                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 transition cursor-pointer"
                           >
                             <Printer className="size-3.5" />
                           </button>
@@ -622,7 +636,7 @@ export function ExpensesView() {
                               window.open(waUrl, "_blank", "noopener,noreferrer");
                             }}
                             title="Share via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 transition cursor-pointer"
                           >
                             <Share2 className="size-3.5" />
                           </button>
@@ -632,7 +646,7 @@ export function ExpensesView() {
                             type="button"
                             onClick={() => promptDeleteExpense(item.id)}
                             title="Delete Record (ADMIN123 Required)"
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 transition cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
                           </button>
@@ -650,21 +664,21 @@ export function ExpensesView() {
       {/* TAB 2: Staff Salary Paid Month-Wise (January to December Matrix) */}
       {activeTab === "payroll" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200">
+          <div className="flex items-center justify-between bg-card p-4 rounded-2xl border border-border/80 shadow-xs">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-bold text-foreground">
                 Staff Salary Month-Wise Distribution
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-muted-foreground mt-0.5">
                 Complete matrix for all 12 months (January to December) showing salary settlement and payment dates.
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-slate-600">Year:</span>
+              <span className="text-xs font-semibold text-muted-foreground">Year:</span>
               <select
                 value={payrollYear}
                 onChange={(e) => setPayrollYear(e.target.value)}
-                className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none"
+                className="px-3 py-1.5 bg-background border border-border/80 rounded-xl text-xs font-bold outline-none font-mono tabular-nums"
               >
                 <option value="2026">2026</option>
                 <option value="2025">2025</option>
@@ -672,28 +686,28 @@ export function ExpensesView() {
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="bg-card rounded-2xl border border-border/80 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[10px]">
+                <thead className="bg-muted/50 border-b border-border/70 text-muted-foreground font-bold uppercase text-[10px] tracking-wider">
                   <tr>
-                    <th className="py-3 px-3 min-w-44 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">
+                    <th className="py-3 px-3.5 min-w-44 sticky left-0 bg-muted/80 backdrop-blur-xs z-10 border-r border-border/60">
                       Staff Member
                     </th>
                     {MONTHS.map((m) => (
-                      <th key={m} className="py-3 px-2 text-center min-w-28 border-r border-slate-200 last:border-r-0">
+                      <th key={m} className="py-3 px-2 text-center min-w-28 border-r border-border/60 last:border-r-0">
                         {m.slice(0, 3)}
                       </th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
+                <tbody className="divide-y divide-border/60 text-foreground">
                   {staffList.map((staff) => (
-                    <tr key={staff.id} className="hover:bg-slate-50/50">
-                      <td className="py-3 px-3 font-semibold text-slate-900 sticky left-0 bg-white border-r border-slate-200 shadow-xs">
+                    <tr key={staff.id} className="hover:bg-muted/20">
+                      <td className="py-3 px-3.5 font-semibold text-foreground sticky left-0 bg-card border-r border-border/60 shadow-2xs">
                         <div>{staff.name}</div>
-                        <div className="text-[10px] text-slate-400 font-normal">
-                          {staff.role} · Base: ₹{staff.monthlySalary.toLocaleString("en-IN")}
+                        <div className="text-[10px] text-muted-foreground font-normal">
+                          {staff.role} · Base: <span className="font-mono tabular-nums font-bold">₹{staff.monthlySalary.toLocaleString("en-IN")}</span>
                         </div>
                       </td>
 
@@ -706,13 +720,13 @@ export function ExpensesView() {
                         );
 
                         return (
-                          <td key={m} className="py-2.5 px-2 text-center border-r border-slate-100 last:border-r-0">
+                          <td key={m} className="py-2.5 px-2 text-center border-r border-border/40 last:border-r-0">
                             {paidEntry ? (
-                              <div className="inline-block p-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-center w-full">
-                                <span className="block text-[11px] font-bold text-emerald-700 font-mono">
+                              <div className="inline-block p-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center w-full">
+                                <span className="block text-[11px] font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
                                   ₹{paidEntry.amount.toLocaleString("en-IN")}
                                 </span>
-                                <span className="block text-[9px] text-emerald-600 font-mono mt-0.5">
+                                <span className="block text-[9px] text-emerald-600 dark:text-emerald-500 font-mono tabular-nums mt-0.5">
                                   Paid: {paidEntry.date}
                                 </span>
                               </div>
@@ -720,7 +734,7 @@ export function ExpensesView() {
                               <button
                                 type="button"
                                 onClick={() => recordSalaryForStaff(staff, m)}
-                                className="inline-block px-2 py-1 text-[10px] text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded border border-dashed border-slate-200 transition cursor-pointer"
+                                className="inline-block px-2.5 py-1 text-[10px] text-muted-foreground hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-lg border border-dashed border-border/80 transition cursor-pointer"
                               >
                                 + Record
                               </button>
@@ -740,17 +754,17 @@ export function ExpensesView() {
       {/* TAB 3: Staff Directory Management */}
       {activeTab === "staff" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-4 rounded-2xl border border-slate-200">
+          <div className="flex items-center justify-between bg-card p-4 rounded-2xl border border-border/80 shadow-xs">
             <div>
-              <h2 className="text-sm font-bold text-slate-900">Clinic Staff Directory</h2>
-              <p className="text-[11px] text-slate-500">
+              <h2 className="text-sm font-bold text-foreground">Clinic Staff Directory</h2>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
                 Add, manage, or remove clinic dental assistants, receptionists, and staff profiles.
               </p>
             </div>
             <button
               type="button"
               onClick={() => setShowAddStaffModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shadow-xs transition cursor-pointer"
             >
               <UserPlus className="size-3.5" />
               <span>Add Staff</span>
@@ -759,42 +773,42 @@ export function ExpensesView() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {staffList.map((s) => (
-              <div key={s.id} className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+              <div key={s.id} className="bg-card p-4 rounded-2xl border border-border/80 shadow-xs space-y-3">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-2.5">
-                    <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold text-sm">
+                    <div className="size-10 rounded-xl bg-blue-50 dark:bg-blue-950 text-blue-600 flex items-center justify-center font-bold text-sm">
                       {s.name.slice(0, 2).toUpperCase()}
                     </div>
                     <div>
-                      <h3 className="font-bold text-xs text-slate-900">{s.name}</h3>
-                      <p className="text-[10px] text-slate-400">{s.role}</p>
+                      <h3 className="font-bold text-xs text-foreground">{s.name}</h3>
+                      <p className="text-[10px] text-muted-foreground">{s.role}</p>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => promptDeleteStaff(s.id)}
                     title="Delete Staff (Password Protected)"
-                    className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                    className="p-1.5 text-muted-foreground hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition cursor-pointer"
                   >
                     <Trash2 className="size-3.5" />
                   </button>
                 </div>
 
-                <div className="border-t border-slate-100 pt-2.5 space-y-1 text-[11px]">
+                <div className="border-t border-border/60 pt-2.5 space-y-1.5 text-[11px]">
                   <p className="flex justify-between">
-                    <span className="text-slate-400">Monthly Base Salary:</span>
-                    <strong className="text-slate-800 font-mono">₹{s.monthlySalary.toLocaleString("en-IN")}</strong>
+                    <span className="text-muted-foreground">Monthly Base Salary:</span>
+                    <strong className="text-foreground font-mono tabular-nums">₹{s.monthlySalary.toLocaleString("en-IN")}</strong>
                   </p>
                   {s.contactNumber && (
                     <p className="flex justify-between">
-                      <span className="text-slate-400">Contact:</span>
-                      <span className="font-mono text-slate-700">{s.contactNumber}</span>
+                      <span className="text-muted-foreground">Contact:</span>
+                      <span className="font-mono tabular-nums text-foreground">{s.contactNumber}</span>
                     </p>
                   )}
                   {s.joiningDate && (
                     <p className="flex justify-between">
-                      <span className="text-slate-400">Joining Date:</span>
-                      <span className="text-slate-700">{s.joiningDate}</span>
+                      <span className="text-muted-foreground">Joining Date:</span>
+                      <span className="text-foreground">{s.joiningDate}</span>
                     </p>
                   )}
                 </div>
@@ -804,7 +818,7 @@ export function ExpensesView() {
                   onClick={() => {
                     setActiveTab("payroll");
                   }}
-                  className="w-full py-1.5 bg-slate-50 hover:bg-slate-100 text-blue-600 text-xs font-semibold rounded-xl transition cursor-pointer text-center block"
+                  className="w-full py-2 bg-muted/30 hover:bg-muted text-blue-600 text-xs font-semibold rounded-xl transition cursor-pointer text-center block border border-border/50"
                 >
                   View Salary Records →
                 </button>
@@ -817,75 +831,75 @@ export function ExpensesView() {
       {/* Printable Expense Voucher Modal */}
       {viewingExpense && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+          <div className="w-full max-w-lg rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-border/60 pb-3">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <FileText className="size-4 text-blue-600" />
                 Clinic Payment & Expense Voucher
               </h3>
               <button
                 onClick={() => setViewingExpense(null)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-white">
+            <div className="rounded-xl border border-border/70 p-4 space-y-3 bg-background shadow-inner">
               <ClinicLetterhead compact={true} />
 
-              <div className="flex justify-between items-center text-[11px] border-b border-slate-100 pb-2">
-                <span className="font-mono font-bold text-blue-600">Voucher: {viewingExpense.id}</span>
-                <span className="text-slate-500 font-mono">Date: {viewingExpense.date}</span>
+              <div className="flex justify-between items-center text-[11px] border-b border-border/60 pb-2">
+                <span className="font-mono tabular-nums font-bold text-blue-600">Voucher: {viewingExpense.id}</span>
+                <span className="text-muted-foreground font-mono tabular-nums">Date: {viewingExpense.date}</span>
               </div>
 
               <div className="space-y-1.5 text-xs">
                 <p>
-                  <span className="text-slate-400">Payment Made To / Recipient:</span>{" "}
+                  <span className="text-muted-foreground">Payment Made To / Recipient:</span>{" "}
                   <strong>{viewingExpense.recipient || "—"}</strong>
                 </p>
                 <p>
-                  <span className="text-slate-400">Description / Particulars:</span>{" "}
+                  <span className="text-muted-foreground">Description / Particulars:</span>{" "}
                   <strong>{viewingExpense.description}</strong>
                 </p>
                 <p>
-                  <span className="text-slate-400">Category:</span>{" "}
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-semibold">
+                  <span className="text-muted-foreground">Category:</span>{" "}
+                  <span className="px-2 py-0.5 rounded-md bg-muted text-foreground text-[10px] font-semibold border border-border/50">
                     {viewingExpense.category}
                   </span>
                 </p>
                 <p>
-                  <span className="text-slate-400">Mode of Payment:</span>{" "}
+                  <span className="text-muted-foreground">Mode of Payment:</span>{" "}
                   <strong>{viewingExpense.paymentMode}</strong>
                 </p>
                 {viewingExpense.month && (
                   <p>
-                    <span className="text-slate-400">For Month of:</span>{" "}
+                    <span className="text-muted-foreground">For Month of:</span>{" "}
                     <strong>{viewingExpense.month}</strong>
                   </p>
                 )}
               </div>
 
-              <div className="flex justify-between items-center border-t border-b border-slate-100 py-2.5">
-                <span className="font-bold text-slate-800 text-xs">Amount Settled:</span>
-                <span className="font-mono font-bold text-emerald-600 text-base">
-                  ₹ {Number(viewingExpense.amount).toLocaleString("en-IN")}
+              <div className="flex justify-between items-center border-t border-b border-border/60 py-2.5">
+                <span className="font-bold text-foreground text-xs">Amount Settled:</span>
+                <span className="font-mono tabular-nums font-bold text-emerald-600 text-base">
+                  ₹{Number(viewingExpense.amount).toLocaleString("en-IN")}
                 </span>
               </div>
 
               <div className="pt-3 text-right">
-                <p className="text-[10px] text-slate-400">Doctor's Signature</p>
-                <p className="text-[11px] font-bold text-slate-800">
+                <p className="text-[10px] text-muted-foreground">Doctor's Signature</p>
+                <p className="text-[11px] font-bold text-foreground">
                   Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
                 </p>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-end gap-2 pt-2 border-t border-border/60">
               <button
                 type="button"
                 onClick={() => setViewingExpense(null)}
-                className="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold rounded-xl border border-border text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Close
               </button>
@@ -905,21 +919,21 @@ export function ExpensesView() {
       {/* Delete Record Modal */}
       {(deleteTargetId || deleteStaffId) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
+          <div className="bg-card rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-border">
             <div className="flex items-center gap-3">
-              <div className="size-10 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+              <div className="size-10 rounded-xl bg-red-50 dark:bg-red-950 text-red-600 flex items-center justify-center">
                 <ShieldAlert className="size-5" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-slate-900">Owner Authentication Required</h3>
-                <p className="text-[11px] text-slate-500">
+                <h3 className="text-sm font-bold text-foreground">Owner Authentication Required</h3>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
                   {deleteStaffId ? "Deleting staff profile" : "Deleting an expense log"} is restricted to clinic owner.
                 </p>
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700">Enter Owner Password</label>
+              <label className="text-xs font-semibold text-foreground">Enter Owner Password</label>
               <input
                 type="password"
                 value={adminPasswordInput}
@@ -928,7 +942,7 @@ export function ExpensesView() {
                   setPasswordError("");
                 }}
                 placeholder="Enter password..."
-                className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition tracking-widest"
+                className="w-full px-3 py-2 bg-background border border-border rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition tracking-widest font-mono tabular-nums"
                 autoFocus
               />
               {passwordError && (
@@ -943,7 +957,7 @@ export function ExpensesView() {
                   setDeleteTargetId(null);
                   setDeleteStaffId(null);
                 }}
-                className="flex-1 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition cursor-pointer"
+                className="flex-1 py-2 text-xs font-semibold bg-muted hover:bg-muted/80 text-foreground rounded-xl transition cursor-pointer"
               >
                 Cancel
               </button>
@@ -962,15 +976,15 @@ export function ExpensesView() {
       {/* Record / Edit Expense Modal */}
       {showAddModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-sm font-bold text-slate-900">
+          <div className="bg-card rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-border">
+            <div className="flex items-center justify-between pb-3 border-b border-border/60">
+              <h3 className="text-sm font-bold text-foreground">
                 {editingExpenseId ? "Edit Expense / Salary Log" : "Record Clinic Expense / Payroll"}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
-                className="text-slate-400 hover:text-slate-700 text-base cursor-pointer"
+                className="text-muted-foreground hover:text-foreground text-base cursor-pointer"
               >
                 ✕
               </button>
@@ -978,35 +992,35 @@ export function ExpensesView() {
 
             <form onSubmit={handleSaveExpense} className="space-y-3">
               <div>
-                <label className="text-xs font-semibold text-slate-700">Date of Payment</label>
+                <label className="text-xs font-semibold text-foreground">Date of Payment</label>
                 <input
                   type="date"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs outline-none focus:border-blue-500"
+                  className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs outline-none focus:border-blue-500 bg-background font-mono tabular-nums"
                   required
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold text-slate-700">Title / Description</label>
+                <label className="text-xs font-semibold text-foreground">Title / Description</label>
                 <input
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Staff Salary or Lab Zirconia Crowns"
-                  className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs outline-none focus:border-blue-500"
+                  className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs outline-none focus:border-blue-500 bg-background"
                   required
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Category</label>
+                  <label className="text-xs font-semibold text-foreground">Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-500"
+                    className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs bg-background outline-none focus:border-blue-500"
                   >
                     <option value="Salary of staff">Salary of staff</option>
                     <option value="Lab bill">Lab bill</option>
@@ -1019,7 +1033,7 @@ export function ExpensesView() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Recipient / Staff / Vendor</label>
+                  <label className="text-xs font-semibold text-foreground">Recipient / Staff / Vendor</label>
                   {category === "Salary of staff" && staffList.length > 0 ? (
                     <select
                       value={recipient}
@@ -1030,7 +1044,7 @@ export function ExpensesView() {
                           setAmount(String(matched.monthlySalary));
                         }
                       }}
-                      className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-500"
+                      className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs bg-background outline-none focus:border-blue-500"
                     >
                       <option value="">-- Choose Staff --</option>
                       {staffList.map((s) => (
@@ -1045,7 +1059,7 @@ export function ExpensesView() {
                       value={recipient}
                       onChange={(e) => setRecipient(e.target.value)}
                       placeholder="e.g. Precision Lab / Pooja"
-                      className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs outline-none focus:border-blue-500"
+                      className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs outline-none focus:border-blue-500 bg-background"
                     />
                   )}
                 </div>
@@ -1053,11 +1067,11 @@ export function ExpensesView() {
 
               {category === "Salary of staff" && (
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">For Month of</label>
+                  <label className="text-xs font-semibold text-foreground">For Month of</label>
                   <select
                     value={salaryMonth}
                     onChange={(e) => setSalaryMonth(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-500 font-bold"
+                    className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs bg-background outline-none focus:border-blue-500 font-bold"
                   >
                     {MONTHS.map((m) => (
                       <option key={m} value={m}>
@@ -1070,23 +1084,23 @@ export function ExpensesView() {
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Amount (₹)</label>
+                  <label className="text-xs font-semibold text-foreground">Amount (₹)</label>
                   <input
                     type="number"
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder="₹"
-                    className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-blue-500 font-mono"
+                    className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs font-bold outline-none focus:border-blue-500 bg-background font-mono tabular-nums"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Payment Mode</label>
+                  <label className="text-xs font-semibold text-foreground">Payment Mode</label>
                   <select
                     value={paymentMode}
                     onChange={(e) => setPaymentMode(e.target.value)}
-                    className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-500"
+                    className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs bg-background outline-none focus:border-blue-500"
                   >
                     <option value="UPI">UPI</option>
                     <option value="Bank Transfer">Bank Transfer</option>
@@ -1097,11 +1111,11 @@ export function ExpensesView() {
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-slate-700">Status</label>
+                  <label className="text-xs font-semibold text-foreground">Status</label>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as "Paid" | "Due")}
-                    className="w-full mt-1 px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-500 font-bold"
+                    className="w-full mt-1 px-3 py-2 border border-border rounded-xl text-xs bg-background outline-none focus:border-blue-500 font-bold"
                   >
                     <option value="Paid">Paid</option>
                     <option value="Due">Due</option>
@@ -1113,7 +1127,7 @@ export function ExpensesView() {
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="flex-1 py-2 text-xs font-semibold bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition cursor-pointer"
+                  className="flex-1 py-2 text-xs font-semibold bg-muted hover:bg-muted/80 text-foreground rounded-xl transition cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1132,16 +1146,16 @@ export function ExpensesView() {
       {/* Add New Staff Modal */}
       {showAddStaffModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+          <div className="bg-card rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-border">
+            <div className="flex items-center justify-between pb-3 border-b border-border/60">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
                 <UserPlus className="size-4 text-blue-600" />
                 Add New Staff Member
               </h3>
               <button
                 type="button"
                 onClick={() => setShowAddStaffModal(false)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 ✕
               </button>
@@ -1149,30 +1163,30 @@ export function ExpensesView() {
 
             <form onSubmit={handleSaveStaff} className="space-y-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Staff Full Name *</label>
+                <label className="font-semibold text-foreground block mb-1">Staff Full Name *</label>
                 <input
                   type="text"
                   required
                   placeholder="e.g. Pooja Shinde"
                   value={newStaffName}
                   onChange={(e) => setNewStaffName(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl outline-none focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Role / Designation</label>
+                <label className="font-semibold text-foreground block mb-1">Role / Designation</label>
                 <input
                   type="text"
                   placeholder="e.g. Dental Assistant / Receptionist"
                   value={newStaffRole}
                   onChange={(e) => setNewStaffRole(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-blue-500"
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl outline-none focus:border-blue-500"
                 />
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Monthly Base Salary (₹) *</label>
+                <label className="font-semibold text-foreground block mb-1">Monthly Base Salary (₹) *</label>
                 <input
                   type="number"
                   required
@@ -1180,18 +1194,18 @@ export function ExpensesView() {
                   placeholder="e.g. 12000"
                   value={newStaffSalary}
                   onChange={(e) => setNewStaffSalary(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-blue-500 font-mono font-bold"
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl outline-none focus:border-blue-500 font-mono tabular-nums font-bold"
                 />
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Contact Phone</label>
+                <label className="font-semibold text-foreground block mb-1">Contact Phone</label>
                 <input
                   type="text"
                   placeholder="10-digit number"
                   value={newStaffContact}
                   onChange={(e) => setNewStaffContact(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none focus:border-blue-500 font-mono"
+                  className="w-full px-3 py-2 border border-border bg-background rounded-xl outline-none focus:border-blue-500 font-mono tabular-nums"
                 />
               </div>
 
@@ -1199,7 +1213,7 @@ export function ExpensesView() {
                 <button
                   type="button"
                   onClick={() => setShowAddStaffModal(false)}
-                  className="flex-1 py-2 font-semibold bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition cursor-pointer"
+                  className="flex-1 py-2 font-semibold bg-muted hover:bg-muted/80 text-foreground rounded-xl transition cursor-pointer"
                 >
                   Cancel
                 </button>

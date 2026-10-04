@@ -24,6 +24,8 @@ import {
   Wrench,
   Layers,
   Scissors,
+  SlidersHorizontal,
+  ChevronRight,
 } from "lucide-react";
 import {
   MASTER_PROCEDURES,
@@ -1544,104 +1546,124 @@ export function MasterEntriesPage() {
   };
 
   return (
-    <div className="space-y-4 font-sans text-xs">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+    <div className="space-y-5 text-xs text-foreground">
+      {/* 1. Module Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/70 pb-4">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <Database className="size-5 text-primary" />
+          <h1 className="text-xl font-bold tracking-tight text-foreground flex items-center gap-2.5">
+            <span className="p-2 bg-primary/10 text-primary rounded-xl">
+              <Database className="size-5" />
+            </span>
             Master Entries & Clinic Settings
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Configure letterhead, dental implant master library, procedures, and security locks with complete real-time sync.
+          <p className="text-xs text-muted-foreground mt-1">
+            Configure letterhead, dental implant master library, procedures, drug formulary, and clinical security locks with real-time cloud sync.
           </p>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2">
+      {/* 2. Elevated Sub-Module Tab Navigator */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-border/70 pb-3">
         <button
           onClick={() => setActiveTab("implantLibrary")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
-            activeTab === "implantLibrary" ? "bg-sky-600 text-white shadow-xs" : "text-muted-foreground hover:bg-muted"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer text-xs ${
+            activeTab === "implantLibrary"
+              ? "bg-sky-600 text-white shadow-xs"
+              : "bg-card border border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           }`}
         >
           <Wrench className="size-3.5" />
-          Dental Implant Library
+          <span>Dental Implant Library</span>
         </button>
 
         <button
           onClick={() => setActiveTab("letterhead")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
-            activeTab === "letterhead" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:bg-muted"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer text-xs ${
+            activeTab === "letterhead"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-card border border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           }`}
         >
           <Printer className="size-3.5" />
-          Letterhead & Print Header
+          <span>Letterhead & Print Header</span>
         </button>
 
         <button
           onClick={() => setActiveTab("procedures")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
-            activeTab === "procedures" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:bg-muted"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer text-xs ${
+            activeTab === "procedures"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-card border border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           }`}
         >
           <DollarSign className="size-3.5" />
-          Procedures & Costs
+          <span>Procedures & Costs</span>
         </button>
 
         <button
           onClick={() => setActiveTab("medicines")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
-            activeTab === "medicines" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:bg-muted"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer text-xs ${
+            activeTab === "medicines"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-card border border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           }`}
         >
           <Pill className="size-3.5" />
-          Drug Formulary
+          <span>Drug Formulary</span>
         </button>
 
         <button
           onClick={() => setActiveTab("conditions")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
-            activeTab === "conditions" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:bg-muted"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer text-xs ${
+            activeTab === "conditions"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-card border border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           }`}
         >
           <Activity className="size-3.5" />
-          Tooth Conditions
+          <span>Tooth Conditions</span>
         </button>
 
         <button
           onClick={() => setActiveTab("medical")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
-            activeTab === "medical" ? "bg-primary text-primary-foreground shadow-xs" : "text-muted-foreground hover:bg-muted"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer text-xs ${
+            activeTab === "medical"
+              ? "bg-primary text-primary-foreground shadow-xs"
+              : "bg-card border border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           }`}
         >
           <HeartPulse className="size-3.5" />
-          Medical History
+          <span>Medical History</span>
         </button>
 
         <button
           onClick={() => setActiveTab("security")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
-            activeTab === "security" ? "bg-indigo-600 text-white shadow-xs" : "text-muted-foreground hover:bg-muted"
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition cursor-pointer text-xs ${
+            activeTab === "security"
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "bg-card border border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
           }`}
         >
           <ShieldCheck className="size-3.5" />
-          Security & Access
+          <span>Security & Access</span>
         </button>
       </div>
 
-      {/* 1. DENTAL IMPLANT LIBRARY TAB */}
+      {/* TAB 1: DENTAL IMPLANT LIBRARY */}
       {activeTab === "implantLibrary" && (
         <div className="space-y-6">
           {/* Section A: Implant Systems Library */}
-          <div className="rounded-2xl border border-sky-300 dark:border-sky-800 bg-card p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-3">
+          <div className="rounded-2xl border border-sky-300/80 dark:border-sky-800 bg-card p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
               <div>
                 <h2 className="font-bold text-sm text-foreground flex items-center gap-2">
-                  <Wrench className="size-4 text-sky-600" />
+                  <span className="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-950 text-sky-600">
+                    <Wrench className="size-4" />
+                  </span>
                   1. Dental Implant Systems & Dimensions Master Library
                 </h2>
-                <p className="text-[10px] text-muted-foreground">
-                  Implant Company, Implant System, Implant Type, dimensions, abutments, and custom parameters.
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Implant Company, Implant System, Implant Type, dimensions, abutments, and custom clinical parameters.
                 </p>
               </div>
 
@@ -1649,23 +1671,25 @@ export function MasterEntriesPage() {
                 <button
                   type="button"
                   onClick={() => setShowImpColModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-300 px-3 py-1.5 text-xs font-bold hover:bg-sky-100 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-300/80 px-3.5 py-1.5 text-xs font-bold hover:bg-sky-100 transition cursor-pointer shadow-2xs"
                 >
                   <Plus className="size-3.5" />
                   + Add Custom Parameter
                 </button>
-                <span className="text-xs font-bold text-sky-700 bg-sky-100 px-2.5 py-1 rounded-lg">
+                <span className="text-xs font-bold font-mono tabular-nums text-sky-700 bg-sky-100 dark:bg-sky-950 px-3 py-1 rounded-xl border border-sky-200 dark:border-sky-800">
                   {implantSystems.length} Systems
                 </span>
               </div>
             </div>
 
             {showImpColModal && (
-              <div className="rounded-xl border border-sky-300 bg-sky-50/50 p-3 space-y-2">
+              <div className="rounded-xl border border-sky-300 bg-sky-50/50 dark:bg-sky-950/20 p-3.5 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-bold text-xs text-sky-800">Add New Parameter Column to Implant Library</span>
+                  <span className="font-bold text-xs text-sky-800 dark:text-sky-300">
+                    Add New Parameter Column to Implant Library
+                  </span>
                   <button onClick={() => setShowImpColModal(false)} className="text-muted-foreground hover:text-foreground">
-                    <X className="size-3.5" />
+                    <X className="size-4" />
                   </button>
                 </div>
                 <div className="flex gap-2">
@@ -1674,11 +1698,11 @@ export function MasterEntriesPage() {
                     placeholder="Parameter Name (e.g. Surface Treatment, Platform Connection, Torque Limit)..."
                     value={newImpColName}
                     onChange={(e) => setNewImpColName(e.target.value)}
-                    className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-xs outline-none"
+                    className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-sky-500"
                   />
                   <button
                     onClick={handleAddImplantExtraCol}
-                    className="px-4 py-1.5 bg-sky-600 text-white rounded-lg font-bold text-xs hover:bg-sky-700 cursor-pointer"
+                    className="px-4 py-2 bg-sky-600 text-white rounded-xl font-bold text-xs hover:bg-sky-700 transition cursor-pointer"
                   >
                     Add Column
                   </button>
@@ -1686,143 +1710,164 @@ export function MasterEntriesPage() {
               </div>
             )}
 
-            <div className="rounded-xl border border-border bg-muted/20 p-3.5 space-y-3">
+            <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3.5">
               <span className="font-bold text-xs text-foreground block">
                 {editingImpId ? "Edit Implant System Entry" : "+ Register New Implant System"}
               </span>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-muted-foreground mb-1">Implant Company *</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Implant Company *
+                  </label>
                   <input
                     type="text"
                     placeholder="e.g. Bredent, Osstem, Straumann..."
                     value={impCompany}
                     onChange={(e) => setImpCompany(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-sky-500 font-semibold"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-muted-foreground mb-1">Implant System *</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Implant System *
+                  </label>
                   <input
                     type="text"
                     placeholder="e.g. blueSKY, copaSKY, TS III SA, BLX..."
                     value={impSystem}
                     onChange={(e) => setImpSystem(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-sky-500 font-semibold text-sky-700"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-semibold text-sky-700 dark:text-sky-300 outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-muted-foreground mb-1">Implant Type (Design / Connection)</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Implant Type (Design / Connection)
+                  </label>
                   <input
                     type="text"
                     placeholder="e.g. Subcrestal, Ultrashort, Bone Level..."
                     value={impType}
                     onChange={(e) => setImpType(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-sky-500"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-sky-500"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold text-muted-foreground mb-1">Available Sizes (Diameters & Lengths)</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Available Sizes (Diameters & Lengths)
+                  </label>
                   <input
                     type="text"
                     placeholder="e.g. Ø 3.5, 4.0, 4.5 mm | Length: 8, 10, 12, 14 mm"
                     value={impSizes}
                     onChange={(e) => setImpSizes(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-mono outline-none focus:border-sky-500"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono tabular-nums outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-muted-foreground mb-1">Compatible Abutment Types</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Compatible Abutment Types
+                  </label>
                   <input
                     type="text"
                     placeholder="e.g. Straight, 15°/25° Angled, Multi-Unit (MUA), Ti-Base..."
                     value={impAbutments}
                     onChange={(e) => setImpAbutments(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-sky-500"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-muted-foreground mb-1">Supported Prosthesis Types</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                    Supported Prosthesis Types
+                  </label>
                   <input
                     type="text"
                     placeholder="e.g. Screw-Retained Crown, Cement-Retained, Hybrid Bridge..."
                     value={impProsthesis}
                     onChange={(e) => setImpProsthesis(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-sky-500"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-sky-500"
                   />
                 </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
                 {editingImpId && (
-                  <button onClick={() => setEditingImpId(null)} className="px-3 py-1.5 rounded-xl border border-border">Cancel</button>
+                  <button
+                    onClick={() => setEditingImpId(null)}
+                    className="px-3.5 py-1.5 rounded-xl border border-border text-muted-foreground hover:bg-muted text-xs font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
                 )}
                 <button
                   type="button"
                   onClick={handleSaveImplantSystem}
-                  className="px-4 py-1.5 bg-sky-600 text-white rounded-xl font-bold text-xs"
+                  className="px-5 py-2 bg-sky-600 text-white rounded-xl font-bold text-xs shadow-xs hover:bg-sky-700 transition cursor-pointer flex items-center gap-1.5"
                 >
-                  <Save className="size-3.5 inline mr-1" />
+                  <Save className="size-3.5" />
                   {editingImpId ? "Update System" : "Save to Implant Library"}
                 </button>
               </div>
             </div>
 
-            <div className="rounded-xl border border-border overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-muted/50 border-b border-border text-[10px] font-bold uppercase text-muted-foreground">
-                  <tr>
-                    <th className="p-3">Company</th>
-                    <th className="p-3 text-sky-700">System</th>
-                    <th className="p-3">Type</th>
-                    <th className="p-3">Sizes</th>
-                    <th className="p-3">Abutment Options</th>
-                    <th className="p-3">Prosthesis Options</th>
-                    <th className="p-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
-                  {implantSystems.map((m) => (
-                    <tr key={m.id} className="hover:bg-muted/30">
-                      <td className="p-3 font-bold text-foreground">{m.companyName}</td>
-                      <td className="p-3 font-bold text-sky-700">{m.implantSystem || "—"}</td>
-                      <td className="p-3 text-muted-foreground">{m.implantType || "—"}</td>
-                      <td className="p-3 font-mono text-[11px] text-muted-foreground">{m.sizes || "—"}</td>
-                      <td className="p-3 text-muted-foreground">{m.abutmentTypes || "—"}</td>
-                      <td className="p-3 text-muted-foreground">{m.prosthesisTypes || "—"}</td>
-                      <td className="p-3 text-right whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingImpId(m.id);
-                            setImpCompany(m.companyName);
-                            setImpSystem(m.implantSystem || "");
-                            setImpType(m.implantType || "");
-                            setImpSizes(m.sizes);
-                            setImpAbutments(m.abutmentTypes);
-                            setImpProsthesis(m.prosthesisTypes);
-                            setImpNotes(m.notes || "");
-                          }}
-                          className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 mr-1"
-                        >
-                          <Edit2 className="size-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteImplantSystem(m.id)}
-                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </td>
+            <div className="rounded-xl border border-border overflow-hidden shadow-2xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-muted/60 border-b border-border text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <tr>
+                      <th className="p-3">Company</th>
+                      <th className="p-3 text-sky-700 dark:text-sky-300">System</th>
+                      <th className="p-3">Type</th>
+                      <th className="p-3">Sizes</th>
+                      <th className="p-3">Abutment Options</th>
+                      <th className="p-3">Prosthesis Options</th>
+                      <th className="p-3 text-right">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {implantSystems.map((m) => (
+                      <tr key={m.id} className="hover:bg-muted/30 transition">
+                        <td className="p-3 font-bold text-foreground">{m.companyName}</td>
+                        <td className="p-3 font-bold text-sky-700 dark:text-sky-300">{m.implantSystem || "—"}</td>
+                        <td className="p-3 text-muted-foreground">{m.implantType || "—"}</td>
+                        <td className="p-3 font-mono tabular-nums text-[11px] text-muted-foreground">{m.sizes || "—"}</td>
+                        <td className="p-3 text-muted-foreground">{m.abutmentTypes || "—"}</td>
+                        <td className="p-3 text-muted-foreground">{m.prosthesisTypes || "—"}</td>
+                        <td className="p-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingImpId(m.id);
+                                setImpCompany(m.companyName);
+                                setImpSystem(m.implantSystem || "");
+                                setImpType(m.implantType || "");
+                                setImpSizes(m.sizes);
+                                setImpAbutments(m.abutmentTypes);
+                                setImpProsthesis(m.prosthesisTypes);
+                                setImpNotes(m.notes || "");
+                              }}
+                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                            >
+                              <Edit2 className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteImplantSystem(m.id)}
+                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
 
@@ -1830,51 +1875,62 @@ export function MasterEntriesPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* 2. BONE GRAFT LIBRARY */}
             <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-              <div className="flex items-center justify-between border-b border-border pb-2">
+              <div className="flex items-center justify-between border-b border-border/70 pb-2.5">
                 <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                  <Layers className="size-4 text-emerald-600" />
+                  <span className="p-1 rounded-md bg-emerald-50 dark:bg-emerald-950 text-emerald-600">
+                    <Layers className="size-3.5" />
+                  </span>
                   2. Bone Grafts
                 </span>
                 <button
                   onClick={() => setActiveTypeManager(activeTypeManager === "bg" ? null : "bg")}
-                  className="text-[10px] font-bold text-emerald-700 hover:underline"
+                  className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                 >
                   Edit Types ({boneGraftTypes.length})
                 </button>
               </div>
 
               {activeTypeManager === "bg" && (
-                <div className="p-2.5 rounded-xl border border-emerald-300 bg-emerald-50/50 space-y-2">
+                <div className="p-2.5 rounded-xl border border-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 space-y-2">
                   <div className="flex gap-1.5">
                     <input
                       type="text"
                       placeholder="Add new bone graft type..."
                       value={newTypeOptionText}
                       onChange={(e) => setNewTypeOptionText(e.target.value)}
-                      className="flex-1 rounded border px-2 py-1 text-xs"
+                      className="flex-1 rounded-lg border border-border bg-background px-2 py-1 text-xs"
                     />
-                    <button onClick={() => handleAddTypeOption("bg")} className="px-2.5 py-1 bg-emerald-600 text-white rounded font-bold text-xs">Add</button>
+                    <button
+                      onClick={() => handleAddTypeOption("bg")}
+                      className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg font-bold text-xs hover:bg-emerald-700 cursor-pointer"
+                    >
+                      Add
+                    </button>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {boneGraftTypes.map((t) => (
-                      <span key={t} className="px-1.5 py-0.5 rounded bg-background border text-[10px] flex items-center gap-1">
+                      <span key={t} className="px-1.5 py-0.5 rounded-md bg-background border text-[10px] flex items-center gap-1 font-medium">
                         {t}
-                        <button onClick={() => handleDeleteTypeOption("bg", t)} className="text-red-500 font-bold">×</button>
+                        <button onClick={() => handleDeleteTypeOption("bg", t)} className="text-red-500 font-bold ml-0.5">×</button>
                       </span>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="space-y-2 bg-muted/20 p-2 rounded-xl border">
+              <div className="space-y-2 bg-muted/20 p-2.5 rounded-xl border border-border/60">
                 <input
                   type="text"
                   placeholder="Brand (e.g. Bio-Oss)..."
                   value={bgBrand}
                   onChange={(e) => setBgBrand(e.target.value)}
-                  className="w-full rounded border px-2 py-1 text-xs font-semibold"
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-emerald-500"
                 />
-                <select value={bgType} onChange={(e) => setBgType(e.target.value)} className="w-full rounded border px-2 py-1 text-xs">
+                <select
+                  value={bgType}
+                  onChange={(e) => setBgType(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500"
+                >
                   {boneGraftTypes.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
                 <input
@@ -1882,33 +1938,29 @@ export function MasterEntriesPage() {
                   placeholder="Volume / Details..."
                   value={bgDetails}
                   onChange={(e) => setBgDetails(e.target.value)}
-                  className="w-full rounded border px-2 py-1 text-xs font-mono"
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-mono tabular-nums outline-none focus:border-emerald-500"
                 />
-                <button onClick={async () => {
-                  if (!bgBrand.trim()) return;
-                  const item: BoneGraftMasterItem = { id: `bg_${Date.now()}`, brand: bgBrand.trim(), type: bgType, details: bgDetails.trim() };
-                  const updated = [...boneGrafts, item];
-                  setBoneGrafts(updated);
-                  localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(updated));
-                  await syncSettingToCloud("bone_graft_library", updated);
-                  setBgBrand("");
-                  setBgDetails("");
-                }} className="w-full py-1 bg-emerald-600 text-white rounded font-bold text-xs">+ Add Graft</button>
+                <button
+                  onClick={handleAddBoneGraft}
+                  className="w-full py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold text-xs shadow-2xs transition cursor-pointer"
+                >
+                  + Add Graft
+                </button>
               </div>
 
-              <div className="space-y-1 max-h-48 overflow-y-auto">
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {boneGrafts.map((bg) => (
-                  <div key={bg.id} className="flex justify-between items-center p-2 rounded border bg-background text-xs">
+                  <div key={bg.id} className="flex justify-between items-center p-2 rounded-xl border border-border bg-background text-xs shadow-2xs">
                     <div>
-                      <p className="font-bold">{bg.brand}</p>
+                      <p className="font-bold text-foreground">{bg.brand}</p>
                       <p className="text-[10px] text-muted-foreground">{bg.type} · {bg.details}</p>
                     </div>
-                    <button onClick={async () => {
-                      const updated = boneGrafts.filter((b) => b.id !== bg.id);
-                      setBoneGrafts(updated);
-                      localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(updated));
-                      await syncSettingToCloud("bone_graft_library", updated);
-                    }} className="text-red-500"><Trash2 className="size-3.5" /></button>
+                    <button
+                      onClick={() => handleDeleteBoneGraft(bg.id)}
+                      className="p-1 rounded text-red-500 hover:bg-red-50 transition cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -1916,51 +1968,62 @@ export function MasterEntriesPage() {
 
             {/* 3. BARRIER MEMBRANE LIBRARY */}
             <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-              <div className="flex items-center justify-between border-b border-border pb-2">
+              <div className="flex items-center justify-between border-b border-border/70 pb-2.5">
                 <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                  <Layers className="size-4 text-purple-600" />
+                  <span className="p-1 rounded-md bg-purple-50 dark:bg-purple-950 text-purple-600">
+                    <Layers className="size-3.5" />
+                  </span>
                   3. Membranes
                 </span>
                 <button
                   onClick={() => setActiveTypeManager(activeTypeManager === "mem" ? null : "mem")}
-                  className="text-[10px] font-bold text-purple-700 hover:underline"
+                  className="text-[10px] font-bold text-purple-700 dark:text-purple-400 hover:underline cursor-pointer"
                 >
                   Edit Types ({membraneTypes.length})
                 </button>
               </div>
 
               {activeTypeManager === "mem" && (
-                <div className="p-2.5 rounded-xl border border-purple-300 bg-purple-50/50 space-y-2">
+                <div className="p-2.5 rounded-xl border border-purple-300 bg-purple-50/50 dark:bg-purple-950/20 space-y-2">
                   <div className="flex gap-1.5">
                     <input
                       type="text"
                       placeholder="Add new membrane type..."
                       value={newTypeOptionText}
                       onChange={(e) => setNewTypeOptionText(e.target.value)}
-                      className="flex-1 rounded border px-2 py-1 text-xs"
+                      className="flex-1 rounded-lg border border-border bg-background px-2 py-1 text-xs"
                     />
-                    <button onClick={() => handleAddTypeOption("mem")} className="px-2.5 py-1 bg-purple-600 text-white rounded font-bold text-xs">Add</button>
+                    <button
+                      onClick={() => handleAddTypeOption("mem")}
+                      className="px-2.5 py-1 bg-purple-600 text-white rounded-lg font-bold text-xs hover:bg-purple-700 cursor-pointer"
+                    >
+                      Add
+                    </button>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {membraneTypes.map((t) => (
-                      <span key={t} className="px-1.5 py-0.5 rounded bg-background border text-[10px] flex items-center gap-1">
+                      <span key={t} className="px-1.5 py-0.5 rounded-md bg-background border text-[10px] flex items-center gap-1 font-medium">
                         {t}
-                        <button onClick={() => handleDeleteTypeOption("mem", t)} className="text-red-500 font-bold">×</button>
+                        <button onClick={() => handleDeleteTypeOption("mem", t)} className="text-red-500 font-bold ml-0.5">×</button>
                       </span>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="space-y-2 bg-muted/20 p-2 rounded-xl border">
+              <div className="space-y-2 bg-muted/20 p-2.5 rounded-xl border border-border/60">
                 <input
                   type="text"
                   placeholder="Brand (e.g. Bio-Gide)..."
                   value={memBrand}
                   onChange={(e) => setMemBrand(e.target.value)}
-                  className="w-full rounded border px-2 py-1 text-xs font-semibold"
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-purple-500"
                 />
-                <select value={memType} onChange={(e) => setMemType(e.target.value)} className="w-full rounded border px-2 py-1 text-xs">
+                <select
+                  value={memType}
+                  onChange={(e) => setMemType(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-purple-500"
+                >
                   {membraneTypes.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
                 <input
@@ -1968,33 +2031,29 @@ export function MasterEntriesPage() {
                   placeholder="Dimensions / Specs..."
                   value={memDetails}
                   onChange={(e) => setMemDetails(e.target.value)}
-                  className="w-full rounded border px-2 py-1 text-xs font-mono"
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-mono tabular-nums outline-none focus:border-purple-500"
                 />
-                <button onClick={async () => {
-                  if (!memBrand.trim()) return;
-                  const item: MembraneMasterItem = { id: `mem_${Date.now()}`, brand: memBrand.trim(), type: memType, details: memDetails.trim() };
-                  const updated = [...membranes, item];
-                  setMembranes(updated);
-                  localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(updated));
-                  await syncSettingToCloud("membrane_library", updated);
-                  setMemBrand("");
-                  setMemDetails("");
-                }} className="w-full py-1 bg-purple-600 text-white rounded font-bold text-xs">+ Add Membrane</button>
+                <button
+                  onClick={handleAddMembrane}
+                  className="w-full py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded-lg font-bold text-xs shadow-2xs transition cursor-pointer"
+                >
+                  + Add Membrane
+                </button>
               </div>
 
-              <div className="space-y-1 max-h-48 overflow-y-auto">
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {membranes.map((mem) => (
-                  <div key={mem.id} className="flex justify-between items-center p-2 rounded border bg-background text-xs">
+                  <div key={mem.id} className="flex justify-between items-center p-2 rounded-xl border border-border bg-background text-xs shadow-2xs">
                     <div>
-                      <p className="font-bold">{mem.brand}</p>
+                      <p className="font-bold text-foreground">{mem.brand}</p>
                       <p className="text-[10px] text-muted-foreground">{mem.type} · {mem.details}</p>
                     </div>
-                    <button onClick={async () => {
-                      const updated = membranes.filter((m) => m.id !== mem.id);
-                      setMembranes(updated);
-                      localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(updated));
-                      await syncSettingToCloud("membrane_library", updated);
-                    }} className="text-red-500"><Trash2 className="size-3.5" /></button>
+                    <button
+                      onClick={() => handleDeleteMembrane(mem.id)}
+                      className="p-1 rounded text-red-500 hover:bg-red-50 transition cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -2002,60 +2061,71 @@ export function MasterEntriesPage() {
 
             {/* 4. SUTURE MATERIALS LIBRARY */}
             <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-              <div className="flex items-center justify-between border-b border-border pb-2">
+              <div className="flex items-center justify-between border-b border-border/70 pb-2.5">
                 <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                  <Scissors className="size-4 text-blue-600" />
+                  <span className="p-1 rounded-md bg-blue-50 dark:bg-blue-950 text-blue-600">
+                    <Scissors className="size-3.5" />
+                  </span>
                   4. Suture Materials
                 </span>
                 <button
                   onClick={() => setActiveTypeManager(activeTypeManager === "sut" ? null : "sut")}
-                  className="text-[10px] font-bold text-blue-700 hover:underline"
+                  className="text-[10px] font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
                 >
                   Edit Types ({sutureTypes.length})
                 </button>
               </div>
 
               {activeTypeManager === "sut" && (
-                <div className="p-2.5 rounded-xl border border-blue-300 bg-blue-50/50 space-y-2">
+                <div className="p-2.5 rounded-xl border border-blue-300 bg-blue-50/50 dark:bg-blue-950/20 space-y-2">
                   <div className="flex gap-1.5">
                     <input
                       type="text"
                       placeholder="Add new suture type..."
                       value={newTypeOptionText}
                       onChange={(e) => setNewTypeOptionText(e.target.value)}
-                      className="flex-1 rounded border px-2 py-1 text-xs"
+                      className="flex-1 rounded-lg border border-border bg-background px-2 py-1 text-xs"
                     />
-                    <button onClick={() => handleAddTypeOption("sut")} className="px-2.5 py-1 bg-blue-600 text-white rounded font-bold text-xs">Add</button>
+                    <button
+                      onClick={() => handleAddTypeOption("sut")}
+                      className="px-2.5 py-1 bg-blue-600 text-white rounded-lg font-bold text-xs hover:bg-blue-700 cursor-pointer"
+                    >
+                      Add
+                    </button>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {sutureTypes.map((t) => (
-                      <span key={t} className="px-1.5 py-0.5 rounded bg-background border text-[10px] flex items-center gap-1">
+                      <span key={t} className="px-1.5 py-0.5 rounded-md bg-background border text-[10px] flex items-center gap-1 font-medium">
                         {t}
-                        <button onClick={() => handleDeleteTypeOption("sut", t)} className="text-red-500 font-bold">×</button>
+                        <button onClick={() => handleDeleteTypeOption("sut", t)} className="text-red-500 font-bold ml-0.5">×</button>
                       </span>
                     ))}
                   </div>
                 </div>
               )}
 
-              <div className="space-y-2 bg-muted/20 p-2 rounded-xl border">
+              <div className="space-y-2 bg-muted/20 p-2.5 rounded-xl border border-border/60">
                 <div className="grid grid-cols-2 gap-1.5">
                   <input
                     type="text"
                     placeholder="Company (Ethicon)..."
                     value={sutCompany}
-                    onChange={(e) => setSutCompany(e.target.value)}
-                    className="rounded border px-2 py-1 text-xs"
+                    onChange={(e) => setImpCompany(e.target.value)}
+                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs"
                   />
                   <input
                     type="text"
                     placeholder="Name (Vicryl)..."
                     value={sutName}
                     onChange={(e) => setSutName(e.target.value)}
-                    className="rounded border px-2 py-1 text-xs font-semibold"
+                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs font-semibold"
                   />
                 </div>
-                <select value={sutType} onChange={(e) => setSutType(e.target.value)} className="w-full rounded border px-2 py-1 text-xs">
+                <select
+                  value={sutType}
+                  onChange={(e) => setSutType(e.target.value)}
+                  className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs"
+                >
                   {sutureTypes.map((t) => <option key={t} value={t}>{t}</option>)}
                 </select>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -2064,27 +2134,37 @@ export function MasterEntriesPage() {
                     placeholder="Size (3-0, 4-0)..."
                     value={sutSize}
                     onChange={(e) => setSutSize(e.target.value)}
-                    className="rounded border px-2 py-1 text-xs font-mono"
+                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs font-mono tabular-nums"
                   />
                   <input
                     type="text"
                     placeholder="Needle Profile..."
                     value={sutNeedle}
                     onChange={(e) => setSutNeedle(e.target.value)}
-                    className="rounded border px-2 py-1 text-xs"
+                    className="rounded-lg border border-border bg-background px-2 py-1 text-xs"
                   />
                 </div>
-                <button onClick={handleAddSuture} className="w-full py-1 bg-blue-600 text-white rounded font-bold text-xs">+ Add Suture</button>
+                <button
+                  onClick={handleAddSuture}
+                  className="w-full py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-bold text-xs shadow-2xs transition cursor-pointer"
+                >
+                  + Add Suture
+                </button>
               </div>
 
-              <div className="space-y-1 max-h-48 overflow-y-auto">
+              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
                 {sutures.map((s) => (
-                  <div key={s.id} className="flex justify-between items-center p-2 rounded border bg-background text-xs">
+                  <div key={s.id} className="flex justify-between items-center p-2 rounded-xl border border-border bg-background text-xs shadow-2xs">
                     <div>
-                      <p className="font-bold">{s.name} ({s.size})</p>
+                      <p className="font-bold text-foreground">{s.name} ({s.size})</p>
                       <p className="text-[10px] text-muted-foreground">{s.company} · {s.type}</p>
                     </div>
-                    <button onClick={() => handleDeleteSuture(s.id)} className="text-red-500"><Trash2 className="size-3.5" /></button>
+                    <button
+                      onClick={() => handleDeleteSuture(s.id)}
+                      className="p-1 rounded text-red-500 hover:bg-red-50 transition cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
                   </div>
                 ))}
               </div>
@@ -2093,16 +2173,16 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 2. LETTERHEAD TAB */}
+      {/* TAB 2: LETTERHEAD TAB */}
       {activeTab === "letterhead" && (
         <div className="space-y-4">
-          <div className="rounded-2xl border border-primary/30 bg-card p-5 shadow-xs space-y-2">
-            <div className="flex items-center justify-between pb-2 border-b border-border/50">
-              <span className="font-bold text-primary flex items-center gap-1.5 text-xs">
-                <Sparkles className="size-3.5" />
+          <div className="rounded-2xl border border-primary/30 bg-card p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between pb-2.5 border-b border-border/60">
+              <span className="font-bold text-primary flex items-center gap-2 text-xs">
+                <Sparkles className="size-4" />
                 Live Print Letterhead Preview
               </span>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 Synchronized across Receipts, Rx Slips, Bills, and Dossiers
               </span>
             </div>
@@ -2113,35 +2193,39 @@ export function MasterEntriesPage() {
 
           <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
-              <h2 className="font-bold text-sm text-foreground">Clinic Header & Doctor Settings</h2>
+              <div>
+                <h2 className="font-bold text-sm text-foreground">Clinic Header & Doctor Settings</h2>
+                <p className="text-[11px] text-muted-foreground">Update branding details and qualifications shown on all patient prints.</p>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleResetLetterhead}
-                  className="px-3 py-1.5 border border-border rounded-xl text-xs font-semibold hover:bg-muted cursor-pointer"
+                  className="px-3.5 py-1.5 border border-border rounded-xl text-xs font-semibold hover:bg-muted transition cursor-pointer"
                 >
                   Reset Defaults
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveLetterhead}
-                  className="px-4 py-1.5 bg-primary text-primary-foreground rounded-xl text-xs font-bold shadow-xs hover:opacity-90 cursor-pointer"
+                  className="px-4 py-1.5 bg-primary text-primary-foreground rounded-xl text-xs font-bold shadow-xs hover:opacity-90 transition cursor-pointer flex items-center gap-1.5"
                 >
+                  <Save className="size-3.5" />
                   Save Letterhead
                 </button>
               </div>
             </div>
 
             {letterheadSaved && (
-              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 text-emerald-700 font-semibold text-xs flex items-center gap-2">
+              <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-2.5 text-emerald-700 dark:text-emerald-300 font-semibold text-xs flex items-center gap-2">
                 <CheckCircle2 className="size-4" />
-                <span>Letterhead saved to cloud!</span>
+                <span>Letterhead saved to cloud successfully!</span>
               </div>
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-3 rounded-xl border border-border bg-muted/10 p-3.5">
-                <h3 className="font-bold text-xs uppercase text-foreground">1. Clinic Branding</h3>
+              <div className="space-y-3 rounded-xl border border-border bg-muted/10 p-4">
+                <h3 className="font-bold text-xs uppercase tracking-wider text-foreground">1. Clinic Branding</h3>
                 <div>
                   <label className="block mb-1 text-[11px] font-semibold text-muted-foreground">Clinic Name</label>
                   <input
@@ -2176,7 +2260,7 @@ export function MasterEntriesPage() {
                       type="text"
                       value={letterhead.phone}
                       onChange={(e) => setLetterhead({ ...letterhead, phone: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none focus:border-primary"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono tabular-nums outline-none focus:border-primary"
                     />
                   </div>
                   <div>
@@ -2201,8 +2285,8 @@ export function MasterEntriesPage() {
               </div>
 
               <div className="space-y-4">
-                <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
-                  <h3 className="font-bold text-xs text-primary uppercase">Doctor 1 (Left Column)</h3>
+                <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-4">
+                  <h3 className="font-bold text-xs text-primary uppercase tracking-wider">Doctor 1 (Left Column)</h3>
                   <div>
                     <label className="block mb-0.5 text-[10px] text-muted-foreground font-semibold">Doctor 1 Name</label>
                     <input
@@ -2227,13 +2311,13 @@ export function MasterEntriesPage() {
                       type="text"
                       value={letterhead.doctor1RegNo || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor1RegNo: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-bold text-primary font-mono outline-none focus:border-primary"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-bold text-primary font-mono tabular-nums outline-none focus:border-primary"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-3.5">
-                  <h3 className="font-bold text-xs text-primary uppercase">Doctor 2 (Right Column)</h3>
+                <div className="space-y-2.5 rounded-xl border border-border bg-muted/10 p-4">
+                  <h3 className="font-bold text-xs text-primary uppercase tracking-wider">Doctor 2 (Right Column)</h3>
                   <div>
                     <label className="block mb-0.5 text-[10px] text-muted-foreground font-semibold">Doctor 2 Name</label>
                     <input
@@ -2258,7 +2342,7 @@ export function MasterEntriesPage() {
                       type="text"
                       value={letterhead.doctor2RegNo || ""}
                       onChange={(e) => setLetterhead({ ...letterhead, doctor2RegNo: e.target.value })}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-bold text-primary font-mono outline-none focus:border-primary"
+                      className="w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs font-bold text-primary font-mono tabular-nums outline-none focus:border-primary"
                     />
                   </div>
                 </div>
@@ -2268,10 +2352,10 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 3. PROCEDURES TAB */}
+      {/* TAB 3: PROCEDURES TAB */}
       {activeTab === "procedures" && (
-        <div className="space-y-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
+        <div className="space-y-3.5">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-2xl border border-border bg-card p-3.5 shadow-xs">
             <input
               type="text"
               placeholder="New Procedure name (e.g. Laser Gingivectomy)..."
@@ -2280,10 +2364,10 @@ export function MasterEntriesPage() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleAddProcedure();
               }}
-              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary"
+              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary font-medium"
             />
             <div className="flex items-center gap-1.5">
-              <span className="font-mono font-bold text-muted-foreground">₹</span>
+              <span className="font-mono tabular-nums font-bold text-muted-foreground">₹</span>
               <input
                 type="number"
                 min={0}
@@ -2293,12 +2377,12 @@ export function MasterEntriesPage() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") handleAddProcedure();
                 }}
-                className="w-28 rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none focus:border-primary"
+                className="w-28 rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono tabular-nums outline-none focus:border-primary"
               />
               <button
                 type="button"
                 onClick={handleAddProcedure}
-                className="inline-flex items-center gap-1 rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer whitespace-nowrap transition"
               >
                 <Plus className="size-3.5" />
                 Add Procedure
@@ -2306,7 +2390,7 @@ export function MasterEntriesPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2 shadow-xs">
             <div className="flex items-center gap-2 flex-1">
               <Search className="size-4 text-muted-foreground" />
               <input
@@ -2333,7 +2417,7 @@ export function MasterEntriesPage() {
 
           <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
             <table className="w-full text-left text-xs">
-              <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+              <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
                 <tr>
                   <th className="p-3 w-12">#</th>
                   <th className="p-3">Dental Procedure (A–Z)</th>
@@ -2351,8 +2435,8 @@ export function MasterEntriesPage() {
                   }
                   const isEditing = editingProcIdx === idx;
                   return (
-                    <tr key={idx} className="hover:bg-muted/30">
-                      <td className="p-3 font-mono text-muted-foreground">{idx + 1}</td>
+                    <tr key={idx} className="hover:bg-muted/30 transition">
+                      <td className="p-3 font-mono tabular-nums text-muted-foreground">{idx + 1}</td>
                       <td className="p-3 font-semibold text-foreground">
                         {isEditing ? (
                           <input
@@ -2366,17 +2450,17 @@ export function MasterEntriesPage() {
                           p.name
                         )}
                       </td>
-                      <td className="p-3 font-mono text-right font-bold text-emerald-600">
+                      <td className="p-3 font-mono tabular-nums text-right font-bold text-emerald-600">
                         {isEditing ? (
                           <input
                             type="number"
                             min={0}
                             value={editProcCost}
                             onChange={(e) => setEditProcCost(Number(e.target.value))}
-                            className="w-28 rounded-lg border border-primary bg-background px-2 py-1 text-xs font-mono text-right outline-none"
+                            className="w-28 rounded-lg border border-primary bg-background px-2 py-1 text-xs font-mono tabular-nums text-right outline-none"
                           />
                         ) : (
-                          `₹${p.defaultCost}`
+                          `₹${p.defaultCost.toLocaleString("en-IN")}`
                         )}
                       </td>
                       <td className="p-3 text-right whitespace-nowrap">
@@ -2400,7 +2484,7 @@ export function MasterEntriesPage() {
                             </button>
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleStartEditProc(idx)}
@@ -2429,17 +2513,17 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 4. DRUG FORMULARY MASTER */}
+      {/* TAB 4: DRUG FORMULARY MASTER */}
       {activeTab === "medicines" && (
         <div className="space-y-4" ref={medFormRef}>
-          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/20 p-3.5 space-y-3">
+          <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/40 dark:bg-indigo-950/20 p-4 space-y-3 shadow-2xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
-                <h3 className="font-bold text-xs text-foreground flex items-center gap-1.5">
+                <h3 className="font-bold text-xs text-foreground flex items-center gap-2">
                   <Columns className="size-4 text-indigo-600" />
                   Drug Formulary Custom Columns ({formularyColumns.length})
                 </h3>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground mt-0.5">
                   Add, rename, or delete clinical reference columns. Columns marked{" "}
                   <strong className="text-indigo-600">&quot;Show in Rx Reference&quot;</strong> appear inside the Rx builder but are <strong>never printed</strong>.
                 </p>
@@ -2455,7 +2539,7 @@ export function MasterEntriesPage() {
             </div>
 
             {isColumnManagerOpen && (
-              <div className="rounded-xl border border-border bg-card p-3.5 space-y-3 shadow-xs">
+              <div className="rounded-xl border border-border bg-card p-4 space-y-3 shadow-xs">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pb-3 border-b border-border">
                   <input
                     type="text"
@@ -2465,7 +2549,7 @@ export function MasterEntriesPage() {
                     onKeyDown={(e) => {
                       if (e.key === "Enter") handleAddFormularyColumn();
                     }}
-                    className="flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs outline-none focus:border-indigo-600"
+                    className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-indigo-600"
                   />
                   <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground px-2 cursor-pointer select-none">
                     <input
@@ -2479,7 +2563,7 @@ export function MasterEntriesPage() {
                   <button
                     type="button"
                     onClick={handleAddFormularyColumn}
-                    className="inline-flex items-center justify-center gap-1 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition cursor-pointer"
                   >
                     <Plus className="size-3.5" />
                     Add Column
@@ -2487,7 +2571,7 @@ export function MasterEntriesPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold uppercase text-muted-foreground block">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block">
                     Active Formulary Columns:
                   </span>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -2569,8 +2653,8 @@ export function MasterEntriesPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between border-b border-border/60 pb-2 gap-2">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between border-b border-border/60 pb-3 gap-2">
               <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                 <Pill className="size-4 text-primary" />
                 {editingMedIndex !== null
@@ -2580,7 +2664,7 @@ export function MasterEntriesPage() {
 
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-bold text-muted-foreground mr-1">
-                  Customize Dropdown Options:
+                  Customize Options:
                 </span>
                 <button
                   type="button"
@@ -2596,7 +2680,7 @@ export function MasterEntriesPage() {
                   }`}
                 >
                   <Settings2 className="size-3" />
-                  1. Type Options
+                  1. Types
                 </button>
                 <button
                   type="button"
@@ -2614,7 +2698,7 @@ export function MasterEntriesPage() {
                   }`}
                 >
                   <Settings2 className="size-3" />
-                  2. Frequency Options
+                  2. Frequency
                 </button>
                 <button
                   type="button"
@@ -2632,7 +2716,7 @@ export function MasterEntriesPage() {
                   }`}
                 >
                   <Settings2 className="size-3" />
-                  3A. Duration Options
+                  3A. Duration
                 </button>
                 <button
                   type="button"
@@ -2650,7 +2734,7 @@ export function MasterEntriesPage() {
                   }`}
                 >
                   <Settings2 className="size-3" />
-                  3B. Timing Options
+                  3B. Timing
                 </button>
 
                 {editingMedIndex !== null && (
@@ -2779,7 +2863,7 @@ export function MasterEntriesPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
               <div className="sm:col-span-2">
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                   Medicine Name *
                 </label>
                 <input
@@ -2792,7 +2876,7 @@ export function MasterEntriesPage() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                   Type
                 </label>
                 <select
@@ -2810,7 +2894,7 @@ export function MasterEntriesPage() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                   Strength / Dosage
                 </label>
                 <input
@@ -2818,18 +2902,18 @@ export function MasterEntriesPage() {
                   placeholder="e.g. 625 mg"
                   value={medDosage}
                   onChange={(e) => setMedDosage(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono tabular-nums outline-none focus:border-primary"
                 />
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                   Frequency
                 </label>
                 <select
                   value={medFreq}
                   onChange={(e) => setMedFreq(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs font-mono font-bold outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs font-mono tabular-nums font-bold outline-none focus:border-primary"
                 >
                   {formularyDropdowns.frequencies.map((f) => (
                     <option key={f} value={f}>{f}</option>
@@ -2841,7 +2925,7 @@ export function MasterEntriesPage() {
               </div>
 
               <div>
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                   Duration & Timing
                 </label>
                 <div className="grid grid-cols-2 gap-1">
@@ -2874,7 +2958,7 @@ export function MasterEntriesPage() {
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
                 Specific Instructions
               </label>
               <input
@@ -2887,7 +2971,7 @@ export function MasterEntriesPage() {
             </div>
 
             {formularyColumns.length > 0 && (
-              <div className="rounded-xl border border-indigo-200/70 dark:border-indigo-900 bg-indigo-50/30 dark:bg-indigo-950/20 p-3 space-y-2">
+              <div className="rounded-xl border border-indigo-200/70 dark:border-indigo-900 bg-indigo-50/30 dark:bg-indigo-950/20 p-3.5 space-y-2">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                   {formularyColumns.map((col) => (
                     <div key={col.id}>
@@ -2916,7 +3000,7 @@ export function MasterEntriesPage() {
               <button
                 type="button"
                 onClick={handleSaveMedicine}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
               >
                 <Save className="size-3.5" />
                 {editingMedIndex !== null ? "Update Medicine in Formulary" : "+ Save Medicine to Formulary"}
@@ -2924,7 +3008,7 @@ export function MasterEntriesPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2 shadow-xs">
             <div className="flex items-center gap-2 flex-1">
               <Search className="size-4 text-muted-foreground" />
               <input
@@ -2952,7 +3036,7 @@ export function MasterEntriesPage() {
           <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold tracking-wider text-muted-foreground">
                   <tr>
                     <th className="p-3 w-10">#</th>
                     <th className="p-3 min-w-[180px]">Medicine Name & Type (A–Z)</th>
@@ -2982,16 +3066,16 @@ export function MasterEntriesPage() {
                           editingMedIndex === idx ? "bg-amber-50/60 dark:bg-amber-950/20" : ""
                         }`}
                       >
-                        <td className="p-3 font-mono text-muted-foreground">{idx + 1}</td>
+                        <td className="p-3 font-mono tabular-nums text-muted-foreground">{idx + 1}</td>
                         <td className="p-3">
                           <div className="font-bold text-foreground">{m.name}</div>
-                          <span className="inline-block mt-0.5 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                          <span className="inline-block mt-0.5 rounded-md bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
                             {m.type || "Tablet"}
                           </span>
                         </td>
-                        <td className="p-3 font-mono font-semibold">{m.dosage || m.strength}</td>
+                        <td className="p-3 font-mono tabular-nums font-semibold">{m.dosage || m.strength}</td>
                         <td className="p-3">
-                          <div className="font-mono font-bold text-primary">{m.freq || m.frequency}</div>
+                          <div className="font-mono tabular-nums font-bold text-primary">{m.freq || m.frequency}</div>
                           <div className="text-[10px] text-muted-foreground">{m.duration || "5 days"}</div>
                         </td>
                         <td className="p-3">
@@ -3008,7 +3092,7 @@ export function MasterEntriesPage() {
                           </td>
                         ))}
                         <td className="p-3 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleStartEditMedicine(idx)}
@@ -3035,10 +3119,10 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 5. TOOTH CONDITIONS MASTER */}
+      {/* TAB 5: TOOTH CONDITIONS MASTER */}
       {activeTab === "conditions" && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
+        <div className="space-y-3.5">
+          <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-3.5 shadow-xs">
             <input
               type="text"
               placeholder="Tooth Condition (e.g. Internal Resorption)..."
@@ -3047,24 +3131,24 @@ export function MasterEntriesPage() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleAddCondition();
               }}
-              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary"
+              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary font-medium"
             />
             <button
               onClick={handleAddCondition}
-              className="inline-flex items-center gap-1 rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
             >
               <Plus className="size-3.5" />
               Add Condition
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 p-4 rounded-2xl border border-border bg-card shadow-xs">
+          <div className="flex flex-wrap gap-2 p-5 rounded-2xl border border-border bg-card shadow-xs">
             {conditions.map((c, idx) => {
               const isEditing = editingConditionIdx === idx;
               return (
                 <span
                   key={idx}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-semibold"
+                  className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-muted/30 px-3 py-1.5 text-xs font-semibold hover:border-primary/40 transition"
                 >
                   {isEditing ? (
                     <>
@@ -3124,10 +3208,10 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 6. MEDICAL HISTORY MASTER */}
+      {/* TAB 6: MEDICAL HISTORY MASTER */}
       {activeTab === "medical" && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
+        <div className="space-y-3.5">
+          <div className="flex items-center gap-2 rounded-2xl border border-border bg-card p-3.5 shadow-xs">
             <input
               type="text"
               placeholder="Medical condition (e.g. Hyperthyroidism)..."
@@ -3136,24 +3220,24 @@ export function MasterEntriesPage() {
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleAddMedical();
               }}
-              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary"
+              className="flex-1 rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary font-medium"
             />
             <button
               onClick={handleAddMedical}
-              className="inline-flex items-center gap-1 rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
             >
               <Plus className="size-3.5" />
               Add Condition
             </button>
           </div>
 
-          <div className="flex flex-wrap gap-2 p-4 rounded-2xl border border-border bg-card shadow-xs">
+          <div className="flex flex-wrap gap-2 p-5 rounded-2xl border border-border bg-card shadow-xs">
             {medicalConditions.map((m, idx) => {
               const isEditing = editingMedicalIdx === idx;
               return (
                 <span
                   key={idx}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/30 px-3 py-1.5 text-xs font-semibold"
+                  className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-muted/30 px-3 py-1.5 text-xs font-semibold hover:border-primary/40 transition"
                 >
                   {isEditing ? (
                     <>
@@ -3213,18 +3297,18 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* 7. SECURITY & ACCESS TAB */}
+      {/* TAB 7: SECURITY & ACCESS TAB */}
       {activeTab === "security" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Card 1: Owner Admin Passphrase */}
           <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-card p-5 shadow-xs space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-border/60 pb-3">
-              <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+            <div className="flex items-center gap-3 border-b border-border/60 pb-3">
+              <span className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
                 <Lock className="size-5" />
               </span>
               <div>
                 <h2 className="font-bold text-sm text-foreground">Clinic Master Password</h2>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Used by the Owner Dentist to switch modes, delete patients, and delete clinical records.
                 </p>
               </div>
@@ -3245,7 +3329,7 @@ export function MasterEntriesPage() {
                   placeholder="Enter your existing master password"
                   value={currentPwdInput}
                   onChange={(e) => setCurrentPwdInput(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-mono tabular-nums"
                 />
               </div>
 
@@ -3256,7 +3340,7 @@ export function MasterEntriesPage() {
                   placeholder="Enter new password (min 4 chars)"
                   value={newPwdInput}
                   onChange={(e) => setNewPwdInput(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-bold text-indigo-700"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-bold text-indigo-700 font-mono tabular-nums"
                 />
               </div>
 
@@ -3267,7 +3351,7 @@ export function MasterEntriesPage() {
                   placeholder="Re-enter new password"
                   value={confirmPwdInput}
                   onChange={(e) => setConfirmPwdInput(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-bold text-indigo-700"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-bold text-indigo-700 font-mono tabular-nums"
                 />
               </div>
 
@@ -3275,7 +3359,7 @@ export function MasterEntriesPage() {
                 <button
                   type="button"
                   onClick={handleUpdatePassword}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-indigo-700 transition cursor-pointer"
                 >
                   <ShieldCheck className="size-4" />
                   Save & Secure New Password
@@ -3286,13 +3370,13 @@ export function MasterEntriesPage() {
 
           {/* Card 2: Front Desk / Staff PIN */}
           <div className="rounded-2xl border border-sky-200 dark:border-sky-900 bg-card p-5 shadow-xs space-y-4">
-            <div className="flex items-center gap-2.5 border-b border-border/60 pb-3">
-              <span className="p-2 rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
+            <div className="flex items-center gap-3 border-b border-border/60 pb-3">
+              <span className="p-2.5 rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
                 <ShieldCheck className="size-5" />
               </span>
               <div>
                 <h2 className="font-bold text-sm text-foreground">Front Desk / Staff PIN</h2>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-[11px] text-muted-foreground">
                   Used by receptionists to unlock the portal front door. Does not allow deletions.
                 </p>
               </div>
@@ -3307,35 +3391,35 @@ export function MasterEntriesPage() {
 
             <div className="space-y-3">
               <div>
-                <label className="block font-semibold mb-1 text-sky-900">Owner Admin Password (Authorization) *</label>
+                <label className="block font-semibold mb-1 text-foreground">Owner Admin Password (Authorization) *</label>
                 <input
                   type="password"
                   placeholder="Enter Admin Password to authorize change"
                   value={adminAuthForPinInput}
                   onChange={(e) => setAdminAuthForPinInput(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-mono tabular-nums"
                 />
               </div>
 
               <div className="pt-2">
-                <label className="block font-semibold mb-1 text-sky-900">New Staff PIN *</label>
+                <label className="block font-semibold mb-1 text-foreground">New Staff PIN *</label>
                 <input
                   type="password"
                   placeholder="Enter new Staff PIN (min 4 chars)"
                   value={newPinInput}
                   onChange={(e) => setNewPinInput(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-bold text-sky-700"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-bold text-sky-700 font-mono tabular-nums"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold mb-1 text-sky-900">Confirm New Staff PIN *</label>
+                <label className="block font-semibold mb-1 text-foreground">Confirm New Staff PIN *</label>
                 <input
                   type="password"
                   placeholder="Re-enter new Staff PIN"
                   value={confirmPinInput}
                   onChange={(e) => setConfirmPinInput(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-bold text-sky-700"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-bold text-sky-700 font-mono tabular-nums"
                 />
               </div>
 
@@ -3343,7 +3427,7 @@ export function MasterEntriesPage() {
                 <button
                   type="button"
                   onClick={handleUpdateStaffPin}
-                  className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 transition cursor-pointer"
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-sky-700 transition cursor-pointer"
                 >
                   <ShieldCheck className="size-4" />
                   Save & Secure Staff PIN
