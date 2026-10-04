@@ -28,6 +28,8 @@ import {
   CheckCircle2,
   TestTube,
   ArrowRight,
+  Clock,
+  Phone,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -728,10 +730,8 @@ export function ClinicalRecordsPage() {
     const updatedRecords = await syncClinicalRecordsFromCloud();
     setRecords(updatedRecords);
 
-    // Synchronize local clinical record storage for instantaneous global medical alerts
     localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
 
-    // Update patient object with medical history to guarantee pinned badge trigger
     if (activePatient) {
       const updatedPat: any = {
         ...activePatient,
@@ -872,85 +872,142 @@ export function ClinicalRecordsPage() {
         )}
       </div>
 
-      {/* 3. CLINICAL HISTORY LEDGER TABLE */}
+      {/* 3. REORGANIZED & BALANCED CLINICAL HISTORY LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-24">Date</th>
-                <th className="px-4 py-3.5 w-32">Reg ID</th>
-                <th className="px-5 py-3.5">Patient Details</th>
-                <th className="px-4 py-3.5">Chief Complaint</th>
-                <th className="px-4 py-3.5">Diagnosis</th>
-                <th className="px-3 py-3.5 w-28">Recall</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-3.5 py-3.5 w-12 text-center">#</th>
+                <th className="px-4 py-3.5 min-w-[130px]">Exam Date & Reg ID</th>
+                <th className="px-4 py-3.5 min-w-[200px]">Patient Profile</th>
+                <th className="px-4 py-3.5 min-w-[220px]">Chief Complaint & History</th>
+                <th className="px-4 py-3.5 min-w-[190px]">Diagnosis & Charted Teeth</th>
+                <th className="px-3 py-3.5 min-w-[110px]">Recall Interval</th>
+                <th className="px-5 py-3.5 text-right min-w-[130px]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing clinical records from cloud...
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400 font-medium">
                     No clinical examination records found. Click &quot;+ New Clinical Examination&quot; to begin.
                   </td>
                 </tr>
               ) : (
-                filteredRecords.map((rec) => {
+                filteredRecords.map((rec, index) => {
                   const pat = patients.find((p) => String(p.id) === String(rec.patientId)) || patients[0];
+                  const teethKeys = Object.keys(rec.odontogramData || {})
+                    .filter((k) => rec.odontogramData[k]?.selected)
+                    .map((k) => `#${k}`);
+
                   return (
                     <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{rec.date}</td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                          {pat?.registrationId || "—"}
-                        </span>
+                      {/* 1. Sr. No. */}
+                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                        {index + 1}
                       </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+
+                      {/* 2. Date & Reg ID Stack */}
+                      <td className="px-4 py-3.5">
+                        <div className="space-y-0.5 font-mono">
+                          <span className="font-bold text-slate-800 text-[11px] block">
+                            {rec.date}
+                          </span>
+                          <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px]">
+                            {pat?.registrationId || "—"}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* 3. Patient Profile */}
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                             {(pat?.name || "P").charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <div className="font-bold text-slate-900">{pat?.name || "Unknown Patient"}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">
+                            <div className="text-sm font-bold text-slate-900 leading-tight">
+                              {pat?.name || "Unknown Patient"}
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
                               {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
                             </div>
+                            {pat?.mobile && (
+                              <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 mt-0.5 font-semibold">
+                                <Phone className="size-3 text-slate-400" />
+                                {pat.mobile}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={rec.chiefComplaint}>
-                        {rec.chiefComplaint}
+
+                      {/* 4. Chief Complaint & Summary */}
+                      <td className="px-4 py-3.5">
+                        <div className="space-y-1">
+                          <p className="font-semibold text-slate-900 text-xs line-clamp-2" title={rec.chiefComplaint}>
+                            {rec.chiefComplaint}
+                          </p>
+                          {rec.historyOfPresentIllness && (
+                            <p className="text-[10px] text-slate-400 line-clamp-1 italic" title={rec.historyOfPresentIllness}>
+                              HPI: {rec.historyOfPresentIllness}
+                            </p>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-600">
-                        {rec.diagnosis && rec.diagnosis.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {rec.diagnosis.slice(0, 2).map((d) => (
-                              <span key={d} className="rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold">
-                                {d}
+
+                      {/* 5. Diagnosis & Teeth */}
+                      <td className="px-4 py-3.5">
+                        <div className="space-y-1">
+                          {rec.diagnosis && rec.diagnosis.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {rec.diagnosis.slice(0, 2).map((d) => (
+                                <span
+                                  key={d}
+                                  className="rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold"
+                                >
+                                  {d}
+                                </span>
+                              ))}
+                              {rec.diagnosis.length > 2 && (
+                                <span className="text-[10px] text-slate-400 font-bold self-center">
+                                  +{rec.diagnosis.length - 2}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+
+                          {teethKeys.length > 0 && (
+                            <div className="text-[10px] font-mono text-indigo-700 font-bold flex items-center gap-1">
+                              <span>Teeth:</span>
+                              <span className="bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">
+                                {teethKeys.join(", ")}
                               </span>
-                            ))}
-                            {rec.diagnosis.length > 2 && (
-                              <span className="text-[10px] text-slate-400 font-bold self-center">
-                                +{rec.diagnosis.length - 2}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          "—"
-                        )}
+                            </div>
+                          )}
+                        </div>
                       </td>
+
+                      {/* 6. Recall Interval */}
                       <td className="px-3 py-3.5">
-                        <span className="rounded-lg bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
-                          {rec.recallPeriod || "N/A"}
+                        <span className="inline-block rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-[10px] font-bold text-indigo-700">
+                          {rec.recallPeriod && rec.recallPeriod !== "Not Specified"
+                            ? rec.recallPeriod
+                            : "As needed"}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+
+                      {/* 7. Actions */}
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewRecord(rec)}
                           onEdit={() => loadExistingRecordIntoForm(rec)}
