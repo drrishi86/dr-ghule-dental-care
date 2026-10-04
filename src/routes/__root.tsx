@@ -8,7 +8,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import { useEffect, useState, useRef, useMemo, type ReactNode } from "react";
 import {
   Lock,
   ShieldCheck,
@@ -84,7 +84,7 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
               router.invalidate();
               reset();
             }}
-            className="clay-btn inline-flex items-center justify-center rounded-2xl bg-primary px-5 py-2.5 font-display text-sm font-bold text-primary-foreground"
+            className="clay-btn inline-flex items-center justify-center rounded-2xl bg-primary px-5 py-2.5 font-display text-sm font-bold text-primary-foreground cursor-pointer"
           >
             Try again
           </button>
@@ -162,7 +162,6 @@ function GlobalSpotlightSearch() {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sync patient data
   useEffect(() => {
     const list = getLocalPatients();
     setPatients(list);
@@ -171,7 +170,6 @@ function GlobalSpotlightSearch() {
     }).catch(() => {});
   }, [isOpen]);
 
-  // Global Ctrl+K / Cmd+K keyboard shortcut
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -234,14 +232,13 @@ function GlobalSpotlightSearch() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-md p-4 pt-16 sm:pt-24 animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 backdrop-blur-md p-4 pt-16 sm:pt-24"
       onClick={() => setIsOpen(false)}
     >
       <div
         className="w-full max-w-xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden font-sans text-xs divide-y divide-slate-100"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Search Input Bar */}
         <div className="flex items-center gap-3 px-4 py-3.5 bg-slate-50/50">
           <Search className="size-4 text-blue-600 shrink-0" />
           <input
@@ -267,7 +264,6 @@ function GlobalSpotlightSearch() {
           </button>
         </div>
 
-        {/* Results List */}
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
           {filteredPatients.length === 0 ? (
             <div className="py-8 text-center text-slate-400 font-medium">
@@ -304,7 +300,6 @@ function GlobalSpotlightSearch() {
                     </div>
                   </div>
 
-                  {/* Direct Action Chips */}
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
@@ -357,7 +352,6 @@ function GlobalSpotlightSearch() {
           )}
         </div>
 
-        {/* Footer shortcuts hint */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 text-[10px] text-slate-400 font-medium">
           <span className="flex items-center gap-1">
             <kbd className="px-1 py-0.5 rounded bg-slate-200 text-slate-700 font-mono font-bold">↑</kbd>
@@ -368,7 +362,7 @@ function GlobalSpotlightSearch() {
             <kbd className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-700 font-mono font-bold">Enter</kbd>
             to lock patient
           </span>
-          <span>Click any module icon to jump directly</span>
+          <span>Click any icon to jump directly</span>
         </div>
       </div>
     </div>
