@@ -68,7 +68,6 @@ const CLINICAL_STAGES = [
   { step: 5, label: "Billing & Dossier", path: "/billing", key: "bill" },
 ];
 
-// High-Risk Medical Conditions Taxonomy
 const CRITICAL_ALERT_CONDITIONS = [
   "allergy", "penicillin", "anti-platelet", "antiplatelet", "aspirin", "warfarin",
   "bleeding", "cardiac", "cabg", "myocardial", "infarction", "angioplasty",
@@ -87,22 +86,18 @@ export function AuthenticatedLayout() {
   const [user, setUser] = useState(() => getCurrentUserSession());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Active Patient State for Stepper
   const [activePatient, setActivePatient] = useState<Patient | null>(null);
   const [showHotkeysModal, setShowHotkeysModal] = useState(false);
 
-  // Security: Dentist Mode Password Lock
   const [showRolePasswordModal, setShowRolePasswordModal] = useState(false);
   const [rolePassword, setRolePassword] = useState("");
   const [rolePasswordError, setRolePasswordError] = useState(false);
 
-  // Live Cloud-Sync & Network Monitor State
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
   const [isCloudReachable, setIsCloudReachable] = useState<boolean>(true);
 
-  // Synchronize Active Patient for Global Stepper
   const updateActivePatientFromStorage = () => {
     const lockedId = getActivePatientId() || localStorage.getItem("clinic_active_patient_id");
     if (lockedId) {
@@ -120,20 +115,41 @@ export function AuthenticatedLayout() {
     return () => window.removeEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
   }, []);
 
-  // Medical Alert Detector for Active Patient
+  // Medical Alert Detector with Clean String Sanitization
   const patientMedicalAlerts = useMemo(() => {
     if (!activePatient) return { critical: [], moderate: [] };
 
-    const conditionsList: string[] = [];
+    const rawList: string[] = [];
 
-    // 1. From patient object medicalHistory
-    if (Array.isArray((activePatient as any).medicalHistory)) {
-      conditionsList.push(...(activePatient as any).medicalHistory);
-    } else if (typeof (activePatient as any).medicalHistory === "string" && (activePatient as any).medicalHistory.trim()) {
-      conditionsList.push(...(activePatient as any).medicalHistory.split(/[,;]+/));
-    }
+    const parseField = (val: any) => {
+      if (!val) return;
+      if (Array.isArray(val)) {
+        val.forEach((item) => parseField(item));
+      } else if (typeof val === "string") {
+        const trimmed = val.trim();
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+          try {
+            const parsed = JSON.parse(trimmed);
+            if (Array.isArray(parsed)) {
+              parsed.forEach((p) => parseField(p));
+              return;
+            }
+          } catch {
+            // Fall through to regex
+          }
+        }
+        trimmed
+          .replace(/[\[\]"']/g, "")
+          .split(/[,;]+/)
+          .forEach((s) => {
+            const clean = s.trim();
+            if (clean) rawList.push(clean);
+          });
+      }
+    };
 
-    // 2. From clinical records stored locally
+    parseField((activePatient as any).medicalHistory);
+
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -141,9 +157,7 @@ export function AuthenticatedLayout() {
         if (Array.isArray(records)) {
           const patientRecords = records.filter((r: any) => String(r.patientId) === String(activePatient.id));
           patientRecords.forEach((r: any) => {
-            if (Array.isArray(r.pastMedicalHistory)) {
-              conditionsList.push(...r.pastMedicalHistory);
-            }
+            parseField(r.pastMedicalHistory);
           });
         }
       }
@@ -151,7 +165,7 @@ export function AuthenticatedLayout() {
       // Fallback
     }
 
-    const uniqueClean = Array.from(new Set(conditionsList.map((c) => c.trim()).filter(Boolean)));
+    const uniqueClean = Array.from(new Set(rawList.filter(Boolean)));
     const critical: string[] = [];
     const moderate: string[] = [];
 
@@ -167,7 +181,6 @@ export function AuthenticatedLayout() {
     return { critical, moderate };
   }, [activePatient]);
 
-  // Chairside Operatory Hotkeys (Alt + N -> Next Stage, Alt + P -> Previous Stage, Alt + C -> Complete Report)
   useEffect(() => {
     const handleOperatoryHotkeys = (e: KeyboardEvent) => {
       if (e.altKey) {
@@ -200,7 +213,6 @@ export function AuthenticatedLayout() {
     return () => window.removeEventListener("keydown", handleOperatoryHotkeys);
   }, [currentPath, navigate]);
 
-  // Connectivity Monitor & Supabase Heartbeat
   useEffect(() => {
     const checkSupabaseHeartbeat = async () => {
       if (!navigator.onLine) {
@@ -245,7 +257,6 @@ export function AuthenticatedLayout() {
     };
   }, []);
 
-  // Strict Client-Side Session Verification Guard
   useEffect(() => {
     const session = getCurrentUserSession();
     if (!session || !session.name) {
@@ -253,7 +264,6 @@ export function AuthenticatedLayout() {
     }
   }, [navigate]);
 
-  // Read ?role= parameter, enforce it securely, then clean the URL
   useEffect(() => {
     if (typeof window !== "undefined") {
       const urlParams = new URLSearchParams(window.location.search);
@@ -283,7 +293,6 @@ export function AuthenticatedLayout() {
     }
   }, [routerState.location.search]);
 
-  // Keep user role & greeting synced across all open browser tabs instantly
   useEffect(() => {
     const syncSessionAcrossTabs = () => {
       const latest = getCurrentUserSession();
@@ -304,7 +313,6 @@ export function AuthenticatedLayout() {
     };
   }, []);
 
-  // Route Guard: Prevent receptionist from navigating to dentist-only modules
   useEffect(() => {
     if (user?.role === "receptionist") {
       const dentistOnlyPaths = [
@@ -446,7 +454,7 @@ export function AuthenticatedLayout() {
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-slate-50/60 font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
       
-      {/* ---------------- 1. MOBILE TOP HEADER (Phones: lg:hidden) ---------------- */}
+      {/* ---------------- 1. MOBILE TOP HEADER ---------------- */}
       <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
           <button
@@ -762,7 +770,7 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA & CHAIRSIDE FLOW STEPPER WITH MEDICAL ALERT BADGE ---------------- */}
+      {/* ---------------- 4. MAIN CONTENT AREA & CHAIRSIDE FLOW STEPPER WITH CLEAN SANITIZED MEDICAL ALERT BADGE ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-10 space-y-4">
         
         {/* Top Operatory Toolbar */}
@@ -780,11 +788,11 @@ export function AuthenticatedLayout() {
                     {activePatient.registrationId}
                   </span>
 
-                  {/* 🚨 CRITICAL MEDICAL ALERT BADGE */}
+                  {/* 🚨 CRITICAL MEDICAL ALERT BADGE (Sanitized & Clean) */}
                   {patientMedicalAlerts.critical.length > 0 && (
                     <span
                       title={`Critical Medical Contraindication: ${patientMedicalAlerts.critical.join(", ")}`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse shadow-xs border border-rose-700"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse shadow-xs border border-rose-700"
                     >
                       <AlertTriangle className="size-3" />
                       <span>ALERT: {patientMedicalAlerts.critical.join(", ")}</span>

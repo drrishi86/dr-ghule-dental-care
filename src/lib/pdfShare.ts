@@ -2,7 +2,7 @@ import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 
 /**
- * Universal High-Reliability PDF Generator & WhatsApp File Sharer
+ * Universal High-Reliability PDF Generator & Direct WhatsApp Dispatcher
  * Uses an isolated off-screen render clone to avoid modal scroll/overflow freezes.
  */
 export async function generateAndSharePDF(
@@ -84,22 +84,26 @@ export async function generateAndSharePDF(
       lastModified: Date.now(),
     });
 
-    // 1. Mobile Browsers -> Native Share Sheet (attaches file to WhatsApp)
+    // 1. Native Web Share API (Direct file attachment on mobile browsers)
     const canShareFiles =
       typeof navigator !== "undefined" &&
       typeof navigator.canShare === "function" &&
       navigator.canShare({ files: [pdfFile] });
 
     if (canShareFiles) {
-      await navigator.share({
-        files: [pdfFile],
-        title: shareTitle || "Dr. Ghule Dental Care",
-        text: `Dr. Ghule Dental Care: Document for ${shareTitle || "Patient"}.`,
-      });
-      return;
+      try {
+        await navigator.share({
+          files: [pdfFile],
+          title: shareTitle || "Dr. Ghule Dental Care Record",
+          text: `Dr. Ghule Dental Care & Root Canal Centre: Official clinical document for ${shareTitle || "Patient"}.`,
+        });
+        return;
+      } catch (err: any) {
+        if (err.name === "AbortError") return;
+      }
     }
 
-    // 2. PC / Desktop Fallback -> Download file + Open WhatsApp Web
+    // 2. Desktop Fallback: Download file locally and launch WhatsApp Web chat
     const blobUrl = URL.createObjectURL(pdfBlob);
     const downloadLink = document.createElement("a");
     downloadLink.href = blobUrl;
@@ -114,20 +118,17 @@ export async function generateAndSharePDF(
       cleanMobile = `91${cleanMobile}`;
     }
 
-    const noteText = `Dr. Ghule Dental Care: Your PDF (${fullFileName}) has been saved to your downloads. You can attach it to this chat.`;
+    const noteText = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nYour digital document (*${fullFileName}*) has been generated and downloaded to your device.\n\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = cleanMobile
       ? `https://api.whatsapp.com/send?phone=${cleanMobile}&text=${encodeURIComponent(noteText)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(noteText)}`;
 
     window.open(waUrl, "_blank", "noopener,noreferrer");
   } catch (error: any) {
-    if (error.name === "AbortError") {
-      return;
-    }
+    if (error.name === "AbortError") return;
     console.error("PDF generation error:", error);
-    alert("Could not generate PDF. Please use 'Print Selected Sections' -> 'Save as PDF'.");
+    alert("Could not generate PDF. Please use 'Print / Save PDF'.");
   } finally {
-    // Always clean up the off-screen clone from memory
     if (clone && clone.parentNode) {
       clone.parentNode.removeChild(clone);
     }

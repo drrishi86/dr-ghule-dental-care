@@ -36,17 +36,17 @@ export function SharePDFButton({
       type="button"
       disabled={isSharing}
       onClick={handleShare}
-      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
     >
       {isSharing ? (
         <>
           <Loader2 className="size-3.5 animate-spin" />
-          Preparing PDF...
+          <span>Generating PDF...</span>
         </>
       ) : (
         <>
           <Share2 className="size-3.5" />
-          {buttonText}
+          <span>{buttonText}</span>
         </>
       )}
     </button>
