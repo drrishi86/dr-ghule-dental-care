@@ -330,19 +330,23 @@ export function WorkdonePage() {
 
   const [loading, setLoading] = useState(true);
 
+  // Modals & Search
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
-  const [activePostOpKey, setActivePostOpKey] = useState<string | null>(null);
+  const [activePostOpKey, setActivePostOpKey] = useState<string | null>("extraction");
+  const [modalPostOpSelection, setModalPostOpSelection] = useState<string>("extraction");
   const [searchTerm, setSearchTerm] = useState("");
   const [isSharingPdf, setIsSharingPdf] = useState(false);
 
+  // Popups
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
 
   // Tooth Selector target
   const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
 
+  // Libraries
   const [implantLibraries, setImplantLibraries] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
@@ -503,6 +507,7 @@ export function WorkdonePage() {
     const targetRowId = workLogRows[0]?.id;
     if (!targetRowId) return;
 
+    setModalPostOpSelection(protocol.postOp);
     setWorkLogRows(
       workLogRows.map((r, idx) => {
         if (idx === 0) {
@@ -1070,6 +1075,28 @@ export function WorkdonePage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
+      {/* Print Specific CSS */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #printable-postop, #printable-postop * {
+            visibility: visible;
+          }
+          #printable-postop {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100%;
+            margin: 0;
+            padding: 16px 20px;
+            box-shadow: none !important;
+            border: none !important;
+          }
+        }
+      `}</style>
+
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
@@ -1250,10 +1277,11 @@ export function WorkdonePage() {
         </div>
       </div>
 
-      {/* 4. WORKDONE FORM MODAL */}
+      {/* 4. REFINED WORKDONE FORM MODAL WITH MAXIMIZED DESCRIPTION SPACE */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
-          <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[750px] max-h-[96vh] overflow-y-auto space-y-5 text-xs font-sans">
+          <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[720px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans">
+            {/* Modal Top Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1274,7 +1302,7 @@ export function WorkdonePage() {
             </div>
 
             {/* Patient Header Card */}
-            <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className="flex-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
                   Selected Patient Profile
@@ -1313,14 +1341,14 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* ONE-CLICK CLINICAL PROTOCOLS BAR FOR OPERATORY SPEED */}
-            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2 shadow-2xs">
+            {/* ONE-CLICK CLINICAL PROTOCOLS BAR */}
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1.5 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1.5 uppercase tracking-wider">
                   <Zap className="size-3.5 text-indigo-600" />
-                  Chairside Clinical Protocols (1-Click Fill & Endo/Post-Op Setup):
+                  Chairside Clinical Protocols (1-Click Fill & Endo Setup):
                 </span>
-                <span className="text-[10px] text-indigo-700 font-medium">Autofills procedure, endo checklist, & Marathi post-op sheet</span>
+                <span className="text-[10px] text-indigo-700 font-medium">Autofills procedure, endo checklist, & assigns post-op sheet</span>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {WORKDONE_PROTOCOLS.map((prot) => (
@@ -1338,7 +1366,7 @@ export function WorkdonePage() {
 
             {/* Quick Suggestions from Planned Procedures */}
             {plannedProcedures.length > 0 && (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3 space-y-2 shadow-2xs">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-1.5 shadow-2xs">
                 <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">
                   Planned Procedures for this Patient (Click to populate):
                 </span>
@@ -1351,25 +1379,9 @@ export function WorkdonePage() {
                         const targetRowId = workLogRows[0]?.id;
                         if (targetRowId) {
                           handleUpdateRow(targetRowId, "procedureDone", proc);
-                          const pLower = proc.toLowerCase();
-                          if (pLower.includes("rct") || pLower.includes("root canal")) {
-                            handleUpdateRow(targetRowId, "postOpType", "rct");
-                          } else if (pLower.includes("scal")) {
-                            handleUpdateRow(targetRowId, "postOpType", "scaling");
-                          } else if (pLower.includes("resto") || pLower.includes("fill")) {
-                            handleUpdateRow(targetRowId, "postOpType", "restoration");
-                          } else if (pLower.includes("flap")) {
-                            handleUpdateRow(targetRowId, "postOpType", "flap");
-                          } else if (pLower.includes("denture")) {
-                            handleUpdateRow(targetRowId, "postOpType", "denture");
-                          } else if (pLower.includes("sinus") || pLower.includes("implant")) {
-                            handleUpdateRow(targetRowId, "postOpType", "sinus");
-                          } else {
-                            handleUpdateRow(targetRowId, "postOpType", "extraction");
-                          }
                         }
                       }}
-                      className="rounded-xl border border-blue-200 bg-white hover:bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 transition cursor-pointer shadow-2xs"
+                      className="rounded-xl border border-blue-200 bg-white hover:bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition cursor-pointer shadow-2xs"
                     >
                       + {proc}
                     </button>
@@ -1378,8 +1390,8 @@ export function WorkdonePage() {
               </div>
             )}
 
-            {/* Work Log Rows Table */}
-            <div className="space-y-3">
+            {/* EXPANDED OPERATIVE ENTRIES TABLE (Maximized Space for Description) */}
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
                   Workdone Operative Entries ({workLogRows.length})
@@ -1398,14 +1410,13 @@ export function WorkdonePage() {
                 <table className="w-full text-left">
                   <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
                     <tr>
-                      <th className="p-3 w-10 text-center">#</th>
-                      <th className="p-3 w-32">Date</th>
-                      <th className="p-3">Workdone Description</th>
-                      <th className="p-3 w-36">Endo Module</th>
-                      <th className="p-3 w-36">Implant Module</th>
-                      <th className="p-3 w-44">Post-Op Sheet</th>
-                      <th className="p-3 w-56">Next Appointment</th>
-                      <th className="p-3 w-10 text-right"></th>
+                      <th className="p-2.5 w-10 text-center">#</th>
+                      <th className="p-2.5 w-28">Date</th>
+                      <th className="p-2.5">Workdone Description (Expanded Operative Space)</th>
+                      <th className="p-2.5 w-28 text-center">Endo</th>
+                      <th className="p-2.5 w-28 text-center">Implant</th>
+                      <th className="p-2.5 w-48">Next Appointment (Date & Slot)</th>
+                      <th className="p-2.5 w-10 text-right"></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1437,48 +1448,48 @@ export function WorkdonePage() {
 
                       return (
                         <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                          <td className="p-3 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
-                          <td className="p-3">
+                          <td className="p-2.5 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                          <td className="p-2.5">
                             <input
                               type="date"
                               value={row.date}
                               onChange={(e) => handleUpdateRow(row.id, "date", e.target.value)}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs"
+                              className="w-28 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
                             />
                           </td>
-                          <td className="p-3">
+                          <td className="p-2.5">
                             <input
                               type="text"
-                              placeholder="e.g. Tooth #46 implant placed / BMP completed..."
+                              placeholder="e.g. Tooth #46 root canal biomechanical preparation completed, calcium hydroxide dressing given..."
                               value={row.procedureDone}
                               onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs text-slate-900"
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs text-slate-900 placeholder:text-slate-400"
                             />
                           </td>
 
                           {/* 1. ENDO MODULE COLUMN */}
-                          <td className="p-3 relative">
+                          <td className="p-2.5 relative text-center">
                             <button
                               type="button"
                               onClick={() => {
                                 setOpenEndoRowId(isEndoOpen ? null : row.id);
                                 if (!isEndoOpen) setOpenImplantRowId(null);
                               }}
-                              className={`w-full inline-flex items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
+                              className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
                                 hasEndoData
                                   ? "bg-purple-50 text-purple-800 border-purple-300"
                                   : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                               }`}
                             >
-                              <span className="flex items-center gap-1.5">
-                                <Activity className="size-3.5 text-purple-600" />
-                                {hasEndoData ? "Endo Logged" : "Endo Module"}
+                              <span className="flex items-center gap-1 truncate">
+                                <Activity className="size-3 text-purple-600" />
+                                {hasEndoData ? "Endo ✓" : "Endo"}
                               </span>
                               <ChevronDown className={`size-3 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
                             </button>
 
                             {isEndoOpen && (
-                              <div className="absolute right-0 top-full z-50 mt-1.5 w-96 rounded-2xl border border-purple-200 bg-white p-4.5 shadow-2xl space-y-3.5">
+                              <div className="absolute right-0 top-full z-50 mt-1.5 w-96 rounded-2xl border border-purple-200 bg-white p-4.5 shadow-2xl space-y-3.5 text-left">
                                 <div className="flex items-center justify-between border-b border-purple-100 pb-2">
                                   <span className="font-extrabold text-xs text-purple-900 flex items-center gap-1.5">
                                     <Activity className="size-4 text-purple-600" />
@@ -1500,7 +1511,7 @@ export function WorkdonePage() {
                                     </label>
                                     <input
                                       type="text"
-                                      placeholder="e.g. Triangular / Trapezoidal / Modified..."
+                                      placeholder="e.g. Triangular / Trapezoidal..."
                                       value={row.endo?.accessOpening || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "accessOpening", e.target.value)}
                                       className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs"
@@ -1581,29 +1592,29 @@ export function WorkdonePage() {
                           </td>
 
                           {/* 2. IMPLANT MODULE COLUMN */}
-                          <td className="p-3 relative">
+                          <td className="p-2.5 relative text-center">
                             <button
                               type="button"
                               onClick={() => {
                                 setOpenImplantRowId(isImplantOpen ? null : row.id);
                                 if (!isImplantOpen) setOpenEndoRowId(null);
                               }}
-                              className={`w-full inline-flex items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
+                              className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
                                 hasImplantData
                                   ? "bg-sky-50 text-sky-800 border-sky-300"
                                   : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                               }`}
                             >
-                              <span className="flex items-center gap-1.5">
-                                <Wrench className="size-3.5 text-sky-600" />
-                                {hasImplantData ? `Implant (${impList.length})` : "Implant Module"}
+                              <span className="flex items-center gap-1 truncate">
+                                <Wrench className="size-3 text-sky-600" />
+                                {hasImplantData ? `Implant (${impList.length})` : "Implant"}
                               </span>
                               <ChevronDown className={`size-3 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
                             </button>
 
                             {isImplantOpen && (
-                              <div className="absolute right-0 top-full z-50 mt-1.5 w-[620px] max-h-[88vh] overflow-y-auto rounded-2xl border border-sky-200 bg-white p-5 shadow-2xl space-y-4">
-                                <div className="flex items-center justify-between border-b border-sky-100 pb-3">
+                              <div className="absolute right-0 top-full z-50 mt-1.5 w-[600px] max-h-[85vh] overflow-y-auto rounded-2xl border border-sky-200 bg-white p-4.5 shadow-2xl space-y-4 text-left">
+                                <div className="flex items-center justify-between border-b border-sky-100 pb-2.5">
                                   <div className="flex items-center gap-2">
                                     <span className="font-extrabold text-sm text-sky-900 flex items-center gap-1.5">
                                       <Wrench className="size-4 text-sky-600" />
@@ -1621,7 +1632,7 @@ export function WorkdonePage() {
                                       className="inline-flex items-center gap-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 text-xs font-bold cursor-pointer shadow-2xs"
                                     >
                                       <Plus className="size-3.5" />
-                                      Add Another Implant
+                                      Add Site
                                     </button>
                                     <button onClick={() => setOpenImplantRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
                                       <X className="size-4" />
@@ -1630,370 +1641,120 @@ export function WorkdonePage() {
                                 </div>
 
                                 <div className="space-y-4">
-                                  {impList.map((impSub, subIdx) => {
-                                    const cleanCo = String(impSub.companyName || "").toLowerCase().trim();
-                                    const filteredLibByCompany = implantLibraries.filter((lib: any) => {
-                                      const libCo = String(lib.companyName || "").toLowerCase().trim();
-                                      return !cleanCo || libCo.includes(cleanCo) || cleanCo.includes(libCo);
-                                    });
+                                  {impList.map((impSub, subIdx) => (
+                                    <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-2.5 shadow-2xs">
+                                      <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
+                                        <span className="font-extrabold text-xs text-sky-900">
+                                          Site #{subIdx + 1} {impSub.toothNo ? `— Tooth #${impSub.toothNo}` : ""}
+                                        </span>
+                                        {impList.length > 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleRemoveImplantSubEntry(row.id, impSub.id)}
+                                            className="text-rose-600 hover:text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                                          >
+                                            <Trash2 className="size-3" />
+                                            Remove
+                                          </button>
+                                        )}
+                                      </div>
 
-                                    const cleanSys = String(impSub.implantSystem || "").toLowerCase().trim();
-                                    const matchedSys = implantLibraries.find((lib: any) => {
-                                      const sysName = String(lib.implantSystem || "").toLowerCase().trim();
-                                      return sysName === cleanSys || sysName.includes(cleanSys);
-                                    });
+                                      <div className="rounded-xl bg-white p-2 border border-slate-200 shadow-2xs flex items-center gap-2">
+                                        <span className="text-[10px] font-extrabold uppercase text-slate-700 shrink-0">
+                                          Tooth/Site #:
+                                        </span>
+                                        <input
+                                          type="text"
+                                          placeholder="e.g. 46, 36, 11..."
+                                          value={impSub.toothNo || ""}
+                                          onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "toothNo", e.target.value)}
+                                          className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-mono font-bold outline-none focus:border-sky-600 text-slate-900"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => setImplantToothTarget({ rowId: row.id, subId: impSub.id })}
+                                          title="Pick from Dental Arch Selector"
+                                          className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-600 hover:text-sky-700 cursor-pointer shadow-2xs shrink-0"
+                                        >
+                                          <Grid className="size-3.5" />
+                                        </button>
+                                      </div>
 
-                                    const availableCompanies = Array.from(
-                                      new Set([
-                                        ...implantLibraries.map((l: any) => l.companyName).filter(Boolean),
-                                        ...DEFAULT_COMPANIES,
-                                      ])
-                                    );
-
-                                    const availableSystems = Array.from(
-                                      new Set(filteredLibByCompany.map((lib: any) => lib.implantSystem).filter(Boolean))
-                                    );
-
-                                    const availableSizes = matchedSys?.sizes
-                                      ? matchedSys.sizes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
-                                      : [];
-
-                                    const availableAbutments = matchedSys?.abutmentTypes
-                                      ? matchedSys.abutmentTypes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
-                                      : DEFAULT_ABUTMENTS;
-
-                                    const availableProsthesis = matchedSys?.prosthesisTypes
-                                      ? matchedSys.prosthesisTypes.split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)
-                                      : DEFAULT_PROSTHESES;
-
-                                    const availableGrafts = Array.from(
-                                      new Set([
-                                        ...boneGraftLibraries.map((bg: any) => `${bg.brand} (${bg.type} ${bg.details || ""})`.trim()),
-                                        ...DEFAULT_GRAFTS,
-                                      ])
-                                    );
-
-                                    const availableMembranes = Array.from(
-                                      new Set([
-                                        ...membraneLibraries.map((mem: any) => `${mem.brand} (${mem.type} ${mem.details || ""})`.trim()),
-                                        ...DEFAULT_MEMBRANES,
-                                      ])
-                                    );
-
-                                    const availableSutures = Array.from(
-                                      new Set([
-                                        ...sutureLibraries.map((s: any) => `${s.name} ${s.size} (${s.company || ""})`.trim()),
-                                        ...DEFAULT_SUTURES,
-                                      ])
-                                    );
-
-                                    return (
-                                      <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-4 space-y-3 shadow-2xs">
-                                        <div className="flex items-center justify-between border-b border-sky-100 pb-2">
-                                          <span className="font-extrabold text-xs text-sky-900">
-                                            Site #{subIdx + 1} {impSub.toothNo ? `— Tooth #${impSub.toothNo}` : ""}
-                                          </span>
-                                          {impList.length > 1 && (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleRemoveImplantSubEntry(row.id, impSub.id)}
-                                              className="text-rose-600 hover:text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                                            >
-                                              <Trash2 className="size-3" />
-                                              Remove Site
-                                            </button>
-                                          )}
-                                        </div>
-
+                                      <div className="grid grid-cols-2 gap-2.5">
                                         <div>
-                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                                            Type of Implant Rehabilitation
+                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
+                                            Company
                                           </label>
-                                          <div className="flex flex-wrap gap-1">
-                                            {REHAB_TYPE_OPTIONS.map((opt) => {
-                                              const isSel = (impSub.rehabTypes || []).includes(opt);
-                                              return (
-                                                <button
-                                                  key={opt}
-                                                  type="button"
-                                                  onClick={() => handleToggleImplantRehabType(row.id, impSub.id, opt)}
-                                                  className={`rounded-lg px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer shadow-2xs ${
-                                                    isSel ? "bg-sky-600 text-white border-sky-700" : "border-slate-300 bg-white text-slate-600"
-                                                  }`}
-                                                >
-                                                  {isSel ? "✓ " : "+ "}
-                                                  {opt}
-                                                </button>
-                                              );
-                                            })}
-                                          </div>
-                                        </div>
-
-                                        <div className="rounded-xl bg-white p-2.5 border border-slate-200 shadow-2xs">
-                                          <label className="block text-[10px] font-extrabold uppercase text-slate-700 mb-1">
-                                            Specific Implant / Tooth Number:
-                                          </label>
-                                          <div className="flex items-center gap-1.5">
-                                            <input
-                                              type="text"
-                                              placeholder="Enter tooth # (e.g. 46, 36, 11, 21)..."
-                                              value={impSub.toothNo || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "toothNo", e.target.value)}
-                                              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 text-slate-900"
-                                            />
-                                            <button
-                                              type="button"
-                                              onClick={() => setImplantToothTarget({ rowId: row.id, subId: impSub.id })}
-                                              title="Pick from Dental Arch Selector"
-                                              className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-600 hover:text-sky-700 cursor-pointer shadow-2xs"
-                                            >
-                                              <Grid className="size-3.5" />
-                                            </button>
-                                          </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-3">
-                                          <div>
-                                            <div className="flex justify-between items-center mb-1">
-                                              <label className="block text-[10px] font-bold uppercase text-slate-500">
-                                                Implant Company
-                                              </label>
-                                              <select
-                                                value={impSub.companyName || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
-                                                className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
-                                              >
-                                                <option value="">▼ Select</option>
-                                                {availableCompanies.map((c) => (
-                                                  <option key={c} value={c}>{c}</option>
-                                                ))}
-                                              </select>
-                                            </div>
-                                            <input
-                                              type="text"
-                                              placeholder="Type or pick company..."
-                                              value={impSub.companyName || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold outline-none focus:border-sky-600 shadow-2xs"
-                                            />
-                                          </div>
-
-                                          <div>
-                                            <div className="flex justify-between items-center mb-1">
-                                              <label className="block text-[10px] font-bold uppercase text-sky-800">
-                                                Implant System
-                                              </label>
-                                              {availableSystems.length > 0 && (
-                                                <select
-                                                  value={impSub.implantSystem || ""}
-                                                  onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
-                                                  className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
-                                                >
-                                                  <option value="">▼ Autofetch</option>
-                                                  {availableSystems.map((s) => (
-                                                    <option key={s} value={s}>{s}</option>
-                                                  ))}
-                                                </select>
-                                              )}
-                                            </div>
-                                            <input
-                                              type="text"
-                                              placeholder={availableSystems.length > 0 ? "Select or type system..." : "e.g. blueSKY / TS III"}
-                                              value={impSub.implantSystem || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-700 outline-none focus:border-sky-600 shadow-2xs"
-                                            />
-                                          </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-3">
-                                          <div>
-                                            <div className="flex justify-between items-center mb-1">
-                                              <label className="block text-[10px] font-bold uppercase text-slate-500">
-                                                Implant Size
-                                              </label>
-                                              {availableSizes.length > 0 && (
-                                                <select
-                                                  value={impSub.size || ""}
-                                                  onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
-                                                  className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
-                                                >
-                                                  <option value="">▼ Pick Size</option>
-                                                  {availableSizes.map((sz) => (
-                                                    <option key={sz} value={sz}>{sz}</option>
-                                                  ))}
-                                                </select>
-                                              )}
-                                            </div>
-                                            <input
-                                              type="text"
-                                              placeholder="e.g. Ø 4.0 x 10 mm"
-                                              value={impSub.size || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 shadow-2xs"
-                                            />
-                                          </div>
-
-                                          <div>
-                                            <div className="flex justify-between items-center mb-1">
-                                              <label className="block text-[10px] font-bold uppercase text-slate-500">
-                                                Abutment Type
-                                              </label>
-                                              <select
-                                                value={impSub.abutmentType || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
-                                                className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
-                                              >
-                                                <option value="">▼ Select</option>
-                                                {availableAbutments.map((ab) => (
-                                                  <option key={ab} value={ab}>{ab}</option>
-                                                ))}
-                                              </select>
-                                            </div>
-                                            <input
-                                              type="text"
-                                              placeholder="Straight / Angled..."
-                                              value={impSub.abutmentType || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                            />
-                                          </div>
-                                        </div>
-
-                                        <div>
-                                          <div className="flex justify-between items-center mb-1">
-                                            <label className="block text-[10px] font-bold uppercase text-slate-500">
-                                              Prosthesis Type
-                                            </label>
-                                            <select
-                                              value={impSub.prosthesisType || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
-                                              className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
-                                            >
-                                              <option value="">▼ Select</option>
-                                              {availableProsthesis.map((pr) => (
-                                                <option key={pr} value={pr}>{pr}</option>
-                                              ))}
-                                            </select>
-                                          </div>
                                           <input
                                             type="text"
-                                            placeholder="Screw-Retained Crown..."
-                                            value={impSub.prosthesisType || ""}
-                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
-                                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
+                                            placeholder="Bredent / Osstem..."
+                                            value={impSub.companyName || ""}
+                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
+                                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-600 shadow-2xs"
                                           />
                                         </div>
-
-                                        <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3 space-y-1 shadow-2xs">
-                                          <div className="flex justify-between items-center">
-                                            <label className="block text-[10px] font-extrabold uppercase text-blue-900 flex items-center gap-1">
-                                              <Scissors className="size-3" />
-                                              Suture Material Used
-                                            </label>
-                                            <select
-                                              value={impSub.sutureMaterial || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
-                                              className="text-[9px] font-bold text-blue-700 bg-transparent border-none outline-none cursor-pointer"
-                                            >
-                                              <option value="">▼ Pick Suture</option>
-                                              {availableSutures.map((sut) => (
-                                                <option key={sut} value={sut}>{sut}</option>
-                                              ))}
-                                            </select>
-                                          </div>
-                                          <input
-                                            type="text"
-                                            placeholder="e.g. Vicryl 3-0, Prolene 5-0..."
-                                            value={impSub.sutureMaterial || ""}
-                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
-                                            className="w-full rounded-lg border border-blue-200 bg-white px-3 py-1 text-xs outline-none focus:border-blue-600"
-                                          />
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-3">
-                                          <div>
-                                            <div className="flex justify-between items-center mb-1">
-                                              <label className="block text-[10px] font-bold uppercase text-emerald-800 flex items-center gap-1">
-                                                <Layers className="size-3" />
-                                                Bone Graft
-                                              </label>
-                                              <select
-                                                value={impSub.boneGraft || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
-                                                className="text-[9px] font-bold text-emerald-700 bg-transparent border-none outline-none cursor-pointer"
-                                              >
-                                                <option value="">▼ Select</option>
-                                                {availableGrafts.map((g) => (
-                                                  <option key={g} value={g}>{g}</option>
-                                                ))}
-                                              </select>
-                                            </div>
-                                            <input
-                                              type="text"
-                                              placeholder="Search/Type Graft..."
-                                              value={impSub.boneGraft || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-emerald-600 shadow-2xs"
-                                            />
-                                          </div>
-
-                                          <div>
-                                            <div className="flex justify-between items-center mb-1">
-                                              <label className="block text-[10px] font-bold uppercase text-purple-800 flex items-center gap-1">
-                                                <Layers className="size-3" />
-                                                Membrane
-                                              </label>
-                                              <select
-                                                value={impSub.membrane || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
-                                                className="text-[9px] font-bold text-purple-700 bg-transparent border-none outline-none cursor-pointer"
-                                              >
-                                                <option value="">▼ Select</option>
-                                                {availableMembranes.map((m) => (
-                                                  <option key={m} value={m}>{m}</option>
-                                                ))}
-                                              </select>
-                                            </div>
-                                            <input
-                                              type="text"
-                                              placeholder="Search/Type Membrane..."
-                                              value={impSub.membrane || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 shadow-2xs"
-                                            />
-                                          </div>
-                                        </div>
-
                                         <div>
-                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                                            Surgical Notes / Insertion Torque
+                                          <label className="block text-[10px] font-bold uppercase text-sky-800 mb-0.5">
+                                            Implant System
                                           </label>
                                           <input
                                             type="text"
-                                            placeholder="e.g. Torque: 35 Ncm, GBR done, healing cap placed..."
-                                            value={impSub.otherNotes || ""}
-                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "otherNotes", e.target.value)}
-                                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
+                                            placeholder="blueSKY / TS III..."
+                                            value={impSub.implantSystem || ""}
+                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
+                                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-700 outline-none focus:border-sky-600 shadow-2xs"
                                           />
                                         </div>
                                       </div>
-                                    );
-                                  })}
+
+                                      <div className="grid grid-cols-2 gap-2.5">
+                                        <div>
+                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
+                                            Size
+                                          </label>
+                                          <input
+                                            type="text"
+                                            placeholder="Ø 4.0 x 10 mm"
+                                            value={impSub.size || ""}
+                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
+                                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 shadow-2xs"
+                                          />
+                                        </div>
+                                        <div>
+                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
+                                            Suture Material
+                                          </label>
+                                          <input
+                                            type="text"
+                                            placeholder="Vicryl 3-0 / Prolene..."
+                                            value={impSub.sutureMaterial || ""}
+                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
+                                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
+                                          />
+                                        </div>
+                                      </div>
+
+                                      <div>
+                                        <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
+                                          Surgical Notes / Torque
+                                        </label>
+                                        <input
+                                          type="text"
+                                          placeholder="Torque 35 Ncm, GBR done..."
+                                          value={impSub.otherNotes || ""}
+                                          onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "otherNotes", e.target.value)}
+                                          className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
+                                        />
+                                      </div>
+                                    </div>
+                                  ))}
                                 </div>
 
-                                <div className="flex justify-between items-center pt-2 border-t border-slate-200">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleAddImplantSubEntry(row.id)}
-                                    className="text-xs font-bold text-sky-700 hover:underline cursor-pointer"
-                                  >
-                                    + Add Another Implant Site
-                                  </button>
+                                <div className="flex justify-end pt-1 border-t border-slate-200">
                                   <button
                                     type="button"
                                     onClick={() => setOpenImplantRowId(null)}
-                                    className="px-5 py-2 bg-sky-600 text-white rounded-xl font-bold text-xs hover:bg-sky-700 shadow-xs cursor-pointer"
+                                    className="px-4 py-1.5 bg-sky-600 text-white rounded-xl font-bold text-xs hover:bg-sky-700 shadow-xs cursor-pointer"
                                   >
                                     Done
                                   </button>
@@ -2002,36 +1763,19 @@ export function WorkdonePage() {
                             )}
                           </td>
 
-                          {/* Post-Op Sheet Selector */}
-                          <td className="p-3">
-                            <select
-                              value={row.postOpType || "extraction"}
-                              onChange={(e) => handleUpdateRow(row.id, "postOpType", e.target.value)}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs"
-                            >
-                              <option value="extraction">Extraction Instructions</option>
-                              <option value="rct">RCT Instructions</option>
-                              <option value="scaling">Scaling / Cleaning</option>
-                              <option value="restoration">Restoration / Cement</option>
-                              <option value="flap">Flap Surgery</option>
-                              <option value="denture">Denture / कवळी</option>
-                              <option value="sinus">Implant / Sinus Lift</option>
-                            </select>
-                          </td>
-
-                          {/* Next Appointment */}
-                          <td className="p-3">
-                            <div className="flex items-center gap-1.5">
+                          {/* Next Appointment (Tightened Layout) */}
+                          <td className="p-2.5">
+                            <div className="flex items-center gap-1 w-48">
                               <input
                                 type="date"
                                 value={row.nextAppointmentDate}
                                 onChange={(e) => handleUpdateRow(row.id, "nextAppointmentDate", e.target.value)}
-                                className="w-32 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs"
+                                className="w-24 rounded-xl border border-slate-300 bg-white px-1.5 py-1.5 text-[10px] font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
                               />
                               <select
                                 value={row.nextAppointmentSlot}
                                 onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
-                                className="flex-1 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
+                                className="w-24 rounded-xl border border-slate-300 bg-white px-1 py-1.5 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
                               >
                                 {[
                                   "09:00 AM", "09:30 AM",
@@ -2053,7 +1797,7 @@ export function WorkdonePage() {
                             </div>
                           </td>
 
-                          <td className="p-3 text-right">
+                          <td className="p-2.5 text-right">
                             {workLogRows.length > 1 && (
                               <button
                                 type="button"
@@ -2073,8 +1817,67 @@ export function WorkdonePage() {
               </div>
             </div>
 
+            {/* RELOCATED: INSTANT POST-OP PDF & WHATSAPP SHARING HUB (On this page) */}
+            <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/70 via-purple-50/40 to-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+                  <FileText className="size-4" />
+                </div>
+                <div>
+                  <span className="font-extrabold text-slate-900 block text-xs">
+                    Instant Patient Post-Op Instructions PDF (मराठी)
+                  </span>
+                  <span className="text-[11px] text-slate-500 font-medium">
+                    Send instructions sheet directly to patient&apos;s phone via WhatsApp or print.
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <select
+                  value={modalPostOpSelection}
+                  onChange={(e) => {
+                    setModalPostOpSelection(e.target.value);
+                    const targetRowId = workLogRows[0]?.id;
+                    if (targetRowId) handleUpdateRow(targetRowId, "postOpType", e.target.value);
+                  }}
+                  className="rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs outline-none focus:border-indigo-600"
+                >
+                  <option value="extraction">Extraction Instructions (दात काढल्यानंतर)</option>
+                  <option value="rct">RCT Instructions (रूट कॅनाल उपचारानंतर)</option>
+                  <option value="scaling">Scaling / Cleaning (दात स्वच्छ करणे)</option>
+                  <option value="restoration">Restoration (सिमेंट भरल्यानंतर)</option>
+                  <option value="flap">Flap Surgery (हिरड्यांच्या शस्त्रक्रियेनंतर)</option>
+                  <option value="denture">Denture (कवळी वापरणाऱ्या रुग्णांसाठी)</option>
+                  <option value="sinus">Implant / Sinus Lift (सायनस लिफ्ट सर्जरी)</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const latestRow = workLogRows[0];
+                    const dummyRec: WorkdoneItem = {
+                      id: `temp_${Date.now()}`,
+                      patientId: selectedPatientId,
+                      patientName: activePatient?.name || "Patient",
+                      registrationId: activePatient?.registrationId || "—",
+                      date: latestRow?.date || new Date().toISOString().split("T")[0],
+                      procedureDone: latestRow?.procedureDone || "Dental Treatment",
+                      status: treatmentStatus,
+                    };
+                    setActivePostOpKey(modalPostOpSelection);
+                    setViewingRecord(dummyRec);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs cursor-pointer transition-all"
+                >
+                  <Share2 className="size-3.5" />
+                  <span>Preview & WhatsApp PDF</span>
+                </button>
+              </div>
+            </div>
+
             {/* Treatment Status Section with Follow-Up Button */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div>
                 <span className="font-extrabold text-slate-900 block text-xs">Treatment Status</span>
                 <span className="text-[11px] text-slate-500 font-medium">
@@ -2118,7 +1921,7 @@ export function WorkdonePage() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
+            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-3 gap-3">
               <button
                 type="button"
                 onClick={() => {
