@@ -13,6 +13,11 @@ import {
   BarChart3,
   Wallet,
   Users,
+  Sparkles,
+  ArrowRight,
+  ChevronRight,
+  CheckCircle2,
+  PieChart,
 } from "lucide-react";
 import {
   Patient,
@@ -731,28 +736,32 @@ export function AnalysisPage() {
   };
 
   return (
-    <div className="space-y-5 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER & EXPORT BAR */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/60 pb-4">
+    <div className="space-y-6 font-sans text-xs">
+      {/* 1. TOP EXECUTIVE HEADER (Matching Reports & Expenses Architecture) */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <LineChart className="size-5 text-primary" />
-            Clinic Financial & Clinical Analysis
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <LineChart className="size-3 text-blue-600" />
+            Practice Intelligence & Financial Growth Dashboard
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span>Clinic Financial & Clinical Analysis</span>
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Clear, organized practice intelligence: 3-way collection split, multi-year trends, procedure volumes, and pending dues.
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
+            Clear, organized practice intelligence: 3-way collection split, multi-year trends, procedure volumes, and pending dues with cloud sync.
           </p>
         </div>
 
         {/* Financial Year & CSV Export Hub */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 bg-card border border-border rounded-xl px-3 py-1.5 shadow-2xs">
-            <Calendar className="size-3.5 text-primary" />
-            <span className="text-[11px] font-semibold text-muted-foreground">Financial Year:</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs hover:border-slate-300 transition-colors">
+            <Calendar className="size-3.5 text-blue-600" />
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">FY:</span>
             <select
               value={selectedFY}
               onChange={(e) => setSelectedFY(e.target.value)}
-              className="bg-transparent text-xs font-bold text-foreground outline-none cursor-pointer"
+              className="bg-transparent text-xs font-bold font-mono tabular-nums text-slate-900 outline-none cursor-pointer"
             >
               {availableFinancialYears.map((fy) => (
                 <option key={fy} value={fy}>
@@ -767,169 +776,171 @@ export function AnalysisPage() {
             type="button"
             onClick={handleExportPatientsCSV}
             title="Download Patient Directory for selected Financial Year"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4 py-2 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Download className="size-3.5" />
-            Export Patients ({selectedFY})
+            <span>Export Patients ({selectedFY})</span>
           </button>
+
           <button
             type="button"
             onClick={handleExportExpensesCSV}
             title="Download Clinic Expenses for selected Financial Year"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-3 py-1.5 text-xs font-bold text-secondary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 shadow-2xs hover:shadow-xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <FileSpreadsheet className="size-3.5" />
-            Export Expenses ({selectedFY})
+            <FileSpreadsheet className="size-3.5 text-emerald-600" />
+            <span>Export Expenses ({selectedFY})</span>
           </button>
         </div>
       </div>
 
-      {/* 2. TOP-LEVEL FINANCIAL HEALTH KPI CARDS (Always Visible) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl border border-emerald-200/80 dark:border-emerald-900 bg-card p-4 shadow-xs flex flex-col justify-between">
+      {/* 2. TOP-LEVEL FINANCIAL HEALTH KPI CARDS */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Total Revenue Collected
             </span>
-            <span className="p-1.5 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-              <IndianRupee className="size-3.5" />
+            <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 shadow-2xs">
+              <IndianRupee className="size-4" />
             </span>
           </div>
-          <p className="font-mono text-2xl font-bold text-emerald-600 mt-2">
+          <p className="font-mono tabular-nums text-2xl font-extrabold text-emerald-600 mt-2">
             ₹{totalRevenueCollected.toLocaleString("en-IN")}
           </p>
-          <span className="text-[10px] text-muted-foreground mt-1">
+          <span className="text-[11px] text-slate-400 font-medium mt-1">
             Settled receipts & instalments (FY {selectedFY})
           </span>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs flex flex-col justify-between">
+        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-rose-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Total Clinic Expenses
             </span>
-            <span className="p-1.5 rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400">
-              <Wallet className="size-3.5" />
+            <span className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shadow-2xs">
+              <Wallet className="size-4" />
             </span>
           </div>
-          <p className="font-mono text-2xl font-bold text-destructive mt-2">
+          <p className="font-mono tabular-nums text-2xl font-extrabold text-rose-600 mt-2">
             ₹{totalClinicExpenses.toLocaleString("en-IN")}
           </p>
-          <span className="text-[10px] text-muted-foreground mt-1">
+          <span className="text-[11px] text-slate-400 font-medium mt-1">
             Lab, materials, salaries & overheads (FY {selectedFY})
           </span>
         </div>
 
-        <div className="rounded-2xl border border-border bg-card p-4 shadow-xs flex flex-col justify-between">
+        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Net Clinic Balance Margin
             </span>
-            <span className="p-1.5 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950 dark:text-blue-400">
-              <TrendingUp className="size-3.5" />
+            <span className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 shadow-2xs">
+              <TrendingUp className="size-4" />
             </span>
           </div>
           <p
-            className={`font-mono text-2xl font-bold mt-2 ${
-              netClinicMargin >= 0 ? "text-emerald-600" : "text-destructive"
+            className={`font-mono tabular-nums text-2xl font-extrabold mt-2 ${
+              netClinicMargin >= 0 ? "text-emerald-600" : "text-rose-600"
             }`}
           >
             ₹{netClinicMargin.toLocaleString("en-IN")}
           </p>
-          <span className="text-[10px] text-muted-foreground mt-1">
+          <span className="text-[11px] text-slate-400 font-medium mt-1">
             Net earnings after operating expenses
           </span>
         </div>
 
         <div
           onClick={() => setActiveSectionTab("dues")}
-          className="rounded-2xl border border-amber-200/80 dark:border-amber-900 bg-card p-4 shadow-xs flex flex-col justify-between cursor-pointer hover:border-amber-400 transition"
+          className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-amber-400 transition-all flex flex-col justify-between cursor-pointer group"
           title="Click to view patients with balance due"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Outstanding Patient Dues
             </span>
-            <span className="p-1.5 rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400">
-              <AlertCircle className="size-3.5" />
+            <span className="p-2 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 shadow-2xs group-hover:scale-105 transition-transform">
+              <AlertCircle className="size-4" />
             </span>
           </div>
-          <p className="font-mono text-2xl font-bold text-amber-500 mt-2">
+          <p className="font-mono tabular-nums text-2xl font-extrabold text-amber-500 mt-2">
             ₹{balanceDuePatients.reduce((sum, p) => sum + (p.outstandingBalance || 0), 0).toLocaleString("en-IN")}
           </p>
-          <span className="text-[10px] text-amber-600 font-bold mt-1">
-            {balanceDuePatients.length} patient case(s) with pending balance →
+          <span className="text-[11px] text-amber-700 font-bold mt-1 flex items-center justify-between">
+            <span>{balanceDuePatients.length} patient case(s) with pending balance</span>
+            <ArrowRight className="size-3 text-amber-500 group-hover:translate-x-1 transition-transform" />
           </span>
         </div>
       </div>
 
-      {/* 3. ORGANIZED NAVIGATION TABS (Eliminates Visual Clutter While Keeping All Data 1 Click Away) */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-2 shadow-xs">
+      {/* 3. ORGANIZED NAVIGATION TABS */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setActiveSectionTab("collection")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
               activeSectionTab === "collection"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             <IndianRupee className="size-3.5" />
-            1. Collection & 3-Way Split
+            <span>1. Collection & 3-Way Split</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSectionTab("fyComparison")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
               activeSectionTab === "fyComparison"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             <BarChart3 className="size-3.5" />
-            2. Multi-Year Monthly Comparison (2026+)
+            <span>2. Multi-Year Monthly Comparison (2026+)</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSectionTab("clinical")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
               activeSectionTab === "clinical"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             <Stethoscope className="size-3.5" />
-            3. Procedures & Annual Growth
+            <span>3. Procedures & Annual Growth</span>
           </button>
 
           <button
             type="button"
             onClick={() => setActiveSectionTab("dues")}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition cursor-pointer ${
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
               activeSectionTab === "dues"
-                ? "bg-primary text-primary-foreground shadow-xs"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
             <AlertCircle className="size-3.5" />
-            4. Balance Due Patients ({balanceDuePatients.length})
+            <span>4. Balance Due Patients ({balanceDuePatients.length})</span>
           </button>
         </div>
 
         <button
           type="button"
           onClick={() => setActiveSectionTab("all")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-[11px] font-bold border transition cursor-pointer ${
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold border transition-all cursor-pointer ${
             activeSectionTab === "all"
-              ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-              : "border-border bg-muted/30 text-muted-foreground hover:text-foreground"
+              ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+              : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
           }`}
         >
           <Layers className="size-3.5" />
-          Show All on One Page
+          <span>Show All on One Page</span>
         </button>
       </div>
 
@@ -937,19 +948,19 @@ export function AnalysisPage() {
           TAB 1: 3-WAY CLINIC COLLECTION SUMMARY & PERIOD-WISE PATIENT BREAKDOWN
          ===================================================================================== */}
       {(activeSectionTab === "collection" || activeSectionTab === "all") && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           {/* Unified 3-Way Collection Summary Card */}
-          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-card p-4 sm:p-5 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
-                  <IndianRupee className="size-4" />
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 hover:border-slate-300 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 border border-blue-200/60 shadow-2xs">
+                  <PieChart className="size-4" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-bold text-foreground">
+                  <h2 className="text-sm font-extrabold text-slate-900">
                     Clinic Collection Summary (1. Consultation · 2. IOPA · 3. Treatment Cost)
                   </h2>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                     Switch between <strong>Monthly</strong> and <strong>Financial Yearly</strong> to inspect itemized collections and patient volume below.
                   </p>
                 </div>
@@ -958,12 +969,12 @@ export function AnalysisPage() {
               {/* Single Unified Monthly / Financial Yearly Control */}
               <div className="flex flex-wrap items-center gap-2">
                 {periodMode === "month" && (
-                  <div className="flex items-center gap-1.5 bg-muted/40 border border-border rounded-xl px-2.5 py-1.5">
-                    <span className="text-[10px] font-semibold text-muted-foreground">Select Month:</span>
+                  <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs">
+                    <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Select Month:</span>
                     <select
                       value={selectedMonthKey}
                       onChange={(e) => setSelectedMonthKey(e.target.value)}
-                      className="bg-transparent text-xs font-mono font-bold text-primary outline-none cursor-pointer"
+                      className="bg-transparent text-xs font-mono tabular-nums font-extrabold text-blue-700 outline-none cursor-pointer"
                     >
                       {availableMonths.map((mKey) => (
                         <option key={mKey} value={mKey}>
@@ -974,14 +985,14 @@ export function AnalysisPage() {
                   </div>
                 )}
 
-                <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 text-xs font-semibold">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-xs font-bold gap-1 shadow-2xs">
                   <button
                     type="button"
                     onClick={() => setPeriodMode("month")}
-                    className={`px-3.5 py-1.5 rounded-lg transition cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                       periodMode === "month"
-                        ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                        : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
                     Monthly
@@ -989,10 +1000,10 @@ export function AnalysisPage() {
                   <button
                     type="button"
                     onClick={() => setPeriodMode("financialYear")}
-                    className={`px-3.5 py-1.5 rounded-lg transition cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                       periodMode === "financialYear"
-                        ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                        : "text-muted-foreground hover:text-foreground"
+                        ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                        : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
                     Financial Yearly
@@ -1002,92 +1013,92 @@ export function AnalysisPage() {
             </div>
 
             {/* 4-Card Breakdown Row with Share Bars */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/30 p-3.5 flex flex-col justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/60 to-white p-4 flex flex-col justify-between shadow-2xs">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
                   {periodMode === "month"
                     ? `Monthly Collection (${selectedMonthKey})`
                     : `Financial Year Collection (${selectedFY})`}
                 </span>
-                <p className="font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1.5">
+                <p className="font-mono tabular-nums text-2xl font-extrabold text-emerald-600 mt-2">
                   ₹{loading ? "..." : activeSplitStats.total.toLocaleString("en-IN")}
                 </p>
-                <span className="text-[10px] text-muted-foreground mt-1">
+                <span className="text-[11px] text-slate-400 font-medium mt-1">
                   FY {selectedFY} Total: ₹{fyCollectionSplit.total.toLocaleString("en-IN")}
                 </span>
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/20 p-3.5 flex flex-col justify-between space-y-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     1. Consultation
                   </span>
-                  <span className="text-[10px] font-mono font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-mono tabular-nums font-extrabold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
                     {getPercentage(activeSplitStats.consultation, activeSplitStats.total)}%
                   </span>
                 </div>
-                <p className="font-mono text-xl font-bold text-foreground">
+                <p className="font-mono tabular-nums text-xl font-extrabold text-slate-900">
                   ₹{loading ? "..." : activeSplitStats.consultation.toLocaleString("en-IN")}
                 </p>
-                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-blue-600 rounded-full"
+                    className="h-full bg-blue-600 rounded-full transition-all duration-500"
                     style={{
                       width: `${getPercentage(activeSplitStats.consultation, activeSplitStats.total)}%`,
                     }}
                   />
                 </div>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[10px] text-slate-400 font-medium">
                   FY {selectedFY}: ₹{fyCollectionSplit.consultation.toLocaleString("en-IN")}
                 </span>
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/20 p-3.5 flex flex-col justify-between space-y-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     2. IOPA Charges
                   </span>
-                  <span className="text-[10px] font-mono font-bold text-indigo-600 bg-indigo-50 dark:bg-indigo-950 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-mono tabular-nums font-extrabold text-indigo-700 bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
                     {getPercentage(activeSplitStats.iopa, activeSplitStats.total)}%
                   </span>
                 </div>
-                <p className="font-mono text-xl font-bold text-foreground">
+                <p className="font-mono tabular-nums text-xl font-extrabold text-slate-900">
                   ₹{loading ? "..." : activeSplitStats.iopa.toLocaleString("en-IN")}
                 </p>
-                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-indigo-600 rounded-full"
+                    className="h-full bg-indigo-600 rounded-full transition-all duration-500"
                     style={{
                       width: `${getPercentage(activeSplitStats.iopa, activeSplitStats.total)}%`,
                     }}
                   />
                 </div>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[10px] text-slate-400 font-medium">
                   FY {selectedFY}: ₹{fyCollectionSplit.iopa.toLocaleString("en-IN")}
                 </span>
               </div>
 
-              <div className="rounded-xl border border-border bg-muted/20 p-3.5 flex flex-col justify-between space-y-2">
+              <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     3. Treatment Cost
                   </span>
-                  <span className="text-[10px] font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950 px-1.5 py-0.5 rounded">
+                  <span className="text-[10px] font-mono tabular-nums font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-md">
                     {getPercentage(activeSplitStats.treatment, activeSplitStats.total)}%
                   </span>
                 </div>
-                <p className="font-mono text-xl font-bold text-emerald-600">
+                <p className="font-mono tabular-nums text-xl font-extrabold text-emerald-600">
                   ₹{loading ? "..." : activeSplitStats.treatment.toLocaleString("en-IN")}
                 </p>
-                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
+                <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                   <div
-                    className="h-full bg-emerald-600 rounded-full"
+                    className="h-full bg-emerald-600 rounded-full transition-all duration-500"
                     style={{
                       width: `${getPercentage(activeSplitStats.treatment, activeSplitStats.total)}%`,
                     }}
                   />
                 </div>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-[10px] text-slate-400 font-medium">
                   FY {selectedFY}: ₹{fyCollectionSplit.treatment.toLocaleString("en-IN")}
                 </span>
               </div>
@@ -1095,45 +1106,46 @@ export function AnalysisPage() {
           </div>
 
           {/* Period-wise Patient & 3-Way Collection Breakdown Table */}
-          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-foreground">
+                <h2 className="text-sm font-extrabold text-slate-900">
                   Period-wise Patient & Collection Breakdown ({periodMode === "month" ? "Monthly" : "Financial Yearly"})
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                   Total registered patients, consultation-only visits vs. treatment patients, and 3-way income split.
                 </p>
               </div>
-              <span className="rounded-lg bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary font-mono">
+              <span className="rounded-lg bg-blue-50 border border-blue-100 px-2.5 py-1 text-[10px] font-extrabold text-blue-700 font-mono tabular-nums">
                 {periodMode === "month" ? "Month (YYYY-MM)" : "Financial Year (Apr–Mar)"}
               </span>
             </div>
+
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                   <tr>
-                    <th className="px-4 py-2.5">Period</th>
-                    <th className="px-4 py-2.5">Registered Patients</th>
-                    <th className="px-4 py-2.5">Consultation Only</th>
-                    <th className="px-4 py-2.5">Treatment Patients</th>
-                    <th className="px-4 py-2.5 text-right">1. Consultation (₹)</th>
-                    <th className="px-4 py-2.5 text-right">2. IOPA (₹)</th>
-                    <th className="px-4 py-2.5 text-right">3. Treatment Cost (₹)</th>
-                    <th className="px-4 py-2.5 text-right">Total Collected</th>
+                    <th className="px-4 py-3.5">Period</th>
+                    <th className="px-4 py-3.5">Registered Patients</th>
+                    <th className="px-4 py-3.5">Consultation Only</th>
+                    <th className="px-4 py-3.5">Treatment Patients</th>
+                    <th className="px-4 py-3.5 text-right">1. Consultation (₹)</th>
+                    <th className="px-4 py-3.5 text-right">2. IOPA (₹)</th>
+                    <th className="px-4 py-3.5 text-right">3. Treatment Cost (₹)</th>
+                    <th className="px-5 py-3.5 text-right">Total Collected</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/60">
+                <tbody className="divide-y divide-slate-100 text-slate-700">
                   {loading ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
+                      <td colSpan={8} className="px-4 py-10 text-center text-slate-400 font-medium">
                         Syncing analytics from cloud...
                       </td>
                     </tr>
                   ) : periodMode === "month" ? (
                     monthlyBreakdown.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
+                        <td colSpan={8} className="px-4 py-10 text-center text-slate-400 font-medium">
                           No monthly data recorded yet for {selectedFY}.
                         </td>
                       </tr>
@@ -1142,25 +1154,29 @@ export function AnalysisPage() {
                         <tr
                           key={monthKey}
                           onClick={() => setSelectedMonthKey(monthKey)}
-                          className={`hover:bg-muted/30 transition-colors cursor-pointer ${
-                            selectedMonthKey === monthKey ? "bg-primary/5" : ""
+                          className={`hover:bg-slate-50/80 transition-colors cursor-pointer ${
+                            selectedMonthKey === monthKey ? "bg-blue-50/50" : ""
                           }`}
                           title="Click to inspect this month in the summary cards above"
                         >
-                          <td className="px-4 py-2.5 font-mono font-bold text-primary">{monthKey}</td>
-                          <td className="px-4 py-2.5 font-mono font-semibold">{stat.total}</td>
-                          <td className="px-4 py-2.5 font-mono text-muted-foreground">{stat.consultOnly}</td>
-                          <td className="px-4 py-2.5 font-mono font-semibold text-emerald-600">{stat.treatment}</td>
-                          <td className="px-4 py-2.5 font-mono text-right text-muted-foreground">
+                          <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700">
+                            <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+                              {monthKey}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 font-mono tabular-nums font-semibold text-slate-900">{stat.total}</td>
+                          <td className="px-4 py-3.5 font-mono tabular-nums text-slate-500 font-medium">{stat.consultOnly}</td>
+                          <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-emerald-600">{stat.treatment}</td>
+                          <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
                             ₹{stat.consultIncome.toLocaleString("en-IN")}
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-right text-muted-foreground">
+                          <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
                             ₹{stat.iopaIncome.toLocaleString("en-IN")}
                           </td>
-                          <td className="px-4 py-2.5 font-mono text-right text-emerald-600 font-semibold">
+                          <td className="px-4 py-3.5 font-mono tabular-nums text-right text-emerald-600 font-bold">
                             ₹{stat.treatmentIncome.toLocaleString("en-IN")}
                           </td>
-                          <td className="px-4 py-2.5 font-mono font-bold text-right text-foreground">
+                          <td className="px-5 py-3.5 font-mono tabular-nums font-extrabold text-right text-slate-900">
                             ₹{stat.income.toLocaleString("en-IN")}
                           </td>
                         </tr>
@@ -1168,27 +1184,31 @@ export function AnalysisPage() {
                     )
                   ) : fyBreakdown.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="px-4 py-6 text-center text-muted-foreground">
+                      <td colSpan={8} className="px-4 py-10 text-center text-slate-400 font-medium">
                         No financial year data available yet.
                       </td>
                     </tr>
                   ) : (
                     fyBreakdown.map(([fyKey, stat]) => (
-                      <tr key={fyKey} className="hover:bg-muted/30 transition-colors">
-                        <td className="px-4 py-2.5 font-mono font-bold text-primary">{fyKey}</td>
-                        <td className="px-4 py-2.5 font-mono font-semibold">{stat.total}</td>
-                        <td className="px-4 py-2.5 font-mono text-muted-foreground">{stat.consultOnly}</td>
-                        <td className="px-4 py-2.5 font-mono font-semibold text-emerald-600">{stat.treatment}</td>
-                        <td className="px-4 py-2.5 font-mono text-right text-muted-foreground">
+                      <tr key={fyKey} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700">
+                          <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+                            {fyKey}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono tabular-nums font-semibold text-slate-900">{stat.total}</td>
+                        <td className="px-4 py-3.5 font-mono tabular-nums text-slate-500 font-medium">{stat.consultOnly}</td>
+                        <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-emerald-600">{stat.treatment}</td>
+                        <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
                           ₹{stat.consultIncome.toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-right text-muted-foreground">
+                        <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
                           ₹{stat.iopaIncome.toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2.5 font-mono text-right text-emerald-600 font-semibold">
+                        <td className="px-4 py-3.5 font-mono tabular-nums text-right text-emerald-600 font-bold">
                           ₹{stat.treatmentIncome.toLocaleString("en-IN")}
                         </td>
-                        <td className="px-4 py-2.5 font-mono font-bold text-right text-foreground">
+                        <td className="px-5 py-3.5 font-mono tabular-nums font-extrabold text-right text-slate-900">
                           ₹{stat.income.toLocaleString("en-IN")}
                         </td>
                       </tr>
@@ -1205,31 +1225,31 @@ export function AnalysisPage() {
           TAB 2: MONTH-WISE COLLECTION COMPARISON ACROSS FINANCIAL YEARS (2026-2027 ONWARDS)
          ===================================================================================== */}
       {(activeSectionTab === "fyComparison" || activeSectionTab === "all") && (
-        <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-card p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
-            <div className="flex items-center gap-2.5">
-              <span className="p-2 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
+          <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-700 border border-indigo-100 shadow-2xs">
                 <BarChart3 className="size-4" />
               </span>
               <div>
-                <h2 className="text-sm font-bold text-foreground">
+                <h2 className="text-sm font-extrabold text-slate-900">
                   Month-wise Total Collection Comparison Across Financial Years (2026–2027 Onwards)
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                   Side-by-side comparison of total amount collected in every month (April – March) across each Financial Year.
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 text-[11px] font-semibold">
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[11px] font-bold gap-1 shadow-2xs">
                 <button
                   type="button"
                   onClick={() => setFyComparisonSpan("5yrs")}
-                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     fyComparisonSpan === "5yrs"
-                      ? "bg-indigo-600 text-white shadow-xs font-bold"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-white text-indigo-700 shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   2026–2031 (5 Yrs)
@@ -1237,24 +1257,24 @@ export function AnalysisPage() {
                 <button
                   type="button"
                   onClick={() => setFyComparisonSpan("all")}
-                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     fyComparisonSpan === "all"
-                      ? "bg-indigo-600 text-white shadow-xs font-bold"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-white text-indigo-700 shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   All Years (to 2036)
                 </button>
               </div>
 
-              <div className="inline-flex rounded-xl border border-border bg-muted/40 p-0.5 text-[11px] font-semibold">
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[11px] font-bold gap-1 shadow-2xs">
                 <button
                   type="button"
                   onClick={() => setFyMatrixLayout("yearsAsRows")}
-                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     fyMatrixLayout === "yearsAsRows"
-                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   Years as Rows
@@ -1262,10 +1282,10 @@ export function AnalysisPage() {
                 <button
                   type="button"
                   onClick={() => setFyMatrixLayout("monthsAsRows")}
-                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
                     fyMatrixLayout === "monthsAsRows"
-                      ? "bg-primary text-primary-foreground shadow-xs font-bold"
-                      : "text-muted-foreground hover:text-foreground"
+                      ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
                   Months as Rows
@@ -1276,32 +1296,32 @@ export function AnalysisPage() {
 
           <div className="overflow-x-auto">
             {fyMatrixLayout === "yearsAsRows" ? (
-              <table className="w-full text-left border border-border/60 rounded-xl overflow-hidden">
-                <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                   <tr>
-                    <th className="px-3 py-2.5 sticky left-0 bg-muted/90">Financial Year</th>
+                    <th className="px-4 py-3.5 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Financial Year</th>
                     {FY_MONTHS_ORDER.map((m) => (
-                      <th key={m.monthNum} className="px-2.5 py-2.5 text-right">
+                      <th key={m.monthNum} className="px-3 py-3.5 text-right border-r border-slate-100 last:border-r-0">
                         {m.short}
                       </th>
                     ))}
-                    <th className="px-3 py-2.5 text-right text-emerald-700 dark:text-emerald-400 bg-emerald-50/60 dark:bg-emerald-950/30">
+                    <th className="px-4 py-3.5 text-right text-emerald-700 bg-emerald-50/70 border-l border-emerald-100">
                       FY Total (₹)
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/60">
+                <tbody className="divide-y divide-slate-100 text-slate-700">
                   {fyComparisonYearsList.map((fyKey) => {
                     const rowData = fyMonthlyComparisonMatrix[fyKey];
                     const isCurrentSelectedFY = fyKey === selectedFY;
                     return (
                       <tr
                         key={fyKey}
-                        className={`hover:bg-muted/30 transition-colors ${
-                          isCurrentSelectedFY ? "bg-indigo-50/40 dark:bg-indigo-950/20" : ""
+                        className={`hover:bg-slate-50/70 transition-colors ${
+                          isCurrentSelectedFY ? "bg-blue-50/30" : ""
                         }`}
                       >
-                        <td className="px-3 py-2.5 font-mono font-bold text-primary whitespace-nowrap sticky left-0 bg-card">
+                        <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700 whitespace-nowrap sticky left-0 bg-white border-r border-slate-200 shadow-2xs">
                           FY {fyKey}
                         </td>
                         {FY_MONTHS_ORDER.map((m) => {
@@ -1309,17 +1329,17 @@ export function AnalysisPage() {
                           return (
                             <td
                               key={m.monthNum}
-                              className={`px-2.5 py-2.5 font-mono text-right whitespace-nowrap ${
+                              className={`px-3 py-3.5 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${
                                 val > 0
-                                  ? "font-bold text-emerald-600"
-                                  : "text-muted-foreground/50"
+                                  ? "font-extrabold text-emerald-600"
+                                  : "text-slate-300 font-medium"
                               }`}
                             >
                               ₹{val.toLocaleString("en-IN")}
                             </td>
                           );
                         })}
-                        <td className="px-3 py-2.5 font-mono font-bold text-right text-emerald-600 bg-emerald-50/30 dark:bg-emerald-950/20 whitespace-nowrap">
+                        <td className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-right text-emerald-700 bg-emerald-50/40 border-l border-emerald-100 whitespace-nowrap">
                           ₹{(rowData?.fyTotal || 0).toLocaleString("en-IN")}
                         </td>
                       </tr>
@@ -1328,15 +1348,15 @@ export function AnalysisPage() {
                 </tbody>
               </table>
             ) : (
-              <table className="w-full text-left border border-border/60 rounded-xl overflow-hidden">
-                <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                   <tr>
-                    <th className="px-3 py-2.5 sticky left-0 bg-muted/90">Month (Apr – Mar)</th>
+                    <th className="px-4 py-3.5 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Month (Apr – Mar)</th>
                     {fyComparisonYearsList.map((fyKey) => (
                       <th
                         key={fyKey}
-                        className={`px-3 py-2.5 text-right ${
-                          fyKey === selectedFY ? "text-primary font-extrabold" : ""
+                        className={`px-3 py-3.5 text-right border-r border-slate-100 last:border-r-0 ${
+                          fyKey === selectedFY ? "text-blue-700 font-extrabold bg-blue-50/40" : ""
                         }`}
                       >
                         FY {fyKey}
@@ -1344,10 +1364,10 @@ export function AnalysisPage() {
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/60">
+                <tbody className="divide-y divide-slate-100 text-slate-700">
                   {FY_MONTHS_ORDER.map((m) => (
-                    <tr key={m.monthNum} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-3 py-2 font-semibold text-foreground sticky left-0 bg-card whitespace-nowrap">
+                    <tr key={m.monthNum} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-4 py-3 font-bold text-slate-900 sticky left-0 bg-white border-r border-slate-200 shadow-2xs whitespace-nowrap">
                         {m.full}
                       </td>
                       {fyComparisonYearsList.map((fyKey) => {
@@ -1355,10 +1375,10 @@ export function AnalysisPage() {
                         return (
                           <td
                             key={fyKey}
-                            className={`px-3 py-2 font-mono text-right whitespace-nowrap ${
+                            className={`px-3 py-3 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${
                               val > 0
-                                ? "font-bold text-emerald-600"
-                                : "text-muted-foreground/50"
+                                ? "font-extrabold text-emerald-600"
+                                : "text-slate-300 font-medium"
                             }`}
                           >
                             ₹{val.toLocaleString("en-IN")}
@@ -1367,14 +1387,14 @@ export function AnalysisPage() {
                       })}
                     </tr>
                   ))}
-                  <tr className="bg-emerald-50/50 dark:bg-emerald-950/30 font-bold border-t-2 border-border">
-                    <td className="px-3 py-2.5 text-emerald-800 dark:text-emerald-300 sticky left-0 bg-emerald-50/90 dark:bg-emerald-950">
+                  <tr className="bg-emerald-50/60 font-bold border-t-2 border-slate-200">
+                    <td className="px-4 py-3.5 text-emerald-800 font-extrabold sticky left-0 bg-emerald-50 border-r border-slate-200 shadow-2xs">
                       Total FY Collection
                     </td>
                     {fyComparisonYearsList.map((fyKey) => (
                       <td
                         key={fyKey}
-                        className="px-3 py-2.5 font-mono text-right text-emerald-700 dark:text-emerald-400 whitespace-nowrap"
+                        className="px-3 py-3.5 font-mono tabular-nums text-right font-extrabold text-emerald-700 whitespace-nowrap border-r border-emerald-100 last:border-r-0"
                       >
                         ₹{(fyMonthlyComparisonMatrix[fyKey]?.fyTotal || 0).toLocaleString("en-IN")}
                       </td>
@@ -1391,45 +1411,45 @@ export function AnalysisPage() {
           TAB 3: CLINICAL PROCEDURES VOLUME & YEARWISE PATIENT RETENTION
          ===================================================================================== */}
       {(activeSectionTab === "clinical" || activeSectionTab === "all") && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Treatment Case Volume & Revenue */}
-          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Stethoscope className="size-4 text-primary" />
+                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Stethoscope className="size-4 text-blue-600" />
                   Treatment Case Volume & Revenue
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                   Most performed dental procedures ranked by volume and total billing.
                 </p>
               </div>
-              <span className="rounded-lg bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">
+              <span className="rounded-lg bg-blue-50 border border-blue-100 px-2.5 py-1 text-[10px] font-extrabold text-blue-700">
                 {procedureAnalytics.length} Procedure Types
               </span>
             </div>
-            <div className="overflow-x-auto max-h-72 overflow-y-auto">
-              <table className="w-full text-left">
-                <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground sticky top-0">
+            <div className="overflow-x-auto max-h-80 overflow-y-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider sticky top-0 z-10">
                   <tr>
-                    <th className="px-3 py-2">Procedure</th>
-                    <th className="px-3 py-2 w-24">Volume</th>
-                    <th className="px-3 py-2 w-32 text-right">Revenue (₹)</th>
+                    <th className="px-4 py-3">Procedure</th>
+                    <th className="px-4 py-3 w-28">Volume</th>
+                    <th className="px-5 py-3 w-36 text-right">Revenue (₹)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/60">
+                <tbody className="divide-y divide-slate-100 text-slate-700">
                   {procedureAnalytics.length === 0 ? (
                     <tr>
-                      <td colSpan={3} className="px-3 py-8 text-center text-muted-foreground">
+                      <td colSpan={3} className="px-4 py-10 text-center text-slate-400 font-medium">
                         No treatment procedures logged yet.
                       </td>
                     </tr>
                   ) : (
                     procedureAnalytics.map((p) => (
-                      <tr key={p.name} className="hover:bg-muted/30">
-                        <td className="px-3 py-2 font-semibold text-foreground">{p.name}</td>
-                        <td className="px-3 py-2 font-mono text-muted-foreground">{p.count} case(s)</td>
-                        <td className="px-3 py-2 font-mono font-bold text-right text-emerald-600">
+                      <tr key={p.name} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3 font-bold text-slate-900">{p.name}</td>
+                        <td className="px-4 py-3 font-mono tabular-nums text-slate-500 font-semibold">{p.count} case(s)</td>
+                        <td className="px-5 py-3 font-mono tabular-nums font-extrabold text-right text-emerald-600">
                           ₹{p.totalRev.toLocaleString("en-IN")}
                         </td>
                       </tr>
@@ -1441,39 +1461,43 @@ export function AnalysisPage() {
           </div>
 
           {/* New cases vs Old patients turned up again (Yearwise) */}
-          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
+            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
-                <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Users className="size-4 text-primary" />
+                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <Users className="size-4 text-blue-600" />
                   New Cases vs. Recall Patients (Yearwise)
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                   Annual clinic patient inflow and recall retention metrics.
                 </p>
               </div>
             </div>
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
-                <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                   <tr>
-                    <th className="px-3 py-2.5">Year</th>
-                    <th className="px-3 py-2.5">New Cases Registered</th>
-                    <th className="px-3 py-2.5">Total Consultations & Visits</th>
-                    <th className="px-3 py-2.5 text-right">Retention Rate</th>
+                    <th className="px-4 py-3.5">Year</th>
+                    <th className="px-4 py-3.5">New Cases Registered</th>
+                    <th className="px-4 py-3.5">Total Consultations & Visits</th>
+                    <th className="px-5 py-3.5 text-right">Retention Rate</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-border/60">
+                <tbody className="divide-y divide-slate-100 text-slate-700">
                   {yearwisePatientStats.map(([yr, data]) => (
-                    <tr key={yr} className="hover:bg-muted/30">
-                      <td className="px-3 py-2.5 font-mono font-bold text-primary">{yr}</td>
-                      <td className="px-3 py-2.5 font-mono font-semibold">
+                    <tr key={yr} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700">
+                        <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+                          {yr}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono tabular-nums font-semibold text-slate-900">
                         {data.newPatients} new registrations
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-muted-foreground">
+                      <td className="px-4 py-3.5 font-mono tabular-nums text-slate-500 font-medium">
                         {data.newPatients + treatmentPendingCases.length} total visits
                       </td>
-                      <td className="px-3 py-2.5 font-mono font-bold text-right text-emerald-600">
+                      <td className="px-5 py-3.5 font-mono tabular-nums font-extrabold text-right text-emerald-600">
                         {data.newPatients > 0 ? "100%" : "—"}
                       </td>
                     </tr>
@@ -1489,53 +1513,69 @@ export function AnalysisPage() {
           TAB 4: INCOMPLETE / BALANCE DUE PATIENT CASES
          ===================================================================================== */}
       {(activeSectionTab === "dues" || activeSectionTab === "all") && (
-        <div className="rounded-2xl border border-amber-200/80 dark:border-amber-900 bg-card p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
-            <div>
-              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <AlertCircle className="size-4 text-amber-500" />
-                Incomplete / Balance Due Patients
-              </h2>
-              <p className="text-[11px] text-muted-foreground">
-                Patients with outstanding payment balances requiring follow-up.
-              </p>
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
+          <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <span className="p-2.5 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 shadow-2xs">
+                <AlertCircle className="size-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  Incomplete / Balance Due Patients
+                </h2>
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                  Patients with outstanding payment balances requiring follow-up.
+                </p>
+              </div>
             </div>
-            <span className="rounded-lg bg-destructive/10 px-2.5 py-1 text-xs font-bold text-destructive">
+            <span className="rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-xs font-extrabold text-rose-700">
               {balanceDuePatients.length} Due Case(s)
             </span>
           </div>
-          <div className="overflow-x-auto max-h-80 overflow-y-auto">
-            <table className="w-full text-left">
-              <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground sticky top-0">
+
+          <div className="overflow-x-auto max-h-96 overflow-y-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider sticky top-0 z-10">
                 <tr>
-                  <th className="px-4 py-2.5">Reg ID</th>
-                  <th className="px-4 py-2.5">Patient Name</th>
-                  <th className="px-4 py-2.5">Mobile</th>
-                  <th className="px-4 py-2.5 text-right">Total Charges (₹)</th>
-                  <th className="px-4 py-2.5 text-right">Paid (₹)</th>
-                  <th className="px-4 py-2.5 text-right">Outstanding (₹)</th>
+                  <th className="px-4 py-3.5 w-32">Reg ID</th>
+                  <th className="px-5 py-3.5">Patient Name</th>
+                  <th className="px-4 py-3.5">Mobile</th>
+                  <th className="px-4 py-3.5 text-right">Total Charges (₹)</th>
+                  <th className="px-4 py-3.5 text-right">Paid (₹)</th>
+                  <th className="px-5 py-3.5 text-right">Outstanding Balance (₹)</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/60">
+              <tbody className="divide-y divide-slate-100 text-slate-700">
                 {balanceDuePatients.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                    <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                       All patient accounts are fully settled. Nil outstanding dues!
                     </td>
                   </tr>
                 ) : (
                   balanceDuePatients.map((p) => (
-                    <tr key={p.id} className="hover:bg-muted/30">
-                      <td className="px-4 py-2 font-mono font-bold text-primary">{p.registrationId}</td>
-                      <td className="px-4 py-2 font-semibold text-foreground">{p.name}</td>
-                      <td className="px-4 py-2 font-mono text-muted-foreground">{p.mobile}</td>
-                      <td className="px-4 py-2 font-mono text-right text-muted-foreground">
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700">
+                        <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+                          {p.registrationId}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-amber-50 to-orange-100 text-amber-700 font-bold flex items-center justify-center shrink-0 border border-amber-200/60 shadow-2xs">
+                            {p.name.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="font-bold text-slate-900">{p.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono tabular-nums text-slate-500 font-medium">{p.mobile}</td>
+                      <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
                         ₹{Number(p.totalCharges || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="px-4 py-2 font-mono text-right text-emerald-600">
+                      <td className="px-4 py-3.5 font-mono tabular-nums text-right text-emerald-600 font-bold">
                         ₹{Number(p.totalPaid || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="px-4 py-2 font-mono font-bold text-right text-destructive">
+                      <td className="px-5 py-3.5 font-mono tabular-nums font-extrabold text-right text-rose-600">
                         ₹{Number(p.outstandingBalance || 0).toLocaleString("en-IN")}
                       </td>
                     </tr>
