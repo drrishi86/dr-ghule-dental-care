@@ -20,12 +20,23 @@ import {
   syncReportsFromCloud,
   upsertReportToCloud,
   deleteReportFromCloud,
+  getSameDayRecordId,
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
 });
+
+// Self-contained fallback resolver
+function getSameDayReportIdFallback(reports: PatientReport[], patientId: string): string | null {
+  if (!patientId) return null;
+  const todayStr = new Date().toLocaleDateString("en-IN");
+  const existing = reports.find(
+    (r) => String(r.patientId) === String(patientId) && r.date === todayStr
+  );
+  return existing ? existing.id : null;
+}
 
 export function ReportsPage() {
   const navigate = useNavigate();
@@ -48,14 +59,57 @@ export function ReportsPage() {
   const [reportNotes, setReportNotes] = useState("");
   const [uploadedFiles, setUploadedFiles] = useState<{ name: string; url: string; type: string }[]>([]);
 
-  // Fetch live patients and reports from Supabase cloud on mount
+  // Helper to load existing report data into state for editing
+  const loadExistingReportIntoForm = (rep: PatientReport) => {
+    setEditingReportId(rep.id);
+    setSelectedPatientId(rep.patientId);
+    setActivePatientId(rep.patientId);
+    setReportType(rep.reportType as any);
+    setReportNotes(rep.notes || "");
+    setUploadedFiles(
+      (rep.fileUrls || []).map((u, i) => ({
+        name: `Attachment_${i + 1}`,
+        url: u,
+        type: u.startsWith("data:application/pdf") ? "application/pdf" : "image/jpeg",
+      }))
+    );
+    setIsUploadModalOpen(true);
+  };
+
+  // Open modal for uploading with Same-Day Encounter Grouping
+  const openNewUpload = (patIdToUse?: string, currentReports = reports) => {
+    const lockedId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+    setSelectedPatientId(lockedId);
+    if (lockedId) setActivePatientId(lockedId);
+
+    if (lockedId) {
+      const existingTodayId = (typeof getSameDayRecordId === "function")
+        ? getSameDayRecordId(currentReports, lockedId)
+        : getSameDayReportIdFallback(currentReports, lockedId);
+
+      if (existingTodayId) {
+        const existingRep = currentReports.find((r) => r.id === existingTodayId);
+        if (existingRep) {
+          loadExistingReportIntoForm(existingRep);
+          return;
+        }
+      }
+    }
+
+    // New encounter on a new date: start clean to preserve past history
+    setEditingReportId(null);
+    setReportType("IOPA");
+    setReportNotes("");
+    setUploadedFiles([]);
+    setIsUploadModalOpen(true);
+  };
+
+  // Fetch live patients and reports with fault-tolerant handlers
   useEffect(() => {
     async function fetchData() {
       try {
-        const [cloudPts, cloudReps] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncReportsFromCloud(),
-        ]);
+        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
+        const cloudReps = await syncReportsFromCloud().catch(() => []);
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setReports(cloudReps || []);
       } catch (e) {
@@ -67,9 +121,9 @@ export function ReportsPage() {
     fetchData();
   }, []);
 
-  // Keep patient locked in & listen for auto-open event from Registration or Clinical Examination
+  // Listen for auto-open event from Registration or Clinical Examination
   useEffect(() => {
-    const handleTrigger = () => {
+    if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         setSelectedPatientId(lockedId);
@@ -78,31 +132,26 @@ export function ReportsPage() {
       const autoOpen = localStorage.getItem("clinic_auto_open_report");
       if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_report");
-        setEditingReportId(null);
-        setReportType("IOPA");
-        setReportNotes("");
-        setUploadedFiles([]);
-        setIsUploadModalOpen(true);
+        openNewUpload(lockedId || "", reports);
       }
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      openNewUpload(lockedId || "", reports);
     };
 
-    handleTrigger();
     window.addEventListener("clinic_trigger_report_modal", handleTrigger);
     return () => window.removeEventListener("clinic_trigger_report_modal", handleTrigger);
-  }, []);
+  }, [reports]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
-
-  // Open modal for uploading
-  const openNewUpload = () => {
-    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId;
-    if (lockedId) setSelectedPatientId(lockedId);
-    setEditingReportId(null);
-    setReportType("IOPA");
-    setReportNotes("");
-    setUploadedFiles([]);
-    setIsUploadModalOpen(true);
-  };
 
   // Handle local file uploads (converts to base64 data URLs for offline persistence)
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -184,7 +233,7 @@ export function ReportsPage() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 font-sans text-xs">
       {/* Top Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
         <div>
@@ -216,7 +265,7 @@ export function ReportsPage() {
             Skip to Prescriptions →
           </button>
           <button
-            onClick={openNewUpload}
+            onClick={() => openNewUpload()}
             className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
           >
             <Upload className="size-4" />
@@ -290,20 +339,7 @@ export function ReportsPage() {
                       <td className="px-4 py-3 text-right">
                         <ActionSuiteButtons
                           onView={() => setViewingReport(rep)}
-                          onEdit={() => {
-                            setEditingReportId(rep.id);
-                            setSelectedPatientId(rep.patientId);
-                            setReportType(rep.reportType as any);
-                            setReportNotes(rep.notes || "");
-                            setUploadedFiles(
-                              (rep.fileUrls || []).map((u, i) => ({
-                                name: `Attachment_${i + 1}`,
-                                url: u,
-                                type: "image/jpeg",
-                              }))
-                            );
-                            setIsUploadModalOpen(true);
-                          }}
+                          onEdit={() => loadExistingReportIntoForm(rep)}
                           onPrint={() => {
                             setViewingReport(rep);
                             setTimeout(() => window.print(), 200);
@@ -339,7 +375,7 @@ export function ReportsPage() {
               <div>
                 <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
                   <Upload className="size-4 text-primary" />
-                  Upload Patient Diagnostic Report
+                  {editingReportId ? "Edit Patient Diagnostic Report" : "Upload Patient Diagnostic Report"}
                 </h2>
                 <p className="text-[10px] text-muted-foreground">
                   Attach IOPA, OPG, CBCT scans or blood reports (Nothing mandatory to fill)
