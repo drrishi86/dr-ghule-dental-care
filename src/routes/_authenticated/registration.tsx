@@ -17,6 +17,8 @@ import {
   ShieldCheck,
   Phone,
   Calendar,
+  AlertCircle,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   Patient,
@@ -531,30 +533,30 @@ export function RegistrationPage() {
         )}
       </div>
 
-      {/* 3. PATIENT DIRECTORY LEDGER (ELEVATED TABLE) */}
+      {/* 3. REORGANIZED & STREAMLINED PATIENT DIRECTORY LEDGER */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-14 text-center">Sr. No.</th>
-                <th className="px-5 py-3.5">Patient Details</th>
-                <th className="px-4 py-3.5">Final Treatment Cost</th>
-                <th className="px-4 py-3.5">Charges / Paid</th>
-                <th className="px-4 py-3.5">Balance</th>
-                <th className="px-5 py-3.5 text-right">Actions & Clinical Hub</th>
+                <th className="px-3.5 py-3.5 w-12 text-center">#</th>
+                <th className="px-4 py-3.5 min-w-[200px]">Patient Profile & Contact</th>
+                <th className="px-4 py-3.5 min-w-[170px]">Admission & Schedule</th>
+                <th className="px-4 py-3.5 min-w-[150px]">Financial Ledger</th>
+                <th className="px-4 py-3.5 min-w-[110px]">Balance Status</th>
+                <th className="px-5 py-3.5 text-right min-w-[140px]">Actions & Clinical Hub</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing patient directory from cloud...
                   </td>
                 </tr>
               ) : filteredPatients.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                     No registered patients found. Click &quot;Register New Patient&quot; above to create one.
                   </td>
                 </tr>
@@ -569,77 +571,101 @@ export function RegistrationPage() {
                     : "—";
 
                   const treatmentCostSynced = Number((p as any).treatmentCharges) || 0;
+                  const totalChargesNum = Number((p as any).totalCharges || 200);
+                  const totalPaidNum = Number((p as any).totalPaid || 0);
+                  const outstandingNum = Number((p as any).outstandingBalance || 0);
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 text-center font-mono font-bold text-slate-400">
+                      {/* 1. Sr. No. */}
+                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
 
-                      <td className="px-5 py-3.5">
+                      {/* 2. Patient Profile & Contact */}
+                      <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
-                          <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                          <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                             {p.name.charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <div className="text-sm font-bold text-slate-900">{p.name}</div>
+                            <div className="text-sm font-bold text-slate-900 leading-tight">
+                              {p.name}
+                            </div>
                             <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-                              {p.age} yrs · {p.gender} {p.mobile ? `· 📞 ${p.mobile}` : ""}
+                              {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
                             </div>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] font-mono">
-                              <span className="bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100">
-                                Reg ID: {p.registrationId}
-                              </span>
-                              <span className="bg-slate-100 px-2 py-0.5 rounded-md text-slate-600">
-                                Reg Date: {regDateFormatted}
-                              </span>
-                              {(p as any).followUpDate && (
-                                <span className="bg-indigo-50 text-indigo-700 font-bold px-2 py-0.5 rounded-md flex items-center gap-1 border border-indigo-100">
-                                  <CalendarCheck className="size-3" />
-                                  Next: {(p as any).followUpDate}
-                                </span>
-                              )}
-                            </div>
+                            {p.mobile && (
+                              <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 mt-0.5 font-semibold">
+                                <Phone className="size-3 text-slate-400" />
+                                {p.mobile}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5 font-mono font-bold">
-                        {treatmentCostSynced > 0 ? (
-                          <span className="text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                            ₹{treatmentCostSynced.toLocaleString("en-IN")}
-                          </span>
-                        ) : (
-                          <span className="text-slate-400 font-normal">₹0</span>
-                        )}
-                      </td>
-
+                      {/* 3. Admission & Schedule Info */}
                       <td className="px-4 py-3.5">
-                        <span className="font-semibold text-slate-900 font-mono">
-                          ₹{Number((p as any).totalCharges || 200).toLocaleString("en-IN")}
-                        </span>
-                        <span className="text-[11px] text-slate-400 ml-1 font-mono">
-                          / ₹{Number((p as any).totalPaid || 0).toLocaleString("en-IN")}
-                        </span>
+                        <div className="space-y-1">
+                          <span className="inline-block bg-blue-50 text-blue-700 font-mono font-bold text-[10px] px-2 py-0.5 rounded-md border border-blue-100 shadow-2xs">
+                            Reg: {p.registrationId}
+                          </span>
+                          <div className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
+                            <Calendar className="size-3 text-slate-400" />
+                            <span>Admitted: {regDateFormatted}</span>
+                          </div>
+                          {(p as any).followUpDate && (
+                            <div className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100 inline-flex items-center gap-1">
+                              <CalendarCheck className="size-3 text-indigo-600" />
+                              <span>Next: {(p as any).followUpDate}</span>
+                            </div>
+                          )}
+                        </div>
                       </td>
 
+                      {/* 4. Financial Ledger (Charges, Paid, Treatment Breakdown) */}
+                      <td className="px-4 py-3.5">
+                        <div className="space-y-0.5 font-mono">
+                          <div className="text-xs">
+                            <span className="font-bold text-slate-900 tabular-nums">
+                              ₹{totalChargesNum.toLocaleString("en-IN")}
+                            </span>
+                            <span className="text-[11px] text-slate-400 mx-1">/</span>
+                            <span className="font-bold text-emerald-600 tabular-nums">
+                              ₹{totalPaidNum.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-sans font-medium">
+                            {treatmentCostSynced > 0 ? (
+                              <span>Tx: ₹{treatmentCostSynced.toLocaleString("en-IN")}</span>
+                            ) : (
+                              <span>Consult only</span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* 5. Balance Status Badge */}
                       <td className="px-4 py-3.5">
                         {(p as any).isComplimentary ? (
-                          <span className="rounded-lg bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700 border border-blue-200">
+                          <span className="inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold text-blue-700 border border-blue-200">
                             Complimentary
                           </span>
-                        ) : Number((p as any).outstandingBalance) > 0 ? (
-                          <span className="font-bold text-red-600 font-mono bg-red-50 px-2 py-0.5 rounded-md border border-red-200">
-                            ₹{Number((p as any).outstandingBalance).toLocaleString("en-IN")}
+                        ) : outstandingNum > 0 ? (
+                          <span className="inline-block font-bold text-red-600 font-mono tabular-nums text-xs bg-red-50 px-2.5 py-1 rounded-lg border border-red-200">
+                            Due: ₹{outstandingNum.toLocaleString("en-IN")}
                           </span>
                         ) : (
-                          <span className="font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
-                            Nil
+                          <span className="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 text-xs">
+                            <CheckCircle className="size-3" />
+                            Settled
                           </span>
                         )}
                       </td>
 
-                      <td className="px-5 py-3.5 text-right">
+                      {/* 6. Actions & Clinical Hub Dropdown */}
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           showModulesDropdown={true}
                           patientName={p.name}
