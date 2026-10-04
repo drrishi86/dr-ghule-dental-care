@@ -41,6 +41,7 @@ import {
   upsertClinicalRecordToCloud,
   deleteClinicalRecordFromCloud,
   syncPatientsFromCloud,
+  getSameDayRecordId,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -266,10 +267,81 @@ export function ClinicalRecordsPage() {
   const [recallPeriod, setRecallPeriod] = useState<string>("");
   const [clinicalNotes, setClinicalNotes] = useState("");
 
-  const handleOpenNewExam = (patIdToUse?: string) => {
+  // Helper to load an existing clinical record into form state for continuing work
+  const loadExistingRecordIntoForm = (rec: ClinicalRecord) => {
+    setEditingRecordId(rec.id);
+    setSelectedPatientId(rec.patientId);
+    setActivePatientId(rec.patientId);
+    setExamActiveTab("history");
+    setChiefComplaint(rec.chiefComplaint || "");
+    setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
+    setSelectedMedicalHistory(rec.pastMedicalHistory || []);
+    setMedications(rec.medications || "");
+    setPhysicianName(rec.physicianName || "");
+    setPhysicianContact(rec.physicianContact || "");
+    setPastDentalHistory(rec.pastDentalHistory || "");
+    setExtraoralExam(rec.extraoralExamination || "");
+
+    setOdontogramData(rec.odontogramData || {});
+    const keys = Object.keys(rec.odontogramData || {});
+    setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
+
+    if (rec.dentitionType === "Edentulous") {
+      setMaxillaArchState("Edentulous");
+      setMandibleArchState("Edentulous");
+    } else {
+      setMaxillaArchState(rec.softTissueExamination?.includes("Maxilla: Edentulous") ? "Edentulous" : "Dentulous");
+      setMandibleArchState(rec.softTissueExamination?.includes("Mandible: Edentulous") ? "Edentulous" : "Dentulous");
+    }
+
+    setPeriodontalNotes(rec.periodontalStatus || "");
+    setOcclusionNotes(rec.occlusion || "");
+    setOrthodonticFindings(rec.orthodonticFindings || []);
+    setDiagnosisList(rec.diagnosis || []);
+    setRecallPeriod(rec.recallPeriod === "Not Specified" ? "" : rec.recallPeriod || "");
+    setClinicalNotes(rec.clinicalNotes || "");
+    setVitals(rec.vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
+
+    // Extract IOPA and CBCT selections if present in radiographs list
+    const rads = rec.investigations?.radiographs || [];
+    const plainRads = rads.filter((r) => !r.startsWith("IOPA:") && !r.startsWith("CBCT:"));
+    setSelectedRadiographs(plainRads);
+
+    const iopaEntry = rads.find((r) => r.startsWith("IOPA:"));
+    if (iopaEntry) {
+      const teethStr = iopaEntry.replace("IOPA: Teeth ", "").trim();
+      setIopaTeeth(teethStr ? teethStr.split(", ") : []);
+    } else {
+      setIopaTeeth([]);
+    }
+
+    setSelectedBloodTests(rec.investigations?.blood || []);
+    setIsFormOpen(true);
+  };
+
+  // CORE LOGIC UPDATE: Same-Day Encounter Grouping
+  const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
     const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
+
+    if (pId) {
+      // Check if this patient already has a clinical examination record created TODAY
+      const todayStr = new Date().toLocaleDateString("en-IN");
+      const existingTodayId = (typeof getSameDayRecordId === "function")
+        ? getSameDayRecordId(currentRecs, pId)
+        : currentRecs.find((r) => String(r.patientId) === String(pId) && r.date === todayStr)?.id;
+
+      if (existingTodayId) {
+        const existingRecord = currentRecs.find((r) => r.id === existingTodayId);
+        if (existingRecord) {
+          loadExistingRecordIntoForm(existingRecord);
+          return;
+        }
+      }
+    }
+
+    // New date / no record today: start clean for historical medicolegal separation
     setEditingRecordId(null);
     setExamActiveTab("history");
     setChiefComplaint("");
@@ -349,8 +421,9 @@ export function ClinicalRecordsPage() {
     localStorage.setItem(TOOTH_CONDITIONS_MASTER_KEY, JSON.stringify(toothConditionsMaster));
   }, [toothConditionsMaster]);
 
+  // Synchronize auto-open after data has loaded to prevent duplicate race conditions
   useEffect(() => {
-    const checkAutoOpen = () => {
+    if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         setSelectedPatientId(lockedId);
@@ -359,14 +432,24 @@ export function ClinicalRecordsPage() {
       const autoOpen = localStorage.getItem("clinic_auto_open_exam");
       if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_exam");
-        handleOpenNewExam(lockedId || "");
+        handleOpenNewExam(lockedId || "", records);
       }
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      handleOpenNewExam(lockedId || "", records);
     };
 
-    checkAutoOpen();
-    window.addEventListener("clinic_trigger_exam_modal", checkAutoOpen);
-    return () => window.removeEventListener("clinic_trigger_exam_modal", checkAutoOpen);
-  }, []);
+    window.addEventListener("clinic_trigger_exam_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_exam_modal", handleTrigger);
+  }, [records]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
@@ -864,41 +947,7 @@ export function ClinicalRecordsPage() {
                       <td className="px-5 py-3.5 text-right">
                         <ActionSuiteButtons
                           onView={() => setViewRecord(rec)}
-                          onEdit={() => {
-                            setEditingRecordId(rec.id);
-                            setSelectedPatientId(rec.patientId);
-                            setExamActiveTab("history");
-                            setChiefComplaint(rec.chiefComplaint);
-                            setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
-                            setSelectedMedicalHistory(rec.pastMedicalHistory || []);
-                            setMedications(rec.medications || "");
-                            setPhysicianName(rec.physicianName || "");
-                            setPhysicianContact(rec.physicianContact || "");
-                            setPastDentalHistory(rec.pastDentalHistory || "");
-                            setExtraoralExam(rec.extraoralExamination || "");
-                            
-                            // Restore Odontogram & Arch State correctly from notes or dentition type
-                            setOdontogramData(rec.odontogramData || {});
-                            const keys = Object.keys(rec.odontogramData || {});
-                            setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
-                            
-                            // If user saved dentitionType as Edentulous, set checkboxes
-                            if (rec.dentitionType === "Edentulous") {
-                              setMaxillaArchState("Edentulous");
-                              setMandibleArchState("Edentulous");
-                            } else {
-                              setMaxillaArchState(rec.softTissueExamination?.includes("Maxilla: Edentulous") ? "Edentulous" : "Dentulous");
-                              setMandibleArchState(rec.softTissueExamination?.includes("Mandible: Edentulous") ? "Edentulous" : "Dentulous");
-                            }
-
-                            setPeriodontalNotes(rec.periodontalStatus || "");
-                            setOcclusionNotes(rec.occlusion || "");
-                            setOrthodonticFindings(rec.orthodonticFindings || []);
-                            setDiagnosisList(rec.diagnosis || []);
-                            setRecallPeriod(rec.recallPeriod === "Not Specified" ? "" : rec.recallPeriod || "");
-                            setClinicalNotes(rec.clinicalNotes || "");
-                            setIsFormOpen(true);
-                          }}
+                          onEdit={() => loadExistingRecordIntoForm(rec)}
                           onPrint={() => {
                             setViewRecord(rec);
                             setTimeout(() => window.print(), 200);
@@ -922,7 +971,7 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. CLINICAL EXAMINATION MODAL (LOCKED HEIGHT FOR ROCK-SOLID STABILITY ACROSS TABS) */}
+      {/* 4. CLINICAL EXAMINATION MODAL */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl h-[90vh] max-h-[90vh] rounded-2xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
@@ -969,7 +1018,7 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* PHASED WORKSPACE TABS STRIP (UNIFORM HORIZONTAL LEVEL) */}
+            {/* PHASED WORKSPACE TABS STRIP */}
             <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-border bg-white flex items-center gap-1.5 overflow-x-auto shrink-0 shadow-2xs">
               <button
                 type="button"
@@ -1698,7 +1747,7 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
 
-              {/* TAB 3: IMPLANT PRE-REQUISITES WORKSPACE (REORGANIZED IN CLINICAL ORDER: EXTRA-ORAL, INTRA-ORAL, SOFT TISSUE, HARD TISSUE) */}
+              {/* TAB 3: IMPLANT PRE-REQUISITES WORKSPACE */}
               {examActiveTab === "implant" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/20 dark:bg-sky-950/20 p-5 shadow-sm">
@@ -2319,7 +2368,7 @@ export function ClinicalRecordsPage() {
               )}
             </div>
 
-            {/* PERSISTENT STICKY BOTTOM FOOTER (ALWAYS VISIBLE & ANCHORED) */}
+            {/* PERSISTENT STICKY BOTTOM FOOTER */}
             <div className="p-4 sm:px-6 border-t border-border bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] z-10">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Active Workspace:</span>
