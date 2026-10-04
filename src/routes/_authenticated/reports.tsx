@@ -20,7 +20,6 @@ import {
   syncReportsFromCloud,
   upsertReportToCloud,
   deleteReportFromCloud,
-  getSameDayRecordId,
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
@@ -28,8 +27,8 @@ export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
 });
 
-// Self-contained fallback resolver
-function getSameDayReportIdFallback(reports: PatientReport[], patientId: string): string | null {
+// Self-contained same-day encounter resolver
+function getSameDayReportId(reports: PatientReport[], patientId: string): string | null {
   if (!patientId) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
   const existing = reports.find(
@@ -59,7 +58,7 @@ export function ReportsPage() {
   const [reportNotes, setReportNotes] = useState("");
   const [uploadedFiles, setUploadedFiles] = useState<{ name: string; url: string; type: string }[]>([]);
 
-  // Helper to load existing report data into state for editing
+  // Load existing report data into form state for continuing work
   const loadExistingReportIntoForm = (rep: PatientReport) => {
     setEditingReportId(rep.id);
     setSelectedPatientId(rep.patientId);
@@ -76,17 +75,14 @@ export function ReportsPage() {
     setIsUploadModalOpen(true);
   };
 
-  // Open modal for uploading with Same-Day Encounter Grouping
+  // Open modal for uploading with same-day encounter grouping
   const openNewUpload = (patIdToUse?: string, currentReports = reports) => {
     const lockedId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(lockedId);
     if (lockedId) setActivePatientId(lockedId);
 
     if (lockedId) {
-      const existingTodayId = (typeof getSameDayRecordId === "function")
-        ? getSameDayRecordId(currentReports, lockedId)
-        : getSameDayReportIdFallback(currentReports, lockedId);
-
+      const existingTodayId = getSameDayReportId(currentReports, lockedId);
       if (existingTodayId) {
         const existingRep = currentReports.find((r) => r.id === existingTodayId);
         if (existingRep) {
