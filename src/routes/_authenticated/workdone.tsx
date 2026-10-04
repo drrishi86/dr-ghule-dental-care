@@ -23,6 +23,7 @@ import {
   Clock,
   CheckCircle2,
   Grid,
+  Zap,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -52,6 +53,47 @@ const IMPLANT_LIBRARY_KEY = "clinic_implant_library_master";
 const BONE_GRAFT_LIBRARY_KEY = "clinic_bone_graft_library_master";
 const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
 const SUTURE_LIBRARY_KEY = "clinic_suture_library_master";
+
+// Chairside One-Click Protocol Presets for Workdone
+const WORKDONE_PROTOCOLS = [
+  {
+    name: "Molar RCT (Full Protocol)",
+    desc: "Single-Sitting RCT completed with biomechanical preparation & hermetic seal",
+    postOp: "rct",
+    endo: {
+      accessOpening: "Trapezoidal molar access",
+      workingLength: "MB: 21mm, ML: 21mm, D: 20.5mm",
+      irrigationSolutions: ["5% Sod. Hypochlorite", "EDTA Solution", "Saline"],
+      irrigation: "Passive ultrasonic activation (PUI)",
+      obturation: "Warm vertical condensation with AH Plus sealer",
+    },
+  },
+  {
+    name: "Routine Extraction",
+    desc: "Atraumatic extraction done under 2% Lignocaine with 1:80000 adrenaline",
+    postOp: "extraction",
+  },
+  {
+    name: "Posterior Composite",
+    desc: "Class II cavity prep, selective etching, universal bond, nano-hybrid composite placed & polished",
+    postOp: "restoration",
+  },
+  {
+    name: "Ultrasonic Scaling",
+    desc: "Full mouth supra and subgingival ultrasonic scaling with betadine irrigation & polish",
+    postOp: "scaling",
+  },
+  {
+    name: "Crown Cementation",
+    desc: "Zirconia crown try-in checked for marginal fit, occlusion adjusted, cemented with resin-modified GIC",
+    postOp: "restoration",
+  },
+  {
+    name: "Periodontal Flap Surgery",
+    desc: "Full thickness mucoperiosteal flap reflected, debridement done, sutured with 3-0 Vicryl",
+    postOp: "flap",
+  },
+];
 
 function getSameDayWorkdoneId(records: WorkdoneItem[], patientId: string): string | null {
   if (!patientId) return null;
@@ -455,6 +497,25 @@ export function WorkdonePage() {
     } catch (e) {
       console.error("Error loading planned procedures:", e);
     }
+  };
+
+  const applyWorkdoneProtocol = (protocol: typeof WORKDONE_PROTOCOLS[0]) => {
+    const targetRowId = workLogRows[0]?.id;
+    if (!targetRowId) return;
+
+    setWorkLogRows(
+      workLogRows.map((r, idx) => {
+        if (idx === 0) {
+          return {
+            ...r,
+            procedureDone: protocol.desc,
+            postOpType: protocol.postOp,
+            endo: protocol.endo ? { ...r.endo, ...protocol.endo } : r.endo,
+          };
+        }
+        return r;
+      })
+    );
   };
 
   const loadExistingWorkdoneIntoForm = (rec: WorkdoneItem) => {
@@ -1021,7 +1082,7 @@ export function WorkdonePage() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Specialized Endo & Implant Modules (Systems, Grafts, Membranes, Sutures), tooth procedures log, Marathi post-op instructions sheet, and cloud sync.
+            Specialized Endo & Implant Modules (Systems, Grafts, Membranes, Sutures), 1-click clinical protocols, Marathi post-op instructions sheet, and cloud sync.
           </p>
         </div>
 
@@ -1249,6 +1310,29 @@ export function WorkdonePage() {
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            {/* ONE-CLICK CLINICAL PROTOCOLS BAR FOR OPERATORY SPEED */}
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 space-y-2 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1.5 uppercase tracking-wider">
+                  <Zap className="size-3.5 text-indigo-600" />
+                  Chairside Clinical Protocols (1-Click Fill & Endo/Post-Op Setup):
+                </span>
+                <span className="text-[10px] text-indigo-700 font-medium">Autofills procedure, endo checklist, & Marathi post-op sheet</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {WORKDONE_PROTOCOLS.map((prot) => (
+                  <button
+                    key={prot.name}
+                    type="button"
+                    onClick={() => applyWorkdoneProtocol(prot)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-900 font-bold text-xs shadow-2xs transition-all hover:scale-102 cursor-pointer"
+                  >
+                    <span>⚡ {prot.name}</span>
+                  </button>
+                ))}
               </div>
             </div>
 

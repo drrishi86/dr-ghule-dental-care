@@ -14,6 +14,7 @@ import {
   Trash2,
   CheckCircle2,
   Grid,
+  Zap,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -63,6 +64,17 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const PROCEDURES_MASTER_KEY = "clinic_procedures_master";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
+
+// Chairside One-Click Protocol Presets
+const PROTOCOL_PRESETS = [
+  { label: "Molar RCT + Zirconia", procedure: "RCT F/b Zirconia Crown", cost: 9500 },
+  { label: "Composite Restoration", procedure: "Restoration Composite", cost: 1200 },
+  { label: "Routine Extraction", procedure: "Extraction", cost: 800 },
+  { label: "Scaling & Polish", procedure: "Scaling", cost: 1000 },
+  { label: "Crown Zirconia", procedure: "Crown Zirconia", cost: 6500 },
+  { label: "Implant + Zirconia Crown", procedure: "Implant Supported Zirconia Crown", cost: 32000 },
+  { label: "Fluoride / Remineralization", procedure: "Fluoride Application", cost: 800 },
+];
 
 const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "Consultation", cost: 200 },
@@ -277,6 +289,27 @@ export function TreatmentPlanPage() {
     } else {
       setProcedureRows([
         { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
+      ]);
+    }
+  };
+
+  const applyProtocolPreset = (preset: { label: string; procedure: string; cost: number }) => {
+    const emptyRowIdx = procedureRows.findIndex((r) => !r.procedure.trim());
+    if (emptyRowIdx >= 0) {
+      setProcedureRows(
+        procedureRows.map((r, i) =>
+          i === emptyRowIdx ? { ...r, procedure: preset.procedure, cost: preset.cost } : r
+        )
+      );
+    } else {
+      setProcedureRows([
+        ...procedureRows,
+        {
+          id: `proc_${Date.now()}_${procedureRows.length + 1}`,
+          toothNo: "",
+          procedure: preset.procedure,
+          cost: preset.cost,
+        },
       ]);
     }
   };
@@ -628,7 +661,7 @@ export function TreatmentPlanPage() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Tooth-wise procedures autofetched from Clinical Exam, customizable charges, and live reception ledger syncing.
+            Tooth-wise procedures autofetched from Clinical Exam, one-click clinical protocol presets, and live reception ledger syncing.
           </p>
         </div>
 
@@ -833,6 +866,30 @@ export function TreatmentPlanPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            {/* ONE-CLICK CLINICAL PROTOCOL PRESETS BAR */}
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 shadow-2xs">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-extrabold text-blue-900 flex items-center gap-1.5 uppercase tracking-wider">
+                  <Zap className="size-3.5 text-blue-600" />
+                  Chairside Protocol Presets (1-Click Fill):
+                </span>
+                <span className="text-[10px] text-blue-700 font-medium">Click to populate procedure & standard fee</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {PROTOCOL_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applyProtocolPreset(preset)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100/70 border border-blue-200 text-blue-900 font-bold text-xs shadow-2xs transition-all hover:scale-102 cursor-pointer"
+                  >
+                    <span>+ {preset.label}</span>
+                    <span className="font-mono text-[10px] text-emerald-700 font-bold">₹{preset.cost}</span>
+                  </button>
+                ))}
               </div>
             </div>
 
