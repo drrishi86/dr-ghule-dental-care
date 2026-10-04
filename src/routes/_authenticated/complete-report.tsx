@@ -16,6 +16,10 @@ import {
   Receipt,
   SlidersHorizontal,
   Loader2,
+  Sparkles,
+  ArrowRight,
+  CheckCircle2,
+  User,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -37,6 +41,7 @@ import {
   syncBillsFromCloud,
   syncReceiptsFromCloud,
   deletePatientFromCloud,
+  getSameDayRecordId,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { generateAndSharePDF } from "@/lib/pdfShare";
@@ -168,14 +173,14 @@ export function CompleteReportPage() {
           cloudBills,
           cloudReceipts,
         ] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncClinicalRecordsFromCloud(),
-          syncReportsFromCloud(),
-          syncPrescriptionsFromCloud(),
-          syncTreatmentPlansFromCloud(),
-          syncWorkdoneFromCloud(),
-          syncBillsFromCloud(),
-          syncReceiptsFromCloud(),
+          syncPatientsFromCloud().catch(() => getLocalPatients()),
+          syncClinicalRecordsFromCloud().catch(() => []),
+          syncReportsFromCloud().catch(() => []),
+          syncPrescriptionsFromCloud().catch(() => []),
+          syncTreatmentPlansFromCloud().catch(() => []),
+          syncWorkdoneFromCloud().catch(() => []),
+          syncBillsFromCloud().catch(() => []),
+          syncReceiptsFromCloud().catch(() => []),
         ]);
 
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
@@ -239,7 +244,6 @@ export function CompleteReportPage() {
     setActivePatientId(patient.id);
 
     setIsSharingPdf(true);
-    // Allow DOM to render the printable-dossier container
     setTimeout(async () => {
       try {
         const cleanName = `Dossier-${patient.name.replace(/\s+/g, "-")}-${patient.registrationId}`;
@@ -275,7 +279,7 @@ export function CompleteReportPage() {
   const targetReceipts = targetPatient ? receipts.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
 
   return (
-    <div className="space-y-4 font-sans text-xs [text-decoration:none]">
+    <div className="space-y-6 font-sans text-xs [text-decoration:none]">
       {/* Print Style Fix to ensure clean full-page print */}
       <style>{`
         @media print {
@@ -298,71 +302,75 @@ export function CompleteReportPage() {
         }
       `}</style>
 
-      {/* Top Banner */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4 print:hidden">
+      {/* 1. TOP EXECUTIVE HEADER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 print:hidden">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <ClipboardList className="size-5 text-primary" />
-            Complete Patient Report Hub
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <ClipboardList className="size-3 text-blue-600" />
+            Consolidated Medical Dossier & Archives
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span>Complete Patient Report Hub</span>
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Consolidated comprehensive patient dossier with section-wise print controls and action controls.
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
+            Consolidated comprehensive patient dossier with section-wise print controls, clinical encounters, and accounting archives.
           </p>
         </div>
         {targetPatient && (
           <button
             onClick={() => setViewingPatient(targetPatient)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Eye className="size-4" />
-            View Dossier for {targetPatient.name.split(" ")[0]}
+            <span>View Dossier for {targetPatient.name.split(" ")[0]}</span>
           </button>
         )}
       </div>
 
-      {/* Search Bar */}
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs print:hidden">
-        <Search className="size-4 text-muted-foreground" />
+      {/* 2. GLOBAL SEARCH BAR */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors print:hidden">
+        <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search patient name or registration ID to generate complete dossier..."
+          placeholder="Search patient name, registration ID, or mobile number to generate complete dossier..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+          className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
+          <button type="button" onClick={() => setSearchTerm("")} className="text-slate-400 hover:text-slate-700 cursor-pointer">
             <X className="size-4" />
           </button>
         )}
       </div>
 
-      {/* Directory Dossier Selection Ledger */}
-      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs print:hidden">
+      {/* 3. DIRECTORY DOSSIER SELECTION LEDGER TABLE */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors print:hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3">Reg ID</th>
-                <th className="px-4 py-3">Patient Name</th>
-                <th className="px-4 py-3">Age / Gender</th>
-                <th className="px-4 py-3">Mobile</th>
-                <th className="px-4 py-3">Clinical Exams</th>
-                <th className="px-4 py-3">Reports</th>
-                <th className="px-4 py-3">Balance Due</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3.5 w-32">Reg ID</th>
+                <th className="px-5 py-3.5">Patient Details</th>
+                <th className="px-4 py-3.5 w-32">Age / Gender</th>
+                <th className="px-4 py-3.5 w-32">Mobile</th>
+                <th className="px-4 py-3.5 w-32">Clinical Exams</th>
+                <th className="px-4 py-3.5 w-32">Reports</th>
+                <th className="px-4 py-3.5 text-right w-32">Balance Due</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
                     Syncing patient dossier data from cloud...
                   </td>
                 </tr>
               ) : filteredPatients.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
                     No registered patients found. Register a patient to generate their complete dossier.
                   </td>
                 </tr>
@@ -371,21 +379,49 @@ export function CompleteReportPage() {
                   const patExams = clinicalRecords.filter((r) => String(r.patientId) === String(p.id));
                   const patReps = reports.filter((r) => String(r.patientId) === String(p.id));
                   return (
-                    <tr key={p.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{p.registrationId}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{p.name}</td>
-                      <td className="px-4 py-3">{p.age} yrs · {p.gender}</td>
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{p.mobile}</td>
-                      <td className="px-4 py-3 text-muted-foreground font-mono">{patExams.length} record(s)</td>
-                      <td className="px-4 py-3 text-muted-foreground font-mono">{patReps.length} file(s)</td>
-                      <td className="px-4 py-3 font-mono">
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
+                        <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
+                          {p.registrationId}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                            {(p.name || "P").charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-900">{p.name}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">
+                              Reg #{p.registrationId}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5">{p.age} yrs · {p.gender}</td>
+                      <td className="px-4 py-3.5 font-mono text-slate-600 font-medium">{p.mobile}</td>
+                      <td className="px-4 py-3.5">
+                        <span className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 text-[11px] font-mono text-slate-700">
+                          {patExams.length} record(s)
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 text-[11px] font-mono text-slate-700">
+                          {patReps.length} file(s)
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-right font-bold">
                         {p.outstandingBalance && p.outstandingBalance > 0 ? (
-                          <span className="font-bold text-destructive">₹{p.outstandingBalance}</span>
+                          <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-100">
+                            ₹{p.outstandingBalance}
+                          </span>
                         ) : (
-                          <span className="font-bold text-emerald-600">Settled</span>
+                          <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md border border-emerald-100">
+                            Settled
+                          </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => {
                             setSelectedPatientId(p.id);
@@ -416,27 +452,32 @@ export function CompleteReportPage() {
         </div>
       </div>
 
-      {/* Comprehensive Patient Dossier Modal */}
+      {/* 4. COMPREHENSIVE PATIENT DOSSIER MODAL */}
       {viewingPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-2 sm:p-4 print:p-0 print:bg-transparent print:static print:inset-auto">
-          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-4 text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 print:p-0 print:bg-transparent print:static print:inset-auto">
+          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-5 text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
             {/* Modal Header Toolbar (Hidden in Print) */}
-            <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3 gap-2">
-              <div>
-                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                  <ClipboardList className="size-4 text-primary" />
-                  Complete Patient Dossier: {viewingPatient.name}
-                </h2>
-                <p className="text-[10px] text-muted-foreground">
-                  Consolidated clinical history, diagnostics, prescriptions, treatments, and billing ledger.
-                </p>
+            <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <ClipboardList className="size-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold text-foreground">
+                    Complete Patient Dossier: {viewingPatient.name}
+                  </h2>
+                  <p className="text-[10px] text-muted-foreground font-medium">
+                    Consolidated clinical history, diagnostics, prescriptions, treatments, and billing ledger.
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
+
+              <div className="flex items-center gap-2.5">
                 <button
                   type="button"
                   disabled={isSharingPdf}
                   onClick={() => handleSharePatientPDF(viewingPatient)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
                 >
                   {isSharingPdf ? (
                     <>
@@ -453,14 +494,14 @@ export function CompleteReportPage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
                 >
                   <Printer className="size-3.5" />
                   Print Selected Sections
                 </button>
                 <button
                   onClick={() => setViewingPatient(null)}
-                  className="rounded-xl border border-border p-1 text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="rounded-xl border border-border p-1.5 text-muted-foreground hover:text-foreground cursor-pointer hover:bg-slate-100"
                 >
                   <X className="size-4" />
                 </button>
@@ -468,8 +509,8 @@ export function CompleteReportPage() {
             </div>
 
             {/* Section-Wise Print Controls (Hidden in Print) */}
-            <div className="print:hidden rounded-xl border border-border bg-muted/20 p-3 space-y-2 select-none">
-              <span className="font-bold text-foreground flex items-center gap-1.5 text-[11px]">
+            <div className="print:hidden rounded-2xl border border-border bg-slate-50/80 p-3.5 space-y-2 select-none shadow-2xs">
+              <span className="font-extrabold text-slate-800 flex items-center gap-1.5 text-[11px] uppercase tracking-wider">
                 <SlidersHorizontal className="size-3.5 text-primary" />
                 Section-Wise Print Controls:
               </span>
@@ -489,13 +530,13 @@ export function CompleteReportPage() {
                       key={sec.key}
                       type="button"
                       onClick={() => togglePrintSection(sec.key as keyof PrintSectionsConfig)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer select-none ${
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all cursor-pointer select-none shadow-2xs ${
                         isChecked
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "border-border bg-background text-muted-foreground"
+                          ? "bg-blue-600 text-white border-blue-700 shadow-xs"
+                          : "border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      {isChecked ? <Check className="size-3" /> : <X className="size-3" />}
+                      {isChecked ? <Check className="size-3.5" /> : <X className="size-3.5" />}
                       {sec.label}
                     </button>
                   );
@@ -513,14 +554,15 @@ export function CompleteReportPage() {
 
               {/* 1. Demographics Section */}
               {printConfig.demographics && (
-                <div className="rounded-xl border border-border/60 p-3.5 bg-muted/10 space-y-2">
-                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1">
+                <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/60 space-y-2.5 shadow-2xs">
+                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
+                    <User className="size-3.5" />
                     Patient Registration Details
                   </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
-                    <p><span className="text-muted-foreground">Reg ID:</span> <strong className="font-mono">{viewingPatient.registrationId}</strong></p>
-                    <p><span className="text-muted-foreground">Patient Name:</span> <strong>{viewingPatient.name}</strong></p>
-                    <p><span className="text-muted-foreground">Mobile:</span> <span className="font-mono">{viewingPatient.mobile}</span></p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                    <p><span className="text-muted-foreground">Reg ID:</span> <strong className="font-mono font-bold text-primary">{viewingPatient.registrationId}</strong></p>
+                    <p><span className="text-muted-foreground">Patient Name:</span> <strong className="font-bold text-slate-900">{viewingPatient.name}</strong></p>
+                    <p><span className="text-muted-foreground">Mobile:</span> <span className="font-mono font-medium">{viewingPatient.mobile}</span></p>
                     <p><span className="text-muted-foreground">Age / Gender:</span> {viewingPatient.age} yrs · {viewingPatient.gender}</p>
                     {viewingPatient.address && (
                       <p className="col-span-2"><span className="text-muted-foreground">Address:</span> {viewingPatient.address}</p>
@@ -536,12 +578,12 @@ export function CompleteReportPage() {
 
               {/* 2. Clinical Examination */}
               {printConfig.clinicalExam && targetExam && (
-                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
-                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
+                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
                     <Stethoscope className="size-3.5" />
                     Clinical Examination & Findings
                   </h3>
-                  <div className="space-y-1.5 text-xs">
+                  <div className="space-y-1.5 text-xs leading-relaxed">
                     {targetExam.chiefComplaint && (
                       <p><strong>Chief Complaint:</strong> {targetExam.chiefComplaint}</p>
                     )}
@@ -584,19 +626,19 @@ export function CompleteReportPage() {
 
               {/* 3. Diagnostic Reports & Scans */}
               {printConfig.investigations && targetReports.length > 0 && (
-                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
-                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
+                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
                     <FolderArchive className="size-3.5" />
                     Diagnostic Investigations & Scans
                   </h3>
                   <div className="space-y-3">
                     {targetReports.map((rep, i) => (
-                      <div key={i} className="text-xs space-y-1">
-                        <div className="flex justify-between font-semibold">
+                      <div key={i} className="text-xs space-y-1.5 bg-slate-50/60 p-3 rounded-xl border border-slate-200">
+                        <div className="flex justify-between font-bold">
                           <span>Report Type: {rep.reportType}</span>
-                          <span className="text-muted-foreground">{rep.date}</span>
+                          <span className="font-mono text-muted-foreground">{rep.date}</span>
                         </div>
-                        {rep.notes && <p className="text-muted-foreground">{rep.notes}</p>}
+                        {rep.notes && <p className="text-slate-600 font-medium">{rep.notes}</p>}
                         {rep.fileUrls && rep.fileUrls.length > 0 && (
                           <div className="grid grid-cols-4 gap-2 pt-1">
                             {rep.fileUrls.map((url, imgIdx) => (
@@ -604,7 +646,7 @@ export function CompleteReportPage() {
                                 key={imgIdx}
                                 src={url}
                                 alt="Diagnostic scan"
-                                className="h-20 w-full object-cover rounded border border-border/60"
+                                className="h-20 w-full object-cover rounded-xl border border-slate-200 shadow-2xs"
                               />
                             ))}
                           </div>
@@ -617,36 +659,36 @@ export function CompleteReportPage() {
 
               {/* 4. Prescriptions (Rx) */}
               {printConfig.prescriptions && targetPrescriptions.length > 0 && (
-                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
-                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
+                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
                     <FileText className="size-3.5" />
                     Prescriptions (Rx)
                   </h3>
                   {targetPrescriptions.map((pres, i) => {
                     const items = pres.items || (pres as any).medicines || [];
                     return (
-                      <div key={i} className="space-y-1.5">
+                      <div key={i} className="space-y-2">
                         <p className="font-bold text-[11px] text-muted-foreground">Issued on: {pres.date}</p>
-                        <table className="w-full text-left border border-border/40 text-xs">
-                          <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
+                        <table className="w-full text-left border border-slate-200 text-xs rounded-xl overflow-hidden">
+                          <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-600">
                             <tr>
-                              <th className="p-1.5">#</th>
-                              <th className="p-1.5">Medicine</th>
-                              <th className="p-1.5">Frequency</th>
-                              <th className="p-1.5">Instructions</th>
-                              <th className="p-1.5">Duration</th>
+                              <th className="p-2 w-10 text-center">#</th>
+                              <th className="p-2">Medicine</th>
+                              <th className="p-2">Frequency</th>
+                              <th className="p-2">Instructions</th>
+                              <th className="p-2">Duration</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y border-border/40">
+                          <tbody className="divide-y divide-slate-100">
                             {items.map((it: any, idx: number) => (
                               <tr key={idx}>
-                                <td className="p-1.5 font-mono">{idx + 1}</td>
-                                <td className="p-1.5 font-semibold">
+                                <td className="p-2 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                                <td className="p-2 font-bold text-slate-900">
                                   {it.medicineName || it.name} {it.dosage ? `(${it.dosage})` : ""}
                                 </td>
-                                <td className="p-1.5 font-mono">{it.frequency}</td>
-                                <td className="p-1.5">{it.instructions || it.timing || "—"}</td>
-                                <td className="p-1.5">{it.duration}</td>
+                                <td className="p-2 font-mono font-bold text-blue-700">{it.frequency}</td>
+                                <td className="p-2 text-slate-600">{it.instructions || it.timing || "—"}</td>
+                                <td className="p-2 font-semibold text-slate-700">{it.duration}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -659,39 +701,39 @@ export function CompleteReportPage() {
 
               {/* 5. Treatment Plan & Procedures */}
               {printConfig.treatmentPlan && targetPlans.length > 0 && (
-                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
-                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
+                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
                     <FlaskConical className="size-3.5" />
                     Treatment Plan & Procedures
                   </h3>
                   {targetPlans.map((tp, i) => {
                     const procs = tp.procedures || tp.items || [];
                     return (
-                      <div key={i} className="space-y-1.5">
+                      <div key={i} className="space-y-2">
                         <div className="flex justify-between text-xs font-semibold">
                           <span>Plan Date: {tp.date}</span>
-                          <span className="font-mono text-emerald-600 font-bold">
+                          <span className="font-mono text-emerald-700 font-bold">
                             Final Cost: ₹{tp.finalTreatmentCost ?? tp.netTotal ?? tp.totalAmount ?? 0}
                           </span>
                         </div>
-                        <table className="w-full text-left border border-border/40 text-xs">
-                          <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
+                        <table className="w-full text-left border border-slate-200 text-xs rounded-xl overflow-hidden">
+                          <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-600">
                             <tr>
-                              <th className="p-1.5 w-12">#</th>
-                              <th className="p-1.5 w-20">Tooth No.</th>
-                              <th className="p-1.5">Procedure</th>
-                              <th className="p-1.5 text-right w-24">Cost</th>
+                              <th className="p-2 w-12 text-center">#</th>
+                              <th className="p-2 w-24">Tooth No.</th>
+                              <th className="p-2">Procedure</th>
+                              <th className="p-2 text-right w-28">Cost</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-border/40">
+                          <tbody className="divide-y divide-slate-100">
                             {procs.map((p: any, pIdx: number) => (
                               <tr key={pIdx}>
-                                <td className="p-1.5 font-mono">{pIdx + 1}</td>
-                                <td className="p-1.5 font-mono">
+                                <td className="p-2 font-mono text-center text-slate-400 font-bold">{pIdx + 1}</td>
+                                <td className="p-2 font-mono font-bold text-blue-700">
                                   {p.toothNo || p.tooth ? `#${p.toothNo || p.tooth}` : "—"}
                                 </td>
-                                <td className="p-1.5">{p.procedure || p.procedureName}</td>
-                                <td className="p-1.5 font-mono text-right">₹{p.cost}</td>
+                                <td className="p-2 font-semibold text-slate-900">{p.procedure || p.procedureName}</td>
+                                <td className="p-2 font-mono text-right font-medium">₹{p.cost}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -704,25 +746,25 @@ export function CompleteReportPage() {
 
               {/* 6. Workdone Log */}
               {printConfig.workdone && targetWorkdone.length > 0 && (
-                <div className="rounded-xl border border-border/60 p-3.5 space-y-2">
-                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
+                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
                     <CheckSquare className="size-3.5" />
                     Workdone Clinical Log
                   </h3>
-                  <table className="w-full text-left border border-border/40 text-xs">
-                    <thead className="bg-muted/40 text-[10px] uppercase font-bold text-muted-foreground">
+                  <table className="w-full text-left border border-slate-200 text-xs rounded-xl overflow-hidden">
+                    <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-600">
                       <tr>
-                        <th className="p-1.5 w-24">Date</th>
-                        <th className="p-1.5">Procedures Performed</th>
-                        <th className="p-1.5 w-28">Status</th>
+                        <th className="p-2 w-28">Date</th>
+                        <th className="p-2">Procedures Performed</th>
+                        <th className="p-2 w-28">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border/40">
+                    <tbody className="divide-y divide-slate-100">
                       {targetWorkdone.map((w, i) => (
                         <tr key={i}>
-                          <td className="p-1.5 font-mono">{w.date}</td>
-                          <td className="p-1.5">{w.procedureDone}</td>
-                          <td className="p-1.5 font-bold">{w.status}</td>
+                          <td className="p-2 font-mono text-slate-500 font-medium">{w.date}</td>
+                          <td className="p-2 font-semibold text-slate-900">{w.procedureDone}</td>
+                          <td className="p-2 font-bold text-emerald-700">{w.status}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -732,8 +774,8 @@ export function CompleteReportPage() {
 
               {/* 7. Billing & Receipts */}
               {printConfig.billing && (
-                <div className="rounded-xl border border-border/60 p-3.5 space-y-2.5">
-                  <h3 className="font-bold text-xs text-primary uppercase border-b border-border/40 pb-1 flex items-center gap-1.5">
+                <div className="rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs bg-white">
+                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
                     <Receipt className="size-3.5" />
                     Billing & Receipts Ledger
                   </h3>
@@ -744,50 +786,50 @@ export function CompleteReportPage() {
                       const billPaid = b.paidAmount || (b as any).paid_amount || 0;
                       const billBal = b.balanceDue ?? (b as any).outstanding_balance ?? (b as any).outstandingBalance ?? 0;
                       return (
-                        <div key={i} className="text-xs space-y-1">
-                          <div className="flex justify-between font-semibold">
+                        <div key={i} className="text-xs space-y-1.5 bg-slate-50/60 p-3 rounded-xl border border-slate-200">
+                          <div className="flex justify-between font-bold">
                             <span>Invoice #{b.billNo || (b as any).bill_no}</span>
-                            <span className="font-mono">{b.date}</span>
+                            <span className="font-mono text-muted-foreground">{b.date}</span>
                           </div>
-                          <div className="grid grid-cols-3 gap-2 py-1.5 text-[11px] border-t border-border/40">
-                            <p>Total Bill: <strong className="font-mono">₹{billTot}</strong></p>
-                            <p>Amount Paid: <strong className="font-mono text-emerald-600">₹{billPaid}</strong></p>
-                            <p>Balance Due: <strong className="font-mono text-destructive">₹{billBal}</strong></p>
+                          <div className="grid grid-cols-3 gap-2 py-1.5 text-xs border-t border-slate-200">
+                            <p>Total Bill: <strong className="font-mono text-slate-900">₹{billTot}</strong></p>
+                            <p>Amount Paid: <strong className="font-mono text-emerald-700 font-bold">₹{billPaid}</strong></p>
+                            <p>Balance Due: <strong className="font-mono text-rose-600 font-bold">₹{billBal}</strong></p>
                           </div>
                         </div>
                       );
                     })
                   ) : (
-                    <div className="grid grid-cols-3 gap-2 py-1.5 text-[11px] border-b border-border/40">
-                      <p>Total Charges: <strong className="font-mono">₹{viewingPatient.totalCharges || 0}</strong></p>
-                      <p>Amount Paid: <strong className="font-mono text-emerald-600">₹{viewingPatient.totalPaid || 0}</strong></p>
-                      <p>Balance Due: <strong className="font-mono text-destructive">₹{viewingPatient.outstandingBalance || 0}</strong></p>
+                    <div className="grid grid-cols-3 gap-2 py-2 text-xs border-b border-slate-200 bg-slate-50 p-2.5 rounded-xl border">
+                      <p>Total Charges: <strong className="font-mono text-slate-900">₹{viewingPatient.totalCharges || 0}</strong></p>
+                      <p>Amount Paid: <strong className="font-mono text-emerald-700 font-bold">₹{viewingPatient.totalPaid || 0}</strong></p>
+                      <p>Balance Due: <strong className="font-mono text-rose-600 font-bold">₹{viewingPatient.outstandingBalance || 0}</strong></p>
                     </div>
                   )}
 
                   {/* All Accumulated Receipts Table */}
                   {targetReceipts.length > 0 && (
                     <div className="pt-2">
-                      <span className="font-bold text-[11px] block mb-1">
+                      <span className="font-bold text-[11px] block mb-1.5 uppercase text-slate-500 tracking-wider">
                         All Payment Receipts & Deposits ({targetReceipts.length}):
                       </span>
-                      <div className="rounded border border-border/60 overflow-hidden text-[10px]">
+                      <div className="rounded-xl border border-slate-200 overflow-hidden text-[10px]">
                         <table className="w-full text-left">
-                          <thead className="bg-muted/40 text-muted-foreground uppercase">
+                          <thead className="bg-slate-50 text-slate-600 uppercase font-bold">
                             <tr>
-                              <th className="p-1.5">Receipt No</th>
-                              <th className="p-1.5">Date</th>
-                              <th className="p-1.5">Mode</th>
-                              <th className="p-1.5 text-right">Amount</th>
+                              <th className="p-2">Receipt No</th>
+                              <th className="p-2">Date</th>
+                              <th className="p-2">Mode</th>
+                              <th className="p-2 text-right">Amount</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-border/60">
+                          <tbody className="divide-y divide-slate-100">
                             {targetReceipts.map((rec, i) => (
-                              <tr key={i} className="hover:bg-muted/10">
-                                <td className="p-1.5 font-mono font-bold text-foreground">{rec.receiptNo || rec.receipt_no}</td>
-                                <td className="p-1.5 font-mono text-foreground">{rec.date}</td>
-                                <td className="p-1.5 text-foreground">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
-                                <td className="p-1.5 font-mono text-right font-bold text-foreground">
+                              <tr key={i} className="hover:bg-slate-50/50">
+                                <td className="p-2 font-mono font-bold text-primary">{rec.receiptNo || rec.receipt_no}</td>
+                                <td className="p-2 font-mono">{rec.date}</td>
+                                <td className="p-2">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
+                                <td className="p-2 font-mono text-right font-bold text-emerald-700">
                                   ₹{rec.amount}
                                 </td>
                               </tr>
@@ -801,22 +843,22 @@ export function CompleteReportPage() {
               )}
 
               {/* Clean Signature Line */}
-              <div className="pt-6 flex justify-between items-end text-xs">
-                <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care System</p>
+              <div className="pt-6 flex justify-between items-end text-xs border-t border-slate-100">
+                <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care Practice Manager</p>
                 <div className="text-right">
-                  <p className="border-t border-border pt-1 font-bold">Doctor's Signature</p>
+                  <p className="border-t border-slate-300 pt-1 font-bold">Doctor's Signature</p>
                   <p className="text-[10px] text-muted-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
                 </div>
               </div>
             </div>
 
             {/* Modal Bottom Actions (Hidden in Print) */}
-            <div className="print:hidden flex justify-between items-center pt-2 border-t border-border">
+            <div className="print:hidden flex justify-between items-center pt-3 border-t border-slate-200">
               <button
                 type="button"
                 disabled={isSharingPdf}
                 onClick={() => handleSharePatientPDF(viewingPatient)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
               >
                 {isSharingPdf ? (
                   <>
@@ -831,18 +873,18 @@ export function CompleteReportPage() {
                 )}
               </button>
 
-              <div className="flex gap-2">
+              <div className="flex gap-2.5">
                 <button
                   type="button"
                   onClick={() => setViewingPatient(null)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
                 >
                   Close
                 </button>
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
                 >
                   <Printer className="size-3.5" />
                   Print Selected Sections
