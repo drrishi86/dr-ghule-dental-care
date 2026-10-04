@@ -21,17 +21,25 @@ import {
   X,
   Lock,
   ShieldAlert,
+  CloudCheck,
+  WifiOff,
+  ChevronRight,
+  ArrowRight,
+  Keyboard,
 } from "lucide-react";
 import {
   getCurrentUserSession,
   setCurrentUserSession,
   exportAllClinicData,
   restoreAllClinicData,
+  getActivePatientId,
+  getLocalPatients,
+  Patient,
 } from "@/lib/clinicStore";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: ({ location }) => {
-    // Intercept unauthorized URL visits and redirect to the root login page (/)
     if (typeof window !== "undefined") {
       const session = getCurrentUserSession();
       if (!session || !session.name) {
@@ -49,6 +57,14 @@ export const Route = createFileRoute("/_authenticated")({
 
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
+const CLINICAL_STAGES = [
+  { step: 1, label: "Registration", path: "/registration", key: "reg" },
+  { step: 2, label: "Clinical Exam", path: "/clinical-records", key: "exam" },
+  { step: 3, label: "Radiographs / Reports", path: "/reports", key: "reports" },
+  { step: 4, label: "Prescription", path: "/prescriptions", key: "rx" },
+  { step: 5, label: "Billing & Dossier", path: "/billing", key: "bill" },
+];
+
 export function AuthenticatedLayout() {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
@@ -56,10 +72,116 @@ export function AuthenticatedLayout() {
   const [user, setUser] = useState(() => getCurrentUserSession());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  // Active Patient State for Stepper
+  const [activePatient, setActivePatient] = useState<Patient | null>(null);
+  const [showHotkeysModal, setShowHotkeysModal] = useState(false);
+
   // Security: Dentist Mode Password Lock
   const [showRolePasswordModal, setShowRolePasswordModal] = useState(false);
   const [rolePassword, setRolePassword] = useState("");
   const [rolePasswordError, setRolePasswordError] = useState(false);
+
+  // Live Cloud-Sync & Network Monitor State
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [isCloudReachable, setIsCloudReachable] = useState<boolean>(true);
+
+  // Synchronize Active Patient for Global Stepper
+  const updateActivePatientFromStorage = () => {
+    const lockedId = getActivePatientId() || localStorage.getItem("clinic_active_patient_id");
+    if (lockedId) {
+      const pts = getLocalPatients();
+      const matched = pts.find((p) => String(p.id) === String(lockedId));
+      setActivePatient(matched || null);
+    } else {
+      setActivePatient(null);
+    }
+  };
+
+  useEffect(() => {
+    updateActivePatientFromStorage();
+    window.addEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
+    return () => window.removeEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
+  }, []);
+
+  // Chairside Operatory Hotkeys (Alt + N -> Next Stage, Alt + P -> Previous Stage, Alt + C -> Complete Report)
+  useEffect(() => {
+    const handleOperatoryHotkeys = (e: KeyboardEvent) => {
+      if (e.altKey) {
+        const key = e.key.toLowerCase();
+        const currentStageIdx = CLINICAL_STAGES.findIndex((s) => s.path === currentPath);
+
+        if (key === "n") {
+          e.preventDefault();
+          if (currentStageIdx >= 0 && currentStageIdx < CLINICAL_STAGES.length - 1) {
+            navigate({ to: CLINICAL_STAGES[currentStageIdx + 1].path as any });
+          } else if (currentStageIdx === -1) {
+            navigate({ to: "/clinical-records" as any });
+          }
+        } else if (key === "p") {
+          e.preventDefault();
+          if (currentStageIdx > 0) {
+            navigate({ to: CLINICAL_STAGES[currentStageIdx - 1].path as any });
+          }
+        } else if (key === "c") {
+          e.preventDefault();
+          navigate({ to: "/complete-report" as any });
+        } else if (key === "h") {
+          e.preventDefault();
+          setShowHotkeysModal((prev) => !prev);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleOperatoryHotkeys);
+    return () => window.removeEventListener("keydown", handleOperatoryHotkeys);
+  }, [currentPath, navigate]);
+
+  // Connectivity Monitor & Supabase Heartbeat
+  useEffect(() => {
+    const checkSupabaseHeartbeat = async () => {
+      if (!navigator.onLine) {
+        setIsOnline(false);
+        setIsCloudReachable(false);
+        return;
+      }
+      setIsOnline(true);
+      try {
+        const { error } = await supabase.from("clinic_settings").select("key").limit(1);
+        if (error && error.code !== "PGRST116") {
+          setIsCloudReachable(false);
+        } else {
+          setIsCloudReachable(true);
+        }
+      } catch {
+        setIsCloudReachable(false);
+      }
+    };
+
+    const handleOnline = () => {
+      setIsOnline(true);
+      checkSupabaseHeartbeat();
+      window.dispatchEvent(new Event("clinic_network_online"));
+    };
+
+    const handleOffline = () => {
+      setIsOnline(false);
+      setIsCloudReachable(false);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
+    checkSupabaseHeartbeat();
+    const interval = setInterval(checkSupabaseHeartbeat, 30000);
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      clearInterval(interval);
+    };
+  }, []);
 
   // Strict Client-Side Session Verification Guard
   useEffect(() => {
@@ -69,7 +191,7 @@ export function AuthenticatedLayout() {
     }
   }, [navigate]);
 
-  // 1. Read ?role= parameter, enforce it securely, then clean the URL
+  // Read ?role= parameter, enforce it securely, then clean the URL
   useEffect(() => {
     if (typeof window !== "undefined") {
       const urlParams = new URLSearchParams(window.location.search);
@@ -179,7 +301,6 @@ export function AuthenticatedLayout() {
     }
   };
 
-  // 13 Full Clinic Modules with Lucide vector icons
   const allNavLinks = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard, receptionistAllowed: true, group: "General" },
     { label: "Registration", path: "/registration", icon: Users, receptionistAllowed: true, group: "Patients" },
@@ -257,6 +378,9 @@ export function AuthenticatedLayout() {
     );
   }
 
+  const isFullyConnected = isOnline && isCloudReachable;
+  const currentStageIndex = CLINICAL_STAGES.findIndex((s) => s.path === currentPath);
+
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-slate-50/60 font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
       
@@ -280,16 +404,29 @@ export function AuthenticatedLayout() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          <div
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border shadow-2xs ${
+              isFullyConnected
+                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                : "bg-amber-50 text-amber-700 border-amber-200 animate-pulse"
+            }`}
+          >
+            <span
+              className={`size-1.5 rounded-full ${
+                isFullyConnected ? "bg-emerald-500" : "bg-amber-500 animate-ping"
+              }`}
+            />
+            <span>{isFullyConnected ? "Synced" : "Offline"}</span>
+          </div>
+
           <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/70 shadow-2xs">
             {user.role === "dentist" ? "Doctor" : "Reception"}
           </span>
         </div>
       </header>
 
-      {/* ---------------- 2. SMOOTH ANIMATED MOBILE SLIDE-OVER DRAWER (lg:hidden) ---------------- */}
-      
-      {/* Backdrop Fade */}
+      {/* ---------------- 2. MOBILE SLIDE-OVER DRAWER ---------------- */}
       <div
         className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden z-40 ${
           mobileMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -298,7 +435,6 @@ export function AuthenticatedLayout() {
         aria-hidden="true"
       />
 
-      {/* Sliding Drawer */}
       <div
         className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white shadow-2xl ring-1 ring-slate-900/5 transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
@@ -411,9 +547,9 @@ export function AuthenticatedLayout() {
         </div>
       </div>
 
-      {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR (hidden lg:flex) ---------------- */}
+      {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR ---------------- */}
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)]">
-        <div className="p-4 space-y-4">
+        <div className="p-4 space-y-3">
           {/* Clinic Brand Card */}
           <div className="flex items-center gap-3 p-2 bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl border border-slate-200/60 shadow-2xs">
             <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-xs ring-2 ring-blue-500/20">
@@ -427,6 +563,39 @@ export function AuthenticatedLayout() {
                 <span>Root Canal & Implant</span>
               </p>
             </div>
+          </div>
+
+          {/* Persistent Live Cloud Sync Indicator Pill (Directly Under Brand at Top) */}
+          <div
+            className={`flex items-center justify-between px-3 py-1.5 rounded-xl border transition-all text-[11px] font-semibold ${
+              isFullyConnected
+                ? "bg-emerald-50/70 border-emerald-200/80 text-emerald-800"
+                : "bg-amber-50 border-amber-200 text-amber-800"
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <span className="relative flex size-2">
+                {isFullyConnected ? (
+                  <>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full size-2 bg-emerald-500" />
+                  </>
+                ) : (
+                  <>
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full size-2 bg-amber-500" />
+                  </>
+                )}
+              </span>
+              <span className="truncate">
+                {isFullyConnected ? "Cloud Sync Active" : "Offline · Local Buffer"}
+              </span>
+            </div>
+            {isFullyConnected ? (
+              <CloudCheck className="size-3.5 text-emerald-600 shrink-0" />
+            ) : (
+              <WifiOff className="size-3.5 text-amber-600 shrink-0 animate-pulse" />
+            )}
           </div>
 
           {/* Navigation Links */}
@@ -531,8 +700,90 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA ---------------- */}
-      <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-5 sm:py-7 max-w-7xl pb-8">
+      {/* ---------------- 4. MAIN CONTENT AREA & CHAIRSIDE FLOW STEPPER ---------------- */}
+      <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-10 space-y-4">
+        
+        {/* Top Operatory Toolbar */}
+        {activePatient && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs hover:border-slate-300 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                {activePatient.name.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-extrabold text-xs text-slate-900 truncate">{activePatient.name}</span>
+                  <span className="font-mono tabular-nums text-[10px] font-bold bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded border border-blue-100">
+                    {activePatient.registrationId}
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-400 font-medium">
+                  {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""} · Chairside Active
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none py-1">
+              {CLINICAL_STAGES.map((st, idx) => {
+                const isActive = currentPath === st.path;
+                const isPassed = currentStageIndex > idx;
+                return (
+                  <button
+                    key={st.key}
+                    type="button"
+                    onClick={() => navigate({ to: st.path as any })}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                      isActive
+                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-2xs scale-102"
+                        : isPassed
+                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                        : "bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100 hover:text-slate-800"
+                    }`}
+                  >
+                    <span className="size-4 rounded-full bg-black/10 flex items-center justify-center text-[10px] font-mono">
+                      {st.step}
+                    </span>
+                    <span>{st.label}</span>
+                    {idx < CLINICAL_STAGES.length - 1 && (
+                      <ChevronRight className="size-3 opacity-40 ml-0.5" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {currentStageIndex < CLINICAL_STAGES.length - 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (currentStageIndex >= 0) {
+                      navigate({ to: CLINICAL_STAGES[currentStageIndex + 1].path as any });
+                    } else {
+                      navigate({ to: "/clinical-records" as any });
+                    }
+                  }}
+                  title="Auto-Advance to Next Clinical Stage (Alt + N)"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                >
+                  <span>Advance</span>
+                  <ArrowRight className="size-3 text-slate-300" />
+                  <kbd className="hidden sm:inline font-mono text-[9px] bg-slate-700 px-1 rounded ml-1">Alt+N</kbd>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowHotkeysModal(true)}
+                title="View Operatory Hotkeys (Alt + H)"
+                className="p-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 transition cursor-pointer shadow-2xs"
+              >
+                <Keyboard className="size-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         <Outlet key={user.role} />
       </main>
 
