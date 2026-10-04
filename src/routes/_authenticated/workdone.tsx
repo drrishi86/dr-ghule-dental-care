@@ -18,6 +18,10 @@ import {
   Layers,
   Trash2,
   Scissors,
+  Sparkles,
+  ArrowRight,
+  Clock,
+  CheckCircle2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -26,6 +30,8 @@ import {
   WorkdoneItem,
   syncPatientsFromCloud,
   AppointmentRecord,
+  getSameDayRecordId,
+  getLocalPatients,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { generateAndSharePDF } from "@/lib/pdfShare";
@@ -44,6 +50,17 @@ const IMPLANT_LIBRARY_KEY = "clinic_implant_library_master";
 const BONE_GRAFT_LIBRARY_KEY = "clinic_bone_graft_library_master";
 const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
 const SUTURE_LIBRARY_KEY = "clinic_suture_library_master";
+
+// Self-contained Same-Day Encounter Resolver fallback
+function getSameDayWorkdoneId(records: WorkdoneItem[], patientId: string): string | null {
+  if (!patientId) return null;
+  const todayStr = new Date().toLocaleDateString("en-IN");
+  const todayIso = new Date().toISOString().split("T")[0];
+  const existing = records.find(
+    (r) => String(r.patientId) === String(patientId) && (r.date === todayStr || r.date === todayIso)
+  );
+  return existing ? existing.id : null;
+}
 
 interface EndoDetails {
   accessOpening?: string;
@@ -348,7 +365,7 @@ export function WorkdonePage() {
   useEffect(() => {
     async function loadCloudData() {
       try {
-        const cloudPts = await syncPatientsFromCloud();
+        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
 
         const { data: plansData } = await supabase
@@ -439,10 +456,72 @@ export function WorkdonePage() {
     }
   };
 
-  const openNewWorkdone = (patIdToUse?: string) => {
+  const loadExistingWorkdoneIntoForm = (rec: WorkdoneItem) => {
+    setEditingRecordId(rec.id);
+    setSelectedPatientId(rec.patientId);
+    setActivePatientId(rec.patientId);
+    setOpenEndoRowId(null);
+    setOpenImplantRowId(null);
+    setWorkLogRows([
+      {
+        id: `wrow_${Date.now()}`,
+        date: rec.date || new Date().toISOString().split("T")[0],
+        procedureDone: rec.procedureDone || "",
+        endo: {
+          accessOpening: "",
+          workingLength: "",
+          irrigation: "",
+          irrigationSolutions: [],
+          obturation: "",
+        },
+        implants: [
+          {
+            id: `imp_item_${Date.now()}_1`,
+            toothNo: "",
+            rehabTypes: ["Single Tooth"],
+            companyName: "",
+            implantSystem: "",
+            implantType: "",
+            size: "",
+            abutmentType: "",
+            prosthesisType: "",
+            boneGraft: "",
+            membrane: "",
+            sutureMaterial: "",
+            otherNotes: "",
+          },
+        ],
+        nextAppointmentDate: rec.nextAppointmentDate || "",
+        nextAppointmentSlot: rec.nextAppointmentSlot || "10:00 AM",
+        postOpType: "extraction",
+      },
+    ]);
+    setTreatmentStatus((rec.status as any) || "Pending");
+    loadPlannedProceduresForPatient(rec.patientId);
+    setIsModalOpen(true);
+  };
+
+  // Same-Day Encounter Grouping for Workdone
+  const openNewWorkdone = (patIdToUse?: string, currentList = workdoneRecords) => {
     const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
+    if (pId) localStorage.setItem("clinic_active_patient_id", pId);
+
+    if (pId) {
+      const existingTodayId = (typeof getSameDayRecordId === "function")
+        ? getSameDayRecordId(currentList, pId)
+        : getSameDayWorkdoneId(currentList, pId);
+
+      if (existingTodayId) {
+        const existingRec = currentList.find((w) => w.id === existingTodayId);
+        if (existingRec) {
+          loadExistingWorkdoneIntoForm(existingRec);
+          return;
+        }
+      }
+    }
+
     setEditingRecordId(null);
     setOpenEndoRowId(null);
     setOpenImplantRowId(null);
@@ -495,7 +574,7 @@ export function WorkdonePage() {
   };
 
   useEffect(() => {
-    const checkAndTrigger = () => {
+    if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         setSelectedPatientId(lockedId);
@@ -504,13 +583,24 @@ export function WorkdonePage() {
       const shouldAutoOpen = localStorage.getItem("clinic_auto_open_workdone") === "true";
       if (shouldAutoOpen) {
         localStorage.removeItem("clinic_auto_open_workdone");
-        openNewWorkdone(lockedId || "");
+        openNewWorkdone(lockedId || "", workdoneRecords);
       }
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    const checkAndTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      openNewWorkdone(lockedId || "", workdoneRecords);
     };
-    checkAndTrigger();
+
     window.addEventListener("clinic_trigger_workdone_modal", checkAndTrigger);
     return () => window.removeEventListener("clinic_trigger_workdone_modal", checkAndTrigger);
-  }, []);
+  }, [workdoneRecords]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
@@ -665,7 +755,6 @@ export function WorkdonePage() {
               if (item.id === impSubId) {
                 const updatedItem = { ...item, [field]: value };
 
-                // Cascading System Autofetch
                 if (field === "implantSystem") {
                   const cleanVal = String(value || "").toLowerCase().trim();
                   const matchedSys = implantLibraries.find((sys: any) => {
@@ -780,7 +869,6 @@ export function WorkdonePage() {
         .map((r) => {
           let desc = r.procedureDone;
 
-          // Endo Notes
           const e = r.endo;
           const endoParts: string[] = [];
           if (e?.accessOpening) endoParts.push(`Access: ${e.accessOpening}`);
@@ -795,7 +883,6 @@ export function WorkdonePage() {
             desc = desc ? `${desc} [Endo: ${endoParts.join(" | ")}]` : `Endo: ${endoParts.join(" | ")}`;
           }
 
-          // Implant Notes
           const impList = r.implants || [];
           const activeImplants = impList.filter(
             (imp) =>
@@ -923,7 +1010,7 @@ export function WorkdonePage() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 font-sans text-xs">
       {/* Print Specific CSS */}
       <style>{`
         @media print {
@@ -946,68 +1033,76 @@ export function WorkdonePage() {
         }
       `}</style>
 
-      {/* Top Banner */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+      {/* 1. TOP EXECUTIVE HEADER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <CheckSquare className="size-5 text-primary" />
-            Workdone Manager & Clinical Work Log
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <CheckSquare className="size-3 text-blue-600" />
+            Operative Log & Clinical Procedure Suite
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span>Workdone Manager & Clinical Work Log</span>
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
             Specialized Endo & Implant Modules (Systems, Grafts, Membranes, Sutures), tooth procedures log, Marathi post-op instructions sheet, and cloud sync.
           </p>
         </div>
-        <button
-          onClick={() => openNewWorkdone()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-95 transition cursor-pointer"
-        >
-          <Plus className="size-4" />
-          + Add Workdone
-        </button>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => openNewWorkdone()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            <span>+ Add Workdone</span>
+          </button>
+        </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
-        <Search className="size-4 text-muted-foreground" />
+      {/* 2. GLOBAL SEARCH BAR */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
+        <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search work done by patient name, registration ID, or procedure..."
+          placeholder="Search work done by Patient Name, Registration ID, Date, or Procedure..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+          className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
+          <button type="button" onClick={() => setSearchTerm("")} className="text-slate-400 hover:text-slate-700 cursor-pointer">
             <X className="size-4" />
           </button>
         )}
       </div>
 
-      {/* Recorded Work Log Ledger */}
-      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+      {/* 3. RECORDED WORK LOG LEDGER TABLE */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Reg ID</th>
-                <th className="px-4 py-3">Patient Name</th>
-                <th className="px-4 py-3">Workdone Description</th>
-                <th className="px-4 py-3">Next Appointment</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions & Post-Op Sheets</th>
+                <th className="px-4 py-3.5 w-24">Date</th>
+                <th className="px-4 py-3.5 w-32">Reg ID</th>
+                <th className="px-5 py-3.5">Patient Details</th>
+                <th className="px-4 py-3.5">Workdone Description</th>
+                <th className="px-4 py-3.5">Next Appointment</th>
+                <th className="px-3 py-3.5 w-28">Status</th>
+                <th className="px-5 py-3.5 text-right">Actions & Post-Op Sheets</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
                     Syncing workdone records from cloud...
                   </td>
                 </tr>
               ) : filteredWorkdone.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
                     No clinical work recorded yet. Click &quot;+ Add Workdone&quot; to log treatment.
                   </td>
                 </tr>
@@ -1015,35 +1110,52 @@ export function WorkdonePage() {
                 filteredWorkdone.map((record) => {
                   const pat = patients.find((p) => String(p.id) === String(record.patientId)) || patients[0];
                   return (
-                    <tr key={record.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{record.date}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{pat?.registrationId || record.registrationId || "—"}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || record.patientName || "Unknown"}</td>
-                      <td className="px-4 py-3 text-foreground">{record.procedureDone}</td>
-                      <td className="px-4 py-3 font-mono text-muted-foreground">
+                    <tr key={record.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{record.date}</td>
+                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
+                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                          {pat?.registrationId || record.registrationId || "—"}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                            {(pat?.name || record.patientName || "P").charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-900">{pat?.name || record.patientName || "Unknown Patient"}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">
+                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={record.procedureDone}>
+                        {record.procedureDone}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-slate-600">
                         {record.nextAppointmentDate ? (
-                          <span className="inline-flex items-center gap-1 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 font-bold px-2 py-0.5 text-[11px]">
-                            <CalendarCheck className="size-3" />
+                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-700 font-bold px-2.5 py-1 text-[11px] shadow-2xs">
+                            <CalendarCheck className="size-3 text-indigo-600" />
                             {record.nextAppointmentDate} {record.nextAppointmentSlot}
                           </span>
                         ) : (
                           "—"
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-3.5">
                         <span
-                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                          className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold border uppercase tracking-wider ${
                             record.status === "Completed"
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                              : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border-amber-200"
                           }`}
                         >
                           {record.status === "Completed" ? "Completed" : "Pending"}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                          {/* Post-Op Sheet Button */}
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
                           <button
                             type="button"
                             onClick={() => {
@@ -1059,56 +1171,15 @@ export function WorkdonePage() {
                               setViewingRecord(record);
                             }}
                             title="Post-Op Instructions Sheet"
-                            className="inline-flex items-center gap-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 px-2 py-1 text-[11px] font-bold text-indigo-600 transition cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition cursor-pointer shadow-2xs"
                           >
                             <FileText className="size-3" />
                             <span>Post-Op Sheet</span>
                           </button>
 
-                          {/* Centralized ActionSuiteButtons Component */}
                           <ActionSuiteButtons
                             onView={() => setViewingRecord(record)}
-                            onEdit={() => {
-                              setEditingRecordId(record.id);
-                              setSelectedPatientId(record.patientId);
-                              setWorkLogRows([
-                                {
-                                  id: `wrow_${Date.now()}`,
-                                  date: record.date,
-                                  procedureDone: record.procedureDone,
-                                  endo: {
-                                    accessOpening: "",
-                                    workingLength: "",
-                                    irrigation: "",
-                                    irrigationSolutions: [],
-                                    obturation: "",
-                                  },
-                                  implants: [
-                                    {
-                                      id: `imp_item_${Date.now()}_1`,
-                                      toothNo: "",
-                                      rehabTypes: ["Single Tooth"],
-                                      companyName: "",
-                                      implantSystem: "",
-                                      implantType: "",
-                                      size: "",
-                                      abutmentType: "",
-                                      prosthesisType: "",
-                                      boneGraft: "",
-                                      membrane: "",
-                                      sutureMaterial: "",
-                                      otherNotes: "",
-                                    },
-                                  ],
-                                  nextAppointmentDate: record.nextAppointmentDate || "",
-                                  nextAppointmentSlot: record.nextAppointmentSlot || "10:00 AM",
-                                  postOpType: "extraction",
-                                },
-                              ]);
-                              setTreatmentStatus((record.status as any) || "Pending");
-                              loadPlannedProceduresForPatient(record.patientId);
-                              setIsModalOpen(true);
-                            }}
+                            onEdit={() => loadExistingWorkdoneIntoForm(record)}
                             onPrint={() => {
                               setViewingRecord(record);
                               setTimeout(() => window.print(), 200);
@@ -1142,50 +1213,59 @@ export function WorkdonePage() {
         </div>
       </div>
 
-      {/* Add Workdone Modal with Endo & Implant Modules */}
+      {/* 4. WORKDONE FORM MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-2 sm:p-4">
-          <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[750px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
+          <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[750px] max-h-[96vh] overflow-y-auto space-y-5 text-xs font-sans">
+            {/* Modal Top Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <div>
-                <h2 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
-                  <CheckSquare className="size-4 text-primary" />
-                  {editingRecordId ? "Edit Workdone Entry" : "Add Workdone & Treatment Log"}
-                </h2>
-                <p className="text-[11px] text-muted-foreground">
-                  Record procedures performed, access specialized Endo & Implant modules, sync next appointment, and select post-op instructions sheet.
-                </p>
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <CheckSquare className="size-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold text-foreground">
+                    {editingRecordId ? "Edit Workdone Entry" : "Add Workdone & Treatment Log"}
+                  </h2>
+                  <p className="text-[10px] text-muted-foreground font-medium">
+                    Dr. Ghule Dental Care & Root Canal Centre · Specialized Endo & Implant Operative Records
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1 rounded-lg hover:bg-slate-100">
                 <X className="size-4" />
               </button>
             </div>
 
-            {/* Patient Header & Directory Search */}
-            <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Patient Header Card */}
+            <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className="flex-1">
-                <label className="block font-bold text-foreground mb-1">
-                  Patient Name (Locked In)
-                </label>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
+                  Selected Patient Profile
+                </span>
                 {activePatient ? (
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-primary">{activePatient.name}</span>
-                    <span className="font-mono text-muted-foreground text-xs">({activePatient.registrationId})</span>
-                    <span className="text-muted-foreground text-xs">· {activePatient.age} yrs · {activePatient.gender}</span>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
+                    <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                      Reg: {activePatient.registrationId}
+                    </span>
+                    <span className="text-slate-600 font-semibold text-xs">
+                      · {activePatient.age} yrs · {activePatient.gender}
+                    </span>
                   </div>
                 ) : (
-                  <p className="text-muted-foreground">Select a patient from directory:</p>
+                  <p className="text-destructive font-bold">No patient locked in.</p>
                 )}
               </div>
 
-              <div className="w-full sm:w-64">
-                <label className="block text-[10px] uppercase font-bold text-muted-foreground mb-1">
-                  Search Patient Directory
+              <div className="w-full sm:w-72">
+                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                  Change Patient
                 </label>
                 <select
                   value={selectedPatientId}
                   onChange={(e) => handlePatientSelectChange(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                 >
                   <option value="">-- Choose Patient --</option>
                   {patients.map((p) => (
@@ -1199,8 +1279,8 @@ export function WorkdonePage() {
 
             {/* Quick Suggestions from Planned Procedures */}
             {plannedProcedures.length > 0 && (
-              <div className="rounded-xl border border-border/80 bg-muted/20 p-2.5 space-y-1.5">
-                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider block">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3 space-y-2 shadow-2xs">
+                <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">
                   Planned Procedures for this Patient (Click to populate):
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -1230,7 +1310,7 @@ export function WorkdonePage() {
                           }
                         }
                       }}
-                      className="rounded-lg border border-primary/30 bg-primary/10 hover:bg-primary/20 px-2 py-1 text-[11px] font-semibold text-primary transition cursor-pointer"
+                      className="rounded-xl border border-blue-200 bg-white hover:bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 transition cursor-pointer shadow-2xs"
                     >
                       + {proc}
                     </button>
@@ -1242,32 +1322,34 @@ export function WorkdonePage() {
             {/* Work Log Rows Table */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-foreground">Workdone Details</span>
+                <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
+                  Workdone Operative Entries ({workLogRows.length})
+                </span>
                 <button
                   type="button"
                   onClick={handleAddRow}
-                  className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 px-3 py-1.5 text-xs font-bold shadow-2xs transition-all cursor-pointer"
                 >
                   <Plus className="size-3.5" />
                   + Add Row
                 </button>
               </div>
 
-              <div className="rounded-xl border border-border overflow-visible">
+              <div className="rounded-2xl border border-slate-200 overflow-visible bg-white shadow-xs">
                 <table className="w-full text-left">
-                  <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
                     <tr>
-                      <th className="p-2.5 w-10">#</th>
-                      <th className="p-2.5 w-28">Date</th>
-                      <th className="p-2.5">Workdone Description</th>
-                      <th className="p-2.5 w-32">Endo Module</th>
-                      <th className="p-2.5 w-32">Implant Module</th>
-                      <th className="p-2.5 w-40">Post-Op Sheet</th>
-                      <th className="p-2.5 w-48">Next Appointment</th>
-                      <th className="p-2.5 w-8 text-right"></th>
+                      <th className="p-3 w-10 text-center">#</th>
+                      <th className="p-3 w-32">Date</th>
+                      <th className="p-3">Workdone Description</th>
+                      <th className="p-3 w-36">Endo Module</th>
+                      <th className="p-3 w-36">Implant Module</th>
+                      <th className="p-3 w-44">Post-Op Sheet</th>
+                      <th className="p-3 w-56">Next Appointment</th>
+                      <th className="p-3 w-10 text-right"></th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/60">
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
                     {workLogRows.map((row, idx) => {
                       const isEndoOpen = openEndoRowId === row.id;
                       const hasEndoData = Boolean(
@@ -1295,66 +1377,66 @@ export function WorkdonePage() {
                       );
 
                       return (
-                        <tr key={row.id}>
-                          <td className="p-2.5 font-mono text-muted-foreground">{idx + 1}</td>
-                          <td className="p-2.5">
+                        <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="p-3 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                          <td className="p-3">
                             <input
                               type="date"
                               value={row.date}
                               onChange={(e) => handleUpdateRow(row.id, "date", e.target.value)}
-                              className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs"
                             />
                           </td>
-                          <td className="p-2.5">
+                          <td className="p-3">
                             <input
                               type="text"
-                              placeholder="e.g. Tooth #46 implant placed / BMP done..."
+                              placeholder="e.g. Tooth #46 implant placed / BMP completed..."
                               value={row.procedureDone}
                               onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
-                              className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-primary"
+                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs text-slate-900"
                             />
                           </td>
 
                           {/* 1. ENDO MODULE COLUMN */}
-                          <td className="p-2.5 relative">
+                          <td className="p-3 relative">
                             <button
                               type="button"
                               onClick={() => {
                                 setOpenEndoRowId(isEndoOpen ? null : row.id);
                                 if (!isEndoOpen) setOpenImplantRowId(null);
                               }}
-                              className={`w-full inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                              className={`w-full inline-flex items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
                                 hasEndoData
-                                  ? "bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300"
-                                  : "border-border bg-background text-muted-foreground hover:bg-muted"
+                                  ? "bg-purple-50 text-purple-800 border-purple-300"
+                                  : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                               }`}
                             >
-                              <span className="flex items-center gap-1">
-                                <Activity className="size-3 text-purple-600" />
-                                {hasEndoData ? "Endo Recorded" : "Endo Module"}
+                              <span className="flex items-center gap-1.5">
+                                <Activity className="size-3.5 text-purple-600" />
+                                {hasEndoData ? "Endo Logged" : "Endo Module"}
                               </span>
                               <ChevronDown className={`size-3 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
                             </button>
 
                             {isEndoOpen && (
-                              <div className="absolute right-0 top-full z-50 mt-1 w-96 rounded-2xl border border-purple-300 bg-card p-4 shadow-2xl space-y-3 dark:border-purple-800">
-                                <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                                  <span className="font-bold text-xs text-purple-700 dark:text-purple-300 flex items-center gap-1.5">
-                                    <Activity className="size-3.5" />
+                              <div className="absolute right-0 top-full z-50 mt-1.5 w-96 rounded-2xl border border-purple-200 bg-white p-4.5 shadow-2xl space-y-3.5">
+                                <div className="flex items-center justify-between border-b border-purple-100 pb-2">
+                                  <span className="font-extrabold text-xs text-purple-900 flex items-center gap-1.5">
+                                    <Activity className="size-4 text-purple-600" />
                                     Endodontic Clinical Log (Row #{idx + 1})
                                   </span>
                                   <button
                                     type="button"
                                     onClick={() => setOpenEndoRowId(null)}
-                                    className="text-muted-foreground hover:text-foreground cursor-pointer"
+                                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
                                   >
-                                    <X className="size-3.5" />
+                                    <X className="size-4" />
                                   </button>
                                 </div>
 
-                                <div className="space-y-2 text-xs">
+                                <div className="space-y-2.5 text-xs">
                                   <div>
-                                    <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                                       1. Access Opening:
                                     </label>
                                     <input
@@ -1362,12 +1444,12 @@ export function WorkdonePage() {
                                       placeholder="e.g. Triangular / Trapezoidal / Modified..."
                                       value={row.endo?.accessOpening || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "accessOpening", e.target.value)}
-                                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-500"
+                                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs"
                                     />
                                   </div>
 
                                   <div>
-                                    <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                                       2. Working Length (WL):
                                     </label>
                                     <input
@@ -1375,15 +1457,15 @@ export function WorkdonePage() {
                                       placeholder="e.g. MB: 21mm, ML: 21mm, D: 20.5mm"
                                       value={row.endo?.workingLength || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "workingLength", e.target.value)}
-                                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-500"
+                                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs"
                                     />
                                   </div>
 
                                   <div className="space-y-1">
-                                    <label className="block text-[10px] font-bold text-muted-foreground">
-                                      3. Irrigation:
+                                    <label className="block text-[10px] font-bold uppercase text-slate-500">
+                                      3. Irrigation Protocol:
                                     </label>
-                                    <div className="flex flex-wrap gap-1">
+                                    <div className="flex flex-wrap gap-1.5 pt-0.5">
                                       {DEFAULT_IRRIGATION_SOLUTIONS.map((sol) => {
                                         const isSelected = (row.endo?.irrigationSolutions || []).includes(sol);
                                         return (
@@ -1391,10 +1473,10 @@ export function WorkdonePage() {
                                             key={sol}
                                             type="button"
                                             onClick={() => handleToggleIrrigationSolution(row.id, sol)}
-                                            className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition cursor-pointer ${
+                                            className={`rounded-lg px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer shadow-2xs ${
                                               isSelected
                                                 ? "bg-purple-600 text-white border-purple-700"
-                                                : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
+                                                : "border-slate-300 bg-slate-50 text-slate-600 hover:bg-white"
                                             }`}
                                           >
                                             {isSelected ? "✓ " : "+ "}
@@ -1408,12 +1490,12 @@ export function WorkdonePage() {
                                       placeholder="Additional irrigation notes..."
                                       value={row.endo?.irrigation || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "irrigation", e.target.value)}
-                                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-500 mt-1"
+                                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs mt-1"
                                     />
                                   </div>
 
                                   <div>
-                                    <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                                       4. Obturation (Obt-):
                                     </label>
                                     <input
@@ -1421,7 +1503,7 @@ export function WorkdonePage() {
                                       placeholder="e.g. 25/04 GP, AH Plus Sealer"
                                       value={row.endo?.obturation || ""}
                                       onChange={(e) => handleUpdateEndoField(row.id, "obturation", e.target.value)}
-                                      className="w-full rounded-lg border border-border bg-background px-2.5 py-1 text-xs outline-none focus:border-purple-500"
+                                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs"
                                     />
                                   </div>
                                 </div>
@@ -1430,7 +1512,7 @@ export function WorkdonePage() {
                                   <button
                                     type="button"
                                     onClick={() => setOpenEndoRowId(null)}
-                                    className="rounded-lg bg-purple-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-purple-700 cursor-pointer"
+                                    className="rounded-xl bg-purple-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-purple-700 cursor-pointer shadow-xs"
                                   >
                                     Done
                                   </button>
@@ -1440,21 +1522,21 @@ export function WorkdonePage() {
                           </td>
 
                           {/* 2. IMPLANT MODULE COLUMN */}
-                          <td className="p-2.5 relative">
+                          <td className="p-3 relative">
                             <button
                               type="button"
                               onClick={() => {
                                 setOpenImplantRowId(isImplantOpen ? null : row.id);
                                 if (!isImplantOpen) setOpenEndoRowId(null);
                               }}
-                              className={`w-full inline-flex items-center justify-between gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                              className={`w-full inline-flex items-center justify-between gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
                                 hasImplantData
-                                  ? "bg-sky-50 text-sky-700 border-sky-300 dark:bg-sky-950/40 dark:text-sky-300"
-                                  : "border-border bg-background text-muted-foreground hover:bg-muted"
+                                  ? "bg-sky-50 text-sky-800 border-sky-300"
+                                  : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                               }`}
                             >
-                              <span className="flex items-center gap-1">
-                                <Wrench className="size-3 text-sky-600" />
+                              <span className="flex items-center gap-1.5">
+                                <Wrench className="size-3.5 text-sky-600" />
                                 {hasImplantData ? `Implant (${impList.length})` : "Implant Module"}
                               </span>
                               <ChevronDown className={`size-3 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
@@ -1462,11 +1544,11 @@ export function WorkdonePage() {
 
                             {/* Vertically Enlarged Implant Popup Panel */}
                             {isImplantOpen && (
-                              <div className="absolute right-0 top-full z-50 mt-1 w-[600px] max-h-[88vh] overflow-y-auto rounded-2xl border border-sky-300 bg-card p-5 shadow-2xl space-y-4">
-                                <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                              <div className="absolute right-0 top-full z-50 mt-1.5 w-[620px] max-h-[88vh] overflow-y-auto rounded-2xl border border-sky-200 bg-white p-5 shadow-2xl space-y-4">
+                                <div className="flex items-center justify-between border-b border-sky-100 pb-3">
                                   <div className="flex items-center gap-2">
-                                    <span className="font-bold text-sm text-sky-700 flex items-center gap-1.5">
-                                      <Wrench className="size-4" />
+                                    <span className="font-extrabold text-sm text-sky-900 flex items-center gap-1.5">
+                                      <Wrench className="size-4 text-sky-600" />
                                       Implant Clinical Specifications
                                     </span>
                                     <span className="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
@@ -1478,12 +1560,12 @@ export function WorkdonePage() {
                                     <button
                                       type="button"
                                       onClick={() => handleAddImplantSubEntry(row.id)}
-                                      className="inline-flex items-center gap-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+                                      className="inline-flex items-center gap-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 text-xs font-bold cursor-pointer shadow-2xs"
                                     >
                                       <Plus className="size-3.5" />
                                       Add Another Implant
                                     </button>
-                                    <button onClick={() => setOpenImplantRowId(null)} className="text-muted-foreground hover:text-foreground">
+                                    <button onClick={() => setOpenImplantRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
                                       <X className="size-4" />
                                     </button>
                                   </div>
@@ -1491,7 +1573,6 @@ export function WorkdonePage() {
 
                                 <div className="space-y-4">
                                   {impList.map((impSub, subIdx) => {
-                                    // Match library case-insensitively
                                     const cleanCo = String(impSub.companyName || "").toLowerCase().trim();
                                     const filteredLibByCompany = implantLibraries.filter((lib: any) => {
                                       const libCo = String(lib.companyName || "").toLowerCase().trim();
@@ -1504,7 +1585,6 @@ export function WorkdonePage() {
                                       return sysName === cleanSys || sysName.includes(cleanSys);
                                     });
 
-                                    // Extract options
                                     const availableCompanies = Array.from(
                                       new Set([
                                         ...implantLibraries.map((l: any) => l.companyName).filter(Boolean),
@@ -1550,9 +1630,9 @@ export function WorkdonePage() {
                                     );
 
                                     return (
-                                      <div key={impSub.id} className="rounded-xl border border-sky-200 bg-sky-50/30 p-3.5 space-y-3">
-                                        <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
-                                          <span className="font-bold text-xs text-sky-800">
+                                      <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-4 space-y-3 shadow-2xs">
+                                        <div className="flex items-center justify-between border-b border-sky-100 pb-2">
+                                          <span className="font-extrabold text-xs text-sky-900">
                                             Site #{subIdx + 1} {impSub.toothNo ? `— Tooth #${impSub.toothNo}` : ""}
                                           </span>
                                           {impList.length > 1 && (
@@ -1567,9 +1647,8 @@ export function WorkdonePage() {
                                           )}
                                         </div>
 
-                                        {/* Type of Implant Rehabilitation */}
                                         <div>
-                                          <label className="block text-[10px] font-bold text-muted-foreground mb-1">
+                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                                             Type of Implant Rehabilitation
                                           </label>
                                           <div className="flex flex-wrap gap-1">
@@ -1580,8 +1659,8 @@ export function WorkdonePage() {
                                                   key={opt}
                                                   type="button"
                                                   onClick={() => handleToggleImplantRehabType(row.id, impSub.id, opt)}
-                                                  className={`rounded-md px-2 py-0.5 text-[10px] font-bold border transition cursor-pointer ${
-                                                    isSel ? "bg-sky-600 text-white border-sky-700" : "border-border bg-background text-muted-foreground"
+                                                  className={`rounded-lg px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer shadow-2xs ${
+                                                    isSel ? "bg-sky-600 text-white border-sky-700" : "border-slate-300 bg-white text-slate-600"
                                                   }`}
                                                 >
                                                   {isSel ? "✓ " : "+ "}
@@ -1592,9 +1671,8 @@ export function WorkdonePage() {
                                           </div>
                                         </div>
 
-                                        {/* Specific Tooth / Site Box */}
-                                        <div className="rounded-lg bg-background p-2 border border-border">
-                                          <label className="block text-[10px] font-bold text-foreground mb-1">
+                                        <div className="rounded-xl bg-white p-2.5 border border-slate-200 shadow-2xs">
+                                          <label className="block text-[10px] font-extrabold uppercase text-slate-700 mb-1">
                                             Specific Implant / Tooth Number:
                                           </label>
                                           <input
@@ -1602,23 +1680,22 @@ export function WorkdonePage() {
                                             placeholder="Enter tooth # (e.g. 46, 36, 11, 21)..."
                                             value={impSub.toothNo || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "toothNo", e.target.value)}
-                                            className="w-full rounded border px-2.5 py-1 text-xs font-mono font-bold"
+                                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 text-slate-900"
                                           />
                                         </div>
 
-                                        {/* Company & System (Selectable with Dropdown & Typing) */}
-                                        <div className="grid grid-cols-2 gap-2.5">
+                                        <div className="grid grid-cols-2 gap-3">
                                           <div>
-                                            <div className="flex justify-between items-center mb-0.5">
-                                              <label className="block text-[10px] font-bold text-muted-foreground">
+                                            <div className="flex justify-between items-center mb-1">
+                                              <label className="block text-[10px] font-bold uppercase text-slate-500">
                                                 Implant Company
                                               </label>
                                               <select
                                                 value={impSub.companyName || ""}
                                                 onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
-                                                className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                                className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
                                               >
-                                                <option value="">▼ Select from Library</option>
+                                                <option value="">▼ Select</option>
                                                 {availableCompanies.map((c) => (
                                                   <option key={c} value={c}>{c}</option>
                                                 ))}
@@ -1629,22 +1706,22 @@ export function WorkdonePage() {
                                               placeholder="Type or pick company..."
                                               value={impSub.companyName || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
-                                              className="w-full rounded border px-2.5 py-1 text-xs font-semibold"
+                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold outline-none focus:border-sky-600 shadow-2xs"
                                             />
                                           </div>
 
                                           <div>
-                                            <div className="flex justify-between items-center mb-0.5">
-                                              <label className="block text-[10px] font-bold text-sky-800">
+                                            <div className="flex justify-between items-center mb-1">
+                                              <label className="block text-[10px] font-bold uppercase text-sky-800">
                                                 Implant System
                                               </label>
                                               {availableSystems.length > 0 && (
                                                 <select
                                                   value={impSub.implantSystem || ""}
                                                   onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
-                                                  className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                                  className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
                                                 >
-                                                  <option value="">▼ Autofetched</option>
+                                                  <option value="">▼ Autofetch</option>
                                                   {availableSystems.map((s) => (
                                                     <option key={s} value={s}>{s}</option>
                                                   ))}
@@ -1656,23 +1733,22 @@ export function WorkdonePage() {
                                               placeholder={availableSystems.length > 0 ? "Select or type system..." : "e.g. blueSKY / TS III"}
                                               value={impSub.implantSystem || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
-                                              className="w-full rounded border px-2.5 py-1 text-xs font-bold text-sky-700"
+                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-700 outline-none focus:border-sky-600 shadow-2xs"
                                             />
                                           </div>
                                         </div>
 
-                                        {/* Size & Abutment (Selectable with Dropdown & Typing) */}
-                                        <div className="grid grid-cols-2 gap-2.5">
+                                        <div className="grid grid-cols-2 gap-3">
                                           <div>
-                                            <div className="flex justify-between items-center mb-0.5">
-                                              <label className="block text-[10px] font-bold text-muted-foreground">
+                                            <div className="flex justify-between items-center mb-1">
+                                              <label className="block text-[10px] font-bold uppercase text-slate-500">
                                                 Implant Size
                                               </label>
                                               {availableSizes.length > 0 && (
                                                 <select
                                                   value={impSub.size || ""}
                                                   onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
-                                                  className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                                  className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
                                                 >
                                                   <option value="">▼ Pick Size</option>
                                                   {availableSizes.map((sz) => (
@@ -1683,24 +1759,24 @@ export function WorkdonePage() {
                                             </div>
                                             <input
                                               type="text"
-                                              placeholder={availableSizes.length > 0 ? "e.g. Ø 4.0 x 10 mm" : "e.g. Ø 4.0 x 10 mm"}
+                                              placeholder="e.g. Ø 4.0 x 10 mm"
                                               value={impSub.size || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
-                                              className="w-full rounded border px-2.5 py-1 text-xs font-mono"
+                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 shadow-2xs"
                                             />
                                           </div>
 
                                           <div>
-                                            <div className="flex justify-between items-center mb-0.5">
-                                              <label className="block text-[10px] font-bold text-muted-foreground">
+                                            <div className="flex justify-between items-center mb-1">
+                                              <label className="block text-[10px] font-bold uppercase text-slate-500">
                                                 Abutment Type
                                               </label>
                                               <select
                                                 value={impSub.abutmentType || ""}
                                                 onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
-                                                className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                                className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
                                               >
-                                                <option value="">▼ Select Abutment</option>
+                                                <option value="">▼ Select</option>
                                                 {availableAbutments.map((ab) => (
                                                   <option key={ab} value={ab}>{ab}</option>
                                                 ))}
@@ -1711,23 +1787,22 @@ export function WorkdonePage() {
                                               placeholder="Straight / Angled..."
                                               value={impSub.abutmentType || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
-                                              className="w-full rounded border px-2.5 py-1 text-xs"
+                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
                                             />
                                           </div>
                                         </div>
 
-                                        {/* Prosthesis Type (Selectable with Dropdown & Typing) */}
                                         <div>
-                                          <div className="flex justify-between items-center mb-0.5">
-                                            <label className="block text-[10px] font-bold text-muted-foreground">
+                                          <div className="flex justify-between items-center mb-1">
+                                            <label className="block text-[10px] font-bold uppercase text-slate-500">
                                               Prosthesis Type
                                             </label>
                                             <select
                                               value={impSub.prosthesisType || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
-                                              className="text-[9px] font-semibold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
+                                              className="text-[9px] font-bold text-sky-700 bg-transparent border-none outline-none cursor-pointer"
                                             >
-                                              <option value="">▼ Select Prosthesis</option>
+                                              <option value="">▼ Select</option>
                                               {availableProsthesis.map((pr) => (
                                                 <option key={pr} value={pr}>{pr}</option>
                                               ))}
@@ -1738,23 +1813,22 @@ export function WorkdonePage() {
                                             placeholder="Screw-Retained Crown..."
                                             value={impSub.prosthesisType || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
-                                            className="w-full rounded border px-2.5 py-1 text-xs"
+                                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
                                           />
                                         </div>
 
-                                        {/* Suture Material Placed Right Below Prosthesis */}
-                                        <div className="rounded-lg bg-blue-50/40 border border-blue-200 p-2.5 space-y-1">
+                                        <div className="rounded-xl bg-blue-50/70 border border-blue-200 p-3 space-y-1 shadow-2xs">
                                           <div className="flex justify-between items-center">
-                                            <label className="block text-[10px] font-bold text-blue-800 flex items-center gap-1">
+                                            <label className="block text-[10px] font-extrabold uppercase text-blue-900 flex items-center gap-1">
                                               <Scissors className="size-3" />
                                               Suture Material Used
                                             </label>
                                             <select
                                               value={impSub.sutureMaterial || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
-                                              className="text-[9px] font-semibold text-blue-700 bg-transparent border-none outline-none cursor-pointer"
+                                              className="text-[9px] font-bold text-blue-700 bg-transparent border-none outline-none cursor-pointer"
                                             >
-                                              <option value="">▼ Select from Library</option>
+                                              <option value="">▼ Pick Suture</option>
                                               {availableSutures.map((sut) => (
                                                 <option key={sut} value={sut}>{sut}</option>
                                               ))}
@@ -1762,27 +1836,26 @@ export function WorkdonePage() {
                                           </div>
                                           <input
                                             type="text"
-                                            placeholder="Type or pick suture (e.g. Vicryl 3-0, Prolene 5-0)..."
+                                            placeholder="e.g. Vicryl 3-0, Prolene 5-0..."
                                             value={impSub.sutureMaterial || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
-                                            className="w-full rounded border border-blue-200 bg-background px-2.5 py-1 text-xs"
+                                            className="w-full rounded-lg border border-blue-200 bg-white px-3 py-1 text-xs outline-none focus:border-blue-600"
                                           />
                                         </div>
 
-                                        {/* Bone Graft & Membrane (Selectable with Dropdown & Typing) */}
-                                        <div className="grid grid-cols-2 gap-2.5">
+                                        <div className="grid grid-cols-2 gap-3">
                                           <div>
-                                            <div className="flex justify-between items-center mb-0.5">
-                                              <label className="block text-[10px] font-bold text-emerald-700 flex items-center gap-1">
+                                            <div className="flex justify-between items-center mb-1">
+                                              <label className="block text-[10px] font-bold uppercase text-emerald-800 flex items-center gap-1">
                                                 <Layers className="size-3" />
                                                 Bone Graft
                                               </label>
                                               <select
                                                 value={impSub.boneGraft || ""}
                                                 onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
-                                                className="text-[9px] font-semibold text-emerald-700 bg-transparent border-none outline-none cursor-pointer"
+                                                className="text-[9px] font-bold text-emerald-700 bg-transparent border-none outline-none cursor-pointer"
                                               >
-                                                <option value="">▼ Select Graft</option>
+                                                <option value="">▼ Select</option>
                                                 {availableGrafts.map((g) => (
                                                   <option key={g} value={g}>{g}</option>
                                                 ))}
@@ -1793,22 +1866,22 @@ export function WorkdonePage() {
                                               placeholder="Search/Type Graft..."
                                               value={impSub.boneGraft || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
-                                              className="w-full rounded border px-2.5 py-1 text-xs"
+                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-emerald-600 shadow-2xs"
                                             />
                                           </div>
 
                                           <div>
-                                            <div className="flex justify-between items-center mb-0.5">
-                                              <label className="block text-[10px] font-bold text-purple-700 flex items-center gap-1">
+                                            <div className="flex justify-between items-center mb-1">
+                                              <label className="block text-[10px] font-bold uppercase text-purple-800 flex items-center gap-1">
                                                 <Layers className="size-3" />
                                                 Membrane
                                               </label>
                                               <select
                                                 value={impSub.membrane || ""}
                                                 onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
-                                                className="text-[9px] font-semibold text-purple-700 bg-transparent border-none outline-none cursor-pointer"
+                                                className="text-[9px] font-bold text-purple-700 bg-transparent border-none outline-none cursor-pointer"
                                               >
-                                                <option value="">▼ Select Membrane</option>
+                                                <option value="">▼ Select</option>
                                                 {availableMembranes.map((m) => (
                                                   <option key={m} value={m}>{m}</option>
                                                 ))}
@@ -1819,14 +1892,13 @@ export function WorkdonePage() {
                                               placeholder="Search/Type Membrane..."
                                               value={impSub.membrane || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
-                                              className="w-full rounded border px-2.5 py-1 text-xs"
+                                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 shadow-2xs"
                                             />
                                           </div>
                                         </div>
 
-                                        {/* Surgical Notes */}
                                         <div>
-                                          <label className="block text-[10px] font-bold text-muted-foreground mb-0.5">
+                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                                             Surgical Notes / Insertion Torque
                                           </label>
                                           <input
@@ -1834,7 +1906,7 @@ export function WorkdonePage() {
                                             placeholder="e.g. Torque: 35 Ncm, GBR done, healing cap placed..."
                                             value={impSub.otherNotes || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "otherNotes", e.target.value)}
-                                            className="w-full rounded border px-2.5 py-1 text-xs"
+                                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
                                           />
                                         </div>
                                       </div>
@@ -1842,7 +1914,7 @@ export function WorkdonePage() {
                                   })}
                                 </div>
 
-                                <div className="flex justify-between items-center pt-2 border-t border-border/60">
+                                <div className="flex justify-between items-center pt-2 border-t border-slate-200">
                                   <button
                                     type="button"
                                     onClick={() => handleAddImplantSubEntry(row.id)}
@@ -1853,7 +1925,7 @@ export function WorkdonePage() {
                                   <button
                                     type="button"
                                     onClick={() => setOpenImplantRowId(null)}
-                                    className="px-4 py-1.5 bg-sky-600 text-white rounded-lg font-bold text-xs"
+                                    className="px-5 py-2 bg-sky-600 text-white rounded-xl font-bold text-xs hover:bg-sky-700 shadow-xs cursor-pointer"
                                   >
                                     Done
                                   </button>
@@ -1863,11 +1935,11 @@ export function WorkdonePage() {
                           </td>
 
                           {/* Post-Op Sheet Selector */}
-                          <td className="p-2.5">
+                          <td className="p-3">
                             <select
                               value={row.postOpType || "extraction"}
                               onChange={(e) => handleUpdateRow(row.id, "postOpType", e.target.value)}
-                              className="w-full rounded border px-2 py-1 text-xs"
+                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs"
                             >
                               <option value="extraction">Extraction Instructions</option>
                               <option value="rct">RCT Instructions</option>
@@ -1880,47 +1952,48 @@ export function WorkdonePage() {
                           </td>
 
                           {/* Next Appointment */}
-                          <td className="p-2.5">
-                            <div className="flex items-center gap-1">
+                          <td className="p-3">
+                            <div className="flex items-center gap-1.5">
                               <input
                                 type="date"
                                 value={row.nextAppointmentDate}
                                 onChange={(e) => handleUpdateRow(row.id, "nextAppointmentDate", e.target.value)}
-                                className="rounded-lg border border-border bg-background px-1.5 py-1 text-[11px] outline-none focus:border-primary"
+                                className="w-32 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs"
                               />
                               <select
-  value={row.nextAppointmentSlot}
-  onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
-  className="rounded-lg border border-border bg-background px-1 py-1 text-[10px] outline-none focus:border-primary font-mono"
->
-  {[
-    "09:00 AM", "09:30 AM",
-    "10:00 AM", "10:30 AM",
-    "11:00 AM", "11:30 AM",
-    "12:00 PM", "12:30 PM",
-    "01:00 PM", "01:30 PM",
-    "02:00 PM", "02:30 PM",
-    "03:00 PM", "03:30 PM",
-    "04:00 PM", "04:30 PM",
-    "05:00 PM", "05:30 PM",
-    "06:00 PM", "06:30 PM",
-    "07:00 PM", "07:30 PM",
-    "08:00 PM"
-  ].map((slot) => (
-    <option key={slot} value={slot}>{slot}</option>
-  ))}
-</select>
+                                value={row.nextAppointmentSlot}
+                                onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
+                                className="flex-1 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
+                              >
+                                {[
+                                  "09:00 AM", "09:30 AM",
+                                  "10:00 AM", "10:30 AM",
+                                  "11:00 AM", "11:30 AM",
+                                  "12:00 PM", "12:30 PM",
+                                  "01:00 PM", "01:30 PM",
+                                  "02:00 PM", "02:30 PM",
+                                  "03:00 PM", "03:30 PM",
+                                  "04:00 PM", "04:30 PM",
+                                  "05:00 PM", "05:30 PM",
+                                  "06:00 PM", "06:30 PM",
+                                  "07:00 PM", "07:30 PM",
+                                  "08:00 PM"
+                                ].map((slot) => (
+                                  <option key={slot} value={slot}>{slot}</option>
+                                ))}
+                              </select>
                             </div>
                           </td>
 
-                          <td className="p-2.5 text-right">
+                          <td className="p-3 text-right">
                             {workLogRows.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => handleRemoveRow(row.id)}
-                                className="text-destructive hover:opacity-80 p-1 cursor-pointer"
+                                title="Remove row"
+                                className="text-rose-600 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 cursor-pointer transition-colors"
                               >
-                                <X className="size-3.5" />
+                                <X className="size-4" />
                               </button>
                             )}
                           </td>
@@ -1933,10 +2006,10 @@ export function WorkdonePage() {
             </div>
 
             {/* Treatment Status Section with Follow-Up Button */}
-            <div className="rounded-xl border border-border bg-muted/20 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div>
-                <span className="font-bold text-foreground block">Treatment Status</span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="font-extrabold text-slate-900 block text-xs">Treatment Status</span>
+                <span className="text-[11px] text-slate-500 font-medium">
                   Treatment Pending syncs with Dashboard Pending Patients counter.
                 </span>
               </div>
@@ -1944,10 +2017,10 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={() => setTreatmentStatus("Pending")}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                  className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${
                     treatmentStatus === "Pending"
                       ? "bg-amber-500 text-white border-amber-600 shadow-xs"
-                      : "border-border bg-background text-muted-foreground hover:bg-muted"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                   }`}
                 >
                   Treatment Pending
@@ -1956,7 +2029,7 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={() => openFollowUp()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white border border-indigo-700 px-3.5 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white border border-blue-700 px-4 py-2 text-xs font-bold shadow-xs transition cursor-pointer"
                 >
                   <CalendarCheck className="size-3.5" />
                   <span>Follow-Up</span>
@@ -1965,10 +2038,10 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={() => setTreatmentStatus("Completed")}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold border transition cursor-pointer ${
+                  className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${
                     treatmentStatus === "Completed"
                       ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
-                      : "border-border bg-background text-muted-foreground hover:bg-muted"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                   }`}
                 >
                   Total Treatment Completed
@@ -1977,31 +2050,31 @@ export function WorkdonePage() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-border pt-4 gap-2">
+            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
               <button
                 type="button"
                 onClick={() => {
                   if (activePatient) setActivePatientId(activePatient.id);
                   navigate({ to: "/treatment-plan" });
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 <ArrowLeft className="size-3.5" />
                 Back to Treatment Plan
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveWorkdone(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
                 >
                   <Save className="size-3.5" />
                   Save Workdone
@@ -2009,7 +2082,7 @@ export function WorkdonePage() {
                 <button
                   type="button"
                   onClick={() => handleSaveWorkdone(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
                 >
                   Save & Proceed to Billing →
                 </button>
@@ -2061,12 +2134,12 @@ export function WorkdonePage() {
             </div>
 
             {/* Post-Op Selector Bar */}
-            <div className="print:hidden flex items-center gap-2 bg-muted/40 p-2.5 rounded-xl border border-border">
-              <span className="font-bold text-[11px] text-muted-foreground">Instruction Sheet:</span>
+            <div className="print:hidden flex items-center gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+              <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">Instruction Sheet:</span>
               <select
                 value={activePostOpKey || "extraction"}
                 onChange={(e) => setActivePostOpKey(e.target.value)}
-                className="bg-card border border-border rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground outline-none cursor-pointer"
+                className="bg-white border border-slate-300 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-800 outline-none cursor-pointer shadow-2xs"
               >
                 <option value="extraction">Extraction Instructions (दात काढल्यानंतरच्या सूचना)</option>
                 <option value="rct">RCT Instructions (रूट कॅनाल उपचारानंतरच्या)</option>
@@ -2081,7 +2154,7 @@ export function WorkdonePage() {
             {/* Printable Container */}
             <div
               id="printable-postop"
-              className="rounded-2xl border border-border/80 bg-background pt-5 p-6 space-y-4 shadow-xs print:border-none print:pt-4 print:p-2 print:shadow-none"
+              className="rounded-2xl border border-slate-200 bg-white pt-5 p-6 space-y-4 shadow-xs print:border-none print:pt-4 print:p-2 print:shadow-none"
             >
               {/* Top Clinic Header */}
               <div className="border-b-2 border-primary/40 pb-3 mb-2 text-center">
@@ -2115,7 +2188,7 @@ export function WorkdonePage() {
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId)) || patients[0];
                 return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <div>
                       <p><span className="text-muted-foreground">रुग्णाचे नाव:</span> <strong>{pat?.name || viewingRecord.patientName || "Unknown"}</strong></p>
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingRecord.registrationId || "—"}</span></p>
