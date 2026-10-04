@@ -41,6 +41,7 @@ import {
   upsertClinicalRecordToCloud,
   deleteClinicalRecordFromCloud,
   syncPatientsFromCloud,
+  upsertPatientToCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -49,7 +50,6 @@ export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsPage,
 });
 
-// Self-contained Same-Day Encounter resolver
 function getSameDayClinicalRecordId(records: ClinicalRecord[], patientId: string): string | null {
   if (!patientId) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
@@ -63,6 +63,7 @@ const MEDICAL_HISTORY_MASTER_KEY = "clinic_medical_history_master";
 const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
 const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
 const IMPLANT_CHECKLIST_TEMPLATE_KEY = "clinic_implant_checklist_template";
+const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
 export interface ImplantChecklistItem {
   id: string;
@@ -73,29 +74,22 @@ export interface ImplantChecklistItem {
 }
 
 const DEFAULT_IMPLANT_CHECKLIST: ImplantChecklistItem[] = [
-  // 1. Extra-Oral Checklist
   { id: "eo_1", category: "Extra-Oral", label: "Facial Symmetry", checked: false, value: "" },
   { id: "eo_2", category: "Extra-Oral", label: "Lip Line", checked: false, value: "" },
   { id: "eo_3", category: "Extra-Oral", label: "Smile Line - High (Gummy Smile) / Low Smile Line", checked: false, value: "" },
   { id: "eo_4", category: "Extra-Oral", label: "Lip Support", checked: false, value: "" },
   { id: "eo_5", category: "Extra-Oral", label: "Interincisal Mouth Opening (mm)", checked: false, value: "" },
   { id: "eo_6", category: "Extra-Oral", label: "Parafunctional Habits (Bruxism / Clenching / Masseter Hypertrophy / Muscle Tenderness)", checked: false, value: "" },
-
-  // 2. Intra-Oral Checklist
   { id: "io_1", category: "Intra-Oral", label: "Interarch Prosthetic Space (Vertical Clearance)", checked: false, value: "" },
   { id: "io_2", category: "Intra-Oral", label: "Mesiodistal Space (Horizontal Clearance)", checked: false, value: "" },
   { id: "io_3", category: "Intra-Oral", label: "Oral Hygiene Status (Plaque Index)", checked: false, value: "" },
   { id: "io_4", category: "Intra-Oral", label: "Patient Compliance Evaluation", checked: false, value: "" },
   { id: "io_5", category: "Intra-Oral", label: "Caries and Endodontic Pathology in Adjacent / Opposing Teeth", checked: false, value: "" },
-
-  // 3. Soft Tissue Checklist
   { id: "st_1", category: "Soft Tissue", label: "Keratinized Tissue Width (Attached Gingiva Band)", checked: false, value: "" },
   { id: "st_2", category: "Soft Tissue", label: "Gingival Biotype - Thin Scalloped / Thick Flat", checked: false, value: "" },
   { id: "st_3", category: "Soft Tissue", label: "Interdental Papilla - Presence and Height of Interproximal Tissue", checked: false, value: "" },
   { id: "st_4", category: "Soft Tissue", label: "Frenum Attachments (High Pull / Muscle Tension)", checked: false, value: "" },
   { id: "st_5", category: "Soft Tissue", label: "Mucosal Pathology (Lesions, Stomatitis, Lichen Planus, Leukoplakia)", checked: false, value: "" },
-
-  // 4. Hard Tissue Checklist
   { id: "ht_1", category: "Hard Tissue", label: "Bone Quantity - Height & Ridge Width (CBCT Measurement)", checked: false, value: "" },
   { id: "ht_2", category: "Hard Tissue", label: "Bone Quality - Misch Density (D1 / D2 / D3 / D4)", checked: false, value: "" },
   { id: "ht_3", category: "Hard Tissue", label: "Vital Structures Safety Zone (IAN / Mental Foramen / Maxillary Sinus / Nasal Cavity)", checked: false, value: "" },
@@ -127,7 +121,6 @@ const DEFAULT_MEDICAL_CONDITIONS = [
   "Migraine", "HIV", "Dengue", "Myocardial Infarction"
 ];
 
-// FDI Quadrants
 const ADULT_TEETH = {
   q1: [18, 17, 16, 15, 14, 13, 12, 11],
   q2: [21, 22, 23, 24, 25, 26, 27, 28],
@@ -212,7 +205,6 @@ export function ClinicalRecordsPage() {
     "Hard Tissue": "",
   });
 
-  // Active Workspace Tab
   const [examActiveTab, setExamActiveTab] = useState<
     "history" | "odontogram" | "implant" | "perio" | "investigations" | "diagnosis"
   >("history");
@@ -234,7 +226,6 @@ export function ClinicalRecordsPage() {
   const [pastDentalHistory, setPastDentalHistory] = useState("");
   const [extraoralExam, setExtraoralExam] = useState("");
 
-  // Odontogram & Arch Status Toggles for Hybrid / Partial Edentulism
   const [dentitionType, setDentitionType] = useState<"Adult" | "Deciduous" | "Mixed">("Adult");
   const [maxillaArchState, setMaxillaArchState] = useState<"Dentulous" | "Edentulous">("Dentulous");
   const [mandibleArchState, setMandibleArchState] = useState<"Dentulous" | "Edentulous">("Dentulous");
@@ -398,7 +389,7 @@ export function ClinicalRecordsPage() {
             localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
           }
         } catch {
-          // Table fallback
+          // Fallback
         }
       } catch (e) {
         console.error("Failed to sync clinical data:", e);
@@ -737,8 +728,23 @@ export function ClinicalRecordsPage() {
     const updatedRecords = await syncClinicalRecordsFromCloud();
     setRecords(updatedRecords);
 
+    // Synchronize local clinical record storage for instantaneous global medical alerts
+    localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
+
+    // Update patient object with medical history to guarantee pinned badge trigger
+    if (activePatient) {
+      const updatedPat: any = {
+        ...activePatient,
+        medicalHistory: selectedMedicalHistory,
+      };
+      await upsertPatientToCloud(updatedPat);
+      const refreshedPts = await syncPatientsFromCloud();
+      setPatients(refreshedPts);
+    }
+
     setActivePatientId(selectedPatientId);
     localStorage.setItem("clinic_active_patient_id", selectedPatientId);
+    window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsFormOpen(false);
 
     if (proceedToReports) {
@@ -754,6 +760,8 @@ export function ClinicalRecordsPage() {
     await deleteClinicalRecordFromCloud(recordId);
     const updatedRecords = await syncClinicalRecordsFromCloud();
     setRecords(updatedRecords);
+    localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
+    window.dispatchEvent(new Event("clinic_active_patient_changed"));
   };
 
   const filteredRecords = records.filter((r) => {
@@ -973,7 +981,6 @@ export function ClinicalRecordsPage() {
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl h-[90vh] max-h-[90vh] rounded-2xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
-            {/* Modal Top Header */}
             <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3">
                 <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs shrink-0">
@@ -1110,7 +1117,7 @@ export function ClinicalRecordsPage() {
               </button>
             </div>
 
-            {/* UNIFIED WORKSPACE BODY WITH STRETCHED CARDS */}
+            {/* UNIFIED WORKSPACE BODY */}
             <div className="flex-1 overflow-y-auto p-5 bg-slate-50/40">
               {/* TAB 1: HISTORY & VITALS */}
               {examActiveTab === "history" && (
@@ -1727,7 +1734,7 @@ export function ClinicalRecordsPage() {
                                         e.stopPropagation();
                                         handleDeleteMasterToothCondition(tag);
                                       }}
-                                      title="Delete from options permanently"
+                                      title="Remove from options permanently"
                                       className={`${isApplied ? "text-indigo-300 hover:text-white" : "text-slate-400 hover:text-rose-600"} cursor-pointer font-bold ml-1`}
                                     >
                                       ×
@@ -1998,11 +2005,10 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
 
-              {/* TAB 5: INVESTIGATIONS (RADIOGRAPHS & BLOOD INVESTIGATIONS PAIRED TOGETHER) */}
+              {/* TAB 5: INVESTIGATIONS */}
               {examActiveTab === "investigations" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                    {/* Left Deck: Radiographs */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div>
                         <h4 className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
@@ -2130,7 +2136,6 @@ export function ClinicalRecordsPage() {
                       </div>
                     </div>
 
-                    {/* Right Deck: Blood Investigations */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div>
                         <h4 className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
@@ -2182,7 +2187,6 @@ export function ClinicalRecordsPage() {
               {examActiveTab === "diagnosis" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                    {/* Diagnosis Deck */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div className="space-y-3">
                         <label className="block font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3 mb-3">
@@ -2271,7 +2275,6 @@ export function ClinicalRecordsPage() {
                       </div>
                     </div>
 
-                    {/* Prognosis Deck */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div>
                         <label className="block font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-3 mb-4">
@@ -2332,7 +2335,6 @@ export function ClinicalRecordsPage() {
                     </div>
                   </div>
 
-                  {/* Recall & Notes */}
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
                     <div>
                       <label className="block font-extrabold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Recall Period</label>

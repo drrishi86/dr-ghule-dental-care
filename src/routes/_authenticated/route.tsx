@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, Link, useRouterState, useNavigate, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -26,6 +26,8 @@ import {
   ChevronRight,
   ArrowRight,
   Keyboard,
+  AlertTriangle,
+  HeartPulse,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -56,6 +58,7 @@ export const Route = createFileRoute("/_authenticated")({
 });
 
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
+const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
 const CLINICAL_STAGES = [
   { step: 1, label: "Registration", path: "/registration", key: "reg" },
@@ -63,6 +66,18 @@ const CLINICAL_STAGES = [
   { step: 3, label: "Radiographs / Reports", path: "/reports", key: "reports" },
   { step: 4, label: "Prescription", path: "/prescriptions", key: "rx" },
   { step: 5, label: "Billing & Dossier", path: "/billing", key: "bill" },
+];
+
+// High-Risk Medical Conditions Taxonomy
+const CRITICAL_ALERT_CONDITIONS = [
+  "allergy", "penicillin", "anti-platelet", "antiplatelet", "aspirin", "warfarin",
+  "bleeding", "cardiac", "cabg", "myocardial", "infarction", "angioplasty",
+  "angiography", "epilepsy", "pregnancy", "hiv", "hepatitis"
+];
+
+const MODERATE_CAUTION_CONDITIONS = [
+  "diabetes", "hypertension", "hypotension", "thyroid", "asthma", "kidney",
+  "liver", "lung", "arthritis", "anaemia", "tb", "carcinoma"
 ];
 
 export function AuthenticatedLayout() {
@@ -104,6 +119,53 @@ export function AuthenticatedLayout() {
     window.addEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
     return () => window.removeEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
   }, []);
+
+  // Medical Alert Detector for Active Patient
+  const patientMedicalAlerts = useMemo(() => {
+    if (!activePatient) return { critical: [], moderate: [] };
+
+    const conditionsList: string[] = [];
+
+    // 1. From patient object medicalHistory
+    if (Array.isArray((activePatient as any).medicalHistory)) {
+      conditionsList.push(...(activePatient as any).medicalHistory);
+    } else if (typeof (activePatient as any).medicalHistory === "string" && (activePatient as any).medicalHistory.trim()) {
+      conditionsList.push(...(activePatient as any).medicalHistory.split(/[,;]+/));
+    }
+
+    // 2. From clinical records stored locally
+    try {
+      const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
+      if (savedRecs) {
+        const records = JSON.parse(savedRecs);
+        if (Array.isArray(records)) {
+          const patientRecords = records.filter((r: any) => String(r.patientId) === String(activePatient.id));
+          patientRecords.forEach((r: any) => {
+            if (Array.isArray(r.pastMedicalHistory)) {
+              conditionsList.push(...r.pastMedicalHistory);
+            }
+          });
+        }
+      }
+    } catch {
+      // Fallback
+    }
+
+    const uniqueClean = Array.from(new Set(conditionsList.map((c) => c.trim()).filter(Boolean)));
+    const critical: string[] = [];
+    const moderate: string[] = [];
+
+    uniqueClean.forEach((cond) => {
+      const lower = cond.toLowerCase();
+      if (CRITICAL_ALERT_CONDITIONS.some((term) => lower.includes(term))) {
+        critical.push(cond);
+      } else if (MODERATE_CAUTION_CONDITIONS.some((term) => lower.includes(term))) {
+        moderate.push(cond);
+      }
+    });
+
+    return { critical, moderate };
+  }, [activePatient]);
 
   // Chairside Operatory Hotkeys (Alt + N -> Next Stage, Alt + P -> Previous Stage, Alt + C -> Complete Report)
   useEffect(() => {
@@ -565,7 +627,7 @@ export function AuthenticatedLayout() {
             </div>
           </div>
 
-          {/* Persistent Live Cloud Sync Indicator Pill (Directly Under Brand at Top) */}
+          {/* Persistent Live Cloud Sync Indicator Pill */}
           <div
             className={`flex items-center justify-between px-3 py-1.5 rounded-xl border transition-all text-[11px] font-semibold ${
               isFullyConnected
@@ -700,22 +762,45 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA & CHAIRSIDE FLOW STEPPER ---------------- */}
+      {/* ---------------- 4. MAIN CONTENT AREA & CHAIRSIDE FLOW STEPPER WITH MEDICAL ALERT BADGE ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-10 space-y-4">
         
         {/* Top Operatory Toolbar */}
         {activePatient && (
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs hover:border-slate-300 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3">
+            {/* Active Locked Patient Chip with Medical Alert Badge */}
             <div className="flex items-center gap-3">
               <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                 {activePatient.name.charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-extrabold text-xs text-slate-900 truncate">{activePatient.name}</span>
                   <span className="font-mono tabular-nums text-[10px] font-bold bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded border border-blue-100">
                     {activePatient.registrationId}
                   </span>
+
+                  {/* 🚨 CRITICAL MEDICAL ALERT BADGE */}
+                  {patientMedicalAlerts.critical.length > 0 && (
+                    <span
+                      title={`Critical Medical Contraindication: ${patientMedicalAlerts.critical.join(", ")}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse shadow-xs border border-rose-700"
+                    >
+                      <AlertTriangle className="size-3" />
+                      <span>ALERT: {patientMedicalAlerts.critical.join(", ")}</span>
+                    </span>
+                  )}
+
+                  {/* ⚠️ SYSTEMIC CAUTION BADGE */}
+                  {patientMedicalAlerts.critical.length === 0 && patientMedicalAlerts.moderate.length > 0 && (
+                    <span
+                      title={`Systemic Medical Condition: ${patientMedicalAlerts.moderate.join(", ")}`}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs"
+                    >
+                      <HeartPulse className="size-3 text-amber-600" />
+                      <span>{patientMedicalAlerts.moderate.join(", ")}</span>
+                    </span>
+                  )}
                 </div>
                 <div className="text-[10px] text-slate-400 font-medium">
                   {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""} · Chairside Active
@@ -723,6 +808,7 @@ export function AuthenticatedLayout() {
               </div>
             </div>
 
+            {/* 5-Step Operatory Patient Flow Stepper */}
             <div className="flex items-center gap-1 overflow-x-auto scrollbar-none py-1">
               {CLINICAL_STAGES.map((st, idx) => {
                 const isActive = currentPath === st.path;
@@ -752,6 +838,7 @@ export function AuthenticatedLayout() {
               })}
             </div>
 
+            {/* Quick Auto-Advance & Hotkeys Helper Trigger */}
             <div className="flex items-center gap-1.5 shrink-0">
               {currentStageIndex < CLINICAL_STAGES.length - 1 && (
                 <button
@@ -786,6 +873,78 @@ export function AuthenticatedLayout() {
 
         <Outlet key={user.role} />
       </main>
+
+      {/* ---------------- HOTKEYS HELPER MODAL ---------------- */}
+      {showHotkeysModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4 animate-in fade-in duration-150"
+          onClick={() => setShowHotkeysModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 font-sans text-xs"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
+                  <Keyboard className="size-4" />
+                </div>
+                <h3 className="text-sm font-extrabold text-slate-900">Operatory Chairside Hotkeys</h3>
+              </div>
+              <button onClick={() => setShowHotkeysModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <p className="text-slate-500 font-medium">
+              Speed up clinical charting and reduce mouse clicks while wearing surgical gloves:
+            </p>
+
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="font-bold text-slate-800">Spotlight Patient Quick-Search</span>
+                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
+                  Ctrl + K
+                </span>
+              </div>
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="font-bold text-slate-800">Next Stage Auto-Advance</span>
+                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
+                  Alt + N
+                </span>
+              </div>
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="font-bold text-slate-800">Previous Stage Backtrack</span>
+                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
+                  Alt + P
+                </span>
+              </div>
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="font-bold text-slate-800">Open Complete Patient Report</span>
+                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
+                  Alt + C
+                </span>
+              </div>
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                <span className="font-bold text-slate-800">Toggle Shortcuts Guide</span>
+                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
+                  Alt + H
+                </span>
+              </div>
+            </div>
+
+            <div className="pt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowHotkeysModal(false)}
+                className="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold hover:bg-black transition cursor-pointer"
+              >
+                Got It
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ---------------- ROLE SWITCH PASSWORD MODAL ---------------- */}
       {showRolePasswordModal && (
