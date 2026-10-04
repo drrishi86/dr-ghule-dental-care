@@ -24,8 +24,7 @@ import {
   Wrench,
   Layers,
   Scissors,
-  SlidersHorizontal,
-  ChevronRight,
+  CheckCircle,
 } from "lucide-react";
 import {
   MASTER_PROCEDURES,
@@ -1560,6 +1559,12 @@ export function MasterEntriesPage() {
             Configure letterhead, dental implant master library, procedures, drug formulary, and clinical security locks with real-time cloud sync.
           </p>
         </div>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <CheckCircle className="size-3.5" />
+            Live Cloud Synced
+          </span>
+        </div>
       </div>
 
       {/* 2. Elevated Sub-Module Tab Navigator */}
@@ -1652,7 +1657,6 @@ export function MasterEntriesPage() {
       {/* TAB 1: DENTAL IMPLANT LIBRARY */}
       {activeTab === "implantLibrary" && (
         <div className="space-y-6">
-          {/* Section A: Implant Systems Library */}
           <div className="rounded-2xl border border-sky-300/80 dark:border-sky-800 bg-card p-5 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
               <div>
@@ -1674,7 +1678,7 @@ export function MasterEntriesPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-300/80 px-3.5 py-1.5 text-xs font-bold hover:bg-sky-100 transition cursor-pointer shadow-2xs"
                 >
                   <Plus className="size-3.5" />
-                  + Add Custom Parameter
+                  Add Custom Parameter
                 </button>
                 <span className="text-xs font-bold font-mono tabular-nums text-sky-700 bg-sky-100 dark:bg-sky-950 px-3 py-1 rounded-xl border border-sky-200 dark:border-sky-800">
                   {implantSystems.length} Systems
@@ -1871,7 +1875,6 @@ export function MasterEntriesPage() {
             </div>
           </div>
 
-          {/* Section B & C: Bone Grafts, Membranes & Sutures */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {/* 2. BONE GRAFT LIBRARY */}
             <div className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3">
@@ -2110,7 +2113,7 @@ export function MasterEntriesPage() {
                     type="text"
                     placeholder="Company (Ethicon)..."
                     value={sutCompany}
-                    onChange={(e) => setImpCompany(e.target.value)}
+                    onChange={(e) => setSutCompany(e.target.value)}
                     className="rounded-lg border border-border bg-background px-2 py-1 text-xs"
                   />
                   <input
@@ -3300,7 +3303,6 @@ export function MasterEntriesPage() {
       {/* TAB 7: SECURITY & ACCESS TAB */}
       {activeTab === "security" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {/* Card 1: Owner Admin Passphrase */}
           <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-card p-5 shadow-xs space-y-4">
             <div className="flex items-center gap-3 border-b border-border/60 pb-3">
               <span className="p-2.5 rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
@@ -3368,7 +3370,6 @@ export function MasterEntriesPage() {
             </div>
           </div>
 
-          {/* Card 2: Front Desk / Staff PIN */}
           <div className="rounded-2xl border border-sky-200 dark:border-sky-900 bg-card p-5 shadow-xs space-y-4">
             <div className="flex items-center gap-3 border-b border-border/60 pb-3">
               <span className="p-2.5 rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950 dark:text-sky-400">
