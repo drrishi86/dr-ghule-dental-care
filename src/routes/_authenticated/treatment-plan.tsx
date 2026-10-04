@@ -13,6 +13,7 @@ import {
   ArrowRight,
   Trash2,
   CheckCircle2,
+  Grid,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanPage,
@@ -48,7 +50,6 @@ interface LocalTreatmentPlanRecord {
   finalTreatmentCost: number;
 }
 
-// Self-contained Same-Day Encounter Resolver
 function getSameDayTreatmentPlanId(plans: LocalTreatmentPlanRecord[], patientId: string): string | null {
   if (!patientId) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
@@ -63,7 +64,6 @@ const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const PROCEDURES_MASTER_KEY = "clinic_procedures_master";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
-// Comprehensive Master Procedures catalog with default charges (All 89 items preserved)
 const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "Consultation", cost: 200 },
   { name: "IOPA Radiograph", cost: 200 },
@@ -162,7 +162,6 @@ export function TreatmentPlanPage() {
   const currentSession = getCurrentUserSession();
 
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
-
   const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -199,24 +198,23 @@ export function TreatmentPlanPage() {
     }
   });
 
-  // Modal & Search controls
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [viewingPlan, setViewingPlan] = useState<LocalTreatmentPlanRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Active locked-in patient
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
 
-  // Form State
   const [procedureRows, setProcedureRows] = useState<LocalProcedureRow[]>([
     { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
   ]);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
 
-  // Dropdown reference for clicking outside to dismiss
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
+
+  // Tooth Arch Selector Modal State
+  const [toothModalTargetRowId, setToothModalTargetRowId] = useState<string | null>(null);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -233,7 +231,6 @@ export function TreatmentPlanPage() {
     };
   }, []);
 
-  // Robust Autofetch: Checks odontogramData, teeth arrays, and tooth conditions across clinical records
   const fetchTeethFromClinicalRecords = (patientId: string, customList?: any[]): string[] => {
     if (!patientId) return [];
     try {
@@ -284,7 +281,6 @@ export function TreatmentPlanPage() {
     }
   };
 
-  // Helper to load existing plan into form state
   const loadExistingPlanIntoForm = (plan: LocalTreatmentPlanRecord) => {
     setEditingPlanId(plan.id);
     setSelectedPatientId(plan.patientId);
@@ -297,7 +293,6 @@ export function TreatmentPlanPage() {
     setIsModalOpen(true);
   };
 
-  // Same-Day Encounter Grouping: Resume today's plan if present, else create fresh
   const openNewTreatmentPlan = (patIdToUse?: string, currentPlans = treatmentPlans) => {
     const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(pId);
@@ -315,7 +310,6 @@ export function TreatmentPlanPage() {
       }
     }
 
-    // New date: open clean form to preserve past records
     setEditingPlanId(null);
     setDiscountAmount(0);
 
@@ -329,7 +323,6 @@ export function TreatmentPlanPage() {
     setIsModalOpen(true);
   };
 
-  // Sync data from Supabase on mount
   useEffect(() => {
     async function loadFromCloud() {
       try {
@@ -397,7 +390,6 @@ export function TreatmentPlanPage() {
     }
   }, [proceduresMaster]);
 
-  // Synchronize auto-open after data has loaded to prevent duplicate race conditions
   useEffect(() => {
     if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -485,7 +477,6 @@ export function TreatmentPlanPage() {
     );
   };
 
-  // Calculations
   const estimatedTotalCost = procedureRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
   const finalTreatmentCost = Math.max(0, estimatedTotalCost - (Number(discountAmount) || 0));
 
@@ -537,7 +528,6 @@ export function TreatmentPlanPage() {
       setTreatmentPlans(updatedList);
       localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
 
-      // Push directly to Supabase Cloud
       const { error } = await supabase.from("treatment_plans").upsert({
         id: planId,
         patient_id: patId,
@@ -556,7 +546,6 @@ export function TreatmentPlanPage() {
         console.error("Supabase treatment plan upsert error:", error);
       }
 
-      // Update patient's treatment charges & total charges in the main patient store
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
           const consult = Number((p as any).consultationFee) || 200;
@@ -776,7 +765,6 @@ export function TreatmentPlanPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
-            {/* Modal Top Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -848,7 +836,7 @@ export function TreatmentPlanPage() {
               </div>
             </div>
 
-            {/* Tooth-Wise Procedures Table */}
+            {/* Tooth-Wise Procedures Table with Tooth Arch Selector */}
             <div className="space-y-3" ref={tableContainerRef}>
               <div className="flex items-center justify-between">
                 <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
@@ -869,7 +857,7 @@ export function TreatmentPlanPage() {
                   <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
                     <tr>
                       <th className="p-3 w-14 text-center">#</th>
-                      <th className="p-3 w-28">Tooth No.</th>
+                      <th className="p-3 w-36">Tooth No.</th>
                       <th className="p-3">Procedure Name</th>
                       <th className="p-3 w-36">Cost (₹)</th>
                       <th className="p-3 w-12 text-right"></th>
@@ -886,13 +874,23 @@ export function TreatmentPlanPage() {
                         <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
                           <td className="p-3 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
                           <td className="p-3">
-                            <input
-                              type="text"
-                              placeholder="e.g. 16, 21"
-                              value={row.toothNo}
-                              onChange={(e) => handleToothNoChange(row.id, e.target.value)}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
-                            />
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                placeholder="e.g. 16, 21"
+                                value={row.toothNo}
+                                onChange={(e) => handleToothNoChange(row.id, e.target.value)}
+                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setToothModalTargetRowId(row.id)}
+                                title="Pick from Dental Arch Selector"
+                                className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 text-slate-600 hover:text-blue-700 cursor-pointer transition shadow-2xs"
+                              >
+                                <Grid className="size-3.5" />
+                              </button>
+                            </div>
                           </td>
                           <td className="p-3 relative">
                             <div className="relative">
@@ -908,7 +906,6 @@ export function TreatmentPlanPage() {
                                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-600 font-semibold shadow-2xs text-slate-900"
                               />
 
-                              {/* Search Suggestion Dropdown */}
                               {activeDropdownRowId === row.id && (
                                 <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-1.5">
                                   <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 text-[10px] text-slate-500 font-bold">
@@ -1163,6 +1160,22 @@ export function TreatmentPlanPage() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Tooth Arch Selector Modal */}
+      {toothModalTargetRowId && (
+        <ToothSelectorModal
+          isOpen={Boolean(toothModalTargetRowId)}
+          onClose={() => setToothModalTargetRowId(null)}
+          initialValue={
+            procedureRows.find((r) => r.id === toothModalTargetRowId)?.toothNo || ""
+          }
+          onSelectTeeth={(teethStr) => {
+            if (toothModalTargetRowId) {
+              handleToothNoChange(toothModalTargetRowId, teethStr);
+            }
+          }}
+        />
       )}
     </div>
   );

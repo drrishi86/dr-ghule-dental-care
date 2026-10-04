@@ -22,6 +22,7 @@ import {
   ArrowRight,
   Clock,
   CheckCircle2,
+  Grid,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -37,6 +38,7 @@ import { supabase } from "@/lib/supabase";
 import { generateAndSharePDF } from "@/lib/pdfShare";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
+import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 
 export const Route = createFileRoute("/_authenticated/workdone")({
   component: WorkdonePage,
@@ -51,7 +53,6 @@ const BONE_GRAFT_LIBRARY_KEY = "clinic_bone_graft_library_master";
 const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
 const SUTURE_LIBRARY_KEY = "clinic_suture_library_master";
 
-// Self-contained Same-Day Encounter Resolver fallback
 function getSameDayWorkdoneId(records: WorkdoneItem[], patientId: string): string | null {
   if (!patientId) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
@@ -287,7 +288,6 @@ export function WorkdonePage() {
 
   const [loading, setLoading] = useState(true);
 
-  // Modals & Search
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
@@ -295,11 +295,12 @@ export function WorkdonePage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isSharingPdf, setIsSharingPdf] = useState(false);
 
-  // Popups
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
 
-  // Libraries
+  // Tooth Selector target
+  const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
+
   const [implantLibraries, setImplantLibraries] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
@@ -501,7 +502,6 @@ export function WorkdonePage() {
     setIsModalOpen(true);
   };
 
-  // Same-Day Encounter Grouping for Workdone
   const openNewWorkdone = (patIdToUse?: string, currentList = workdoneRecords) => {
     const pId = patIdToUse || selectedPatientId || getActivePatientId() || "";
     setSelectedPatientId(pId);
@@ -661,7 +661,6 @@ export function WorkdonePage() {
     setWorkLogRows(workLogRows.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
   };
 
-  // Endo Updates
   const handleUpdateEndoField = (rowId: string, field: keyof EndoDetails, value: any) => {
     setWorkLogRows(
       workLogRows.map((r) => {
@@ -690,7 +689,6 @@ export function WorkdonePage() {
     );
   };
 
-  // Implant Multi-Row & Cascading Autofetch Updates
   const handleAddImplantSubEntry = (rowId: string) => {
     setWorkLogRows(
       workLogRows.map((r) => {
@@ -1011,28 +1009,6 @@ export function WorkdonePage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* Print Specific CSS */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #printable-postop, #printable-postop * {
-            visibility: visible;
-          }
-          #printable-postop {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            margin: 0;
-            padding: 16px 20px;
-            box-shadow: none !important;
-            border: none !important;
-          }
-        }
-      `}</style>
-
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
@@ -1217,7 +1193,6 @@ export function WorkdonePage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[750px] max-h-[96vh] overflow-y-auto space-y-5 text-xs font-sans">
-            {/* Modal Top Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1542,7 +1517,6 @@ export function WorkdonePage() {
                               <ChevronDown className={`size-3 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
                             </button>
 
-                            {/* Vertically Enlarged Implant Popup Panel */}
                             {isImplantOpen && (
                               <div className="absolute right-0 top-full z-50 mt-1.5 w-[620px] max-h-[88vh] overflow-y-auto rounded-2xl border border-sky-200 bg-white p-5 shadow-2xl space-y-4">
                                 <div className="flex items-center justify-between border-b border-sky-100 pb-3">
@@ -1675,13 +1649,23 @@ export function WorkdonePage() {
                                           <label className="block text-[10px] font-extrabold uppercase text-slate-700 mb-1">
                                             Specific Implant / Tooth Number:
                                           </label>
-                                          <input
-                                            type="text"
-                                            placeholder="Enter tooth # (e.g. 46, 36, 11, 21)..."
-                                            value={impSub.toothNo || ""}
-                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "toothNo", e.target.value)}
-                                            className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 text-slate-900"
-                                          />
+                                          <div className="flex items-center gap-1.5">
+                                            <input
+                                              type="text"
+                                              placeholder="Enter tooth # (e.g. 46, 36, 11, 21)..."
+                                              value={impSub.toothNo || ""}
+                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "toothNo", e.target.value)}
+                                              className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 text-slate-900"
+                                            />
+                                            <button
+                                              type="button"
+                                              onClick={() => setImplantToothTarget({ rowId: row.id, subId: impSub.id })}
+                                              title="Pick from Dental Arch Selector"
+                                              className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-600 hover:text-sky-700 cursor-pointer shadow-2xs"
+                                            >
+                                              <Grid className="size-3.5" />
+                                            </button>
+                                          </div>
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-3">
@@ -2118,11 +2102,33 @@ export function WorkdonePage() {
         }}
       />
 
+      {/* Tooth Arch Selector Modal for Implant Sites */}
+      {implantToothTarget && (
+        <ToothSelectorModal
+          isOpen={Boolean(implantToothTarget)}
+          onClose={() => setImplantToothTarget(null)}
+          initialValue={
+            workLogRows
+              .find((r) => r.id === implantToothTarget.rowId)
+              ?.implants?.find((it) => it.id === implantToothTarget.subId)?.toothNo || ""
+          }
+          onSelectTeeth={(teethStr) => {
+            if (implantToothTarget) {
+              handleUpdateImplantSubField(
+                implantToothTarget.rowId,
+                implantToothTarget.subId,
+                "toothNo",
+                teethStr
+              );
+            }
+          }}
+        />
+      )}
+
       {/* View / Printable Work Log & Post-Op Instructions Modal */}
       {viewingRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
-            {/* Modal Title Bar */}
             <div className="print:hidden flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <FileText className="size-4 text-primary" />
@@ -2133,7 +2139,6 @@ export function WorkdonePage() {
               </button>
             </div>
 
-            {/* Post-Op Selector Bar */}
             <div className="print:hidden flex items-center gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200">
               <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">Instruction Sheet:</span>
               <select
@@ -2151,12 +2156,10 @@ export function WorkdonePage() {
               </select>
             </div>
 
-            {/* Printable Container */}
             <div
               id="printable-postop"
               className="rounded-2xl border border-slate-200 bg-white pt-5 p-6 space-y-4 shadow-xs print:border-none print:pt-4 print:p-2 print:shadow-none"
             >
-              {/* Top Clinic Header */}
               <div className="border-b-2 border-primary/40 pb-3 mb-2 text-center">
                 <h1 className="font-extrabold text-base sm:text-lg text-foreground tracking-tight">
                   डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर, अंबाजोगाई
@@ -2169,7 +2172,6 @@ export function WorkdonePage() {
                 </p>
               </div>
 
-              {/* Doctors Two-Column Row */}
               <div className="grid grid-cols-2 gap-4 border-b border-border/60 pb-3 text-xs leading-snug">
                 <div className="text-left space-y-0.5">
                   <p className="font-extrabold text-foreground text-sm">डॉ. हृषिकेश घुले</p>
@@ -2184,7 +2186,6 @@ export function WorkdonePage() {
                 </div>
               </div>
 
-              {/* Patient Meta Details */}
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRecord.patientId)) || patients[0];
                 return (
@@ -2201,7 +2202,6 @@ export function WorkdonePage() {
                 );
               })()}
 
-              {/* Template Content */}
               {activePostOpKey && POST_OP_TEMPLATES[activePostOpKey] && (
                 <div className="space-y-3 pt-1">
                   <h4 className="font-extrabold text-sm text-primary text-center">
@@ -2218,7 +2218,6 @@ export function WorkdonePage() {
                 </div>
               )}
 
-              {/* Footer */}
               <div className="pt-4 border-t border-border/60 flex justify-between items-end text-xs">
                 <p className="text-[10px] italic text-muted-foreground font-semibold">
                   &quot;निरोगी दात हे निरोगी आरोग्याचे लक्षण आहे.&quot;
@@ -2230,7 +2229,6 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* Bottom Actions with PDF & WhatsApp sharing */}
             <div className="print:hidden flex justify-between items-center pt-2">
               <button
                 type="button"
