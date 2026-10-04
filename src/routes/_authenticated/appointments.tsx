@@ -1,5 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useState, useEffect, useMemo } from "react";
 import {
   CalendarDays,
   Plus,
@@ -20,6 +20,12 @@ import {
   Moon,
   Sparkles,
   UserCheck,
+  Bell,
+  Share2,
+  CheckCircle,
+  Stethoscope,
+  Hourglass,
+  UserX,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -29,6 +35,7 @@ import {
   syncPatientsFromCloud,
   syncAppointmentsFromCloud,
   upsertAppointmentToCloud,
+  upsertPatientToCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 
@@ -39,6 +46,8 @@ export const Route = createFileRoute("/_authenticated/appointments")({
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const BLOCKED_DATES_STORAGE_KEY = "clinic_blocked_dates_data";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
+const PRESCRIPTIONS_STORAGE_KEY = "clinic_prescriptions_data";
+const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 
 export interface AppointmentItem {
   id: string;
@@ -59,7 +68,18 @@ export interface BlockedDateRange {
   reason: string;
 }
 
-// Complete 30-minute continuous intervals from 09:00 AM till 08:00 PM
+export interface AutomatedRecallRecord {
+  id: string;
+  patientId: string;
+  patientName: string;
+  registrationId: string;
+  mobile?: string;
+  dueDate: string;
+  source: "Appointment" | "Prescription Review" | "Workdone Next Sitting";
+  purpose: string;
+  status: "Completed" | "Pending";
+}
+
 export const TIME_SLOTS_30MIN = [
   "09:00 AM", "09:30 AM",
   "10:00 AM", "10:30 AM",
@@ -91,6 +111,8 @@ export const VISIT_TYPES = [
 ];
 
 export function AppointmentsPage() {
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState<"calendar" | "recallHub">("calendar");
   const [calendarView, setCalendarView] = useState<"daily" | "weekly" | "monthly">("weekly");
   const [selectedDate, setSelectedDate] = useState<string>(
     new Date().toISOString().split("T")[0]
@@ -126,6 +148,9 @@ export function AppointmentsPage() {
 
   // Search filter
   const [searchFilter, setSearchFilter] = useState("");
+
+  // Recall Filter Sub-mode: 'all' | 'dueToday' | 'upcoming' | 'overdue'
+  const [recallFilter, setRecallFilter] = useState<"all" | "dueToday" | "upcoming" | "overdue">("all");
 
   const openBookModal = (prefillDate?: string, prefillSlot?: string) => {
     const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId;
@@ -324,10 +349,161 @@ export function AppointmentsPage() {
     .filter((a) => a.date === bookDate && a.status !== "Cancelled")
     .map((a) => a.timeSlot);
 
-  // Categorize slots into Morning, Afternoon, Evening
   const morningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("AM") && !s.startsWith("12:"));
   const afternoonSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && (s.startsWith("12:") || parseInt(s) <= 3));
   const eveningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && parseInt(s) >= 4 && parseInt(s) <= 8);
+
+  // AUTOMATED HARVESTER: Aggregates follow-ups & review dates across Appointments, Prescriptions & Workdone
+  const harvestedRecalls: AutomatedRecallRecord[] = useMemo(() => {
+    const list: AutomatedRecallRecord[] = [];
+    const seen = new Set<string>();
+
+    // 1. From Appointments
+    appointments
+      .filter((a) => a.status !== "Cancelled" && (a.visitType?.toLowerCase().includes("follow") || a.visitType?.toLowerCase().includes("check")))
+      .forEach((a) => {
+        const pat = patients.find((p) => String(p.id) === String(a.patientId));
+        const key = `${a.patientId}_${a.date}`;
+        seen.add(key);
+        list.push({
+          id: a.id,
+          patientId: a.patientId,
+          patientName: a.patientName,
+          registrationId: a.registrationId,
+          mobile: pat?.mobile,
+          dueDate: a.date,
+          source: "Appointment",
+          purpose: a.notes || a.visitType,
+          status: a.status === "Completed" ? "Completed" : "Pending",
+        });
+      });
+
+    // 2. From Prescriptions Next Review Dates (localStorage)
+    try {
+      const savedRxs = localStorage.getItem(PRESCRIPTIONS_STORAGE_KEY);
+      if (savedRxs) {
+        const rxs = JSON.parse(savedRxs);
+        if (Array.isArray(rxs)) {
+          rxs.forEach((rx: any) => {
+            if (rx.nextVisit && rx.patientId) {
+              const key = `${rx.patientId}_${rx.nextVisit}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                const pat = patients.find((p) => String(p.id) === String(rx.patientId));
+                list.push({
+                  id: `rx_recall_${rx.id}`,
+                  patientId: rx.patientId,
+                  patientName: pat?.name || rx.patientName || "Patient",
+                  registrationId: pat?.registrationId || "—",
+                  mobile: pat?.mobile,
+                  dueDate: rx.nextVisit,
+                  source: "Prescription Review",
+                  purpose: rx.instructions || "Medication Review & Clinical Healing Check",
+                  status: "Pending",
+                });
+              }
+            }
+          });
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
+    // 3. From Workdone Next Appointment Dates (localStorage)
+    try {
+      const savedWd = localStorage.getItem(WORKDONE_STORAGE_KEY);
+      if (savedWd) {
+        const wdList = JSON.parse(savedWd);
+        if (Array.isArray(wdList)) {
+          wdList.forEach((w: any) => {
+            if (w.nextAppointmentDate && w.patientId) {
+              const key = `${w.patientId}_${w.nextAppointmentDate}`;
+              if (!seen.has(key)) {
+                seen.add(key);
+                const pat = patients.find((p) => String(p.id) === String(w.patientId));
+                list.push({
+                  id: `wd_recall_${w.id}`,
+                  patientId: w.patientId,
+                  patientName: pat?.name || w.patientName || "Patient",
+                  registrationId: pat?.registrationId || "—",
+                  mobile: pat?.mobile,
+                  dueDate: w.nextAppointmentDate,
+                  source: "Workdone Next Sitting",
+                  purpose: w.procedureDone ? `Next Sitting: ${w.procedureDone}` : "Next Operative Step",
+                  status: w.status === "Completed" ? "Completed" : "Pending",
+                });
+              }
+            }
+          });
+        }
+      }
+    } catch (e) {
+      console.error(e);
+    }
+
+    return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }, [appointments, patients]);
+
+  const todayStrIso = new Date().toISOString().split("T")[0];
+
+  const dueTodayRecalls = useMemo(() => {
+    return harvestedRecalls.filter((r) => r.dueDate === todayStrIso && r.status === "Pending");
+  }, [harvestedRecalls, todayStrIso]);
+
+  const upcomingWeekRecalls = useMemo(() => {
+    const next7Days = new Date();
+    next7Days.setDate(next7Days.getDate() + 7);
+    const next7DaysIso = next7Days.toISOString().split("T")[0];
+    return harvestedRecalls.filter(
+      (r) => r.dueDate > todayStrIso && r.dueDate <= next7DaysIso && r.status === "Pending"
+    );
+  }, [harvestedRecalls, todayStrIso]);
+
+  const overdueRecalls = useMemo(() => {
+    return harvestedRecalls.filter((r) => r.dueDate < todayStrIso && r.status === "Pending");
+  }, [harvestedRecalls, todayStrIso]);
+
+  const displayedRecalls = useMemo(() => {
+    if (recallFilter === "dueToday") return dueTodayRecalls;
+    if (recallFilter === "upcoming") return upcomingWeekRecalls;
+    if (recallFilter === "overdue") return overdueRecalls;
+    return harvestedRecalls;
+  }, [recallFilter, dueTodayRecalls, upcomingWeekRecalls, overdueRecalls, harvestedRecalls]);
+
+  const handleSendRecallWhatsApp = (r: AutomatedRecallRecord) => {
+    const phone = (r.mobile || "").replace(/[^0-9]/g, "");
+    const isOverdue = r.dueDate < todayStrIso;
+
+    const message = isOverdue
+      ? `*Dr. Ghule Dental Care & Root Canal Centre*\n*Gentle Follow-Up & Recall Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nWe noticed your scheduled dental review on *${r.dueDate}* was missed.\n📝 *Procedure / Purpose:* ${r.purpose}\n\nRegular dental checkups ensure treatment longevity and oral hygiene. Please call us at +91 90678 01333 to reschedule.\n📍 Tathagat Chowk, Ambajogai.`
+      : `*Dr. Ghule Dental Care & Root Canal Centre*\n*Dental Appointment & Review Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nThis is a reminder for your upcoming dental visit:\n📅 *Date:* ${r.dueDate}\n📝 *Purpose:* ${r.purpose}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+
+    const cleanPhone = phone.slice(-10);
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const handleToggleRecallStatus = async (r: AutomatedRecallRecord) => {
+    const newStatus = r.status === "Completed" ? "Scheduled" : "Completed";
+    const appTarget = appointments.find((a) => a.id === r.id);
+    if (appTarget) {
+      const updated: any = { ...appTarget, status: newStatus };
+      await upsertAppointmentToCloud(updated);
+      const cloudApps = await syncAppointmentsFromCloud();
+      setAppointments((cloudApps as any) || []);
+    }
+  };
+
+  const handleOpenPatientFile = (r: AutomatedRecallRecord) => {
+    setActivePatientId(r.patientId);
+    localStorage.setItem("clinic_active_patient_id", r.patientId);
+    window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    navigate({ to: "/clinical-records" });
+  };
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -336,14 +512,14 @@ export function AppointmentsPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <CalendarDays className="size-3 text-blue-600" />
-            Clinic Schedule & Time-Slot Manager
+            Clinic Schedule & Automated Patient Recalls
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Appointments & Schedule Manager</span>
+            <span>Appointments & Recall Tracker</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Continuous 30-minute intervals from <span className="font-semibold text-slate-700">09:00 AM to 08:00 PM</span>, cloud sync, and backdate protection.
+            30-minute operatory slots from 09:00 AM to 08:00 PM, and automatic recall tracker aggregated across Rx, Workdone & Schedules.
           </p>
         </div>
 
@@ -354,7 +530,7 @@ export function AppointmentsPage() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 px-4 py-2.5 text-xs font-bold text-rose-700 shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Ban className="size-3.5" />
-            <span>Block Appointments</span>
+            <span>Block Dates</span>
           </button>
           <button
             type="button"
@@ -367,101 +543,157 @@ export function AppointmentsPage() {
         </div>
       </div>
 
-      {/* 2. ELEVATED CALENDAR CONTROLS BAR */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          {/* Daily / Weekly / Monthly Switcher */}
+      {/* 2. DUAL-TAB SEGMENT CONTROLLER: Interactive Calendar vs. Patient Recall Hub */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
+        <div className="flex items-center gap-2">
           <div className="flex rounded-xl border border-slate-200 p-1 bg-slate-50/80 shadow-2xs">
-            {(["daily", "weekly", "monthly"] as const).map((view) => (
-              <button
-                key={view}
-                type="button"
-                onClick={() => setCalendarView(view)}
-                className={`rounded-lg px-3.5 py-1.5 text-xs font-bold capitalize transition-all cursor-pointer ${
-                  calendarView === view
-                    ? "bg-white text-blue-700 shadow-xs font-extrabold"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {view}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs"
-            />
             <button
               type="button"
-              onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
-              className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs cursor-pointer transition-colors"
+              onClick={() => setActiveTab("calendar")}
+              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeTab === "calendar"
+                  ? "bg-white text-blue-700 shadow-xs font-extrabold"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
-              Today
+              <Calendar className="size-3.5" />
+              <span>1. Operatory Calendar</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("recallHub")}
+              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeTab === "recallHub"
+                  ? "bg-white text-blue-700 shadow-xs font-extrabold"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <Bell className="size-3.5 text-amber-500" />
+              <span>2. Due for Recall & Follow-ups</span>
+              {dueTodayRecalls.length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-red-600 text-white font-black animate-pulse">
+                  {dueTodayRecalls.length}
+                </span>
+              )}
             </button>
           </div>
         </div>
 
-        {/* Global Search Bar */}
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 w-full sm:w-80 shadow-2xs hover:border-slate-300 transition-colors">
-          <Search className="size-3.5 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search patient, reg ID, procedure, date..."
-            value={searchFilter}
-            onChange={(e) => setSearchFilter(e.target.value)}
-            className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
-          />
-          {searchFilter && (
-            <button type="button" onClick={() => setSearchFilter("")} className="text-slate-400 hover:text-slate-700 cursor-pointer">
-              <X className="size-3.5" />
+        {activeTab === "calendar" ? (
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <div className="flex rounded-xl border border-slate-200 p-1 bg-slate-50/80 shadow-2xs">
+              {(["daily", "weekly", "monthly"] as const).map((view) => (
+                <button
+                  key={view}
+                  type="button"
+                  onClick={() => setCalendarView(view)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition-all cursor-pointer ${
+                    calendarView === view
+                      ? "bg-white text-blue-700 shadow-xs font-extrabold"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {view}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs"
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
+                className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs cursor-pointer"
+              >
+                Today
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setRecallFilter("all")}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer ${
+                recallFilter === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              All Recalls ({harvestedRecalls.length})
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => setRecallFilter("dueToday")}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${
+                recallFilter === "dueToday" ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"
+              }`}
+            >
+              <Clock className="size-3" />
+              <span>Today ({dueTodayRecalls.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecallFilter("upcoming")}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${
+                recallFilter === "upcoming" ? "bg-emerald-600 text-white" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              }`}
+            >
+              <Hourglass className="size-3" />
+              <span>Next 7 Days ({upcomingWeekRecalls.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setRecallFilter("overdue")}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${
+                recallFilter === "overdue" ? "bg-rose-600 text-white font-black" : "bg-rose-50 text-rose-700 hover:bg-rose-100"
+              }`}
+            >
+              <UserX className="size-3" />
+              <span>Overdue ({overdueRecalls.length})</span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Blocked Dates Notification with UNBLOCK PROVISION */}
-      {blockedDates.length > 0 && (
-        <div className="rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50/80 via-rose-50/40 to-white p-4 space-y-2 shadow-2xs">
-          <span className="font-bold text-rose-800 flex items-center gap-1.5 text-xs">
-            <Ban className="size-4 text-rose-600" />
-            Active Blocked Dates (Click Unblock to restore scheduling):
-          </span>
-          <div className="flex flex-wrap gap-2">
-            {blockedDates.map((b) => (
-              <div
-                key={b.id}
-                className="flex items-center gap-2 rounded-xl bg-white border border-rose-200 px-3 py-1 text-xs shadow-2xs"
-              >
-                <span className="font-mono text-rose-700 font-bold">
-                  {b.fromDate} to {b.toDate}
-                </span>
-                <span className="text-slate-500">({b.reason})</span>
-                <button
-                  type="button"
-                  onClick={() => handleUnblockDate(b.id)}
-                  title="Unblock this date range"
-                  className="rounded-md p-1 text-rose-600 hover:bg-rose-50 font-bold ml-1 cursor-pointer"
-                >
-                  <Trash2 className="size-3.5" />
-                </button>
+      {/* TAB 1: OPERATORY CALENDAR */}
+      {activeTab === "calendar" && (
+        <div className="space-y-4">
+          {/* Blocked Dates Banner */}
+          {blockedDates.length > 0 && (
+            <div className="rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50/80 via-rose-50/40 to-white p-4 space-y-2 shadow-2xs">
+              <span className="font-bold text-rose-800 flex items-center gap-1.5 text-xs">
+                <Ban className="size-4 text-rose-600" />
+                Active Blocked Dates (Click Unblock to restore scheduling):
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {blockedDates.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex items-center gap-2 rounded-xl bg-white border border-rose-200 px-3 py-1 text-xs shadow-2xs"
+                  >
+                    <span className="font-mono text-rose-700 font-bold">
+                      {b.fromDate} to {b.toDate}
+                    </span>
+                    <span className="text-slate-500">({b.reason})</span>
+                    <button
+                      type="button"
+                      onClick={() => handleUnblockDate(b.id)}
+                      title="Unblock this date range"
+                      className="rounded-md p-1 text-rose-600 hover:bg-rose-50 font-bold ml-1 cursor-pointer"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
+            </div>
+          )}
 
-      {/* CALENDAR VIEW DISPLAY */}
-      {loading ? (
-        <div className="p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 shadow-xs">
-          Syncing clinic schedules from cloud...
-        </div>
-      ) : (
-        <>
-          {/* A. DAILY VIEW */}
+          {/* Daily View */}
           {calendarView === "daily" && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -544,7 +776,7 @@ export function AppointmentsPage() {
             </div>
           )}
 
-          {/* B. WEEKLY VIEW */}
+          {/* Weekly View */}
           {calendarView === "weekly" && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -628,7 +860,7 @@ export function AppointmentsPage() {
             </div>
           )}
 
-          {/* C. MONTHLY VIEW */}
+          {/* Monthly View */}
           {calendarView === "monthly" && (
             <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs">
               <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
@@ -698,14 +930,165 @@ export function AppointmentsPage() {
               </div>
             </div>
           )}
-        </>
+        </div>
       )}
 
-      {/* ELEVATED & INTERACTIVE BOOK APPOINTMENT MODAL */}
+      {/* TAB 2: AUTOMATED PATIENT RECALL & SURVEILLANCE HUB */}
+      {activeTab === "recallHub" && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Bell className="size-4 text-amber-500" />
+                Due for Recall, Reviews & Clinical Follow-ups ({displayedRecalls.length})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Patients due for suture removal, crown cementation, RCT review, or post-op checkup. Click WhatsApp to recall.
+              </p>
+            </div>
+            <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100">
+              {displayedRecalls.length} Filtered Patients
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                <tr>
+                  <th className="px-4 py-3.5 w-28">Due Date</th>
+                  <th className="px-4 py-3.5 w-32">Reg ID</th>
+                  <th className="px-5 py-3.5">Patient Details</th>
+                  <th className="px-4 py-3.5">Trigger Source</th>
+                  <th className="px-5 py-3.5">Review Purpose / Procedure</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {displayedRecalls.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                      No patients due for recall under this filter!
+                    </td>
+                  </tr>
+                ) : (
+                  displayedRecalls.map((r) => {
+                    const isOverdue = r.dueDate < todayStrIso && r.status === "Pending";
+                    const isToday = r.dueDate === todayStrIso && r.status === "Pending";
+
+                    return (
+                      <tr
+                        key={r.id}
+                        className={`transition-colors ${
+                          isOverdue
+                            ? "bg-rose-50/40 hover:bg-rose-50/70"
+                            : isToday
+                            ? "bg-blue-50/30 hover:bg-blue-50/60"
+                            : "hover:bg-slate-50/80"
+                        }`}
+                      >
+                        <td className="px-4 py-3.5 font-mono font-bold whitespace-nowrap">
+                          {isOverdue ? (
+                            <span className="inline-flex items-center gap-1 text-rose-700 font-black">
+                              🚨 {r.dueDate}
+                            </span>
+                          ) : isToday ? (
+                            <span className="inline-flex items-center gap-1 text-blue-700 font-black">
+                              ⏰ Today
+                            </span>
+                          ) : (
+                            <span className="text-slate-600">{r.dueDate}</span>
+                          )}
+                        </td>
+
+                        <td className="px-4 py-3.5 font-mono text-slate-500 font-bold">
+                          {r.registrationId}
+                        </td>
+
+                        <td className="px-5 py-3.5">
+                          <div>
+                            <span className="font-bold text-slate-900 block">{r.patientName}</span>
+                            {r.mobile && (
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                📞 {r.mobile}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                            {r.source}
+                          </span>
+                        </td>
+
+                        <td className="px-5 py-3.5 max-w-xs truncate font-medium text-slate-800" title={r.purpose}>
+                          {r.purpose}
+                        </td>
+
+                        <td className="px-4 py-3.5">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              r.status === "Completed"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : isOverdue
+                                ? "bg-rose-100 text-rose-800 border border-rose-300"
+                                : "bg-amber-50 text-amber-700 border border-amber-200"
+                            }`}
+                          >
+                            {r.status === "Completed" ? "Visited ✓" : isOverdue ? "Overdue" : "Pending"}
+                          </span>
+                        </td>
+
+                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleSendRecallWhatsApp(r)}
+                              title="Send Recall via WhatsApp"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                            >
+                              <Share2 className="size-3" />
+                              <span>WhatsApp Recall</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPatientFile(r)}
+                              title="Open Patient Clinical Records"
+                              className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                            >
+                              <Stethoscope className="size-3.5" />
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleToggleRecallStatus(r)}
+                              title={r.status === "Completed" ? "Revert to Pending" : "Mark Visited"}
+                              className={`p-1.5 rounded-lg transition cursor-pointer ${
+                                r.status === "Completed"
+                                  ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                  : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                              }`}
+                            >
+                              <CheckCircle className="size-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* BOOK APPOINTMENT MODAL */}
       {isBookModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs">
-            {/* Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div>
                 <h2 className="text-sm sm:text-base font-extrabold text-foreground flex items-center gap-2">
@@ -723,7 +1106,6 @@ export function AppointmentsPage() {
               </button>
             </div>
 
-            {/* Patient Picker / Locked Badge */}
             <div className="space-y-1.5">
               <label className="block font-bold text-foreground">
                 Patient Name & Unique Registration ID *
@@ -794,7 +1176,6 @@ export function AppointmentsPage() {
               )}
             </div>
 
-            {/* Date & Visit Type Picker */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold mb-1">Appointment Date *</label>
@@ -821,7 +1202,6 @@ export function AppointmentsPage() {
               </div>
             </div>
 
-            {/* Interactive 30-Minute Time Slot Picker (09:00 AM - 08:00 PM) */}
             <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
               <div className="flex items-center justify-between">
                 <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
@@ -833,7 +1213,6 @@ export function AppointmentsPage() {
                 </span>
               </div>
 
-              {/* Morning Slots (09:00 AM - 11:30 AM) */}
               <div className="space-y-1">
                 <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                   <Sun className="size-3 text-amber-500" /> Morning:
@@ -865,7 +1244,6 @@ export function AppointmentsPage() {
                 </div>
               </div>
 
-              {/* Afternoon Slots (12:00 PM - 03:30 PM) */}
               <div className="space-y-1 pt-1">
                 <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                   <Sunset className="size-3 text-orange-500" /> Afternoon:
@@ -897,7 +1275,6 @@ export function AppointmentsPage() {
                 </div>
               </div>
 
-              {/* Evening Slots (04:00 PM - 08:00 PM) */}
               <div className="space-y-1 pt-1">
                 <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                   <Moon className="size-3 text-indigo-500" /> Evening:
@@ -930,7 +1307,6 @@ export function AppointmentsPage() {
               </div>
             </div>
 
-            {/* Notes */}
             <div>
               <label className="block font-bold mb-1">Clinical Notes / Purpose of Visit</label>
               <input
@@ -942,7 +1318,6 @@ export function AppointmentsPage() {
               />
             </div>
 
-            {/* Actions */}
             <div className="flex justify-end gap-2 pt-3 border-t border-border">
               <button
                 type="button"
@@ -963,7 +1338,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* Block Appointments Modal */}
+      {/* BLOCK APPOINTMENTS MODAL */}
       {isBlockModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3">
           <div className="w-full max-w-md rounded-2xl bg-card p-5 shadow-lg border border-border space-y-4 text-xs">
@@ -1033,7 +1408,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* View Appointment Details Modal */}
+      {/* VIEW APPOINTMENT MODAL */}
       {viewingAppointment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-lg border border-border space-y-3 text-xs">
