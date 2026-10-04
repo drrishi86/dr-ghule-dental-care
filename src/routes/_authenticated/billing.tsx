@@ -13,6 +13,10 @@ import {
   ArrowLeft,
   Save,
   Eye,
+  Sparkles,
+  ArrowRight,
+  CheckCircle2,
+  AlertCircle,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -25,6 +29,7 @@ import {
   generateReceiptNo,
   getCurrentUserSession,
   syncPatientsFromCloud,
+  getSameDayRecordId,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -33,6 +38,16 @@ import { SharePDFButton } from "@/components/SharePDFButton";
 export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPage,
 });
+
+// Self-contained Same-Day Encounter Resolver fallback for Billing
+function getSameDayBillId(bills: BillRecord[], patientId: string): string | null {
+  if (!patientId) return null;
+  const todayStr = new Date().toLocaleDateString("en-IN");
+  const existing = bills.find(
+    (b) => String(b.patientId) === String(patientId) && b.date === todayStr
+  );
+  return existing ? (existing.billNo || (existing as any).bill_no || existing.id) : null;
+}
 
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
@@ -175,19 +190,66 @@ export function BillingPage() {
     setTreatmentRows(rows);
   };
 
-  const openGenerateBill = (patIdToUse?: string) => {
-    setEditingBillNo(null);
+  // Helper to load an existing bill into the form
+  const loadExistingBillIntoForm = (bill: BillRecord) => {
+    const bNo = bill.billNo || (bill as any).bill_no;
+    setEditingBillNo(bNo);
+    setSelectedPatientId(bill.patientId);
+    setActivePatientId(bill.patientId);
+    setConsultationFee(bill.consultationFee ?? (bill as any).consultation_fee ?? 200);
+    setIopaFee(bill.iopaFee ?? (bill as any).iopa_fee ?? 0);
+    setBillDiscount(bill.discount ?? 0);
+
+    if (bill.items && bill.items.length > 0) {
+      setTreatmentRows(
+        bill.items.map((it: any, idx: number) => ({
+          id: it.id || `brow_${Date.now()}_${idx}`,
+          treatment: it.treatmentName || it.treatment || "Dental Procedure",
+          charges: Number(it.cost || it.charges || 0),
+          datePaid: bill.date || new Date().toLocaleDateString("en-IN"),
+          amountPaid: 0,
+          receiptNo: "",
+        }))
+      );
+    } else {
+      populateBillFormForPatient(bill.patientId);
+    }
+    setIsModalOpen(true);
+  };
+
+  // Same-Day Encounter Grouping for Billing
+  const openGenerateBill = (patIdToUse?: string, currentBills = bills) => {
     const patId =
       patIdToUse ||
       localStorage.getItem("clinic_active_patient_id") ||
       getActivePatientId() ||
       selectedPatientId ||
       (patients.length > 0 ? patients[0].id : "");
+
     if (patId) {
       setSelectedPatientId(patId);
       setActivePatientId(patId);
+      localStorage.setItem("clinic_active_patient_id", patId);
+
+      // Check if this patient already has a bill generated TODAY
+      const existingTodayId = (typeof getSameDayRecordId === "function")
+        ? getSameDayRecordId(currentBills, patId)
+        : getSameDayBillId(currentBills, patId);
+
+      if (existingTodayId) {
+        const existingBill = currentBills.find(
+          (b) => b.id === existingTodayId || (b.billNo || (b as any).bill_no) === existingTodayId
+        );
+        if (existingBill) {
+          loadExistingBillIntoForm(existingBill);
+          return;
+        }
+      }
+
+      setEditingBillNo(null);
       populateBillFormForPatient(patId);
     } else {
+      setEditingBillNo(null);
       setConsultationFee(200);
       setIopaFee(0);
       setBillDiscount(0);
@@ -200,7 +262,7 @@ export function BillingPage() {
   useEffect(() => {
     async function loadCloudBillingData() {
       try {
-        const cloudPts = await syncPatientsFromCloud();
+        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
 
         const { data: cloudBills } = await supabase
@@ -289,7 +351,7 @@ export function BillingPage() {
 
   // Listen for direct module jump from Registration or Workdone
   useEffect(() => {
-    const handleTrigger = () => {
+    if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         setSelectedPatientId(lockedId);
@@ -298,14 +360,24 @@ export function BillingPage() {
       const autoOpen = localStorage.getItem("clinic_auto_open_billing");
       if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_billing");
-        openGenerateBill(lockedId || "");
+        openGenerateBill(lockedId || "", bills);
       }
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      openGenerateBill(lockedId || "", bills);
     };
 
-    handleTrigger();
     window.addEventListener("clinic_trigger_billing_modal", handleTrigger);
     return () => window.removeEventListener("clinic_trigger_billing_modal", handleTrigger);
-  }, []);
+  }, [bills]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
@@ -429,7 +501,6 @@ export function BillingPage() {
         receipts: patientReceiptsAccumulated,
       };
 
-      // Optimistic local update
       let updatedBills: BillRecord[];
       if (editingBillNo) {
         updatedBills = bills.map((b) => ((b.billNo || (b as any).bill_no) === editingBillNo ? { ...billRecord, id: b.id || billRecord.id } : b));
@@ -440,7 +511,6 @@ export function BillingPage() {
       setBills(updatedBills);
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
 
-      // Direct cloud upsert to Supabase
       await supabase.from("bills").upsert({
         id: billRecord.id || `bill_${billNo}`,
         bill_no: billNo,
@@ -461,7 +531,6 @@ export function BillingPage() {
         receipts: patientReceiptsAccumulated,
       });
 
-      // Update patient financial ledger
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
           return {
@@ -539,70 +608,78 @@ export function BillingPage() {
   });
 
   return (
-    <div className="space-y-4">
-      {/* Top Banner */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-border/50 pb-4">
+    <div className="space-y-6 font-sans text-xs">
+      {/* 1. TOP EXECUTIVE HEADER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
-          <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
-            <Receipt className="size-5 text-primary" />
-            Billing & Appointment Instalments Manager
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <Receipt className="size-3 text-blue-600" />
+            Financial Accounts & Payment Suite
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span>Billing & Appointment Instalments</span>
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs text-muted-foreground">
-            Auto-synced with dentist treatments, sequential bills (BILL-YYYY-XXXX), receipts, and cloud payment ledgers.
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
+            Auto-synced with dentist treatments, sequential invoices (BILL-YYYY-XXXX), receipts, and live cloud payment ledgers.
           </p>
         </div>
-        <button
-          onClick={() => openGenerateBill()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 transition cursor-pointer"
-        >
-          <Plus className="size-4" />
-          + Generate Bill
-        </button>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => openGenerateBill()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            <span>+ Generate Bill</span>
+          </button>
+        </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 shadow-xs">
-        <Search className="size-4 text-muted-foreground" />
+      {/* 2. GLOBAL SEARCH BAR */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
+        <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search bills by patient name or Bill No (e.g. BILL-2026-0001)..."
+          placeholder="Search bills by Patient Name, Registration ID, or Bill No (e.g. BILL-2026-0001)..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="w-full bg-transparent text-xs text-foreground outline-none placeholder:text-muted-foreground"
+          className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
         />
         {searchTerm && (
-          <button onClick={() => setSearchTerm("")} className="text-muted-foreground hover:text-foreground cursor-pointer">
+          <button type="button" onClick={() => setSearchTerm("")} className="text-slate-400 hover:text-slate-700 cursor-pointer">
             <X className="size-4" />
           </button>
         )}
       </div>
 
-      {/* Patient Billing Ledger */}
-      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-xs">
+      {/* 3. PATIENT BILLING LEDGER TABLE */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="border-b border-border bg-muted/50 text-muted-foreground uppercase text-[10px] font-bold">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3">Date</th>
-                <th className="px-4 py-3">Bill No</th>
-                <th className="px-4 py-3">Reg ID</th>
-                <th className="px-4 py-3">Patient Name</th>
-                <th className="px-4 py-3">Total Amount</th>
-                <th className="px-4 py-3">Amount Paid</th>
-                <th className="px-4 py-3">Balance Due</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3.5 w-24">Date</th>
+                <th className="px-4 py-3.5 w-36">Bill No</th>
+                <th className="px-4 py-3.5 w-32">Reg ID</th>
+                <th className="px-5 py-3.5">Patient Details</th>
+                <th className="px-4 py-3.5 text-right w-28">Total Amount</th>
+                <th className="px-4 py-3.5 text-right w-28">Amount Paid</th>
+                <th className="px-4 py-3.5 text-right w-32">Balance Due</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border/60">
+            <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
                     Syncing bills and financial ledgers from cloud...
                   </td>
                 </tr>
               ) : filteredBills.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
+                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
                     No bills generated yet. Click &quot;+ Generate Bill&quot; to issue an invoice.
                   </td>
                 </tr>
@@ -619,23 +696,48 @@ export function BillingPage() {
                   const currentBalance = Math.max(0, billTot - totalActuallyPaid);
 
                   return (
-                    <tr key={bill.billNo || (bill as any).bill_no} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{bill.date}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-primary">{bill.billNo || (bill as any).bill_no}</td>
-                      <td className="px-4 py-3 font-mono text-muted-foreground">{pat?.registrationId || bill.registrationId || "—"}</td>
-                      <td className="px-4 py-3 font-semibold text-foreground">{pat?.name || bill.patientName || "Unknown"}</td>
-                      <td className="px-4 py-3 font-mono font-semibold">₹{billTot}</td>
-                      <td className="px-4 py-3 font-mono font-semibold text-emerald-600">₹{totalActuallyPaid}</td>
-                      <td className="px-4 py-3 font-mono">
+                    <tr key={bill.billNo || (bill as any).bill_no} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{bill.date}</td>
+                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
+                        <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
+                          {bill.billNo || (bill as any).bill_no}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">
+                        {pat?.registrationId || bill.registrationId || "—"}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                            {(pat?.name || bill.patientName || "P").charAt(0).toUpperCase()}
+                          </div>
+                          <div>
+                            <div className="font-bold text-slate-900">{pat?.name || bill.patientName || "Unknown Patient"}</div>
+                            <div className="text-[10px] text-slate-400 font-mono">
+                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-right font-semibold text-slate-800">₹{billTot}</td>
+                      <td className="px-4 py-3.5 font-mono text-right font-bold text-emerald-700">
+                        <span className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                          ₹{totalActuallyPaid}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-right font-bold">
                         {currentBalance > 0 ? (
-                          <span className="font-bold text-destructive">₹{currentBalance}</span>
+                          <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-100">
+                            ₹{currentBalance}
+                          </span>
                         ) : (
-                          <span className="font-bold text-emerald-600">Settled</span>
+                          <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md border border-emerald-100">
+                            Settled
+                          </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                          {/* 1. View: Blue */}
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
@@ -652,24 +754,15 @@ export function BillingPage() {
                             <Eye className="size-3.5" />
                           </button>
 
-                          {/* 2. Edit: Amber */}
                           <button
                             type="button"
-                            onClick={() => {
-                              setEditingBillNo(bill.billNo || (bill as any).bill_no);
-                              setSelectedPatientId(bill.patientId);
-                              setConsultationFee(bill.consultationFee ?? (bill as any).consultation_fee ?? 200);
-                              setIopaFee(bill.iopaFee ?? (bill as any).iopa_fee ?? 0);
-                              setBillDiscount(bill.discount ?? 0);
-                              setIsModalOpen(true);
-                            }}
+                            onClick={() => loadExistingBillIntoForm(bill)}
                             title="Edit Bill"
                             className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
                           >
                             <Edit className="size-3.5" />
                           </button>
 
-                          {/* 3. Print: Purple */}
                           <button
                             type="button"
                             onClick={() => {
@@ -687,7 +780,6 @@ export function BillingPage() {
                             <Printer className="size-3.5" />
                           </button>
 
-                          {/* 4. Share: Emerald */}
                           <button
                             type="button"
                             onClick={() => {
@@ -705,7 +797,6 @@ export function BillingPage() {
                             <Share2 className="size-3.5" />
                           </button>
 
-                          {/* 5. Delete: Rose */}
                           <button
                             type="button"
                             onClick={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
@@ -729,50 +820,59 @@ export function BillingPage() {
         </div>
       </div>
 
-      {/* Generate Bill Modal */}
+      {/* 4. GENERATE / EDIT BILL MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3">
-          <div className="w-full max-w-4xl rounded-2xl bg-card p-5 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4 text-xs font-sans">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
+            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
-              <div>
-                <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                  <Receipt className="size-4 text-primary" />
-                  {editingBillNo ? "Edit Bill & Instalments" : "Generate Bill (Auto-synced with Dentist Treatments)"}
-                </h2>
-                <p className="text-[10px] text-muted-foreground">
-                  Consultation, IOPA, treatments, and datewise payment receipts accumulation.
-                </p>
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <Receipt className="size-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-extrabold text-foreground">
+                    {editingBillNo ? `Edit Bill & Instalments (${editingBillNo})` : "Generate Bill (Auto-synced with Treatments)"}
+                  </h2>
+                  <p className="text-[10px] text-muted-foreground font-medium">
+                    Dr. Ghule Dental Care & Root Canal Centre · Consultation, IOPA, Treatments & Receipts
+                  </p>
+                </div>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1 rounded-lg hover:bg-slate-100">
                 <X className="size-4" />
               </button>
             </div>
 
-            {/* Patient Header & Directory Search */}
-            <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {/* Patient Header Card */}
+            <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className="flex-1">
-                <label className="block font-bold text-foreground mb-1">
-                  Patient Name (Locked In)
-                </label>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
+                  Selected Patient Profile
+                </span>
                 {activePatient ? (
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-primary">{activePatient.name}</span>
-                    <span className="font-mono text-muted-foreground text-xs">({activePatient.registrationId})</span>
-                    <span className="text-muted-foreground text-xs">· {activePatient.age} yrs · {activePatient.gender}</span>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
+                    <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                      Reg: {activePatient.registrationId}
+                    </span>
+                    <span className="text-slate-600 font-semibold text-xs">
+                      · {activePatient.age} yrs · {activePatient.gender}
+                    </span>
                   </div>
                 ) : (
-                  <p className="text-muted-foreground">Select a patient from directory:</p>
+                  <p className="text-destructive font-bold">No patient locked in.</p>
                 )}
               </div>
 
-              <div className="w-full sm:w-64">
-                <label className="block text-[10px] uppercase font-bold text-muted-foreground mb-1">
-                  Search Patient Directory
+              <div className="w-full sm:w-72">
+                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                  Change Patient
                 </label>
                 <select
                   value={selectedPatientId}
                   onChange={(e) => handlePatientSelectChange(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                 >
                   <option value="">-- Choose Patient --</option>
                   {patients.map((p) => (
@@ -785,23 +885,27 @@ export function BillingPage() {
             </div>
 
             {/* Base Charges (Consultation + IOPA) */}
-            <div className="grid grid-cols-2 gap-3 bg-muted/20 p-3 rounded-xl border border-border">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50/80 p-4 rounded-2xl border border-slate-200 shadow-2xs">
               <div>
-                <label className="block font-semibold mb-1">Consultation Fee (₹)</label>
+                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+                  Consultation Fee (₹)
+                </label>
                 <input
                   type="number"
                   value={consultationFee}
                   onChange={(e) => setConsultationFee(Number(e.target.value))}
-                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-mono outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
                 />
               </div>
               <div>
-                <label className="block font-semibold mb-1">IOPA Radiographs Fee (₹200 per IOPA)</label>
+                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
+                  IOPA Radiographs Fee (₹200 per IOPA)
+                </label>
                 <input
                   type="number"
                   value={iopaFee}
                   onChange={(e) => setIopaFee(Number(e.target.value))}
-                  className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-mono outline-none focus:border-primary"
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
                 />
               </div>
             </div>
@@ -809,81 +913,84 @@ export function BillingPage() {
             {/* Treatment & Instalments Table */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-foreground">
-                  Treatments & Datewise Payment Receipts (Part of the Bill)
+                <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
+                  Treatments & Datewise Payment Receipts ({treatmentRows.length})
                 </span>
                 <button
                   type="button"
                   onClick={handleAddRow}
-                  className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary hover:bg-primary/20 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 px-3 py-1.5 text-xs font-bold shadow-2xs transition-all cursor-pointer"
                 >
                   <Plus className="size-3.5" />
                   + Add Row
                 </button>
               </div>
 
-              <div className="rounded-xl border border-border overflow-hidden">
+              <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-xs">
                 <table className="w-full text-left">
-                  <thead className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
                     <tr>
-                      <th className="p-2.5 w-12">Sr. No.</th>
-                      <th className="p-2.5">Treatment</th>
-                      <th className="p-2.5 w-28">Charges (₹)</th>
-                      <th className="p-2.5 w-32">Date Paid</th>
-                      <th className="p-2.5 w-28">Amount Paid</th>
-                      <th className="p-2.5 w-32">Receipt No.</th>
-                      <th className="p-2.5 w-10 text-right"></th>
+                      <th className="p-3 w-12 text-center">#</th>
+                      <th className="p-3">Treatment Description</th>
+                      <th className="p-3 w-28">Charges (₹)</th>
+                      <th className="p-3 w-32">Date Paid</th>
+                      <th className="p-3 w-28">Amount Paid</th>
+                      <th className="p-3 w-36">Receipt No.</th>
+                      <th className="p-3 w-10 text-right"></th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/60">
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
                     {treatmentRows.map((row, idx) => (
-                      <tr key={row.id}>
-                        <td className="p-2.5 font-mono text-muted-foreground">{idx + 1}</td>
-                        <td className="p-2.5">
+                      <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="p-3 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                        <td className="p-3">
                           <input
                             type="text"
                             placeholder="Treatment description..."
                             value={row.treatment}
                             onChange={(e) => handleUpdateRow(row.id, "treatment", e.target.value)}
-                            className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
                           />
                         </td>
-                        <td className="p-2.5">
+                        <td className="p-3">
                           <input
                             type="number"
                             min={0}
                             value={row.charges}
                             onChange={(e) => handleUpdateRow(row.id, "charges", Number(e.target.value))}
-                            className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs font-mono outline-none focus:border-primary"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
                           />
                         </td>
-                        <td className="p-2.5">
+                        <td className="p-3">
                           <input
                             type="text"
-                            placeholder="DD-MM-YYYY"
+                            placeholder="DD/MM/YYYY"
                             value={row.datePaid}
                             onChange={(e) => handleUpdateRow(row.id, "datePaid", e.target.value)}
-                            className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs outline-none focus:border-primary"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-medium outline-none focus:border-blue-600 shadow-2xs"
                           />
                         </td>
-                        <td className="p-2.5">
+                        <td className="p-3">
                           <input
                             type="number"
                             min={0}
                             value={row.amountPaid}
                             onChange={(e) => handleUpdateRow(row.id, "amountPaid", Number(e.target.value))}
-                            className="w-full rounded-lg border border-border bg-background px-2 py-1 text-xs font-mono outline-none focus:border-primary"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-bold text-emerald-700 outline-none focus:border-blue-600 shadow-2xs"
                           />
                         </td>
-                        <td className="p-2.5 font-mono text-muted-foreground">
-                          {row.receiptNo || "Auto-generates"}
+                        <td className="p-3 font-mono font-bold text-slate-500">
+                          {row.receiptNo || (
+                            <span className="text-[10px] text-slate-400 italic">Auto-generates</span>
+                          )}
                         </td>
-                        <td className="p-2.5 text-right">
+                        <td className="p-3 text-right">
                           {treatmentRows.length > 1 && (
                             <button
                               type="button"
                               onClick={() => handleRemoveRow(row.id)}
-                              className="text-destructive hover:opacity-80 p-1 cursor-pointer"
+                              title="Remove row"
+                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
                             >
                               <X className="size-3.5" />
                             </button>
@@ -897,23 +1004,31 @@ export function BillingPage() {
             </div>
 
             {/* Calculations & Balance Summary */}
-            <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 shadow-xs">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                 <div>
-                  <span className="text-muted-foreground block">Treatments Total:</span>
-                  <strong className="font-mono text-sm text-foreground">₹{treatmentsTotal}</strong>
+                  <span className="text-slate-500 font-bold uppercase text-[10px] tracking-wider block mb-0.5">
+                    Treatments Total
+                  </span>
+                  <strong className="font-mono text-sm text-slate-900">₹{treatmentsTotal}</strong>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block">Total Bill (with Consult & IOPA):</span>
-                  <strong className="font-mono text-sm text-foreground">₹{totalAmount}</strong>
+                  <span className="text-slate-500 font-bold uppercase text-[10px] tracking-wider block mb-0.5">
+                    Total Bill
+                  </span>
+                  <strong className="font-mono text-sm text-slate-900">₹{totalAmount}</strong>
                 </div>
                 <div>
-                  <span className="text-muted-foreground block">Total Paid (Accumulation):</span>
-                  <strong className="font-mono text-sm text-emerald-600">₹{paidAmount}</strong>
+                  <span className="text-slate-500 font-bold uppercase text-[10px] tracking-wider block mb-0.5">
+                    Total Paid
+                  </span>
+                  <strong className="font-mono text-sm text-emerald-700">₹{paidAmount}</strong>
                 </div>
-                <div className="rounded-lg bg-background p-2 border border-border">
-                  <span className="text-muted-foreground block font-bold">Balance Due:</span>
-                  <strong className={`font-mono text-sm ${outstandingBalance > 0 ? "text-destructive" : "text-emerald-600"}`}>
+                <div className="rounded-xl bg-white p-2.5 border border-slate-200 shadow-2xs">
+                  <span className="text-slate-600 block font-bold uppercase text-[10px] tracking-wider">
+                    Balance Due:
+                  </span>
+                  <strong className={`font-mono text-base ${outstandingBalance > 0 ? "text-rose-600 font-extrabold" : "text-emerald-700 font-extrabold"}`}>
                     ₹{outstandingBalance}
                   </strong>
                 </div>
@@ -921,31 +1036,31 @@ export function BillingPage() {
             </div>
 
             {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-border pt-4 gap-2">
+            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
               <button
                 type="button"
                 onClick={() => {
                   if (activePatient) setActivePatientId(activePatient.id);
                   navigate({ to: "/workdone" });
                 }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
               >
                 <ArrowLeft className="size-3.5" />
                 Back to Workdone
               </button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={() => handleSaveBill(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-secondary px-4 py-2 text-xs font-bold text-secondary-foreground hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
                 >
                   <Save className="size-3.5" />
                   Save Bill
@@ -953,7 +1068,7 @@ export function BillingPage() {
                 <button
                   type="button"
                   onClick={() => handleSaveBill(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
                 >
                   <Printer className="size-3.5" />
                   Save & Print Bill
@@ -1004,7 +1119,7 @@ export function BillingPage() {
         </div>
       )}
 
-      {/* View / Printable Comprehensive Bill Modal with Dynamic ClinicLetterhead & SharePDFButton */}
+      {/* View / Printable Comprehensive Bill Modal */}
       {viewingBill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
@@ -1018,82 +1133,83 @@ export function BillingPage() {
               </button>
             </div>
 
-            {/* Printable Container with ID for PDF generation */}
-            <div id="printable-invoice" className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
+            <div id="printable-invoice" className="rounded-2xl border border-border/80 bg-background p-5 space-y-4 shadow-xs">
               <ClinicLetterhead />
 
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingBill.patientId));
                 return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px]">
+                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <div>
                       <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingBill.patientName || "Unknown"}</strong></p>
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingBill.registrationId || "—"}</span></p>
                     </div>
                     <div className="text-right">
-                      <p><span className="text-muted-foreground">Bill No:</span> <strong className="font-mono">{viewingBill.billNo || (viewingBill as any).bill_no}</strong></p>
+                      <p><span className="text-muted-foreground">Bill No:</span> <strong className="font-mono font-bold text-primary">{viewingBill.billNo || (viewingBill as any).bill_no}</strong></p>
                       <p><span className="text-muted-foreground">Date:</span> {viewingBill.date}</p>
                     </div>
                   </div>
                 );
               })()}
 
-              <div className="space-y-1 text-xs">
+              <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between py-1 border-b border-border/40">
-                  <span>Consultation Fee:</span>
-                  <span className="font-mono font-semibold">₹{viewingBill.consultationFee ?? (viewingBill as any).consultation_fee ?? 200}</span>
+                  <span className="text-slate-600 font-medium">Consultation Fee:</span>
+                  <span className="font-mono font-bold">₹{viewingBill.consultationFee ?? (viewingBill as any).consultation_fee ?? 200}</span>
                 </div>
                 {(viewingBill.iopaFee ?? (viewingBill as any).iopa_fee ?? 0) > 0 && (
                   <div className="flex justify-between py-1 border-b border-border/40">
-                    <span>IOPA Radiographs:</span>
-                    <span className="font-mono font-semibold">₹{viewingBill.iopaFee ?? (viewingBill as any).iopa_fee}</span>
+                    <span className="text-slate-600 font-medium">IOPA Radiographs:</span>
+                    <span className="font-mono font-bold">₹{viewingBill.iopaFee ?? (viewingBill as any).iopa_fee}</span>
                   </div>
                 )}
                 <div className="flex justify-between py-1 border-b border-border/40">
-                  <span>Treatments Total:</span>
-                  <span className="font-mono font-semibold">₹{viewingBill.treatmentsTotal ?? (viewingBill as any).treatments_total ?? 0}</span>
+                  <span className="text-slate-600 font-medium">Treatments Total:</span>
+                  <span className="font-mono font-bold">₹{viewingBill.treatmentsTotal ?? (viewingBill as any).treatments_total ?? 0}</span>
                 </div>
                 {(viewingBill.discount ?? 0) > 0 && (
-                  <div className="flex justify-between py-1 border-b border-border/40 text-destructive">
+                  <div className="flex justify-between py-1 border-b border-border/40 text-destructive font-medium">
                     <span>Discount:</span>
-                    <span className="font-mono">-₹{viewingBill.discount}</span>
+                    <span className="font-mono font-bold">-₹{viewingBill.discount}</span>
                   </div>
                 )}
                 <div className="flex justify-between py-2 border-t border-b border-border font-bold text-sm">
                   <span>Total Bill Amount:</span>
-                  <span className="font-mono">₹{viewingBill.totalAmount ?? (viewingBill as any).total_amount ?? 0}</span>
+                  <span className="font-mono font-extrabold text-slate-900">₹{viewingBill.totalAmount ?? (viewingBill as any).total_amount ?? 0}</span>
                 </div>
-                <div className="flex justify-between py-1 text-emerald-600 font-bold">
+                <div className="flex justify-between py-1 text-emerald-700 font-bold">
                   <span>Total Amount Paid (Receipts):</span>
-                  <span className="font-mono">₹{viewingBill.paidAmount ?? (viewingBill as any).paid_amount ?? 0}</span>
+                  <span className="font-mono font-extrabold">₹{viewingBill.paidAmount ?? (viewingBill as any).paid_amount ?? 0}</span>
                 </div>
                 <div className="flex justify-between py-1 text-destructive font-bold text-sm">
                   <span>Outstanding Balance:</span>
-                  <span className="font-mono">₹{viewingBill.balanceDue ?? (viewingBill as any).outstanding_balance ?? 0}</span>
+                  <span className="font-mono font-extrabold">₹{viewingBill.balanceDue ?? (viewingBill as any).outstanding_balance ?? 0}</span>
                 </div>
               </div>
 
               {/* Accumulated Receipts List */}
               {viewingBill.receipts && viewingBill.receipts.length > 0 && (
                 <div className="pt-2">
-                  <span className="font-bold text-[11px] block mb-1">Accumulated Payment Receipts:</span>
-                  <div className="rounded border border-border/60 overflow-hidden text-[10px]">
+                  <span className="font-bold text-[11px] block mb-1.5 uppercase text-slate-500 tracking-wider">
+                    Accumulated Payment Receipts:
+                  </span>
+                  <div className="rounded-xl border border-border/60 overflow-hidden text-[10px]">
                     <table className="w-full text-left">
-                      <thead className="bg-muted/40 text-muted-foreground">
+                      <thead className="bg-slate-50 text-slate-600 uppercase font-bold">
                         <tr>
-                          <th className="p-1.5">Receipt No</th>
-                          <th className="p-1.5">Date</th>
-                          <th className="p-1.5">Mode</th>
-                          <th className="p-1.5 text-right">Amount</th>
+                          <th className="p-2">Receipt No</th>
+                          <th className="p-2">Date</th>
+                          <th className="p-2">Mode</th>
+                          <th className="p-2 text-right">Amount</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60">
                         {viewingBill.receipts.map((rec: any, i: number) => (
                           <tr key={i}>
-                            <td className="p-1.5 font-mono font-bold text-primary">{rec.receiptNo || rec.receipt_no}</td>
-                            <td className="p-1.5 font-mono">{rec.date}</td>
-                            <td className="p-1.5">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
-                            <td className="p-1.5 font-mono text-right font-bold text-emerald-600">₹{rec.amount}</td>
+                            <td className="p-2 font-mono font-bold text-primary">{rec.receiptNo || rec.receipt_no}</td>
+                            <td className="p-2 font-mono">{rec.date}</td>
+                            <td className="p-2">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
+                            <td className="p-2 font-mono text-right font-bold text-emerald-700">₹{rec.amount}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1102,7 +1218,7 @@ export function BillingPage() {
                 </div>
               )}
 
-              <div className="pt-4 text-right">
+              <div className="pt-4 text-right border-t border-slate-100">
                 <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
                 <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
@@ -1120,13 +1236,13 @@ export function BillingPage() {
               <div className="flex gap-2">
                 <button
                   onClick={() => setViewingBill(null)}
-                  className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Close
                 </button>
                 <button
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-1.5 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
                 >
                   <Printer className="size-3.5" />
                   Print Bill & Receipts
