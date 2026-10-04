@@ -18,6 +18,11 @@ import {
   ChevronRight,
   CheckCircle2,
   PieChart,
+  Receipt,
+  CreditCard,
+  Printer,
+  ShieldCheck,
+  Calculator,
 } from "lucide-react";
 import {
   Patient,
@@ -29,6 +34,7 @@ import {
   syncReceiptsFromCloud,
   syncTreatmentPlansFromCloud,
   syncWorkdoneFromCloud,
+  getLocalExpenses,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 
@@ -58,7 +64,6 @@ const FY_MONTHS_ORDER = [
   { monthNum: 3, short: "Mar", full: "March" },
 ];
 
-// Helper to parse both ISO dates (YYYY-MM-DD) and Indian locale dates (DD/MM/YYYY or DD-MM-YYYY)
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   if (fallbackIso) {
     const dIso = new Date(fallbackIso);
@@ -122,25 +127,26 @@ function getFYKeyFromDate(d: Date | null, fallbackRegId?: string): string {
 }
 
 export function AnalysisPage() {
-  // Organized Section Tab State ("collection" | "fyComparison" | "clinical" | "dues" | "all")
   const [activeSectionTab, setActiveSectionTab] = useState<
-    "collection" | "fyComparison" | "clinical" | "dues" | "all"
+    "collection" | "fyComparison" | "clinical" | "dues" | "cashClose" | "all"
   >("collection");
 
-  // Unified Period Mode for Collection & Breakdown ("monthly" | "financialYearly")
   const [periodMode, setPeriodMode] = useState<"month" | "financialYear">("month");
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() =>
     new Date().toISOString().substring(0, 7)
   );
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
 
-  // Controls for Month-wise Across Financial Years Comparison Matrix
+  // Day-End Cash-Close Date State (Defaults to Today)
+  const [cashCloseDate, setCashCloseDate] = useState<string>(() =>
+    new Date().toISOString().split("T")[0]
+  );
+
   const [fyMatrixLayout, setFyMatrixLayout] = useState<"yearsAsRows" | "monthsAsRows">("yearsAsRows");
   const [fyComparisonSpan, setFyComparisonSpan] = useState<"5yrs" | "all">("5yrs");
 
   const [loading, setLoading] = useState(true);
 
-  // Read data states
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -175,7 +181,7 @@ export function AnalysisPage() {
     if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
+      return saved ? JSON.parse(saved) : getLocalExpenses();
     } catch {
       return [];
     }
@@ -201,7 +207,6 @@ export function AnalysisPage() {
     }
   });
 
-  // Sync all data from Supabase Cloud on mount
   useEffect(() => {
     async function loadCloudAnalyticsData() {
       try {
@@ -238,7 +243,6 @@ export function AnalysisPage() {
     loadCloudAnalyticsData();
   }, []);
 
-  // Dynamically generate Financial Years
   const availableFinancialYears = useMemo(() => {
     const yearsSet = new Set<string>();
     for (let yr = 2024; yr <= 2035; yr++) {
@@ -270,7 +274,6 @@ export function AnalysisPage() {
     return Array.from(yearsSet).sort().reverse();
   }, [patients, expenses]);
 
-  // Helper to check if a date falls into a given Financial Year (April 1 to March 31)
   const isDateInFY = (dateStr: string | undefined, fy: string) => {
     if (!dateStr || fy === "All") return true;
     const d = parseClinicDate(dateStr);
@@ -280,13 +283,12 @@ export function AnalysisPage() {
     const startYear = parseInt(startYearStr, 10);
     const endYear = parseInt(endYearStr, 10);
 
-    const startDate = new Date(startYear, 3, 1); // 1st April
-    const endDate = new Date(endYear, 2, 31, 23, 59, 59); // 31st March
+    const startDate = new Date(startYear, 3, 1);
+    const endDate = new Date(endYear, 2, 31, 23, 59, 59);
 
     return d >= startDate && d <= endDate;
   };
 
-  // Filtered dataset according to selected Financial Year
   const fyFilteredPatients = useMemo(() => {
     if (selectedFY === "All") return patients;
     return patients.filter((p) => {
@@ -304,7 +306,6 @@ export function AnalysisPage() {
     return expenses.filter((e) => isDateInFY(e.date, selectedFY));
   }, [expenses, selectedFY]);
 
-  // Unified Payment Allocation Engine (Splits every payment into 1. Consultation, 2. IOPA, 3. Treatment Cost)
   const allocatedPaymentEvents = useMemo(() => {
     const events: {
       patientId: string;
@@ -374,7 +375,6 @@ export function AnalysisPage() {
         });
       });
 
-      // Fallback if patient has totalPaid greater than individual receipt rows
       const patientPaidTotal = Number(p.totalPaid) || 0;
       const unrecordedPaid = Math.max(0, patientPaidTotal - receiptsSum);
       if (unrecordedPaid > 0) {
@@ -404,7 +404,6 @@ export function AnalysisPage() {
     return events;
   }, [patients, bills, receipts]);
 
-  // Month-wise Collection Comparison Matrix across Financial Years (2026-2027 onwards)
   const fyComparisonYearsList = useMemo(() => {
     const baseYears: string[] = [];
     const endYr = fyComparisonSpan === "5yrs" ? 2030 : 2035;
@@ -444,7 +443,6 @@ export function AnalysisPage() {
     return matrix;
   }, [fyComparisonYearsList, allocatedPaymentEvents]);
 
-  // Available Month Keys for the Monthly selector
   const availableMonths = useMemo(() => {
     const mSet = new Set<string>();
     mSet.add(new Date().toISOString().substring(0, 7));
@@ -457,7 +455,6 @@ export function AnalysisPage() {
     return Array.from(mSet).sort().reverse();
   }, [patients, allocatedPaymentEvents]);
 
-  // 3-Way Collection Split for the Selected Financial Year
   const fyCollectionSplit = useMemo(() => {
     const filtered =
       selectedFY === "All"
@@ -476,7 +473,6 @@ export function AnalysisPage() {
     );
   }, [allocatedPaymentEvents, selectedFY]);
 
-  // 3-Way Collection Split for the Selected Month
   const monthlyCollectionSplit = useMemo(() => {
     const filtered = allocatedPaymentEvents.filter(
       (ev) => ev.monthKey === selectedMonthKey
@@ -494,17 +490,69 @@ export function AnalysisPage() {
     );
   }, [allocatedPaymentEvents, selectedMonthKey]);
 
-  // Total Income collected for selected FY
   const totalRevenueCollected = fyCollectionSplit.total;
 
-  // Total clinic expenses
   const totalClinicExpenses = useMemo(() => {
     return fyFilteredExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   }, [fyFilteredExpenses]);
 
   const netClinicMargin = totalRevenueCollected - totalClinicExpenses;
 
-  // Monthly Period-Wise Patient Volume & 3-Way Collection Breakdown
+  // Day-End Cash-Close Calculations for `cashCloseDate`
+  const dayEndStats = useMemo(() => {
+    const matchedReceipts = receipts.filter((r) => {
+      const rDate = parseClinicDate(r.date, r.isoDate || r.created_at);
+      if (!rDate) return false;
+      const iso = rDate.toISOString().split("T")[0];
+      return iso === cashCloseDate;
+    });
+
+    const matchedExpenses = expenses.filter((e) => {
+      const eDate = parseClinicDate(e.date, e.isoDate || e.created_at);
+      if (!eDate) return false;
+      const iso = eDate.toISOString().split("T")[0];
+      return iso === cashCloseDate;
+    });
+
+    let cashTotal = 0;
+    let upiTotal = 0;
+    let bankTotal = 0;
+    let cardTotal = 0;
+    let chequeTotal = 0;
+    let totalCollectedToday = 0;
+
+    matchedReceipts.forEach((r) => {
+      const amt = Number(r.amount) || 0;
+      totalCollectedToday += amt;
+      const mode = (r.modeOfPayment || r.mode_of_payment || r.paymentMode || "Cash").toLowerCase();
+      if (mode.includes("upi")) upiTotal += amt;
+      else if (mode.includes("bank") || mode.includes("transfer")) bankTotal += amt;
+      else if (mode.includes("card")) cardTotal += amt;
+      else if (mode.includes("cheque")) chequeTotal += amt;
+      else cashTotal += amt; // Default to Cash
+    });
+
+    let totalExpensesToday = 0;
+    matchedExpenses.forEach((e) => {
+      totalExpensesToday += Number(e.amount) || 0;
+    });
+
+    const netCashDrawer = cashTotal - totalExpensesToday;
+
+    return {
+      matchedReceipts,
+      matchedExpenses,
+      cashTotal,
+      upiTotal,
+      bankTotal,
+      cardTotal,
+      chequeTotal,
+      totalCollectedToday,
+      totalExpensesToday,
+      netCashDrawer,
+    };
+  }, [receipts, expenses, cashCloseDate]);
+
   const monthlyBreakdown = useMemo(() => {
     const map: Record<
       string,
@@ -568,7 +616,6 @@ export function AnalysisPage() {
     return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
   }, [fyFilteredPatients, allocatedPaymentEvents, selectedFY]);
 
-  // Financial Year Breakdown (Grouped by FY with 3-Way Split)
   const fyBreakdown = useMemo(() => {
     const map: Record<
       string,
@@ -626,7 +673,6 @@ export function AnalysisPage() {
     return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
   }, [patients, allocatedPaymentEvents]);
 
-  // Procedure Popularity & Revenue Breakdown
   const procedureAnalytics = useMemo(() => {
     const stats: Record<string, { count: number; totalRev: number }> = {};
     treatmentPlans.forEach((tp) => {
@@ -645,17 +691,14 @@ export function AnalysisPage() {
       .sort((a, b) => b.totalRev - a.totalRev);
   }, [treatmentPlans]);
 
-  // Incomplete / Balance Due Patient Cases
   const balanceDuePatients = useMemo(() => {
     return fyFilteredPatients.filter((p) => (p.outstandingBalance || 0) > 0);
   }, [fyFilteredPatients]);
 
-  // Treatment Pending Cases (from Workdone)
   const treatmentPendingCases = useMemo(() => {
     return workdoneList.filter((w) => w.status === "Pending");
   }, [workdoneList]);
 
-  // Yearwise Registered New vs Recall Patients
   const yearwisePatientStats = useMemo(() => {
     const stats: Record<string, { newPatients: number; recalls: number }> = {};
     patients.forEach((p) => {
@@ -666,7 +709,6 @@ export function AnalysisPage() {
     return Object.entries(stats).sort((a, b) => b[0].localeCompare(a[0]));
   }, [patients]);
 
-  // Dynamic Browser CSV Exporters
   const downloadCSV = (filename: string, csvContent: string) => {
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const link = document.createElement("a");
@@ -737,7 +779,30 @@ export function AnalysisPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER (Matching Reports & Expenses Architecture) */}
+      {/* Print isolation style for Day-End report */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #printable-dayend, #printable-dayend * {
+            visibility: visible !important;
+          }
+          #printable-dayend {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            padding: 15mm !important;
+            background: white !important;
+            color: black !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+        }
+      `}</style>
+
+      {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -749,11 +814,10 @@ export function AnalysisPage() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Clear, organized practice intelligence: 3-way collection split, multi-year trends, procedure volumes, and pending dues with cloud sync.
+            Clear, organized practice intelligence: 3-way collection split, multi-year trends, procedure volumes, and daily cash-close reconciliation.
           </p>
         </div>
 
-        {/* Financial Year & CSV Export Hub */}
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs hover:border-slate-300 transition-colors">
             <Calendar className="size-3.5 text-blue-600" />
@@ -900,7 +964,20 @@ export function AnalysisPage() {
             }`}
           >
             <BarChart3 className="size-3.5" />
-            <span>2. Multi-Year Monthly Comparison (2026+)</span>
+            <span>2. Multi-Year Monthly Comparison</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSectionTab("cashClose")}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+              activeSectionTab === "cashClose"
+                ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs"
+                : "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+            }`}
+          >
+            <Calculator className="size-3.5" />
+            <span>3. Day-End Cash-Close & Reconciliation</span>
           </button>
 
           <button
@@ -913,7 +990,7 @@ export function AnalysisPage() {
             }`}
           >
             <Stethoscope className="size-3.5" />
-            <span>3. Procedures & Annual Growth</span>
+            <span>4. Procedures & Growth</span>
           </button>
 
           <button
@@ -926,7 +1003,7 @@ export function AnalysisPage() {
             }`}
           >
             <AlertCircle className="size-3.5" />
-            <span>4. Balance Due Patients ({balanceDuePatients.length})</span>
+            <span>5. Balance Due ({balanceDuePatients.length})</span>
           </button>
         </div>
 
@@ -949,7 +1026,6 @@ export function AnalysisPage() {
          ===================================================================================== */}
       {(activeSectionTab === "collection" || activeSectionTab === "all") && (
         <div className="space-y-5">
-          {/* Unified 3-Way Collection Summary Card */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 hover:border-slate-300 transition-colors">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
@@ -966,7 +1042,6 @@ export function AnalysisPage() {
                 </div>
               </div>
 
-              {/* Single Unified Monthly / Financial Yearly Control */}
               <div className="flex flex-wrap items-center gap-2">
                 {periodMode === "month" && (
                   <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs">
@@ -1012,7 +1087,6 @@ export function AnalysisPage() {
               </div>
             </div>
 
-            {/* 4-Card Breakdown Row with Share Bars */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50/60 to-white p-4 flex flex-col justify-between shadow-2xs">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
@@ -1102,120 +1176,6 @@ export function AnalysisPage() {
                   FY {selectedFY}: ₹{fyCollectionSplit.treatment.toLocaleString("en-IN")}
                 </span>
               </div>
-            </div>
-          </div>
-
-          {/* Period-wise Patient & 3-Way Collection Breakdown Table */}
-          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Period-wise Patient & Collection Breakdown ({periodMode === "month" ? "Monthly" : "Financial Yearly"})
-                </h2>
-                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Total registered patients, consultation-only visits vs. treatment patients, and 3-way income split.
-                </p>
-              </div>
-              <span className="rounded-lg bg-blue-50 border border-blue-100 px-2.5 py-1 text-[10px] font-extrabold text-blue-700 font-mono tabular-nums">
-                {periodMode === "month" ? "Month (YYYY-MM)" : "Financial Year (Apr–Mar)"}
-              </span>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3.5">Period</th>
-                    <th className="px-4 py-3.5">Registered Patients</th>
-                    <th className="px-4 py-3.5">Consultation Only</th>
-                    <th className="px-4 py-3.5">Treatment Patients</th>
-                    <th className="px-4 py-3.5 text-right">1. Consultation (₹)</th>
-                    <th className="px-4 py-3.5 text-right">2. IOPA (₹)</th>
-                    <th className="px-4 py-3.5 text-right">3. Treatment Cost (₹)</th>
-                    <th className="px-5 py-3.5 text-right">Total Collected</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {loading ? (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-slate-400 font-medium">
-                        Syncing analytics from cloud...
-                      </td>
-                    </tr>
-                  ) : periodMode === "month" ? (
-                    monthlyBreakdown.length === 0 ? (
-                      <tr>
-                        <td colSpan={8} className="px-4 py-10 text-center text-slate-400 font-medium">
-                          No monthly data recorded yet for {selectedFY}.
-                        </td>
-                      </tr>
-                    ) : (
-                      monthlyBreakdown.map(([monthKey, stat]) => (
-                        <tr
-                          key={monthKey}
-                          onClick={() => setSelectedMonthKey(monthKey)}
-                          className={`hover:bg-slate-50/80 transition-colors cursor-pointer ${
-                            selectedMonthKey === monthKey ? "bg-blue-50/50" : ""
-                          }`}
-                          title="Click to inspect this month in the summary cards above"
-                        >
-                          <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700">
-                            <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
-                              {monthKey}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3.5 font-mono tabular-nums font-semibold text-slate-900">{stat.total}</td>
-                          <td className="px-4 py-3.5 font-mono tabular-nums text-slate-500 font-medium">{stat.consultOnly}</td>
-                          <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-emerald-600">{stat.treatment}</td>
-                          <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
-                            ₹{stat.consultIncome.toLocaleString("en-IN")}
-                          </td>
-                          <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
-                            ₹{stat.iopaIncome.toLocaleString("en-IN")}
-                          </td>
-                          <td className="px-4 py-3.5 font-mono tabular-nums text-right text-emerald-600 font-bold">
-                            ₹{stat.treatmentIncome.toLocaleString("en-IN")}
-                          </td>
-                          <td className="px-5 py-3.5 font-mono tabular-nums font-extrabold text-right text-slate-900">
-                            ₹{stat.income.toLocaleString("en-IN")}
-                          </td>
-                        </tr>
-                      ))
-                    )
-                  ) : fyBreakdown.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-slate-400 font-medium">
-                        No financial year data available yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    fyBreakdown.map(([fyKey, stat]) => (
-                      <tr key={fyKey} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700">
-                          <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
-                            {fyKey}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums font-semibold text-slate-900">{stat.total}</td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums text-slate-500 font-medium">{stat.consultOnly}</td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-emerald-600">{stat.treatment}</td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
-                          ₹{stat.consultIncome.toLocaleString("en-IN")}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
-                          ₹{stat.iopaIncome.toLocaleString("en-IN")}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono tabular-nums text-right text-emerald-600 font-bold">
-                          ₹{stat.treatmentIncome.toLocaleString("en-IN")}
-                        </td>
-                        <td className="px-5 py-3.5 font-mono tabular-nums font-extrabold text-right text-slate-900">
-                          ₹{stat.income.toLocaleString("en-IN")}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
             </div>
           </div>
         </div>
@@ -1408,11 +1368,233 @@ export function AnalysisPage() {
       )}
 
       {/* =====================================================================================
-          TAB 3: CLINICAL PROCEDURES VOLUME & YEARWISE PATIENT RETENTION
+          TAB 3: DAY-END PRACTICE CASH-CLOSE & RECONCILIATION
+         ===================================================================================== */}
+      {(activeSectionTab === "cashClose" || activeSectionTab === "all") && (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs space-y-4 hover:border-emerald-300 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-100 text-emerald-700 border border-emerald-200/60 shadow-2xs">
+                  <Calculator className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    Automated Day-End Practice Cash-Close & Reconciliation
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Audit daily payment modes (Cash, UPI, Bank Transfer, Card, Cheque), subtract today&apos;s expenses, and reconcile the cash drawer.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
+                  <Calendar className="size-3.5 text-emerald-600" />
+                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Audit Date:</span>
+                  <input
+                    type="date"
+                    value={cashCloseDate}
+                    onChange={(e) => setCashCloseDate(e.target.value)}
+                    className="bg-transparent text-xs font-mono tabular-nums font-bold text-emerald-700 outline-none cursor-pointer"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  Print Statement
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Container for Day-End Statement */}
+            <div id="printable-dayend" className="space-y-4 pt-2">
+              <div className="hidden print:block text-center border-b-2 border-emerald-700 pb-3 mb-4">
+                <h1 className="font-extrabold text-xl text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h1>
+                <p className="text-xs text-slate-600 font-bold">Day-End Financial Cash-Close & Reconciliation Statement</p>
+                <p className="text-xs font-mono text-slate-500">Audit Date: {cashCloseDate}</p>
+              </div>
+
+              {/* Day-End KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block mb-1">
+                    Total Collected ({cashCloseDate})
+                  </span>
+                  <p className="font-mono tabular-nums text-2xl font-extrabold text-emerald-700">
+                    ₹{dayEndStats.totalCollectedToday.toLocaleString("en-IN")}
+                  </p>
+                  <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                    {dayEndStats.matchedReceipts.length} receipt(s) issued today
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 shadow-2xs">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800 block mb-1">
+                    Expenses Paid Today
+                  </span>
+                  <p className="font-mono tabular-nums text-2xl font-extrabold text-rose-600">
+                    ₹{dayEndStats.totalExpensesToday.toLocaleString("en-IN")}
+                  </p>
+                  <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                    {dayEndStats.matchedExpenses.length} expense log(s) today
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-white p-4 shadow-2xs">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-950 block mb-1">
+                    Net Cash Drawer Balance
+                  </span>
+                  <p className="font-mono tabular-nums text-2xl font-extrabold text-blue-700">
+                    ₹{dayEndStats.netCashDrawer.toLocaleString("en-IN")}
+                  </p>
+                  <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                    Cash received minus cash expenses
+                  </span>
+                </div>
+              </div>
+
+              {/* Payment Mode Breakdown */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3 shadow-2xs">
+                <span className="font-extrabold text-xs text-slate-900 block uppercase tracking-wider">
+                  Payment Mode Distribution for {cashCloseDate}
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Cash</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.cashTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">UPI / QR</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.upiTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Bank Transfer</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.bankTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Credit/Debit Card</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.cardTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Cheque</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.chequeTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Detailed Today's Receipts Table */}
+              <div className="space-y-2">
+                <span className="font-extrabold text-xs text-slate-900 block uppercase tracking-wider">
+                  Itemized Receipts Issued on {cashCloseDate} ({dayEndStats.matchedReceipts.length})
+                </span>
+                <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold">
+                      <tr>
+                        <th className="px-4 py-3">Receipt No</th>
+                        <th className="px-4 py-3">Reg ID</th>
+                        <th className="px-5 py-3">Patient Name</th>
+                        <th className="px-4 py-3">Mode</th>
+                        <th className="px-5 py-3 text-right">Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {dayEndStats.matchedReceipts.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="px-4 py-8 text-center text-slate-400">
+                            No payment receipts recorded for {cashCloseDate}.
+                          </td>
+                        </tr>
+                      ) : (
+                        dayEndStats.matchedReceipts.map((r: any) => (
+                          <tr key={r.id} className="hover:bg-slate-50/80">
+                            <td className="px-4 py-3 font-mono font-bold text-blue-700">{r.receiptNo || r.receipt_no}</td>
+                            <td className="px-4 py-3 font-mono text-slate-500">{r.registrationId || "—"}</td>
+                            <td className="px-5 py-3 font-bold text-slate-900">{r.patientName || "Patient"}</td>
+                            <td className="px-4 py-3">{r.modeOfPayment || r.mode_of_payment || r.paymentMode || "Cash"}</td>
+                            <td className="px-5 py-3 font-mono tabular-nums font-bold text-right text-emerald-600">
+                              ₹{Number(r.amount || 0).toLocaleString("en-IN")}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Detailed Today's Expenses Table */}
+              <div className="space-y-2 pt-2">
+                <span className="font-extrabold text-xs text-slate-900 block uppercase tracking-wider">
+                  Itemized Expenses Logged on {cashCloseDate} ({dayEndStats.matchedExpenses.length})
+                </span>
+                <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold">
+                      <tr>
+                        <th className="px-4 py-3">Description / Title</th>
+                        <th className="px-4 py-3">Category</th>
+                        <th className="px-4 py-3">Recipient / Vendor</th>
+                        <th className="px-5 py-3 text-right">Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {dayEndStats.matchedExpenses.length === 0 ? (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-8 text-center text-slate-400">
+                            No expense records logged for {cashCloseDate}.
+                          </td>
+                        </tr>
+                      ) : (
+                        dayEndStats.matchedExpenses.map((e: any) => (
+                          <tr key={e.id} className="hover:bg-slate-50/80">
+                            <td className="px-4 py-3 font-bold text-slate-900">{e.description}</td>
+                            <td className="px-4 py-3">
+                              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-semibold">
+                                {e.category}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-slate-600">{e.recipient || "—"}</td>
+                            <td className="px-5 py-3 font-mono tabular-nums font-bold text-right text-rose-600">
+                              ₹{Number(e.amount || 0).toLocaleString("en-IN")}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="hidden print:block pt-8 text-right border-t border-slate-200">
+                <p className="text-xs text-slate-600">Audited & Verified By</p>
+                <p className="text-sm font-bold text-slate-900 mt-2">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================================
+          TAB 4: CLINICAL PROCEDURES VOLUME & YEARWISE PATIENT RETENTION
          ===================================================================================== */}
       {(activeSectionTab === "clinical" || activeSectionTab === "all") && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Treatment Case Volume & Revenue */}
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -1460,7 +1642,6 @@ export function AnalysisPage() {
             </div>
           </div>
 
-          {/* New cases vs Old patients turned up again (Yearwise) */}
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between">
               <div>
@@ -1510,7 +1691,7 @@ export function AnalysisPage() {
       )}
 
       {/* =====================================================================================
-          TAB 4: INCOMPLETE / BALANCE DUE PATIENT CASES
+          TAB 5: INCOMPLETE / BALANCE DUE PATIENT CASES
          ===================================================================================== */}
       {(activeSectionTab === "dues" || activeSectionTab === "all") && (
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
