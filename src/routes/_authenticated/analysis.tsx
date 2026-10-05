@@ -35,6 +35,7 @@ import {
   syncTreatmentPlansFromCloud,
   syncWorkdoneFromCloud,
   getLocalExpenses,
+  exportAllClinicData,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 
@@ -1368,7 +1369,7 @@ export function AnalysisPage() {
       )}
 
       {/* =====================================================================================
-          TAB 3: DAY-END PRACTICE CASH-CLOSE & RECONCILIATION
+          TAB 3: DAY-END PRACTICE CASH-CLOSE & RECONCILIATION WITH DOWNLOAD SNAPSHOT
          ===================================================================================== */}
       {(activeSectionTab === "cashClose" || activeSectionTab === "all") && (
         <div className="space-y-5">
@@ -1388,10 +1389,10 @@ export function AnalysisPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
                   <Calendar className="size-3.5 text-emerald-600" />
-                  <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Audit Date:</span>
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Audit Date:</span>
                   <input
                     type="date"
                     value={cashCloseDate}
@@ -1402,11 +1403,29 @@ export function AnalysisPage() {
 
                 <button
                   type="button"
+                  onClick={() => {
+                    const data = exportAllClinicData();
+                    const blob = new Blob([data], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `dr_ghule_clinic_backup_${cashCloseDate}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100/80 px-3.5 py-1.5 text-xs font-bold text-emerald-800 shadow-2xs transition cursor-pointer"
+                >
+                  <Download className="size-3.5" />
+                  <span>Download Snapshot</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer"
                 >
                   <Printer className="size-3.5" />
-                  Print Statement
+                  <span>Print Statement</span>
                 </button>
               </div>
             </div>
