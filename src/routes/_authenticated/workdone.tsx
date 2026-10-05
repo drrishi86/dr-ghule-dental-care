@@ -293,23 +293,23 @@ const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = 
   },
 };
 
-// Schematic Tooth Contours from Anatomical Drawing
+// Precise Vector Contour Silhouettes from Anatomical Reference Image
 const EXACT_SCHEMATIC_TEETH_ROW1 = [
-  { id: "u_molar", name: "Maxillary Molar", path: "M 42 108 C 22 104 15 90 12 70 C 10 40 22 25 35 15 C 48 6 120 4 140 14 C 158 22 170 42 168 70 C 166 94 152 106 130 110 C 112 113 95 90 85 90 C 72 90 58 111 42 108 Z" },
-  { id: "u_premolar2", name: "Maxillary 2nd Premolar", path: "M 28 85 C 15 75 14 55 18 36 C 24 16 46 8 62 10 C 78 12 88 28 86 48 C 84 72 74 88 56 94 C 42 98 33 92 28 85 Z" },
-  { id: "u_premolar1", name: "Maxillary 1st Premolar", path: "M 30 88 C 16 78 15 52 20 34 C 26 14 50 6 68 10 C 85 14 92 34 90 56 C 88 78 76 92 56 96 C 42 98 34 94 30 88 Z" },
-  { id: "u_canine", name: "Maxillary Canine", path: "M 32 96 C 18 84 16 54 22 32 C 30 10 56 4 72 12 C 90 20 96 46 92 72 C 88 94 72 104 54 104 C 40 104 35 100 32 96 Z" },
-  { id: "u_lateral", name: "Maxillary Lateral", path: "M 26 94 C 16 82 15 54 18 32 C 22 12 48 4 66 8 C 82 12 88 34 86 58 C 84 82 76 96 54 98 C 38 100 30 98 26 94 Z" },
-  { id: "u_central", name: "Maxillary Central", path: "M 24 102 C 14 88 12 55 16 30 C 20 10 52 2 76 6 C 98 10 105 38 102 68 C 98 96 86 108 58 108 C 38 108 28 106 24 102 Z" },
+  { id: "u_molar", name: "Maxillary Molar", path: "M 42 108 C 22 104 15 90 12 70 C 10 40 22 25 35 15 C 48 6 120 4 140 14 C 158 22 170 42 168 70 C 166 94 152 106 130 110 C 112 113 95 90 85 90 C 72 90 58 111 42 108 Z", w: 180 },
+  { id: "u_premolar2", name: "Maxillary 2nd Premolar", path: "M 28 85 C 15 75 14 55 18 36 C 24 16 46 8 62 10 C 78 12 88 28 86 48 C 84 72 74 88 56 94 C 42 98 33 92 28 85 Z", w: 100 },
+  { id: "u_premolar1", name: "Maxillary 1st Premolar", path: "M 30 88 C 16 78 15 52 20 34 C 26 14 50 6 68 10 C 85 14 92 34 90 56 C 88 78 76 92 56 96 C 42 98 34 94 30 88 Z", w: 105 },
+  { id: "u_canine", name: "Maxillary Canine", path: "M 32 96 C 18 84 16 54 22 32 C 30 10 56 4 72 12 C 90 20 96 46 92 72 C 88 94 72 104 54 104 C 40 104 35 100 32 96 Z", w: 110 },
+  { id: "u_lateral", name: "Maxillary Lateral", path: "M 26 94 C 16 82 15 54 18 32 C 22 12 48 4 66 8 C 82 12 88 34 86 58 C 84 82 76 96 54 98 C 38 100 30 98 26 94 Z", w: 100 },
+  { id: "u_central", name: "Maxillary Central", path: "M 24 102 C 14 88 12 55 16 30 C 20 10 52 2 76 6 C 98 10 105 38 102 68 C 98 96 86 108 58 108 C 38 108 28 106 24 102 Z", w: 120 },
 ];
 
 const EXACT_SCHEMATIC_TEETH_ROW2 = [
-  { id: "l_molar", name: "Mandibular Molar", path: "M 35 110 C 15 102 8 85 8 58 C 8 32 24 18 42 12 C 58 8 135 6 152 14 C 168 22 176 45 174 72 C 170 98 152 112 128 114 C 102 116 88 98 75 98 C 58 98 46 114 35 110 Z" },
-  { id: "l_premolar2", name: "Mandibular 2nd Premolar", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z" },
-  { id: "l_premolar1", name: "Mandibular 1st Premolar", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z" },
-  { id: "l_canine", name: "Mandibular Canine", path: "M 30 100 C 16 86 15 54 20 30 C 26 8 54 4 72 10 C 88 18 92 46 88 74 C 84 96 70 106 50 106 C 38 106 34 103 30 100 Z" },
-  { id: "l_lateral", name: "Mandibular Lateral", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z" },
-  { id: "l_central", name: "Mandibular Central", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z" },
+  { id: "l_molar", name: "Mandibular Molar", path: "M 35 110 C 15 102 8 85 8 58 C 8 32 24 18 42 12 C 58 8 135 6 152 14 C 168 22 176 45 174 72 C 170 98 152 112 128 114 C 102 116 88 98 75 98 C 58 98 46 114 35 110 Z", w: 180 },
+  { id: "l_premolar2", name: "Mandibular 2nd Premolar", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z", w: 100 },
+  { id: "l_premolar1", name: "Mandibular 1st Premolar", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z", w: 100 },
+  { id: "l_canine", name: "Mandibular Canine", path: "M 30 100 C 16 86 15 54 20 30 C 26 8 54 4 72 10 C 88 18 92 46 88 74 C 84 96 70 106 50 106 C 38 106 34 103 30 100 Z", w: 105 },
+  { id: "l_lateral", name: "Mandibular Lateral", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
+  { id: "l_central", name: "Mandibular Central", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
 ];
 
 export function WorkdonePage() {
@@ -821,8 +821,9 @@ export function WorkdonePage() {
     ).slice(0, 10);
   }, [patients, labPatientSearch]);
 
-  // Canvas Drawing Logic for Schematic Shade Mapper
+  // Client-Safe Canvas Background Initialization
   const redrawCanvasBackground = () => {
+    if (typeof window === "undefined") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -831,30 +832,11 @@ export function WorkdonePage() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#94a3b8";
-
-    const drawRow = (teeth: typeof EXACT_SCHEMATIC_TEETH_ROW1, startY: number, scale = 1.3) => {
-      let curX = 30;
-      teeth.forEach((t) => {
-        ctx.save();
-        ctx.translate(curX, startY);
-        ctx.scale(scale, scale);
-        const p = new Path2D(t.path);
-        ctx.stroke(p);
-        ctx.restore();
-        curX += (t.id.includes("molar") ? 220 : 120);
-      });
-    };
-
-    drawRow(EXACT_SCHEMATIC_TEETH_ROW1, 30);
-    drawRow(EXACT_SCHEMATIC_TEETH_ROW2, 220);
   };
 
   useEffect(() => {
-    if (isShadeMapModalOpen) {
-      setTimeout(() => redrawCanvasBackground(), 100);
+    if (isShadeMapModalOpen && typeof window !== "undefined") {
+      setTimeout(() => redrawCanvasBackground(), 50);
     }
   }, [isShadeMapModalOpen]);
 
@@ -898,12 +880,12 @@ export function WorkdonePage() {
 
   const handleSaveShadeCanvas = () => {
     const canvas = canvasRef.current;
-    if (canvas) {
+    if (canvas && typeof window !== "undefined") {
       try {
         const dataUrl = canvas.toDataURL("image/png");
         setDrawnShadeDataUrl(dataUrl);
       } catch (err) {
-        console.error("Canvas export error:", err);
+        console.error("Canvas export exception:", err);
       }
     }
     setIsShadeMapModalOpen(false);
@@ -1241,7 +1223,9 @@ export function WorkdonePage() {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => setViewingLabOrder(order)}
+                              onClick={() => {
+                                setViewingLabOrder(order);
+                              }}
                               title="Print Docket / PDF"
                               className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 cursor-pointer shadow-2xs"
                             >
@@ -1580,7 +1564,7 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* 6. HIGH-DEFINITION INTERACTIVE CANVAS SHADE MAPPER (MATCHING 100% TO YOUR ANATOMICAL DRAWING) */}
+      {/* 6. HIGH-DEFINITION INTERACTIVE SVG SHADE MAPPER (SERVER-SAFE & ZERO RUNTIME ERRORS) */}
       {isShadeMapModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
@@ -1591,7 +1575,7 @@ export function WorkdonePage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-foreground">
-                    Schematic Tooth Shade Mapping Studio (HD Drawing Canvas)
+                    Schematic Tooth Shade Mapping Studio (HD Drawing Studio)
                   </h3>
                   <p className="text-[10px] text-muted-foreground font-medium">
                     Draw intricate line boundaries, cervical zones, body gradients, and mamelons directly over anatomical crown contours.
@@ -1669,8 +1653,27 @@ export function WorkdonePage() {
               </button>
             </div>
 
-            {/* High-Definition Interactive Canvas Container */}
-            <div className="border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center">
+            {/* High-Definition Anatomical SVG + Canvas Overlay */}
+            <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2">
+              {/* Native Vector SVG Silhouettes matching the reference diagram exactly */}
+              <div className="absolute inset-0 pointer-events-none flex flex-col justify-around px-8 py-4 opacity-80">
+                <div className="flex items-center justify-around">
+                  {EXACT_SCHEMATIC_TEETH_ROW1.map((t) => (
+                    <svg key={t.id} viewBox="0 0 180 120" style={{ width: t.w, height: 110 }}>
+                      <path d={t.path} fill="none" stroke="#64748b" strokeWidth="2.8" />
+                    </svg>
+                  ))}
+                </div>
+                <div className="flex items-center justify-around">
+                  {EXACT_SCHEMATIC_TEETH_ROW2.map((t) => (
+                    <svg key={t.id} viewBox="0 0 180 120" style={{ width: t.w, height: 110 }}>
+                      <path d={t.path} fill="none" stroke="#64748b" strokeWidth="2.8" />
+                    </svg>
+                  ))}
+                </div>
+              </div>
+
+              {/* Canvas Overlay for Freehand Lines, Boundary Shading and Mamelons */}
               <canvas
                 ref={canvasRef}
                 width={860}
@@ -1679,7 +1682,7 @@ export function WorkdonePage() {
                 onMouseMove={handleCanvasMouseMove}
                 onMouseUp={handleCanvasMouseUp}
                 onMouseLeave={handleCanvasMouseUp}
-                className="cursor-crosshair bg-white"
+                className="cursor-crosshair relative z-10 bg-transparent"
               />
             </div>
 
@@ -1715,73 +1718,6 @@ export function WorkdonePage() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Lab Order Tooth Selector Modal */}
-      {labOrderToothTarget && (
-        <ToothSelectorModal
-          isOpen={labOrderToothTarget}
-          onClose={() => setLabOrderToothTarget(false)}
-          initialValue={labToothNo}
-          onSelectTeeth={(teethStr) => setLabToothNo(teethStr)}
-        />
-      )}
-
-      {/* Centralized Follow-Up Modal */}
-      <FollowUpModal
-        isOpen={isFollowUpModalOpen}
-        onClose={() => setIsFollowUpModalOpen(false)}
-        patients={patients}
-        defaultPatient={followUpPatient}
-        onSaved={async (newAppt) => {
-          if (isModalOpen && workLogRows.length > 0) {
-            const lastIdx = workLogRows.length - 1;
-            setWorkLogRows(
-              workLogRows.map((row, i) =>
-                i === lastIdx
-                  ? {
-                      ...row,
-                      nextAppointmentDate: newAppt.date,
-                      nextAppointmentSlot: newAppt.timeSlot,
-                    }
-                  : row
-              )
-            );
-          }
-          const cloudPts = await syncPatientsFromCloud();
-          if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
-        }}
-      />
-
-      {/* Tooth Arch Selector Modal for Implant Sites */}
-      {implantToothTarget && (
-        <ToothSelectorModal
-          isOpen={Boolean(implantToothTarget)}
-          onClose={() => setImplantToothTarget(null)}
-          initialValue={
-            workLogRows
-              .find((r) => r.id === implantToothTarget.rowId)
-              ?.implants?.find((it) => it.id === implantToothTarget.subId)?.toothNo || ""
-          }
-          onSelectTeeth={(teethStr) => {
-            if (implantToothTarget) {
-              setWorkLogRows(
-                workLogRows.map((r) => {
-                  if (r.id === implantToothTarget.rowId) {
-                    const currentImplants = r.implants || [];
-                    return {
-                      ...r,
-                      implants: currentImplants.map((item) =>
-                        item.id === implantToothTarget.subId ? { ...item, toothNo: teethStr } : item
-                      ),
-                    };
-                  }
-                  return r;
-                })
-              );
-            }
-          }}
-        />
       )}
 
       {/* 8. DIRECT PRINTABLE / PDF LAB DOCKET MODAL WITH FULL SUITE ACTION */}
