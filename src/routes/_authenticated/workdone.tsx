@@ -19,10 +19,15 @@ import {
   Trash2,
   Scissors,
   Sparkles,
+  ArrowRight,
+  Clock,
+  CheckCircle2,
   Grid,
   Zap,
   Truck,
   Palette,
+  ExternalLink,
+  Phone,
   Image as ImageIcon,
   Check,
   PenTool,
@@ -49,36 +54,10 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 
-// ------------------------------------------------------------------
-// 1. SSR BYPASS WRAPPER (Prevents Vercel Hydration Crashes)
-// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/workdone")({
-  component: WorkdonePageWrapper,
+  component: WorkdonePage,
 });
 
-function WorkdonePageWrapper() {
-  const [isClient, setIsClient] = useState(false);
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
-
-  if (!isClient) {
-    return (
-      <div className="flex items-center justify-center min-h-[500px]">
-        <div className="flex flex-col items-center gap-3 text-indigo-600">
-          <Loader2 className="size-8 animate-spin" />
-          <p className="font-bold text-sm">Loading Clinical Workspace...</p>
-        </div>
-      </div>
-    );
-  }
-
-  return <WorkdoneClientOnly />;
-}
-
-// ------------------------------------------------------------------
-// 2. CONSTANTS, PRESETS & TOOTH LIBRARY
-// ------------------------------------------------------------------
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
@@ -89,25 +68,7 @@ const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
 const SUTURE_LIBRARY_KEY = "clinic_suture_library_master";
 const LAB_ORDERS_KEY = "clinic_lab_orders_data";
 
-// Extracted from user's anatomical schematic image (12 distinct shapes)
-const TOOTH_LIBRARY = [
-  // Maxillary Row (6)
-  { id: "max_central", category: "Maxillary", name: "Maxillary Central Incisor", shortName: "U1", path: "M 24 102 C 14 88 12 55 16 30 C 20 10 52 2 76 6 C 98 10 105 38 102 68 C 98 96 86 108 58 108 C 38 108 28 106 24 102 Z", w: 120 },
-  { id: "max_lateral", category: "Maxillary", name: "Maxillary Lateral Incisor", shortName: "U2", path: "M 26 94 C 16 82 15 54 18 32 C 22 12 48 4 66 8 C 82 12 88 34 86 58 C 84 82 76 96 54 98 C 38 100 30 98 26 94 Z", w: 100 },
-  { id: "max_canine", category: "Maxillary", name: "Maxillary Canine", shortName: "U3", path: "M 32 96 C 18 84 16 54 22 32 C 30 10 56 4 72 12 C 90 20 96 46 92 72 C 88 94 72 104 54 104 C 40 104 35 100 32 96 Z", w: 110 },
-  { id: "max_pm1", category: "Maxillary", name: "Maxillary 1st Premolar", shortName: "U4", path: "M 30 88 C 16 78 15 52 20 34 C 26 14 50 6 68 10 C 85 14 92 34 90 56 C 88 78 76 92 56 96 C 42 98 34 94 30 88 Z", w: 105 },
-  { id: "max_pm2", category: "Maxillary", name: "Maxillary 2nd Premolar", shortName: "U5", path: "M 28 85 C 15 75 14 55 18 36 C 24 16 46 8 62 10 C 78 12 88 28 86 48 C 84 72 74 88 56 94 C 42 98 33 92 28 85 Z", w: 100 },
-  { id: "max_molar", category: "Maxillary", name: "Maxillary Molar", shortName: "U6", path: "M 42 108 C 22 104 15 90 12 70 C 10 40 22 25 35 15 C 48 6 120 4 140 14 C 158 22 170 42 168 70 C 166 94 152 106 130 110 C 112 113 95 90 85 90 C 72 90 58 111 42 108 Z", w: 180 },
-
-  // Mandibular Row (6)
-  { id: "man_central", category: "Mandibular", name: "Mandibular Central Incisor", shortName: "L1", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
-  { id: "man_lateral", category: "Mandibular", name: "Mandibular Lateral Incisor", shortName: "L2", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
-  { id: "man_canine", category: "Mandibular", name: "Mandibular Canine", shortName: "L3", path: "M 30 100 C 16 86 15 54 20 30 C 26 8 54 4 72 10 C 88 18 92 46 88 74 C 84 96 70 106 50 106 C 38 106 34 103 30 100 Z", w: 105 },
-  { id: "man_pm1", category: "Mandibular", name: "Mandibular 1st Premolar", shortName: "L4", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z", w: 100 },
-  { id: "man_pm2", category: "Mandibular", name: "Mandibular 2nd Premolar", shortName: "L5", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z", w: 100 },
-  { id: "man_molar", category: "Mandibular", name: "Mandibular Molar", shortName: "L6", path: "M 35 110 C 15 102 8 85 8 58 C 8 32 24 18 42 12 C 58 8 135 6 152 14 C 168 22 176 45 174 72 C 170 98 152 112 128 114 C 102 116 88 98 75 98 C 58 98 46 114 35 110 Z", w: 180 },
-];
-
+// Chairside One-Click Protocol Presets for Workdone
 const WORKDONE_PROTOCOLS = [
   {
     name: "Molar RCT (Full Protocol)",
@@ -179,20 +140,22 @@ const DEFAULT_INITIAL_STAGES = [
   "Completed",
 ];
 
-const DEFAULT_IRRIGATION_SOLUTIONS = [
-  "5% Sod. Hypochlorite",
-  "EDTA Solution",
-  "Saline",
-];
-
 function getSameDayWorkdoneId(records: WorkdoneItem[], patientId: string): string | null {
-  if (!patientId || !Array.isArray(records)) return null;
+  if (!patientId) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
   const todayIso = new Date().toISOString().split("T")[0];
   const existing = records.find(
     (r) => String(r.patientId) === String(patientId) && (r.date === todayStr || r.date === todayIso)
   );
   return existing ? existing.id : null;
+}
+
+export interface ImplantChecklistItem {
+  id: string;
+  category: "Extra-Oral" | "Intra-Oral" | "Soft Tissue" | "Hard Tissue";
+  label: string;
+  checked: boolean;
+  value: string;
 }
 
 interface EndoDetails {
@@ -229,6 +192,12 @@ interface WorkLogEntry {
   nextAppointmentSlot: string;
   postOpType?: string;
 }
+
+const DEFAULT_IRRIGATION_SOLUTIONS = [
+  "5% Sod. Hypochlorite",
+  "EDTA Solution",
+  "Saline",
+];
 
 const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
   extraction: {
@@ -324,40 +293,65 @@ const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = 
   },
 };
 
-// ------------------------------------------------------------------
-// 3. MAIN COMPONENT (Executes Only on Client after Mount)
-// ------------------------------------------------------------------
-function WorkdoneClientOnly() {
+// Exact Vector Contour Silhouettes from anatomical drawing
+const EXACT_SCHEMATIC_TEETH_ROW1 = [
+  { id: "u_molar", name: "Maxillary Molar", path: "M 42 108 C 22 104 15 90 12 70 C 10 40 22 25 35 15 C 48 6 120 4 140 14 C 158 22 170 42 168 70 C 166 94 152 106 130 110 C 112 113 95 90 85 90 C 72 90 58 111 42 108 Z", w: 180 },
+  { id: "u_premolar2", name: "Maxillary 2nd Premolar", path: "M 28 85 C 15 75 14 55 18 36 C 24 16 46 8 62 10 C 78 12 88 28 86 48 C 84 72 74 88 56 94 C 42 98 33 92 28 85 Z", w: 100 },
+  { id: "u_premolar1", name: "Maxillary 1st Premolar", path: "M 30 88 C 16 78 15 52 20 34 C 26 14 50 6 68 10 C 85 14 92 34 90 56 C 88 78 76 92 56 96 C 42 98 34 94 30 88 Z", w: 105 },
+  { id: "u_canine", name: "Maxillary Canine", path: "M 32 96 C 18 84 16 54 22 32 C 30 10 56 4 72 12 C 90 20 96 46 92 72 C 88 94 72 104 54 104 C 40 104 35 100 32 96 Z", w: 110 },
+  { id: "u_lateral", name: "Maxillary Lateral", path: "M 26 94 C 16 82 15 54 18 32 C 22 12 48 4 66 8 C 82 12 88 34 86 58 C 84 82 76 96 54 98 C 38 100 30 98 26 94 Z", w: 100 },
+  { id: "u_central", name: "Maxillary Central", path: "M 24 102 C 14 88 12 55 16 30 C 20 10 52 2 76 6 C 98 10 105 38 102 68 C 98 96 86 108 58 108 C 38 108 28 106 24 102 Z", w: 120 },
+];
+
+const EXACT_SCHEMATIC_TEETH_ROW2 = [
+  { id: "l_molar", name: "Mandibular Molar", path: "M 35 110 C 15 102 8 85 8 58 C 8 32 24 18 42 12 C 58 8 135 6 152 14 C 168 22 176 45 174 72 C 170 98 152 112 128 114 C 102 116 88 98 75 98 C 58 98 46 114 35 110 Z", w: 180 },
+  { id: "l_premolar2", name: "Mandibular 2nd Premolar", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z", w: 100 },
+  { id: "l_premolar1", name: "Mandibular 1st Premolar", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z", w: 100 },
+  { id: "l_canine", name: "Mandibular Canine", path: "M 30 100 C 16 86 15 54 20 30 C 26 8 54 4 72 10 C 88 18 92 46 88 74 C 84 96 70 106 50 106 C 38 106 34 103 30 100 Z", w: 105 },
+  { id: "l_lateral", name: "Mandibular Lateral", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
+  { id: "l_central", name: "Mandibular Central", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
+];
+
+export function WorkdonePage() {
   const navigate = useNavigate();
-  const todayIso = new Date().toISOString().split("T")[0];
+
+  // >>> SSR BYPASS PREVENTS HYDRATION MISMATCH CRASHES <<<
+  const [isMounted, setIsMounted] = useState(false);
+  useEffect(() => setIsMounted(true), []);
 
   const [patients, setPatients] = useState<Patient[]>(() => {
+    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch { return []; }
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [workdoneRecords, setWorkdoneRecords] = useState<WorkdoneItem[]>(() => {
+    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-      const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch { return []; }
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
+    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(LAB_ORDERS_KEY);
-      const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch { return []; }
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
   });
 
   const [loading, setLoading] = useState(true);
 
-  // Modals & Navigation State
+  // Modals & Navigation
   const [activeWorkdoneTab, setActiveWorkdoneTab] = useState<"workdone" | "labTracker">("workdone");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
@@ -368,30 +362,29 @@ function WorkdoneClientOnly() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isSharingPdf, setIsSharingPdf] = useState(false);
 
-  // Popups State
+  // Popups
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
 
-  // Tooth Selectors State
+  // Tooth Selectors
   const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
   const [labOrderToothTarget, setLabOrderToothTarget] = useState<boolean>(false);
 
-  // Lab Order Modal State
+  // Lab Order Modal States
   const [isLabOrderModalOpen, setIsLabOrderModalOpen] = useState(false);
   const [editingLabOrderId, setEditingLabOrderId] = useState<string | null>(null);
   const [labPatientSearch, setLabPatientSearch] = useState<string>("");
   const [labPatientId, setLabPatientId] = useState<string>("");
   const [labToothNo, setLabToothNo] = useState<string>("");
-  const [labDispatchDate, setLabDispatchDate] = useState<string>(todayIso);
-  const [labExpectedDate, setLabExpectedDate] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 4);
-    return d.toISOString().split("T")[0];
-  });
+  
+  // Initialize dates safely so they don't break SSR
+  const [labDispatchDate, setLabDispatchDate] = useState<string>("");
+  const [labExpectedDate, setLabExpectedDate] = useState<string>("");
+  const [labIssueDate, setLabIssueDate] = useState<string>("");
+
   const [labStatus, setLabStatus] = useState<string>("Impression Sent");
   const [labCost, setLabCost] = useState<number | "">("");
   const [labNotes, setLabNotes] = useState<string>("");
-  const [labIssueDate, setLabIssueDate] = useState<string>(todayIso);
 
   // Searchable & Type-to-Save Master Lists
   const [labListMaster, setLabListMaster] = useState<string[]>(DEFAULT_DENTAL_LABS);
@@ -402,14 +395,9 @@ function WorkdoneClientOnly() {
   const [selectedLabName, setSelectedLabName] = useState(DEFAULT_DENTAL_LABS[0]);
   const [selectedProsthesis, setSelectedProsthesis] = useState(DEFAULT_PROSTHESIS_TYPES[0]);
   const [selectedShade, setSelectedShade] = useState("A2");
-  const [labSearchText, setLabSearchText] = useState("");
-  const [prosthSearchText, setProsthSearchText] = useState("");
-  const [shadeSearchText, setShadeSearchText] = useState("");
 
   // HD Interactive Canvas Shade Mapper State
   const [isShadeMapModalOpen, setIsShadeMapModalOpen] = useState(false);
-  const [selectedShadeTeeth, setSelectedShadeTeeth] = useState<string[]>(["max_central"]);
-  
   const [drawingColor, setDrawingColor] = useState("#d97706");
   const [penLineWidth, setPenLineWidth] = useState(3);
   const [shadeDrawMode, setShadeDrawMode] = useState<"draw" | "erase">("draw");
@@ -419,7 +407,7 @@ function WorkdoneClientOnly() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
 
-  // General Form State
+  // Libraries
   const [implantLibraries, setImplantLibraries] = useState<any[]>([]);
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
@@ -429,60 +417,62 @@ function WorkdoneClientOnly() {
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
   const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
 
-  // Derived filters
-  const filteredPatientsForLab = useMemo(() => {
-    if (!labPatientSearch.trim()) return patients.slice(0, 8);
-    const query = labPatientSearch.toLowerCase().trim();
-    return patients.filter(
-      (p) =>
-        (p.name || "").toLowerCase().includes(query) ||
-        (p.mobile || "").includes(query) ||
-        (p.registrationId || "").toLowerCase().includes(query)
-    ).slice(0, 10);
-  }, [patients, labPatientSearch]);
-
-  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
-
-  const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-  const filteredWorkdone = (workdoneRecords || []).filter((w) => {
-    if (!safeSearchTerm) return true;
-    const pat = patients.find((p) => String(p.id) === String(w.patientId));
-    const patName = (pat?.name || w.patientName || "").toLowerCase();
-    const patRegId = (pat?.registrationId || w.registrationId || "").toLowerCase();
-    const proc = (w.procedureDone || "").toLowerCase();
-    const dateStr = (w.date || "").toLowerCase();
-    return (
-      patName.includes(safeSearchTerm) ||
-      patRegId.includes(safeSearchTerm) ||
-      proc.includes(safeSearchTerm) ||
-      dateStr.includes(safeSearchTerm)
-    );
-  });
-
-  const filteredLabOrders = (labOrders || []).filter((order) => {
-    if (!safeSearchTerm) return true;
-    return (
-      (order.patientName || "").toLowerCase().includes(safeSearchTerm) ||
-      (order.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
-      (order.labName || "").toLowerCase().includes(safeSearchTerm) ||
-      (order.prosthesisType || "").toLowerCase().includes(safeSearchTerm) ||
-      (order.slipNo || "").toLowerCase().includes(safeSearchTerm)
-    );
-  });
-
-  // Init Data Effect
+  // Cloud Sync
   useEffect(() => {
-    const savedLock = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-    if (savedLock) setSelectedPatientId(savedLock);
+    if (!isMounted) return;
+    const currentToday = new Date().toISOString().split("T")[0];
+
+    // Safely init state values that depend on client-side JS
+    setLabDispatchDate(currentToday);
+    setLabIssueDate(currentToday);
+    const d = new Date();
+    d.setDate(d.getDate() + 4);
+    setLabExpectedDate(d.toISOString().split("T")[0]);
+    setSelectedPatientId(getActivePatientId() || "");
+    
+    setWorkLogRows([
+      {
+        id: `wrow_init_1`,
+        date: currentToday,
+        procedureDone: "",
+        endo: {
+          accessOpening: "",
+          workingLength: "",
+          irrigation: "",
+          irrigationSolutions: [],
+          obturation: "",
+        },
+        implants: [
+          {
+            id: `imp_item_init_1`,
+            toothNo: "",
+            rehabTypes: ["Single Tooth"],
+            companyName: "",
+            implantSystem: "",
+            implantType: "",
+            size: "",
+            abutmentType: "",
+            prosthesisType: "",
+            boneGraft: "",
+            membrane: "",
+            sutureMaterial: "",
+            otherNotes: "",
+          },
+        ],
+        nextAppointmentDate: "",
+        nextAppointmentSlot: "10:00 AM",
+        postOpType: "extraction",
+      },
+    ]);
 
     async function loadCloudData() {
       try {
         const [cloudPts, cloudLabs] = await Promise.all([
-          syncPatientsFromCloud().catch(() => []),
+          syncPatientsFromCloud().catch(() => getLocalPatients()),
           syncLabOrdersFromCloud().catch(() => []),
         ]);
-        if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
-        if (cloudLabs && Array.isArray(cloudLabs)) setLabOrders(cloudLabs);
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+        if (cloudLabs) setLabOrders(cloudLabs);
 
         const { data: settingsData } = await supabase.from("clinic_settings").select("*");
         if (settingsData) {
@@ -496,9 +486,6 @@ function WorkdoneClientOnly() {
             if (row.key === "shade_guide" && Array.isArray(row.value) && row.value.length > 0) {
               setShadeListMaster(row.value);
             }
-            if (row.key === "implant_library" && Array.isArray(row.value)) {
-              setImplantLibraries(row.value);
-            }
           });
         }
 
@@ -507,7 +494,7 @@ function WorkdoneClientOnly() {
           .select("*")
           .order("created_at", { ascending: false });
 
-        if (!error && workData && Array.isArray(workData)) {
+        if (!error && workData) {
           const formatted: WorkdoneItem[] = workData.map((d: any) => ({
             id: d.id,
             patientId: d.patient_id || "",
@@ -532,15 +519,8 @@ function WorkdoneClientOnly() {
       }
     }
     loadCloudData();
-  }, []);
+  }, [isMounted]);
 
-  useEffect(() => {
-    if (isShadeMapModalOpen) {
-      setTimeout(() => redrawCanvasBackground(), 50);
-    }
-  }, [isShadeMapModalOpen, selectedShadeTeeth]);
-
-  // General Actions
   const loadPlannedProceduresForPatient = (patId: string) => {
     if (!patId) {
       setPlannedProcedures([]);
@@ -550,7 +530,6 @@ function WorkdoneClientOnly() {
       const savedPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
       if (!savedPlans) return;
       const plans = JSON.parse(savedPlans);
-      if (!Array.isArray(plans)) return;
       const patientPlans = plans.filter((p: any) => String(p.patient_id || p.patientId) === String(patId));
       const procs: string[] = [];
       patientPlans.forEach((plan: any) => {
@@ -591,6 +570,7 @@ function WorkdoneClientOnly() {
   };
 
   const loadExistingWorkdoneIntoForm = (rec: WorkdoneItem) => {
+    const curToday = new Date().toISOString().split("T")[0];
     setEditingRecordId(rec.id);
     setSelectedPatientId(rec.patientId);
     setActivePatientId(rec.patientId);
@@ -599,7 +579,7 @@ function WorkdoneClientOnly() {
     setWorkLogRows([
       {
         id: `wrow_${Date.now()}`,
-        date: rec.date || todayIso,
+        date: rec.date || curToday,
         procedureDone: rec.procedureDone || "",
         endo: {
           accessOpening: "",
@@ -641,7 +621,9 @@ function WorkdoneClientOnly() {
     setActivePatientId(pId);
     if (pId) localStorage.setItem("clinic_active_patient_id", pId);
 
-    if (pId && Array.isArray(workdoneRecords)) {
+    const curToday = new Date().toISOString().split("T")[0];
+
+    if (pId) {
       const existingTodayId = (typeof getSameDayRecordId === "function")
         ? getSameDayRecordId(workdoneRecords, pId)
         : getSameDayWorkdoneId(workdoneRecords, pId);
@@ -661,7 +643,7 @@ function WorkdoneClientOnly() {
     setWorkLogRows([
       {
         id: `wrow_${Date.now()}_1`,
-        date: todayIso,
+        date: curToday,
         procedureDone: "",
         endo: {
           accessOpening: "",
@@ -711,18 +693,16 @@ function WorkdoneClientOnly() {
     const pId = prefillPatId || selectedPatientId || getActivePatientId() || (patients[0]?.id ?? "");
     setLabPatientId(pId);
     const matchedPat = patients.find((p) => String(p.id) === String(pId));
-    setLabPatientSearch(matchedPat ? `${matchedPat.name || ""} (${matchedPat.registrationId || ""})` : "");
+    setLabPatientSearch(matchedPat ? `${matchedPat.name} (${matchedPat.registrationId})` : "");
     setEditingLabOrderId(null);
     setLabToothNo("");
     setSelectedLabName(labListMaster[0] || "DentCare Dental Lab");
-    setLabSearchText("");
     setSelectedProsthesis(prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)");
-    setProsthSearchText("");
     setSelectedShade("A2");
-    setShadeSearchText("");
     
-    setLabDispatchDate(todayIso);
-    setLabIssueDate(todayIso);
+    const curToday = new Date().toISOString().split("T")[0];
+    setLabDispatchDate(curToday);
+    setLabIssueDate(curToday);
     const d = new Date();
     d.setDate(d.getDate() + 4);
     setLabExpectedDate(d.toISOString().split("T")[0]);
@@ -740,7 +720,6 @@ function WorkdoneClientOnly() {
     const updated = [...labListMaster, trimmed];
     setLabListMaster(updated);
     setSelectedLabName(trimmed);
-    setLabSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "dental_labs", value: updated });
   };
 
@@ -757,7 +736,6 @@ function WorkdoneClientOnly() {
     const updated = [...prosthListMaster, trimmed];
     setProsthListMaster(updated);
     setSelectedProsthesis(trimmed);
-    setProsthSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "prosthesis_types", value: updated });
   };
 
@@ -774,7 +752,6 @@ function WorkdoneClientOnly() {
     const updated = [...shadeListMaster, trimmed];
     setShadeListMaster(updated);
     setSelectedShade(trimmed);
-    setShadeSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "shade_guide", value: updated });
   };
 
@@ -798,15 +775,15 @@ function WorkdoneClientOnly() {
       alert("Please select a registered patient.");
       return;
     }
-    if (labDispatchDate < todayIso) {
+    const curToday = new Date().toISOString().split("T")[0];
+    if (labDispatchDate < curToday) {
       alert("Backdated dispatch date is not permitted. Please select today or a future date.");
       return;
     }
 
     let compiledNotes = labNotes || "";
-    if (shadeNotes.trim() || drawnShadeDataUrl || selectedShadeTeeth.length > 0) {
-      const selectedNames = selectedShadeTeeth.map(id => TOOTH_LIBRARY.find(t => t.id === id)?.name || id).join(", ");
-      const shadeMapText = `[Shade Map Targets: ${selectedNames} | Details: ${shadeNotes}]`;
+    if (shadeNotes.trim()) {
+      const shadeMapText = `[Shade Outline Details: ${shadeNotes}]`;
       compiledNotes = compiledNotes ? `${compiledNotes} | ${shadeMapText}` : shadeMapText;
     }
 
@@ -850,7 +827,8 @@ function WorkdoneClientOnly() {
   };
 
   const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const curToday = new Date().toISOString().split("T")[0];
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || curToday}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -939,6 +917,7 @@ function WorkdoneClientOnly() {
         .filter(Boolean)
         .join("; ");
 
+      const curToday = new Date().toISOString().split("T")[0];
       const recordId = editingRecordId || `wd_${Date.now()}`;
       const latestRow = rowsToSave[rowsToSave.length - 1];
 
@@ -947,7 +926,7 @@ function WorkdoneClientOnly() {
         patientId: patId,
         patientName: pat.name,
         registrationId: pat.registrationId,
-        date: latestRow.date || todayIso,
+        date: latestRow.date || curToday,
         procedureDone: combinedProcedures || "Clinical procedure performed",
         nextAppointmentDate: latestRow.nextAppointmentDate || undefined,
         nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined,
@@ -1002,11 +981,12 @@ function WorkdoneClientOnly() {
   };
 
   const handleAddRow = () => {
+    const curToday = new Date().toISOString().split("T")[0];
     setWorkLogRows([
       ...workLogRows,
       {
         id: `wrow_${Date.now()}_${workLogRows.length + 1}`,
-        date: todayIso,
+        date: curToday,
         procedureDone: "",
         endo: {
           accessOpening: "",
@@ -1182,8 +1162,20 @@ function WorkdoneClientOnly() {
     await supabase.from("workdone").delete().eq("id", recordId);
   };
 
-  // HD Dynamic Canvas Drawing Logic for Library Importer
+  const filteredPatientsForLab = useMemo(() => {
+    if (!labPatientSearch.trim()) return patients.slice(0, 8);
+    const query = labPatientSearch.toLowerCase().trim();
+    return patients.filter(
+      (p) =>
+        (p.name || "").toLowerCase().includes(query) ||
+        (p.mobile || "").includes(query) ||
+        (p.registrationId || "").toLowerCase().includes(query)
+    ).slice(0, 10);
+  }, [patients, labPatientSearch]);
+
+  // Canvas Drawing Methods
   const redrawCanvasBackground = () => {
+    if (typeof window === "undefined") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -1196,48 +1188,28 @@ function WorkdoneClientOnly() {
     ctx.lineWidth = 2;
     ctx.strokeStyle = "#94a3b8";
 
-    const selectedTeethObjects = TOOTH_LIBRARY.filter(t => selectedShadeTeeth.includes(t.id));
-    if (selectedTeethObjects.length === 0) return;
+    // Safe drawing without Path2D for SSR/legacy support
+    const drawRow = (teeth: typeof EXACT_SCHEMATIC_TEETH_ROW1, startY: number, scale = 1.3) => {
+      let curX = 30;
+      teeth.forEach((t) => {
+        ctx.save();
+        ctx.translate(curX, startY);
+        ctx.scale(scale, scale);
+        
+        if (typeof Path2D !== "undefined") {
+          const p = new Path2D(t.path);
+          ctx.stroke(p);
+        } else {
+          ctx.strokeRect(0, 0, t.w / 2, 80);
+        }
+        
+        ctx.restore();
+        curX += (t.id.includes("molar") ? 220 : 120);
+      });
+    };
 
-    const numTeeth = selectedTeethObjects.length;
-    const canvasWidth = canvas.width;
-    const canvasHeight = canvas.height;
-    
-    const padding = 40;
-    const availableWidth = canvasWidth - (padding * 2);
-    const gap = 20;
-    const totalGaps = (numTeeth - 1) * gap;
-    
-    const rawToothWidth = 100;
-    const rawToothHeight = 110;
-    
-    const widthPerTooth = (availableWidth - totalGaps) / numTeeth;
-    const scaleByWidth = widthPerTooth / rawToothWidth;
-    const scaleByHeight = (canvasHeight - padding * 2) / rawToothHeight;
-    const scale = Math.min(scaleByWidth, scaleByHeight, 2.5);
-
-    const actualToothWidth = rawToothWidth * scale;
-    const actualToothHeight = rawToothHeight * scale;
-    
-    const totalDrawWidth = (actualToothWidth * numTeeth) + (gap * (numTeeth - 1));
-    let startX = (canvasWidth - totalDrawWidth) / 2;
-    const startY = (canvasHeight - actualToothHeight) / 2;
-
-    selectedTeethObjects.forEach((t) => {
-      ctx.save();
-      ctx.translate(startX, startY);
-      ctx.scale(scale, scale);
-      
-      if (typeof Path2D !== "undefined") {
-        const p = new Path2D(t.path);
-        ctx.stroke(p);
-      } else {
-        ctx.strokeRect(0, 0, rawToothWidth, rawToothHeight);
-      }
-      
-      ctx.restore();
-      startX += actualToothWidth + gap;
-    });
+    drawRow(EXACT_SCHEMATIC_TEETH_ROW1, 30);
+    drawRow(EXACT_SCHEMATIC_TEETH_ROW2, 220);
   };
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1280,7 +1252,7 @@ function WorkdoneClientOnly() {
 
   const handleSaveShadeCanvas = () => {
     const canvas = canvasRef.current;
-    if (canvas) {
+    if (canvas && typeof window !== "undefined") {
       try {
         const dataUrl = canvas.toDataURL("image/png");
         setDrawnShadeDataUrl(dataUrl);
@@ -1290,6 +1262,45 @@ function WorkdoneClientOnly() {
     }
     setIsShadeMapModalOpen(false);
   };
+
+  const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
+  const filteredWorkdone = workdoneRecords.filter((w) => {
+    if (!safeSearchTerm) return true;
+    const pat = patients.find((p) => String(p.id) === String(w.patientId));
+    const patName = (pat?.name || w.patientName || "").toLowerCase();
+    const patRegId = (pat?.registrationId || w.registrationId || "").toLowerCase();
+    const proc = (w.procedureDone || "").toLowerCase();
+    const dateStr = (w.date || "").toLowerCase();
+    return (
+      patName.includes(safeSearchTerm) ||
+      patRegId.includes(safeSearchTerm) ||
+      proc.includes(safeSearchTerm) ||
+      dateStr.includes(safeSearchTerm)
+    );
+  });
+
+  const filteredLabOrders = labOrders.filter((order) => {
+    if (!safeSearchTerm) return true;
+    return (
+      (order.patientName || "").toLowerCase().includes(safeSearchTerm) ||
+      (order.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
+      (order.labName || "").toLowerCase().includes(safeSearchTerm) ||
+      (order.prosthesisType || "").toLowerCase().includes(safeSearchTerm) ||
+      (order.slipNo || "").toLowerCase().includes(safeSearchTerm)
+    );
+  });
+
+  // SSR Bypass Early Return
+  if (!isMounted) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-3 text-indigo-600">
+          <Loader2 className="size-8 animate-spin" />
+          <p className="font-bold text-sm">Loading Clinical Workspace...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -1966,7 +1977,7 @@ function WorkdoneClientOnly() {
         </div>
       )}
 
-      {/* 6. DYNAMIC LIBRARY HD SHADE MAPPER */}
+      {/* 6. HIGH-DEFINITION INTERACTIVE SVG SHADE MAPPER (SERVER-SAFE & ZERO RUNTIME ERRORS) */}
       {isShadeMapModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
@@ -1977,90 +1988,16 @@ function WorkdoneClientOnly() {
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-foreground">
-                    Schematic Tooth Shade Mapping Studio
+                    Schematic Tooth Shade Mapping Studio (HD Drawing Studio)
                   </h3>
                   <p className="text-[10px] text-muted-foreground font-medium">
-                    Select specific teeth from the library to import into the canvas for detailed shading.
+                    Draw intricate line boundaries, cervical zones, body gradients, and mamelons directly over anatomical crown contours.
                   </p>
                 </div>
               </div>
               <button onClick={() => setIsShadeMapModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
-            </div>
-
-            {/* Tooth Library Selector */}
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-extrabold text-[10px] uppercase tracking-wider text-slate-600">Select Teeth to Import:</span>
-                <span className="text-[10px] font-mono font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
-                  {selectedShadeTeeth.length} Selected
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <span className="block text-[10px] font-bold text-slate-400 mb-1.5 uppercase">Maxillary (Upper)</span>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {TOOTH_LIBRARY.filter(t => t.category === "Maxillary").map(tooth => {
-                      const isSelected = selectedShadeTeeth.includes(tooth.id);
-                      return (
-                        <button
-                          key={tooth.id}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              if (selectedShadeTeeth.length > 1) {
-                                setSelectedShadeTeeth(selectedShadeTeeth.filter((id) => id !== tooth.id));
-                              }
-                            } else {
-                              setSelectedShadeTeeth([...selectedShadeTeeth, tooth.id]);
-                            }
-                          }}
-                          className={`p-1.5 shrink-0 w-[60px] h-[65px] rounded-xl border flex flex-col items-center justify-between transition cursor-pointer shadow-2xs ${
-                            isSelected ? "bg-amber-100 border-amber-400 text-amber-900" : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
-                          }`}
-                        >
-                          <svg viewBox="0 0 160 120" className="w-full h-8 drop-shadow-sm">
-                            <path d={tooth.path} fill={isSelected ? "#fef3c7" : "#f8fafc"} stroke={isSelected ? "#d97706" : "#64748b"} strokeWidth="4" />
-                          </svg>
-                          <span className="text-[9px] font-bold text-center leading-tight truncate w-full">{tooth.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div>
-                  <span className="block text-[10px] font-bold text-slate-400 mb-1.5 uppercase">Mandibular (Lower)</span>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {TOOTH_LIBRARY.filter(t => t.category === "Mandibular").map(tooth => {
-                      const isSelected = selectedShadeTeeth.includes(tooth.id);
-                      return (
-                        <button
-                          key={tooth.id}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              if (selectedShadeTeeth.length > 1) {
-                                setSelectedShadeTeeth(selectedShadeTeeth.filter((id) => id !== tooth.id));
-                              }
-                            } else {
-                              setSelectedShadeTeeth([...selectedShadeTeeth, tooth.id]);
-                            }
-                          }}
-                          className={`p-1.5 shrink-0 w-[60px] h-[65px] rounded-xl border flex flex-col items-center justify-between transition cursor-pointer shadow-2xs ${
-                            isSelected ? "bg-amber-100 border-amber-400 text-amber-900" : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
-                          }`}
-                        >
-                          <svg viewBox="0 0 160 120" className="w-full h-8 drop-shadow-sm">
-                            <path d={tooth.path} fill={isSelected ? "#fef3c7" : "#f8fafc"} stroke={isSelected ? "#d97706" : "#64748b"} strokeWidth="4" />
-                          </svg>
-                          <span className="text-[9px] font-bold text-center leading-tight truncate w-full">{tooth.name}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* Drawing Toolbar */}
@@ -2129,8 +2066,27 @@ function WorkdoneClientOnly() {
               </button>
             </div>
 
-            {/* High-Definition Dynamic Imported SVG + Canvas Overlay */}
-            <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2 min-h-[380px]">
+            {/* High-Definition Anatomical SVG + Canvas Overlay */}
+            <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2">
+              {/* Native Vector SVG Silhouettes matching the reference diagram exactly */}
+              <div className="absolute inset-0 pointer-events-none flex flex-col justify-around px-8 py-4 opacity-80">
+                <div className="flex items-center justify-around">
+                  {EXACT_SCHEMATIC_TEETH_ROW1.map((t) => (
+                    <svg key={t.id} viewBox="0 0 180 120" style={{ width: t.w, height: 110 }}>
+                      <path d={t.path} fill="none" stroke="#64748b" strokeWidth="2.8" />
+                    </svg>
+                  ))}
+                </div>
+                <div className="flex items-center justify-around">
+                  {EXACT_SCHEMATIC_TEETH_ROW2.map((t) => (
+                    <svg key={t.id} viewBox="0 0 180 120" style={{ width: t.w, height: 110 }}>
+                      <path d={t.path} fill="none" stroke="#64748b" strokeWidth="2.8" />
+                    </svg>
+                  ))}
+                </div>
+              </div>
+
+              {/* Canvas Overlay for Freehand Lines, Boundary Shading and Mamelons */}
               <canvas
                 ref={canvasRef}
                 width={860}
@@ -2139,17 +2095,18 @@ function WorkdoneClientOnly() {
                 onMouseMove={handleCanvasMouseMove}
                 onMouseUp={handleCanvasMouseUp}
                 onMouseLeave={handleCanvasMouseUp}
-                className="cursor-crosshair relative z-10 bg-transparent w-full max-w-full"
+                className="cursor-crosshair relative z-10 bg-transparent"
               />
             </div>
 
+            {/* Comprehensive Ceramic Shade Zone Notes */}
             <div>
               <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                Detailed Shade Notes
+                Detailed Multi-Zone Shade Prescription & Ceramic Instructions
               </label>
               <input
                 type="text"
-                placeholder="e.g. High translucency with bluish halo effect..."
+                placeholder="e.g. Gingival: A3.5, Middle Body: A2, Incisal: A1, high translucency with bluish halo effect..."
                 value={shadeNotes}
                 onChange={(e) => setShadeNotes(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-amber-500 shadow-2xs text-slate-900"
@@ -2174,6 +2131,16 @@ function WorkdoneClientOnly() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Lab Order Tooth Selector Modal */}
+      {labOrderToothTarget && (
+        <ToothSelectorModal
+          isOpen={labOrderToothTarget}
+          onClose={() => setLabOrderToothTarget(false)}
+          initialValue={labToothNo}
+          onSelectTeeth={(teethStr) => setLabToothNo(teethStr)}
+        />
       )}
 
       {/* 7. REFINED WORKDONE FORM MODAL */}
