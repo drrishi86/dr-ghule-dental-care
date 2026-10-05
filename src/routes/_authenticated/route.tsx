@@ -28,6 +28,8 @@ import {
   Keyboard,
   AlertTriangle,
   HeartPulse,
+  Download,
+  ShieldCheck,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -89,6 +91,9 @@ export function AuthenticatedLayout() {
   const [activePatient, setActivePatient] = useState<Patient | null>(null);
   const [showHotkeysModal, setShowHotkeysModal] = useState(false);
 
+  // Smart Auto-Backup on Exit Modal State
+  const [showExitBackupModal, setShowExitBackupModal] = useState(false);
+
   const [showRolePasswordModal, setShowRolePasswordModal] = useState(false);
   const [rolePassword, setRolePassword] = useState("");
   const [rolePasswordError, setRolePasswordError] = useState(false);
@@ -115,7 +120,6 @@ export function AuthenticatedLayout() {
     return () => window.removeEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
   }, []);
 
-  // Medical Alert Detector with Clean String Sanitization
   const patientMedicalAlerts = useMemo(() => {
     if (!activePatient) return { critical: [], moderate: [] };
 
@@ -135,7 +139,7 @@ export function AuthenticatedLayout() {
               return;
             }
           } catch {
-            // Fall through to regex
+            // Fall through
           }
         }
         trimmed
@@ -332,9 +336,25 @@ export function AuthenticatedLayout() {
     }
   }, [currentPath, user?.role, navigate]);
 
-  const handleLogout = () => {
+  // Trigger Exit Modal
+  const initiateLogout = () => {
+    if (user?.role === "dentist") {
+      setShowExitBackupModal(true);
+    } else {
+      executeLogout();
+    }
+  };
+
+  const executeLogout = () => {
     setCurrentUserSession(null);
     navigate({ to: "/" });
+  };
+
+  const downloadBackupAndLogout = () => {
+    handleBackup();
+    setTimeout(() => {
+      executeLogout();
+    }, 400);
   };
 
   const setRole = (role: "dentist" | "receptionist") => {
@@ -395,13 +415,12 @@ export function AuthenticatedLayout() {
   });
 
   const handleBackup = () => {
-    if (user?.role === "receptionist") return;
     const data = exportAllClinicData();
     const blob = new Blob([data], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `clinic_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `dr_ghule_clinic_backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -562,7 +581,7 @@ export function AuthenticatedLayout() {
                   handleBackup();
                   setMobileMenuOpen(false);
                 }}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-2 bg-white shadow-2xs border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-700 transition"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-bold py-2.5 px-2 bg-white shadow-2xs border border-slate-200 hover:bg-slate-50 rounded-xl text-slate-700 transition cursor-pointer"
               >
                 <Database className="size-4 text-blue-600" />
                 <span>Backup</span>
@@ -608,8 +627,8 @@ export function AuthenticatedLayout() {
 
           <button
             type="button"
-            onClick={handleLogout}
-            className="w-full flex items-center justify-center gap-2 py-3 mt-2 text-[13px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl hover:bg-red-100 transition"
+            onClick={initiateLogout}
+            className="w-full flex items-center justify-center gap-2 py-3 mt-2 text-[13px] font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl hover:bg-red-100 transition cursor-pointer"
           >
             <LogOut className="size-4" />
             <span>Secure Sign Out</span>
@@ -734,7 +753,7 @@ export function AuthenticatedLayout() {
 
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={initiateLogout}
               title="Sign Out"
               className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-slate-100 transition shrink-0 cursor-pointer"
             >
@@ -770,7 +789,7 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA & CHAIRSIDE FLOW STEPPER WITH CLEAN SANITIZED MEDICAL ALERT BADGE ---------------- */}
+      {/* ---------------- 4. MAIN CONTENT AREA & CHAIRSIDE FLOW STEPPER WITH MEDICAL ALERT BADGE ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-10 space-y-4">
         
         {/* Top Operatory Toolbar */}
@@ -788,7 +807,7 @@ export function AuthenticatedLayout() {
                     {activePatient.registrationId}
                   </span>
 
-                  {/* 🚨 CRITICAL MEDICAL ALERT BADGE (Sanitized & Clean) */}
+                  {/* 🚨 CRITICAL MEDICAL ALERT BADGE */}
                   {patientMedicalAlerts.critical.length > 0 && (
                     <span
                       title={`Critical Medical Contraindication: ${patientMedicalAlerts.critical.join(", ")}`}
@@ -881,6 +900,54 @@ export function AuthenticatedLayout() {
 
         <Outlet key={user.role} />
       </main>
+
+      {/* ---------------- 5. SMART AUTO-BACKUP ON EXIT MODAL ---------------- */}
+      {showExitBackupModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
+              <div className="size-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                <Database className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">End of Day Backup & Exit</h3>
+                <p className="text-[11px] text-slate-500 font-medium">Protect today&apos;s clinical records and accounts</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed font-medium">
+              Would you like to download today&apos;s full clinic snapshot backup (<code className="font-mono text-blue-700 font-bold">dr_ghule_clinic_backup_{new Date().toISOString().slice(0, 10)}.json</code>) before closing your session?
+            </p>
+
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-emerald-900 text-xs">
+              <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
+              <span>Recommended daily practice before closing the clinic computer.</span>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExitBackupModal(false);
+                  executeLogout();
+                }}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer transition-colors"
+              >
+                Exit Without Backup
+              </button>
+
+              <button
+                type="button"
+                onClick={downloadBackupAndLogout}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4.5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer transition-all"
+              >
+                <Download className="size-4" />
+                <span>Save Backup & Exit</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ---------------- HOTKEYS HELPER MODAL ---------------- */}
       {showHotkeysModal && (
