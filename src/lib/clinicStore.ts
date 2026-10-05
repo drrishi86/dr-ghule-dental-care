@@ -219,6 +219,25 @@ export interface ExpenseRecord {
   month?: string;
 }
 
+// Dental Lab Order Interface
+export interface LabOrderRecord {
+  id: string;
+  slipNo: string;
+  patientId: string;
+  patientName: string;
+  registrationId: string;
+  toothNo: string;
+  labName: string;
+  prosthesisType: string;
+  shade: string;
+  dispatchDate: string;
+  expectedDate: string;
+  receivedDate?: string;
+  status: "Impression Sent" | "Metal Try-in" | "Bisque Try-in" | "Ready for Cementation" | "Completed";
+  cost?: number;
+  notes?: string;
+}
+
 export interface MedicineItem {
   id: string;
   name: string;
@@ -320,9 +339,9 @@ const KEYS = {
   TREATMENTS: "clinic_treatment_plans_data",
   WORKDONE: "clinic_workdone_data",
   EXPENSES: "clinic_expenses_data",
+  LAB_ORDERS: "clinic_lab_orders_data",
 };
 
-// ---- UNIVERSAL DEDUPLICATION ENGINE ----
 function dedupeById<T extends { id?: string }>(items: T[]): T[] {
   if (!Array.isArray(items)) return [];
   const seen = new Set<string>();
@@ -431,6 +450,13 @@ export function generateReceiptNo(index?: number): string {
   }
   const random = Math.floor(1000 + Math.random() * 9000);
   return `REC-${year}-${random}`;
+}
+
+export function generateLabSlipNo(): string {
+  const d = new Date();
+  const year = d.getFullYear();
+  const random = Math.floor(1000 + Math.random() * 9000);
+  return `LAB-${year}-${random}`;
 }
 
 export function getLocalPatients(): Patient[] {
@@ -563,6 +589,19 @@ export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
   localStorage.setItem("clinic_expenses", JSON.stringify(deduped));
 }
 
+// Lab Orders Local Store
+export function getLocalLabOrders(): LabOrderRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.LAB_ORDERS);
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalLabOrders(orders: LabOrderRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(orders);
+  localStorage.setItem(KEYS.LAB_ORDERS, JSON.stringify(deduped));
+}
+
 export function exportAllClinicData(): string {
   if (typeof window === "undefined") return "{}";
   const dump = {
@@ -576,6 +615,7 @@ export function exportAllClinicData(): string {
     treatmentPlans: getLocalTreatmentPlans(),
     workdone: getLocalWorkdone(),
     expenses: getLocalExpenses(),
+    labOrders: getLocalLabOrders(),
     letterhead: getClinicLetterheadConfig(),
     exportedAt: new Date().toISOString(),
   };
@@ -595,6 +635,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
     if (data.treatmentPlans && Array.isArray(data.treatmentPlans)) saveLocalTreatmentPlans(data.treatmentPlans);
     if (data.workdone && Array.isArray(data.workdone)) saveLocalWorkdone(data.workdone);
     if (data.expenses && Array.isArray(data.expenses)) saveLocalExpenses(data.expenses);
+    if (data.labOrders && Array.isArray(data.labOrders)) saveLocalLabOrders(data.labOrders);
     if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
     return true;
   } catch (e) {
@@ -646,7 +687,6 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
   if (idx >= 0) current[idx] = patient;
   else current.unshift(patient);
   saveLocalPatients(current);
-
   try {
     await supabase.from("patients").upsert({
       id: patient.id,
@@ -668,7 +708,6 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
   const current = getLocalPatients().filter((p) => p.id !== patientId);
   saveLocalPatients(current);
-
   try {
     await supabase.from("patients").delete().eq("id", patientId);
   } catch (e) {
@@ -708,7 +747,6 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
   if (idx >= 0) current[idx] = appt;
   else current.unshift(appt);
   saveLocalAppointments(current);
-
   try {
     await supabase.from("appointments").upsert({
       id: appt.id,
@@ -766,7 +804,6 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
   if (idx >= 0) current[idx] = bill;
   else current.unshift(bill);
   saveLocalBills(current);
-
   try {
     await supabase.from("bills").upsert({
       id: bill.id || `bill_${bill.billNo}`,
@@ -827,7 +864,6 @@ export async function upsertReceiptToCloud(receipt: ReceiptRecord): Promise<void
   if (idx >= 0) current[idx] = receipt;
   else current.unshift(receipt);
   saveLocalReceipts(current);
-
   try {
     await supabase.from("receipts").upsert({
       id: receipt.id || `rec_${receipt.receiptNo}`,
@@ -851,7 +887,6 @@ export async function upsertReceiptToCloud(receipt: ReceiptRecord): Promise<void
 export async function deleteReceiptFromCloud(receiptId: string): Promise<void> {
   const current = getLocalReceipts().filter((r) => r.id !== receiptId);
   saveLocalReceipts(current);
-
   try {
     await supabase.from("receipts").delete().eq("id", receiptId);
   } catch (e) {
@@ -905,7 +940,6 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
   if (idx >= 0) current[idx] = record;
   else current.unshift(record);
   saveLocalClinicalRecords(current);
-
   const { error } = await supabase.from("clinical_records").upsert({
     id: record.id,
     patient_id: record.patientId,
@@ -916,7 +950,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     medications: record.medications || "",
     physician_name: record.physicianName || "",
     physician_contact: record.physicianContact || "",
-    past_dental_history: record.pastDentalHistory || "",
+    pastDentalHistory: record.pastDentalHistory || "",
     extraoral_examination: record.extraoralExamination || "",
     dentition_type: record.dentitionType || "Adult",
     odontogram_data: record.odontogramData || {},
@@ -931,7 +965,6 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     recall_period: record.recallPeriod || "",
     notes: record.clinicalNotes || "",
   });
-
   if (error) {
     console.error("Supabase clinical record upsert error:", error);
   }
@@ -940,7 +973,6 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
 export async function deleteClinicalRecordFromCloud(recordId: string): Promise<void> {
   const current = getLocalClinicalRecords().filter((r) => r.id !== recordId);
   saveLocalClinicalRecords(current);
-
   try {
     await supabase.from("clinical_records").delete().eq("id", recordId);
   } catch (e) {
@@ -979,7 +1011,6 @@ export async function upsertReportToCloud(report: ReportRecord): Promise<void> {
   if (idx >= 0) current[idx] = report;
   else current.unshift(report);
   saveLocalReports(current);
-
   const { error } = await supabase.from("reports").upsert({
     id: report.id,
     patient_id: report.patientId,
@@ -990,7 +1021,6 @@ export async function upsertReportToCloud(report: ReportRecord): Promise<void> {
     files: report.fileUrls || [],
     notes: report.notes || "",
   });
-
   if (error) {
     console.error("Supabase report upsert error:", error);
   }
@@ -999,7 +1029,6 @@ export async function upsertReportToCloud(report: ReportRecord): Promise<void> {
 export async function deleteReportFromCloud(reportId: string): Promise<void> {
   const current = getLocalReports().filter((r) => r.id !== reportId);
   saveLocalReports(current);
-
   try {
     await supabase.from("reports").delete().eq("id", reportId);
   } catch (e) {
@@ -1037,7 +1066,6 @@ export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise
   if (idx >= 0) current[idx] = rx;
   else current.unshift(rx);
   saveLocalPrescriptions(current);
-
   try {
     const { error } = await supabase.from("prescriptions").upsert({
       id: rx.id,
@@ -1048,7 +1076,6 @@ export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise
       instructions: rx.instructions || "",
       next_visit: rx.nextVisit || "",
     });
-
     if (error) {
       console.error("Supabase prescription upsert error:", error);
     }
@@ -1060,7 +1087,6 @@ export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise
 export async function deletePrescriptionFromCloud(rxId: string): Promise<void> {
   const current = getLocalPrescriptions().filter((r) => r.id !== rxId);
   saveLocalPrescriptions(current);
-
   try {
     await supabase.from("prescriptions").delete().eq("id", rxId);
   } catch (e) {
@@ -1102,7 +1128,6 @@ export async function upsertTreatmentPlanToCloud(plan: TreatmentPlanRecord): Pro
   if (idx >= 0) current[idx] = plan;
   else current.unshift(plan);
   saveLocalTreatmentPlans(current);
-
   try {
     const { error } = await supabase.from("treatment_plans").upsert({
       id: plan.id,
@@ -1117,7 +1142,6 @@ export async function upsertTreatmentPlanToCloud(plan: TreatmentPlanRecord): Pro
       final_treatment_cost: plan.finalTreatmentCost || 0,
       notes: plan.notes || "",
     });
-
     if (error) {
       console.error("Supabase treatment plan upsert error:", error);
     }
@@ -1129,7 +1153,6 @@ export async function upsertTreatmentPlanToCloud(plan: TreatmentPlanRecord): Pro
 export async function deleteTreatmentPlanFromCloud(planId: string): Promise<void> {
   const current = getLocalTreatmentPlans().filter((p) => p.id !== planId);
   saveLocalTreatmentPlans(current);
-
   try {
     await supabase.from("treatment_plans").delete().eq("id", planId);
   } catch (e) {
@@ -1172,7 +1195,6 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
   if (idx >= 0) current[idx] = item;
   else current.unshift(item);
   saveLocalWorkdone(current);
-
   try {
     const { error } = await supabase.from("workdone").upsert({
       id: item.id,
@@ -1188,7 +1210,6 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
       status: item.status || "Completed",
       performed_by: item.performedBy || "Dr. Hrishikesh Ghule",
     });
-
     if (error) {
       console.error("Supabase workdone upsert error:", error);
     }
@@ -1200,7 +1221,6 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
 export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
   const current = getLocalWorkdone().filter((w) => w.id !== itemId);
   saveLocalWorkdone(current);
-
   try {
     await supabase.from("workdone").delete().eq("id", itemId);
   } catch (e) {
@@ -1208,12 +1228,52 @@ export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
   }
 }
 
-/**
- * Universal Same-Day Encounter Resolver.
- * Resolves whether a patient already has a record created today.
- * If found, returns existing record ID to edit/resume without duplicates.
- * If not found, returns null so the form opens clean for a new encounter.
- */
+// Dental Lab Orders Sync Bridge
+export async function syncLabOrdersFromCloud(): Promise<LabOrderRecord[]> {
+  try {
+    const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "lab_orders").maybeSingle();
+    if (!error && data?.value && Array.isArray(data.value)) {
+      const deduped = dedupeById(data.value);
+      saveLocalLabOrders(deduped);
+      return deduped;
+    }
+  } catch (e) {
+    console.warn("Cloud lab orders sync offline");
+  }
+  return getLocalLabOrders();
+}
+
+export async function upsertLabOrderToCloud(order: LabOrderRecord): Promise<void> {
+  const current = getLocalLabOrders();
+  const idx = current.findIndex((o) => o.id === order.id);
+  if (idx >= 0) current[idx] = order;
+  else current.unshift(order);
+  saveLocalLabOrders(current);
+  try {
+    await supabase.from("clinic_settings").upsert({
+      key: "lab_orders",
+      value: current,
+      updated_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.error("Failed to sync lab orders to cloud:", e);
+  }
+}
+
+export async function deleteLabOrderFromCloud(orderId: string): Promise<void> {
+  const current = getLocalLabOrders().filter((o) => o.id !== orderId);
+  saveLocalLabOrders(current);
+  try {
+    await supabase.from("clinic_settings").upsert({
+      key: "lab_orders",
+      value: current,
+      updated_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.error("Failed to sync lab order deletion to cloud:", e);
+  }
+}
+
 export function getSameDayRecordId<T extends { id: string; patientId: string; date?: string; createdAt?: string }>(
   records: T[],
   patientId: string
