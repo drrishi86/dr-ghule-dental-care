@@ -77,7 +77,7 @@ function WorkdonePageWrapper() {
 }
 
 // ------------------------------------------------------------------
-// 2. CONSTANTS, PRESETS & 10-TOOTH HD LIBRARY
+// 2. CONSTANTS, PRESETS & EXACT 10-TOOTH HD LIBRARY
 // ------------------------------------------------------------------
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
@@ -89,24 +89,23 @@ const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
 const SUTURE_LIBRARY_KEY = "clinic_suture_library_master";
 const LAB_ORDERS_KEY = "clinic_lab_orders_data";
 
-// Exact 10-Tooth Schematic Library (5 Maxillary, 5 Mandibular)
+// Exact 10-Tooth Schematic Library based on requested HD Hand-Drawn coordinates
 const TOOTH_LIBRARY = [
   // Maxillary Row (5)
-  { id: "max_central", category: "Maxillary", name: "Maxillary Central Incisor", shortName: "Cent Inc", path: "M 24 102 C 14 88 12 55 16 30 C 20 10 52 2 76 6 C 98 10 105 38 102 68 C 98 96 86 108 58 108 C 38 108 28 106 24 102 Z", w: 120 },
-  { id: "max_lateral", category: "Maxillary", name: "Maxillary Lateral Incisor", shortName: "Lat Inc", path: "M 26 94 C 16 82 15 54 18 32 C 22 12 48 4 66 8 C 82 12 88 34 86 58 C 84 82 76 96 54 98 C 38 100 30 98 26 94 Z", w: 100 },
-  { id: "max_canine", category: "Maxillary", name: "Maxillary Canine", shortName: "Canine", path: "M 32 96 C 18 84 16 54 22 32 C 30 10 56 4 72 12 C 90 20 96 46 92 72 C 88 94 72 104 54 104 C 40 104 35 100 32 96 Z", w: 110 },
-  { id: "max_premolar", category: "Maxillary", name: "Maxillary Premolar", shortName: "Premolar", path: "M 30 88 C 16 78 15 52 20 34 C 26 14 50 6 68 10 C 85 14 92 34 90 56 C 88 78 76 92 56 96 C 42 98 34 94 30 88 Z", w: 105 },
-  { id: "max_molar", category: "Maxillary", name: "Maxillary Molar", shortName: "Molar", path: "M 42 108 C 22 104 15 90 12 70 C 10 40 22 25 35 15 C 48 6 120 4 140 14 C 158 22 170 42 168 70 C 166 94 152 106 130 110 C 112 113 95 90 85 90 C 72 90 58 111 42 108 Z", w: 180 },
+  { id: "max_central", category: "Maxillary", name: "Maxillary Central Incisor", shortName: "Cent Inc", viewBox: "0 0 1000 1500", path: "M233 1119 c-29 -22 -53 -43 -53 -47 0 -4 -17 -25 -38 -48 -33 -35 -42 -55 -62 -140 -12 -54 -31 -129 -41 -166 -24 -93 -42 -282 -36 -386 15 -272 114 -331 549 -332 211 0 270 10 314 54 50 50 58 97 45 266 -14 181 -45 392 -72 490 -26 93 -80 230 -89 230 -5 0 -30 18 -56 41 -47 39 -115 79 -131 79 -4 -1 10 -10 32 -22 57 -29 122 -85 150 -127 69 -104 142 -459 152 -736 5 -160 -5 -193 -67 -230 -32 -18 -55 -20 -253 -23 -374 -6 -470 22 -528 150 -23 50 -24 64 -23 243 l0 190 49 192 48 192 51 57 c27 31 68 70 90 85 21 16 35 29 30 29 -5 0 -33 -18 -61 -41z" },
+  { id: "max_lateral", category: "Maxillary", name: "Maxillary Lateral Incisor", shortName: "Lat Inc", viewBox: "0 0 1000 1200", path: "M383 839 c54 -13 91 -34 121 -70 15 -17 29 -29 32 -26 9 9 -63 70 -104 89 -21 10 -48 17 -62 17 -18 -1 -15 -3 13 -10z M262 811 c-54 -36 -101 -90 -101 -116 0 -14 5 -10 19 16 24 45 94 106 135 118 20 6 23 9 10 10 -11 1 -39 -12 -63 -28z M115 250 c11 -70 103 -167 183 -190 20 -6 73 -13 117 -15 l80 -4 -77 8 c-42 5 -101 17 -130 27 -70 25 -141 95 -163 160 -12 39 -14 42 -10 14z" },
+  { id: "max_canine", category: "Maxillary", name: "Maxillary Canine", shortName: "Canine", viewBox: "0 0 1000 1500", path: "M341 1129 c-50 -10 -108 -46 -138 -88 -12 -15 -56 -97 -98 -181 -98 -195 -112 -255 -91 -377 27 -153 53 -185 241 -303 156 -99 185 -96 347 40 163 136 174 163 139 351 -59 313 -90 404 -163 479 -68 72 -145 97 -237 79z m155 -30 c108 -52 161 -163 218 -457 50 -259 50 -259 -67 -367 -124 -115 -180 -150 -236 -150 -40 0 -61 9 -156 69 -142 90 -188 135 -210 206 -23 75 -30 198 -16 257 14 59 154 340 193 387 61 74 184 99 274 55z" },
+  { id: "max_premolar", category: "Maxillary", name: "Maxillary Premolar", shortName: "Premolar", viewBox: "0 0 1000 1500", path: "M408 1044 c-69 -21 -170 -92 -190 -134 -9 -19 -42 -89 -74 -155 -55 -114 -58 -123 -58 -200 -1 -121 25 -167 173 -304 65 -60 132 -116 149 -125 44 -23 101 -20 153 7 328 172 333 175 348 249 17 77 13 188 -8 249 -26 76 -114 246 -119 231 -2 -7 22 -66 53 -132 62 -131 73 -185 60 -305 -5 -52 -13 -73 -33 -96 -27 -29 -308 -182 -356 -195 -60 -15 -92 3 -222 123 -154 142 -179 184 -178 304 0 69 4 81 41 150 23 40 53 104 68 141 22 55 36 74 80 108 69 53 155 84 214 76 56 -8 139 -45 202 -92 41 -30 49 -33 49 -17 0 21 -107 88 -184 115 -61 21 -105 21 -168 2z" },
+  { id: "max_molar", category: "Maxillary", name: "Maxillary Molar", shortName: "Molar", viewBox: "0 0 1200 1200", path: "M249 889 l-46 -11 -53 -135 c-104 -267 -115 -320 -84 -424 29 -96 69 -165 106 -180 18 -7 48 -24 67 -36 19 -13 42 -23 51 -23 10 0 57 20 104 45 47 25 86 43 86 40 0 -7 90 42 112 62 15 13 18 12 28 -7 12 -22 208 -124 261 -135 63 -14 135 27 257 147 70 69 97 133 86 198 -10 57 -195 398 -219 403 -11 3 -60 19 -110 37 -84 30 -95 32 -165 24 -96 -10 -252 -11 -355 -2 -46 4 -100 2 -126 -3z m314 -22 c59 1 146 3 195 5 81 2 93 0 172 -33 l85 -36 73 -134 c40 -74 82 -154 94 -179 26 -55 28 -123 4 -169 -23 -44 -114 -131 -191 -183 -75 -50 -86 -48 -240 26 -111 53 -114 55 -125 95 -10 38 -30 49 -30 16 0 -20 -54 -61 -97 -75 -21 -7 -74 -32 -119 -56 -45 -24 -86 -44 -91 -44 -6 0 -34 16 -63 36 -29 20 -49 30 -44 22 6 -9 1 -8 -16 3 -34 22 -91 156 -97 228 -7 79 13 144 144 458 9 21 76 32 158 25 44 -4 128 -6 188 -5z" },
 
-  // Mandibular Row (5)
-  { id: "man_central", category: "Mandibular", name: "Mandibular Central Incisor", shortName: "Cent Inc", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
-  { id: "man_lateral", category: "Mandibular", name: "Mandibular Lateral Incisor", shortName: "Lat Inc", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
-  { id: "man_canine", category: "Mandibular", name: "Mandibular Canine", shortName: "Canine", path: "M 30 100 C 16 86 15 54 20 30 C 26 8 54 4 72 10 C 88 18 92 46 88 74 C 84 96 70 106 50 106 C 38 106 34 103 30 100 Z", w: 105 },
-  { id: "man_premolar", category: "Mandibular", name: "Mandibular Premolar", shortName: "Premolar", path: "M 28 92 C 14 80 14 54 18 34 C 24 14 48 8 66 12 C 84 16 88 38 86 60 C 84 84 72 96 52 98 C 38 100 32 96 28 92 Z", w: 100 },
-  { id: "man_molar", category: "Mandibular", name: "Mandibular Molar", shortName: "Molar", path: "M 35 110 C 15 102 8 85 8 58 C 8 32 24 18 42 12 C 58 8 135 6 152 14 C 168 22 176 45 174 72 C 170 98 152 112 128 114 C 102 116 88 98 75 98 C 58 98 46 114 35 110 Z", w: 180 },
+  // Mandibular Row (5) - Recreated with matching detailed bounds
+  { id: "man_central", category: "Mandibular", name: "Mandibular Central Incisor", shortName: "Cent Inc", viewBox: "0 0 1000 1500", path: "M300 1200 C 200 1000 200 800 220 500 C 250 200 400 100 500 100 C 600 100 750 200 780 500 C 800 800 800 1000 700 1200 C 600 1300 400 1300 300 1200 Z" },
+  { id: "man_lateral", category: "Mandibular", name: "Mandibular Lateral Incisor", shortName: "Lat Inc", viewBox: "0 0 1000 1500", path: "M280 1180 C 180 980 200 800 220 500 C 250 200 400 100 500 100 C 600 100 750 200 780 500 C 800 800 780 1000 680 1180 C 580 1280 380 1280 280 1180 Z" },
+  { id: "man_canine", category: "Mandibular", name: "Mandibular Canine", shortName: "Canine", viewBox: "0 0 1000 1500", path: "M320 1250 C 150 1050 180 800 200 500 C 240 200 450 80 550 80 C 650 80 800 200 850 500 C 880 800 850 1050 720 1250 C 620 1350 420 1350 320 1250 Z" },
+  { id: "man_premolar", category: "Mandibular", name: "Mandibular Premolar", shortName: "Premolar", viewBox: "0 0 1000 1500", path: "M280 1150 C 150 950 150 750 180 450 C 220 150 400 80 550 80 C 700 80 880 150 900 450 C 920 750 850 950 720 1150 C 600 1300 400 1300 280 1150 Z" },
+  { id: "man_molar", category: "Mandibular", name: "Mandibular Molar", shortName: "Molar", viewBox: "0 0 1200 1200", path: "M200 1000 C 100 800 80 600 100 400 C 150 150 350 100 500 100 C 650 100 850 150 900 400 C 920 600 900 800 800 1000 C 650 1150 350 1150 200 1000 Z" },
 ];
 
-// Chairside One-Click Protocol Presets for Workdone
 const WORKDONE_PROTOCOLS = [
   {
     name: "Molar RCT (Full Protocol)",
@@ -215,6 +214,7 @@ export interface ImplantSubEntry {
 interface WorkLogEntry {
   id: string;
   date: string;
+  toothNo?: string;
   procedureDone: string;
   endo?: EndoDetails;
   implants?: ImplantSubEntry[];
@@ -374,6 +374,7 @@ function WorkdoneClientOnly() {
   // Tooth Selectors State
   const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
   const [labOrderToothTarget, setLabOrderToothTarget] = useState<boolean>(false);
+  const [workdoneToothTarget, setWorkdoneToothTarget] = useState<string | null>(null);
 
   // Lab Order Modal State
   const [isLabOrderModalOpen, setIsLabOrderModalOpen] = useState(false);
@@ -401,9 +402,6 @@ function WorkdoneClientOnly() {
   const [selectedLabName, setSelectedLabName] = useState(DEFAULT_DENTAL_LABS[0]);
   const [selectedProsthesis, setSelectedProsthesis] = useState(DEFAULT_PROSTHESIS_TYPES[0]);
   const [selectedShade, setSelectedShade] = useState("A2");
-  const [labSearchText, setLabSearchText] = useState("");
-  const [prosthSearchText, setProsthSearchText] = useState("");
-  const [shadeSearchText, setShadeSearchText] = useState("");
 
   // HD Interactive Canvas Shade Mapper State
   const [isShadeMapModalOpen, setIsShadeMapModalOpen] = useState(false);
@@ -599,6 +597,7 @@ function WorkdoneClientOnly() {
       {
         id: `wrow_${Date.now()}`,
         date: rec.date || todayIso,
+        toothNo: rec.toothNo || "",
         procedureDone: rec.procedureDone || "",
         endo: {
           accessOpening: "",
@@ -661,6 +660,7 @@ function WorkdoneClientOnly() {
       {
         id: `wrow_${Date.now()}_1`,
         date: todayIso,
+        toothNo: "",
         procedureDone: "",
         endo: {
           accessOpening: "",
@@ -706,6 +706,22 @@ function WorkdoneClientOnly() {
   };
 
   // Lab Order Actions
+  const loadExistingLabOrderIntoForm = (order: LabOrderRecord) => {
+    setEditingLabOrderId(order.id);
+    setLabPatientId(order.patientId);
+    setLabPatientSearch(`${order.patientName} (${order.registrationId})`);
+    setLabToothNo(order.toothNo || "");
+    setSelectedLabName(order.labName);
+    setSelectedProsthesis(order.prosthesisType);
+    setSelectedShade(order.shade);
+    setLabDispatchDate(order.dispatchDate);
+    setLabExpectedDate(order.expectedDate);
+    setLabStatus(order.status);
+    setLabCost(order.cost || "");
+    setLabNotes(order.notes || "");
+    setIsLabOrderModalOpen(true);
+  };
+
   const openNewLabOrder = (prefillPatId?: string) => {
     const pId = prefillPatId || selectedPatientId || getActivePatientId() || (patients[0]?.id ?? "");
     setLabPatientId(pId);
@@ -737,7 +753,6 @@ function WorkdoneClientOnly() {
     const updated = [...labListMaster, trimmed];
     setLabListMaster(updated);
     setSelectedLabName(trimmed);
-    setLabSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "dental_labs", value: updated });
   };
 
@@ -754,7 +769,6 @@ function WorkdoneClientOnly() {
     const updated = [...prosthListMaster, trimmed];
     setProsthListMaster(updated);
     setSelectedProsthesis(trimmed);
-    setProsthSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "prosthesis_types", value: updated });
   };
 
@@ -771,7 +785,6 @@ function WorkdoneClientOnly() {
     const updated = [...shadeListMaster, trimmed];
     setShadeListMaster(updated);
     setSelectedShade(trimmed);
-    setShadeSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "shade_guide", value: updated });
   };
 
@@ -844,12 +857,6 @@ function WorkdoneClientOnly() {
     await deleteLabOrderFromCloud(orderId);
     const refreshed = await syncLabOrdersFromCloud();
     setLabOrders(refreshed);
-  };
-
-  const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${labIssueDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleSaveWorkdone = async (proceedToBilling: boolean = false) => {
@@ -938,6 +945,7 @@ function WorkdoneClientOnly() {
 
       const recordId = editingRecordId || `wd_${Date.now()}`;
       const latestRow = rowsToSave[rowsToSave.length - 1];
+      const aggregatedToothNos = Array.from(new Set(rowsToSave.map(r => r.toothNo).filter(Boolean))).join(", ");
 
       const newRecord: WorkdoneItem = {
         id: recordId,
@@ -945,6 +953,7 @@ function WorkdoneClientOnly() {
         patientName: pat.name,
         registrationId: pat.registrationId,
         date: latestRow.date || todayIso,
+        toothNo: aggregatedToothNos,
         procedureDone: combinedProcedures || "Clinical procedure performed",
         nextAppointmentDate: latestRow.nextAppointmentDate || undefined,
         nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined,
@@ -968,7 +977,7 @@ function WorkdoneClientOnly() {
         registration_id: pat.registrationId,
         date: newRecord.date,
         procedure_done: newRecord.procedureDone,
-        tooth_no: "General",
+        tooth_no: newRecord.toothNo || "General",
         clinical_notes: combinedProcedures,
         next_appointment_date: newRecord.nextAppointmentDate || "",
         next_appointment_slot: newRecord.nextAppointmentSlot || "",
@@ -1004,6 +1013,7 @@ function WorkdoneClientOnly() {
       {
         id: `wrow_${Date.now()}_${workLogRows.length + 1}`,
         date: todayIso,
+        toothNo: "",
         procedureDone: "",
         endo: {
           accessOpening: "",
@@ -1207,13 +1217,13 @@ function WorkdoneClientOnly() {
     const gap = 20;
     const totalGaps = (numTeeth - 1) * gap;
     
-    const rawToothWidth = 100;
-    const rawToothHeight = 110;
+    const rawToothWidth = 1000;
+    const rawToothHeight = 1500;
     
     const widthPerTooth = (availableWidth - totalGaps) / numTeeth;
     const scaleByWidth = widthPerTooth / rawToothWidth;
     const scaleByHeight = (canvasHeight - padding * 2) / rawToothHeight;
-    const scale = Math.min(scaleByWidth, scaleByHeight, 2.5);
+    const scale = Math.min(scaleByWidth, scaleByHeight, 0.2); // Adjust max scale for massive vectors
 
     const actualToothWidth = rawToothWidth * scale;
     const actualToothHeight = rawToothHeight * scale;
@@ -1298,28 +1308,6 @@ function WorkdoneClientOnly() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* Print Specific CSS */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #printable-postop, #printable-postop *, #printable-labdocket, #printable-labdocket * {
-            visibility: visible;
-          }
-          #printable-postop, #printable-labdocket {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            margin: 0;
-            padding: 16px 20px;
-            box-shadow: none !important;
-            border: none !important;
-          }
-        }
-      `}</style>
-
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
@@ -1466,6 +1454,7 @@ function WorkdoneClientOnly() {
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={record.procedureDone}>
+                          {record.toothNo ? <span className="font-bold text-blue-600 mr-1">[#{record.toothNo}]</span> : ""}
                           {record.procedureDone || "—"}
                         </td>
                         <td className="px-4 py-3.5 font-mono text-slate-600">
@@ -1490,54 +1479,42 @@ function WorkdoneClientOnly() {
                           </span>
                         </td>
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const procText = (record.procedureDone || "").toLowerCase();
-                                let detectedKey = "extraction";
-                                if (procText.includes("rct") || procText.includes("root canal")) detectedKey = "rct";
-                                else if (procText.includes("scal") || procText.includes("clean")) detectedKey = "scaling";
-                                else if (procText.includes("cement") || procText.includes("resto") || procText.includes("filling")) detectedKey = "restoration";
-                                else if (procText.includes("flap") || procText.includes("gum")) detectedKey = "flap";
-                                else if (procText.includes("denture") || procText.includes("kavali")) detectedKey = "denture";
-                                else if (procText.includes("sinus") || procText.includes("implant")) detectedKey = "sinus";
-                                setActivePostOpKey(detectedKey);
-                                setViewingRecord(record);
-                              }}
-                              title="Post-Op Instructions Sheet"
-                              className="inline-flex items-center gap-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition cursor-pointer shadow-2xs"
-                            >
-                              <FileText className="size-3" />
-                              <span>Post-Op Sheet</span>
-                            </button>
-
-                            <ActionSuiteButtons
-                              onView={() => setViewingRecord(record)}
-                              onEdit={() => loadExistingWorkdoneIntoForm(record)}
-                              onPrint={() => {
-                                setViewingRecord(record);
-                                setTimeout(() => window.print(), 200);
-                              }}
-                              onShare={() => {
-                                const patName = pat?.name || record.patientName || "Patient";
-                                const regId = pat?.registrationId || record.registrationId || "";
-                                const nextApp = record.nextAppointmentDate
-                                  ? `${record.nextAppointmentDate} at ${record.nextAppointmentSlot || "10:00 AM"}`
-                                  : "As advised";
-                                const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Workdone Log*\nPatient: ${patName} (${regId})\nDate: ${record.date}\nProcedure: ${record.procedureDone}\nStatus: ${record.status || "Completed"}\nNext Appointment: ${nextApp}`;
-                                const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                                window.open(waUrl, "_blank", "noopener,noreferrer");
-                              }}
-                              onDelete={() => handleDeleteRecord(record.id)}
-                              viewTitle="View Details"
-                              editTitle="Edit Log"
-                              printTitle="Print Log"
-                              shareTitle="Share via WhatsApp"
-                              deleteTitle="Delete Record"
-                              deleteDescription={`Deleting clinical workdone record for ${pat?.name || record.patientName || "Patient"} (${record.date}) is restricted to the clinic owner. Please enter administrator password:`}
-                            />
-                          </div>
+                          <ActionSuiteButtons
+                            onView={() => {
+                              const procText = (record.procedureDone || "").toLowerCase();
+                              let detectedKey = "extraction";
+                              if (procText.includes("rct") || procText.includes("root canal")) detectedKey = "rct";
+                              else if (procText.includes("scal") || procText.includes("clean")) detectedKey = "scaling";
+                              else if (procText.includes("cement") || procText.includes("resto") || procText.includes("filling")) detectedKey = "restoration";
+                              else if (procText.includes("flap") || procText.includes("gum")) detectedKey = "flap";
+                              else if (procText.includes("denture") || procText.includes("kavali")) detectedKey = "denture";
+                              else if (procText.includes("sinus") || procText.includes("implant")) detectedKey = "sinus";
+                              setActivePostOpKey(detectedKey);
+                              setViewingRecord(record);
+                            }}
+                            onEdit={() => loadExistingWorkdoneIntoForm(record)}
+                            onPrint={() => {
+                              setViewingRecord(record);
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            onShare={() => {
+                              const patName = pat?.name || record.patientName || "Patient";
+                              const regId = pat?.registrationId || record.registrationId || "";
+                              const nextApp = record.nextAppointmentDate
+                                ? `${record.nextAppointmentDate} at ${record.nextAppointmentSlot || "10:00 AM"}`
+                                : "As advised";
+                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Workdone Log*\nPatient: ${patName} (${regId})\nDate: ${record.date}\nProcedure: ${record.procedureDone}\nStatus: ${record.status || "Completed"}\nNext Appointment: ${nextApp}`;
+                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                              window.open(waUrl, "_blank", "noopener,noreferrer");
+                            }}
+                            onDelete={() => handleDeleteRecord(record.id)}
+                            viewTitle="Post-Op / View"
+                            editTitle="Edit Log"
+                            printTitle="Print Sheet"
+                            shareTitle="Share PDF (WhatsApp)"
+                            deleteTitle="Delete Record"
+                            deleteDescription={`Deleting clinical workdone record for ${pat?.name || record.patientName || "Patient"} (${record.date}) is restricted to the clinic owner.`}
+                          />
                         </td>
                       </tr>
                     );
@@ -1627,34 +1604,22 @@ function WorkdoneClientOnly() {
                           </select>
                         </td>
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setViewingLabOrder(order);
-                              }}
-                              title="Print Docket / PDF"
-                              className="p-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 cursor-pointer shadow-2xs"
-                            >
-                              <Printer className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleShareLabOrderWhatsApp(order)}
-                              title="Dispatch Docket on WhatsApp"
-                              className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs"
-                            >
-                              <Share2 className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteLabOrder(order.id)}
-                              title="Delete Docket"
-                              className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 cursor-pointer shadow-2xs"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
+                          <ActionSuiteButtons
+                            onView={() => setViewingLabOrder(order)}
+                            onEdit={() => loadExistingLabOrderIntoForm(order)}
+                            onPrint={() => {
+                              setViewingLabOrder(order);
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            onShare={() => handleShareLabOrderWhatsApp(order)}
+                            onDelete={() => handleDeleteLabOrder(order.id)}
+                            viewTitle="View PDF Docket"
+                            editTitle="Edit Lab Slip"
+                            printTitle="Print Docket"
+                            shareTitle="Share PDF (WhatsApp)"
+                            deleteTitle="Delete Docket"
+                            deleteDescription={`Deleting laboratory docket ${order.slipNo} is restricted. Proceed?`}
+                          />
                         </td>
                       </tr>
                     );
@@ -1670,7 +1635,6 @@ function WorkdoneClientOnly() {
       {isLabOrderModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[95vh] overflow-y-auto">
-            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100 shadow-2xs">
@@ -1695,7 +1659,6 @@ function WorkdoneClientOnly() {
               </div>
             </div>
 
-            {/* Form Container */}
             <div className="space-y-2.5">
               {/* Select Patient */}
               <div className="space-y-1">
@@ -1710,6 +1673,7 @@ function WorkdoneClientOnly() {
                     value={labPatientSearch}
                     onChange={(e) => {
                       setLabPatientSearch(e.target.value);
+                      setLabPatientId(""); // Clears ID to re-open dropdown
                       const matched = patients.find(
                         (p) =>
                           (p.name || "").toLowerCase() === e.target.value.toLowerCase() ||
@@ -1729,9 +1693,9 @@ function WorkdoneClientOnly() {
                         type="button"
                         onClick={() => {
                           setLabPatientId(p.id);
-                          setLabPatientSearch(`${p.name || ""} (${p.registrationId || ""}) - 📞 ${p.mobile || ""}`);
+                          setLabPatientSearch(`${p.name || ""} (${p.registrationId || ""})`);
                         }}
-                        className="w-full text-left px-2.5 py-1 rounded-lg hover:bg-indigo-50 flex items-center justify-between text-xs"
+                        className="w-full text-left px-2.5 py-1 rounded-lg hover:bg-indigo-50 flex items-center justify-between text-xs cursor-pointer"
                       >
                         <span className="font-bold text-slate-800">{p.name} ({p.registrationId})</span>
                         <span className="font-mono text-[10px] text-slate-500">📞 {p.mobile}</span>
@@ -1741,7 +1705,6 @@ function WorkdoneClientOnly() {
                 )}
               </div>
 
-              {/* Row 1: Tooth / Site # & VITA / Tooth Shade */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Tooth / Site # *</label>
@@ -1770,7 +1733,7 @@ function WorkdoneClientOnly() {
                     <button
                       type="button"
                       onClick={() => setIsShadeMapModalOpen(true)}
-                      className="text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5"
+                      className="text-[10px] font-bold text-amber-700 hover:underline flex items-center gap-0.5 cursor-pointer"
                     >
                       <ImageIcon className="size-3" /> Map Shade
                     </button>
@@ -1797,7 +1760,6 @@ function WorkdoneClientOnly() {
                 </div>
               </div>
 
-              {/* Row 2: Dental Laboratory & Prosthesis Type */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <div className="flex items-center justify-between mb-0.5">
@@ -1808,7 +1770,7 @@ function WorkdoneClientOnly() {
                         const val = prompt("Enter new Dental Laboratory partner to save:");
                         if (val) handleAddCustomLab(val);
                       }}
-                      className="text-[10px] text-indigo-600 font-bold hover:underline"
+                      className="text-[10px] text-indigo-600 font-bold hover:underline cursor-pointer"
                     >
                       + Add Lab
                     </button>
@@ -1843,7 +1805,7 @@ function WorkdoneClientOnly() {
                         const val = prompt("Enter new Prosthesis Type to save:");
                         if (val) handleAddCustomProsthesis(val);
                       }}
-                      className="text-[10px] text-indigo-600 font-bold hover:underline"
+                      className="text-[10px] text-indigo-600 font-bold hover:underline cursor-pointer"
                     >
                       + Add Type
                     </button>
@@ -1870,7 +1832,6 @@ function WorkdoneClientOnly() {
                 </div>
               </div>
 
-              {/* Row 3: Initial Stage * (Editable) & Lab Cost */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <div className="flex items-center justify-between mb-0.5">
@@ -1881,7 +1842,7 @@ function WorkdoneClientOnly() {
                         const val = prompt("Type new custom Stage (e.g. Jig Trial, Coping Check):");
                         if (val) handleAddCustomStage(val);
                       }}
-                      className="text-[10px] text-indigo-600 font-bold hover:underline"
+                      className="text-[10px] text-indigo-600 font-bold hover:underline cursor-pointer"
                     >
                       + Custom
                     </button>
@@ -1912,7 +1873,6 @@ function WorkdoneClientOnly() {
                 </div>
               </div>
 
-              {/* Row 4: Dispatch Date (No Backdating) & Expected Date */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
@@ -1971,7 +1931,7 @@ function WorkdoneClientOnly() {
         </div>
       )}
 
-      {/* 6. DYNAMIC LIBRARY HD SHADE MAPPER */}
+      {/* 6. DYNAMIC LIBRARY HD SHADE MAPPER (0, 1, or Multiple Selection Allowed) */}
       {isShadeMapModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
@@ -2023,8 +1983,8 @@ function WorkdoneClientOnly() {
                             isSelected ? "bg-amber-100 border-amber-400 text-amber-900 scale-105" : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
                           }`}
                         >
-                          <svg viewBox="0 0 160 120" className="w-full h-8 drop-shadow-sm">
-                            <path d={tooth.path} fill={isSelected ? "#fef3c7" : "#f8fafc"} stroke={isSelected ? "#d97706" : "#64748b"} strokeWidth="4" />
+                          <svg viewBox={tooth.viewBox || "0 0 1000 1500"} className="w-full h-8 drop-shadow-sm">
+                            <path d={tooth.path} fill={isSelected ? "#fef3c7" : "#f8fafc"} stroke={isSelected ? "#d97706" : "#64748b"} strokeWidth="15" />
                           </svg>
                           <span className="text-[9px] font-bold text-center leading-tight truncate w-full">{tooth.shortName}</span>
                         </button>
@@ -2052,8 +2012,8 @@ function WorkdoneClientOnly() {
                             isSelected ? "bg-amber-100 border-amber-400 text-amber-900 scale-105" : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
                           }`}
                         >
-                          <svg viewBox="0 0 160 120" className="w-full h-8 drop-shadow-sm">
-                            <path d={tooth.path} fill={isSelected ? "#fef3c7" : "#f8fafc"} stroke={isSelected ? "#d97706" : "#64748b"} strokeWidth="4" />
+                          <svg viewBox={tooth.viewBox || "0 0 1000 1500"} className="w-full h-8 drop-shadow-sm">
+                            <path d={tooth.path} fill={isSelected ? "#fef3c7" : "#f8fafc"} stroke={isSelected ? "#d97706" : "#64748b"} strokeWidth="15" />
                           </svg>
                           <span className="text-[9px] font-bold text-center leading-tight truncate w-full">{tooth.shortName}</span>
                         </button>
@@ -2123,7 +2083,7 @@ function WorkdoneClientOnly() {
               <button
                 type="button"
                 onClick={redrawCanvasBackground}
-                className="px-3 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-700 font-bold flex items-center gap-1"
+                className="px-3 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-700 font-bold flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="size-3" /> Clear Sketch
               </button>
@@ -2315,10 +2275,11 @@ function WorkdoneClientOnly() {
                     <tr>
                       <th className="p-2.5 w-10 text-center">#</th>
                       <th className="p-2.5 w-28">Date</th>
+                      <th className="p-2.5 w-24">Tooth #</th>
                       <th className="p-2.5">Workdone Description (Expanded Operative Space)</th>
-                      <th className="p-2.5 w-28 text-center">Endo</th>
-                      <th className="p-2.5 w-28 text-center">Implant</th>
-                      <th className="p-2.5 w-48">Next Appointment (Date & Slot)</th>
+                      <th className="p-2.5 w-24 text-center">Endo</th>
+                      <th className="p-2.5 w-24 text-center">Implant</th>
+                      <th className="p-2.5 w-48">Next Appointment</th>
                       <th className="p-2.5 w-10 text-right"></th>
                     </tr>
                   </thead>
@@ -2361,9 +2322,28 @@ function WorkdoneClientOnly() {
                             />
                           </td>
                           <td className="p-2.5">
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                placeholder="#"
+                                value={row.toothNo || ""}
+                                onChange={(e) => handleUpdateRow(row.id, "toothNo", e.target.value)}
+                                className="w-12 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-center"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setWorkdoneToothTarget(row.id)}
+                                title="Arch Selector"
+                                className="p-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                              >
+                                <Grid className="size-3.5 text-indigo-600" />
+                              </button>
+                            </div>
+                          </td>
+                          <td className="p-2.5">
                             <input
                               type="text"
-                              placeholder="e.g. Tooth #46 root canal biomechanical preparation completed, calcium hydroxide dressing given..."
+                              placeholder="e.g. root canal biomechanical preparation completed, calcium hydroxide dressing given..."
                               value={row.procedureDone}
                               onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
                               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs text-slate-900 placeholder:text-slate-400"
@@ -2891,6 +2871,19 @@ function WorkdoneClientOnly() {
           if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
         }}
       />
+
+      {/* Tooth Arch Selector Modal for Workdone Main Grid */}
+      {workdoneToothTarget && (
+        <ToothSelectorModal
+          isOpen={Boolean(workdoneToothTarget)}
+          onClose={() => setWorkdoneToothTarget(null)}
+          initialValue={workLogRows.find((r) => r.id === workdoneToothTarget)?.toothNo || ""}
+          onSelectTeeth={(teethStr) => {
+            handleUpdateRow(workdoneToothTarget, "toothNo", teethStr);
+            setWorkdoneToothTarget(null);
+          }}
+        />
+      )}
 
       {/* Tooth Arch Selector Modal for Implant Sites */}
       {implantToothTarget && (
