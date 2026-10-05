@@ -677,8 +677,11 @@ export function WorkdonePage() {
     setEditingLabOrderId(null);
     setLabToothNo("");
     setSelectedLabName(labListMaster[0] || "DentCare Dental Lab");
+    setLabSearchText("");
     setSelectedProsthesis(prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)");
+    setProsthSearchText("");
     setSelectedShade("A2");
+    setShadeSearchText("");
     setLabDispatchDate(todayIso);
     const d = new Date();
     d.setDate(d.getDate() + 4);
@@ -697,6 +700,7 @@ export function WorkdonePage() {
     const updated = [...labListMaster, trimmed];
     setLabListMaster(updated);
     setSelectedLabName(trimmed);
+    setLabSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "dental_labs", value: updated });
   };
 
@@ -713,6 +717,7 @@ export function WorkdonePage() {
     const updated = [...prosthListMaster, trimmed];
     setProsthListMaster(updated);
     setSelectedProsthesis(trimmed);
+    setProsthSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "prosthesis_types", value: updated });
   };
 
@@ -729,6 +734,7 @@ export function WorkdonePage() {
     const updated = [...shadeListMaster, trimmed];
     setShadeListMaster(updated);
     setSelectedShade(trimmed);
+    setShadeSearchText("");
     await supabase.from("clinic_settings").upsert({ key: "shade_guide", value: updated });
   };
 
@@ -803,7 +809,7 @@ export function WorkdonePage() {
   };
 
   const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName} (${order.registrationId})\n🦷 *Tooth/Site:* #${order.toothNo}\n🏭 *Laboratory:* ${order.labName}\n👑 *Prosthesis:* ${order.prosthesisType}\n🎨 *VITA Shade:* ${order.shade}\n📅 *Dispatch Date:* ${order.dispatchDate}\n⏳ *Expected Delivery:* ${order.expectedDate}\n📌 *Current Stage:* ${order.status}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -832,6 +838,32 @@ export function WorkdonePage() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#94a3b8";
+
+    // Re-draw standard native paths instead of using Path2D
+    const drawRow = (teeth: typeof EXACT_SCHEMATIC_TEETH_ROW1, startY: number, scale = 1.3) => {
+      let curX = 30;
+      teeth.forEach((t) => {
+        ctx.save();
+        ctx.translate(curX, startY);
+        ctx.scale(scale, scale);
+        // Fallback for older browsers / SSR environments where Path2D isn't fully supported
+        if (typeof Path2D !== "undefined") {
+          const p = new Path2D(t.path);
+          ctx.stroke(p);
+        } else {
+          // If Path2D is unavailable, just draw a placeholder bounding box so it doesn't crash
+          ctx.strokeRect(0, 0, t.w / 2, 80);
+        }
+        ctx.restore();
+        curX += (t.id.includes("molar") ? 220 : 120);
+      });
+    };
+
+    drawRow(EXACT_SCHEMATIC_TEETH_ROW1, 30);
+    drawRow(EXACT_SCHEMATIC_TEETH_ROW2, 220);
   };
 
   useEffect(() => {
@@ -1041,7 +1073,7 @@ export function WorkdonePage() {
                     const pat = patients.find((p) => String(p.id) === String(record.patientId)) || patients[0];
                     return (
                       <tr key={record.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{record.date}</td>
+                        <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{record.date || "—"}</td>
                         <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
                           <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                             {pat?.registrationId || record.registrationId || "—"}
@@ -1061,7 +1093,7 @@ export function WorkdonePage() {
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={record.procedureDone}>
-                          {record.procedureDone}
+                          {record.procedureDone || "—"}
                         </td>
                         <td className="px-4 py-3.5 font-mono text-slate-600">
                           {record.nextAppointmentDate ? (
@@ -1170,38 +1202,40 @@ export function WorkdonePage() {
                   </tr>
                 ) : (
                   filteredLabOrders.map((order) => {
-                    const isDueSoon = new Date(order.expectedDate).getTime() <= new Date().getTime() + 86400000 && order.status !== "Completed";
+                    const isDueSoon = order.expectedDate
+                      ? new Date(order.expectedDate).getTime() <= new Date().getTime() + 86400000 && order.status !== "Completed"
+                      : false;
                     return (
                       <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">
                           <span className="bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
-                            {order.slipNo}
+                            {order.slipNo || "—"}
                           </span>
                         </td>
                         <td className="px-4 py-3.5">
-                          <div className="font-bold text-slate-900">{order.patientName}</div>
-                          <div className="text-[10px] font-mono text-slate-400">{order.registrationId}</div>
+                          <div className="font-bold text-slate-900">{order.patientName || "—"}</div>
+                          <div className="text-[10px] font-mono text-slate-400">{order.registrationId || "—"}</div>
                         </td>
                         <td className="px-3.5 py-3.5 text-center font-mono font-extrabold text-blue-700">
-                          #{order.toothNo}
+                          #{order.toothNo || "—"}
                         </td>
-                        <td className="px-4 py-3.5 font-bold text-slate-800">{order.labName}</td>
+                        <td className="px-4 py-3.5 font-bold text-slate-800">{order.labName || "—"}</td>
                         <td className="px-4 py-3.5">
-                          <div className="font-semibold text-slate-900 leading-tight">{order.prosthesisType}</div>
+                          <div className="font-semibold text-slate-900 leading-tight">{order.prosthesisType || "—"}</div>
                           <div className="text-[10px] font-mono font-bold text-amber-700 flex items-center gap-1 mt-0.5">
                             <Palette className="size-3 text-amber-500" />
-                            <span>Shade: {order.shade}</span>
+                            <span>Shade: {order.shade || "—"}</span>
                           </div>
                         </td>
                         <td className="px-4 py-3.5 font-mono text-[11px]">
-                          <div className="text-slate-500">Sent: {order.dispatchDate}</div>
+                          <div className="text-slate-500">Sent: {order.dispatchDate || "—"}</div>
                           <div className={`font-bold ${isDueSoon ? "text-rose-600 animate-pulse font-extrabold" : "text-indigo-700"}`}>
-                            Due: {order.expectedDate}
+                            Due: {order.expectedDate || "—"}
                           </div>
                         </td>
                         <td className="px-4 py-3.5">
                           <select
-                            value={order.status}
+                            value={order.status || "Impression Sent"}
                             onChange={(e) => handleQuickUpdateLabStatus(order, e.target.value as any)}
                             className={`rounded-lg px-2 py-1 text-[11px] font-extrabold border outline-none shadow-2xs cursor-pointer ${
                               order.status === "Ready for Cementation"
@@ -1214,7 +1248,7 @@ export function WorkdonePage() {
                             {initialStagesList.map((st) => (
                               <option key={st} value={st}>{st}</option>
                             ))}
-                            {!initialStagesList.includes(order.status) && (
+                            {order.status && !initialStagesList.includes(order.status) && (
                               <option value={order.status}>{order.status}</option>
                             )}
                           </select>
@@ -1322,7 +1356,7 @@ export function WorkdonePage() {
                         type="button"
                         onClick={() => {
                           setLabPatientId(p.id);
-                          setLabPatientSearch(`${p.name} (${p.registrationId}) - 📞 ${p.mobile}`);
+                          setLabPatientSearch(`${p.name || ""} (${p.registrationId || ""}) - 📞 ${p.mobile || ""}`);
                         }}
                         className="w-full text-left px-2.5 py-1 rounded-lg hover:bg-indigo-50 flex items-center justify-between text-xs"
                       >
@@ -1544,7 +1578,7 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2.5 border-t border-border">
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-border">
               <button
                 type="button"
                 onClick={() => setIsLabOrderModalOpen(false)}
@@ -1720,6 +1754,73 @@ export function WorkdonePage() {
         </div>
       )}
 
+      {/* Lab Order Tooth Selector Modal */}
+      {labOrderToothTarget && (
+        <ToothSelectorModal
+          isOpen={labOrderToothTarget}
+          onClose={() => setLabOrderToothTarget(false)}
+          initialValue={labToothNo}
+          onSelectTeeth={(teethStr) => setLabToothNo(teethStr)}
+        />
+      )}
+
+      {/* Centralized Follow-Up Modal */}
+      <FollowUpModal
+        isOpen={isFollowUpModalOpen}
+        onClose={() => setIsFollowUpModalOpen(false)}
+        patients={patients}
+        defaultPatient={followUpPatient}
+        onSaved={async (newAppt) => {
+          if (isModalOpen && workLogRows.length > 0) {
+            const lastIdx = workLogRows.length - 1;
+            setWorkLogRows(
+              workLogRows.map((row, i) =>
+                i === lastIdx
+                  ? {
+                      ...row,
+                      nextAppointmentDate: newAppt.date,
+                      nextAppointmentSlot: newAppt.timeSlot,
+                    }
+                  : row
+              )
+            );
+          }
+          const cloudPts = await syncPatientsFromCloud();
+          if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+        }}
+      />
+
+      {/* Tooth Arch Selector Modal for Implant Sites */}
+      {implantToothTarget && (
+        <ToothSelectorModal
+          isOpen={Boolean(implantToothTarget)}
+          onClose={() => setImplantToothTarget(null)}
+          initialValue={
+            workLogRows
+              .find((r) => r.id === implantToothTarget?.rowId)
+              ?.implants?.find((it) => it.id === implantToothTarget?.subId)?.toothNo || ""
+          }
+          onSelectTeeth={(teethStr) => {
+            if (implantToothTarget) {
+              setWorkLogRows(
+                workLogRows.map((r) => {
+                  if (r.id === implantToothTarget.rowId) {
+                    const currentImplants = r.implants || [];
+                    return {
+                      ...r,
+                      implants: currentImplants.map((item) =>
+                        item.id === implantToothTarget.subId ? { ...item, toothNo: teethStr } : item
+                      ),
+                    };
+                  }
+                  return r;
+                })
+              );
+            }
+          }}
+        />
+      )}
+
       {/* 8. DIRECT PRINTABLE / PDF LAB DOCKET MODAL WITH FULL SUITE ACTION */}
       {viewingLabOrder && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
@@ -1754,7 +1855,7 @@ export function WorkdonePage() {
                 </div>
                 <div className="text-right">
                   <span className="font-mono text-[10px] font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-md border border-slate-200 block">
-                    Slip No: {viewingLabOrder.slipNo}
+                    Slip No: {viewingLabOrder.slipNo || "—"}
                   </span>
                   <span className="font-mono text-[9px] text-slate-500 mt-1 block">
                     Date of Issue: {viewingLabOrder.dispatchDate || todayIso}
@@ -1766,28 +1867,28 @@ export function WorkdonePage() {
               <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div>
                   <p className="text-slate-500 font-semibold">Patient Name:</p>
-                  <p className="text-sm font-bold text-slate-900">{viewingLabOrder.patientName}</p>
-                  <p className="text-[10px] font-mono text-slate-400">Reg ID: {viewingLabOrder.registrationId}</p>
+                  <p className="text-sm font-bold text-slate-900">{viewingLabOrder.patientName || "—"}</p>
+                  <p className="text-[10px] font-mono text-slate-400">Reg ID: {viewingLabOrder.registrationId || "—"}</p>
                 </div>
                 <div>
                   <p className="text-slate-500 font-semibold">Laboratory Partner:</p>
-                  <p className="text-sm font-bold text-indigo-700">{viewingLabOrder.labName}</p>
-                  <p className="text-[10px] text-slate-500">Tooth / Site: #{viewingLabOrder.toothNo}</p>
+                  <p className="text-sm font-bold text-indigo-700">{viewingLabOrder.labName || "—"}</p>
+                  <p className="text-[10px] text-slate-500">Tooth / Site: #{viewingLabOrder.toothNo || "—"}</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-3 gap-2.5 bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 font-medium">
                 <div>
                   <span className="text-slate-400 text-[10px] uppercase font-bold block">Prosthesis</span>
-                  <span className="font-bold text-slate-900">{viewingLabOrder.prosthesisType}</span>
+                  <span className="font-bold text-slate-900">{viewingLabOrder.prosthesisType || "—"}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 text-[10px] uppercase font-bold block">VITA Shade</span>
-                  <span className="font-bold text-amber-800 font-mono text-sm">{viewingLabOrder.shade}</span>
+                  <span className="font-bold text-amber-800 font-mono text-sm">{viewingLabOrder.shade || "—"}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 text-[10px] uppercase font-bold block">Due Date</span>
-                  <span className="font-bold text-rose-600 font-mono text-sm">{viewingLabOrder.expectedDate}</span>
+                  <span className="font-bold text-rose-600 font-mono text-sm">{viewingLabOrder.expectedDate || "—"}</span>
                 </div>
               </div>
 
@@ -1814,7 +1915,7 @@ export function WorkdonePage() {
 
               <div className="pt-4 border-t border-slate-200 flex justify-between items-end text-xs">
                 <div>
-                  <span className="text-[10px] text-slate-400">Current Stage: {viewingLabOrder.status}</span>
+                  <span className="text-[10px] text-slate-400">Current Stage: {viewingLabOrder.status || "—"}</span>
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
@@ -1827,11 +1928,38 @@ export function WorkdonePage() {
             <div className="print:hidden flex justify-between items-center pt-2">
               <button
                 type="button"
-                onClick={() => handleShareLabOrderWhatsApp(viewingLabOrder)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer"
+                disabled={isSharingPdf}
+                onClick={async () => {
+                  const pat = patients.find((p) => String(p.id) === String(viewingLabOrder.patientId)) || patients[0];
+                  const mobileNo = pat?.mobile || "";
+                  const templateTitle = "Dental-Lab-Work-Order";
+                  const cleanFileName = `Dr-Ghule-${templateTitle.slice(0, 18).replace(/\s+/g, "-")}`;
+
+                  setIsSharingPdf(true);
+                  try {
+                    await generateAndSharePDF(
+                      "printable-labdocket",
+                      cleanFileName,
+                      mobileNo,
+                      "Dr. Ghule Dental Care - Dental Lab Docket"
+                    );
+                  } finally {
+                    setIsSharingPdf(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
               >
-                <Share2 className="size-3.5" />
-                Dispatch via WhatsApp
+                {isSharingPdf ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Generating PDF...
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="size-3.5" />
+                    Dispatch via WhatsApp
+                  </>
+                )}
               </button>
 
               <div className="flex gap-2">
@@ -1926,7 +2054,7 @@ export function WorkdonePage() {
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingRecord.registrationId || "—"}</span></p>
                     </div>
                     <div className="text-right">
-                      <p><span className="text-muted-foreground">तारीख:</span> {viewingRecord.date}</p>
+                      <p><span className="text-muted-foreground">तारीख:</span> {viewingRecord.date || "—"}</p>
                       <p><span className="text-muted-foreground">मोबाईल:</span> <span className="font-mono">{pat?.mobile || "—"}</span></p>
                     </div>
                   </div>
