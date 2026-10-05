@@ -24,6 +24,9 @@ import {
   CheckCircle2,
   Grid,
   Zap,
+  Truck,
+  Palette,
+  ExternalLink,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -34,6 +37,11 @@ import {
   AppointmentRecord,
   getSameDayRecordId,
   getLocalPatients,
+  LabOrderRecord,
+  syncLabOrdersFromCloud,
+  upsertLabOrderToCloud,
+  deleteLabOrderFromCloud,
+  generateLabSlipNo,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { generateAndSharePDF } from "@/lib/pdfShare";
@@ -53,6 +61,10 @@ const IMPLANT_LIBRARY_KEY = "clinic_implant_library_master";
 const BONE_GRAFT_LIBRARY_KEY = "clinic_bone_graft_library_master";
 const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
 const SUTURE_LIBRARY_KEY = "clinic_suture_library_master";
+const LAB_ORDERS_KEY = "clinic_lab_orders_data";
+const DENTAL_LABS_MASTER_KEY = "clinic_dental_labs_master";
+const PROSTHESIS_TYPES_MASTER_KEY = "clinic_prosthesis_types_master";
+const SHADE_GUIDE_MASTER_KEY = "clinic_shade_guide_master";
 
 // Chairside One-Click Protocol Presets for Workdone
 const WORKDONE_PROTOCOLS = [
@@ -95,6 +107,29 @@ const WORKDONE_PROTOCOLS = [
   },
 ];
 
+const DEFAULT_DENTAL_LABS = [
+  "DentCare Dental Lab",
+  "Katana CAD/CAM Milling Centre",
+  "Illusion Dental Laboratory",
+  "Local Prosthetics Lab",
+];
+
+const DEFAULT_PROSTHESIS_TYPES = [
+  "Zirconia Monolithic Crown (Multi-Layer)",
+  "Zirconia Ultra-Translucent Anterior Crown",
+  "DMLS PFM Crown (Cobalt-Chrome)",
+  "E-max Ceramic Veneer / Laminate",
+  "E-max Ceramic Inlay / Onlay",
+  "Implant Screw-Retained Crown with Ti-Base",
+  "Cast Partial Denture (Bego / Wironit)",
+  "Lucitone Complete Denture",
+  "Clear Aligners Stage Setup",
+];
+
+const DEFAULT_SHADE_GUIDE = [
+  "A1", "A2", "A3", "A3.5", "B1", "B2", "C1", "Bleach BL1", "Bleach BL2", "3D Master 2M2", "3D Master 3M2"
+];
+
 function getSameDayWorkdoneId(records: WorkdoneItem[], patientId: string): string | null {
   if (!patientId) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
@@ -103,6 +138,14 @@ function getSameDayWorkdoneId(records: WorkdoneItem[], patientId: string): strin
     (r) => String(r.patientId) === String(patientId) && (r.date === todayStr || r.date === todayIso)
   );
   return existing ? existing.id : null;
+}
+
+export interface ImplantChecklistItem {
+  id: string;
+  category: "Extra-Oral" | "Intra-Oral" | "Soft Tissue" | "Hard Tissue";
+  label: string;
+  checked: boolean;
+  value: string;
 }
 
 interface EndoDetails {
@@ -328,9 +371,20 @@ export function WorkdonePage() {
     }
   });
 
+  const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(LAB_ORDERS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [loading, setLoading] = useState(true);
 
   // Modals & Search
+  const [activeWorkdoneTab, setActiveWorkdoneTab] = useState<"workdone" | "labTracker">("workdone");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
@@ -345,6 +399,30 @@ export function WorkdonePage() {
 
   // Tooth Selector target
   const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
+  const [labOrderToothTarget, setLabOrderToothTarget] = useState<boolean>(false);
+
+  // New Lab Order Form State
+  const [isLabOrderModalOpen, setIsLabOrderModalOpen] = useState(false);
+  const [editingLabOrderId, setEditingLabOrderId] = useState<string | null>(null);
+  const [labPatientId, setLabPatientId] = useState<string>("");
+  const [labToothNo, setLabToothNo] = useState<string>("");
+  const [selectedLabName, setSelectedLabName] = useState<string>("");
+  const [selectedProsthesis, setSelectedProsthesis] = useState<string>("");
+  const [selectedShade, setSelectedShade] = useState<string>("A2");
+  const [labDispatchDate, setLabDispatchDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
+  const [labExpectedDate, setLabExpectedDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 4);
+    return d.toISOString().split("T")[0];
+  });
+  const [labStatus, setLabStatus] = useState<LabOrderRecord["status"]>("Impression Sent");
+  const [labCost, setLabCost] = useState<number | "">("");
+  const [labNotes, setLabNotes] = useState<string>("");
+
+  // Master Lists
+  const [labListMaster, setLabListMaster] = useState<any[]>(DEFAULT_DENTAL_LABS);
+  const [prosthListMaster, setProsthListMaster] = useState<string[]>(DEFAULT_PROSTHESIS_TYPES);
+  const [shadeListMaster, setShadeListMaster] = useState<string[]>(DEFAULT_SHADE_GUIDE);
 
   // Libraries
   const [implantLibraries, setImplantLibraries] = useState<any[]>(() => {
@@ -352,17 +430,17 @@ export function WorkdonePage() {
     const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
     return saved ? JSON.parse(saved) : [];
   });
-  const [boneGraftLibraries, setBoneGraftLibraries] = useState<any[]>(() => {
+  const [boneGrafts, setBoneGrafts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(BONE_GRAFT_LIBRARY_KEY);
     return saved ? JSON.parse(saved) : [];
   });
-  const [membraneLibraries, setMembraneLibraries] = useState<any[]>(() => {
+  const [membranes, setMembranes] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(MEMBRANE_LIBRARY_KEY);
     return saved ? JSON.parse(saved) : [];
   });
-  const [sutureLibraries, setSutureLibraries] = useState<any[]>(() => {
+  const [sutures, setSutures] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(SUTURE_LIBRARY_KEY);
     return saved ? JSON.parse(saved) : [];
@@ -412,8 +490,12 @@ export function WorkdonePage() {
   useEffect(() => {
     async function loadCloudData() {
       try {
-        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
+        const [cloudPts, cloudLabs] = await Promise.all([
+          syncPatientsFromCloud().catch(() => getLocalPatients()),
+          syncLabOrdersFromCloud().catch(() => []),
+        ]);
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+        if (cloudLabs) setLabOrders(cloudLabs);
 
         const { data: plansData } = await supabase
           .from("treatment_plans")
@@ -429,16 +511,25 @@ export function WorkdonePage() {
               localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(row.value));
             }
             if (row.key === "bone_graft_library" && Array.isArray(row.value)) {
-              setBoneGraftLibraries(row.value);
+              setBoneGrafts(row.value);
               localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(row.value));
             }
             if (row.key === "membrane_library" && Array.isArray(row.value)) {
-              setMembraneLibraries(row.value);
+              setMembranes(row.value);
               localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(row.value));
             }
             if (row.key === "suture_library" && Array.isArray(row.value)) {
-              setSutureLibraries(row.value);
+              setSutures(row.value);
               localStorage.setItem(SUTURE_LIBRARY_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "dental_labs" && Array.isArray(row.value) && row.value.length > 0) {
+              setLabListMaster(row.value.map((l: any) => typeof l === "string" ? l : l.name));
+            }
+            if (row.key === "prosthesis_types" && Array.isArray(row.value) && row.value.length > 0) {
+              setProsthListMaster(row.value);
+            }
+            if (row.key === "shade_guide" && Array.isArray(row.value) && row.value.length > 0) {
+              setShadeListMaster(row.value);
             }
           });
         }
@@ -637,6 +728,76 @@ export function WorkdonePage() {
       (patients.length > 0 ? patients[0] : null);
     setFollowUpPatient(target);
     setIsFollowUpModalOpen(true);
+  };
+
+  // Lab Order Actions
+  const openNewLabOrder = (prefillPatId?: string) => {
+    const pId = prefillPatId || selectedPatientId || getActivePatientId() || (patients[0]?.id ?? "");
+    setLabPatientId(pId);
+    setEditingLabOrderId(null);
+    setLabToothNo("");
+    setSelectedLabName(labListMaster[0] || "DentCare Dental Lab");
+    setSelectedProsthesis(prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)");
+    setSelectedShade(shadeListMaster[0] || "A2");
+    setLabDispatchDate(new Date().toISOString().split("T")[0]);
+    const d = new Date();
+    d.setDate(d.getDate() + 4);
+    setLabExpectedDate(d.toISOString().split("T")[0]);
+    setLabStatus("Impression Sent");
+    setLabCost("");
+    setLabNotes("");
+    setIsLabOrderModalOpen(true);
+  };
+
+  const handleSaveLabOrder = async () => {
+    const pat = patients.find((p) => String(p.id) === String(labPatientId));
+    if (!pat) {
+      alert("Please select a valid registered patient.");
+      return;
+    }
+    const orderRecord: LabOrderRecord = {
+      id: editingLabOrderId || `lab_${Date.now()}`,
+      slipNo: editingLabOrderId
+        ? (labOrders.find((o) => o.id === editingLabOrderId)?.slipNo || generateLabSlipNo())
+        : generateLabSlipNo(),
+      patientId: pat.id,
+      patientName: pat.name,
+      registrationId: pat.registrationId,
+      toothNo: labToothNo || "General",
+      labName: selectedLabName || "Commercial Lab",
+      prosthesisType: selectedProsthesis || "Dental Prosthesis",
+      shade: selectedShade || "A2",
+      dispatchDate: labDispatchDate,
+      expectedDate: labExpectedDate,
+      status: labStatus,
+      cost: labCost === "" ? undefined : Number(labCost),
+      notes: labNotes,
+    };
+
+    await upsertLabOrderToCloud(orderRecord);
+    const refreshed = await syncLabOrdersFromCloud();
+    setLabOrders(refreshed);
+    setIsLabOrderModalOpen(false);
+  };
+
+  const handleQuickUpdateLabStatus = async (order: LabOrderRecord, nextStatus: LabOrderRecord["status"]) => {
+    const updated = { ...order, status: nextStatus };
+    await upsertLabOrderToCloud(updated);
+    const refreshed = await syncLabOrdersFromCloud();
+    setLabOrders(refreshed);
+  };
+
+  const handleDeleteLabOrder = async (orderId: string) => {
+    if (!confirm("Are you sure you want to delete this lab docket?")) return;
+    await deleteLabOrderFromCloud(orderId);
+    const refreshed = await syncLabOrdersFromCloud();
+    setLabOrders(refreshed);
+  };
+
+  const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo}\n👤 *Patient:* ${order.patientName} (${order.registrationId})\n🦷 *Tooth/Site:* #${order.toothNo}\n🏭 *Laboratory:* ${order.labName}\n👑 *Prosthesis:* ${order.prosthesisType}\n🎨 *Shade:* ${order.shade}\n📅 *Dispatch Date:* ${order.dispatchDate}\n⏳ *Expected Delivery:* ${order.expectedDate}\n📌 *Current Stage:* ${order.status}\n${order.notes ? `📝 *Special Instructions:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   useEffect(() => {
@@ -1073,6 +1234,17 @@ export function WorkdonePage() {
     );
   });
 
+  const filteredLabOrders = labOrders.filter((order) => {
+    if (!safeSearchTerm) return true;
+    return (
+      order.patientName.toLowerCase().includes(safeSearchTerm) ||
+      order.registrationId.toLowerCase().includes(safeSearchTerm) ||
+      order.labName.toLowerCase().includes(safeSearchTerm) ||
+      order.prosthesisType.toLowerCase().includes(safeSearchTerm) ||
+      order.slipNo.toLowerCase().includes(safeSearchTerm)
+    );
+  });
+
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* Print Specific CSS */}
@@ -1102,18 +1274,27 @@ export function WorkdonePage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <CheckSquare className="size-3 text-blue-600" />
-            Operative Log & Clinical Procedure Suite
+            Operative Log & Commercial Dental Lab Suite
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Workdone Manager & Clinical Work Log</span>
+            <span>Workdone & Dental Lab Tracker</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Specialized Endo & Implant Modules (Systems, Grafts, Membranes, Sutures), 1-click clinical protocols, Marathi post-op instructions sheet, and cloud sync.
+            Specialized Endo/Implant operatory records, outsourced dental lab dockets (Zirconia, DMLS, E-max), shades, and Marathi post-op instructions sheet.
           </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => openNewLabOrder()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Truck className="size-3.5" />
+            <span>+ Create Lab Slip</span>
+          </button>
+
           <button
             type="button"
             onClick={() => openNewWorkdone()}
@@ -1125,12 +1306,50 @@ export function WorkdonePage() {
         </div>
       </div>
 
-      {/* 2. GLOBAL SEARCH BAR */}
+      {/* 2. TAB NAVIGATOR STRIP */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveWorkdoneTab("workdone")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeWorkdoneTab === "workdone"
+              ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          <CheckSquare className="size-3.5" />
+          <span>Workdone Procedure Log ({workdoneRecords.length})</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveWorkdoneTab("labTracker")}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeWorkdoneTab === "labTracker"
+              ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs"
+              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          <Truck className="size-3.5" />
+          <span>Outsourced Lab Dockets ({labOrders.length})</span>
+          {labOrders.filter((o) => o.status !== "Completed").length > 0 && (
+            <span className="px-1.5 py-0.2 rounded-full text-[10px] font-black bg-amber-500 text-white">
+              {labOrders.filter((o) => o.status !== "Completed").length} Active
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* 3. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search work done by Patient Name, Registration ID, Date, or Procedure..."
+          placeholder={
+            activeWorkdoneTab === "workdone"
+              ? "Search work done by Patient Name, Registration ID, Date, or Procedure..."
+              : "Search lab slips by Slip No, Patient, Lab Name, Shade, or Prosthesis..."
+          }
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -1142,140 +1361,441 @@ export function WorkdonePage() {
         )}
       </div>
 
-      {/* 3. RECORDED WORK LOG LEDGER TABLE */}
-      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-              <tr>
-                <th className="px-4 py-3.5 w-24">Date</th>
-                <th className="px-4 py-3.5 w-32">Reg ID</th>
-                <th className="px-5 py-3.5">Patient Details</th>
-                <th className="px-4 py-3.5">Workdone Description</th>
-                <th className="px-4 py-3.5">Next Appointment</th>
-                <th className="px-3 py-3.5 w-28">Status</th>
-                <th className="px-5 py-3.5 text-right">Actions & Post-Op Sheets</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {loading ? (
+      {/* 4A. TAB 1: WORKDONE PROCEDURE LEDGER TABLE */}
+      {activeWorkdoneTab === "workdone" && (
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
-                    Syncing workdone records from cloud...
-                  </td>
+                  <th className="px-4 py-3.5 w-24">Date</th>
+                  <th className="px-4 py-3.5 w-32">Reg ID</th>
+                  <th className="px-5 py-3.5">Patient Details</th>
+                  <th className="px-4 py-3.5">Workdone Description</th>
+                  <th className="px-4 py-3.5">Next Appointment</th>
+                  <th className="px-3 py-3.5 w-28">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions & Post-Op Sheets</th>
                 </tr>
-              ) : filteredWorkdone.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
-                    No clinical work recorded yet. Click &quot;+ Add Workdone&quot; to log treatment.
-                  </td>
-                </tr>
-              ) : (
-                filteredWorkdone.map((record) => {
-                  const pat = patients.find((p) => String(p.id) === String(record.patientId)) || patients[0];
-                  return (
-                    <tr key={record.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{record.date}</td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                          {pat?.registrationId || record.registrationId || "—"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                            {(pat?.name || record.patientName || "P").charAt(0).toUpperCase()}
-                          </div>
-                          <div>
-                            <div className="font-bold text-slate-900">{pat?.name || record.patientName || "Unknown Patient"}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">
-                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {loading ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                      Syncing workdone records from cloud...
+                    </td>
+                  </tr>
+                ) : filteredWorkdone.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                      No clinical work recorded yet. Click &quot;+ Add Workdone&quot; to log treatment.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredWorkdone.map((record) => {
+                    const pat = patients.find((p) => String(p.id) === String(record.patientId)) || patients[0];
+                    return (
+                      <tr key={record.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{record.date}</td>
+                        <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
+                          <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                            {pat?.registrationId || record.registrationId || "—"}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-2.5">
+                            <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                              {(pat?.name || record.patientName || "P").charAt(0).toUpperCase()}
+                            </div>
+                            <div>
+                              <div className="font-bold text-slate-900">{pat?.name || record.patientName || "Unknown Patient"}</div>
+                              <div className="text-[10px] text-slate-400 font-mono">
+                                {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={record.procedureDone}>
-                        {record.procedureDone}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-slate-600">
-                        {record.nextAppointmentDate ? (
-                          <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-700 font-bold px-2.5 py-1 text-[11px] shadow-2xs">
-                            <CalendarCheck className="size-3 text-indigo-600" />
-                            {record.nextAppointmentDate} {record.nextAppointmentSlot}
-                          </span>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5">
-                        <span
-                          className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold border uppercase tracking-wider ${
-                            record.status === "Completed"
-                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                              : "bg-amber-50 text-amber-800 border-amber-200"
-                          }`}
-                        >
-                          {record.status === "Completed" ? "Completed" : "Pending"}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const procText = (record.procedureDone || "").toLowerCase();
-                              let detectedKey = "extraction";
-                              if (procText.includes("rct") || procText.includes("root canal")) detectedKey = "rct";
-                              else if (procText.includes("scal") || procText.includes("clean")) detectedKey = "scaling";
-                              else if (procText.includes("cement") || procText.includes("resto") || procText.includes("filling")) detectedKey = "restoration";
-                              else if (procText.includes("flap") || procText.includes("gum")) detectedKey = "flap";
-                              else if (procText.includes("denture") || procText.includes("kavali")) detectedKey = "denture";
-                              else if (procText.includes("sinus") || procText.includes("implant")) detectedKey = "sinus";
-                              setActivePostOpKey(detectedKey);
-                              setViewingRecord(record);
-                            }}
-                            title="Post-Op Instructions Sheet"
-                            className="inline-flex items-center gap-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition cursor-pointer shadow-2xs"
+                        </td>
+                        <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={record.procedureDone}>
+                          {record.procedureDone}
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-slate-600">
+                          {record.nextAppointmentDate ? (
+                            <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 border border-indigo-100 text-indigo-700 font-bold px-2.5 py-1 text-[11px] shadow-2xs">
+                              <CalendarCheck className="size-3 text-indigo-600" />
+                              {record.nextAppointmentDate} {record.nextAppointmentSlot}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="px-3 py-3.5">
+                          <span
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold border uppercase tracking-wider ${
+                              record.status === "Completed"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                                : "bg-amber-50 text-amber-800 border-amber-200"
+                            }`}
                           >
-                            <FileText className="size-3" />
-                            <span>Post-Op Sheet</span>
-                          </button>
+                            {record.status === "Completed" ? "Completed" : "Pending"}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const procText = (record.procedureDone || "").toLowerCase();
+                                let detectedKey = "extraction";
+                                if (procText.includes("rct") || procText.includes("root canal")) detectedKey = "rct";
+                                else if (procText.includes("scal") || procText.includes("clean")) detectedKey = "scaling";
+                                else if (procText.includes("cement") || procText.includes("resto") || procText.includes("filling")) detectedKey = "restoration";
+                                else if (procText.includes("flap") || procText.includes("gum")) detectedKey = "flap";
+                                else if (procText.includes("denture") || procText.includes("kavali")) detectedKey = "denture";
+                                else if (procText.includes("sinus") || procText.includes("implant")) detectedKey = "sinus";
+                                setActivePostOpKey(detectedKey);
+                                setViewingRecord(record);
+                              }}
+                              title="Post-Op Instructions Sheet"
+                              className="inline-flex items-center gap-1 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 px-2.5 py-1 text-[11px] font-bold text-indigo-700 transition cursor-pointer shadow-2xs"
+                            >
+                              <FileText className="size-3" />
+                              <span>Post-Op Sheet</span>
+                            </button>
 
-                          <ActionSuiteButtons
-                            onView={() => setViewingRecord(record)}
-                            onEdit={() => loadExistingWorkdoneIntoForm(record)}
-                            onPrint={() => {
-                              setViewingRecord(record);
-                              setTimeout(() => window.print(), 200);
-                            }}
-                            onShare={() => {
-                              const patName = pat?.name || record.patientName || "Patient";
-                              const regId = pat?.registrationId || record.registrationId || "";
-                              const nextApp = record.nextAppointmentDate
-                                ? `${record.nextAppointmentDate} at ${record.nextAppointmentSlot || "10:00 AM"}`
-                                : "As advised";
-                              const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Workdone Log*\nPatient: ${patName} (${regId})\nDate: ${record.date}\nProcedure: ${record.procedureDone}\nStatus: ${record.status || "Completed"}\nNext Appointment: ${nextApp}`;
-                              const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                              window.open(waUrl, "_blank", "noopener,noreferrer");
-                            }}
-                            onDelete={() => handleDeleteRecord(record.id)}
-                            viewTitle="View Details"
-                            editTitle="Edit Log"
-                            printTitle="Print Log"
-                            shareTitle="Share via WhatsApp"
-                            deleteTitle="Delete Record"
-                            deleteDescription={`Deleting clinical workdone record for ${pat?.name || record.patientName || "Patient"} (${record.date}) is restricted to the clinic owner. Please enter administrator password:`}
-                          />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                            <ActionSuiteButtons
+                              onView={() => setViewingRecord(record)}
+                              onEdit={() => loadExistingWorkdoneIntoForm(record)}
+                              onPrint={() => {
+                                setViewingRecord(record);
+                                setTimeout(() => window.print(), 200);
+                              }}
+                              onShare={() => {
+                                const patName = pat?.name || record.patientName || "Patient";
+                                const regId = pat?.registrationId || record.registrationId || "";
+                                const nextApp = record.nextAppointmentDate
+                                  ? `${record.nextAppointmentDate} at ${record.nextAppointmentSlot || "10:00 AM"}`
+                                  : "As advised";
+                                const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Workdone Log*\nPatient: ${patName} (${regId})\nDate: ${record.date}\nProcedure: ${record.procedureDone}\nStatus: ${record.status || "Completed"}\nNext Appointment: ${nextApp}`;
+                                const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                                window.open(waUrl, "_blank", "noopener,noreferrer");
+                              }}
+                              onDelete={() => handleDeleteRecord(record.id)}
+                              viewTitle="View Details"
+                              editTitle="Edit Log"
+                              printTitle="Print Log"
+                              shareTitle="Share via WhatsApp"
+                              deleteTitle="Delete Record"
+                              deleteDescription={`Deleting clinical workdone record for ${pat?.name || record.patientName || "Patient"} (${record.date}) is restricted to the clinic owner. Please enter administrator password:`}
+                            />
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* 4B. TAB 2: OUTSOURCED DENTAL LAB DOCKETS TRACKER */}
+      {activeWorkdoneTab === "labTracker" && (
+        <div className="rounded-2xl border border-indigo-200 bg-white overflow-hidden shadow-xs hover:border-indigo-300 transition-colors">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-indigo-100 bg-indigo-50/50 text-indigo-900 uppercase text-[10px] font-bold tracking-wider">
+                <tr>
+                  <th className="px-4 py-3.5 w-28">Slip No</th>
+                  <th className="px-4 py-3.5 min-w-[170px]">Patient</th>
+                  <th className="px-3.5 py-3.5 w-20 text-center">Tooth #</th>
+                  <th className="px-4 py-3.5 min-w-[150px]">Lab Partner</th>
+                  <th className="px-4 py-3.5 min-w-[200px]">Prosthesis & Shade</th>
+                  <th className="px-4 py-3.5 w-32">Dates (Sent / Due)</th>
+                  <th className="px-4 py-3.5 min-w-[160px]">Status Pipeline</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {filteredLabOrders.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                      No dental lab dockets created yet. Click &quot;+ Create Lab Slip&quot; to log a crown/bridge case.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredLabOrders.map((order) => {
+                    const isDueSoon = new Date(order.expectedDate).getTime() <= new Date().getTime() + 86400000 && order.status !== "Completed";
+                    return (
+                      <tr key={order.id} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">
+                          <span className="bg-indigo-50 border border-indigo-100 px-2 py-0.5 rounded-md">
+                            {order.slipNo}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-bold text-slate-900">{order.patientName}</div>
+                          <div className="text-[10px] font-mono text-slate-400">{order.registrationId}</div>
+                        </td>
+                        <td className="px-3.5 py-3.5 text-center font-mono font-extrabold text-blue-700">
+                          #{order.toothNo}
+                        </td>
+                        <td className="px-4 py-3.5 font-bold text-slate-800">{order.labName}</td>
+                        <td className="px-4 py-3.5">
+                          <div className="font-semibold text-slate-900 leading-tight">{order.prosthesisType}</div>
+                          <div className="text-[10px] font-mono font-bold text-amber-700 flex items-center gap-1 mt-0.5">
+                            <Palette className="size-3 text-amber-500" />
+                            <span>Shade: {order.shade}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono text-[11px]">
+                          <div className="text-slate-500">Sent: {order.dispatchDate}</div>
+                          <div className={`font-bold ${isDueSoon ? "text-rose-600 animate-pulse font-extrabold" : "text-indigo-700"}`}>
+                            Due: {order.expectedDate}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <select
+                            value={order.status}
+                            onChange={(e) => handleQuickUpdateLabStatus(order, e.target.value as any)}
+                            className={`rounded-lg px-2 py-1 text-[11px] font-extrabold border outline-none shadow-2xs cursor-pointer ${
+                              order.status === "Ready for Cementation"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                                : order.status === "Completed"
+                                ? "bg-slate-100 text-slate-600 border-slate-300"
+                                : "bg-amber-50 text-amber-800 border-amber-300"
+                            }`}
+                          >
+                            <option value="Impression Sent">1. Impression Sent</option>
+                            <option value="Metal Try-in">2. Metal Try-in</option>
+                            <option value="Bisque Try-in">3. Bisque Try-in</option>
+                            <option value="Ready for Cementation">4. Ready for Cementation</option>
+                            <option value="Completed">5. Completed / Fitted</option>
+                          </select>
+                        </td>
+                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleShareLabOrderWhatsApp(order)}
+                              title="Dispatch Docket on WhatsApp"
+                              className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs"
+                            >
+                              <Share2 className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLabOrder(order.id)}
+                              title="Delete Docket"
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 cursor-pointer shadow-2xs"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 5. CREATE / EDIT DENTAL LAB SLIP MODAL */}
+      {isLabOrderModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100 shadow-2xs">
+                  <Truck className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-foreground">
+                    {editingLabOrderId ? "Edit Dental Lab Docket" : "Create New Dental Lab Work Order Slip"}
+                  </h3>
+                  <p className="text-[10px] text-muted-foreground font-medium">
+                    Dr. Ghule Dental Care & Root Canal Centre · Commercial Prosthetics Tracker
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setIsLabOrderModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select Patient *</label>
+                <select
+                  value={labPatientId}
+                  onChange={(e) => setLabPatientId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                >
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.registrationId})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tooth / Site # *</label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      placeholder="e.g. 16, 21-22"
+                      value={labToothNo}
+                      onChange={(e) => setLabToothNo(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setLabOrderToothTarget(true)}
+                      title="Arch Selector"
+                      className="p-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                    >
+                      <Grid className="size-4 text-indigo-600" />
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">VITA / Tooth Shade *</label>
+                  <select
+                    value={selectedShade}
+                    onChange={(e) => setSelectedShade(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-indigo-600 shadow-2xs text-amber-800"
+                  >
+                    {shadeListMaster.map((sh) => (
+                      <option key={sh} value={sh}>{sh}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Dental Laboratory *</label>
+                  <select
+                    value={selectedLabName}
+                    onChange={(e) => setSelectedLabName(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                  >
+                    {labListMaster.map((l) => (
+                      <option key={l} value={l}>{l}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Prosthesis Type *</label>
+                  <select
+                    value={selectedProsthesis}
+                    onChange={(e) => setSelectedProsthesis(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs"
+                  >
+                    {prosthListMaster.map((pr) => (
+                      <option key={pr} value={pr}>{pr}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Dispatch Date</label>
+                  <input
+                    type="date"
+                    value={labDispatchDate}
+                    onChange={(e) => setLabDispatchDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Expected Delivery Date *</label>
+                  <input
+                    type="date"
+                    value={labExpectedDate}
+                    onChange={(e) => setLabExpectedDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Initial Stage</label>
+                  <select
+                    value={labStatus}
+                    onChange={(e) => setLabStatus(e.target.value as any)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                  >
+                    <option value="Impression Sent">1. Impression Sent</option>
+                    <option value="Metal Try-in">2. Metal Try-in</option>
+                    <option value="Bisque Try-in">3. Bisque Try-in</option>
+                    <option value="Ready for Cementation">4. Ready for Cementation</option>
+                    <option value="Completed">5. Completed / Fitted</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lab Cost (Optional ₹)</label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 1500"
+                    value={labCost}
+                    onChange={(e) => setLabCost(e.target.value === "" ? "" : Number(e.target.value))}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Special Technician Instructions</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Lingual metal collar, canine guidance, tight contact..."
+                  value={labNotes}
+                  onChange={(e) => setLabNotes(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-600 shadow-2xs font-medium"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsLabOrderModalOpen(false)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveLabOrder}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 font-bold text-white shadow-sm cursor-pointer"
+              >
+                Save & Issue Lab Slip
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Lab Order Tooth Selector Modal */}
+      {labOrderToothTarget && (
+        <ToothSelectorModal
+          isOpen={labOrderToothTarget}
+          onClose={() => setLabOrderToothTarget(false)}
+          initialValue={labToothNo}
+          onSelectTeeth={(teethStr) => setLabToothNo(teethStr)}
+        />
+      )}
 
       {/* 4. REFINED WORKDONE FORM MODAL WITH MAXIMIZED DESCRIPTION SPACE */}
       {isModalOpen && (
@@ -1988,29 +2508,6 @@ export function WorkdonePage() {
           if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         }}
       />
-
-      {/* Tooth Arch Selector Modal for Implant Sites */}
-      {implantToothTarget && (
-        <ToothSelectorModal
-          isOpen={Boolean(implantToothTarget)}
-          onClose={() => setImplantToothTarget(null)}
-          initialValue={
-            workLogRows
-              .find((r) => r.id === implantToothTarget.rowId)
-              ?.implants?.find((it) => it.id === implantToothTarget.subId)?.toothNo || ""
-          }
-          onSelectTeeth={(teethStr) => {
-            if (implantToothTarget) {
-              handleUpdateImplantSubField(
-                implantToothTarget.rowId,
-                implantToothTarget.subId,
-                "toothNo",
-                teethStr
-              );
-            }
-          }}
-        />
-      )}
 
       {/* View / Printable Work Log & Post-Op Instructions Modal */}
       {viewingRecord && (
