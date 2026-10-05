@@ -37,6 +37,7 @@ import {
   exportAllClinicData,
   restoreAllClinicData,
   getActivePatientId,
+  setActivePatientId,
   getLocalPatients,
   Patient,
 } from "@/lib/clinicStore";
@@ -336,7 +337,6 @@ export function AuthenticatedLayout() {
     }
   }, [currentPath, user?.role, navigate]);
 
-  // Trigger Exit Modal
   const initiateLogout = () => {
     if (user?.role === "dentist") {
       setShowExitBackupModal(true);
@@ -797,6 +797,22 @@ export function AuthenticatedLayout() {
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs hover:border-slate-300 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3">
             {/* Active Locked Patient Chip with Medical Alert Badge */}
             <div className="flex items-center gap-3">
+              
+              {/* 🛑 UNLOCK BUTTON ADDED HERE */}
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.removeItem("clinic_active_patient_id");
+                  if (typeof setActivePatientId === "function") setActivePatientId("");
+                  setActivePatient(null);
+                  window.dispatchEvent(new Event("clinic_active_patient_changed"));
+                }}
+                title="Unlock & Close Patient"
+                className="p-1.5 bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 rounded-lg transition-colors cursor-pointer shrink-0"
+              >
+                <X className="size-4" />
+              </button>
+
               <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                 {activePatient.name.charAt(0).toUpperCase()}
               </div>
@@ -822,7 +838,7 @@ export function AuthenticatedLayout() {
                   {patientMedicalAlerts.critical.length === 0 && patientMedicalAlerts.moderate.length > 0 && (
                     <span
                       title={`Systemic Medical Condition: ${patientMedicalAlerts.moderate.join(", ")}`}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs"
                     >
                       <HeartPulse className="size-3 text-amber-600" />
                       <span>{patientMedicalAlerts.moderate.join(", ")}</span>
