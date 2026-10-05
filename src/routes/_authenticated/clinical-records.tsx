@@ -756,28 +756,14 @@ export function ClinicalRecordsPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsFormOpen(false);
 
-    // 2. BACKGROUND CLOUD SYNC
-    upsertClinicalRecordToCloud(newRecord).then(async () => {
-      const serverRecs = await syncClinicalRecordsFromCloud();
-      if (serverRecs && serverRecs.length > 0) {
-        setRecords(serverRecs);
-        localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(serverRecs));
-      }
-    });
-
+    // 2. BACKGROUND CLOUD SYNC (Fire and Forget)
+    upsertClinicalRecordToCloud(newRecord).catch(e => console.error("Cloud sync failed", e));
     if (activePatient) {
       const updatedPat: any = {
         ...activePatient,
         medicalHistory: selectedMedicalHistory,
       };
-      upsertPatientToCloud(updatedPat).then(async () => {
-        const serverPts = await syncPatientsFromCloud();
-        if (serverPts && serverPts.length > 0) {
-          setPatients(serverPts);
-          localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(serverPts));
-          window.dispatchEvent(new Event("clinic_active_patient_changed"));
-        }
-      });
+      upsertPatientToCloud(updatedPat).catch(e => console.error("Cloud sync failed", e));
     }
 
     if (proceedToReports) {

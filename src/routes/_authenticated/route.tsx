@@ -163,6 +163,14 @@ export function AuthenticatedLayout() {
         const records = JSON.parse(savedRecs);
         if (Array.isArray(records)) {
           const patientRecords = records.filter((r: any) => String(r.patientId) === String(activePatient.id));
+          
+          // Sort descending to get the absolute newest record
+          patientRecords.sort((a: any, b: any) => {
+            const dateA = a.date.includes("/") ? a.date.split("/").reverse().join("-") : a.date;
+            const dateB = b.date.includes("/") ? b.date.split("/").reverse().join("-") : b.date;
+            return new Date(dateB).getTime() - new Date(dateA).getTime();
+          });
+
           if (patientRecords.length > 0) {
             parseField(patientRecords[0].pastMedicalHistory);
           }
