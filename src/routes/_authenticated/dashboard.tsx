@@ -21,12 +21,14 @@ import {
   Hourglass,
   ArrowUpRight,
   Sparkles,
+  Truck,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
   syncAppointmentsFromCloud,
   syncBillsFromCloud,
   syncReceiptsFromCloud,
+  syncLabOrdersFromCloud,
   upsertAppointmentToCloud,
   upsertPatientToCloud,
   setActivePatientId,
@@ -34,6 +36,7 @@ import {
   Patient,
   AppointmentRecord,
   BillRecord,
+  LabOrderRecord,
   getCurrentUserSession,
 } from "@/lib/clinicStore";
 
@@ -50,6 +53,7 @@ const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
+const LAB_ORDERS_KEY = "clinic_lab_orders_data";
 
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   if (fallbackIso) {
@@ -101,6 +105,15 @@ export function DashboardView() {
       return [];
     }
   });
+  const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(LAB_ORDERS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [loading, setLoading] = useState(true);
   const user = getCurrentUserSession();
@@ -113,6 +126,11 @@ export function DashboardView() {
 
   const todayObj = new Date();
   const todayStr = todayObj.toISOString().slice(0, 10);
+  
+  const tomorrowObj = new Date(todayObj);
+  tomorrowObj.setDate(tomorrowObj.getDate() + 1);
+  const tomorrowStr = tomorrowObj.toISOString().slice(0, 10);
+
   const [calMonth, setCalMonth] = useState(todayObj.getMonth());
   const [calYear, setCalYear] = useState(todayObj.getFullYear());
   const [selectedFollowUpDate, setSelectedFollowUpDate] = useState<string>(todayStr);
@@ -125,16 +143,18 @@ export function DashboardView() {
   useEffect(() => {
     async function loadData() {
       try {
-        const [pts, appts, cloudBills, cloudReceipts] = await Promise.all([
+        const [pts, appts, cloudBills, cloudReceipts, cloudLabs] = await Promise.all([
           syncPatientsFromCloud(),
           syncAppointmentsFromCloud(),
           syncBillsFromCloud(),
           syncReceiptsFromCloud(),
+          syncLabOrdersFromCloud().catch(() => []),
         ]);
         if (pts && pts.length > 0) setPatients(pts);
         setAppointments(appts || []);
         if (cloudBills && cloudBills.length > 0) setBills(cloudBills);
         if (cloudReceipts && cloudReceipts.length > 0) setReceipts(cloudReceipts);
+        if (cloudLabs && cloudLabs.length > 0) setLabOrders(cloudLabs);
       } catch (e) {
         console.error("Dashboard data load error:", e);
       } finally {
@@ -165,6 +185,11 @@ export function DashboardView() {
     (sum, p) => sum + (Number(p.totalPaid) || 0),
     0
   );
+
+  // Dental Lab Alerts Calculation
+  const pendingLabOrders = labOrders.filter((o) => o.status !== "Completed");
+  const overdueLabOrders = pendingLabOrders.filter((o) => o.expectedDate <= todayStr);
+  const tomorrowLabOrders = pendingLabOrders.filter((o) => o.expectedDate === tomorrowStr);
 
   const isDateWithinSelectedPeriod = (d: Date | null): boolean => {
     if (!d) return false;
@@ -498,6 +523,61 @@ export function DashboardView() {
           </Link>
         </div>
       </div>
+
+      {/* DASHBOARD ALERTS: LAB TRACKER */}
+      {(overdueLabOrders.length > 0 || tomorrowLabOrders.length > 0) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-1">
+          {overdueLabOrders.length > 0 && (
+            <div
+              onClick={() => {
+                navigate({ to: "/workdone" });
+              }}
+              className="rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50 to-white p-4 shadow-xs flex items-start gap-3 cursor-pointer hover:shadow-md transition-shadow"
+            >
+              <div className="p-2.5 bg-rose-100 text-rose-700 rounded-xl shadow-2xs shrink-0">
+                <AlertCircle className="size-5" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-sm font-extrabold text-rose-900">Overdue Lab Deliveries ({overdueLabOrders.length})</h3>
+                <p className="text-[11px] font-medium text-rose-700 mt-0.5">Cases expected today or earlier that are not yet marked completed.</p>
+                <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
+                  {overdueLabOrders.map((order) => (
+                    <div key={order.id} className="text-[10px] font-bold text-slate-800 bg-white border border-rose-100 px-2 py-1.5 rounded-lg shadow-2xs flex justify-between items-center gap-2">
+                      <span className="truncate">{order.patientName} — {order.prosthesisType}</span>
+                      <span className="text-rose-600 font-mono shrink-0">Due: {order.expectedDate}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tomorrowLabOrders.length > 0 && (
+            <div
+              onClick={() => {
+                navigate({ to: "/workdone" });
+              }}
+              className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50 to-white p-4 shadow-xs flex items-start gap-3 cursor-pointer hover:shadow-md transition-shadow"
+            >
+              <div className="p-2.5 bg-indigo-100 text-indigo-700 rounded-xl shadow-2xs shrink-0">
+                <Truck className="size-5" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-sm font-extrabold text-indigo-900">Tomorrow's Expected Lab Cases ({tomorrowLabOrders.length})</h3>
+                <p className="text-[11px] font-medium text-indigo-700 mt-0.5">Prosthesis deliveries expected for tomorrow's appointments.</p>
+                <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
+                  {tomorrowLabOrders.map((order) => (
+                    <div key={order.id} className="text-[10px] font-bold text-slate-800 bg-white border border-indigo-100 px-2 py-1.5 rounded-lg shadow-2xs flex justify-between items-center gap-2">
+                      <span className="truncate">{order.patientName} — {order.prosthesisType}</span>
+                      <span className="text-indigo-600 font-mono shrink-0">Lab: {order.labName}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 2. COLORFUL & INTERACTIVE EXECUTIVE KPI SUMMARY STRIP */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
