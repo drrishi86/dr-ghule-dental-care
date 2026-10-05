@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   CheckSquare,
   Plus,
@@ -27,6 +27,9 @@ import {
   Truck,
   Palette,
   ExternalLink,
+  Phone,
+  Image as ImageIcon,
+  Check,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -197,63 +200,6 @@ const REHAB_TYPE_OPTIONS = [
   "Full Mouth Rehabilitation (FMR)",
 ];
 
-const DEFAULT_COMPANIES = [
-  "Bredent",
-  "Osstem",
-  "Straumann",
-  "Nobel Biocare",
-  "Adin",
-  "Dentium",
-  "MegaGen",
-];
-
-const DEFAULT_ABUTMENTS = [
-  "Straight Abutment",
-  "Angled Abutment (15°)",
-  "Angled Abutment (25°)",
-  "Multi-Unit Abutment (MUA)",
-  "Custom Titanium Abutment",
-  "Zirconia Abutment",
-  "Ti-Base / Elegance",
-  "Healing Cap / Abutment",
-  "Locater / Ball Attachment",
-];
-
-const DEFAULT_PROSTHESES = [
-  "Screw-Retained Crown",
-  "Cement-Retained Crown",
-  "Screw-Retained Bridge",
-  "Cement-Retained Bridge",
-  "Hybrid Malo / FP-3 Bridge",
-  "All-on-4 / All-on-6 Prosthesis",
-  "Implant-Supported Overdenture",
-];
-
-const DEFAULT_GRAFTS = [
-  "Geistlich Bio-Oss (Xenograft 0.5g)",
-  "NovaBone Dental Putty (Synthetic 0.5cc)",
-  "Osseograft DMBM (Demineralized Bone Matrix)",
-  "Autograft Bone Scraping / Block",
-];
-
-const DEFAULT_MEMBRANES = [
-  "Geistlich Bio-Gide (13x25mm)",
-  "Geistlich Bio-Gide (25x25mm)",
-  "Healiguide Collagen (15x20mm)",
-  "Cytoplast TXT-200 (Non-Resorbable dPTFE)",
-  "Titanium Mesh / Reinforced",
-];
-
-const DEFAULT_SUTURES = [
-  "Vicryl 3-0 (Ethicon)",
-  "Vicryl 4-0 (Ethicon)",
-  "Prolene 5-0 (Ethicon)",
-  "Prolene 6-0 (Ethicon)",
-  "Black Braided Silk 3-0",
-  "PTFE 4-0 (Cytoplast)",
-  "Monocryl 4-0 (Ethicon)",
-];
-
 const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
   extraction: {
     title: "दात काढल्यानंतरच्या सूचना (Extraction Instructions)",
@@ -348,8 +294,22 @@ const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = 
   },
 };
 
+// Schematic Teeth Outlines for Shade Mapping Reference
+const SCHEMATIC_TEETH = [
+  { id: "max_central", name: "Maxillary Central Incisor", arch: "Maxilla", path: "M 20 10 Q 50 2 80 10 Q 88 50 82 85 Q 50 92 18 85 Q 12 50 20 10 Z" },
+  { id: "max_lateral", name: "Maxillary Lateral Incisor", arch: "Maxilla", path: "M 25 12 Q 50 5 75 12 Q 82 50 78 85 Q 50 90 22 85 Q 18 50 25 12 Z" },
+  { id: "max_canine", name: "Maxillary Canine", arch: "Maxilla", path: "M 30 15 Q 50 2 70 15 Q 85 50 75 88 Q 50 98 25 88 Q 15 50 30 15 Z" },
+  { id: "max_premolar", name: "Maxillary Premolar", arch: "Maxilla", path: "M 25 20 Q 50 8 75 20 Q 85 50 80 82 Q 50 90 20 82 Q 15 50 25 20 Z" },
+  { id: "max_molar", name: "Maxillary Molar", arch: "Maxilla", path: "M 15 22 Q 50 5 85 22 Q 95 50 90 85 Q 50 95 10 85 Q 5 50 15 22 Z" },
+  { id: "mand_anterior", name: "Mandibular Incisor", arch: "Mandible", path: "M 28 10 Q 50 5 72 10 Q 76 50 72 85 Q 50 90 28 85 Q 24 50 28 10 Z" },
+  { id: "mand_canine", name: "Mandibular Canine", arch: "Mandible", path: "M 28 15 Q 50 4 72 15 Q 80 50 74 88 Q 50 95 26 88 Q 20 50 28 15 Z" },
+  { id: "mand_premolar", name: "Mandibular Premolar", arch: "Mandible", path: "M 24 18 Q 50 10 76 18 Q 84 50 78 82 Q 50 88 22 82 Q 16 50 24 18 Z" },
+  { id: "mand_molar", name: "Mandibular Molar", arch: "Mandible", path: "M 12 25 Q 50 8 88 25 Q 96 50 88 86 Q 50 95 12 86 Q 4 50 12 25 Z" },
+];
+
 export function WorkdonePage() {
   const navigate = useNavigate();
+  const todayIso = new Date().toISOString().split("T")[0];
 
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
@@ -383,7 +343,7 @@ export function WorkdonePage() {
 
   const [loading, setLoading] = useState(true);
 
-  // Modals & Search
+  // Modals & Navigation
   const [activeWorkdoneTab, setActiveWorkdoneTab] = useState<"workdone" | "labTracker">("workdone");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
@@ -397,19 +357,17 @@ export function WorkdonePage() {
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
 
-  // Tooth Selector target
+  // Tooth Selectors
   const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
   const [labOrderToothTarget, setLabOrderToothTarget] = useState<boolean>(false);
 
-  // New Lab Order Form State
+  // Lab Order Modal States
   const [isLabOrderModalOpen, setIsLabOrderModalOpen] = useState(false);
   const [editingLabOrderId, setEditingLabOrderId] = useState<string | null>(null);
+  const [labPatientSearch, setLabPatientSearch] = useState<string>("");
   const [labPatientId, setLabPatientId] = useState<string>("");
   const [labToothNo, setLabToothNo] = useState<string>("");
-  const [selectedLabName, setSelectedLabName] = useState<string>("");
-  const [selectedProsthesis, setSelectedProsthesis] = useState<string>("");
-  const [selectedShade, setSelectedShade] = useState<string>("A2");
-  const [labDispatchDate, setLabDispatchDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
+  const [labDispatchDate, setLabDispatchDate] = useState<string>(todayIso);
   const [labExpectedDate, setLabExpectedDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 4);
@@ -419,33 +377,29 @@ export function WorkdonePage() {
   const [labCost, setLabCost] = useState<number | "">("");
   const [labNotes, setLabNotes] = useState<string>("");
 
-  // Master Lists
-  const [labListMaster, setLabListMaster] = useState<any[]>(DEFAULT_DENTAL_LABS);
+  // Searchable & Type-to-Save Master Lists
+  const [labListMaster, setLabListMaster] = useState<string[]>(DEFAULT_DENTAL_LABS);
   const [prosthListMaster, setProsthListMaster] = useState<string[]>(DEFAULT_PROSTHESIS_TYPES);
   const [shadeListMaster, setShadeListMaster] = useState<string[]>(DEFAULT_SHADE_GUIDE);
 
-  // Libraries
-  const [implantLibraries, setImplantLibraries] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-  const [boneGrafts, setBoneGrafts] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(BONE_GRAFT_LIBRARY_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-  const [membranes, setMembranes] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(MEMBRANE_LIBRARY_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-  const [sutures, setSutures] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(SUTURE_LIBRARY_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
+  // Dynamic Typed Input for 4 Key Fields
+  const [labSearchText, setLabSearchText] = useState("");
+  const [selectedLabName, setSelectedLabName] = useState("");
+  const [prosthSearchText, setProsthSearchText] = useState("");
+  const [selectedProsthesis, setSelectedProsthesis] = useState("");
+  const [shadeSearchText, setShadeSearchText] = useState("");
+  const [selectedShade, setSelectedShade] = useState("A2");
 
+  // Schematic Tooth Outline Shade Mapping Modal
+  const [isShadeMapModalOpen, setIsShadeMapModalOpen] = useState(false);
+  const [selectedShadeTeeth, setSelectedShadeTeeth] = useState<string[]>(["max_central"]);
+  const [shadeGingival, setShadeGingival] = useState("A3");
+  const [shadeBody, setShadeBody] = useState("A2");
+  const [shadeIncisal, setShadeIncisal] = useState("A1");
+  const [shadeCharacterization, setShadeCharacterization] = useState("Mild incisal translucency, natural mamelons");
+
+  // Libraries
+  const [implantLibraries, setImplantLibraries] = useState<any[]>([]);
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
@@ -453,7 +407,7 @@ export function WorkdonePage() {
   const [workLogRows, setWorkLogRows] = useState<WorkLogEntry[]>([
     {
       id: `wrow_${Date.now()}_1`,
-      date: new Date().toISOString().split("T")[0],
+      date: todayIso,
       procedureDone: "",
       endo: {
         accessOpening: "",
@@ -497,31 +451,9 @@ export function WorkdonePage() {
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         if (cloudLabs) setLabOrders(cloudLabs);
 
-        const { data: plansData } = await supabase
-          .from("treatment_plans")
-          .select("*")
-          .order("created_at", { ascending: false });
-        if (plansData) localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(plansData));
-
         const { data: settingsData } = await supabase.from("clinic_settings").select("*");
         if (settingsData) {
           settingsData.forEach((row: any) => {
-            if (row.key === "implant_library" && Array.isArray(row.value)) {
-              setImplantLibraries(row.value);
-              localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "bone_graft_library" && Array.isArray(row.value)) {
-              setBoneGrafts(row.value);
-              localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "membrane_library" && Array.isArray(row.value)) {
-              setMembranes(row.value);
-              localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "suture_library" && Array.isArray(row.value)) {
-              setSutures(row.value);
-              localStorage.setItem(SUTURE_LIBRARY_KEY, JSON.stringify(row.value));
-            }
             if (row.key === "dental_labs" && Array.isArray(row.value) && row.value.length > 0) {
               setLabListMaster(row.value.map((l: any) => typeof l === "string" ? l : l.name));
             }
@@ -623,7 +555,7 @@ export function WorkdonePage() {
     setWorkLogRows([
       {
         id: `wrow_${Date.now()}`,
-        date: rec.date || new Date().toISOString().split("T")[0],
+        date: rec.date || todayIso,
         procedureDone: rec.procedureDone || "",
         endo: {
           accessOpening: "",
@@ -685,7 +617,7 @@ export function WorkdonePage() {
     setWorkLogRows([
       {
         id: `wrow_${Date.now()}_1`,
-        date: new Date().toISOString().split("T")[0],
+        date: todayIso,
         procedureDone: "",
         endo: {
           accessOpening: "",
@@ -734,12 +666,17 @@ export function WorkdonePage() {
   const openNewLabOrder = (prefillPatId?: string) => {
     const pId = prefillPatId || selectedPatientId || getActivePatientId() || (patients[0]?.id ?? "");
     setLabPatientId(pId);
+    const matchedPat = patients.find((p) => String(p.id) === String(pId));
+    setLabPatientSearch(matchedPat ? `${matchedPat.name} (${matchedPat.registrationId})` : "");
     setEditingLabOrderId(null);
     setLabToothNo("");
     setSelectedLabName(labListMaster[0] || "DentCare Dental Lab");
+    setLabSearchText("");
     setSelectedProsthesis(prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)");
-    setSelectedShade(shadeListMaster[0] || "A2");
-    setLabDispatchDate(new Date().toISOString().split("T")[0]);
+    setProsthSearchText("");
+    setSelectedShade("A2");
+    setShadeSearchText("");
+    setLabDispatchDate(todayIso);
     const d = new Date();
     d.setDate(d.getDate() + 4);
     setLabExpectedDate(d.toISOString().split("T")[0]);
@@ -749,12 +686,75 @@ export function WorkdonePage() {
     setIsLabOrderModalOpen(true);
   };
 
+  // Type-to-Save & Remove Helpers for Masters
+  const handleAddCustomLab = async (customName: string) => {
+    const trimmed = customName.trim();
+    if (!trimmed || labListMaster.includes(trimmed)) return;
+    const updated = [...labListMaster, trimmed];
+    setLabListMaster(updated);
+    setSelectedLabName(trimmed);
+    setLabSearchText("");
+    await supabase.from("clinic_settings").upsert({ key: "dental_labs", value: updated });
+  };
+
+  const handleRemoveCustomLab = async (nameToRemove: string) => {
+    const updated = labListMaster.filter((l) => l !== nameToRemove);
+    setLabListMaster(updated);
+    if (selectedLabName === nameToRemove) setSelectedLabName(updated[0] || "");
+    await supabase.from("clinic_settings").upsert({ key: "dental_labs", value: updated });
+  };
+
+  const handleAddCustomProsthesis = async (customName: string) => {
+    const trimmed = customName.trim();
+    if (!trimmed || prosthListMaster.includes(trimmed)) return;
+    const updated = [...prosthListMaster, trimmed];
+    setProsthListMaster(updated);
+    setSelectedProsthesis(trimmed);
+    setProsthSearchText("");
+    await supabase.from("clinic_settings").upsert({ key: "prosthesis_types", value: updated });
+  };
+
+  const handleRemoveCustomProsthesis = async (nameToRemove: string) => {
+    const updated = prosthListMaster.filter((p) => p !== nameToRemove);
+    setProsthListMaster(updated);
+    if (selectedProsthesis === nameToRemove) setSelectedProsthesis(updated[0] || "");
+    await supabase.from("clinic_settings").upsert({ key: "prosthesis_types", value: updated });
+  };
+
+  const handleAddCustomShade = async (customName: string) => {
+    const trimmed = customName.trim();
+    if (!trimmed || shadeListMaster.includes(trimmed)) return;
+    const updated = [...shadeListMaster, trimmed];
+    setShadeListMaster(updated);
+    setSelectedShade(trimmed);
+    setShadeSearchText("");
+    await supabase.from("clinic_settings").upsert({ key: "shade_guide", value: updated });
+  };
+
+  const handleRemoveCustomShade = async (shadeToRemove: string) => {
+    const updated = shadeListMaster.filter((s) => s !== shadeToRemove);
+    setShadeListMaster(updated);
+    if (selectedShade === shadeToRemove) setSelectedShade(updated[0] || "A2");
+    await supabase.from("clinic_settings").upsert({ key: "shade_guide", value: updated });
+  };
+
   const handleSaveLabOrder = async () => {
     const pat = patients.find((p) => String(p.id) === String(labPatientId));
     if (!pat) {
-      alert("Please select a valid registered patient.");
+      alert("Please select a registered patient.");
       return;
     }
+    if (labDispatchDate < todayIso) {
+      alert("Backdated dispatch date is not permitted. Please select today or a future date.");
+      return;
+    }
+
+    let compiledNotes = labNotes;
+    if (shadeCharacterization.trim() || selectedShadeTeeth.length > 0) {
+      const shadeMapText = `[Shade Outline Map: ${selectedShadeTeeth.map(id => SCHEMATIC_TEETH.find(t => t.id === id)?.name || id).join(", ")} | Gingival: ${shadeGingival}, Body: ${shadeBody}, Incisal: ${shadeIncisal}${shadeCharacterization ? ` | Notes: ${shadeCharacterization}` : ""}]`;
+      compiledNotes = compiledNotes ? `${compiledNotes} | ${shadeMapText}` : shadeMapText;
+    }
+
     const orderRecord: LabOrderRecord = {
       id: editingLabOrderId || `lab_${Date.now()}`,
       slipNo: editingLabOrderId
@@ -764,14 +764,14 @@ export function WorkdonePage() {
       patientName: pat.name,
       registrationId: pat.registrationId,
       toothNo: labToothNo || "General",
-      labName: selectedLabName || "Commercial Lab",
-      prosthesisType: selectedProsthesis || "Dental Prosthesis",
+      labName: selectedLabName || labListMaster[0] || "Commercial Lab",
+      prosthesisType: selectedProsthesis || prosthListMaster[0] || "Dental Prosthesis",
       shade: selectedShade || "A2",
       dispatchDate: labDispatchDate,
       expectedDate: labExpectedDate,
       status: labStatus,
       cost: labCost === "" ? undefined : Number(labCost),
-      notes: labNotes,
+      notes: compiledNotes,
     };
 
     await upsertLabOrderToCloud(orderRecord);
@@ -795,55 +795,30 @@ export function WorkdonePage() {
   };
 
   const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo}\n👤 *Patient:* ${order.patientName} (${order.registrationId})\n🦷 *Tooth/Site:* #${order.toothNo}\n🏭 *Laboratory:* ${order.labName}\n👑 *Prosthesis:* ${order.prosthesisType}\n🎨 *Shade:* ${order.shade}\n📅 *Dispatch Date:* ${order.dispatchDate}\n⏳ *Expected Delivery:* ${order.expectedDate}\n📌 *Current Stage:* ${order.status}\n${order.notes ? `📝 *Special Instructions:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo}\n👤 *Patient:* ${order.patientName} (${order.registrationId})\n🦷 *Tooth/Site:* #${order.toothNo}\n🏭 *Laboratory:* ${order.labName}\n👑 *Prosthesis:* ${order.prosthesisType}\n🎨 *VITA Shade:* ${order.shade}\n📅 *Dispatch Date:* ${order.dispatchDate}\n⏳ *Expected Delivery:* ${order.expectedDate}\n📌 *Current Stage:* ${order.status}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  useEffect(() => {
-    if (!loading) {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
-      }
-      const shouldAutoOpen = localStorage.getItem("clinic_auto_open_workdone") === "true";
-      if (shouldAutoOpen) {
-        localStorage.removeItem("clinic_auto_open_workdone");
-        openNewWorkdone(lockedId || "", workdoneRecords);
-      }
-    }
-  }, [loading]);
-
-  useEffect(() => {
-    const checkAndTrigger = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
-      }
-      openNewWorkdone(lockedId || "", workdoneRecords);
-    };
-
-    window.addEventListener("clinic_trigger_workdone_modal", checkAndTrigger);
-    return () => window.removeEventListener("clinic_trigger_workdone_modal", checkAndTrigger);
-  }, [workdoneRecords]);
-
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
-  const handlePatientSelectChange = (patId: string) => {
-    setSelectedPatientId(patId);
-    setActivePatientId(patId);
-    localStorage.setItem("clinic_active_patient_id", patId);
-    loadPlannedProceduresForPatient(patId);
-  };
+  const filteredPatientsForLab = useMemo(() => {
+    if (!labPatientSearch.trim()) return patients.slice(0, 8);
+    const query = labPatientSearch.toLowerCase().trim();
+    return patients.filter(
+      (p) =>
+        p.name.toLowerCase().includes(query) ||
+        p.mobile.includes(query) ||
+        p.registrationId.toLowerCase().includes(query)
+    ).slice(0, 10);
+  }, [patients, labPatientSearch]);
 
   const handleAddRow = () => {
     setWorkLogRows([
       ...workLogRows,
       {
         id: `wrow_${Date.now()}_${workLogRows.length + 1}`,
-        date: new Date().toISOString().split("T")[0],
+        date: todayIso,
         procedureDone: "",
         endo: {
           accessOpening: "",
@@ -976,42 +951,7 @@ export function WorkdonePage() {
           const currentImplants = r.implants || [];
           return {
             ...r,
-            implants: currentImplants.map((item) => {
-              if (item.id === impSubId) {
-                const updatedItem = { ...item, [field]: value };
-
-                if (field === "implantSystem") {
-                  const cleanVal = String(value || "").toLowerCase().trim();
-                  const matchedSys = implantLibraries.find((sys: any) => {
-                    const sysName = String(sys.implantSystem || "").toLowerCase().trim();
-                    return sysName === cleanVal || sysName.includes(cleanVal);
-                  });
-
-                  if (matchedSys) {
-                    if (matchedSys.companyName && !updatedItem.companyName) {
-                      updatedItem.companyName = matchedSys.companyName;
-                    }
-                    if (matchedSys.implantType) {
-                      updatedItem.implantType = matchedSys.implantType;
-                    }
-                    if (matchedSys.sizes) {
-                      const firstSize = matchedSys.sizes.split(/[|,]/)[0]?.trim();
-                      if (firstSize && !updatedItem.size) updatedItem.size = firstSize;
-                    }
-                    if (matchedSys.abutmentTypes) {
-                      const firstAb = matchedSys.abutmentTypes.split(/[|,]/)[0]?.trim();
-                      if (firstAb && !updatedItem.abutmentType) updatedItem.abutmentType = firstAb;
-                    }
-                    if (matchedSys.prosthesisTypes) {
-                      const firstPr = matchedSys.prosthesisTypes.split(/[|,]/)[0]?.trim();
-                      if (firstPr && !updatedItem.prosthesisType) updatedItem.prosthesisType = firstPr;
-                    }
-                  }
-                }
-                return updatedItem;
-              }
-              return item;
-            }),
+            implants: currentImplants.map((item) => (item.id === impSubId ? { ...item, [field]: value } : item)),
           };
         }
         return r;
@@ -1093,7 +1033,6 @@ export function WorkdonePage() {
       const combinedProcedures = rowsToSave
         .map((r) => {
           let desc = r.procedureDone;
-
           const e = r.endo;
           const endoParts: string[] = [];
           if (e?.accessOpening) endoParts.push(`Access: ${e.accessOpening}`);
@@ -1164,7 +1103,7 @@ export function WorkdonePage() {
         patientId: patId,
         patientName: pat.name,
         registrationId: pat.registrationId,
-        date: latestRow.date || new Date().toISOString().split("T")[0],
+        date: latestRow.date || todayIso,
         procedureDone: combinedProcedures || "Clinical procedure performed",
         nextAppointmentDate: latestRow.nextAppointmentDate || undefined,
         nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined,
@@ -1602,10 +1541,10 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* 5. CREATE / EDIT DENTAL LAB SLIP MODAL */}
+      {/* 5. CREATE / EDIT DENTAL LAB SLIP MODAL (WITH SCHEMATIC OUTLINE SHADE MAPPING) */}
       {isLabOrderModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs font-sans">
+          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs font-sans max-h-[95vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100 shadow-2xs">
@@ -1625,111 +1564,241 @@ export function WorkdonePage() {
               </button>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select Patient *</label>
-                <select
-                  value={labPatientId}
-                  onChange={(e) => setLabPatientId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
-                >
-                  {patients.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.registrationId})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tooth / Site # *</label>
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      placeholder="e.g. 16, 21-22"
-                      value={labToothNo}
-                      onChange={(e) => setLabToothNo(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-indigo-600 shadow-2xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setLabOrderToothTarget(true)}
-                      title="Arch Selector"
-                      className="p-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer shadow-2xs"
-                    >
-                      <Grid className="size-4 text-indigo-600" />
-                    </button>
-                  </div>
+            <div className="space-y-3.5">
+              {/* Patient Search by Name / Mobile / Reg ID */}
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold uppercase text-slate-500">
+                  Select Patient (Search by Name, Mobile, or Reg ID) *
+                </label>
+                <div className="relative">
+                  <Search className="size-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Type name, phone number, or registration ID..."
+                    value={labPatientSearch}
+                    onChange={(e) => {
+                      setLabPatientSearch(e.target.value);
+                      const matched = patients.find(
+                        (p) =>
+                          p.name.toLowerCase() === e.target.value.toLowerCase() ||
+                          p.mobile === e.target.value ||
+                          p.registrationId.toLowerCase() === e.target.value.toLowerCase()
+                      );
+                      if (matched) setLabPatientId(matched.id);
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white pl-8 pr-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                  />
                 </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">VITA / Tooth Shade *</label>
-                  <select
-                    value={selectedShade}
-                    onChange={(e) => setSelectedShade(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-indigo-600 shadow-2xs text-amber-800"
-                  >
-                    {shadeListMaster.map((sh) => (
-                      <option key={sh} value={sh}>{sh}</option>
+                {labPatientSearch && !labPatientId && filteredPatientsForLab.length > 0 && (
+                  <div className="max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg space-y-0.5">
+                    {filteredPatientsForLab.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setLabPatientId(p.id);
+                          setLabPatientSearch(`${p.name} (${p.registrationId}) - 📞 ${p.mobile}`);
+                        }}
+                        className="w-full text-left px-3 py-1.5 rounded-lg hover:bg-indigo-50 flex items-center justify-between text-xs"
+                      >
+                        <span className="font-bold text-slate-800">{p.name} ({p.registrationId})</span>
+                        <span className="font-mono text-[10px] text-slate-500">📞 {p.mobile}</span>
+                      </button>
                     ))}
-                  </select>
+                  </div>
+                )}
+              </div>
+
+              {/* Tooth / Site # */}
+              <div className="space-y-1">
+                <label className="block text-[10px] font-bold uppercase text-slate-500">Tooth / Site # *</label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="e.g. 16, 21-22"
+                    value={labToothNo}
+                    onChange={(e) => setLabToothNo(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setLabOrderToothTarget(true)}
+                    title="Pick from Dental Arch Selector"
+                    className="p-2 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                  >
+                    <Grid className="size-4 text-indigo-600" />
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Dental Laboratory *</label>
+              {/* 1. Dental Laboratory (Type to Add / Searchable / Remove) */}
+              <div className="space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[10px] font-bold uppercase text-slate-700">
+                    1. Dental Laboratory Partner *
+                  </label>
+                  <span className="text-[10px] text-slate-400">Searchable / Type to Save</span>
+                </div>
+                <div className="flex items-center gap-1.5">
                   <select
                     value={selectedLabName}
                     onChange={(e) => setSelectedLabName(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                    className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
                   >
-                    {labListMaster.map((l) => (
-                      <option key={l} value={l}>{l}</option>
+                    {labListMaster.map((lab) => (
+                      <option key={lab} value={lab}>{lab}</option>
                     ))}
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCustomLab(selectedLabName)}
+                    title="Remove selected lab"
+                    className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl border border-slate-200 cursor-pointer"
+                  >
+                    <X className="size-3.5" />
+                  </button>
                 </div>
+                <div className="flex items-center gap-1.5 pt-1">
+                  <input
+                    type="text"
+                    placeholder="+ Type new Dental Laboratory to save..."
+                    value={labSearchText}
+                    onChange={(e) => setLabSearchText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomLab(labSearchText);
+                      }
+                    }}
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAddCustomLab(labSearchText)}
+                    className="px-3 py-1.5 bg-slate-800 text-white rounded-xl font-bold text-xs hover:bg-slate-900 cursor-pointer shadow-2xs"
+                  >
+                    + Add Lab
+                  </button>
+                </div>
+              </div>
 
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Prosthesis Type *</label>
+              {/* 2. Prosthesis Type * (Type to Add / Searchable / Remove) */}
+              <div className="space-y-1 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[10px] font-bold uppercase text-slate-700">
+                    2. Prosthesis Type *
+                  </label>
+                  <span className="text-[10px] text-slate-400">Searchable / Type to Save</span>
+                </div>
+                <div className="flex items-center gap-1.5">
                   <select
                     value={selectedProsthesis}
                     onChange={(e) => setSelectedProsthesis(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs"
+                    className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs"
                   >
                     {prosthListMaster.map((pr) => (
                       <option key={pr} value={pr}>{pr}</option>
                     ))}
                   </select>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCustomProsthesis(selectedProsthesis)}
+                    title="Remove selected prosthesis"
+                    className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl border border-slate-200 cursor-pointer"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5 pt-1">
+                  <input
+                    type="text"
+                    placeholder="+ Type new Prosthesis type to save..."
+                    value={prosthSearchText}
+                    onChange={(e) => setProsthSearchText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomProsthesis(prosthSearchText);
+                      }
+                    }}
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleAddCustomProsthesis(prosthSearchText)}
+                    className="px-3 py-1.5 bg-slate-800 text-white rounded-xl font-bold text-xs hover:bg-slate-900 cursor-pointer shadow-2xs"
+                  >
+                    + Add Type
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Dispatch Date</label>
-                  <input
-                    type="date"
-                    value={labDispatchDate}
-                    onChange={(e) => setLabDispatchDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
-                  />
+              {/* 3. VITA / Tooth Shade & Schematic Outline Button */}
+              <div className="space-y-1 bg-amber-50/50 p-3 rounded-xl border border-amber-200/80">
+                <div className="flex items-center justify-between">
+                  <label className="block text-[10px] font-bold uppercase text-amber-900">
+                    3. VITA / Tooth Shade * & Schematic Mapping
+                  </label>
+                  <span className="text-[10px] text-amber-700 font-bold">Shade Mapping Outline</span>
                 </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Expected Delivery Date *</label>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={selectedShade}
+                    onChange={(e) => setSelectedShade(e.target.value)}
+                    className="flex-1 rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-amber-600 shadow-2xs text-amber-900"
+                  >
+                    {shadeListMaster.map((sh) => (
+                      <option key={sh} value={sh}>{sh}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveCustomShade(selectedShade)}
+                    title="Remove selected shade"
+                    className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl border border-amber-200 cursor-pointer"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                  {/* Schematic Outline Shade Mapping Button (Beside Vita/Tooth Shade) */}
+                  <button
+                    type="button"
+                    onClick={() => setIsShadeMapModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 text-xs font-bold shadow-2xs cursor-pointer whitespace-nowrap"
+                  >
+                    <ImageIcon className="size-3.5" />
+                    <span>Schematic Shade Map</span>
+                  </button>
+                </div>
+                <div className="flex items-center gap-1.5 pt-1">
                   <input
-                    type="date"
-                    value={labExpectedDate}
-                    onChange={(e) => setLabExpectedDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-indigo-600 shadow-2xs"
+                    type="text"
+                    placeholder="+ Type new Shade to save (e.g. BL1, 3M2)..."
+                    value={shadeSearchText}
+                    onChange={(e) => setShadeSearchText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomShade(shadeSearchText);
+                      }
+                    }}
+                    className="flex-1 rounded-xl border border-amber-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-amber-600 shadow-2xs font-mono"
                   />
+                  <button
+                    type="button"
+                    onClick={() => handleAddCustomShade(shadeSearchText)}
+                    className="px-3 py-1.5 bg-amber-800 text-white rounded-xl font-bold text-xs hover:bg-amber-900 cursor-pointer shadow-2xs"
+                  >
+                    + Add Shade
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              {/* 4. Initial Stage */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Initial Stage</label>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                    4. Initial Stage *
+                  </label>
                   <select
                     value={labStatus}
                     onChange={(e) => setLabStatus(e.target.value as any)}
@@ -1751,6 +1820,33 @@ export function WorkdonePage() {
                     value={labCost}
                     onChange={(e) => setLabCost(e.target.value === "" ? "" : Number(e.target.value))}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+              </div>
+
+              {/* Dispatch Date (No Backdated) & Expected Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                    Dispatch Date (No Backdating Allowed) *
+                  </label>
+                  <input
+                    type="date"
+                    min={todayIso}
+                    value={labDispatchDate}
+                    onChange={(e) => setLabDispatchDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Expected Delivery Date *</label>
+                  <input
+                    type="date"
+                    min={labDispatchDate || todayIso}
+                    value={labExpectedDate}
+                    onChange={(e) => setLabExpectedDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-indigo-600 shadow-2xs"
                   />
                 </div>
               </div>
@@ -1787,6 +1883,132 @@ export function WorkdonePage() {
         </div>
       )}
 
+      {/* 6. SCHEMATIC TEETH OUTLINE SHADE MAPPING MODAL (SVG CROWN PROFILES) */}
+      {isShadeMapModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs font-sans max-h-[95vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-100 shadow-2xs">
+                  <Palette className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-foreground">
+                    Schematic Tooth Outline & Multi-Zone Shade Mapping
+                  </h3>
+                  <p className="text-[10px] text-muted-foreground font-medium">
+                    Map Gingival, Body, and Incisal gradient shades for the dental ceramic technician.
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setIsShadeMapModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <span className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">
+                  Select Target Tooth Profiles (Multiple Supported):
+                </span>
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {SCHEMATIC_TEETH.map((tooth) => {
+                    const isSelected = selectedShadeTeeth.includes(tooth.id);
+                    return (
+                      <button
+                        key={tooth.id}
+                        type="button"
+                        onClick={() => {
+                          if (isSelected) {
+                            if (selectedShadeTeeth.length > 1) {
+                              setSelectedShadeTeeth(selectedShadeTeeth.filter((t) => t !== tooth.id));
+                            }
+                          } else {
+                            setSelectedShadeTeeth([...selectedShadeTeeth, tooth.id]);
+                          }
+                        }}
+                        className={`p-2 rounded-xl border flex flex-col items-center gap-1 transition cursor-pointer shadow-2xs ${
+                          isSelected
+                            ? "bg-amber-50 border-amber-400 text-amber-950 font-bold scale-102"
+                            : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
+                        }`}
+                      >
+                        <svg viewBox="0 0 100 100" className="size-12 drop-shadow-xs">
+                          <path
+                            d={tooth.path}
+                            fill={isSelected ? "#fef3c7" : "#f8fafc"}
+                            stroke={isSelected ? "#d97706" : "#475569"}
+                            strokeWidth="3.5"
+                          />
+                        </svg>
+                        <span className="text-[9px] text-center leading-tight truncate w-full">{tooth.name.split(" ")[1] || tooth.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3-Zone Shade Assignment */}
+              <div className="grid grid-cols-3 gap-3 bg-amber-50/60 p-3.5 rounded-xl border border-amber-200">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-amber-900 mb-1">Cervical (Gingival 1/3)</label>
+                  <select
+                    value={shadeGingival}
+                    onChange={(e) => setShadeGingival(e.target.value)}
+                    className="w-full rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold"
+                  >
+                    {shadeListMaster.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-amber-900 mb-1">Middle (Body 1/3)</label>
+                  <select
+                    value={shadeBody}
+                    onChange={(e) => setShadeBody(e.target.value)}
+                    className="w-full rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold"
+                  >
+                    {shadeListMaster.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-amber-900 mb-1">Incisal / Occlusal 1/3</label>
+                  <select
+                    value={shadeIncisal}
+                    onChange={(e) => setShadeIncisal(e.target.value)}
+                    className="w-full rounded-xl border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold"
+                  >
+                    {shadeListMaster.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                  Esthetic Characterization / Staining Notes
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Mild white decalcification spots, prominent mamelons, high translucency..."
+                  value={shadeCharacterization}
+                  onChange={(e) => setShadeCharacterization(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-amber-500 shadow-2xs font-medium"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsShadeMapModalOpen(false)}
+                className="px-5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs cursor-pointer shadow-xs"
+              >
+                Apply Shade Mapping ✓
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Lab Order Tooth Selector Modal */}
       {labOrderToothTarget && (
         <ToothSelectorModal
@@ -1797,11 +2019,10 @@ export function WorkdonePage() {
         />
       )}
 
-      {/* 4. REFINED WORKDONE FORM MODAL WITH MAXIMIZED DESCRIPTION SPACE */}
+      {/* 7. REFINED WORKDONE FORM MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[720px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans">
-            {/* Modal Top Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1848,7 +2069,12 @@ export function WorkdonePage() {
                 </label>
                 <select
                   value={selectedPatientId}
-                  onChange={(e) => handlePatientSelectChange(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedPatientId(e.target.value);
+                    setActivePatientId(e.target.value);
+                    localStorage.setItem("clinic_active_patient_id", e.target.value);
+                    loadPlannedProceduresForPatient(e.target.value);
+                  }}
                   className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                 >
                   <option value="">-- Choose Patient --</option>
@@ -1861,7 +2087,7 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* ONE-CLICK CLINICAL PROTOCOLS BAR */}
+            {/* Protocols Bar */}
             <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1.5 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1.5 uppercase tracking-wider">
@@ -1884,7 +2110,7 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* Quick Suggestions from Planned Procedures */}
+            {/* Planned Procedures */}
             {plannedProcedures.length > 0 && (
               <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-1.5 shadow-2xs">
                 <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">
@@ -1910,7 +2136,7 @@ export function WorkdonePage() {
               </div>
             )}
 
-            {/* EXPANDED OPERATIVE ENTRIES TABLE (Maximized Space for Description) */}
+            {/* Work Log Rows Table */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
@@ -1987,7 +2213,7 @@ export function WorkdonePage() {
                             />
                           </td>
 
-                          {/* 1. ENDO MODULE COLUMN */}
+                          {/* Endo Button */}
                           <td className="p-2.5 relative text-center">
                             <button
                               type="button"
@@ -2111,7 +2337,7 @@ export function WorkdonePage() {
                             )}
                           </td>
 
-                          {/* 2. IMPLANT MODULE COLUMN */}
+                          {/* Implant Button */}
                           <td className="p-2.5 relative text-center">
                             <button
                               type="button"
@@ -2283,7 +2509,7 @@ export function WorkdonePage() {
                             )}
                           </td>
 
-                          {/* Next Appointment (Tightened Layout) */}
+                          {/* Next Appointment */}
                           <td className="p-2.5">
                             <div className="flex items-center gap-1 w-48">
                               <input
@@ -2337,7 +2563,7 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* RELOCATED: INSTANT POST-OP PDF & WHATSAPP SHARING HUB (On this page) */}
+            {/* Post-Op PDF Hub */}
             <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/70 via-purple-50/40 to-white p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
@@ -2381,7 +2607,7 @@ export function WorkdonePage() {
                       patientId: selectedPatientId,
                       patientName: activePatient?.name || "Patient",
                       registrationId: activePatient?.registrationId || "—",
-                      date: latestRow?.date || new Date().toISOString().split("T")[0],
+                      date: latestRow?.date || todayIso,
                       procedureDone: latestRow?.procedureDone || "Dental Treatment",
                       status: treatmentStatus,
                     };
@@ -2396,7 +2622,7 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* Treatment Status Section with Follow-Up Button */}
+            {/* Treatment Status */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div>
                 <span className="font-extrabold text-slate-900 block text-xs">Treatment Status</span>
