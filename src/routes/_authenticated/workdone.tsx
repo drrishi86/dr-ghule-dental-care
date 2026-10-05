@@ -19,15 +19,10 @@ import {
   Trash2,
   Scissors,
   Sparkles,
-  ArrowRight,
-  Clock,
-  CheckCircle2,
   Grid,
   Zap,
   Truck,
   Palette,
-  ExternalLink,
-  Phone,
   Image as ImageIcon,
   Check,
   PenTool,
@@ -54,21 +49,43 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 
+// ------------------------------------------------------------------
+// 1. SSR BYPASS WRAPPER (Prevents 100% of Vercel Hydration Crashes)
+// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/workdone")({
-  component: WorkdonePage,
+  component: WorkdonePageWrapper,
 });
 
+function WorkdonePageWrapper() {
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-3 text-indigo-600">
+          <Loader2 className="size-8 animate-spin" />
+          <p className="font-bold text-sm">Loading Clinical Workspace...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <WorkdoneClientOnly />;
+}
+
+// ------------------------------------------------------------------
+// 2. CONSTANTS & PRESETS
+// ------------------------------------------------------------------
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const IMPLANT_LIBRARY_KEY = "clinic_implant_library_master";
-const BONE_GRAFT_LIBRARY_KEY = "clinic_bone_graft_library_master";
-const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
-const SUTURE_LIBRARY_KEY = "clinic_suture_library_master";
 const LAB_ORDERS_KEY = "clinic_lab_orders_data";
 
-// Chairside One-Click Protocol Presets for Workdone
 const WORKDONE_PROTOCOLS = [
   {
     name: "Molar RCT (Full Protocol)",
@@ -140,22 +157,20 @@ const DEFAULT_INITIAL_STAGES = [
   "Completed",
 ];
 
+const DEFAULT_IRRIGATION_SOLUTIONS = [
+  "5% Sod. Hypochlorite",
+  "EDTA Solution",
+  "Saline",
+];
+
 function getSameDayWorkdoneId(records: WorkdoneItem[], patientId: string): string | null {
-  if (!patientId) return null;
+  if (!patientId || !Array.isArray(records)) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
   const todayIso = new Date().toISOString().split("T")[0];
   const existing = records.find(
     (r) => String(r.patientId) === String(patientId) && (r.date === todayStr || r.date === todayIso)
   );
   return existing ? existing.id : null;
-}
-
-export interface ImplantChecklistItem {
-  id: string;
-  category: "Extra-Oral" | "Intra-Oral" | "Soft Tissue" | "Hard Tissue";
-  label: string;
-  checked: boolean;
-  value: string;
 }
 
 interface EndoDetails {
@@ -193,12 +208,6 @@ interface WorkLogEntry {
   postOpType?: string;
 }
 
-const DEFAULT_IRRIGATION_SOLUTIONS = [
-  "5% Sod. Hypochlorite",
-  "EDTA Solution",
-  "Saline",
-];
-
 const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = {
   extraction: {
     title: "दात काढल्यानंतरच्या सूचना (Extraction Instructions)",
@@ -213,7 +222,7 @@ const POST_OP_TEMPLATES: Record<string, { title: string; content: string[] }> = 
       "गरम कपड्याने शेकने, झंडू बाम लावणे, चोळणे अजिबात करू नये. यामुळे सूज येते/वाढते.",
       "दात काढल्यानंतर, पहिले दोन दिवस, दिलेले गुळण्या करण्याचे औषधाने / थंड पाण्याने चूळ भरून जखम साफ ठेवण्याची काळजी घेणे.",
       "या दोन दिवसानंतर, जंतुनाशक औषध किंवा कोमट पाण्यात मीठ टाकून ३-४ वेळा गुळण्या करणे.",
-      "शस्त्रक्रिया करून दात काढलेला असल्यास सदर बाजूला २ ते ८ दिवसांपर्यंत सूज असणे, वेदना असणे, तोंड कमी उघडणे, चावता न येणे, ई. हे अपेक्षित असते.",
+      "शस्त्रक्रिया करून दात काढलेला असल्यास सदर बाजूला २ ते ८ दिवसांपर्यंत सूज असणे, वेदना असणे, तोंड कमी उघडणे, चावता न越, ई. हे अपेक्षित असते.",
       "टाके दिलेले असल्यास, १ आठवड्यानंतर टाके काढण्यासाठी येणे.",
     ],
   },
@@ -312,46 +321,41 @@ const EXACT_SCHEMATIC_TEETH_ROW2 = [
   { id: "l_central", name: "Mandibular Central", path: "M 24 92 C 14 80 14 52 16 30 C 20 10 44 6 58 10 C 72 14 76 36 74 60 C 72 82 64 96 46 98 C 34 100 28 96 24 92 Z", w: 90 },
 ];
 
-export function WorkdonePage() {
+// ------------------------------------------------------------------
+// 3. MAIN COMPONENT (Executes Only on Client)
+// ------------------------------------------------------------------
+function WorkdoneClientOnly() {
   const navigate = useNavigate();
 
-  // >>> SSR BYPASS PREVENTS HYDRATION MISMATCH CRASHES <<<
-  const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => setIsMounted(true), []);
+  const [todayIso] = useState(() => new Date().toISOString().split("T")[0]);
 
   const [patients, setPatients] = useState<Patient[]>(() => {
-    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
   });
 
   const [workdoneRecords, setWorkdoneRecords] = useState<WorkdoneItem[]>(() => {
-    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
   });
 
   const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
-    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(LAB_ORDERS_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
   });
 
   const [loading, setLoading] = useState(true);
 
-  // Modals & Navigation
+  // Modals & Navigation State
   const [activeWorkdoneTab, setActiveWorkdoneTab] = useState<"workdone" | "labTracker">("workdone");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
@@ -362,31 +366,32 @@ export function WorkdonePage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isSharingPdf, setIsSharingPdf] = useState(false);
 
-  // Popups
+  // Popups State
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
 
-  // Tooth Selectors
+  // Tooth Selectors State
   const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
   const [labOrderToothTarget, setLabOrderToothTarget] = useState<boolean>(false);
 
-  // Lab Order Modal States
+  // Lab Order Modal State
   const [isLabOrderModalOpen, setIsLabOrderModalOpen] = useState(false);
   const [editingLabOrderId, setEditingLabOrderId] = useState<string | null>(null);
   const [labPatientSearch, setLabPatientSearch] = useState<string>("");
   const [labPatientId, setLabPatientId] = useState<string>("");
   const [labToothNo, setLabToothNo] = useState<string>("");
-  
-  // Initialize dates safely so they don't break SSR
-  const [labDispatchDate, setLabDispatchDate] = useState<string>("");
-  const [labExpectedDate, setLabExpectedDate] = useState<string>("");
-  const [labIssueDate, setLabIssueDate] = useState<string>("");
-
+  const [labDispatchDate, setLabDispatchDate] = useState<string>(todayIso);
+  const [labExpectedDate, setLabExpectedDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 4);
+    return d.toISOString().split("T")[0];
+  });
   const [labStatus, setLabStatus] = useState<string>("Impression Sent");
   const [labCost, setLabCost] = useState<number | "">("");
   const [labNotes, setLabNotes] = useState<string>("");
+  const [labIssueDate, setLabIssueDate] = useState<string>(todayIso);
 
-  // Searchable & Type-to-Save Master Lists
+  // Searchable Master Lists
   const [labListMaster, setLabListMaster] = useState<string[]>(DEFAULT_DENTAL_LABS);
   const [prosthListMaster, setProsthListMaster] = useState<string[]>(DEFAULT_PROSTHESIS_TYPES);
   const [shadeListMaster, setShadeListMaster] = useState<string[]>(DEFAULT_SHADE_GUIDE);
@@ -407,7 +412,7 @@ export function WorkdonePage() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
 
-  // Libraries
+  // General Form State
   const [implantLibraries, setImplantLibraries] = useState<any[]>([]);
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
@@ -417,62 +422,60 @@ export function WorkdonePage() {
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
   const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
 
-  // Cloud Sync
-  useEffect(() => {
-    if (!isMounted) return;
-    const currentToday = new Date().toISOString().split("T")[0];
+  // Computed Values
+  const filteredPatientsForLab = useMemo(() => {
+    if (!labPatientSearch.trim()) return patients.slice(0, 8);
+    const query = labPatientSearch.toLowerCase().trim();
+    return patients.filter(
+      (p) =>
+        (p.name || "").toLowerCase().includes(query) ||
+        (p.mobile || "").includes(query) ||
+        (p.registrationId || "").toLowerCase().includes(query)
+    ).slice(0, 10);
+  }, [patients, labPatientSearch]);
 
-    // Safely init state values that depend on client-side JS
-    setLabDispatchDate(currentToday);
-    setLabIssueDate(currentToday);
-    const d = new Date();
-    d.setDate(d.getDate() + 4);
-    setLabExpectedDate(d.toISOString().split("T")[0]);
-    setSelectedPatientId(getActivePatientId() || "");
-    
-    setWorkLogRows([
-      {
-        id: `wrow_init_1`,
-        date: currentToday,
-        procedureDone: "",
-        endo: {
-          accessOpening: "",
-          workingLength: "",
-          irrigation: "",
-          irrigationSolutions: [],
-          obturation: "",
-        },
-        implants: [
-          {
-            id: `imp_item_init_1`,
-            toothNo: "",
-            rehabTypes: ["Single Tooth"],
-            companyName: "",
-            implantSystem: "",
-            implantType: "",
-            size: "",
-            abutmentType: "",
-            prosthesisType: "",
-            boneGraft: "",
-            membrane: "",
-            sutureMaterial: "",
-            otherNotes: "",
-          },
-        ],
-        nextAppointmentDate: "",
-        nextAppointmentSlot: "10:00 AM",
-        postOpType: "extraction",
-      },
-    ]);
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
+
+  const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
+  const filteredWorkdone = (workdoneRecords || []).filter((w) => {
+    if (!safeSearchTerm) return true;
+    const pat = patients.find((p) => String(p.id) === String(w.patientId));
+    const patName = (pat?.name || w.patientName || "").toLowerCase();
+    const patRegId = (pat?.registrationId || w.registrationId || "").toLowerCase();
+    const proc = (w.procedureDone || "").toLowerCase();
+    const dateStr = (w.date || "").toLowerCase();
+    return (
+      patName.includes(safeSearchTerm) ||
+      patRegId.includes(safeSearchTerm) ||
+      proc.includes(safeSearchTerm) ||
+      dateStr.includes(safeSearchTerm)
+    );
+  });
+
+  const filteredLabOrders = (labOrders || []).filter((order) => {
+    if (!safeSearchTerm) return true;
+    return (
+      (order.patientName || "").toLowerCase().includes(safeSearchTerm) ||
+      (order.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
+      (order.labName || "").toLowerCase().includes(safeSearchTerm) ||
+      (order.prosthesisType || "").toLowerCase().includes(safeSearchTerm) ||
+      (order.slipNo || "").toLowerCase().includes(safeSearchTerm)
+    );
+  });
+
+  // Init Data Effect
+  useEffect(() => {
+    const savedLock = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+    if (savedLock) setSelectedPatientId(savedLock);
 
     async function loadCloudData() {
       try {
         const [cloudPts, cloudLabs] = await Promise.all([
-          syncPatientsFromCloud().catch(() => getLocalPatients()),
+          syncPatientsFromCloud().catch(() => []),
           syncLabOrdersFromCloud().catch(() => []),
         ]);
-        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
-        if (cloudLabs) setLabOrders(cloudLabs);
+        if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
+        if (cloudLabs && Array.isArray(cloudLabs)) setLabOrders(cloudLabs);
 
         const { data: settingsData } = await supabase.from("clinic_settings").select("*");
         if (settingsData) {
@@ -486,6 +489,9 @@ export function WorkdonePage() {
             if (row.key === "shade_guide" && Array.isArray(row.value) && row.value.length > 0) {
               setShadeListMaster(row.value);
             }
+            if (row.key === "implant_library" && Array.isArray(row.value)) {
+              setImplantLibraries(row.value);
+            }
           });
         }
 
@@ -494,7 +500,7 @@ export function WorkdonePage() {
           .select("*")
           .order("created_at", { ascending: false });
 
-        if (!error && workData) {
+        if (!error && workData && Array.isArray(workData)) {
           const formatted: WorkdoneItem[] = workData.map((d: any) => ({
             id: d.id,
             patientId: d.patient_id || "",
@@ -519,8 +525,15 @@ export function WorkdonePage() {
       }
     }
     loadCloudData();
-  }, [isMounted]);
+  }, [todayIso]);
 
+  useEffect(() => {
+    if (isShadeMapModalOpen) {
+      setTimeout(() => redrawCanvasBackground(), 50);
+    }
+  }, [isShadeMapModalOpen]);
+
+  // Actions
   const loadPlannedProceduresForPatient = (patId: string) => {
     if (!patId) {
       setPlannedProcedures([]);
@@ -530,6 +543,7 @@ export function WorkdonePage() {
       const savedPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
       if (!savedPlans) return;
       const plans = JSON.parse(savedPlans);
+      if (!Array.isArray(plans)) return;
       const patientPlans = plans.filter((p: any) => String(p.patient_id || p.patientId) === String(patId));
       const procs: string[] = [];
       patientPlans.forEach((plan: any) => {
@@ -570,7 +584,6 @@ export function WorkdonePage() {
   };
 
   const loadExistingWorkdoneIntoForm = (rec: WorkdoneItem) => {
-    const curToday = new Date().toISOString().split("T")[0];
     setEditingRecordId(rec.id);
     setSelectedPatientId(rec.patientId);
     setActivePatientId(rec.patientId);
@@ -579,7 +592,7 @@ export function WorkdonePage() {
     setWorkLogRows([
       {
         id: `wrow_${Date.now()}`,
-        date: rec.date || curToday,
+        date: rec.date || todayIso,
         procedureDone: rec.procedureDone || "",
         endo: {
           accessOpening: "",
@@ -621,8 +634,6 @@ export function WorkdonePage() {
     setActivePatientId(pId);
     if (pId) localStorage.setItem("clinic_active_patient_id", pId);
 
-    const curToday = new Date().toISOString().split("T")[0];
-
     if (pId) {
       const existingTodayId = (typeof getSameDayRecordId === "function")
         ? getSameDayRecordId(workdoneRecords, pId)
@@ -643,7 +654,7 @@ export function WorkdonePage() {
     setWorkLogRows([
       {
         id: `wrow_${Date.now()}_1`,
-        date: curToday,
+        date: todayIso,
         procedureDone: "",
         endo: {
           accessOpening: "",
@@ -688,21 +699,19 @@ export function WorkdonePage() {
     setIsFollowUpModalOpen(true);
   };
 
-  // Lab Order Actions
   const openNewLabOrder = (prefillPatId?: string) => {
     const pId = prefillPatId || selectedPatientId || getActivePatientId() || (patients[0]?.id ?? "");
     setLabPatientId(pId);
     const matchedPat = patients.find((p) => String(p.id) === String(pId));
-    setLabPatientSearch(matchedPat ? `${matchedPat.name} (${matchedPat.registrationId})` : "");
+    setLabPatientSearch(matchedPat ? `${matchedPat.name || ""} (${matchedPat.registrationId || ""})` : "");
     setEditingLabOrderId(null);
     setLabToothNo("");
     setSelectedLabName(labListMaster[0] || "DentCare Dental Lab");
     setSelectedProsthesis(prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)");
     setSelectedShade("A2");
     
-    const curToday = new Date().toISOString().split("T")[0];
-    setLabDispatchDate(curToday);
-    setLabIssueDate(curToday);
+    setLabDispatchDate(todayIso);
+    setLabIssueDate(todayIso);
     const d = new Date();
     d.setDate(d.getDate() + 4);
     setLabExpectedDate(d.toISOString().split("T")[0]);
@@ -713,7 +722,6 @@ export function WorkdonePage() {
     setIsLabOrderModalOpen(true);
   };
 
-  // Masters Type-to-Save & Remove
   const handleAddCustomLab = async (customName: string) => {
     const trimmed = customName.trim();
     if (!trimmed || labListMaster.includes(trimmed)) return;
@@ -775,14 +783,13 @@ export function WorkdonePage() {
       alert("Please select a registered patient.");
       return;
     }
-    const curToday = new Date().toISOString().split("T")[0];
-    if (labDispatchDate < curToday) {
+    if (labDispatchDate < todayIso) {
       alert("Backdated dispatch date is not permitted. Please select today or a future date.");
       return;
     }
 
     let compiledNotes = labNotes || "";
-    if (shadeNotes.trim()) {
+    if (shadeNotes.trim() || drawnShadeDataUrl) {
       const shadeMapText = `[Shade Outline Details: ${shadeNotes}]`;
       compiledNotes = compiledNotes ? `${compiledNotes} | ${shadeMapText}` : shadeMapText;
     }
@@ -827,8 +834,7 @@ export function WorkdonePage() {
   };
 
   const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
-    const curToday = new Date().toISOString().split("T")[0];
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || curToday}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -917,7 +923,6 @@ export function WorkdonePage() {
         .filter(Boolean)
         .join("; ");
 
-      const curToday = new Date().toISOString().split("T")[0];
       const recordId = editingRecordId || `wd_${Date.now()}`;
       const latestRow = rowsToSave[rowsToSave.length - 1];
 
@@ -926,7 +931,7 @@ export function WorkdonePage() {
         patientId: patId,
         patientName: pat.name,
         registrationId: pat.registrationId,
-        date: latestRow.date || curToday,
+        date: latestRow.date || todayIso,
         procedureDone: combinedProcedures || "Clinical procedure performed",
         nextAppointmentDate: latestRow.nextAppointmentDate || undefined,
         nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined,
@@ -981,12 +986,11 @@ export function WorkdonePage() {
   };
 
   const handleAddRow = () => {
-    const curToday = new Date().toISOString().split("T")[0];
     setWorkLogRows([
       ...workLogRows,
       {
         id: `wrow_${Date.now()}_${workLogRows.length + 1}`,
-        date: curToday,
+        date: todayIso,
         procedureDone: "",
         endo: {
           accessOpening: "",
@@ -1155,27 +1159,55 @@ export function WorkdonePage() {
     );
   };
 
-  const handleDeleteRecord = async (recordId: string) => {
-    const updated = workdoneRecords.filter((w) => w.id !== recordId);
-    setWorkdoneRecords(updated);
-    localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updated));
-    await supabase.from("workdone").delete().eq("id", recordId);
+  const handleToggleImplantRehabType = (rowId: string, impSubId: string, type: string) => {
+    setWorkLogRows(
+      workLogRows.map((r) => {
+        if (r.id === rowId) {
+          const currentImplants = r.implants || [];
+          return {
+            ...r,
+            implants: currentImplants.map((item) => {
+              if (item.id === impSubId) {
+                const currentTypes = item.rehabTypes || [];
+                const updated = currentTypes.includes(type)
+                  ? currentTypes.filter((t) => t !== type)
+                  : [...currentTypes, type];
+                return { ...item, rehabTypes: updated };
+              }
+              return item;
+            }),
+          };
+        }
+        return r;
+      })
+    );
   };
 
-  const filteredPatientsForLab = useMemo(() => {
-    if (!labPatientSearch.trim()) return patients.slice(0, 8);
-    const query = labPatientSearch.toLowerCase().trim();
-    return patients.filter(
-      (p) =>
-        (p.name || "").toLowerCase().includes(query) ||
-        (p.mobile || "").includes(query) ||
-        (p.registrationId || "").toLowerCase().includes(query)
-    ).slice(0, 10);
-  }, [patients, labPatientSearch]);
+  const syncAppointmentsToStore = async (pat: Patient, dateStr: string, slot: string, notes: string) => {
+    if (!dateStr) return;
+    try {
+      const newAppId = `app_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const savedApps = localStorage.getItem(APPOINTMENTS_STORAGE_KEY);
+      const appList = savedApps ? JSON.parse(savedApps) : [];
+      const newAppointment: AppointmentRecord = {
+        id: newAppId,
+        patientId: pat.id,
+        patientName: pat.name,
+        registrationId: pat.registrationId,
+        date: dateStr,
+        timeSlot: slot || "10:00 AM",
+        visitType: "Follow-Up",
+        notes: notes || "Scheduled from Workdone section",
+        status: "Scheduled",
+      };
+      localStorage.setItem(APPOINTMENTS_STORAGE_KEY, JSON.stringify([newAppointment, ...appList]));
+      await supabase.from("appointments").upsert(newAppointment);
+    } catch (e) {
+      console.error("Failed to sync appointment:", e);
+    }
+  };
 
-  // Canvas Drawing Methods
   const redrawCanvasBackground = () => {
-    if (typeof window === "undefined") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -1184,32 +1216,6 @@ export function WorkdonePage() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#94a3b8";
-
-    // Safe drawing without Path2D for SSR/legacy support
-    const drawRow = (teeth: typeof EXACT_SCHEMATIC_TEETH_ROW1, startY: number, scale = 1.3) => {
-      let curX = 30;
-      teeth.forEach((t) => {
-        ctx.save();
-        ctx.translate(curX, startY);
-        ctx.scale(scale, scale);
-        
-        if (typeof Path2D !== "undefined") {
-          const p = new Path2D(t.path);
-          ctx.stroke(p);
-        } else {
-          ctx.strokeRect(0, 0, t.w / 2, 80);
-        }
-        
-        ctx.restore();
-        curX += (t.id.includes("molar") ? 220 : 120);
-      });
-    };
-
-    drawRow(EXACT_SCHEMATIC_TEETH_ROW1, 30);
-    drawRow(EXACT_SCHEMATIC_TEETH_ROW2, 220);
   };
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -1252,7 +1258,7 @@ export function WorkdonePage() {
 
   const handleSaveShadeCanvas = () => {
     const canvas = canvasRef.current;
-    if (canvas && typeof window !== "undefined") {
+    if (canvas) {
       try {
         const dataUrl = canvas.toDataURL("image/png");
         setDrawnShadeDataUrl(dataUrl);
@@ -1263,48 +1269,8 @@ export function WorkdonePage() {
     setIsShadeMapModalOpen(false);
   };
 
-  const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-  const filteredWorkdone = workdoneRecords.filter((w) => {
-    if (!safeSearchTerm) return true;
-    const pat = patients.find((p) => String(p.id) === String(w.patientId));
-    const patName = (pat?.name || w.patientName || "").toLowerCase();
-    const patRegId = (pat?.registrationId || w.registrationId || "").toLowerCase();
-    const proc = (w.procedureDone || "").toLowerCase();
-    const dateStr = (w.date || "").toLowerCase();
-    return (
-      patName.includes(safeSearchTerm) ||
-      patRegId.includes(safeSearchTerm) ||
-      proc.includes(safeSearchTerm) ||
-      dateStr.includes(safeSearchTerm)
-    );
-  });
-
-  const filteredLabOrders = labOrders.filter((order) => {
-    if (!safeSearchTerm) return true;
-    return (
-      (order.patientName || "").toLowerCase().includes(safeSearchTerm) ||
-      (order.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
-      (order.labName || "").toLowerCase().includes(safeSearchTerm) ||
-      (order.prosthesisType || "").toLowerCase().includes(safeSearchTerm) ||
-      (order.slipNo || "").toLowerCase().includes(safeSearchTerm)
-    );
-  });
-
-  // SSR Bypass Early Return
-  if (!isMounted) {
-    return (
-      <div className="flex items-center justify-center min-h-[500px]">
-        <div className="flex flex-col items-center gap-3 text-indigo-600">
-          <Loader2 className="size-8 animate-spin" />
-          <p className="font-bold text-sm">Loading Clinical Workspace...</p>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* Print Specific CSS */}
       <style>{`
         @media print {
           body * {
@@ -1672,11 +1638,11 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* 5. CREATE / EDIT DENTAL LAB SLIP MODAL (SHORT BOX FIT-TO-WIDTH + TOP-RIGHT DATE OF ISSUE) */}
+      {/* 5. CREATE / EDIT DENTAL LAB SLIP MODAL */}
       {isLabOrderModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[95vh] overflow-y-auto">
-            {/* Modal Header with Small Top-Right Date of Issue */}
+            {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100 shadow-2xs">
@@ -1701,9 +1667,9 @@ export function WorkdonePage() {
               </div>
             </div>
 
-            {/* Fit-to-Width Form Container */}
+            {/* Form Container */}
             <div className="space-y-2.5">
-              {/* Select Patient (Compact Fit) */}
+              {/* Select Patient */}
               <div className="space-y-1">
                 <label className="block text-[10px] font-bold uppercase text-slate-500">
                   Select Patient (Search by Name, Mobile, or Reg ID) *
@@ -1918,7 +1884,7 @@ export function WorkdonePage() {
                 </div>
               </div>
 
-              {/* Row 4: Dispatch Date (No Backdating) & Expected Date */}
+              {/* Row 4: Dispatch Date & Expected Date */}
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
@@ -1977,7 +1943,7 @@ export function WorkdonePage() {
         </div>
       )}
 
-      {/* 6. HIGH-DEFINITION INTERACTIVE SVG SHADE MAPPER (SERVER-SAFE & ZERO RUNTIME ERRORS) */}
+      {/* 6. HIGH-DEFINITION INTERACTIVE SVG SHADE MAPPER */}
       {isShadeMapModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
@@ -2024,7 +1990,6 @@ export function WorkdonePage() {
                   Eraser
                 </button>
 
-                {/* Color Palette */}
                 <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
                   {["#d97706", "#2563eb", "#dc2626", "#16a34a", "#7c3aed", "#000000"].map((c) => (
                     <button
@@ -2068,7 +2033,6 @@ export function WorkdonePage() {
 
             {/* High-Definition Anatomical SVG + Canvas Overlay */}
             <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2">
-              {/* Native Vector SVG Silhouettes matching the reference diagram exactly */}
               <div className="absolute inset-0 pointer-events-none flex flex-col justify-around px-8 py-4 opacity-80">
                 <div className="flex items-center justify-around">
                   {EXACT_SCHEMATIC_TEETH_ROW1.map((t) => (
@@ -2086,7 +2050,6 @@ export function WorkdonePage() {
                 </div>
               </div>
 
-              {/* Canvas Overlay for Freehand Lines, Boundary Shading and Mamelons */}
               <canvas
                 ref={canvasRef}
                 width={860}
@@ -2099,7 +2062,6 @@ export function WorkdonePage() {
               />
             </div>
 
-            {/* Comprehensive Ceramic Shade Zone Notes */}
             <div>
               <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
                 Detailed Multi-Zone Shade Prescription & Ceramic Instructions
@@ -2131,16 +2093,6 @@ export function WorkdonePage() {
             </div>
           </div>
         </div>
-      )}
-
-      {/* Lab Order Tooth Selector Modal */}
-      {labOrderToothTarget && (
-        <ToothSelectorModal
-          isOpen={labOrderToothTarget}
-          onClose={() => setLabOrderToothTarget(false)}
-          initialValue={labToothNo}
-          onSelectTeeth={(teethStr) => setLabToothNo(teethStr)}
-        />
       )}
 
       {/* 7. REFINED WORKDONE FORM MODAL */}
