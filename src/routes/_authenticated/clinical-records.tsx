@@ -66,6 +66,7 @@ const DIAGNOSIS_MASTER_KEY = "clinic_diagnosis_master";
 const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
 const IMPLANT_CHECKLIST_TEMPLATE_KEY = "clinic_implant_checklist_template";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
+const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 
 export interface ImplantChecklistItem {
   id: string;
@@ -685,10 +686,13 @@ export function ClinicalRecordsPage() {
     compiledClinicalNotes = `${compiledClinicalNotes} | ${archStatusSummary}`;
 
     const recordId = editingRecordId || `rec_${Date.now()}`;
+    const originalRecord = records.find(r => r.id === editingRecordId);
+    const recordDate = originalRecord ? originalRecord.date : new Date().toLocaleDateString("en-IN");
+
     const newRecord: ClinicalRecord = {
       id: recordId,
       patientId: selectedPatientId,
-      date: new Date().toLocaleDateString("en-IN"),
+      date: recordDate,
       chiefComplaint,
       historyOfPresentIllness,
       pastMedicalHistory: selectedMedicalHistory,
@@ -726,10 +730,14 @@ export function ClinicalRecordsPage() {
       clinicalNotes: compiledClinicalNotes,
     };
 
-    await upsertClinicalRecordToCloud(newRecord);
-    const updatedRecords = await syncClinicalRecordsFromCloud();
+    // 1. INSTANT OPTIMISTIC LOCAL UPDATE
+    let updatedRecords;
+    if (editingRecordId) {
+      updatedRecords = records.map((r) => (r.id === editingRecordId ? newRecord : r));
+    } else {
+      updatedRecords = [newRecord, ...records];
+    }
     setRecords(updatedRecords);
-
     localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
 
     if (activePatient) {
@@ -737,15 +745,40 @@ export function ClinicalRecordsPage() {
         ...activePatient,
         medicalHistory: selectedMedicalHistory,
       };
-      await upsertPatientToCloud(updatedPat);
-      const refreshedPts = await syncPatientsFromCloud();
-      setPatients(refreshedPts);
+      const updatedPts = patients.map((p) => (p.id === updatedPat.id ? updatedPat : p));
+      setPatients(updatedPts);
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts));
     }
 
+    // Trigger UI Banner Update instantly
     setActivePatientId(selectedPatientId);
     localStorage.setItem("clinic_active_patient_id", selectedPatientId);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsFormOpen(false);
+
+    // 2. BACKGROUND CLOUD SYNC
+    upsertClinicalRecordToCloud(newRecord).then(async () => {
+      const serverRecs = await syncClinicalRecordsFromCloud();
+      if (serverRecs && serverRecs.length > 0) {
+        setRecords(serverRecs);
+        localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(serverRecs));
+      }
+    });
+
+    if (activePatient) {
+      const updatedPat: any = {
+        ...activePatient,
+        medicalHistory: selectedMedicalHistory,
+      };
+      upsertPatientToCloud(updatedPat).then(async () => {
+        const serverPts = await syncPatientsFromCloud();
+        if (serverPts && serverPts.length > 0) {
+          setPatients(serverPts);
+          localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(serverPts));
+          window.dispatchEvent(new Event("clinic_active_patient_changed"));
+        }
+      });
+    }
 
     if (proceedToReports) {
       localStorage.setItem("clinic_auto_open_report", "true");
@@ -2504,7 +2537,7 @@ export function ClinicalRecordsPage() {
               })()}
 
               <div className="space-y-2 text-slate-800">
-                <p><strong>Chief Complaint:</strong> {viewResultChiefComplaint(viewRecord)}</p>
+                <p><strong>Chief Complaint:</strong> {viewRecord.chiefComplaint}</p>
                 {viewRecord.historyOfPresentIllness && <p><strong>HPI:</strong> {viewRecord.historyOfPresentIllness}</p>}
                 {viewRecord.pastMedicalHistory && viewRecord.pastMedicalHistory.length > 0 && (
                   <p><strong>Medical History:</strong> {viewRecord.pastMedicalHistory.join(", ")}</p>
@@ -2544,8 +2577,4 @@ export function ClinicalRecordsPage() {
       )}
     </div>
   );
-}
-
-function viewResultChiefComplaint(rec: ClinicalRecord) {
-  return rec.chiefComplaint;
 }
