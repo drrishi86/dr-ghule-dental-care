@@ -153,17 +153,19 @@ export function AuthenticatedLayout() {
       }
     };
 
+    // 1. Parse the main patient profile medical history
     parseField((activePatient as any).medicalHistory);
 
+    // 2. Parse ONLY the single most recent clinical record to prevent zombie tags from older history
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
         const records = JSON.parse(savedRecs);
         if (Array.isArray(records)) {
           const patientRecords = records.filter((r: any) => String(r.patientId) === String(activePatient.id));
-          patientRecords.forEach((r: any) => {
-            parseField(r.pastMedicalHistory);
-          });
+          if (patientRecords.length > 0) {
+            parseField(patientRecords[0].pastMedicalHistory);
+          }
         }
       }
     } catch {
