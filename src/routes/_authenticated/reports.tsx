@@ -14,6 +14,7 @@ import {
   Eye,
   Trash2,
   CheckCircle2,
+  Image as ImageIcon,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -56,8 +57,15 @@ export function ReportsPage() {
   const [viewingReport, setViewingReport] = useState<PatientReport | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Active locked-in patient
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  // Active locked-in patient with SSR safety
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    } catch {
+      return "";
+    }
+  });
 
   // Upload Form fields
   const [reportType, setReportType] = useState<"IOPA" | "OPG" | "CBCT" | "Blood Report" | "Other">("IOPA");
@@ -69,6 +77,9 @@ export function ReportsPage() {
     setEditingReportId(rep.id);
     setSelectedPatientId(rep.patientId);
     setActivePatientId(rep.patientId);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", rep.patientId);
+    }
     setReportType(rep.reportType as any);
     setReportNotes(rep.notes || "");
     setUploadedFiles(
@@ -83,14 +94,23 @@ export function ReportsPage() {
 
   // Open modal for uploading with same-day encounter grouping
   const openNewUpload = (patIdToUse?: string, currentReports = reports) => {
-    const lockedId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
-    setSelectedPatientId(lockedId);
-    if (lockedId) setActivePatientId(lockedId);
+    let lockedId = patIdToUse;
+    if (!lockedId && typeof window !== "undefined") {
+      lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+    }
+    const safeId = lockedId || "";
+    setSelectedPatientId(safeId);
+    if (safeId) {
+      setActivePatientId(safeId);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("clinic_active_patient_id", safeId);
+      }
+    }
 
-    if (lockedId) {
+    if (safeId) {
       const existingTodayId = (typeof getSameDayRecordId === "function")
-        ? getSameDayRecordId(currentReports, lockedId)
-        : getSameDayReportIdFallback(currentReports, lockedId);
+        ? getSameDayRecordId(currentReports, safeId)
+        : getSameDayReportIdFallback(currentReports, safeId);
 
       if (existingTodayId) {
         const existingRep = currentReports.find((r) => r.id === existingTodayId);
@@ -101,7 +121,7 @@ export function ReportsPage() {
       }
     }
 
-    // New encounter on a new date: start clean to preserve past history
+    // New encounter: start clean
     setEditingReportId(null);
     setReportType("IOPA");
     setReportNotes("");
@@ -109,7 +129,7 @@ export function ReportsPage() {
     setIsUploadModalOpen(true);
   };
 
-  // Fetch live patients and reports with fault-tolerant handlers
+  // Fetch live patients and reports
   useEffect(() => {
     async function fetchData() {
       try {
@@ -128,7 +148,7 @@ export function ReportsPage() {
 
   // Listen for auto-open event from Registration or Clinical Examination
   useEffect(() => {
-    if (!loading) {
+    if (!loading && typeof window !== "undefined") {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         setSelectedPatientId(lockedId);
@@ -144,7 +164,10 @@ export function ReportsPage() {
 
   useEffect(() => {
     const handleTrigger = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      let lockedId = "";
+      if (typeof window !== "undefined") {
+        lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+      }
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
@@ -158,7 +181,7 @@ export function ReportsPage() {
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
-  // Handle local file uploads (converts to base64 data URLs for offline persistence)
+  // Handle local file uploads
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
@@ -186,31 +209,43 @@ export function ReportsPage() {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
 
-    if (patId) {
-      const reportId = editingReportId || `rep_${Date.now()}`;
-      const newReport: PatientReport = {
-        id: reportId,
-        patientId: patId,
-        patientName: pat?.name || "",
-        registrationId: pat?.registrationId || "",
-        date: new Date().toLocaleDateString("en-IN"),
-        reportType,
-        notes: reportNotes,
-        fileUrls: uploadedFiles.map((f) => f.url),
-      };
+    if (!patId) {
+      alert("Please select a registered patient.");
+      return;
+    }
 
-      await upsertReportToCloud(newReport);
-      const updatedList = await syncReportsFromCloud();
-      setReports(updatedList);
+    if (uploadedFiles.length === 0 && !reportNotes.trim()) {
+      alert("Please attach at least one diagnostic scan/file OR enter diagnostic observation notes.");
+      return;
+    }
 
-      setActivePatientId(patId);
+    const reportId = editingReportId || `rep_${Date.now()}`;
+    const newReport: PatientReport = {
+      id: reportId,
+      patientId: patId,
+      patientName: pat?.name || "",
+      registrationId: pat?.registrationId || "",
+      date: new Date().toLocaleDateString("en-IN"),
+      reportType,
+      notes: reportNotes.trim(),
+      fileUrls: uploadedFiles.map((f) => f.url),
+    };
+
+    await upsertReportToCloud(newReport);
+    const updatedList = await syncReportsFromCloud();
+    setReports(updatedList);
+
+    setActivePatientId(patId);
+    if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", patId);
     }
 
     setIsUploadModalOpen(false);
 
     if (proceedToPrescription) {
-      localStorage.setItem("clinic_auto_open_prescription", "true");
+      if (typeof window !== "undefined") {
+        localStorage.setItem("clinic_auto_open_prescription", "true");
+      }
       navigate({ to: "/prescriptions" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_trigger_prescription_modal"));
@@ -219,6 +254,7 @@ export function ReportsPage() {
   };
 
   const handleDeleteReport = async (reportId: string) => {
+    if (!confirm("Are you sure you want to delete this diagnostic report record?")) return;
     await deleteReportFromCloud(reportId);
     const updatedList = await syncReportsFromCloud();
     setReports(updatedList);
@@ -239,7 +275,7 @@ export function ReportsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER */}
+      {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -250,21 +286,21 @@ export function ReportsPage() {
             <span>Patient Diagnostic Reports & Imaging</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            IOPA, OPG, CBCT scans, Blood Reports, and investigation attachments ledger with cloud synchronization.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Skip straight to Prescription */}
           <button
             type="button"
             onClick={() => {
               if (activePatient) {
                 setActivePatientId(activePatient.id);
-                localStorage.setItem("clinic_active_patient_id", activePatient.id);
+                if (typeof window !== "undefined") {
+                  localStorage.setItem("clinic_active_patient_id", activePatient.id);
+                }
               }
-              localStorage.setItem("clinic_auto_open_prescription", "true");
+              if (typeof window !== "undefined") {
+                localStorage.setItem("clinic_auto_open_prescription", "true");
+              }
               navigate({ to: "/prescriptions" });
               setTimeout(() => {
                 window.dispatchEvent(new Event("clinic_trigger_prescription_modal"));
@@ -303,71 +339,84 @@ export function ReportsPage() {
         )}
       </div>
 
-      {/* 3. PATIENT REPORTS LEDGER TABLE */}
+      {/* 3. CONCISE & STREAMLINED PATIENT REPORTS LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-24">Date</th>
-                <th className="px-4 py-3.5 w-32">Reg ID</th>
-                <th className="px-5 py-3.5">Patient Details</th>
+                <th className="px-4 py-3.5 w-36">Date & Reg ID</th>
+                <th className="px-5 py-3.5 min-w-[200px]">Patient Profile</th>
                 <th className="px-4 py-3.5 w-32">Report Type</th>
-                <th className="px-4 py-3.5 w-28">Files</th>
+                <th className="px-4 py-3.5 w-32">Attachments</th>
                 <th className="px-4 py-3.5">Diagnostic Notes</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-5 py-3.5 text-right w-28">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
                     Syncing reports from cloud...
                   </td>
                 </tr>
               ) : filteredReports.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
                     No diagnostic reports uploaded yet. Click &quot;+ Upload Patient Report&quot; to attach one.
                   </td>
                 </tr>
               ) : (
                 filteredReports.map((rep) => {
                   const pat = patients.find((p) => String(p.id) === String(rep.patientId)) || patients[0];
+                  const hasFiles = Boolean(rep.fileUrls && rep.fileUrls.length > 0);
+
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{rep.date}</td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                      <td className="px-4 py-3.5 font-mono">
+                        <span className="font-bold text-slate-800 text-xs block">{rep.date}</span>
+                        <span className="inline-block mt-0.5 rounded-md bg-blue-50 border border-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">
                           {pat?.registrationId || rep.registrationId || "—"}
                         </span>
                       </td>
+
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                             {(pat?.name || rep.patientName || "P").charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <div className="font-bold text-slate-900">{pat?.name || rep.patientName || "Dr. Ghule Patient"}</div>
+                            <div className="font-bold text-slate-900 text-xs">{pat?.name || rep.patientName || "Unknown Patient"}</div>
                             <div className="text-[10px] text-slate-400 font-mono">
                               {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
                             </div>
                           </div>
                         </div>
                       </td>
+
                       <td className="px-4 py-3.5">
-                        <span className="rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-[10px] font-extrabold text-indigo-700">
+                        <span className="inline-block rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-[10px] font-extrabold text-indigo-700 shadow-2xs">
                           {rep.reportType}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">
-                        <span className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 text-[11px]">
-                          {rep.fileUrls?.length || 0} file(s)
-                        </span>
+
+                      <td className="px-4 py-3.5">
+                        {hasFiles ? (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11px] font-mono font-bold text-slate-700">
+                            <ImageIcon className="size-3 text-slate-500" />
+                            {rep.fileUrls!.length} file(s)
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                            Notes Only
+                          </span>
+                        )}
                       </td>
+
                       <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={rep.notes || "—"}>
-                        {rep.notes || "—"}
+                        {rep.notes || <span className="text-slate-400 italic">No observation notes</span>}
                       </td>
+
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingReport(rep)}
@@ -403,7 +452,7 @@ export function ReportsPage() {
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
-            {/* Modal Top Header */}
+            {/* Modal Top Header - SUBTITLE REMOVED */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -413,9 +462,6 @@ export function ReportsPage() {
                   <h2 className="text-sm font-extrabold text-foreground">
                     {editingReportId ? "Edit Patient Diagnostic Report" : "Upload Patient Diagnostic Report"}
                   </h2>
-                  <p className="text-[10px] text-muted-foreground font-medium">
-                    Dr. Ghule Dental Care & Root Canal Centre · Attach IOPA, OPG, CBCT scans or blood reports
-                  </p>
                 </div>
               </div>
               <button onClick={() => setIsUploadModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1 rounded-lg hover:bg-slate-100">
@@ -453,6 +499,9 @@ export function ReportsPage() {
                   onChange={(e) => {
                     setSelectedPatientId(e.target.value);
                     setActivePatientId(e.target.value);
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("clinic_active_patient_id", e.target.value);
+                    }
                   }}
                   className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                 >
@@ -492,7 +541,7 @@ export function ReportsPage() {
             {/* File Upload Area */}
             <div className="space-y-1.5">
               <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                Attach Diagnostic Files (Multiple supported)
+                Attach Diagnostic Files (Optional)
               </label>
               <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all">
                 <Upload className="size-6 text-blue-600 mb-2" />
@@ -630,7 +679,7 @@ export function ReportsPage() {
 
               <div className="space-y-3">
                 <p><strong>Findings / Notes:</strong> {viewingReport.notes || "No notes recorded."}</p>
-                {viewingReport.fileUrls && viewingReport.fileUrls.length > 0 && (
+                {viewingReport.fileUrls && viewingReport.fileUrls.length > 0 ? (
                   <div>
                     <strong className="block mb-2">Attached Scans / Files:</strong>
                     <div className="grid grid-cols-2 gap-2.5">
@@ -644,6 +693,10 @@ export function ReportsPage() {
                       ))}
                     </div>
                   </div>
+                ) : (
+                  <p className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 italic">
+                    Clinical observation entry only. No image scans or laboratory PDF files were attached to this record.
+                  </p>
                 )}
               </div>
             </div>
