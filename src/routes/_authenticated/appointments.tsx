@@ -28,6 +28,7 @@ import {
   UserX,
   RefreshCw,
   CalendarCheck2,
+  UserRoundPlus,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -78,7 +79,7 @@ export interface AutomatedRecallRecord {
   registrationId: string;
   mobile?: string;
   dueDate: string;
-  source: "Appointment" | "Prescription Review" | "Workdone Next Sitting";
+  source: "Missed Appointment" | "Prescription Review" | "Workdone Next Sitting";
   purpose: string;
   status: "Completed" | "Pending";
 }
@@ -265,6 +266,13 @@ export function AppointmentsPage() {
       return;
     }
 
+    // 🔥 STRICT OVERLAP PROTECTION
+    const isOverlap = appointments.some(a => a.date === bookDate && a.timeSlot === bookTimeSlot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled");
+    if (isOverlap) {
+      alert(`Overlap Error: ${bookTimeSlot} on ${bookDate} is already booked for ${bookDoctor}. Please select a different time slot or assigned doctor.`);
+      return;
+    }
+
     const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
     if (!pat) {
       alert("Please register the patient first.");
@@ -284,17 +292,18 @@ export function AppointmentsPage() {
       status: "Scheduled",
     };
 
-    await upsertAppointmentToCloud(newApp);
-    const updatedApps = await syncAppointmentsFromCloud();
-    setAppointments((updatedApps as any) || []);
-    
-    // Real-time Dashboard Sync
+    // OPTIMISTIC LOCAL UI UPDATE (Instant rendering)
+    const updatedApps = [...appointments, newApp];
+    setAppointments(updatedApps);
+    setActivePatientId(pat.id);
+    setIsBookModalOpen(false);
+
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
 
-    setActivePatientId(pat.id);
-    setIsBookModalOpen(false);
+    // BACKGROUND CLOUD SYNC
+    upsertAppointmentToCloud(newApp).catch(e => console.error("Cloud Sync Failed:", e));
   };
 
   const handleConfirmReschedule = async () => {
@@ -311,7 +320,14 @@ export function AppointmentsPage() {
       return;
     }
 
-    const updated: any = {
+    // 🔥 STRICT OVERLAP PROTECTION (Excluding the appointment currently being rescheduled)
+    const isOverlap = appointments.some(a => a.date === bookDate && a.timeSlot === bookTimeSlot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
+    if (isOverlap) {
+      alert(`Overlap Error: ${bookTimeSlot} on ${bookDate} is already booked for ${bookDoctor}. Please select a different time slot or assigned doctor.`);
+      return;
+    }
+
+    const updatedApp: any = {
       ...targetRescheduleApp,
       date: bookDate,
       timeSlot: bookTimeSlot,
@@ -321,17 +337,18 @@ export function AppointmentsPage() {
       status: "Scheduled",
     };
 
-    await upsertAppointmentToCloud(updated);
-    const updatedApps = await syncAppointmentsFromCloud();
-    setAppointments((updatedApps as any) || []);
-    
-    // Real-time Dashboard Sync
+    // OPTIMISTIC LOCAL UI UPDATE (Prevents Ghost Duplicates)
+    const updatedApps = appointments.map(a => a.id === updatedApp.id ? updatedApp : a);
+    setAppointments(updatedApps);
+    setIsRescheduleModalOpen(false);
+    setTargetRescheduleApp(null);
+
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
 
-    setIsRescheduleModalOpen(false);
-    setTargetRescheduleApp(null);
+    // BACKGROUND CLOUD SYNC
+    upsertAppointmentToCloud(updatedApp).catch(e => console.error("Cloud Sync Failed:", e));
   };
 
   const handleBlockDates = () => {
@@ -360,15 +377,19 @@ export function AppointmentsPage() {
     if (!confirm("Are you sure you want to cancel this appointment?")) return;
     const target = appointments.find((a) => a.id === id);
     if (!target) return;
-    const updated: any = { ...target, status: "Cancelled" as const };
-    await upsertAppointmentToCloud(updated);
-    const updatedApps = await syncAppointmentsFromCloud();
-    setAppointments((updatedApps as any) || []);
     
-    // Real-time Dashboard Sync
+    const updatedApp: any = { ...target, status: "Cancelled" as const };
+    
+    // Optimistic Update
+    const updatedApps = appointments.map(a => a.id === id ? updatedApp : a);
+    setAppointments(updatedApps);
+
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
+
+    // Background Sync
+    upsertAppointmentToCloud(updatedApp).catch(e => console.error("Cloud Sync Failed:", e));
   };
 
   const getWeekDates = (baseDateStr: string) => {
@@ -444,7 +465,7 @@ export function AppointmentsPage() {
     });
   }, [appointments, rescheduleSearchTerm]);
 
-  // Doctor-Specific Overlap Calculation Matrix
+  // Doctor-Specific Overlap Calculation Matrix for Slot Rendering
   const occupiedSlotsOnBookDate = useMemo(() => {
     return appointments
       .filter((a) => 
@@ -460,29 +481,39 @@ export function AppointmentsPage() {
   const afternoonSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && (s.startsWith("12:") || parseInt(s) <= 3));
   const eveningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && parseInt(s) >= 4 && parseInt(s) <= 8);
 
+  const todayStrIso = new Date().toISOString().split("T")[0];
+
   const harvestedRecalls: AutomatedRecallRecord[] = useMemo(() => {
     const list: AutomatedRecallRecord[] = [];
     const seen = new Set<string>();
 
-    appointments
-      .filter((a) => a.status !== "Cancelled" && (a.visitType?.toLowerCase().includes("follow") || a.visitType?.toLowerCase().includes("check")))
-      .forEach((a) => {
-        const pat = patients.find((p) => String(p.id) === String(a.patientId));
-        const key = `${a.patientId}_${a.date}`;
-        seen.add(key);
-        list.push({
-          id: a.id,
-          patientId: a.patientId,
-          patientName: a.patientName,
-          registrationId: a.registrationId,
-          mobile: pat?.mobile,
-          dueDate: a.date,
-          source: "Appointment",
-          purpose: a.notes || a.visitType,
-          status: a.status === "Completed" ? "Completed" : "Pending",
-        });
-      });
+    const hasUpcomingAppointment = (patientId: string) => {
+      return appointments.some(a => String(a.patientId) === String(patientId) && (a.status === "Scheduled" || a.status === "Confirmed") && a.date >= todayStrIso);
+    };
 
+    // 1. MISSED APPOINTMENTS (Past Date & Scheduled/Confirmed)
+    appointments.forEach((a) => {
+      if ((a.status === "Scheduled" || a.status === "Confirmed") && a.date < todayStrIso) {
+        const pat = patients.find((p) => String(p.id) === String(a.patientId));
+        const key = `missed_${a.patientId}_${a.date}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          list.push({
+            id: a.id,
+            patientId: a.patientId,
+            patientName: a.patientName,
+            registrationId: a.registrationId,
+            mobile: pat?.mobile,
+            dueDate: a.date,
+            source: "Missed Appointment",
+            purpose: a.visitType || "Missed Dental Visit",
+            status: "Pending",
+          });
+        }
+      }
+    });
+
+    // 2. PRESCRIPTIONS REVIEWS (Only if patient has no upcoming appointment booked)
     try {
       const savedRxs = localStorage.getItem(PRESCRIPTIONS_STORAGE_KEY);
       if (savedRxs) {
@@ -490,21 +521,23 @@ export function AppointmentsPage() {
         if (Array.isArray(rxs)) {
           rxs.forEach((rx: any) => {
             if (rx.nextVisit && rx.patientId) {
-              const key = `${rx.patientId}_${rx.nextVisit}`;
-              if (!seen.has(key)) {
-                seen.add(key);
-                const pat = patients.find((p) => String(p.id) === String(rx.patientId));
-                list.push({
-                  id: `rx_recall_${rx.id}`,
-                  patientId: rx.patientId,
-                  patientName: pat?.name || rx.patientName || "Patient",
-                  registrationId: pat?.registrationId || "—",
-                  mobile: pat?.mobile,
-                  dueDate: rx.nextVisit,
-                  source: "Prescription Review",
-                  purpose: rx.instructions || "Medication Review & Clinical Healing Check",
-                  status: "Pending",
-                });
+              if (!hasUpcomingAppointment(rx.patientId)) {
+                const key = `rx_${rx.patientId}_${rx.nextVisit}`;
+                if (!seen.has(key)) {
+                  seen.add(key);
+                  const pat = patients.find((p) => String(p.id) === String(rx.patientId));
+                  list.push({
+                    id: `rx_recall_${rx.id}`,
+                    patientId: rx.patientId,
+                    patientName: pat?.name || rx.patientName || "Patient",
+                    registrationId: pat?.registrationId || "—",
+                    mobile: pat?.mobile,
+                    dueDate: rx.nextVisit,
+                    source: "Prescription Review",
+                    purpose: rx.instructions || "Medication Review & Clinical Check",
+                    status: "Pending",
+                  });
+                }
               }
             }
           });
@@ -514,6 +547,7 @@ export function AppointmentsPage() {
       console.error(e);
     }
 
+    // 3. WORKDONE SITTINGS (Only if patient has no upcoming appointment booked)
     try {
       const savedWd = localStorage.getItem(WORKDONE_STORAGE_KEY);
       if (savedWd) {
@@ -521,21 +555,23 @@ export function AppointmentsPage() {
         if (Array.isArray(wdList)) {
           wdList.forEach((w: any) => {
             if (w.nextAppointmentDate && w.patientId) {
-              const key = `${w.patientId}_${w.nextAppointmentDate}`;
-              if (!seen.has(key)) {
-                seen.add(key);
-                const pat = patients.find((p) => String(p.id) === String(w.patientId));
-                list.push({
-                  id: `wd_recall_${w.id}`,
-                  patientId: w.patientId,
-                  patientName: pat?.name || w.patientName || "Patient",
-                  registrationId: pat?.registrationId || "—",
-                  mobile: pat?.mobile,
-                  dueDate: w.nextAppointmentDate,
-                  source: "Workdone Next Sitting",
-                  purpose: w.procedureDone ? `Next Sitting: ${w.procedureDone}` : "Next Operative Step",
-                  status: w.status === "Completed" ? "Completed" : "Pending",
-                });
+              if (!hasUpcomingAppointment(w.patientId)) {
+                const key = `wd_${w.patientId}_${w.nextAppointmentDate}`;
+                if (!seen.has(key)) {
+                  seen.add(key);
+                  const pat = patients.find((p) => String(p.id) === String(w.patientId));
+                  list.push({
+                    id: `wd_recall_${w.id}`,
+                    patientId: w.patientId,
+                    patientName: pat?.name || w.patientName || "Patient",
+                    registrationId: pat?.registrationId || "—",
+                    mobile: pat?.mobile,
+                    dueDate: w.nextAppointmentDate,
+                    source: "Workdone Next Sitting",
+                    purpose: w.procedureDone ? `Next Sitting: ${w.procedureDone}` : "Next Operative Step",
+                    status: "Pending",
+                  });
+                }
               }
             }
           });
@@ -546,9 +582,7 @@ export function AppointmentsPage() {
     }
 
     return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  }, [appointments, patients]);
-
-  const todayStrIso = new Date().toISOString().split("T")[0];
+  }, [appointments, patients, todayStrIso]);
 
   const dueTodayRecalls = useMemo(() => {
     return harvestedRecalls.filter((r) => r.dueDate === todayStrIso && r.status === "Pending");
@@ -591,16 +625,19 @@ export function AppointmentsPage() {
   };
 
   const handleToggleRecallStatus = async (r: AutomatedRecallRecord) => {
-    const newStatus = r.status === "Completed" ? "Scheduled" : "Completed";
+    const newStatus = r.status === "Completed" ? "Pending" : "Completed";
     const appTarget = appointments.find((a) => a.id === r.id);
     if (appTarget) {
       const updated: any = { ...appTarget, status: newStatus };
-      await upsertAppointmentToCloud(updated);
-      const cloudApps = await syncAppointmentsFromCloud();
-      setAppointments((cloudApps as any) || []);
+      
+      const updatedApps = appointments.map(a => a.id === r.id ? updated : a);
+      setAppointments(updatedApps);
+
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
       }
+
+      upsertAppointmentToCloud(updated).catch(e => console.error(e));
     }
   };
 
@@ -1113,7 +1150,7 @@ export function AppointmentsPage() {
                 Due for Recall, Reviews & Clinical Follow-ups ({displayedRecalls.length})
               </h2>
               <p className="text-[11px] text-slate-500">
-                Patients due for suture removal, crown cementation, RCT review, or post-op checkup. Click WhatsApp to recall.
+                Patients due for suture removal, crown cementation, RCT review, or missed appointment. Click WhatsApp to recall.
               </p>
             </div>
             <span className="text-xs font-mono font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-100">
@@ -1407,7 +1444,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {morningSlots.map((slot) => {
                         const isSelected = bookTimeSlot === slot;
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled");
+                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
                         const isOccupied = !!slotApp;
 
                         return (
@@ -1440,7 +1477,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {afternoonSlots.map((slot) => {
                         const isSelected = bookTimeSlot === slot;
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled");
+                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
                         const isOccupied = !!slotApp;
 
                         return (
@@ -1473,7 +1510,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {eveningSlots.map((slot) => {
                         const isSelected = bookTimeSlot === slot;
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled");
+                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
                         const isOccupied = !!slotApp;
 
                         return (
