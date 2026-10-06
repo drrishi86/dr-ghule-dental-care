@@ -23,14 +23,12 @@ import {
   ShieldAlert,
   CloudCheck,
   WifiOff,
-  ChevronRight,
   ArrowRight,
-  Keyboard,
   AlertTriangle,
-  HeartPulse,
   Download,
   ShieldCheck,
   PenTool,
+  Clock,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -72,17 +70,6 @@ const CLINICAL_STAGES = [
   { step: 5, label: "Billing & Dossier", path: "/billing", key: "bill" },
 ];
 
-const CRITICAL_ALERT_CONDITIONS = [
-  "allergy", "penicillin", "anti-platelet", "antiplatelet", "aspirin", "warfarin",
-  "bleeding", "cardiac", "cabg", "myocardial", "infarction", "angioplasty",
-  "angiography", "epilepsy", "pregnancy", "hiv", "hepatitis"
-];
-
-const MODERATE_CAUTION_CONDITIONS = [
-  "diabetes", "hypertension", "hypotension", "thyroid", "asthma", "kidney",
-  "liver", "lung", "arthritis", "anaemia", "tb", "carcinoma"
-];
-
 export function AuthenticatedLayout() {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
@@ -90,8 +77,34 @@ export function AuthenticatedLayout() {
   const [user, setUser] = useState(() => getCurrentUserSession());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const [activePatient, setActivePatient] = useState<Patient | null>(null);
-  const [showHotkeysModal, setShowHotkeysModal] = useState(false);
+  // Synchronous initial read ensures no banner flicker on refresh
+  const [activePatient, setActivePatient] = useState<Patient | null>(() => {
+    if (typeof window === "undefined") return null;
+    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+    if (!lockedId) return null;
+    const pts = getLocalPatients();
+    return pts.find((p) => String(p.id) === String(lockedId)) || null;
+  });
+
+  // Continuous Day, Date and Time running continuously
+  const [liveClock, setLiveClock] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setLiveClock(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const formattedGlobalClock = liveClock.toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }) + " · " + liveClock.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
 
   // Smart Auto-Backup on Exit Modal State
   const [showExitBackupModal, setShowExitBackupModal] = useState(false);
@@ -122,8 +135,9 @@ export function AuthenticatedLayout() {
     return () => window.removeEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
   }, []);
 
+  // ALL Medical Conditions converted to Bright Red Alerts without distinction
   const patientMedicalAlerts = useMemo(() => {
-    if (!activePatient) return { critical: [], moderate: [] };
+    if (!activePatient) return [];
 
     const rawList: string[] = [];
 
@@ -140,9 +154,7 @@ export function AuthenticatedLayout() {
               parsed.forEach((p) => parseField(p));
               return;
             }
-          } catch {
-            // Fall through
-          }
+          } catch {}
         }
         trimmed
           .replace(/[\[\]"']/g, "")
@@ -154,18 +166,14 @@ export function AuthenticatedLayout() {
       }
     };
 
-    // 1. Parse the main patient profile medical history
     parseField((activePatient as any).medicalHistory);
 
-    // 2. Parse ONLY the single most recent clinical record to prevent zombie tags from older history
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
         const records = JSON.parse(savedRecs);
         if (Array.isArray(records)) {
           const patientRecords = records.filter((r: any) => String(r.patientId) === String(activePatient.id));
-          
-          // Sort descending to get the absolute newest record
           patientRecords.sort((a: any, b: any) => {
             const dateA = a.date.includes("/") ? a.date.split("/").reverse().join("-") : a.date;
             const dateB = b.date.includes("/") ? b.date.split("/").reverse().join("-") : b.date;
@@ -177,57 +185,10 @@ export function AuthenticatedLayout() {
           }
         }
       }
-    } catch {
-      // Fallback
-    }
+    } catch {}
 
-    const uniqueClean = Array.from(new Set(rawList.filter(Boolean)));
-    const critical: string[] = [];
-    const moderate: string[] = [];
-
-    uniqueClean.forEach((cond) => {
-      const lower = cond.toLowerCase();
-      if (CRITICAL_ALERT_CONDITIONS.some((term) => lower.includes(term))) {
-        critical.push(cond);
-      } else if (MODERATE_CAUTION_CONDITIONS.some((term) => lower.includes(term))) {
-        moderate.push(cond);
-      }
-    });
-
-    return { critical, moderate };
+    return Array.from(new Set(rawList.filter(Boolean)));
   }, [activePatient]);
-
-  useEffect(() => {
-    const handleOperatoryHotkeys = (e: KeyboardEvent) => {
-      if (e.altKey) {
-        const key = e.key.toLowerCase();
-        const currentStageIdx = CLINICAL_STAGES.findIndex((s) => s.path === currentPath);
-
-        if (key === "n") {
-          e.preventDefault();
-          if (currentStageIdx >= 0 && currentStageIdx < CLINICAL_STAGES.length - 1) {
-            navigate({ to: CLINICAL_STAGES[currentStageIdx + 1].path as any });
-          } else if (currentStageIdx === -1) {
-            navigate({ to: "/clinical-records" as any });
-          }
-        } else if (key === "p") {
-          e.preventDefault();
-          if (currentStageIdx > 0) {
-            navigate({ to: CLINICAL_STAGES[currentStageIdx - 1].path as any });
-          }
-        } else if (key === "c") {
-          e.preventDefault();
-          navigate({ to: "/complete-report" as any });
-        } else if (key === "h") {
-          e.preventDefault();
-          setShowHotkeysModal((prev) => !prev);
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleOperatoryHotkeys);
-    return () => window.removeEventListener("keydown", handleOperatoryHotkeys);
-  }, [currentPath, navigate]);
 
   useEffect(() => {
     const checkSupabaseHeartbeat = async () => {
@@ -410,7 +371,6 @@ export function AuthenticatedLayout() {
     }
   };
 
-  // REORDERED NAV LINKS: Digital Consents is below Treatment Plan and above Workdone
   const allNavLinks = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard, receptionistAllowed: true, group: "General" },
     { label: "Registration", path: "/registration", icon: Users, receptionistAllowed: true, group: "Patients" },
@@ -804,10 +764,19 @@ export function AuthenticatedLayout() {
       {/* ---------------- 4. MAIN CONTENT AREA & PATIENT BANNER ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-10 space-y-4">
         
-        {/* Top Operatory Toolbar (Decluttered) */}
+        {/* Continuous Live Clock Banner across all modules */}
+        <div className="flex items-center justify-between pb-2 text-xs text-slate-500 border-b border-slate-100">
+          <div className="flex items-center gap-1.5 font-mono font-bold text-slate-700">
+            <Clock className="size-3.5 text-blue-600" />
+            <span>{formattedGlobalClock}</span>
+          </div>
+          <span className="text-[11px] text-slate-400 font-medium">Dr. Ghule Dental Care & Root Canal Centre</span>
+        </div>
+
+        {/* Top Operatory Toolbar */}
         {activePatient && (
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs hover:border-slate-300 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3">
-            {/* Active Locked Patient Chip with Medical Alert Badge */}
+            {/* Active Locked Patient Chip with Pure Red Medical Alert Badge */}
             <div className="flex items-center gap-3">
               
               {/* Unlock Button */}
@@ -835,25 +804,14 @@ export function AuthenticatedLayout() {
                     {activePatient.registrationId}
                   </span>
 
-                  {/* 🚨 CRITICAL MEDICAL ALERT BADGE */}
-                  {patientMedicalAlerts.critical.length > 0 && (
+                  {/* 🚨 ALL MEDICAL CONDITIONS DISPLAY IN BRIGHT RED */}
+                  {patientMedicalAlerts.length > 0 && (
                     <span
-                      title={`Critical Medical Contraindication: ${patientMedicalAlerts.critical.join(", ")}`}
+                      title={`Medical Alert: ${patientMedicalAlerts.join(", ")}`}
                       className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse shadow-xs border border-rose-700"
                     >
                       <AlertTriangle className="size-3" />
-                      <span>ALERT: {patientMedicalAlerts.critical.join(", ")}</span>
-                    </span>
-                  )}
-
-                  {/* ⚠ SYSTEMIC CAUTION BADGE */}
-                  {patientMedicalAlerts.critical.length === 0 && patientMedicalAlerts.moderate.length > 0 && (
-                    <span
-                      title={`Systemic Medical Condition: ${patientMedicalAlerts.moderate.join(", ")}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs"
-                    >
-                      <HeartPulse className="size-3 text-amber-600" />
-                      <span>{patientMedicalAlerts.moderate.join(", ")}</span>
+                      <span>ALERT: {patientMedicalAlerts.join(", ")}</span>
                     </span>
                   )}
                 </div>
@@ -863,7 +821,7 @@ export function AuthenticatedLayout() {
               </div>
             </div>
 
-            {/* Quick Actions & Hotkeys */}
+            {/* Stage Advance Action */}
             <div className="flex items-center gap-1.5 shrink-0">
               {currentStageIndex < CLINICAL_STAGES.length - 1 && (
                 <button
@@ -875,23 +833,13 @@ export function AuthenticatedLayout() {
                       navigate({ to: "/clinical-records" as any });
                     }
                   }}
-                  title="Auto-Advance to Next Clinical Stage (Alt + N)"
+                  title="Advance to Next Stage"
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
                 >
                   <span>Advance</span>
                   <ArrowRight className="size-3 text-slate-300" />
-                  <kbd className="hidden sm:inline font-mono text-[9px] bg-slate-700 px-1 rounded ml-1">Alt+N</kbd>
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={() => setShowHotkeysModal(true)}
-                title="View Operatory Hotkeys (Alt + H)"
-                className="p-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 transition cursor-pointer shadow-2xs"
-              >
-                <Keyboard className="size-4" />
-              </button>
             </div>
           </div>
         )}
@@ -941,78 +889,6 @@ export function AuthenticatedLayout() {
               >
                 <Download className="size-4" />
                 <span>Save Backup & Exit</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ---------------- HOTKEYS HELPER MODAL ---------------- */}
-      {showHotkeysModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-4 animate-in fade-in duration-150"
-          onClick={() => setShowHotkeysModal(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 font-sans text-xs"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <div className="size-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
-                  <Keyboard className="size-4" />
-                </div>
-                <h3 className="text-sm font-extrabold text-slate-900">Operatory Chairside Hotkeys</h3>
-              </div>
-              <button onClick={() => setShowHotkeysModal(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <p className="text-slate-500 font-medium">
-              Speed up clinical charting and reduce mouse clicks while wearing surgical gloves:
-            </p>
-
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="font-bold text-slate-800">Spotlight Patient Quick-Search</span>
-                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
-                  Ctrl + K
-                </span>
-              </div>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="font-bold text-slate-800">Next Stage Auto-Advance</span>
-                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
-                  Alt + N
-                </span>
-              </div>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="font-bold text-slate-800">Previous Stage Backtrack</span>
-                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
-                  Alt + P
-                </span>
-              </div>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="font-bold text-slate-800">Open Complete Patient Report</span>
-                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
-                  Alt + C
-                </span>
-              </div>
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-                <span className="font-bold text-slate-800">Toggle Shortcuts Guide</span>
-                <span className="font-mono text-xs font-bold bg-white border border-slate-200 px-2 py-0.5 rounded shadow-2xs">
-                  Alt + H
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowHotkeysModal(false)}
-                className="px-4 py-2 bg-slate-900 text-white rounded-xl font-bold hover:bg-black transition cursor-pointer"
-              >
-                Got It
               </button>
             </div>
           </div>

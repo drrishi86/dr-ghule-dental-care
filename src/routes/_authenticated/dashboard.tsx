@@ -105,44 +105,18 @@ function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   return isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function getMonthKeyFromDate(d: Date | null, fallbackRegId?: string): string {
-  if (d && !isNaN(d.getTime())) {
-    const yr = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    return `${yr}-${m}`;
-  }
-  if (fallbackRegId && /^\d{4}-\d{2}/.test(fallbackRegId)) {
-    return fallbackRegId.substring(0, 7);
-  }
-  return new Date().toISOString().substring(0, 7);
-}
-
-function getFYKeyFromDate(d: Date | null, fallbackRegId?: string): string {
-  if (d && !isNaN(d.getTime())) {
-    const yr = d.getFullYear();
-    const m = d.getMonth() + 1;
-    const startYr = m >= 4 ? yr : yr - 1;
-    return `${startYr}-${startYr + 1}`;
-  }
-  if (fallbackRegId && /^\d{4}-\d{2}/.test(fallbackRegId)) {
-    const regYear = parseInt(fallbackRegId.substring(0, 4), 10);
-    const regMonth = parseInt(fallbackRegId.substring(5, 7), 10);
-    if (regYear && regMonth) {
-      const fyStart = regMonth >= 4 ? regYear : regYear - 1;
-      return `${fyStart}-${fyStart + 1}`;
-    }
-  }
-  const now = new Date();
-  const curYr = now.getFullYear();
-  const curM = now.getMonth() + 1;
-  const startYr = curM >= 4 ? curYr : curYr - 1;
-  return `${startYr}-${startYr + 1}`;
-}
-
 export function DashboardView() {
   const navigate = useNavigate();
   const user = getCurrentUserSession();
   const isReceptionist = user?.role === "receptionist";
+
+  // Live Continuous Clock State
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const [activeDashboardTab, setActiveDashboardTab] = useState<
     "todayAndCollection" | "followUps" | "dues" | "watchlist" | "cashClose" | "all"
@@ -248,19 +222,28 @@ export function DashboardView() {
     return () => window.removeEventListener("clinic_appointments_changed", fetchDashboardData);
   }, []);
 
-  const todayDateFormatted = new Date().toLocaleDateString("en-IN", {
+  const formattedLiveClock = currentTime.toLocaleDateString("en-IN", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
+  }) + " · " + currentTime.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
   });
 
+  // Pure Booked Appointments for Today (Excludes Follow-Up surveillance items)
   const todayAppointments = useMemo(() => {
-    return appointments.filter((a) => a.date === todayStr && a.status !== "Cancelled");
+    return appointments.filter(
+      (a) => a.date === todayStr && 
+      a.status !== "Cancelled" && 
+      !(a.visitType || "").toLowerCase().includes("follow")
+    );
   }, [appointments, todayStr]);
 
   const totalPatients = patients.length;
-
   const patientsWithDues = patients.filter((p) => Number(p.outstandingBalance || 0) > 0);
   const totalOutstandingDuesAmount = patientsWithDues.reduce((sum, p) => sum + (Number(p.outstandingBalance) || 0), 0);
   const totalAllTimeCollections = patients.reduce((sum, p) => sum + (Number(p.totalPaid) || 0), 0);
@@ -371,17 +354,18 @@ export function DashboardView() {
     .filter((p) => Number(p.clinicalExamCount || 0) > 0 || Number(p.outstandingBalance || 0) > 0)
     .slice(0, 8);
 
+  // Pure Recall & Follow-ups Isolated from Standard Appointments
   const allFollowUps: AppointmentRecord[] = (() => {
     const fromAppointments = appointments.filter(
       (a) =>
         a.status !== "Cancelled" &&
         ((a.visitType || "").toLowerCase().includes("follow") ||
-          Boolean(a.notes && a.notes.trim().length > 0))
+          (a.visitType || "").toLowerCase().includes("recall"))
     );
 
     const existingKeys = new Set(fromAppointments.map((a) => `${a.patientId}_${a.date}`));
-
     const fromPatients: AppointmentRecord[] = [];
+
     patients.forEach((p) => {
       const fDate = (p as any).followUpDate;
       if (fDate && !existingKeys.has(`${p.id}_${fDate}`)) {
@@ -393,9 +377,9 @@ export function DashboardView() {
           registrationId: p.registrationId,
           date: fDate,
           timeSlot: "10:30 AM",
-          visitType: "Follow-Up",
+          visitType: "Recall & Follow-Up",
           status: isVisited ? "Completed" : "Scheduled",
-          notes: (p as any).followUpNotes || "Scheduled patient follow-up",
+          notes: (p as any).followUpNotes || "Scheduled procedure recall",
         });
       }
     });
@@ -550,7 +534,6 @@ export function DashboardView() {
     }
   };
 
-  // Day-End Cash-Close Calculations for Dashboard
   const dayEndStats = useMemo(() => {
     const matchedReceipts = receipts.filter((r) => {
       const rDate = parseClinicDate(r.date, r.isoDate || r.created_at);
@@ -616,31 +599,16 @@ export function DashboardView() {
     return Math.round((part / total) * 100);
   };
 
+  // Dedicated Open Master Bill handler that sets trigger flag
+  const handleOpenMasterBill = () => {
+    try {
+      localStorage.setItem("clinic_auto_open_billing", "true");
+    } catch {}
+    navigate({ to: "/billing" });
+  };
+
   return (
     <div className="space-y-4 font-sans max-w-full overflow-x-hidden">
-      {/* Print isolation style for Day-End report */}
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden !important;
-          }
-          #printable-dayend, #printable-dayend * {
-            visibility: visible !important;
-          }
-          #printable-dayend {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            padding: 15mm !important;
-            background: white !important;
-            color: black !important;
-            box-shadow: none !important;
-            border: none !important;
-          }
-        }
-      `}</style>
-
       {/* 1. TOP EXECUTIVE HEADER & QUICK ACTIONS BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
@@ -652,39 +620,45 @@ export function DashboardView() {
             <span>Welcome back, {user?.name}</span>
             <Sparkles className="size-4 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
-            Practice Overview & Clinical Surveillance for <span className="font-semibold text-slate-700">{todayDateFormatted}</span>
-          </p>
+          {/* Continuous Live Day, Date & Time */}
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-mono font-bold mt-1 shadow-2xs">
+            <Clock className="size-3 text-blue-600" />
+            <span>{formattedLiveClock}</span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          {/* Item 9: Renamed to "Register New Patient" */}
           <Link
             to="/registration"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] font-bold rounded-lg shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <UserPlus className="size-3.5" />
-            <span>Register Patient</span>
+            <span>Register New Patient</span>
           </Link>
 
+          {/* Item 6: Renamed "Book Slot" to "Book Appointment" */}
           <Link
             to="/appointments"
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-bold rounded-lg shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Calendar className="size-3.5 text-blue-600" />
-            <span>Book Slot</span>
+            <span>Book Appointment</span>
           </Link>
 
-          <Link
-            to="/billing"
+          {/* Item 1: Opens Master Bill Modal directly */}
+          <button
+            type="button"
+            onClick={handleOpenMasterBill}
             className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Receipt className="size-3.5" />
             <span>Open Master Bill</span>
-          </Link>
+          </button>
         </div>
       </div>
 
-      {/* DASHBOARD ALERTS: LAB TRACKER (COMPACT LIST) */}
+      {/* DASHBOARD ALERTS: LAB TRACKER */}
       {(overdueLabOrders.length > 0 || tomorrowLabOrders.length > 0) && (
         <div className="flex flex-col sm:flex-row gap-3">
           {overdueLabOrders.length > 0 && (
@@ -739,14 +713,16 @@ export function DashboardView() {
           <div className="mt-1.5 text-xl font-extrabold text-slate-900 font-mono">{loading ? "..." : totalPatients}</div>
         </div>
 
+        {/* Item 3: Renamed to "Today's Appointments" */}
         <div onClick={() => setActiveDashboardTab("todayAndCollection")} className="group bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs hover:shadow-sm hover:border-emerald-300 transition-all cursor-pointer flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Today's Visits</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Today's Appointments</span>
             <Calendar className="size-3.5 text-emerald-600" />
           </div>
           <div className="mt-1.5 text-xl font-extrabold text-slate-900 font-mono">{loading ? "..." : todayAppointments.length}</div>
         </div>
 
+        {/* Item 4: Distinctly tracking Recalls */}
         <div onClick={() => setActiveDashboardTab("followUps")} className="group bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs hover:shadow-sm hover:border-indigo-300 transition-all cursor-pointer flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Upcoming Recalls</span>
@@ -778,7 +754,7 @@ export function DashboardView() {
           }`}
         >
           <Calendar className="size-3.5" />
-          {isReceptionist ? `Schedule (${todayAppointments.length})` : "Schedule & Collection"}
+          {isReceptionist ? `Appointments (${todayAppointments.length})` : "Appointments & Collection"}
         </button>
 
         <button
@@ -790,7 +766,7 @@ export function DashboardView() {
           }`}
         >
           <CalendarCheck className="size-3.5" />
-          <span>Follow-Ups ({allFollowUps.length})</span>
+          <span>Recalls & Follow-Ups ({allFollowUps.length})</span>
           {missedFollowUps.length > 0 && <span className="size-1.5 bg-rose-500 rounded-full animate-ping" />}
         </button>
 
@@ -843,7 +819,7 @@ export function DashboardView() {
                 <div>
                   <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                     <Calendar className="size-4 text-blue-600" />
-                    Today's Schedule ({todayAppointments.length})
+                    Today's Appointments ({todayAppointments.length})
                   </h2>
                 </div>
                 <Link to="/appointments" className="text-[10px] font-bold text-blue-600 hover:underline">
@@ -854,7 +830,7 @@ export function DashboardView() {
               <div className="divide-y divide-slate-100 max-h-[360px] overflow-y-auto">
                 {todayAppointments.length === 0 ? (
                   <div className="p-8 text-center text-slate-500 text-xs">
-                    No appointments scheduled for today.
+                    No clinical appointments booked for today.
                   </div>
                 ) : (
                   todayAppointments.sort((a,b) => a.timeSlot.localeCompare(b.timeSlot)).map((appt) => {
@@ -871,9 +847,6 @@ export function DashboardView() {
                               <h3 className="text-xs font-bold text-slate-900">{appt.patientName}</h3>
                               <span className="rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] px-1.5 py-0.5 font-bold">
                                 {appt.status}
-                              </span>
-                              <span className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[9px] px-1.5 py-0.5 font-bold truncate max-w-[100px]">
-                                {appt.assignedDoctor || "Dr. Hrishikesh"}
                               </span>
                             </div>
                             <p className="text-[10px] text-slate-500 font-mono mt-0.5 truncate">
@@ -941,7 +914,6 @@ export function DashboardView() {
               </div>
 
               <div className="p-4 space-y-4">
-                {/* Total Period Collection Banner */}
                 <div className="flex items-baseline justify-between bg-gradient-to-r from-emerald-50 to-teal-50/30 border border-emerald-100 rounded-xl px-4 py-3 shadow-2xs">
                   <div>
                     <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-800 block">
@@ -959,7 +931,6 @@ export function DashboardView() {
                   </div>
                 </div>
 
-                {/* 3-Column Synced Breakdown */}
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div className="rounded-xl border border-blue-100 bg-blue-50/30 p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between">
@@ -1045,15 +1016,7 @@ export function DashboardView() {
               </div>
             </div>
 
-            {/* Printable Container for Day-End Statement */}
             <div id="printable-dayend" className="space-y-4 pt-2">
-              <div className="hidden print:block text-center border-b-2 border-emerald-700 pb-3 mb-4">
-                <h1 className="font-extrabold text-xl text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h1>
-                <p className="text-xs text-slate-600 font-bold">Day-End Financial Cash-Close Statement</p>
-                <p className="text-xs font-mono text-slate-500">Audit Date: {cashCloseDate}</p>
-              </div>
-
-              {/* Day-End KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block mb-1">
@@ -1092,7 +1055,6 @@ export function DashboardView() {
                 </div>
               </div>
 
-              {/* Payment Mode Breakdown */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3 shadow-2xs">
                 <span className="font-extrabold text-xs text-slate-900 block uppercase tracking-wider">
                   Payment Mode Distribution
@@ -1130,28 +1092,22 @@ export function DashboardView() {
                   </div>
                 </div>
               </div>
-              
-              <div className="hidden print:block pt-8 text-right border-t border-slate-200">
-                <p className="text-xs text-slate-600">Audited & Verified By</p>
-                <p className="text-sm font-bold text-slate-900 mt-2">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-              </div>
             </div>
           </div>
         </div>
       )}
 
       {/* =====================================================================================
-          TAB 2: PATIENT FOLLOW-UP CALENDAR & SCHEDULED NOTES (7-Day Grace & Automatic Missed)
+          TAB 2: SYNCHRONIZED RECALL & FOLLOW-UP CALENDAR (DEDICATED COMMAND CENTER)
          ===================================================================================== */}
       {(activeDashboardTab === "followUps" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-indigo-200 shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/40">
             <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <CalendarCheck className="size-4 text-indigo-600" />
-              Follow-Up Surveillance ({allFollowUps.length})
+              Recall & Follow-Up Surveillance ({allFollowUps.length})
             </h2>
 
-            {/* Filter Modes - Sleek Pills */}
             <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
               <button
                 type="button"
@@ -1188,7 +1144,7 @@ export function DashboardView() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-            {/* Left Column: Interactive Monthly Calendar View */}
+            {/* Interactive Recall Calendar View */}
             <div className="lg:col-span-5 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -1201,12 +1157,10 @@ export function DashboardView() {
                 </div>
               </div>
 
-              {/* Day-of-Week Headers */}
               <div className="grid grid-cols-7 gap-1 text-center text-[9px] font-bold uppercase text-slate-400">
                 {DAY_HEADERS.map((d) => <div key={d}>{d}</div>)}
               </div>
 
-              {/* Calendar Days Matrix */}
               <div className="grid grid-cols-7 gap-1 text-xs">
                 {Array.from({ length: firstDayOfWeek }).map((_, idx) => (
                   <div key={`empty_${idx}`} className="h-9 rounded-md" />
@@ -1244,12 +1198,12 @@ export function DashboardView() {
               </div>
             </div>
 
-            {/* Right Column: Scheduled Patients & Follow-Up Notes List */}
+            {/* Recall Patients List */}
             <div className="lg:col-span-7 p-4 flex flex-col justify-between space-y-3">
               <div className="space-y-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                   <h3 className="text-xs font-bold text-slate-900">
-                    {followUpFilterMode === "selected" ? `Follow-Ups on ${selectedFollowUpDate}` : followUpFilterMode === "missed" ? "🚨 Overdue Missed Follow-Ups" : followUpFilterMode === "grace" ? "⏳ 7-Day Grace Period" : followUpFilterMode === "visited" ? "✅ Completed Follow-Ups" : "Active Surveillance"}
+                    {followUpFilterMode === "selected" ? `Recalls on ${selectedFollowUpDate}` : followUpFilterMode === "missed" ? "🚨 Overdue Missed Recalls" : followUpFilterMode === "grace" ? "⏳ 7-Day Grace Period" : followUpFilterMode === "visited" ? "✅ Completed Recalls" : "Active Recall Surveillance"}
                   </h3>
                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shadow-2xs ${followUpFilterMode === "missed" ? "bg-red-100 text-red-800" : followUpFilterMode === "grace" ? "bg-amber-100 text-amber-900" : followUpFilterMode === "visited" ? "bg-emerald-100 text-emerald-800" : "bg-indigo-50 text-indigo-700"}`}>
                     {displayedFollowUps.length} Found
@@ -1258,13 +1212,12 @@ export function DashboardView() {
 
                 {displayedFollowUps.length === 0 ? (
                   <div className="py-8 text-center text-slate-400 text-xs">
-                    No follow-ups found for this filter.
+                    No recalls found for this filter.
                   </div>
                 ) : (
                   <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
                     {displayedFollowUps.map((item) => {
                       const matchedPatient = patients.find((p) => String(p.id) === String(item.patientId));
-                      const phoneStr = matchedPatient?.mobile || "";
                       const isVisited = isFollowUpVisited(item);
                       const isMissed = isFollowUpMissed(item);
                       const inGrace = isFollowUpInGrace(item);
