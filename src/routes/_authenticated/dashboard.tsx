@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState, useMemo } from "react";
 import {
   CalendarCheck,
@@ -6,33 +6,21 @@ import {
   ChevronRight,
   Share2,
   CheckCircle,
-  Clock,
   FileText,
   Stethoscope,
   IndianRupee,
   Users,
   Calendar,
   AlertCircle,
-  Layers,
   UserPlus,
   Receipt,
-  UserCheck,
-  UserX,
-  Hourglass,
-  ArrowUpRight,
   Sparkles,
   Truck,
   TimerReset,
   Trash2,
   Database,
-  Download,
-  Printer,
   Calculator,
-  BarChart3,
-  LineChart,
-  Wallet,
-  TrendingUp,
-  FileSpreadsheet,
+  Plus,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -584,20 +572,16 @@ export function DashboardView() {
     navigate({ to: "/billing" });
   };
 
-  // Direct Book Appointment Handshake
   const handleDirectBookAppointment = () => {
     try {
       localStorage.setItem("clinic_auto_open_appointment", "true");
     } catch {}
     navigate({ to: "/appointments" });
-    setTimeout(() => {
-      window.dispatchEvent(new Event("clinic_trigger_appointment_modal"));
-    }, 50);
   };
 
   return (
     <div className="space-y-4 font-sans max-w-full overflow-x-hidden">
-      {/* 1. TOP EXECUTIVE HEADER & QUICK ACTIONS BAR */}
+      {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-1.5 border border-blue-100 shadow-2xs">
@@ -610,15 +594,16 @@ export function DashboardView() {
           </h1>
         </div>
 
-        {/* Unified Button Styles: identical size, shape, and blue color matching Appointments */}
+        {/* Action Buttons: Unified appearance using safe router navigation */}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <Link
-            to="/registration"
+          <button
+            type="button"
+            onClick={() => navigate({ to: "/registration" })}
             className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <UserPlus className="size-3.5" />
             <span>+ Register New Patient</span>
-          </Link>
+          </button>
 
           <button
             type="button"
@@ -723,7 +708,7 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 3. SLEEK PILL NAVIGATION TABS */}
+      {/* 3. NAVIGATION TABS */}
       <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/70 p-1.5 rounded-xl border border-slate-200 w-full overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveDashboardTab("todayAndCollection")}
@@ -787,9 +772,7 @@ export function DashboardView() {
         </button>
       </div>
 
-      {/* =====================================================================================
-          TAB 1: TODAY'S SCHEDULE & CLINIC COLLECTION SUMMARY
-         ===================================================================================== */}
+      {/* TAB 1: TODAY'S SCHEDULE & CLINIC COLLECTION SUMMARY */}
       {(activeDashboardTab === "todayAndCollection" || activeDashboardTab === "all") && (
         <div className={`grid gap-4 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-colors">
@@ -801,9 +784,13 @@ export function DashboardView() {
                     Today's Appointments ({todayAppointments.length})
                   </h2>
                 </div>
-                <Link to="/appointments" className="text-[10px] font-bold text-blue-600 hover:underline">
+                <button 
+                  type="button" 
+                  onClick={() => navigate({ to: "/appointments" })} 
+                  className="text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+                >
                   Open Calendar →
-                </Link>
+                </button>
               </div>
 
               <div className="divide-y divide-slate-100 max-h-[360px] overflow-y-auto">
@@ -940,9 +927,7 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* =====================================================================================
-          TAB: DAY-END PRACTICE CASH-CLOSE & RECONCILIATION
-         ===================================================================================== */}
+      {/* TAB: DAY-END PRACTICE CASH-CLOSE & RECONCILIATION */}
       {(activeDashboardTab === "cashClose" || activeDashboardTab === "all") && (
         <div className="space-y-5">
           <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs space-y-4 hover:border-emerald-300 transition-colors">
@@ -1075,9 +1060,7 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* =====================================================================================
-          TAB 2: SYNCHRONIZED RECALL & FOLLOW-UP CALENDAR
-         ===================================================================================== */}
+      {/* TAB 2: SYNCHRONIZED RECALL & FOLLOW-UP CALENDAR */}
       {(activeDashboardTab === "followUps" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-indigo-200 shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/40">
@@ -1245,9 +1228,7 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* =====================================================================================
-          TAB 3: OUTSTANDING PATIENT DUES & OVERDUE COLLECTION LEDGER
-         ===================================================================================== */}
+      {/* TAB 3: OUTSTANDING PATIENT DUES & OVERDUE COLLECTION LEDGER */}
       {(activeDashboardTab === "dues" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden hover:border-amber-300 transition-colors">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
@@ -1255,9 +1236,13 @@ export function DashboardView() {
               <AlertCircle className="size-4 text-amber-600" />
               Pending Dues ({patientsWithDues.length})
             </h2>
-            <Link to="/billing" className="text-[10px] font-bold text-blue-600 hover:underline">
+            <button
+              type="button"
+              onClick={() => navigate({ to: "/billing" })}
+              className="text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+            >
               Billing Ledger →
-            </Link>
+            </button>
           </div>
 
           <div className="overflow-x-auto">
@@ -1294,9 +1279,7 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* =====================================================================================
-          TAB 4: TREATMENT PENDING WATCHLIST
-         ===================================================================================== */}
+      {/* TAB 4: TREATMENT PENDING WATCHLIST */}
       {(activeDashboardTab === "watchlist" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-blue-200/90 shadow-xs overflow-hidden hover:border-blue-300 transition-colors">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-blue-50/40">
