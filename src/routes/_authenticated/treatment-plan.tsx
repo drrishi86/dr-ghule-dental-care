@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, Component, ErrorInfo, ReactNode } from "react";
 import {
   ClipboardList,
   Plus,
@@ -12,6 +12,11 @@ import {
   Zap,
   Printer,
   FlaskConical,
+  Loader2,
+  AlertTriangle,
+  RefreshCw,
+  ArrowRight,
+  Save,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -25,13 +30,92 @@ import {
   deleteTreatmentPlanFromCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
-import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 
+// ------------------------------------------------------------------
+// 1. ROUTE DEFINITION & SSR HYDRATION SAFETY WRAPPER
+// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
-  component: TreatmentPlanPage,
+  component: TreatmentPlanWrapper,
+  errorComponent: TreatmentPlanErrorFallback,
 });
 
+function TreatmentPlanErrorFallback({ error, reset }: { error: any; reset: () => void }) {
+  return (
+    <div className="p-8 max-w-xl mx-auto my-12 bg-white rounded-3xl border border-rose-200 shadow-xl space-y-4 text-center">
+      <div className="size-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+        <AlertTriangle className="size-6" />
+      </div>
+      <div>
+        <h2 className="text-base font-extrabold text-slate-900">Treatment Plan Recovery</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          A temporary cached data conflict prevented the module from rendering.
+        </p>
+      </div>
+      <div className="flex items-center justify-center gap-2 pt-2">
+        <button
+          type="button"
+          onClick={() => {
+            reset();
+            window.location.reload();
+          }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
+        >
+          <RefreshCw className="size-3.5" />
+          <span>Reset Cache & Reload</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+class TreatmentPlanErrorBoundary extends Component<{children: ReactNode}, {hasError: boolean, error: Error | null}> {
+  constructor(props: {children: ReactNode}) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error("Treatment Plan component error caught:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return <TreatmentPlanErrorFallback error={this.state.error} reset={() => this.setState({ hasError: false, error: null })} />;
+    }
+    return this.props.children;
+  }
+}
+
+// SSR Safe Wrapper - Guarantees Vercel won't crash on localStorage
+function TreatmentPlanWrapper() {
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+  
+  if (!isClient) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-3 text-blue-600">
+          <Loader2 className="size-8 animate-spin" />
+          <p className="font-bold text-sm">Loading Treatment Planning...</p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <TreatmentPlanErrorBoundary>
+      <TreatmentPlanClientOnly />
+    </TreatmentPlanErrorBoundary>
+  );
+}
+
+// ------------------------------------------------------------------
+// 2. CONSTANTS & INTERFACES
+// ------------------------------------------------------------------
 interface LocalProcedureRow {
   id: string;
   toothNo: string;
@@ -67,7 +151,7 @@ const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
 
 const PROTOCOL_PRESETS = [
-  { label: "No Treatment Needed", procedure: "No Treatment Needed", cost: 0 },
+  { label: "No Treatment", procedure: "No Treatment Needed", cost: 0 },
   { label: "Molar RCT + Zirconia", procedure: "RCT F/b Zirconia Crown", cost: 9500 },
   { label: "Composite Restoration", procedure: "Restoration Composite", cost: 1200 },
   { label: "Routine Extraction", procedure: "Extraction", cost: 800 },
@@ -170,7 +254,10 @@ const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "Tooth Supported Over-Denture", cost: 25000 },
 ];
 
-export function TreatmentPlanPage() {
+// ------------------------------------------------------------------
+// 3. MAIN COMPONENT (CLIENT ONLY)
+// ------------------------------------------------------------------
+function TreatmentPlanClientOnly() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
@@ -181,13 +268,19 @@ export function TreatmentPlanPage() {
     }
   }, [currentSession, navigate]);
 
-  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    try {
+      const pts = getLocalPatients();
+      return Array.isArray(pts) ? pts.filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>(() => {
-    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
-      if (!saved) return [];
-      const parsed = JSON.parse(saved);
+      const parsed = saved ? JSON.parse(saved) : [];
       return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
@@ -197,7 +290,6 @@ export function TreatmentPlanPage() {
   const [loading, setLoading] = useState(true);
 
   const [proceduresMaster, setProceduresMaster] = useState<{ name: string; cost: number }[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_PROCEDURES;
     try {
       const saved = localStorage.getItem(PROCEDURES_MASTER_KEY);
       if (!saved) return DEFAULT_PROCEDURES;
@@ -213,9 +305,7 @@ export function TreatmentPlanPage() {
   const [viewingPlan, setViewingPlan] = useState<LocalTreatmentPlanRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // SSR Safe initialization
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
-    if (typeof window === "undefined") return "";
     try {
       return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
     } catch {
@@ -246,7 +336,7 @@ export function TreatmentPlanPage() {
   }, []);
 
   const getAutofetchedChartedTeeth = (patientId: string): string[] => {
-    if (typeof window === "undefined" || !patientId) return [];
+    if (!patientId) return [];
     const foundTeeth = new Set<string>();
 
     try {
@@ -329,9 +419,9 @@ export function TreatmentPlanPage() {
     setEditingPlanId(plan.id);
     setSelectedPatientId(plan.patientId);
     setActivePatientId(plan.patientId);
-    if (typeof window !== "undefined") {
+    try {
       localStorage.setItem("clinic_active_patient_id", plan.patientId);
-    }
+    } catch {}
     setProcedureRows(plan.procedures && plan.procedures.length > 0 ? plan.procedures : [
       { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
     ]);
@@ -340,11 +430,11 @@ export function TreatmentPlanPage() {
   };
 
   const openNewTreatmentPlan = (patIdToUse?: string, currentPlans = treatmentPlans) => {
-    const pId = patIdToUse || (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : "") || getActivePatientId() || selectedPatientId || "";
+    const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
-    if (typeof window !== "undefined" && pId) {
-      localStorage.setItem("clinic_active_patient_id", pId);
+    if (pId) {
+      try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
     }
 
     if (pId) {
@@ -395,8 +485,8 @@ export function TreatmentPlanPage() {
               ? p.procedures.map((r: any, idx: number) => ({
                   id: String(r?.id || `proc_${idx}`),
                   toothNo: String(r?.toothNo || r?.tooth || ""),
-                  procedure: String(r?.procedure || r?.procedureName || ""),
-                  cost: Number(r?.cost) || 0,
+                  procedure: String(r?.procedure || r?.procedureName || r?.treatmentName || ""),
+                  cost: Number(r?.cost || r?.charges) || 0,
                 }))
               : [],
             estimatedTotal: Number(p.estimated_total || 0),
@@ -424,34 +514,34 @@ export function TreatmentPlanPage() {
   }, [proceduresMaster]);
 
   useEffect(() => {
-    if (!loading && typeof window !== "undefined") {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
-      }
-      const autoOpen = localStorage.getItem("clinic_auto_open_treatment_plan");
-      if (autoOpen === "true") {
-        localStorage.removeItem("clinic_auto_open_treatment_plan");
-        openNewTreatmentPlan(lockedId || "", treatmentPlans);
-      }
-    }
-  }, [loading]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const handleTrigger = () => {
+    if (!loading) {
+      try {
         const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
         if (lockedId) {
           setSelectedPatientId(lockedId);
           setActivePatientId(lockedId);
         }
-        openNewTreatmentPlan(lockedId || "", treatmentPlans);
-      };
-
-      window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
-      return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+        const autoOpen = localStorage.getItem("clinic_auto_open_treatment_plan");
+        if (autoOpen === "true") {
+          localStorage.removeItem("clinic_auto_open_treatment_plan");
+          openNewTreatmentPlan(lockedId || "", treatmentPlans);
+        }
+      } catch {}
     }
+  }, [loading]);
+
+  useEffect(() => {
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      openNewTreatmentPlan(lockedId || "", treatmentPlans);
+    };
+
+    window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
   }, [treatmentPlans]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
@@ -459,9 +549,9 @@ export function TreatmentPlanPage() {
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
-    if (typeof window !== "undefined") {
+    try {
       localStorage.setItem("clinic_active_patient_id", patId);
-    }
+    } catch {}
     if (patId && !editingPlanId) {
       populateRowsFromOdontogram(patId);
     }
@@ -609,13 +699,13 @@ export function TreatmentPlanPage() {
     setIsModalOpen(false);
 
     // Streamlined workflow routing directly to Digital Consent
-    if (proceedToConsent && typeof window !== "undefined") {
+    if (proceedToConsent) {
       const targetId = patId || selectedPatientId || getActivePatientId() || "";
       if (targetId) {
         setActivePatientId(targetId);
-        localStorage.setItem("clinic_active_patient_id", targetId);
+        try { localStorage.setItem("clinic_active_patient_id", targetId); } catch {}
       }
-      localStorage.setItem("clinic_auto_open_consent", "true");
+      try { localStorage.setItem("clinic_auto_open_consent", "true"); } catch {}
       navigate({ to: "/consents" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_trigger_consent_modal"));
@@ -670,7 +760,7 @@ export function TreatmentPlanPage() {
 
         <button
           type="button"
-          onClick={handleOpenNewPlan}
+          onClick={() => openNewTreatmentPlan()}
           className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
         >
           <Plus className="size-3.5" />
@@ -694,6 +784,7 @@ export function TreatmentPlanPage() {
         )}
       </div>
 
+      {/* Concise Ledger Table */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -703,8 +794,8 @@ export function TreatmentPlanPage() {
                 <th className="px-4 py-3.5 w-32">Reg ID</th>
                 <th className="px-5 py-3.5">Patient Details</th>
                 <th className="px-4 py-3.5">Proposed Treatments</th>
-                <th className="px-3 py-3.5 text-right w-24">Est. Total</th>
-                <th className="px-3 py-3.5 text-right w-24">Discount</th>
+                <th className="px-4 py-3.5 text-right w-24">Est. Total</th>
+                <th className="px-4 py-3.5 text-right w-24">Discount</th>
                 <th className="px-4 py-3.5 text-right w-28">Final Cost</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -756,8 +847,8 @@ export function TreatmentPlanPage() {
                           ))}
                         </div>
                       </td>
-                      <td className="px-3 py-3.5 font-mono text-right text-slate-600 font-medium">₹{plan.estimatedTotal}</td>
-                      <td className="px-3 py-3.5 font-mono text-right text-slate-400 font-medium">
+                      <td className="px-4 py-3.5 font-mono text-right text-slate-600 font-medium">₹{plan.estimatedTotal}</td>
+                      <td className="px-4 py-3.5 font-mono text-right text-slate-400 font-medium">
                         {plan.discount ? `₹${plan.discount}` : "—"}
                       </td>
                       <td className="px-4 py-3.5 font-mono font-bold text-right text-emerald-700">
@@ -850,7 +941,7 @@ export function TreatmentPlanPage() {
                     <Zap className="size-3.5 text-blue-600" />
                     Chairside Protocol Presets (1-Click Fill):
                   </span>
-                  <span className="text-[10px] text-blue-700 font-medium">Click to populate treatment & standard fee</span>
+                  <span className="text-[10px] text-blue-700 font-medium">Click to populate treatment & standard charges</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {PROTOCOL_PRESETS.map((preset) => (
@@ -1194,4 +1285,9 @@ export function TreatmentPlanPage() {
       )}
     </div>
   );
+}
+
+// Ensure the page only mounts on the client (browser) to avoid Server-Side Rendering (SSR) Hydration mismatches.
+function TreatmentPlanClientOnly() {
+  return <TreatmentPlanPage />;
 }
