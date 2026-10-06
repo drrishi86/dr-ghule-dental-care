@@ -16,6 +16,7 @@ import {
   Sparkles,
   CreditCard,
   Wallet,
+  Loader2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -33,9 +34,33 @@ import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { SharePDFButton } from "@/components/SharePDFButton";
 
+// ------------------------------------------------------------------
+// 1. SSR BYPASS WRAPPER (Prevents Vercel Hydration Crashes)
+// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/billing")({
-  component: BillingPage,
+  component: BillingPageWrapper,
 });
+
+function BillingPageWrapper() {
+  const [isClient, setIsClient] = useState(false);
+  
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  if (!isClient) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-3 text-emerald-600">
+          <Loader2 className="size-8 animate-spin" />
+          <p className="font-bold text-sm">Loading Financial Workspace...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <BillingClientOnly />;
+}
 
 // Master Ledger Approach: Fetch the most recent bill for this patient regardless of date.
 function getLatestBillForPatient(bills: BillRecord[], patientId: string): BillRecord | null {
@@ -64,20 +89,20 @@ export interface SplitPaymentDetail {
   bank: number;
 }
 
+// Cleaned up Treatment Row (Decoupled from Payments)
 interface BillTreatmentRow {
   id: string;
   treatment: string;
   charges: number;
 }
 
-export function BillingPage() {
+function BillingClientOnly() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
 
   const [bills, setBills] = useState<BillRecord[]>(() => {
-    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(BILLS_STORAGE_KEY);
       const parsed = saved ? JSON.parse(saved) : [];
@@ -88,7 +113,6 @@ export function BillingPage() {
   });
 
   const [receipts, setReceipts] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
       const parsed = saved ? JSON.parse(saved) : [];
@@ -99,7 +123,6 @@ export function BillingPage() {
   });
 
   const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
-    if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
       const parsed = saved ? JSON.parse(saved) : [];
@@ -120,7 +143,9 @@ export function BillingPage() {
   const [passwordError, setPasswordError] = useState(false);
 
   // === MASTER BILL FORM STATE ===
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
+    return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+  });
   const [consultationFee, setConsultationFee] = useState(200);
   const [iopaFee, setIopaFee] = useState(0);
   const [billDiscount, setBillDiscount] = useState<number>(0);
@@ -462,7 +487,7 @@ export function BillingPage() {
         );
 
         if (isSplitMode) {
-          const splitModes = [
+          const splitModes: { mode: string; amt: number }[] = [
             { mode: "Cash", amt: splitDetails.cash },
             { mode: "UPI", amt: splitDetails.upi },
             { mode: "Card", amt: splitDetails.card },
