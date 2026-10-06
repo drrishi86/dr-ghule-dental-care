@@ -278,6 +278,16 @@ export function ClinicalRecordsPage() {
 
   const [clinicalNotes, setClinicalNotes] = useState("");
 
+  // Live broadcast of charted teeth to Treatment Planning
+  const broadcastChartedTeeth = (data: Record<string, any>) => {
+    const activeTeeth = Object.keys(data)
+      .filter((k) => data[k]?.selected)
+      .map(Number)
+      .sort((a, b) => a - b);
+    localStorage.setItem(CHARTED_TEETH_KEY, JSON.stringify(activeTeeth));
+    window.dispatchEvent(new Event("clinic_charted_teeth_changed"));
+  };
+
   // ==========================================
   // VOICE DICTATION LOGIC (WEB SPEECH API)
   // ==========================================
@@ -399,8 +409,11 @@ export function ClinicalRecordsPage() {
     setPastDentalHistory(rec.pastDentalHistory || "");
     setExtraoralExam(rec.extraoralExamination || "");
 
-    setOdontogramData(rec.odontogramData || {});
-    const keys = Object.keys(rec.odontogramData || {});
+    const oData = rec.odontogramData || {};
+    setOdontogramData(oData);
+    broadcastChartedTeeth(oData);
+
+    const keys = Object.keys(oData);
     setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
 
     if (rec.dentitionType === "Edentulous") {
@@ -473,6 +486,7 @@ export function ClinicalRecordsPage() {
     setMaxillaArchState("Dentulous");
     setMandibleArchState("Dentulous");
     setOdontogramData({});
+    broadcastChartedTeeth({});
     setActiveTooth(null);
     setManualToothInput("");
     setIopaTeeth([]);
@@ -637,21 +651,25 @@ export function ClinicalRecordsPage() {
     const key = toothNo.toString();
     const existing = odontogramData[key];
 
+    let updatedData = { ...odontogramData };
+
     if (existing && existing.selected) {
       if (activeTooth === toothNo) {
-        const copy = { ...odontogramData };
-        delete copy[key];
-        setOdontogramData(copy);
-        const remainingKeys = Object.keys(copy);
+        delete updatedData[key];
+        setOdontogramData(updatedData);
+        broadcastChartedTeeth(updatedData);
+        const remainingKeys = Object.keys(updatedData);
         setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
       } else {
         setActiveTooth(toothNo);
       }
     } else {
-      setOdontogramData({
+      updatedData = {
         ...odontogramData,
         [key]: { selected: true, tender: false, cariousSurfaces: [], notes: "" },
-      });
+      };
+      setOdontogramData(updatedData);
+      broadcastChartedTeeth(updatedData);
       setActiveTooth(toothNo);
     }
   };
@@ -660,12 +678,12 @@ export function ClinicalRecordsPage() {
     const tNum = parseInt(manualToothInput.trim(), 10);
     if (!tNum || isNaN(tNum)) return;
     const key = tNum.toString();
-    if (!odontogramData[key]) {
-      setOdontogramData({
-        ...odontogramData,
-        [key]: { selected: true, tender: false, cariousSurfaces: [], notes: "" },
-      });
-    }
+    const updated = {
+      ...odontogramData,
+      [key]: { selected: true, tender: false, cariousSurfaces: [], notes: "" },
+    };
+    setOdontogramData(updated);
+    broadcastChartedTeeth(updated);
     setActiveTooth(tNum);
     setManualToothInput("");
   };
@@ -673,10 +691,12 @@ export function ClinicalRecordsPage() {
   const handleUpdateToothField = (toothNo: number, field: string, value: any) => {
     const key = toothNo.toString();
     const existing = odontogramData[key] || { selected: true, tender: false, cariousSurfaces: [], notes: "" };
-    setOdontogramData({
+    const updated = {
       ...odontogramData,
       [key]: { ...existing, [field]: value },
-    });
+    };
+    setOdontogramData(updated);
+    broadcastChartedTeeth(updated);
   };
 
   const handleToggleSurface = (toothNo: number, surface: string) => {
@@ -694,6 +714,7 @@ export function ClinicalRecordsPage() {
     const copy = { ...odontogramData };
     delete copy[key];
     setOdontogramData(copy);
+    broadcastChartedTeeth(copy);
     const remainingKeys = Object.keys(copy);
     setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
   };
@@ -809,7 +830,6 @@ export function ClinicalRecordsPage() {
     const originalRecord = records.find(r => r.id === editingRecordId);
     const recordDate = originalRecord ? originalRecord.date : new Date().toLocaleDateString("en-IN");
 
-    // Item 7: Capture charted teeth and sync forward into treatment plans module
     const currentChartedTeeth = Object.keys(odontogramData)
       .filter((k) => odontogramData[k]?.selected)
       .map(Number)
@@ -858,7 +878,6 @@ export function ClinicalRecordsPage() {
       clinicalNotes: compiledClinicalNotes,
     };
 
-    // 1. Local update
     let updatedRecords;
     if (editingRecordId) {
       updatedRecords = records.map((r) => (r.id === editingRecordId ? newRecord : r));
@@ -883,7 +902,6 @@ export function ClinicalRecordsPage() {
     window.dispatchEvent(new Event("clinic_charted_teeth_changed"));
     setIsFormOpen(false);
 
-    // 2. Cloud sync
     upsertClinicalRecordToCloud(newRecord).catch(e => console.error("Cloud sync failed", e));
     if (activePatient) {
       const updatedPat: any = {
@@ -974,7 +992,7 @@ export function ClinicalRecordsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER - RENAMED */}
+      {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -1168,7 +1186,6 @@ export function ClinicalRecordsPage() {
                   <Stethoscope className="size-5" />
                 </div>
                 <div>
-                  {/* Clean Modal Header - Duplication removed */}
                   <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
                     <span>{editingRecordId ? "Edit Clinical Examination" : "New Patient Clinical Examination"}</span>
                   </h2>
@@ -1370,7 +1387,6 @@ export function ClinicalRecordsPage() {
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
-                          {/* Item 4: Renamed to HoPI */}
                           <label className="block font-bold text-foreground">History of Present Illness (HoPI)</label>
                           <button
                             type="button"
@@ -2269,7 +2285,6 @@ export function ClinicalRecordsPage() {
                         </div>
 
                         <div className="space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
-                          {/* Item 5: Renamed to OPG */}
                           <label className="flex items-center gap-2.5 cursor-pointer font-bold text-xs text-slate-800">
                             <input
                               type="checkbox"
@@ -2285,7 +2300,6 @@ export function ClinicalRecordsPage() {
 
                           <div className="space-y-1.5">
                             <label className="block font-extrabold text-[10px] text-slate-500 uppercase tracking-wider">CBCT Scan Region</label>
-                            {/* Item 6: Shortened input box width to fit tightly */}
                             <div className="flex items-center gap-2 w-auto max-w-xs">
                               <select
                                 value={cbctSelection}
@@ -2541,7 +2555,6 @@ export function ClinicalRecordsPage() {
                     </div>
                   </div>
 
-                  {/* Clean Bottom Bar - Recall Period removed and relocated to Prescriptions */}
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">Overall Clinical Notes / Instructions</label>
