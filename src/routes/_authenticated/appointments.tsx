@@ -28,7 +28,6 @@ import {
   UserX,
   RefreshCw,
   CalendarCheck2,
-  UserRoundPlus,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -219,6 +218,9 @@ export function AppointmentsPage() {
 
   useEffect(() => {
     localStorage.setItem(BLOCKED_DATES_STORAGE_KEY, JSON.stringify(blockedDates));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("clinic_blocked_dates_changed"));
+    }
   }, [blockedDates]);
 
   useEffect(() => {
@@ -285,6 +287,11 @@ export function AppointmentsPage() {
     await upsertAppointmentToCloud(newApp);
     const updatedApps = await syncAppointmentsFromCloud();
     setAppointments((updatedApps as any) || []);
+    
+    // Real-time Dashboard Sync
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("clinic_appointments_changed"));
+    }
 
     setActivePatientId(pat.id);
     setIsBookModalOpen(false);
@@ -317,6 +324,12 @@ export function AppointmentsPage() {
     await upsertAppointmentToCloud(updated);
     const updatedApps = await syncAppointmentsFromCloud();
     setAppointments((updatedApps as any) || []);
+    
+    // Real-time Dashboard Sync
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("clinic_appointments_changed"));
+    }
+
     setIsRescheduleModalOpen(false);
     setTargetRescheduleApp(null);
   };
@@ -351,6 +364,11 @@ export function AppointmentsPage() {
     await upsertAppointmentToCloud(updated);
     const updatedApps = await syncAppointmentsFromCloud();
     setAppointments((updatedApps as any) || []);
+    
+    // Real-time Dashboard Sync
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("clinic_appointments_changed"));
+    }
   };
 
   const getWeekDates = (baseDateStr: string) => {
@@ -425,6 +443,18 @@ export function AppointmentsPage() {
       );
     });
   }, [appointments, rescheduleSearchTerm]);
+
+  // Doctor-Specific Overlap Calculation Matrix
+  const occupiedSlotsOnBookDate = useMemo(() => {
+    return appointments
+      .filter((a) => 
+        a.date === bookDate && 
+        a.status !== "Cancelled" && 
+        a.assignedDoctor === bookDoctor && 
+        a.id !== targetRescheduleApp?.id
+      )
+      .map((a) => a.timeSlot);
+  }, [appointments, bookDate, bookDoctor, targetRescheduleApp]);
 
   const morningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("AM") && !s.startsWith("12:"));
   const afternoonSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && (s.startsWith("12:") || parseInt(s) <= 3));
@@ -568,6 +598,9 @@ export function AppointmentsPage() {
       await upsertAppointmentToCloud(updated);
       const cloudApps = await syncAppointmentsFromCloud();
       setAppointments((cloudApps as any) || []);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("clinic_appointments_changed"));
+      }
     }
   };
 
@@ -580,6 +613,13 @@ export function AppointmentsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
+      {/* Global Datalist for Custom Visit Types / Purposes */}
+      <datalist id="visit-types-list">
+        {VISIT_TYPES.map((vt) => (
+          <option key={vt} value={vt} />
+        ))}
+      </datalist>
+
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
@@ -616,6 +656,7 @@ export function AppointmentsPage() {
             </button>
           </div>
 
+          {/* FRONT PAGE RESCHEDULE BUTTON DIRECTLY BELOW BOOK APPOINTMENT */}
           <button
             type="button"
             onClick={() => openRescheduleModal()}
@@ -801,55 +842,62 @@ export function AppointmentsPage() {
 
               <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto pr-1 space-y-0.5">
                 {TIME_SLOTS_30MIN.map((slot) => {
-                  const appForSlot = filteredAppointments.find(
+                  const appsForSlot = filteredAppointments.filter(
                     (a) => a.date === selectedDate && a.timeSlot === slot && a.status !== "Cancelled"
                   );
 
                   return (
-                    <div key={slot} className="flex items-center py-2.5 gap-4 hover:bg-slate-50/80 px-2 rounded-xl transition-colors">
-                      <span className="font-mono font-bold text-slate-500 w-20 shrink-0 text-xs">
+                    <div key={slot} className="flex flex-col sm:flex-row sm:items-center py-2.5 gap-2 sm:gap-4 hover:bg-slate-50/80 px-2 rounded-xl transition-colors">
+                      <span className="font-mono font-bold text-slate-500 w-20 shrink-0 text-xs text-left">
                         {slot}
                       </span>
 
-                      {appForSlot ? (
-                        <div className="flex-1 flex items-center justify-between bg-gradient-to-r from-sky-50/80 via-indigo-50/40 to-white border border-sky-200/80 rounded-2xl p-3 shadow-2xs hover:shadow-xs transition-all">
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <p className="font-bold text-slate-900 text-xs sm:text-sm">{appForSlot.patientName}</p>
-                              <span className="rounded-full bg-emerald-100/70 text-emerald-800 border border-emerald-200 text-[10px] px-2 py-0.5 font-bold">
-                                {appForSlot.status}
-                              </span>
+                      {appsForSlot.length > 0 ? (
+                        <div className="flex-1 flex flex-col gap-2">
+                          {appsForSlot.map(app => (
+                            <div key={app.id} className="flex-1 flex items-center justify-between bg-gradient-to-r from-sky-50/80 via-indigo-50/40 to-white border border-sky-200/80 rounded-2xl p-3 shadow-2xs hover:shadow-xs transition-all">
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <p className="font-bold text-slate-900 text-xs sm:text-sm">{app.patientName}</p>
+                                  <span className="rounded-full bg-emerald-100/70 text-emerald-800 border border-emerald-200 text-[10px] px-2 py-0.5 font-bold">
+                                    {app.status}
+                                  </span>
+                                  <span className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[9px] px-1.5 py-0.5 font-bold">
+                                    {app.assignedDoctor || "Dr. Hrishikesh Ghule"}
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                                  Reg: {app.registrationId} · <span className="font-semibold text-indigo-700">{app.visitType}</span>
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => openRescheduleModal(app)}
+                                  title="Reschedule Slot"
+                                  className="rounded-lg p-1.5 text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer shadow-2xs transition-all"
+                                >
+                                  <RefreshCw className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingAppointment(app)}
+                                  title="View Details"
+                                  className="rounded-lg p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200 cursor-pointer shadow-2xs transition-all"
+                                >
+                                  <Eye className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleCancelAppointment(app.id)}
+                                  title="Cancel Appointment"
+                                  className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer shadow-2xs transition-all"
+                                >
+                                  <Ban className="size-3.5" />
+                                </button>
+                              </div>
                             </div>
-                            <p className="text-[11px] text-slate-500 font-mono mt-0.5">
-                              Reg: {appForSlot.registrationId} · <span className="font-semibold text-indigo-700">{appForSlot.visitType}</span>
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => openRescheduleModal(appForSlot)}
-                              title="Reschedule Slot"
-                              className="rounded-lg p-1.5 text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 cursor-pointer shadow-2xs transition-all"
-                            >
-                              <RefreshCw className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setViewingAppointment(appForSlot)}
-                              title="View Details"
-                              className="rounded-lg p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white border border-transparent hover:border-slate-200 cursor-pointer shadow-2xs transition-all"
-                            >
-                              <Eye className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleCancelAppointment(appForSlot.id)}
-                              title="Cancel Appointment"
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer shadow-2xs transition-all"
-                            >
-                              <Ban className="size-3.5" />
-                            </button>
-                          </div>
+                          ))}
                         </div>
                       ) : (
                         <button
@@ -960,6 +1008,9 @@ export function AppointmentsPage() {
                               <p className="text-[9px] text-slate-400 truncate">
                                 {app.visitType}
                               </p>
+                              <p className="text-[8px] text-indigo-400 font-bold truncate uppercase mt-0.5">
+                                {app.assignedDoctor ? app.assignedDoctor.replace("Consultant -", "C -") : "Dr. Hrishikesh"}
+                              </p>
                             </div>
                           ))}
 
@@ -1013,7 +1064,7 @@ export function AppointmentsPage() {
                     <div
                       key={cell.dateStr}
                       onClick={() => openBookModal(cell.dateStr)}
-                      className={`h-20 p-2 rounded-xl border flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-2xs ${
+                      className={`h-24 p-2 rounded-xl border flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-2xs ${
                         isToday
                           ? "border-blue-400 bg-blue-50/50 font-bold"
                           : blocked
@@ -1028,18 +1079,18 @@ export function AppointmentsPage() {
                         {blocked && <span className="text-[9px] text-rose-600 font-bold">Blocked</span>}
                       </div>
 
-                      <div className="overflow-hidden space-y-0.5">
-                        {dayApps.slice(0, 2).map((a) => (
+                      <div className="overflow-hidden space-y-0.5 mt-1">
+                        {dayApps.slice(0, 3).map((a) => (
                           <div
                             key={a.id}
-                            className="rounded bg-sky-50 text-sky-800 text-[9px] px-1.5 py-0.2 truncate font-semibold border border-sky-100/60"
+                            className="rounded bg-sky-50 text-sky-800 text-[9px] px-1.5 py-0.5 truncate font-semibold border border-sky-100/60"
                           >
-                            {a.timeSlot} {a.patientName}
+                            {a.timeSlot} - {a.patientName}
                           </div>
                         ))}
-                        {dayApps.length > 2 && (
-                          <span className="text-[9px] text-slate-500 font-mono font-bold block text-right">
-                            +{dayApps.length - 2} more
+                        {dayApps.length > 3 && (
+                          <span className="text-[9px] text-slate-500 font-mono font-bold block text-right mt-0.5">
+                            +{dayApps.length - 3} more
                           </span>
                         )}
                       </div>
@@ -1309,15 +1360,13 @@ export function AppointmentsPage() {
 
               <div>
                 <label className="block font-bold mb-1">Purpose *</label>
-                <select
+                <input
+                  list="visit-types-list"
                   value={bookVisitType}
                   onChange={(e) => setBookVisitType(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold"
-                >
-                  {VISIT_TYPES.map((vt) => (
-                    <option key={vt} value={vt}>{vt}</option>
-                  ))}
-                </select>
+                  placeholder="Select or type purpose..."
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-slate-700"
+                />
               </div>
 
               <div>
@@ -1338,7 +1387,7 @@ export function AppointmentsPage() {
               <div className="flex items-center justify-between">
                 <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
                   <Clock className="size-3.5 text-primary" />
-                  Select Time Slot (09:00 AM till 08:00 PM)
+                  Select Time Slot
                 </label>
                 <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-md text-[11px]">
                   Selected: {bookTimeSlot}
@@ -1358,7 +1407,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {morningSlots.map((slot) => {
                         const isSelected = bookTimeSlot === slot;
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
+                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled");
                         const isOccupied = !!slotApp;
 
                         return (
@@ -1374,7 +1423,7 @@ export function AppointmentsPage() {
                                 ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                 : "bg-background border-border text-foreground hover:border-primary"
                             }`}
-                            title={isOccupied ? `Occupied by ${slotApp.patientName}` : slot}
+                            title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
                             {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
@@ -1391,7 +1440,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {afternoonSlots.map((slot) => {
                         const isSelected = bookTimeSlot === slot;
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
+                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled");
                         const isOccupied = !!slotApp;
 
                         return (
@@ -1407,7 +1456,7 @@ export function AppointmentsPage() {
                                 ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                 : "bg-background border-border text-foreground hover:border-primary"
                             }`}
-                            title={isOccupied ? `Occupied by ${slotApp.patientName}` : slot}
+                            title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
                             {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
@@ -1424,7 +1473,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {eveningSlots.map((slot) => {
                         const isSelected = bookTimeSlot === slot;
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
+                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled");
                         const isOccupied = !!slotApp;
 
                         return (
@@ -1440,7 +1489,7 @@ export function AppointmentsPage() {
                                 ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                 : "bg-background border-border text-foreground hover:border-primary"
                             }`}
-                            title={isOccupied ? `Occupied by ${slotApp.patientName}` : slot}
+                            title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
                             {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
@@ -1582,15 +1631,13 @@ export function AppointmentsPage() {
 
                   <div>
                     <label className="block font-bold mb-1">Purpose *</label>
-                    <select
+                    <input
+                      list="visit-types-list"
                       value={bookVisitType}
                       onChange={(e) => setBookVisitType(e.target.value)}
+                      placeholder="Select or type purpose..."
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-amber-500 font-semibold text-slate-700"
-                    >
-                      {VISIT_TYPES.map((vt) => (
-                        <option key={vt} value={vt}>{vt}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div>
@@ -1631,7 +1678,7 @@ export function AppointmentsPage() {
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {morningSlots.map((slot) => {
                             const isSelected = bookTimeSlot === slot;
-                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
+                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
                             const isOccupied = !!slotApp;
 
                             return (
@@ -1647,7 +1694,7 @@ export function AppointmentsPage() {
                                     ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                     : "bg-background border-border text-foreground hover:border-amber-500"
                                 }`}
-                                title={isOccupied ? `Occupied by ${slotApp.patientName}` : slot}
+                                title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
                                 {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
@@ -1664,7 +1711,7 @@ export function AppointmentsPage() {
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {afternoonSlots.map((slot) => {
                             const isSelected = bookTimeSlot === slot;
-                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
+                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
                             const isOccupied = !!slotApp;
 
                             return (
@@ -1680,7 +1727,7 @@ export function AppointmentsPage() {
                                     ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                     : "bg-background border-border text-foreground hover:border-amber-500"
                                 }`}
-                                title={isOccupied ? `Occupied by ${slotApp.patientName}` : slot}
+                                title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
                                 {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
@@ -1697,7 +1744,7 @@ export function AppointmentsPage() {
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {eveningSlots.map((slot) => {
                             const isSelected = bookTimeSlot === slot;
-                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
+                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
                             const isOccupied = !!slotApp;
 
                             return (
@@ -1713,7 +1760,7 @@ export function AppointmentsPage() {
                                     ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                     : "bg-background border-border text-foreground hover:border-amber-500"
                                 }`}
-                                title={isOccupied ? `Occupied by ${slotApp.patientName}` : slot}
+                                title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
                                 {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
