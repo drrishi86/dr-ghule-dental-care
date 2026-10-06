@@ -110,14 +110,6 @@ export function DashboardView() {
   const user = getCurrentUserSession();
   const isReceptionist = user?.role === "receptionist";
 
-  // Live Continuous Clock State
-  const [currentTime, setCurrentTime] = useState(new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
   const [activeDashboardTab, setActiveDashboardTab] = useState<
     "todayAndCollection" | "followUps" | "dues" | "watchlist" | "cashClose" | "all"
   >("todayAndCollection");
@@ -222,19 +214,6 @@ export function DashboardView() {
     return () => window.removeEventListener("clinic_appointments_changed", fetchDashboardData);
   }, []);
 
-  const formattedLiveClock = currentTime.toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }) + " · " + currentTime.toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: true,
-  });
-
-  // Pure Booked Appointments for Today (Excludes Follow-Up surveillance items)
   const todayAppointments = useMemo(() => {
     return appointments.filter(
       (a) => a.date === todayStr && 
@@ -354,7 +333,6 @@ export function DashboardView() {
     .filter((p) => Number(p.clinicalExamCount || 0) > 0 || Number(p.outstandingBalance || 0) > 0)
     .slice(0, 8);
 
-  // Pure Recall & Follow-ups Isolated from Standard Appointments
   const allFollowUps: AppointmentRecord[] = (() => {
     const fromAppointments = appointments.filter(
       (a) =>
@@ -599,12 +577,22 @@ export function DashboardView() {
     return Math.round((part / total) * 100);
   };
 
-  // Dedicated Open Master Bill handler that sets trigger flag
   const handleOpenMasterBill = () => {
     try {
       localStorage.setItem("clinic_auto_open_billing", "true");
     } catch {}
     navigate({ to: "/billing" });
+  };
+
+  // Direct Book Appointment Handshake
+  const handleDirectBookAppointment = () => {
+    try {
+      localStorage.setItem("clinic_auto_open_appointment", "true");
+    } catch {}
+    navigate({ to: "/appointments" });
+    setTimeout(() => {
+      window.dispatchEvent(new Event("clinic_trigger_appointment_modal"));
+    }, 50);
   };
 
   return (
@@ -620,37 +608,31 @@ export function DashboardView() {
             <span>Welcome back, {user?.name}</span>
             <Sparkles className="size-4 text-amber-500 animate-pulse" />
           </h1>
-          {/* Continuous Live Day, Date & Time */}
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-mono font-bold mt-1 shadow-2xs">
-            <Clock className="size-3 text-blue-600" />
-            <span>{formattedLiveClock}</span>
-          </div>
         </div>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Item 9: Renamed to "Register New Patient" */}
+        {/* Unified Button Styles: identical size, shape, and blue color matching Appointments */}
+        <div className="flex items-center gap-2.5 flex-wrap">
           <Link
             to="/registration"
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-[11px] font-bold rounded-lg shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <UserPlus className="size-3.5" />
-            <span>Register New Patient</span>
+            <span>+ Register New Patient</span>
           </Link>
 
-          {/* Item 6: Renamed "Book Slot" to "Book Appointment" */}
-          <Link
-            to="/appointments"
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-bold rounded-lg shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          <button
+            type="button"
+            onClick={handleDirectBookAppointment}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <Calendar className="size-3.5 text-blue-600" />
+            <Plus className="size-3.5" />
             <span>Book Appointment</span>
-          </Link>
+          </button>
 
-          {/* Item 1: Opens Master Bill Modal directly */}
           <button
             type="button"
             onClick={handleOpenMasterBill}
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Receipt className="size-3.5" />
             <span>Open Master Bill</span>
@@ -713,7 +695,6 @@ export function DashboardView() {
           <div className="mt-1.5 text-xl font-extrabold text-slate-900 font-mono">{loading ? "..." : totalPatients}</div>
         </div>
 
-        {/* Item 3: Renamed to "Today's Appointments" */}
         <div onClick={() => setActiveDashboardTab("todayAndCollection")} className="group bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs hover:shadow-sm hover:border-emerald-300 transition-all cursor-pointer flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Today's Appointments</span>
@@ -722,7 +703,6 @@ export function DashboardView() {
           <div className="mt-1.5 text-xl font-extrabold text-slate-900 font-mono">{loading ? "..." : todayAppointments.length}</div>
         </div>
 
-        {/* Item 4: Distinctly tracking Recalls */}
         <div onClick={() => setActiveDashboardTab("followUps")} className="group bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs hover:shadow-sm hover:border-indigo-300 transition-all cursor-pointer flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Upcoming Recalls</span>
@@ -812,7 +792,6 @@ export function DashboardView() {
          ===================================================================================== */}
       {(activeDashboardTab === "todayAndCollection" || activeDashboardTab === "all") && (
         <div className={`grid gap-4 ${isReceptionist ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}>
-          {/* Left Card: Today's Appointments Schedule */}
           <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex flex-col justify-between hover:border-slate-300 transition-colors">
             <div>
               <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/40">
@@ -888,7 +867,6 @@ export function DashboardView() {
             </div>
           </div>
 
-          {/* Right Card: Doctor-Only Clinic Collection Summary */}
           {!isReceptionist && (
             <div className="bg-white rounded-2xl border border-emerald-200/90 shadow-xs flex flex-col justify-between hover:border-emerald-300 transition-colors">
               <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/40">
@@ -1098,7 +1076,7 @@ export function DashboardView() {
       )}
 
       {/* =====================================================================================
-          TAB 2: SYNCHRONIZED RECALL & FOLLOW-UP CALENDAR (DEDICATED COMMAND CENTER)
+          TAB 2: SYNCHRONIZED RECALL & FOLLOW-UP CALENDAR
          ===================================================================================== */}
       {(activeDashboardTab === "followUps" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-indigo-200 shadow-xs overflow-hidden">
@@ -1144,7 +1122,6 @@ export function DashboardView() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
-            {/* Interactive Recall Calendar View */}
             <div className="lg:col-span-5 p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
@@ -1198,7 +1175,6 @@ export function DashboardView() {
               </div>
             </div>
 
-            {/* Recall Patients List */}
             <div className="lg:col-span-7 p-4 flex flex-col justify-between space-y-3">
               <div className="space-y-2">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2">
