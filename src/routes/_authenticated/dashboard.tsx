@@ -56,7 +56,7 @@ const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const LAB_ORDERS_KEY = "clinic_lab_orders_data";
-const CHECKINS_STORAGE_KEY = "clinic_checkins_map"; // Local storage to permanently preserve checkin times without schema changes
+const CHECKINS_STORAGE_KEY = "clinic_checkins_map"; 
 
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   if (fallbackIso) {
@@ -749,54 +749,55 @@ export function DashboardView() {
                     const localCheckInTime = checkInMap[appt.id] || (appt as any).checkInTime;
 
                     return (
-                    <div key={appt.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition-colors">
-                      <div className="flex items-start gap-2.5">
-                        <span className="px-2 py-1 text-[11px] font-mono font-bold bg-blue-50 text-blue-700 rounded-lg border border-blue-100 whitespace-nowrap shadow-2xs mt-0.5">
-                          {appt.timeSlot}
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <h3 className="text-xs font-bold text-slate-900">{appt.patientName}</h3>
-                            <span className="rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] px-1.5 py-0.5 font-bold">
-                              {appt.status}
-                            </span>
-                            <span className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[9px] px-1.5 py-0.5 font-bold truncate max-w-[100px]">
-                              {appt.assignedDoctor || "Dr. Hrishikesh"}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-slate-500 font-mono mt-0.5 truncate">
-                            ID: {appt.registrationId} · <span className="font-semibold text-indigo-700">{appt.visitType}</span>
-                          </p>
-                          {localCheckInTime && (
-                            <p className="text-[10px] mt-1 font-mono flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md inline-block">
-                              <TimerReset className="size-3 text-slate-400" />
-                              Checked in at {localCheckInTime} — {calculateDelay(appt.timeSlot, localCheckInTime)}
+                      <div key={appt.id} className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50 transition-colors">
+                        <div className="flex items-start gap-2.5">
+                          <span className="px-2 py-1 text-[11px] font-mono font-bold bg-blue-50 text-blue-700 rounded-lg border border-blue-100 whitespace-nowrap shadow-2xs mt-0.5">
+                            {appt.timeSlot}
+                          </span>
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="text-xs font-bold text-slate-900">{appt.patientName}</h3>
+                              <span className="rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] px-1.5 py-0.5 font-bold">
+                                {appt.status}
+                              </span>
+                              <span className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[9px] px-1.5 py-0.5 font-bold truncate max-w-[100px]">
+                                {appt.assignedDoctor || "Dr. Hrishikesh"}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-500 font-mono mt-0.5 truncate">
+                              ID: {appt.registrationId} · <span className="font-semibold text-indigo-700">{appt.visitType}</span>
                             </p>
-                          )}
+                            {localCheckInTime && (
+                              <p className="text-[10px] mt-1 font-mono flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md inline-block">
+                                <TimerReset className="size-3 text-slate-400" />
+                                Checked in at {localCheckInTime} — {calculateDelay(appt.timeSlot, localCheckInTime)}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      </div>
 
-                      <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                        {!localCheckInTime && (
+                        <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                          {!localCheckInTime && (
+                            <button
+                              type="button"
+                              onClick={() => handleCheckInPatient(appt)}
+                              className="px-2.5 py-1 text-[10px] font-bold bg-emerald-600 text-white rounded-lg shadow-2xs hover:bg-emerald-700 cursor-pointer"
+                            >
+                              Check-In
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => handleCheckInPatient(appt)}
-                            className="px-2.5 py-1 text-[10px] font-bold bg-emerald-600 text-white rounded-lg shadow-2xs hover:bg-emerald-700 cursor-pointer"
+                            onClick={() => handleCancelAppointment(appt.id)}
+                            title="Remove/Cancel Appointment"
+                            className="p-1.5 text-rose-500 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer transition-colors"
                           >
-                            Check-In
+                            <Trash2 className="size-3.5" />
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => handleCancelAppointment(appt.id)}
-                          title="Remove/Cancel Appointment"
-                          className="p-1.5 text-rose-500 bg-rose-50 hover:bg-rose-100 rounded-lg cursor-pointer transition-colors"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  )})}
+                    );
+                  })
                 )}
               </div>
             </div>
