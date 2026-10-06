@@ -855,7 +855,7 @@ export function AuthenticatedLayout() {
                     </span>
                   )}
                 </div>
-                <div className="text-[10px] text-slate-400 font-medium">
+                <div className="text-[10px] text-slate-400 font-medium mt-0.5">
                   {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""} · Chairside Active
                 </div>
               </div>

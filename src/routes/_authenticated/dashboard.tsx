@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import {
   CalendarCheck,
   ChevronLeft,
@@ -22,6 +22,8 @@ import {
   ArrowUpRight,
   Sparkles,
   Truck,
+  TimerReset,
+  Trash2,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -140,28 +142,32 @@ export function DashboardView() {
 
   const isReceptionist = user.role === "receptionist";
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const [pts, appts, cloudBills, cloudReceipts, cloudLabs] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncAppointmentsFromCloud(),
-          syncBillsFromCloud(),
-          syncReceiptsFromCloud(),
-          syncLabOrdersFromCloud().catch(() => []),
-        ]);
-        if (pts && pts.length > 0) setPatients(pts);
-        setAppointments(appts || []);
-        if (cloudBills && cloudBills.length > 0) setBills(cloudBills);
-        if (cloudReceipts && cloudReceipts.length > 0) setReceipts(cloudReceipts);
-        if (cloudLabs && cloudLabs.length > 0) setLabOrders(cloudLabs);
-      } catch (e) {
-        console.error("Dashboard data load error:", e);
-      } finally {
-        setLoading(false);
-      }
+  // Re-fetch logic trigger function
+  const fetchDashboardData = async () => {
+    try {
+      const [pts, appts, cloudBills, cloudReceipts, cloudLabs] = await Promise.all([
+        syncPatientsFromCloud(),
+        syncAppointmentsFromCloud(),
+        syncBillsFromCloud(),
+        syncReceiptsFromCloud(),
+        syncLabOrdersFromCloud().catch(() => []),
+      ]);
+      if (pts && pts.length > 0) setPatients(pts);
+      setAppointments(appts || []);
+      if (cloudBills && cloudBills.length > 0) setBills(cloudBills);
+      if (cloudReceipts && cloudReceipts.length > 0) setReceipts(cloudReceipts);
+      if (cloudLabs && cloudLabs.length > 0) setLabOrders(cloudLabs);
+    } catch (e) {
+      console.error("Dashboard data load error:", e);
+    } finally {
+      setLoading(false);
     }
-    loadData();
+  };
+
+  useEffect(() => {
+    fetchDashboardData();
+    window.addEventListener("clinic_appointments_changed", fetchDashboardData);
+    return () => window.removeEventListener("clinic_appointments_changed", fetchDashboardData);
   }, []);
 
   const todayDateFormatted = new Date().toLocaleDateString("en-IN", {
@@ -171,7 +177,10 @@ export function DashboardView() {
     year: "numeric",
   });
 
-  const todayAppointments = appointments.filter((a) => a.date === todayStr);
+  const todayAppointments = useMemo(() => {
+    return appointments.filter((a) => a.date === todayStr && a.status !== "Cancelled");
+  }, [appointments, todayStr]);
+
   const totalPatients = patients.length;
 
   const patientsWithDues = patients.filter(
@@ -436,12 +445,7 @@ export function DashboardView() {
       await upsertPatientToCloud(updatedPat);
     }
 
-    const [refreshedAppts, refreshedPts] = await Promise.all([
-      syncAppointmentsFromCloud(),
-      syncPatientsFromCloud(),
-    ]);
-    setAppointments(refreshedAppts || []);
-    if (refreshedPts && refreshedPts.length > 0) setPatients(refreshedPts);
+    fetchDashboardData();
   };
 
   const handleShareFollowUpWhatsApp = (appt: AppointmentRecord) => {
@@ -466,6 +470,55 @@ export function DashboardView() {
       localStorage.setItem("clinic_active_patient_id", appt.patientId);
     }
     navigate({ to: isReceptionist ? "/registration" : "/workdone" });
+  };
+
+  // CHECK-IN HANDLER
+  const handleCheckInPatient = async (appt: AppointmentRecord) => {
+    const now = new Date();
+    const checkInTime = now.toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' });
+    
+    const updatedAppt: any = {
+      ...appt,
+      checkInTime, // Storing locally inside the record
+      status: "Confirmed",
+    };
+    
+    // Optimistic Update
+    setAppointments(appointments.map(a => a.id === appt.id ? updatedAppt : a));
+
+    // Persist
+    await upsertAppointmentToCloud(updatedAppt);
+    fetchDashboardData();
+  };
+
+  // CANCEL APPOINTMENT HANDLER
+  const handleCancelAppointment = async (id: string) => {
+    if (!confirm("Are you sure you want to cancel this appointment?")) return;
+    const target = appointments.find((a) => a.id === id);
+    if (!target) return;
+    
+    const updatedApp: any = { ...target, status: "Cancelled" as const };
+    
+    setAppointments(appointments.map(a => a.id === id ? updatedApp : a));
+    await upsertAppointmentToCloud(updatedApp);
+    fetchDashboardData();
+  };
+
+  const calculateDelay = (scheduledTimeStr: string, checkInTimeStr: string) => {
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      const scheduledDate = new Date(`${today} ${scheduledTimeStr}`);
+      const checkInDate = new Date(`${today} ${checkInTimeStr}`);
+      
+      const diffMs = checkInDate.getTime() - scheduledDate.getTime();
+      const diffMins = Math.round(diffMs / 60000);
+
+      if (diffMins < -5) return <span className="text-emerald-600 font-bold">{Math.abs(diffMins)}m Early</span>;
+      if (diffMins > 5) return <span className="text-rose-600 font-bold animate-pulse">{diffMins}m Late</span>;
+      return <span className="text-blue-600 font-bold">On Time</span>;
+    } catch {
+      return null;
+    }
   };
 
   const periodLabels: Record<"daily" | "weekly" | "monthly", string> = {
@@ -804,7 +857,7 @@ export function DashboardView() {
                 </Link>
               </div>
 
-              <div className="divide-y divide-slate-100 max-h-80 overflow-y-auto">
+              <div className="divide-y divide-slate-100 max-h-[400px] overflow-y-auto">
                 {todayAppointments.length === 0 ? (
                   <div className="p-10 text-center space-y-2">
                     <div className="mx-auto size-12 rounded-2xl bg-blue-50 text-blue-400 flex items-center justify-center">
@@ -818,10 +871,10 @@ export function DashboardView() {
                     </p>
                   </div>
                 ) : (
-                  todayAppointments.map((appt) => (
+                  todayAppointments.sort((a,b) => a.timeSlot.localeCompare(b.timeSlot)).map((appt) => (
                     <div
                       key={appt.id}
-                      className="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
                     >
                       <div className="flex items-center gap-3">
                         <span className="px-3 py-1.5 text-xs font-mono font-bold bg-blue-50 text-blue-700 rounded-xl border border-blue-100 whitespace-nowrap shadow-2xs">
@@ -831,15 +884,40 @@ export function DashboardView() {
                           <h3 className="text-xs sm:text-sm font-bold text-slate-900">
                             {appt.patientName}
                           </h3>
-                          <p className="text-[11px] text-slate-500 font-mono">
-                            Reg: {appt.registrationId} · {appt.visitType}
+                          <p className="text-[11px] text-slate-500 font-mono mt-0.5">
+                            Reg: {appt.registrationId} · <span className="font-semibold text-indigo-700">{appt.visitType}</span>
                           </p>
+                          {(appt as any).checkInTime && (
+                            <p className="text-[10px] mt-1 font-mono flex items-center gap-1 bg-slate-100 px-2 py-0.5 rounded-md inline-block">
+                              <TimerReset className="size-3 text-slate-400" />
+                              Checked in at {(appt as any).checkInTime} — {calculateDelay(appt.timeSlot, (appt as any).checkInTime)}
+                            </p>
+                          )}
                         </div>
                       </div>
 
-                      <span className="px-3 py-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg shadow-2xs">
-                        {appt.status}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        {!(appt as any).checkInTime && (
+                          <button
+                            type="button"
+                            onClick={() => handleCheckInPatient(appt)}
+                            className="px-3 py-1 text-[11px] font-bold bg-emerald-600 text-white rounded-lg shadow-2xs hover:bg-emerald-700 cursor-pointer"
+                          >
+                            Check-In
+                          </button>
+                        )}
+                        <span className="px-3 py-1 text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg shadow-2xs">
+                          {appt.status}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCancelAppointment(appt.id)}
+                          title="Remove/Cancel Appointment"
+                          className="p-1.5 text-rose-500 bg-rose-50 hover:bg-rose-100 rounded-md cursor-pointer transition-colors"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))
                 )}
@@ -1424,7 +1502,7 @@ export function DashboardView() {
 
                                 <button
                                   type="button"
-                                  onClick={() => handleToggleFollowUpVisited(item)}
+                                  onClick={() => handleToggleFollowUpVisited(item as any)}
                                   title={
                                     isVisited
                                       ? "Click to revert to Unattended"
