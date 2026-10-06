@@ -479,7 +479,14 @@ export function PrescriptionsPage() {
   const [viewingRx, setViewingRx] = useState<PrescriptionRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    } catch {
+      return "";
+    }
+  });
 
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
@@ -534,7 +541,9 @@ export function PrescriptionsPage() {
     setEditingPrescriptionId(rx.id);
     setSelectedPatientId(rx.patientId);
     setActivePatientId(rx.patientId);
-    localStorage.setItem("clinic_active_patient_id", rx.patientId);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", rx.patientId);
+    }
     setItems(rx.items || []);
     setSpecialInstructions(rx.instructions || "");
     
@@ -561,13 +570,15 @@ export function PrescriptionsPage() {
   const openNewPrescription = (patIdToUse?: string, currentRxs = prescriptions) => {
     const pId =
       patIdToUse ||
-      localStorage.getItem("clinic_active_patient_id") ||
+      (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : "") ||
       getActivePatientId() ||
       selectedPatientId ||
       "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
-    if (pId) localStorage.setItem("clinic_active_patient_id", pId);
+    if (pId && typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", pId);
+    }
 
     if (pId) {
       const existingTodayId = (typeof getSameDayRecordId === "function")
@@ -649,7 +660,7 @@ export function PrescriptionsPage() {
   }, []);
 
   useEffect(() => {
-    if (!loading) {
+    if (!loading && typeof window !== "undefined") {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         setSelectedPatientId(lockedId);
@@ -665,7 +676,10 @@ export function PrescriptionsPage() {
 
   useEffect(() => {
     const handleTrigger = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      let lockedId = "";
+      if (typeof window !== "undefined") {
+        lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+      }
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
@@ -930,11 +944,15 @@ export function PrescriptionsPage() {
     setPrescriptions(updatedList);
 
     setActivePatientId(patId);
-    localStorage.setItem("clinic_active_patient_id", patId);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", patId);
+    }
     setIsModalOpen(false);
 
     if (proceedToTreatmentPlan) {
-      localStorage.setItem("clinic_auto_open_treatment_plan", "true");
+      if (typeof window !== "undefined") {
+        localStorage.setItem("clinic_auto_open_treatment_plan", "true");
+      }
       navigate({ to: "/treatment-plan" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
@@ -943,6 +961,7 @@ export function PrescriptionsPage() {
   };
 
   const handleDeletePrescription = async (prescriptionId: string) => {
+    if (!confirm("Are you sure you want to delete this prescription record?")) return;
     await deletePrescriptionFromCloud(prescriptionId);
     const updatedList = await syncPrescriptionsFromCloud();
     setPrescriptions(updatedList);
@@ -1009,7 +1028,7 @@ export function PrescriptionsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER */}
+      {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -1020,9 +1039,6 @@ export function PrescriptionsPage() {
             <span>Prescriptions Manager</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Prescribe medications with dosages, frequencies, and instructions. Print cloud-synced clinic Rx slips.
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -1064,19 +1080,20 @@ export function PrescriptionsPage() {
                 <th className="px-4 py-3.5 w-32">Reg ID</th>
                 <th className="px-5 py-3.5">Patient Details</th>
                 <th className="px-4 py-3.5">Medicines Prescribed</th>
+                <th className="px-4 py-3.5">Recall / Review</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
                     Syncing prescriptions from cloud...
                   </td>
                 </tr>
               ) : filteredPrescriptions.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
                     No prescriptions recorded yet. Click &quot;+ Create New Prescription&quot; to begin.
                   </td>
                 </tr>
@@ -1088,7 +1105,7 @@ export function PrescriptionsPage() {
                       <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{rx.date}</td>
                       <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
                         <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                          {pat?.registrationId || "—"}
+                          {pat?.registrationId || rx.registrationId || "—"}
                         </span>
                       </td>
                       <td className="px-5 py-3.5">
@@ -1106,6 +1123,9 @@ export function PrescriptionsPage() {
                       </td>
                       <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={rx.items?.map((i) => i.medicineName).join(", ") || "—"}>
                         {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">
+                        {rx.nextVisit || (rx as any).recallPeriod || "No strict recall"}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
@@ -1138,7 +1158,7 @@ export function PrescriptionsPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
-            {/* Modal Top Header */}
+            {/* Modal Top Header - SUBTITLE REMOVED */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1148,9 +1168,6 @@ export function PrescriptionsPage() {
                   <h2 className="text-sm font-extrabold text-foreground">
                     {editingPrescriptionId ? "Edit Prescription Slip" : "Create New Prescription"}
                   </h2>
-                  <p className="text-[10px] text-muted-foreground font-medium">
-                    Dr. Ghule Dental Care & Root Canal Centre · Patient Medication Rx Builder
-                  </p>
                 </div>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1 rounded-lg hover:bg-slate-100">
@@ -1189,7 +1206,9 @@ export function PrescriptionsPage() {
                   onChange={(e) => {
                     setSelectedPatientId(e.target.value);
                     setActivePatientId(e.target.value);
-                    localStorage.setItem("clinic_active_patient_id", e.target.value);
+                    if (typeof window !== "undefined") {
+                      localStorage.setItem("clinic_active_patient_id", e.target.value);
+                    }
                   }}
                   className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                 >
@@ -1743,7 +1762,7 @@ export function PrescriptionsPage() {
               </div>
             </div>
 
-            {/* General Advice & RELOCATED RECALL PERIOD SECTION */}
+            {/* General Advice & RELOCATED RECALL PERIOD SECTION (Next Review Visit Date replaced) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
               <div>
                 <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">General / Special Advice</label>
@@ -1756,12 +1775,12 @@ export function PrescriptionsPage() {
                 />
               </div>
 
-              {/* RECALL PERIOD SECTION IN PLACE OF NEXT REVIEW VISIT DATE */}
+              {/* RECALL PERIOD SECTION REPLACING THE PREVIOUS NEXT REVIEW VISIT DATE */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block font-bold text-slate-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
                     <CalendarCheck className="size-3.5 text-indigo-600" />
-                    Recall Period / Review Interval
+                    Recall Period
                   </label>
                   <span className="text-[10px] font-bold text-indigo-700 font-mono">
                     {specificRecallDate ? `Exact: ${specificRecallDate}` : recallPeriodPreset}
@@ -1962,7 +1981,7 @@ export function PrescriptionsPage() {
                   <p className="pt-2"><strong className="text-muted-foreground">General / Special Advice:</strong> {viewingRx.instructions}</p>
                 )}
                 {viewingRx.nextVisit && (
-                  <p><strong className="text-muted-foreground">Recall / Next Review Date:</strong> {viewingRx.nextVisit}</p>
+                  <p><strong className="text-muted-foreground">Recall / Next Review:</strong> {viewingRx.nextVisit}</p>
                 )}
               </div>
 
