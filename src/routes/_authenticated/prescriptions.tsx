@@ -21,6 +21,7 @@ import {
   ArrowRight,
   Share2,
   Loader2,
+  CalendarCheck,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -411,7 +412,6 @@ export function PrescriptionsPage() {
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
-  // Print Mode State ("a4" | "a5_thermal")
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
 
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
@@ -431,9 +431,7 @@ export function PrescriptionsPage() {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {
-        // fallback
-      }
+      } catch {}
     }
     return DEFAULT_FORMULARY_COLUMNS;
   });
@@ -450,9 +448,7 @@ export function PrescriptionsPage() {
           durations: Array.isArray(parsed.durations) && parsed.durations.length > 0 ? parsed.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
           timings: Array.isArray(parsed.timings) && parsed.timings.length > 0 ? parsed.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
         };
-      } catch {
-        // fallback
-      }
+      } catch {}
     }
     return DEFAULT_FORMULARY_DROPDOWNS;
   });
@@ -473,9 +469,7 @@ export function PrescriptionsPage() {
         if (Array.isArray(parsed) && parsed.length > 0) {
           return sortMedicinesAlphabetically(parsed.map((m, i) => normalizeMasterMed(m, i)));
         }
-      } catch {
-        // fallback
-      }
+      } catch {}
     }
     return sortMedicinesAlphabetically(DEFAULT_MASTER_MEDICINES);
   });
@@ -489,7 +483,10 @@ export function PrescriptionsPage() {
 
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
-  const [nextVisit, setNextVisit] = useState("");
+  
+  // RELOCATED RECALL PERIOD STATE (Replacing Next Review Visit Date)
+  const [recallPeriodPreset, setRecallPeriodPreset] = useState<string>("1 week");
+  const [specificRecallDate, setSpecificRecallDate] = useState<string>("");
 
   const [medSearch, setMedSearch] = useState("");
   const [isMedDropdownOpen, setIsMedDropdownOpen] = useState(false);
@@ -519,6 +516,20 @@ export function PrescriptionsPage() {
     setActiveDropdownManager(null);
   };
 
+  const calculateTargetRecallDate = (): string => {
+    if (specificRecallDate) return specificRecallDate;
+    if (recallPeriodPreset === "No strict recall") return "No strict recall";
+
+    const d = new Date();
+    if (recallPeriodPreset === "1 week") d.setDate(d.getDate() + 7);
+    else if (recallPeriodPreset === "2 weeks") d.setDate(d.getDate() + 14);
+    else if (recallPeriodPreset === "1 month") d.setMonth(d.getMonth() + 1);
+    else if (recallPeriodPreset === "3 months") d.setMonth(d.getMonth() + 3);
+    else if (recallPeriodPreset === "6 months") d.setMonth(d.getMonth() + 6);
+
+    return d.toISOString().split("T")[0];
+  };
+
   const loadExistingPrescriptionIntoForm = (rx: PrescriptionRecord) => {
     setEditingPrescriptionId(rx.id);
     setSelectedPatientId(rx.patientId);
@@ -526,7 +537,23 @@ export function PrescriptionsPage() {
     localStorage.setItem("clinic_active_patient_id", rx.patientId);
     setItems(rx.items || []);
     setSpecialInstructions(rx.instructions || "");
-    setNextVisit(rx.nextVisit || "");
+    
+    // Auto-detect recall state from existing record
+    if ((rx as any).recallPeriod) {
+      setRecallPeriodPreset((rx as any).recallPeriod);
+      if (rx.nextVisit && rx.nextVisit !== (rx as any).recallPeriod && rx.nextVisit !== "No strict recall") {
+        setSpecificRecallDate(rx.nextVisit);
+      } else {
+        setSpecificRecallDate("");
+      }
+    } else if (rx.nextVisit) {
+      setSpecificRecallDate(rx.nextVisit);
+      setRecallPeriodPreset("1 week");
+    } else {
+      setRecallPeriodPreset("1 week");
+      setSpecificRecallDate("");
+    }
+
     resetMedBuilder();
     setIsModalOpen(true);
   };
@@ -559,12 +586,12 @@ export function PrescriptionsPage() {
     setEditingPrescriptionId(null);
     setItems([]);
     setSpecialInstructions("");
-    setNextVisit("");
+    setRecallPeriodPreset("1 week");
+    setSpecificRecallDate("");
     resetMedBuilder();
     setIsModalOpen(true);
   };
 
-  // NEW FUNCTION: Handle applying a pre-configured kit
   const handleApplyKit = (kitItems: PrescriptionItem[]) => {
     setItems((prev) => [...prev, ...kitItems]);
   };
@@ -883,15 +910,19 @@ export function PrescriptionsPage() {
       return;
     }
 
+    const calculatedRecall = calculateTargetRecallDate();
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
-    const newRx: PrescriptionRecord = {
+
+    const newRx: any = {
       id: rxId,
       patientId: patId,
       patientName: pat?.name || "",
+      registrationId: pat?.registrationId || "—",
       date: new Date().toLocaleDateString("en-IN"),
       items,
       instructions: specialInstructions,
-      nextVisit,
+      nextVisit: calculatedRecall,
+      recallPeriod: recallPeriodPreset,
     };
 
     await upsertPrescriptionToCloud(newRx);
@@ -917,7 +948,6 @@ export function PrescriptionsPage() {
     setPrescriptions(updatedList);
   };
 
-  // HYBRID HEADLESS WHATSAPP INTEGRATION
   const sendPrescriptionWhatsApp = async (rx: PrescriptionRecord) => {
     if (!rx) return;
     const pat = patients.find((p) => String(p.id) === String(rx.patientId));
@@ -932,7 +962,7 @@ export function PrescriptionsPage() {
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${
       rx.instructions ? `*Special Advice:* ${rx.instructions}\n` : ""
     }${
-      rx.nextVisit ? `*Next Review Visit:* ${rx.nextVisit}\n` : ""
+      rx.nextVisit ? `*Recall / Next Review:* ${rx.nextVisit}\n` : ""
     }\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
 
     setIsSendingWa(rx.id);
@@ -1173,9 +1203,7 @@ export function PrescriptionsPage() {
               </div>
             </div>
 
-            {/* ------------------------------------------------------------- */}
             {/* 1-CLICK PRESCRIPTION KITS */}
-            {/* ------------------------------------------------------------- */}
             <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-2.5 shadow-xs">
               <div className="flex items-center gap-1.5 border-b border-indigo-100 pb-2">
                 <Sparkles className="size-4 text-indigo-600" />
@@ -1187,6 +1215,7 @@ export function PrescriptionsPage() {
                 {PRESCRIPTION_KITS.map(kit => (
                    <button
                      key={kit.id}
+                     type="button"
                      onClick={() => handleApplyKit(kit.items)}
                      className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-lg text-[10px] font-bold transition shadow-2xs cursor-pointer"
                    >
@@ -1714,7 +1743,7 @@ export function PrescriptionsPage() {
               </div>
             </div>
 
-            {/* General Advice & Next Visit */}
+            {/* General Advice & RELOCATED RECALL PERIOD SECTION */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
               <div>
                 <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">General / Special Advice</label>
@@ -1726,14 +1755,48 @@ export function PrescriptionsPage() {
                   className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all"
                 />
               </div>
-              <div>
-                <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">Next Review Visit Date</label>
-                <input
-                  type="date"
-                  value={nextVisit}
-                  onChange={(e) => setNextVisit(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 outline-none focus:border-blue-600 font-semibold text-slate-900 shadow-2xs transition-all"
-                />
+
+              {/* RECALL PERIOD SECTION IN PLACE OF NEXT REVIEW VISIT DATE */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="block font-bold text-slate-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+                    <CalendarCheck className="size-3.5 text-indigo-600" />
+                    Recall Period / Review Interval
+                  </label>
+                  <span className="text-[10px] font-bold text-indigo-700 font-mono">
+                    {specificRecallDate ? `Exact: ${specificRecallDate}` : recallPeriodPreset}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <select
+                      value={recallPeriodPreset}
+                      onChange={(e) => {
+                        setRecallPeriodPreset(e.target.value);
+                        setSpecificRecallDate("");
+                      }}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+                    >
+                      <option value="1 week">1 week</option>
+                      <option value="2 weeks">2 weeks</option>
+                      <option value="1 month">1 month</option>
+                      <option value="3 months">3 months</option>
+                      <option value="6 months">6 months</option>
+                      <option value="No strict recall">No strict recall</option>
+                    </select>
+                  </div>
+
+                  <div className="relative">
+                    <input
+                      type="date"
+                      min={new Date().toISOString().split("T")[0]}
+                      value={specificRecallDate}
+                      onChange={(e) => setSpecificRecallDate(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1780,7 +1843,7 @@ export function PrescriptionsPage() {
         </div>
       )}
 
-      {/* 5. VIEW / PRINTABLE RX SLIP MODAL (WITH DUAL A4 vs A5/THERMAL PRESET & PRINT CSS ISOLATION) */}
+      {/* 5. VIEW / PRINTABLE RX SLIP MODAL */}
       {viewingRx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <style>{`
@@ -1899,7 +1962,7 @@ export function PrescriptionsPage() {
                   <p className="pt-2"><strong className="text-muted-foreground">General / Special Advice:</strong> {viewingRx.instructions}</p>
                 )}
                 {viewingRx.nextVisit && (
-                  <p><strong className="text-muted-foreground">Next Review Visit Date:</strong> {viewingRx.nextVisit}</p>
+                  <p><strong className="text-muted-foreground">Recall / Next Review Date:</strong> {viewingRx.nextVisit}</p>
                 )}
               </div>
 

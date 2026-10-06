@@ -71,6 +71,7 @@ const TOOTH_CONDITIONS_MASTER_KEY = "clinic_tooth_conditions_master";
 const IMPLANT_CHECKLIST_TEMPLATE_KEY = "clinic_implant_checklist_template";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
+const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
 
 export interface ImplantChecklistItem {
   id: string;
@@ -275,7 +276,6 @@ export function ClinicalRecordsPage() {
     Periodontal?: { status: string; notes: string };
   }>({});
 
-  const [recallPeriod, setRecallPeriod] = useState<string>("");
   const [clinicalNotes, setClinicalNotes] = useState("");
 
   // ==========================================
@@ -365,7 +365,7 @@ export function ClinicalRecordsPage() {
     const pat = patients.find((p) => String(p.id) === String(rec.patientId));
     const phone = pat?.mobile || "";
     const patName = pat?.name || "Patient";
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || "—"})\n📅 *Date:* ${rec.date}\n\n*CLINICAL FINDINGS:*\n• Chief Complaint: ${rec.chiefComplaint}\n${rec.diagnosis && rec.diagnosis.length > 0 ? `• Diagnosis: ${rec.diagnosis.join(", ")}\n` : ""}${rec.recallPeriod && rec.recallPeriod !== "Not Specified" ? `• Recall: ${rec.recallPeriod}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || "—"})\n📅 *Date:* ${rec.date}\n\n*CLINICAL FINDINGS:*\n• Chief Complaint: ${rec.chiefComplaint}\n${rec.diagnosis && rec.diagnosis.length > 0 ? `• Diagnosis: ${rec.diagnosis.join(", ")}\n` : ""}📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
 
     setIsSendingWa(rec.id);
     const success = await sendHeadlessWhatsApp(phone, text);
@@ -376,7 +376,6 @@ export function ClinicalRecordsPage() {
     }
   };
 
-  // Helper to sync patient globally
   const syncGlobalPatientId = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
@@ -416,7 +415,6 @@ export function ClinicalRecordsPage() {
     setOcclusionNotes(rec.occlusion || "");
     setOrthodonticFindings(rec.orthodonticFindings || []);
     setDiagnosisList(rec.diagnosis || []);
-    setRecallPeriod(rec.recallPeriod === "Not Specified" ? "" : rec.recallPeriod || "");
     setClinicalNotes(rec.clinicalNotes || "");
     setVitals(rec.vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
 
@@ -455,7 +453,6 @@ export function ClinicalRecordsPage() {
     setChiefComplaint("");
     setHistoryOfPresentIllness("");
     
-    // Auto-prepopulate medical history from the patient's existing profile if available
     const existingPat = patients.find(p => String(p.id) === String(pId));
     let prefilledMedical: string[] = [];
     if (existingPat && (existingPat as any).medicalHistory) {
@@ -492,7 +489,6 @@ export function ClinicalRecordsPage() {
     setOtherOrthoFinding("");
     setDiagnosisList([]);
     setPrognosisData({});
-    setRecallPeriod("");
     setClinicalNotes("");
     setToothConditionSearch("");
 
@@ -779,7 +775,7 @@ export function ClinicalRecordsPage() {
     }
   };
 
-  const handleSaveClinicalRecord = async (proceedToReports: boolean = false) => {
+  const handleSaveClinicalRecord = async (proceedToNext: boolean = false) => {
     if (!selectedPatientId) {
       alert("Please select or search a registered patient first.");
       return;
@@ -812,6 +808,14 @@ export function ClinicalRecordsPage() {
     const recordId = editingRecordId || `rec_${Date.now()}`;
     const originalRecord = records.find(r => r.id === editingRecordId);
     const recordDate = originalRecord ? originalRecord.date : new Date().toLocaleDateString("en-IN");
+
+    // Item 7: Capture charted teeth and sync forward into treatment plans module
+    const currentChartedTeeth = Object.keys(odontogramData)
+      .filter((k) => odontogramData[k]?.selected)
+      .map(Number)
+      .sort((a, b) => a - b);
+    
+    localStorage.setItem(CHARTED_TEETH_KEY, JSON.stringify(currentChartedTeeth));
 
     const newRecord: ClinicalRecord = {
       id: recordId,
@@ -850,11 +854,11 @@ export function ClinicalRecordsPage() {
         status: val.status as any,
         notes: val.notes,
       })),
-      recallPeriod: recallPeriod || "Not Specified",
+      recallPeriod: "Not Specified",
       clinicalNotes: compiledClinicalNotes,
     };
 
-    // 1. INSTANT OPTIMISTIC LOCAL UPDATE
+    // 1. Local update
     let updatedRecords;
     if (editingRecordId) {
       updatedRecords = records.map((r) => (r.id === editingRecordId ? newRecord : r));
@@ -868,27 +872,29 @@ export function ClinicalRecordsPage() {
       const updatedPat: any = {
         ...activePatient,
         medicalHistory: selectedMedicalHistory,
+        chartedTeeth: currentChartedTeeth,
       };
       const updatedPts = patients.map((p) => (p.id === updatedPat.id ? updatedPat : p));
       setPatients(updatedPts);
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts));
     }
 
-    // Trigger UI Banner Update instantly
     syncGlobalPatientId(selectedPatientId);
+    window.dispatchEvent(new Event("clinic_charted_teeth_changed"));
     setIsFormOpen(false);
 
-    // 2. BACKGROUND CLOUD SYNC
+    // 2. Cloud sync
     upsertClinicalRecordToCloud(newRecord).catch(e => console.error("Cloud sync failed", e));
     if (activePatient) {
       const updatedPat: any = {
         ...activePatient,
         medicalHistory: selectedMedicalHistory,
+        chartedTeeth: currentChartedTeeth,
       };
       upsertPatientToCloud(updatedPat).catch(e => console.error("Cloud sync failed", e));
     }
 
-    if (proceedToReports) {
+    if (proceedToNext) {
       localStorage.setItem("clinic_auto_open_report", "true");
       navigate({ to: "/reports" });
       setTimeout(() => {
@@ -968,7 +974,7 @@ export function ClinicalRecordsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER */}
+      {/* 1. TOP EXECUTIVE HEADER - RENAMED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -976,12 +982,9 @@ export function ClinicalRecordsPage() {
             Diagnostic Suite & FDI Tooth Charting
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Clinical Records & FDI Odontogram</span>
+            <span>Clinical Records</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Complete clinical examinations, tooth charting, investigations, implant pre-requisites, and cloud-synced diagnostic records.
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -1013,7 +1016,7 @@ export function ClinicalRecordsPage() {
         )}
       </div>
 
-      {/* 3. REORGANIZED & BALANCED CLINICAL HISTORY LEDGER TABLE */}
+      {/* 3. CLINICAL HISTORY LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1024,20 +1027,19 @@ export function ClinicalRecordsPage() {
                 <th className="px-4 py-3.5 min-w-[200px]">Patient Profile</th>
                 <th className="px-4 py-3.5 min-w-[220px]">Chief Complaint & History</th>
                 <th className="px-4 py-3.5 min-w-[190px]">Diagnosis & Charted Teeth</th>
-                <th className="px-3 py-3.5 min-w-[110px]">Recall Interval</th>
                 <th className="px-5 py-3.5 text-right min-w-[130px]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing clinical records from cloud...
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                     No clinical examination records found. Click &quot;+ New Clinical Examination&quot; to begin.
                   </td>
                 </tr>
@@ -1094,7 +1096,7 @@ export function ClinicalRecordsPage() {
                           </p>
                           {rec.historyOfPresentIllness && (
                             <p className="text-[10px] text-slate-400 line-clamp-1 italic" title={rec.historyOfPresentIllness}>
-                              HPI: {rec.historyOfPresentIllness}
+                              HoPI: {rec.historyOfPresentIllness}
                             </p>
                           )}
                         </div>
@@ -1133,14 +1135,6 @@ export function ClinicalRecordsPage() {
                         </div>
                       </td>
 
-                      <td className="px-3 py-3.5">
-                        <span className="inline-block rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-[10px] font-bold text-indigo-700">
-                          {rec.recallPeriod && rec.recallPeriod !== "Not Specified"
-                            ? rec.recallPeriod
-                            : "As needed"}
-                        </span>
-                      </td>
-
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewRecord(rec)}
@@ -1174,13 +1168,9 @@ export function ClinicalRecordsPage() {
                   <Stethoscope className="size-5" />
                 </div>
                 <div>
+                  {/* Clean Modal Header - Duplication removed */}
                   <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
                     <span>{editingRecordId ? "Edit Clinical Examination" : "New Patient Clinical Examination"}</span>
-                    {activePatient && (
-                      <span className="text-primary font-bold text-sm">
-                        — {activePatient.name} ({activePatient.registrationId})
-                      </span>
-                    )}
                   </h2>
                   <p className="text-[11px] text-muted-foreground font-medium">
                     Dr. Ghule Dental Care & Root Canal Centre · Sequential Diagnostic & Odontogram Suite
@@ -1380,7 +1370,8 @@ export function ClinicalRecordsPage() {
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
-                          <label className="block font-bold text-foreground">History of Present Illness (HPI)</label>
+                          {/* Item 4: Renamed to HoPI */}
+                          <label className="block font-bold text-foreground">History of Present Illness (HoPI)</label>
                           <button
                             type="button"
                             onClick={() => toggleDictation('hpi')}
@@ -1389,7 +1380,7 @@ export function ClinicalRecordsPage() {
                                 ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
                                 : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
                             }`}
-                            title="Dictate HPI"
+                            title="Dictate HoPI"
                           >
                             <Mic className="size-3.5" />
                           </button>
@@ -2278,6 +2269,7 @@ export function ClinicalRecordsPage() {
                         </div>
 
                         <div className="space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                          {/* Item 5: Renamed to OPG */}
                           <label className="flex items-center gap-2.5 cursor-pointer font-bold text-xs text-slate-800">
                             <input
                               type="checkbox"
@@ -2288,29 +2280,30 @@ export function ClinicalRecordsPage() {
                               }}
                               className="rounded size-4 text-blue-600"
                             />
-                            Full Mouth OPG (Orthopantomogram)
+                            OPG
                           </label>
 
                           <div className="space-y-1.5">
                             <label className="block font-extrabold text-[10px] text-slate-500 uppercase tracking-wider">CBCT Scan Region</label>
-                            <div className="flex items-center gap-2">
+                            {/* Item 6: Shortened input box width to fit tightly */}
+                            <div className="flex items-center gap-2 w-auto max-w-xs">
                               <select
                                 value={cbctSelection}
                                 onChange={(e) => setCbctSelection(e.target.value)}
-                                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs focus:border-blue-500 outline-none"
+                                className="w-auto max-w-[200px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs focus:border-blue-500 outline-none truncate"
                               >
-                                <option value="">-- No CBCT Required --</option>
-                                <option value="Single Tooth">Single Tooth Focus</option>
-                                <option value="Maxillary Anterior">Quadrant - Max. Anterior</option>
-                                <option value="Maxillary Right Posterior">Quadrant - Max. Right Post.</option>
-                                <option value="Maxillary Left Posterior">Quadrant - Max. Left Post.</option>
-                                <option value="Mandibular Anterior">Quadrant - Mand. Anterior</option>
-                                <option value="Mandibular Right Posterior">Quadrant - Mand. Right Post.</option>
-                                <option value="Mandibular Left Posterior">Quadrant - Mand. Left Post.</option>
-                                <option value="Maxilla">Full Maxilla Arch</option>
-                                <option value="Mandible">Full Mandible Arch</option>
+                                <option value="">-- No CBCT --</option>
+                                <option value="Single Tooth">Single Tooth</option>
+                                <option value="Maxillary Anterior">Quadrant - Max. Ant.</option>
+                                <option value="Maxillary Right Posterior">Quadrant - Max. R Post.</option>
+                                <option value="Maxillary Left Posterior">Quadrant - Max. L Post.</option>
+                                <option value="Mandibular Anterior">Quadrant - Mand. Ant.</option>
+                                <option value="Mandibular Right Posterior">Quadrant - Mand. R Post.</option>
+                                <option value="Mandibular Left Posterior">Quadrant - Mand. L Post.</option>
+                                <option value="Maxilla">Full Maxilla</option>
+                                <option value="Mandible">Full Mandible</option>
                                 <option value="Full Mouth">Dual Arch Full Mouth</option>
-                                <option value="TMJ Open/Close">TMJ Protocol (Open/Close)</option>
+                                <option value="TMJ Open/Close">TMJ Open/Close</option>
                               </select>
                               {cbctSelection === "Single Tooth" && (
                                 <input
@@ -2318,7 +2311,7 @@ export function ClinicalRecordsPage() {
                                   placeholder="Tooth #"
                                   value={cbctToothNo}
                                   onChange={(e) => setCbctToothNo(e.target.value)}
-                                  className="w-24 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono font-bold shadow-2xs focus:border-blue-500 outline-none"
+                                  className="w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-mono font-bold shadow-2xs focus:border-blue-500 outline-none text-center"
                                 />
                               )}
                             </div>
@@ -2548,47 +2541,30 @@ export function ClinicalRecordsPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                    <div>
-                      <label className="block font-extrabold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Recall Period</label>
-                      <select
-                        value={recallPeriod}
-                        onChange={(e) => setRecallPeriod(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold shadow-2xs outline-none focus:border-blue-500"
+                  {/* Clean Bottom Bar - Recall Period removed and relocated to Prescriptions */}
+                  <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">Overall Clinical Notes / Instructions</label>
+                      <button
+                        type="button"
+                        onClick={() => toggleDictation('clinicalNotes')}
+                        className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
+                          listeningField === 'clinicalNotes'
+                            ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
+                            : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
+                        }`}
+                        title="Dictate Clinical Notes"
                       >
-                        <option value="">-- No strict recall --</option>
-                        <option value="1 week">1 Week</option>
-                        <option value="2 week">2 Weeks</option>
-                        <option value="1 month">1 Month</option>
-                        <option value="3 month">3 Months</option>
-                        <option value="6 month">6 Months</option>
-                        <option value="1 Year">1 Year</option>
-                      </select>
+                        <Mic className="size-3.5" />
+                      </button>
                     </div>
-                    <div className="md:col-span-3">
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">Overall Clinical Notes / Instructions</label>
-                        <button
-                          type="button"
-                          onClick={() => toggleDictation('clinicalNotes')}
-                          className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
-                            listeningField === 'clinicalNotes'
-                              ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
-                              : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
-                          }`}
-                          title="Dictate Clinical Notes"
-                        >
-                          <Mic className="size-3.5" />
-                        </button>
-                      </div>
-                      <input
-                        type="text"
-                        placeholder="Additional observations, patient preferences, strict post-op instructions..."
-                        value={clinicalNotes}
-                        onChange={(e) => setClinicalNotes(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium shadow-2xs outline-none focus:border-blue-500"
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      placeholder="Additional observations, patient preferences, strict chairside instructions..."
+                      value={clinicalNotes}
+                      onChange={(e) => setClinicalNotes(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium shadow-2xs outline-none focus:border-blue-500"
+                    />
                   </div>
                 </div>
               )}
@@ -2675,16 +2651,13 @@ export function ClinicalRecordsPage() {
 
               <div className="space-y-2 text-slate-800">
                 <p><strong>Chief Complaint:</strong> {viewRecord.chiefComplaint}</p>
-                {viewRecord.historyOfPresentIllness && <p><strong>HPI:</strong> {viewRecord.historyOfPresentIllness}</p>}
+                {viewRecord.historyOfPresentIllness && <p><strong>HoPI:</strong> {viewRecord.historyOfPresentIllness}</p>}
                 {viewRecord.pastMedicalHistory && viewRecord.pastMedicalHistory.length > 0 && (
                   <p><strong>Medical History:</strong> {viewRecord.pastMedicalHistory.join(", ")}</p>
                 )}
                 {viewRecord.medications && <p><strong>Medications:</strong> {viewRecord.medications}</p>}
                 {viewRecord.diagnosis && viewRecord.diagnosis.length > 0 && (
                   <p><strong>Diagnosis:</strong> {viewRecord.diagnosis.join(", ")}</p>
-                )}
-                {viewRecord.recallPeriod && (
-                  <p><strong>Recall Recommended:</strong> {viewRecord.recallPeriod}</p>
                 )}
                 {viewRecord.clinicalNotes && (
                   <p><strong>Clinical Notes:</strong> {viewRecord.clinicalNotes}</p>
