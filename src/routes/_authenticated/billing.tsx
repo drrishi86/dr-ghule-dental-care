@@ -20,6 +20,7 @@ import {
   IndianRupee,
   RefreshCw,
   AlertTriangle,
+  Stethoscope,
 } from "lucide-react";
 import {
   getActivePatientId,
