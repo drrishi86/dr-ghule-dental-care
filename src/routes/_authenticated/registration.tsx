@@ -74,7 +74,6 @@ export function RegistrationPage() {
   });
 
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
-  const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
@@ -84,10 +83,6 @@ export function RegistrationPage() {
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
 
   const [searchTerm, setSearchTerm] = useState("");
-  const [depositSearchTerm, setDepositSearchTerm] = useState("");
-  const [selectedDepositPatient, setSelectedDepositPatient] = useState<Patient | null>(null);
-  const [depositAmount, setDepositAmount] = useState<number | "">(200);
-  const [depositMode, setDepositMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("Cash");
 
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -399,35 +394,6 @@ export function RegistrationPage() {
     }
   };
 
-  const handleConfirmDeposit = async () => {
-    const parsedAmount = Number(depositAmount) || 0;
-    if (!selectedDepositPatient || parsedAmount <= 0) {
-      alert("Select a patient and enter a valid deposit amount.");
-      return;
-    }
-
-    const receipt = createPaymentReceipt(selectedDepositPatient, parsedAmount, depositMode);
-
-    const updatedPatient = {
-      ...selectedDepositPatient,
-      totalPaid: Number((selectedDepositPatient as any).totalPaid || 0) + parsedAmount,
-      outstandingBalance: Math.max(
-        0,
-        Number((selectedDepositPatient as any).totalCharges || 0) -
-          (Number((selectedDepositPatient as any).totalPaid || 0) + parsedAmount)
-      ),
-    };
-
-    await upsertPatientToCloud(updatedPatient);
-    const cloudPatients = await syncPatientsFromCloud();
-    setPatients(cloudPatients);
-
-    setIsDepositModalOpen(false);
-    setSelectedDepositPatient(null);
-    setDepositSearchTerm("");
-    setActiveReceiptForPrint(receipt);
-  };
-
   const handleDeletePatient = async (patientId: string) => {
     await deletePatientFromCloud(patientId);
     const cloudPatients = await syncPatientsFromCloud();
@@ -446,16 +412,6 @@ export function RegistrationPage() {
   const filteredPatients = patients.filter((p) => {
     const term = searchTerm.toLowerCase().trim();
     if (!term) return true;
-    return (
-      (p.name || "").toLowerCase().includes(term) ||
-      (p.mobile || "").includes(term) ||
-      (p.registrationId || "").toLowerCase().includes(term)
-    );
-  });
-
-  const depositCandidatePatients = patients.filter((p) => {
-    const term = depositSearchTerm.toLowerCase().trim();
-    if (!term) return false;
     return (
       (p.name || "").toLowerCase().includes(term) ||
       (p.mobile || "").includes(term) ||
@@ -494,15 +450,15 @@ export function RegistrationPage() {
           <button
             type="button"
             onClick={() => {
-              setDepositSearchTerm("");
-              setSelectedDepositPatient(null);
-              setDepositAmount(200);
-              setIsDepositModalOpen(true);
+              navigate({ to: "/billing" });
+              setTimeout(() => {
+                window.dispatchEvent(new Event("clinic_trigger_billing_modal"));
+              }, 100);
             }}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <DollarSign className="size-4" />
-            <span>Deposit Payment</span>
+            <Receipt className="size-4" />
+            <span>Open Master Bill</span>
           </button>
 
           <button
@@ -703,152 +659,6 @@ export function RegistrationPage() {
           if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         }}
       />
-
-      {/* 4. DEPOSIT PAYMENT MODAL */}
-      {isDepositModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-lg rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <span className="p-1.5 rounded-xl bg-emerald-50 text-emerald-600">
-                  <DollarSign className="size-4" />
-                </span>
-                Deposit / Advance Payment Receipt
-              </h2>
-              <button
-                type="button"
-                onClick={() => setIsDepositModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block font-bold text-foreground">Select Patient *</label>
-
-              {selectedDepositPatient ? (
-                <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3.5 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-sm text-foreground">{selectedDepositPatient.name}</p>
-                    <p className="text-[10px] text-muted-foreground font-mono mt-0.5">
-                      Reg ID: {selectedDepositPatient.registrationId} · {selectedDepositPatient.mobile}
-                    </p>
-                    <div className="mt-2 flex items-center gap-3 text-[11px]">
-                      <span>Total Charges: <strong>₹{Number((selectedDepositPatient as any).totalCharges || 0)}</strong></span>
-                      <span>Paid: <strong className="text-emerald-600">₹{Number((selectedDepositPatient as any).totalPaid || 0)}</strong></span>
-                      <span>Due: <strong className="text-destructive">₹{Number(selectedDepositPatient.outstandingBalance || 0)}</strong></span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDepositPatient(null)}
-                    className="text-[11px] text-emerald-700 font-semibold hover:underline cursor-pointer"
-                  >
-                    Change
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3.5 py-2.5">
-                    <Search className="size-4 text-muted-foreground" />
-                    <input
-                      type="text"
-                      placeholder="Search patient by Name, Mobile, or Reg ID..."
-                      value={depositSearchTerm}
-                      onChange={(e) => setDepositSearchTerm(e.target.value)}
-                      className="w-full bg-transparent text-xs outline-none"
-                    />
-                  </div>
-
-                  {depositCandidatePatients.length > 0 && (
-                    <div className="max-h-44 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
-                      {depositCandidatePatients.map((p) => (
-                        <div
-                          key={p.id}
-                          onClick={() => {
-                            setSelectedDepositPatient(p);
-                            setDepositSearchTerm("");
-                          }}
-                          className="flex items-center justify-between p-2.5 rounded-lg hover:bg-muted cursor-pointer transition-colors"
-                        >
-                          <div>
-                            <p className="font-semibold text-foreground">{p.name}</p>
-                            <p className="text-[10px] text-muted-foreground font-mono">
-                              {p.registrationId} · {p.mobile}
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <span className="text-[10px] block text-muted-foreground">Due:</span>
-                            <span className="font-mono font-bold text-destructive">
-                              ₹{Number(p.outstandingBalance || 0)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {depositSearchTerm && depositCandidatePatients.length === 0 && (
-                    <p className="text-muted-foreground text-[11px] italic px-1">
-                      No matching patient found.
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div>
-                <label className="block font-bold mb-1">Deposit Amount (₹) *</label>
-                <input
-                  type="number"
-                  min={1}
-                  placeholder="e.g. 500"
-                  value={depositAmount === 0 ? "" : depositAmount}
-                  onChange={(e) => {
-                    const val = e.target.value === "" ? "" : Number(e.target.value.replace(/^0+/, "") || 0);
-                    setDepositAmount(val);
-                  }}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 font-mono text-xs outline-none focus:border-primary font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold mb-1">Payment Mode</label>
-                <select
-                  value={depositMode}
-                  onChange={(e) => setDepositMode(e.target.value as any)}
-                  className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-primary font-semibold"
-                >
-                  <option value="Cash">Cash</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Card">Card</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-4 border-t border-border">
-              <button
-                type="button"
-                onClick={() => setIsDepositModalOpen(false)}
-                className="rounded-xl border border-border px-4 py-2.5 font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmDeposit}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 font-bold text-white shadow-xs transition cursor-pointer"
-              >
-                <CheckCircle className="size-4" />
-                Issue Payment Receipt
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 5. NEW / EDIT REGISTRATION MODAL */}
       {isRegisterModalOpen && (

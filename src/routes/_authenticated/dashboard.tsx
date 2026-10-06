@@ -567,19 +567,11 @@ export function DashboardView() {
           </Link>
 
           <Link
-            to="/appointments"
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-bold rounded-lg shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <Calendar className="size-3.5 text-blue-600" />
-            <span>Book Slot</span>
-          </Link>
-
-          <Link
             to="/billing"
-            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-bold rounded-lg shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <Receipt className="size-3.5 text-emerald-600" />
-            <span>New Bill</span>
+            <Receipt className="size-3.5" />
+            <span>Open Master Bill</span>
           </Link>
         </div>
       </div>

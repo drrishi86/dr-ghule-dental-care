@@ -710,6 +710,8 @@ export function AuthenticatedLayout() {
                     active
                       ? "bg-blue-600 text-white font-semibold shadow-xs shadow-blue-500/20 translate-x-0.5"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
+                  } ${
+                    item.label === "Dashboard" ? "mb-2" : ""
                   }`}
                 >
                   <Icon
@@ -717,7 +719,7 @@ export function AuthenticatedLayout() {
                       active ? "text-white" : "text-slate-400 group-hover:text-slate-600"
                     }`}
                   />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{item.label === "Billing" ? "Master Billing" : item.label}</span>
                 </Link>
               );
             })}
@@ -799,16 +801,16 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA & CHAIRSIDE FLOW STEPPER WITH MEDICAL ALERT BADGE ---------------- */}
+      {/* ---------------- 4. MAIN CONTENT AREA & PATIENT BANNER ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-10 space-y-4">
         
-        {/* Top Operatory Toolbar */}
+        {/* Top Operatory Toolbar (Decluttered) */}
         {activePatient && (
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs hover:border-slate-300 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3">
             {/* Active Locked Patient Chip with Medical Alert Badge */}
             <div className="flex items-center gap-3">
               
-              {/* 🛑 UNLOCK BUTTON ADDED HERE */}
+              {/* Unlock Button */}
               <button
                 type="button"
                 onClick={() => {
@@ -844,7 +846,7 @@ export function AuthenticatedLayout() {
                     </span>
                   )}
 
-                  {/* ⚠️ SYSTEMIC CAUTION BADGE */}
+                  {/* ⚠️️ SYSTEMIC CAUTION BADGE */}
                   {patientMedicalAlerts.critical.length === 0 && patientMedicalAlerts.moderate.length > 0 && (
                     <span
                       title={`Systemic Medical Condition: ${patientMedicalAlerts.moderate.join(", ")}`}
@@ -856,42 +858,12 @@ export function AuthenticatedLayout() {
                   )}
                 </div>
                 <div className="text-[10px] text-slate-400 font-medium mt-0.5">
-                  {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""} · Chairside Active
+                  {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""} · Clinic Active
                 </div>
               </div>
             </div>
 
-            {/* 5-Step Operatory Patient Flow Stepper */}
-            <div className="flex items-center gap-1 overflow-x-auto scrollbar-none py-1">
-              {CLINICAL_STAGES.map((st, idx) => {
-                const isActive = currentPath === st.path;
-                const isPassed = currentStageIndex > idx;
-                return (
-                  <button
-                    key={st.key}
-                    type="button"
-                    onClick={() => navigate({ to: st.path as any })}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
-                      isActive
-                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-2xs scale-102"
-                        : isPassed
-                        ? "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
-                        : "bg-slate-50 text-slate-500 border border-slate-200 hover:bg-slate-100 hover:text-slate-800"
-                    }`}
-                  >
-                    <span className="size-4 rounded-full bg-black/10 flex items-center justify-center text-[10px] font-mono">
-                      {st.step}
-                    </span>
-                    <span>{st.label}</span>
-                    {idx < CLINICAL_STAGES.length - 1 && (
-                      <ChevronRight className="size-3 opacity-40 ml-0.5" />
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Quick Auto-Advance & Hotkeys Helper Trigger */}
+            {/* Quick Actions & Hotkeys */}
             <div className="flex items-center gap-1.5 shrink-0">
               {currentStageIndex < CLINICAL_STAGES.length - 1 && (
                 <button
