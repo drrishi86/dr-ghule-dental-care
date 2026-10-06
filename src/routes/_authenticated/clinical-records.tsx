@@ -31,6 +31,8 @@ import {
   Clock,
   Phone,
   Mic,
+  Share2,
+  Loader2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -45,6 +47,7 @@ import {
   deleteClinicalRecordFromCloud,
   syncPatientsFromCloud,
   upsertPatientToCloud,
+  sendHeadlessWhatsApp,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -174,6 +177,9 @@ export function ClinicalRecordsPage() {
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  
+  // Headless WhatsApp Loading State
+  const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
   const [medicalMaster, setMedicalMaster] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_MEDICAL_CONDITIONS;
@@ -278,7 +284,6 @@ export function ClinicalRecordsPage() {
   const recognitionRef = useRef<any>(null);
 
   useEffect(() => {
-    // Cleanup active microphone on unmount
     return () => {
       if (recognitionRef.current) {
         recognitionRef.current.stop();
@@ -287,7 +292,6 @@ export function ClinicalRecordsPage() {
   }, []);
 
   const toggleDictation = (field: string) => {
-    // If already listening to THIS field, stop it.
     if (listeningField === field) {
       if (recognitionRef.current) {
         recognitionRef.current.stop();
@@ -296,12 +300,11 @@ export function ClinicalRecordsPage() {
       return;
     }
 
-    // If listening to ANOTHER field, stop the old one first.
     if (recognitionRef.current) {
       recognitionRef.current.stop();
     }
 
-    const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       alert("Voice dictation is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
       return;
@@ -310,7 +313,7 @@ export function ClinicalRecordsPage() {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = false;
-    recognition.lang = 'en-IN'; // Indian English optimizations
+    recognition.lang = 'en-IN';
 
     recognition.onstart = () => {
       setListeningField(field);
@@ -338,10 +341,6 @@ export function ClinicalRecordsPage() {
 
     recognition.onerror = (event: any) => {
       console.error("Speech recognition error:", event.error);
-      if (event.error !== 'aborted') {
-        // Optionally alert the user, but silent fail is often better for minor background noise errors
-        console.warn(`Microphone error: ${event.error}.`);
-      }
       setListeningField(null);
     };
 
@@ -354,6 +353,26 @@ export function ClinicalRecordsPage() {
       recognition.start();
     } catch (e) {
       console.error("Recognition start error", e);
+    }
+  };
+  // ==========================================
+
+  // ==========================================
+  // HEADLESS WHATSAPP SHARING
+  // ==========================================
+  const handleShareRecordWhatsApp = async (rec: ClinicalRecord) => {
+    if (!rec) return;
+    const pat = patients.find((p) => String(p.id) === String(rec.patientId));
+    const phone = pat?.mobile || "";
+    const patName = pat?.name || "Patient";
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || "—"})\n📅 *Date:* ${rec.date}\n\n*CLINICAL FINDINGS:*\n• Chief Complaint: ${rec.chiefComplaint}\n${rec.diagnosis && rec.diagnosis.length > 0 ? `• Diagnosis: ${rec.diagnosis.join(", ")}\n` : ""}${rec.recallPeriod && rec.recallPeriod !== "Not Specified" ? `• Recall: ${rec.recallPeriod}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+
+    setIsSendingWa(rec.id);
+    const success = await sendHeadlessWhatsApp(phone, text);
+    setIsSendingWa(null);
+
+    if (success) {
+      alert("WhatsApp clinical record successfully sent in the background!");
     }
   };
   // ==========================================
@@ -1122,12 +1141,8 @@ export function ClinicalRecordsPage() {
                             setViewRecord(rec);
                             setTimeout(() => window.print(), 200);
                           }}
-                          onShare={() => {
-                            const patName = pat?.name || "Patient";
-                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\nPatient: ${patName} (${pat?.registrationId || ""})\nDate: ${rec.date}\nChief Complaint: ${rec.chiefComplaint}\nDiagnosis: ${rec.diagnosis?.join(", ") || "—"}\nRecall: ${rec.recallPeriod || "As advised"}`;
-                            const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                            window.open(waUrl, "_blank", "noopener,noreferrer");
-                          }}
+                          onShare={() => handleShareRecordWhatsApp(rec)}
+                          isSharing={isSendingWa === rec.id}
                           onDelete={() => handleDeleteRecord(rec.id)}
                           deleteDescription={`Deleting clinical examination for ${pat?.name || "Patient"} (${rec.date}) is restricted to the clinic owner. Please enter administrator password:`}
                         />
@@ -2670,22 +2685,34 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 mt-4">
               <button
                 type="button"
-                onClick={() => setViewRecord(null)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                disabled={isSendingWa === viewRecord.id}
+                onClick={() => handleShareRecordWhatsApp(viewRecord)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
               >
-                Close / Exit
+                {isSendingWa === viewRecord.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
+                <span>{isSendingWa === viewRecord.id ? "Sending..." : "Share via WhatsApp"}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
-              >
-                <Printer className="size-3.5" />
-                Print / Save PDF
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewRecord(null)}
+                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                >
+                  Close / Exit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  Print / Save PDF
+                </button>
+              </div>
             </div>
           </div>
         </div>

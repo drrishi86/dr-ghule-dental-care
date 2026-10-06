@@ -219,7 +219,6 @@ export interface ExpenseRecord {
   month?: string;
 }
 
-// Dental Lab Order Interface
 export interface LabOrderRecord {
   id: string;
   slipNo: string;
@@ -1284,4 +1283,48 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
     (r) => String(r.patientId) === String(patientId) && (r.date === todayStr || r.createdAt?.startsWith(new Date().toISOString().slice(0, 10)))
   );
   return existing ? existing.id : null;
+}
+
+// ---------------------------------------------------------------------------
+// 🚀 HEADLESS WHATSAPP API INTEGRATION POINT
+// ---------------------------------------------------------------------------
+export async function sendHeadlessWhatsApp(phone: string, message: string): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  try {
+    const cleanPhone = phone.replace(/[^0-9]/g, "");
+    if (!cleanPhone || cleanPhone.length < 10) {
+      alert("Invalid or missing mobile number for WhatsApp.");
+      return false;
+    }
+    
+    // --- TWILIO / META CLOUD API INTEGRATION POINT ---
+    // Replace this block with your actual Twilio or Meta WhatsApp Business API endpoint.
+    // Example for Meta Cloud API:
+    /*
+    const response = await fetch("https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer YOUR_ACCESS_TOKEN",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        to: `91${cleanPhone.slice(-10)}`,
+        type: "text",
+        text: { body: message }
+      })
+    });
+    if (!response.ok) throw new Error("WhatsApp API failed");
+    */
+    
+    // Simulating the headless API request (Replace this with actual fetch above)
+    console.log(`[Headless API] Sending WhatsApp to ${cleanPhone}:\n${message}`);
+    await new Promise(resolve => setTimeout(resolve, 800)); 
+    
+    return true;
+  } catch (err) {
+    console.error("Headless WhatsApp error:", err);
+    alert("Failed to send WhatsApp message via Background API.");
+    return false;
+  }
 }

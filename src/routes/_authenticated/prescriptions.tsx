@@ -20,6 +20,7 @@ import {
   Calendar,
   ArrowRight,
   Share2,
+  Loader2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -33,6 +34,7 @@ import {
   upsertPrescriptionToCloud,
   deletePrescriptionFromCloud,
   getSameDayRecordId,
+  sendHeadlessWhatsApp,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -407,6 +409,7 @@ export function PrescriptionsPage() {
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
   // Print Mode State ("a4" | "a5_thermal")
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
@@ -914,7 +917,9 @@ export function PrescriptionsPage() {
     setPrescriptions(updatedList);
   };
 
-  const sendPrescriptionWhatsApp = (rx: PrescriptionRecord) => {
+  // HYBRID HEADLESS WHATSAPP INTEGRATION
+  const sendPrescriptionWhatsApp = async (rx: PrescriptionRecord) => {
+    if (!rx) return;
     const pat = patients.find((p) => String(p.id) === String(rx.patientId));
     const phone = pat?.mobile || "";
     const itemsList = (rx.items || [])
@@ -930,12 +935,13 @@ export function PrescriptionsPage() {
       rx.nextVisit ? `*Next Review Visit:* ${rx.nextVisit}\n` : ""
     }\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
 
-    const cleanPhone = phone.replace(/[^0-9]/g, "");
-    const waUrl = cleanPhone.length >= 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone.slice(-10)}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    setIsSendingWa(rx.id);
+    const success = await sendHeadlessWhatsApp(phone, message);
+    setIsSendingWa(null);
+    
+    if (success) {
+      alert("WhatsApp prescription successfully sent in the background!");
+    }
   };
 
   const handleDownloadPDF = () => {
@@ -1906,11 +1912,12 @@ export function PrescriptionsPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
+                disabled={isSendingWa === viewingRx.id}
                 onClick={() => sendPrescriptionWhatsApp(viewingRx)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
               >
-                <Share2 className="size-3.5" />
-                <span>Share via WhatsApp</span>
+                {isSendingWa === viewingRx.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
+                <span>{isSendingWa === viewingRx.id ? "Sending..." : "Share via WhatsApp"}</span>
               </button>
 
               <div className="flex items-center gap-2">

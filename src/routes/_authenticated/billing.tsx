@@ -33,6 +33,7 @@ import {
   generateReceiptNo,
   getCurrentUserSession,
   syncPatientsFromCloud,
+  sendHeadlessWhatsApp,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -235,6 +236,8 @@ function BillingClientOnly() {
   const [deleteBillNo, setDeleteBillNo] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
+  
+  const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
   // === MASTER BILL FORM STATE ===
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
@@ -789,7 +792,7 @@ function BillingClientOnly() {
     }
   };
 
-  const sendInvoiceWhatsApp = (bill: BillRecord) => {
+  const sendInvoiceWhatsApp = async (bill: BillRecord) => {
     if (!bill) return;
     const pat = Array.isArray(patients)
       ? patients.find((p) => p && String(p.id) === String(bill.patientId))
@@ -798,13 +801,13 @@ function BillingClientOnly() {
 
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*PATIENT BILL & TAX INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*\n• Consultation Fee: ₹${bill.consultationFee ?? (bill as any).consultation_fee ?? 200}\n• IOPA Charges: ₹${bill.iopaFee ?? (bill as any).iopa_fee ?? 0}\n• Treatments Cost: ₹${bill.treatmentsTotal ?? (bill as any).treatments_total ?? 0}\n${bill.discount ? `• Concession / Discount: -₹${bill.discount}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount}\n*Balance Due:* ₹${bill.balanceDue}\n------------------------\n\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
 
-    const cleanPhone = phone.replace(/[^0-9]/g, "");
-    const waUrl =
-      cleanPhone.length >= 10
-        ? `https://api.whatsapp.com/send?phone=91${cleanPhone.slice(-10)}&text=${encodeURIComponent(message)}`
-        : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    setIsSendingWa(bill.id);
+    const success = await sendHeadlessWhatsApp(phone, message);
+    setIsSendingWa(null);
+    
+    if (success) {
+      alert("WhatsApp invoice successfully sent in the background!");
+    }
   };
 
   const handleDeleteClick = (billNo: string) => {
@@ -1057,11 +1060,12 @@ function BillingClientOnly() {
 
                           <button
                             type="button"
+                            disabled={isSendingWa === bill.id}
                             onClick={() => sendInvoiceWhatsApp(bill)}
-                            title="Share Invoice on WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+                            title="Share Invoice via Headless WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
                           >
-                            <Share2 className="size-3.5" />
+                            {isSendingWa === bill.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
                           </button>
 
                           <button
@@ -1091,6 +1095,7 @@ function BillingClientOnly() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
+            
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
@@ -1106,16 +1111,14 @@ function BillingClientOnly() {
                   </p>
                 </div>
               </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200"
-              >
+              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200">
                 <X className="size-5" />
               </button>
             </div>
 
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white">
+              
               {/* Patient Identity Plate */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
@@ -1159,20 +1162,17 @@ function BillingClientOnly() {
 
               {/* TWO-COLUMN GRID: Charges vs Payments */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                
                 {/* LEFT COLUMN: THE DENTIST'S CHARGES */}
                 <div className="space-y-4">
                   <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-2">
-                    <span className="p-1 rounded bg-slate-100">
-                      <Stethoscope className="size-4" />
-                    </span>
+                    <span className="p-1 rounded bg-slate-100"><Stethoscope className="size-4" /></span>
                     1. Billed Services & Treatments
                   </h3>
 
                   <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">
-                        Consultation Fee (₹)
-                      </label>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">Consultation Fee (₹)</label>
                       <input
                         type="number"
                         value={consultationFee}
@@ -1181,9 +1181,7 @@ function BillingClientOnly() {
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">
-                        IOPA X-Ray Fee (₹)
-                      </label>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">IOPA X-Ray Fee (₹)</label>
                       <input
                         type="number"
                         value={iopaFee}
@@ -1204,7 +1202,7 @@ function BillingClientOnly() {
                         + Add Treatment
                       </button>
                     </div>
-
+                    
                     <div className="space-y-2">
                       {treatmentRows.map((row, idx) => (
                         <div key={row.id || `row_${idx}`} className="flex items-center gap-2">
@@ -1238,22 +1236,19 @@ function BillingClientOnly() {
                   </div>
 
                   <div>
-                    <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">
-                      Concession / Discount (₹)
-                    </label>
-                    <input
-                      type="number"
-                      value={billDiscount || ""}
-                      onChange={(e) => setBillDiscount(Number(e.target.value))}
-                      className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
-                    />
+                     <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">Concession / Discount (₹)</label>
+                     <input
+                        type="number"
+                        value={billDiscount || ""}
+                        onChange={(e) => setBillDiscount(Number(e.target.value))}
+                        className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
+                     />
                   </div>
-
+                  
+                  {/* Summary Block */}
                   <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-200 mt-4 flex items-center justify-between shadow-inner">
                     <span className="font-bold text-slate-700 uppercase tracking-wider text-xs">Total Bill Value:</span>
-                    <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">
-                      ₹{totalAmount.toLocaleString("en-IN")}
-                    </span>
+                    <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">₹{totalAmount.toLocaleString("en-IN")}</span>
                   </div>
                 </div>
 
@@ -1261,18 +1256,14 @@ function BillingClientOnly() {
                 <div className="space-y-4 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
                   <div>
                     <h3 className="font-extrabold text-sm text-emerald-800 uppercase tracking-wider border-b border-emerald-200/60 pb-2 flex items-center gap-2 mb-3">
-                      <span className="p-1 rounded bg-emerald-100">
-                        <Wallet className="size-4" />
-                      </span>
+                      <span className="p-1 rounded bg-emerald-100"><Wallet className="size-4" /></span>
                       2. Checkout & Receipts
                     </h3>
 
                     {/* Historical Receipts Table */}
                     {historicalReceipts.length > 0 ? (
                       <div className="mb-4">
-                        <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                          Previous Payments History
-                        </span>
+                        <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Previous Payments History</span>
                         <div className="max-h-32 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xs text-[10px]">
                           <table className="w-full text-left">
                             <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
@@ -1287,12 +1278,8 @@ function BillingClientOnly() {
                               {historicalReceipts.filter(Boolean).map((r, i) => (
                                 <tr key={r.id || `rec_${i}`}>
                                   <td className="px-2 py-1.5 font-mono">{r.date || "—"}</td>
-                                  <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">
-                                    {r.receiptNo || r.receipt_no || "—"}
-                                  </td>
-                                  <td className="px-2 py-1.5 font-semibold text-slate-600">
-                                    {r.modeOfPayment || r.mode_of_payment || "Cash"}
-                                  </td>
+                                  <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">{r.receiptNo || r.receipt_no}</td>
+                                  <td className="px-2 py-1.5 font-semibold text-slate-600">{r.modeOfPayment || r.mode_of_payment || "Cash"}</td>
                                   <td className="px-2 py-1.5 font-mono font-bold text-right">₹{Number(r.amount || 0)}</td>
                                 </tr>
                               ))}
@@ -1301,9 +1288,7 @@ function BillingClientOnly() {
                         </div>
                       </div>
                     ) : (
-                      <p className="text-[10px] text-slate-400 italic mb-4">
-                        No previous payment history found for this Master Bill.
-                      </p>
+                       <p className="text-[10px] text-slate-400 italic mb-4">No previous payment history found for this Master Bill.</p>
                     )}
 
                     {/* New Payment Today Form */}
@@ -1311,40 +1296,40 @@ function BillingClientOnly() {
                       <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                         <Plus className="size-3 text-emerald-600" /> Record New Payment Today
                       </h4>
-
+                      
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
-                          <input
-                            type="date"
-                            value={safePaymentDate}
-                            onChange={(e) => {
-                              const d = String(e.target.value || "");
-                              if (d) setNewPaymentDate(d.split("-").reverse().join("/"));
-                            }}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
-                          />
+                           <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
+                           <input
+                             type="date"
+                             value={safePaymentDate}
+                             onChange={(e) => {
+                               const d = String(e.target.value || "");
+                               if(d) setNewPaymentDate(d.split("-").reverse().join("/"));
+                             }}
+                             className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                           />
                         </div>
                         <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
-                            <button
-                              type="button"
-                              onClick={() => setIsSplitMode(!isSplitMode)}
-                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-                            >
-                              Split Modes
-                            </button>
-                          </div>
-                          <input
-                            type="number"
-                            min={0}
-                            disabled={isSplitMode}
-                            placeholder="₹0"
-                            value={newPaymentAmount}
-                            onChange={(e) => setNewPaymentAmount(Number(e.target.value))}
-                            className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
-                          />
+                           <div className="flex items-center justify-between mb-1">
+                             <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
+                             <button
+                               type="button"
+                               onClick={() => setIsSplitMode(!isSplitMode)}
+                               className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                             >
+                               Split Modes
+                             </button>
+                           </div>
+                           <input
+                             type="number"
+                             min={0}
+                             disabled={isSplitMode}
+                             placeholder="₹0"
+                             value={newPaymentAmount}
+                             onChange={(e) => setNewPaymentAmount(Number(e.target.value))}
+                             className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
+                           />
                         </div>
                       </div>
 
@@ -1398,29 +1383,26 @@ function BillingClientOnly() {
 
                   {/* Waterfall Reconciliation Footer */}
                   <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-xs font-mono space-y-1.5">
-                    <div className="flex justify-between text-slate-500 font-semibold">
-                      <span>Total Billed:</span>
-                      <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
-                      <span>Previously Paid:</span>
-                      <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-700 font-bold pt-1">
-                      <span>Paying Today:</span>
-                      <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
-                      <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">
-                        Remaining Balance:
-                      </span>
-                      <span
-                        className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}
-                      >
-                        ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
-                      </span>
-                    </div>
+                     <div className="flex justify-between text-slate-500 font-semibold">
+                       <span>Total Billed:</span>
+                       <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
+                       <span>Previously Paid:</span>
+                       <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between text-emerald-700 font-bold pt-1">
+                       <span>Paying Today:</span>
+                       <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
+                       <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">Remaining Balance:</span>
+                       <span className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                         ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
+                       </span>
+                     </div>
                   </div>
+
                 </div>
               </div>
             </div>
@@ -1606,7 +1588,7 @@ function BillingClientOnly() {
                     <span className="font-mono font-bold">₹{viewingBill.iopaFee ?? (viewingBill as any).iopa_fee}</span>
                   </div>
                 )}
-
+                
                 {/* Print Treatments Details */}
                 {Array.isArray(viewingBill.items) && viewingBill.items.length > 0 && (
                   <div className="pt-2 pb-1 border-b border-border/40">
@@ -1685,11 +1667,12 @@ function BillingClientOnly() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  disabled={isSendingWa === viewingBill.id}
                   onClick={() => sendInvoiceWhatsApp(viewingBill)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                 >
-                  <Share2 className="size-3.5" />
-                  <span>Share via WhatsApp</span>
+                  {isSendingWa === viewingBill.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
+                  <span>{isSendingWa === viewingBill.id ? "Sending..." : "Share via WhatsApp"}</span>
                 </button>
 
                 <SharePDFButton

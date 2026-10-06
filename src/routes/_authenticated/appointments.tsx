@@ -29,6 +29,7 @@ import {
   RefreshCw,
   CalendarCheck2,
   UserRoundPlus,
+  Loader2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -39,6 +40,7 @@ import {
   syncAppointmentsFromCloud,
   upsertAppointmentToCloud,
   upsertPatientToCloud,
+  sendHeadlessWhatsApp,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 
@@ -85,18 +87,10 @@ export interface AutomatedRecallRecord {
 }
 
 export const TIME_SLOTS_30MIN = [
-  "09:00 AM", "09:30 AM",
-  "10:00 AM", "10:30 AM",
-  "11:00 AM", "11:30 AM",
-  "12:00 PM", "12:30 PM",
-  "01:00 PM", "01:30 PM",
-  "02:00 PM", "02:30 PM",
-  "03:00 PM", "03:30 PM",
-  "04:00 PM", "04:30 PM",
-  "05:00 PM", "05:30 PM",
-  "06:00 PM", "06:30 PM",
-  "07:00 PM", "07:30 PM",
-  "08:00 PM",
+  "09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM",
+  "12:00 PM", "12:30 PM", "01:00 PM", "01:30 PM", "02:00 PM", "02:30 PM",
+  "03:00 PM", "03:30 PM", "04:00 PM", "04:30 PM", "05:00 PM", "05:30 PM",
+  "06:00 PM", "06:30 PM", "07:00 PM", "07:30 PM", "08:00 PM",
 ];
 
 export const VISIT_TYPES = [
@@ -136,6 +130,7 @@ export function AppointmentsPage() {
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
   const [blockedDates, setBlockedDates] = useState<BlockedDateRange[]>(() => {
     if (typeof window === "undefined") return [];
@@ -168,8 +163,6 @@ export function AppointmentsPage() {
 
   // Search filter
   const [searchFilter, setSearchFilter] = useState("");
-
-  // Recall Filter Sub-mode: 'all' | 'dueToday' | 'upcoming' | 'overdue'
   const [recallFilter, setRecallFilter] = useState<"all" | "dueToday" | "upcoming" | "overdue">("all");
 
   const openBookModal = (prefillDate?: string, prefillSlot?: string) => {
@@ -277,7 +270,6 @@ export function AppointmentsPage() {
       return;
     }
 
-    // 🔥 STRICT OVERLAP PROTECTION FOR MULTIPLE SLOTS
     const isOverlap = bookTimeSlots.some(slot => 
       appointments.some(a => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled")
     );
@@ -306,7 +298,6 @@ export function AppointmentsPage() {
       status: "Scheduled" as const,
     }));
 
-    // Optimistic Local Update
     const updatedApps = [...appointments, ...newApps];
     setAppointments(updatedApps);
     setActivePatientId(pat.id);
@@ -316,7 +307,6 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
 
-    // Background Sync
     const promises = newApps.map(app => upsertAppointmentToCloud(app));
     await Promise.all(promises);
   };
@@ -340,7 +330,6 @@ export function AppointmentsPage() {
       return;
     }
 
-    // 🔥 STRICT OVERLAP PROTECTION (Excluding the appointment currently being rescheduled)
     const isOverlap = bookTimeSlots.some(slot => 
       appointments.some(a => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id)
     );
@@ -350,7 +339,6 @@ export function AppointmentsPage() {
       return;
     }
 
-    // Since a reschedule might turn 1 appt into multiple slots, we update the first one and create the rest.
     const sortedSlots = [...bookTimeSlots].sort((a,b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b));
     
     const updatedApp: any = {
@@ -369,7 +357,6 @@ export function AppointmentsPage() {
       timeSlot: slot
     }));
 
-    // OPTIMISTIC LOCAL UI UPDATE
     let finalApps = appointments.map(a => a.id === updatedApp.id ? updatedApp : a);
     finalApps = [...finalApps, ...extraApps];
     
@@ -381,7 +368,6 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
 
-    // BACKGROUND CLOUD SYNC
     await upsertAppointmentToCloud(updatedApp);
     const promises = extraApps.map(app => upsertAppointmentToCloud(app));
     await Promise.all(promises);
@@ -414,14 +400,9 @@ export function AppointmentsPage() {
     const target = appointments.find((a) => a.id === id);
     if (!target) return;
     const updated: any = { ...target, status: "Cancelled" as const };
-    
-    setAppointments(appointments.map(a => a.id === id ? updated : a));
-
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(new Event("clinic_appointments_changed"));
-    }
-
-    upsertAppointmentToCloud(updated).catch(e => console.error("Cloud Sync Failed:", e));
+    await upsertAppointmentToCloud(updated);
+    const updatedApps = await syncAppointmentsFromCloud();
+    setAppointments((updatedApps as any) || []);
   };
 
   const getWeekDates = (baseDateStr: string) => {
@@ -497,7 +478,6 @@ export function AppointmentsPage() {
     });
   }, [appointments, rescheduleSearchTerm]);
 
-  // Doctor-Specific Overlap Calculation Matrix for Slot Rendering
   const occupiedSlotsOnBookDate = useMemo(() => {
     return appointments
       .filter((a) => 
@@ -523,7 +503,6 @@ export function AppointmentsPage() {
       return appointments.some(a => String(a.patientId) === String(patientId) && (a.status === "Scheduled" || a.status === "Confirmed") && a.date >= todayStrIso);
     };
 
-    // 1. MISSED APPOINTMENTS (Past Date & Scheduled/Confirmed)
     appointments.forEach((a) => {
       if ((a.status === "Scheduled" || a.status === "Confirmed") && a.date < todayStrIso) {
         const pat = patients.find((p) => String(p.id) === String(a.patientId));
@@ -545,7 +524,6 @@ export function AppointmentsPage() {
       }
     });
 
-    // 2. PRESCRIPTIONS REVIEWS (Only if patient has no upcoming appointment booked)
     try {
       const savedRxs = localStorage.getItem(PRESCRIPTIONS_STORAGE_KEY);
       if (savedRxs) {
@@ -579,7 +557,6 @@ export function AppointmentsPage() {
       console.error(e);
     }
 
-    // 3. WORKDONE SITTINGS (Only if patient has no upcoming appointment booked)
     try {
       const savedWd = localStorage.getItem(WORKDONE_STORAGE_KEY);
       if (savedWd) {
@@ -640,7 +617,8 @@ export function AppointmentsPage() {
     return harvestedRecalls;
   }, [recallFilter, dueTodayRecalls, upcomingWeekRecalls, overdueRecalls, harvestedRecalls]);
 
-  const handleSendRecallWhatsApp = (r: AutomatedRecallRecord) => {
+  const handleSendRecallWhatsApp = async (r: AutomatedRecallRecord) => {
+    setIsSendingWa(r.id);
     const phone = (r.mobile || "").replace(/[^0-9]/g, "");
     const isOverdue = r.dueDate < todayStrIso;
 
@@ -648,12 +626,12 @@ export function AppointmentsPage() {
       ? `*Dr. Ghule Dental Care & Root Canal Centre*\n*Gentle Follow-Up & Recall Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nWe noticed your scheduled dental review on *${r.dueDate}* was missed.\n📝 *Purpose:* ${r.purpose}\n\nRegular dental checkups ensure treatment longevity and oral hygiene. Please call us at +91 90678 01333 to reschedule.\n📍 Tathagat Chowk, Ambajogai.`
       : `*Dr. Ghule Dental Care & Root Canal Centre*\n*Dental Appointment & Review Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nThis is a reminder for your upcoming dental visit:\n📅 *Date:* ${r.dueDate}\n📝 *Purpose:* ${r.purpose}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
 
-    const cleanPhone = phone.slice(-10);
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    const success = await sendHeadlessWhatsApp(phone, message);
+    setIsSendingWa(null);
+    
+    if (success) {
+      alert(`WhatsApp reminder successfully sent in the background to ${r.patientName}!`);
+    }
   };
 
   const handleToggleRecallStatus = async (r: AutomatedRecallRecord) => {
@@ -661,14 +639,11 @@ export function AppointmentsPage() {
     const appTarget = appointments.find((a) => a.id === r.id);
     if (appTarget) {
       const updated: any = { ...appTarget, status: newStatus };
-      
       const updatedApps = appointments.map(a => a.id === r.id ? updated : a);
       setAppointments(updatedApps);
-
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
       }
-
       upsertAppointmentToCloud(updated).catch(e => console.error(e));
     }
   };
@@ -682,14 +657,12 @@ export function AppointmentsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* Global Datalist for Custom Visit Types / Purposes */}
       <datalist id="visit-types-list">
         {VISIT_TYPES.map((vt) => (
           <option key={vt} value={vt} />
         ))}
       </datalist>
 
-      {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -725,7 +698,6 @@ export function AppointmentsPage() {
             </button>
           </div>
 
-          {/* FRONT PAGE RESCHEDULE BUTTON DIRECTLY BELOW BOOK APPOINTMENT */}
           <button
             type="button"
             onClick={() => openRescheduleModal()}
@@ -737,7 +709,6 @@ export function AppointmentsPage() {
         </div>
       </div>
 
-      {/* 2. DUAL-TAB SEGMENT CONTROLLER */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-3 rounded-2xl border border-slate-200 shadow-xs">
         <div className="flex items-center gap-2">
           <div className="flex rounded-xl border border-slate-200 p-1 bg-slate-50/80 shadow-2xs">
@@ -853,10 +824,8 @@ export function AppointmentsPage() {
         )}
       </div>
 
-      {/* TAB 1: OPERATORY CALENDAR WITH REFINED PASTEL AESTHETICS */}
       {activeTab === "calendar" && (
         <div className="space-y-4">
-          {/* Blocked Dates Banner */}
           {blockedDates.length > 0 && (
             <div className="rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50/90 via-rose-50/50 to-white p-4 space-y-2 shadow-2xs">
               <span className="font-bold text-rose-800 flex items-center gap-1.5 text-xs">
@@ -887,7 +856,6 @@ export function AppointmentsPage() {
             </div>
           )}
 
-          {/* Daily View - Pastel Glass Tone */}
           {calendarView === "daily" && (
             <div className="rounded-3xl border border-slate-200/90 bg-gradient-to-b from-white via-slate-50/30 to-blue-50/20 p-6 space-y-4 shadow-xs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -985,7 +953,6 @@ export function AppointmentsPage() {
             </div>
           )}
 
-          {/* Weekly View - Clean Balanced Pastels */}
           {calendarView === "weekly" && (
             <div className="rounded-3xl border border-slate-200/90 bg-white p-6 space-y-4 shadow-xs">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1013,7 +980,6 @@ export function AppointmentsPage() {
                     (a) => a.date === dateStr && a.status !== "Cancelled"
                   );
 
-                  // Pleasant pastel palettes cycle for columns
                   const colPastelGradients = [
                     "from-sky-50/50 to-white",
                     "from-emerald-50/50 to-white",
@@ -1099,7 +1065,6 @@ export function AppointmentsPage() {
             </div>
           )}
 
-          {/* Monthly View - Soft Minimalist Grid */}
           {calendarView === "monthly" && (
             <div className="rounded-3xl border border-slate-200/90 bg-white p-6 space-y-4 shadow-xs">
               <div className="border-b border-slate-100 pb-3 flex items-center justify-between">
@@ -1172,7 +1137,6 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* TAB 2: AUTOMATED PATIENT RECALL & SURVEILLANCE HUB */}
       {activeTab === "recallHub" && (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
@@ -1283,12 +1247,13 @@ export function AppointmentsPage() {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
+                              disabled={isSendingWa === r.id}
                               onClick={() => handleSendRecallWhatsApp(r)}
-                              title="Send Recall via WhatsApp"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                              title="Send Recall via Headless WhatsApp API"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer disabled:opacity-50"
                             >
-                              <Share2 className="size-3" />
-                              <span>WhatsApp Recall</span>
+                              {isSendingWa === r.id ? <Loader2 className="size-3 animate-spin" /> : <Share2 className="size-3" />}
+                              <span>{isSendingWa === r.id ? "Sending..." : "WhatsApp Recall"}</span>
                             </button>
 
                             <button
@@ -1324,7 +1289,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* BOOK APPOINTMENT MODAL (MULTI-SLOT SUPPORT) */}
+      {/* BOOK APPOINTMENT MODAL */}
       {isBookModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs">
@@ -1605,7 +1570,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* DEDICATED RESCHEDULE APPOINTMENT MODAL (MULTI-SLOT SUPPORT) */}
+      {/* DEDICATED RESCHEDULE APPOINTMENT MODAL */}
       {isRescheduleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs">
