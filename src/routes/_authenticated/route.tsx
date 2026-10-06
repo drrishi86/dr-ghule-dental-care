@@ -23,7 +23,6 @@ import {
   ShieldAlert,
   CloudCheck,
   WifiOff,
-  ArrowRight,
   AlertTriangle,
   Download,
   ShieldCheck,
@@ -62,14 +61,6 @@ export const Route = createFileRoute("/_authenticated")({
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
-const CLINICAL_STAGES = [
-  { step: 1, label: "Registration", path: "/registration", key: "reg" },
-  { step: 2, label: "Clinical Exam", path: "/clinical-records", key: "exam" },
-  { step: 3, label: "Radiographs / Reports", path: "/reports", key: "reports" },
-  { step: 4, label: "Prescription", path: "/prescriptions", key: "rx" },
-  { step: 5, label: "Billing & Dossier", path: "/billing", key: "bill" },
-];
-
 export function AuthenticatedLayout() {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
@@ -77,16 +68,16 @@ export function AuthenticatedLayout() {
   const [user, setUser] = useState(() => getCurrentUserSession());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Synchronous initial read ensures no banner flicker on refresh
+  // Synchronous initial read of active patient
   const [activePatient, setActivePatient] = useState<Patient | null>(() => {
     if (typeof window === "undefined") return null;
     const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-    if (!lockedId) return null;
+    if (!lockedId || lockedId.trim() === "") return null;
     const pts = getLocalPatients();
     return pts.find((p) => String(p.id) === String(lockedId)) || null;
   });
 
-  // Continuous Day, Date and Time running continuously
+  // Continuous Day, Date and Time
   const [liveClock, setLiveClock] = useState(new Date());
 
   useEffect(() => {
@@ -106,9 +97,7 @@ export function AuthenticatedLayout() {
     hour12: true,
   });
 
-  // Smart Auto-Backup on Exit Modal State
   const [showExitBackupModal, setShowExitBackupModal] = useState(false);
-
   const [showRolePasswordModal, setShowRolePasswordModal] = useState(false);
   const [rolePassword, setRolePassword] = useState("");
   const [rolePasswordError, setRolePasswordError] = useState(false);
@@ -119,8 +108,8 @@ export function AuthenticatedLayout() {
   const [isCloudReachable, setIsCloudReachable] = useState<boolean>(true);
 
   const updateActivePatientFromStorage = () => {
-    const lockedId = getActivePatientId() || localStorage.getItem("clinic_active_patient_id");
-    if (lockedId) {
+    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+    if (lockedId && lockedId.trim() !== "") {
       const pts = getLocalPatients();
       const matched = pts.find((p) => String(p.id) === String(lockedId));
       setActivePatient(matched || null);
@@ -135,7 +124,7 @@ export function AuthenticatedLayout() {
     return () => window.removeEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
   }, []);
 
-  // ALL Medical Conditions converted to Bright Red Alerts without distinction
+  // Aggregated Medical Conditions Parser for Active Patient
   const patientMedicalAlerts = useMemo(() => {
     if (!activePatient) return [];
 
@@ -166,8 +155,10 @@ export function AuthenticatedLayout() {
       }
     };
 
+    // Parse from patient profile
     parseField((activePatient as any).medicalHistory);
 
+    // Parse from latest clinical examination
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -175,8 +166,8 @@ export function AuthenticatedLayout() {
         if (Array.isArray(records)) {
           const patientRecords = records.filter((r: any) => String(r.patientId) === String(activePatient.id));
           patientRecords.sort((a: any, b: any) => {
-            const dateA = a.date.includes("/") ? a.date.split("/").reverse().join("-") : a.date;
-            const dateB = b.date.includes("/") ? b.date.split("/").reverse().join("-") : b.date;
+            const dateA = a.date && a.date.includes("/") ? a.date.split("/").reverse().join("-") : a.date;
+            const dateB = b.date && b.date.includes("/") ? b.date.split("/").reverse().join("-") : b.date;
             return new Date(dateB).getTime() - new Date(dateA).getTime();
           });
 
@@ -438,7 +429,6 @@ export function AuthenticatedLayout() {
   }
 
   const isFullyConnected = isOnline && isCloudReachable;
-  const currentStageIndex = CLINICAL_STAGES.findIndex((s) => s.path === currentPath);
 
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-slate-50/60 font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
@@ -609,7 +599,6 @@ export function AuthenticatedLayout() {
       {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR ---------------- */}
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)]">
         <div className="p-4 space-y-3">
-          {/* Clinic Brand Card */}
           <div className="flex items-center gap-3 p-2 bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl border border-slate-200/60 shadow-2xs">
             <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-xs ring-2 ring-blue-500/20">
               DG
@@ -624,7 +613,6 @@ export function AuthenticatedLayout() {
             </div>
           </div>
 
-          {/* Persistent Live Cloud Sync Indicator Pill */}
           <div
             className={`flex items-center justify-between px-3 py-1.5 rounded-xl border transition-all text-[11px] font-semibold ${
               isFullyConnected
@@ -657,7 +645,6 @@ export function AuthenticatedLayout() {
             )}
           </div>
 
-          {/* Navigation Links */}
           <nav className="space-y-0.5">
             {visibleNavLinks.map((item) => {
               const active = currentPath === item.path;
@@ -686,7 +673,6 @@ export function AuthenticatedLayout() {
           </nav>
         </div>
 
-        {/* Sidebar Footer */}
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/40">
           {user.role === "dentist" && (
             <div className="flex items-center gap-1.5">
@@ -706,7 +692,6 @@ export function AuthenticatedLayout() {
             </div>
           )}
 
-          {/* User Profile Card */}
           <div className="p-2 bg-white rounded-xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="relative">
@@ -733,7 +718,6 @@ export function AuthenticatedLayout() {
             </button>
           </div>
 
-          {/* Mode Switcher */}
           <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-medium">
             <button
               type="button"
@@ -761,10 +745,10 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA & PATIENT BANNER ---------------- */}
+      {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-10 space-y-4">
         
-        {/* Continuous Live Clock Banner across all modules */}
+        {/* Continuous Global Clock Bar */}
         <div className="flex items-center justify-between pb-2 text-xs text-slate-500 border-b border-slate-100">
           <div className="flex items-center gap-1.5 font-mono font-bold text-slate-700">
             <Clock className="size-3.5 text-blue-600" />
@@ -773,18 +757,15 @@ export function AuthenticatedLayout() {
           <span className="text-[11px] text-slate-400 font-medium">Dr. Ghule Dental Care & Root Canal Centre</span>
         </div>
 
-        {/* Top Operatory Toolbar */}
+        {/* Global Patient Banner - Only shown when a specific patient is genuinely active */}
         {activePatient && (
           <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs hover:border-slate-300 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3">
-            {/* Active Locked Patient Chip with Pure Red Medical Alert Badge */}
             <div className="flex items-center gap-3">
-              
-              {/* Unlock Button */}
               <button
                 type="button"
                 onClick={() => {
                   localStorage.removeItem("clinic_active_patient_id");
-                  if (typeof setActivePatientId === "function") setActivePatientId("");
+                  setActivePatientId("");
                   setActivePatient(null);
                   window.dispatchEvent(new Event("clinic_active_patient_changed"));
                 }}
@@ -804,7 +785,7 @@ export function AuthenticatedLayout() {
                     {activePatient.registrationId}
                   </span>
 
-                  {/* 🚨 ALL MEDICAL CONDITIONS DISPLAY IN BRIGHT RED */}
+                  {/* 🚨 ALL SYSTEMIC CONDITIONS IN BRIGHT RED */}
                   {patientMedicalAlerts.length > 0 && (
                     <span
                       title={`Medical Alert: ${patientMedicalAlerts.join(", ")}`}
@@ -820,27 +801,7 @@ export function AuthenticatedLayout() {
                 </div>
               </div>
             </div>
-
-            {/* Stage Advance Action */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              {currentStageIndex < CLINICAL_STAGES.length - 1 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (currentStageIndex >= 0) {
-                      navigate({ to: CLINICAL_STAGES[currentStageIndex + 1].path as any });
-                    } else {
-                      navigate({ to: "/clinical-records" as any });
-                    }
-                  }}
-                  title="Advance to Next Stage"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-black text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
-                >
-                  <span>Advance</span>
-                  <ArrowRight className="size-3 text-slate-300" />
-                </button>
-              )}
-            </div>
+            {/* The Advance button is completely removed */}
           </div>
         )}
 

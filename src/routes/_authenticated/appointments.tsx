@@ -1,3 +1,12 @@
+useEffect(() => {
+  if (typeof window !== "undefined") {
+    const shouldAutoOpen = localStorage.getItem("clinic_auto_open_appointment");
+    if (shouldAutoOpen === "true") {
+      localStorage.removeItem("clinic_auto_open_appointment");
+      setIsModalOpen(true); // Automatically opens the "Book Patient Appointment" modal!
+    }
+  }
+}, []);
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import {
