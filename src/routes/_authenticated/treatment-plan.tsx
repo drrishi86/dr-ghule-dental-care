@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   ClipboardList,
   Plus,
@@ -26,6 +26,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanPage,
@@ -66,7 +67,7 @@ const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
 
 const PROTOCOL_PRESETS = [
-  { label: "No Treatment", procedure: "No Treatment Needed", cost: 0 },
+  { label: "No Treatment Needed", procedure: "No Treatment Needed", cost: 0 },
   { label: "Molar RCT + Zirconia", procedure: "RCT F/b Zirconia Crown", cost: 9500 },
   { label: "Composite Restoration", procedure: "Restoration Composite", cost: 1200 },
   { label: "Routine Extraction", procedure: "Extraction", cost: 800 },
@@ -167,7 +168,6 @@ const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "Segment Re-attachment with RCT", cost: 5500 },
   { name: "Surgical Endodontics", cost: 6000 },
   { name: "Tooth Supported Over-Denture", cost: 25000 },
-  { name: "Follow-Up", cost: 0 },
 ];
 
 export function TreatmentPlanPage() {
@@ -213,10 +213,18 @@ export function TreatmentPlanPage() {
   const [viewingPlan, setViewingPlan] = useState<LocalTreatmentPlanRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  // SSR Safe initialization
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    } catch {
+      return "";
+    }
+  });
 
   const [procedureRows, setProcedureRows] = useState<LocalProcedureRow[]>([
-    { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
+    { id: "proc_init", toothNo: "", procedure: "", cost: 0 },
   ]);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
 
@@ -238,7 +246,7 @@ export function TreatmentPlanPage() {
   }, []);
 
   const getAutofetchedChartedTeeth = (patientId: string): string[] => {
-    if (!patientId) return [];
+    if (typeof window === "undefined" || !patientId) return [];
     const foundTeeth = new Set<string>();
 
     try {
@@ -275,13 +283,17 @@ export function TreatmentPlanPage() {
     return Array.from(foundTeeth).sort((a, b) => Number(a) - Number(b));
   };
 
+  const activeAutofetchedTeethList = useMemo(() => {
+    return getAutofetchedChartedTeeth(selectedPatientId);
+  }, [selectedPatientId, isModalOpen]);
+
   const populateRowsFromOdontogram = (patientId: string) => {
     const teeth = getAutofetchedChartedTeeth(patientId);
     if (teeth.length > 0) {
       const generatedRows = teeth.map((tooth, idx) => ({
         id: `proc_${Date.now()}_${idx}`,
         toothNo: tooth,
-        procedure: "Tooth-Specific Treatment",
+        procedure: "",
         cost: 0,
       }));
       setProcedureRows(generatedRows);
@@ -317,7 +329,9 @@ export function TreatmentPlanPage() {
     setEditingPlanId(plan.id);
     setSelectedPatientId(plan.patientId);
     setActivePatientId(plan.patientId);
-    localStorage.setItem("clinic_active_patient_id", plan.patientId);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", plan.patientId);
+    }
     setProcedureRows(plan.procedures && plan.procedures.length > 0 ? plan.procedures : [
       { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
     ]);
@@ -326,10 +340,12 @@ export function TreatmentPlanPage() {
   };
 
   const openNewTreatmentPlan = (patIdToUse?: string, currentPlans = treatmentPlans) => {
-    const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+    const pId = patIdToUse || (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : "") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
-    if (pId) localStorage.setItem("clinic_active_patient_id", pId);
+    if (typeof window !== "undefined" && pId) {
+      localStorage.setItem("clinic_active_patient_id", pId);
+    }
 
     if (pId) {
       const existingTodayId = getSameDayTreatmentPlanId(currentPlans, pId);
@@ -408,7 +424,7 @@ export function TreatmentPlanPage() {
   }, [proceduresMaster]);
 
   useEffect(() => {
-    if (!loading) {
+    if (!loading && typeof window !== "undefined") {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         setSelectedPatientId(lockedId);
@@ -423,26 +439,29 @@ export function TreatmentPlanPage() {
   }, [loading]);
 
   useEffect(() => {
-    const handleTrigger = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
-      }
-      openNewTreatmentPlan(lockedId || "", treatmentPlans);
-    };
+    if (typeof window !== "undefined") {
+      const handleTrigger = () => {
+        const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+        if (lockedId) {
+          setSelectedPatientId(lockedId);
+          setActivePatientId(lockedId);
+        }
+        openNewTreatmentPlan(lockedId || "", treatmentPlans);
+      };
 
-    window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
-    return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+      window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+      return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+    }
   }, [treatmentPlans]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
-  const activeAutofetchedTeethList = getAutofetchedChartedTeeth(selectedPatientId);
 
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
-    localStorage.setItem("clinic_active_patient_id", patId);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", patId);
+    }
     if (patId && !editingPlanId) {
       populateRowsFromOdontogram(patId);
     }
@@ -590,7 +609,7 @@ export function TreatmentPlanPage() {
     setIsModalOpen(false);
 
     // Streamlined workflow routing directly to Digital Consent
-    if (proceedToConsent) {
+    if (proceedToConsent && typeof window !== "undefined") {
       const targetId = patId || selectedPatientId || getActivePatientId() || "";
       if (targetId) {
         setActivePatientId(targetId);
@@ -663,7 +682,7 @@ export function TreatmentPlanPage() {
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search treatment plans by Patient Name, Registration ID, Date, or Treatment..."
+          placeholder="Search treatment plans by Patient Name, Registration ID, Date, or Procedure..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -684,20 +703,22 @@ export function TreatmentPlanPage() {
                 <th className="px-4 py-3.5 w-32">Reg ID</th>
                 <th className="px-5 py-3.5">Patient Details</th>
                 <th className="px-4 py-3.5">Proposed Treatments</th>
-                <th className="px-4 py-3.5 w-40">Financials (₹)</th>
-                <th className="px-5 py-3.5 text-right w-24">Actions</th>
+                <th className="px-3 py-3.5 text-right w-24">Est. Total</th>
+                <th className="px-3 py-3.5 text-right w-24">Discount</th>
+                <th className="px-4 py-3.5 text-right w-28">Final Cost</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
                     Syncing treatment plans from cloud...
                   </td>
                 </tr>
               ) : filteredPlans.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
                     No treatment plans created yet. Click &quot;+ Add Treatment Plan&quot; to begin.
                   </td>
                 </tr>
@@ -735,41 +756,39 @@ export function TreatmentPlanPage() {
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <div className="text-[10px] space-y-0.5 bg-slate-50 p-2 rounded-lg border border-slate-100">
-                          <div className="flex justify-between">
-                            <span className="text-slate-500 font-bold">Est:</span> 
-                            <span className="font-mono font-medium">₹{plan.estimatedTotal}</span>
-                          </div>
-                          {plan.discount > 0 && (
-                            <div className="flex justify-between">
-                              <span className="text-slate-500 font-bold">Disc:</span> 
-                              <span className="font-mono text-rose-600 font-bold">-₹{plan.discount}</span>
-                            </div>
-                          )}
-                          <div className="flex justify-between border-t border-slate-200 pt-0.5 mt-0.5">
-                            <span className="font-bold text-emerald-800">Net:</span> 
-                            <span className="font-mono font-extrabold text-emerald-700 text-xs">₹{plan.finalTreatmentCost}</span>
-                          </div>
-                        </div>
+                      <td className="px-3 py-3.5 font-mono text-right text-slate-600 font-medium">₹{plan.estimatedTotal}</td>
+                      <td className="px-3 py-3.5 font-mono text-right text-slate-400 font-medium">
+                        {plan.discount ? `₹${plan.discount}` : "—"}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono font-bold text-right text-emerald-700">
+                        <span className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                          ₹{plan.finalTreatmentCost}
+                        </span>
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => loadExistingPlanIntoForm(plan)}
-                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePlan(plan.id)}
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
-                        </div>
+                        <ActionSuiteButtons
+                          onView={() => setViewingPlan(plan)}
+                          onEdit={() => loadExistingPlanIntoForm(plan)}
+                          onPrint={() => {
+                            setViewingPlan(plan);
+                            setTimeout(() => window.print(), 200);
+                          }}
+                          onShare={() => {
+                            const patName = pat?.name || plan.patientName || "Patient";
+                            const regId = pat?.registrationId || plan.registrationId || "";
+                            const procList = planProcs.map((p) => `• ${p.procedure}${p.toothNo ? ` (#${p.toothNo})` : ""}: ₹${p.cost}`).join("\n");
+                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Treatment Plan & Estimate*\nPatient: ${patName} (${regId})\nDate: ${plan.date}\n\n*Proposed Treatments:*\n${procList}\n\nEstimated Total: ₹${plan.estimatedTotal}\nDiscount: ₹${plan.discount || 0}\n*Final Treatment Cost: ₹${plan.finalTreatmentCost}*`;
+                            const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+                            window.open(waUrl, "_blank", "noopener,noreferrer");
+                          }}
+                          onDelete={() => handleDeletePlan(plan.id)}
+                          viewTitle="View Plan"
+                          editTitle="Edit Plan"
+                          printTitle="Print Estimate"
+                          shareTitle="Share via WhatsApp"
+                          deleteTitle="Delete Plan"
+                          deleteDescription={`Deleting treatment plan for ${pat?.name || plan.patientName || "Patient"} (${plan.date}) is restricted to the clinic owner. Please enter administrator password:`}
+                        />
                       </td>
                     </tr>
                   );
@@ -907,7 +926,7 @@ export function TreatmentPlanPage() {
                               <div className="relative">
                                 <input
                                   type="text"
-                                  placeholder="Treatment description..."
+                                  placeholder="Search or type treatment name..."
                                   value={row.procedure}
                                   onFocus={() => setActiveDropdownRowId(row.id)}
                                   onChange={(e) => {
@@ -1052,12 +1071,108 @@ export function TreatmentPlanPage() {
                   <button
                     type="button"
                     onClick={() => handleSaveTreatmentPlan(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer"
                   >
                     Save & Proceed to Digital Consent →
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {viewingPlan && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <FlaskConical className="size-4 text-primary" />
+                Treatment Plan & Cost Estimate
+              </h3>
+              <button onClick={() => setViewingPlan(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
+              <div className="text-center border-b border-border/60 pb-3">
+                <p className="font-extrabold text-base text-foreground">Dr. Ghule Dental Care & Root Canal Centre</p>
+                <p className="text-[10px] text-muted-foreground">
+                  Centre of Excellence for Microdentistry, Root Canal Treatment & Implants
+                </p>
+                <p className="text-[10px] text-muted-foreground">
+                  1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai · Ph: 9067801333
+                </p>
+              </div>
+
+              {(() => {
+                const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
+                return (
+                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <div>
+                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingPlan.patientName || "Unknown"}</strong></p>
+                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingPlan.registrationId || "—"}</span></p>
+                    </div>
+                    <div className="text-right">
+                      <p><span className="text-muted-foreground">Date:</span> {viewingPlan.date}</p>
+                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "—"} yrs · {pat?.gender || "—"}</p>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              <table className="w-full text-left border border-border/60">
+                <thead className="bg-muted/50 text-[10px] uppercase font-bold text-muted-foreground border-b border-border/60">
+                  <tr>
+                    <th className="p-2 w-12 text-center">#</th>
+                    <th className="p-2 w-24">Tooth No.</th>
+                    <th className="p-2">Proposed Treatment</th>
+                    <th className="p-2 text-right">Charges (₹)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60 text-xs">
+                  {Array.isArray(viewingPlan.procedures) && viewingPlan.procedures.map((p, i) => (
+                    <tr key={i}>
+                      <td className="p-2 font-mono text-center text-slate-400">{i + 1}</td>
+                      <td className="p-2 font-mono font-bold text-blue-700">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
+                      <td className="p-2 font-semibold text-slate-900">{p.procedure}</td>
+                      <td className="p-2 font-mono text-right font-medium">₹{p.cost}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              <div className="space-y-1 text-right text-xs pt-2 border-t border-border/60">
+                <p><span className="text-muted-foreground">Estimated Total:</span> <span className="font-mono font-bold">₹{viewingPlan.estimatedTotal}</span></p>
+                {viewingPlan.discount > 0 && (
+                  <p><span className="text-muted-foreground">Discount:</span> <span className="font-mono text-destructive font-bold">-₹{viewingPlan.discount}</span></p>
+                )}
+                <p className="font-bold text-sm"><span className="text-foreground">Final Treatment Cost:</span> <span className="font-mono text-emerald-600 font-extrabold">₹{viewingPlan.finalTreatmentCost}</span></p>
+              </div>
+
+              <div className="pt-4 text-right border-t border-slate-100">
+                <p className="text-[10px] text-muted-foreground">Consulting Dental Surgeon</p>
+                <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setViewingPlan(null)}
+                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+              >
+                <Printer className="size-3.5" />
+                Print Estimate
+              </button>
             </div>
           </div>
         </div>
