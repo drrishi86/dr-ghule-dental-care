@@ -19,6 +19,11 @@ import {
   Calendar,
   AlertCircle,
   FileSpreadsheet,
+  Edit2,
+  Trash2,
+  HeartPulse,
+  Weight,
+  UserCheck,
 } from "lucide-react";
 import {
   Patient,
@@ -44,6 +49,7 @@ export const Route = createFileRoute("/_authenticated/registration")({
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
+const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
 export function RegistrationPage() {
   const navigate = useNavigate();
@@ -76,6 +82,10 @@ export function RegistrationPage() {
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
+  
+  // Dedicated Complete Patient Profile Modal State
+  const [viewingPatientProfile, setViewingPatientProfile] = useState<Patient | null>(null);
+
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
 
   // Centralized Follow-Up Modal State
@@ -379,6 +389,8 @@ export function RegistrationPage() {
 
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
+    window.dispatchEvent(new Event("clinic_active_patient_changed"));
+
     setIsRegisterModalOpen(false);
 
     if (initialReceipt) {
@@ -396,6 +408,25 @@ export function RegistrationPage() {
 
   const handleDeletePatient = async (patientId: string) => {
     await deletePatientFromCloud(patientId);
+
+    // Clean up local weights
+    const updatedWeights = { ...patientWeights };
+    delete updatedWeights[patientId];
+    setPatientWeights(updatedWeights);
+    localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
+
+    // Clear active patient if the deleted patient was active
+    const activeId = localStorage.getItem("clinic_active_patient_id");
+    if (String(activeId) === String(patientId)) {
+      localStorage.removeItem("clinic_active_patient_id");
+      setActivePatientId("");
+      window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    }
+
+    if (viewingPatientProfile?.id === patientId) {
+      setViewingPatientProfile(null);
+    }
+
     const cloudPatients = await syncPatientsFromCloud();
     setPatients(cloudPatients);
   };
@@ -407,6 +438,51 @@ export function RegistrationPage() {
     } else {
       alert("No receipts recorded for this patient yet.");
     }
+  };
+
+  // Helper to extract medical history from patient profile & clinical examinations
+  const getPatientMedicalConditions = (p: Patient): string[] => {
+    const list: string[] = [];
+
+    const parse = (val: any) => {
+      if (!val) return;
+      if (Array.isArray(val)) {
+        val.forEach((item) => parse(item));
+      } else if (typeof val === "string") {
+        const trimmed = val.trim();
+        if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+          try {
+            const arr = JSON.parse(trimmed);
+            if (Array.isArray(arr)) {
+              arr.forEach((a) => parse(a));
+              return;
+            }
+          } catch {}
+        }
+        trimmed
+          .replace(/[\[\]"']/g, "")
+          .split(/[,;]+/)
+          .forEach((s) => {
+            const c = s.trim();
+            if (c) list.push(c);
+          });
+      }
+    };
+
+    parse((p as any).medicalHistory);
+
+    try {
+      const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
+      if (savedRecs) {
+        const recs = JSON.parse(savedRecs);
+        if (Array.isArray(recs)) {
+          const pRecs = recs.filter((r: any) => String(r.patientId) === String(p.id));
+          pRecs.forEach((r: any) => parse(r.pastMedicalHistory));
+        }
+      }
+    } catch {}
+
+    return Array.from(new Set(list));
   };
 
   const filteredPatients = patients.filter((p) => {
@@ -432,9 +508,6 @@ export function RegistrationPage() {
             <span>Patient Registration & Directory</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Sequential registration IDs, live cloud sync, billing receipts, and patient follow-up scheduling.
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
@@ -444,7 +517,7 @@ export function RegistrationPage() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <CalendarCheck className="size-4" />
-            <span>Schedule Follow-Up</span>
+            <span>Schedule Follow Up</span>
           </button>
 
           <button
@@ -538,26 +611,26 @@ export function RegistrationPage() {
                         {index + 1}
                       </td>
 
-                      {/* 2. Patient Profile & Contact */}
+                      {/* 2. Patient Profile & Contact (Alphabet Avatar Circle Removed) */}
                       <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                            {p.name.charAt(0).toUpperCase()}
+                        <div>
+                          <button
+                            type="button"
+                            onClick={() => setViewingPatientProfile(p)}
+                            title="Click to view full Patient Profile"
+                            className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-sm leading-tight hover:underline"
+                          >
+                            {p.name}
+                          </button>
+                          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                            {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
                           </div>
-                          <div>
-                            <div className="text-sm font-bold text-slate-900 leading-tight">
-                              {p.name}
+                          {p.mobile && (
+                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 mt-0.5 font-semibold">
+                              <Phone className="size-3 text-slate-400" />
+                              {p.mobile}
                             </div>
-                            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-                              {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
-                            </div>
-                            {p.mobile && (
-                              <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 mt-0.5 font-semibold">
-                                <Phone className="size-3 text-slate-400" />
-                                {p.mobile}
-                              </div>
-                            )}
-                          </div>
+                          )}
                         </div>
                       </td>
 
@@ -628,8 +701,9 @@ export function RegistrationPage() {
                           isDentist={isDentist}
                           onNavigateModule={(path) => navigateToPatientModule(p, path)}
                           showFollowUp={true}
+                          followUpLabel="Schedule Follow Up"
                           onFollowUp={() => openFollowUp(p)}
-                          onView={() => setViewingPatient(p)}
+                          onView={() => setViewingPatientProfile(p)}
                           onEdit={() => openEditPatient(p)}
                           onPrint={() => handleShareReceipt(p)}
                           onShare={() => handleShareReceipt(p)}
@@ -659,6 +733,194 @@ export function RegistrationPage() {
           if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         }}
       />
+
+      {/* 4. NEW ADDITION: DEDICATED COMPLETE PATIENT PROFILE MODAL (View, Edit, Delete) */}
+      {viewingPatientProfile && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <UserCheck className="size-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">Patient Profile Dossier</h2>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Dr. Ghule Dental Care · Official Admissions File
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingPatientProfile(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Autofetched Comprehensive Grid */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4.5 space-y-3.5 shadow-2xs">
+              <div className="grid grid-cols-2 gap-3.5">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                    Patient Name
+                  </span>
+                  <span className="text-sm font-extrabold text-slate-900 block">
+                    {viewingPatientProfile.name}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                    Registration No.
+                  </span>
+                  <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 inline-block">
+                    {viewingPatientProfile.registrationId}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 pt-2 border-t border-slate-100">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                    Date of Registration
+                  </span>
+                  <span className="font-mono font-semibold text-slate-800 text-[11px]">
+                    {viewingPatientProfile.createdAt
+                      ? new Date(viewingPatientProfile.createdAt).toLocaleDateString("en-IN", {
+                          day: "2-digit",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                    Age & Gender
+                  </span>
+                  <span className="font-semibold text-slate-800 text-[11px]">
+                    {viewingPatientProfile.age || "—"} yrs · {viewingPatientProfile.gender}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                    Weight
+                  </span>
+                  <span className="font-mono font-semibold text-slate-800 text-[11px]">
+                    {(viewingPatientProfile as any).weight || patientWeights[viewingPatientProfile.id]
+                      ? `${(viewingPatientProfile as any).weight || patientWeights[viewingPatientProfile.id]} kg`
+                      : "Not Recorded"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-100">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                    Mobile No.
+                  </span>
+                  <span className="font-mono font-bold text-slate-800 text-[11px] flex items-center gap-1">
+                    <Phone className="size-3 text-slate-400" />
+                    {viewingPatientProfile.mobile || "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                    Referred By
+                  </span>
+                  <span className="font-semibold text-slate-800 text-[11px]">
+                    {(viewingPatientProfile as any).referredBy || "Self"}
+                    {(viewingPatientProfile as any).doctorName ? ` (Dr. ${(viewingPatientProfile as any).doctorName})` : ""}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-slate-100">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+                  Residential Address
+                </span>
+                <span className="font-medium text-slate-700 text-xs">
+                  {viewingPatientProfile.address || "No residential address provided."}
+                </span>
+              </div>
+
+              {/* Autofetched Medical Conditions Tag Badge */}
+              <div className="pt-2 border-t border-slate-100">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1">
+                  <HeartPulse className="size-3 text-rose-600" />
+                  Medical Condition(s)
+                </span>
+                {(() => {
+                  const conditions = getPatientMedicalConditions(viewingPatientProfile);
+                  return conditions.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {conditions.map((cond) => (
+                        <span
+                          key={cond}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse shadow-xs border border-rose-700"
+                        >
+                          <AlertCircle className="size-3" />
+                          <span>{cond}</span>
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-[11px] text-slate-400 italic">No systemic conditions recorded.</span>
+                  );
+                })()}
+              </div>
+            </div>
+
+            {/* Profile Action Bar: Edit, Delete, Close */}
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
+              {isDentist && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const idToDelete = viewingPatientProfile.id;
+                    const patName = viewingPatientProfile.name;
+                    if (
+                      confirm(
+                        `Are you sure you want to permanently delete patient "${patName}" and their full clinical profile? This cannot be undone.`
+                      )
+                    ) {
+                      handleDeletePatient(idToDelete);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition cursor-pointer"
+                >
+                  <Trash2 className="size-3.5" />
+                  <span>Delete Profile</span>
+                </button>
+              )}
+
+              <div className="flex items-center gap-2 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingPatientProfile;
+                    setViewingPatientProfile(null);
+                    openEditPatient(target);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold border border-amber-200 transition cursor-pointer"
+                >
+                  <Edit2 className="size-3.5" />
+                  <span>Edit Profile</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setViewingPatientProfile(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-xs text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 5. NEW / EDIT REGISTRATION MODAL */}
       {isRegisterModalOpen && (
