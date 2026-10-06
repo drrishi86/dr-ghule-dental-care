@@ -30,6 +30,7 @@ import {
   CalendarCheck2,
   UserRoundPlus,
   Loader2,
+  CalendarCheck,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -242,10 +243,49 @@ export function AppointmentsPage() {
     return blockedDates.some((b) => dateStr >= b.fromDate && dateStr <= b.toDate);
   };
 
+  // Check external collision across Workdone Next Sittings
+  const getWorkdoneCollisions = useMemo(() => {
+    try {
+      const savedWd = localStorage.getItem(WORKDONE_STORAGE_KEY);
+      if (!savedWd) return [];
+      const list = JSON.parse(savedWd);
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter((w: any) => w.nextAppointmentDate && w.nextAppointmentTimeSlot)
+        .map((w: any) => ({
+          date: w.nextAppointmentDate,
+          timeSlot: w.nextAppointmentTimeSlot,
+          assignedDoctor: w.assignedDoctor || "Dr. Hrishikesh Ghule",
+          patientName: w.patientName || "Patient (Workdone sitting)",
+        }));
+    } catch {
+      return [];
+    }
+  }, []);
+
   const toggleTimeSlot = (slot: string) => {
     setBookTimeSlots((prev) => 
       prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot].sort((a,b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b))
     );
+  };
+
+  const checkSlotOverlap = (targetDate: string, slot: string, doctor: string, excludeAppId?: string) => {
+    // 1. Direct appointments overlap
+    const appConflict = appointments.some(
+      (a) =>
+        a.date === targetDate &&
+        a.timeSlot === slot &&
+        a.assignedDoctor === doctor &&
+        a.status !== "Cancelled" &&
+        a.id !== excludeAppId
+    );
+    if (appConflict) return true;
+
+    // 2. Workdone Next Sitting collision
+    const wdConflict = getWorkdoneCollisions.some(
+      (w) => w.date === targetDate && w.timeSlot === slot && w.assignedDoctor === doctor
+    );
+    return wdConflict;
   };
 
   const handleConfirmAppointment = async () => {
@@ -270,12 +310,10 @@ export function AppointmentsPage() {
       return;
     }
 
-    const isOverlap = bookTimeSlots.some(slot => 
-      appointments.some(a => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled")
-    );
+    const isOverlap = bookTimeSlots.some((slot) => checkSlotOverlap(bookDate, slot, bookDoctor));
 
     if (isOverlap) {
-      alert(`Overlap Error: One or more selected slots on ${bookDate} are already booked for ${bookDoctor}. Please select different time slots or change the assigned doctor.`);
+      alert(`Overlap Error: One or more selected slots on ${bookDate} are already occupied for ${bookDoctor} (via Appointments or Scheduled Workdone sitting). Please select different time slots or assign another doctor.`);
       return;
     }
 
@@ -330,8 +368,8 @@ export function AppointmentsPage() {
       return;
     }
 
-    const isOverlap = bookTimeSlots.some(slot => 
-      appointments.some(a => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id)
+    const isOverlap = bookTimeSlots.some((slot) =>
+      checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp.id)
     );
 
     if (isOverlap) {
@@ -477,17 +515,6 @@ export function AppointmentsPage() {
       );
     });
   }, [appointments, rescheduleSearchTerm]);
-
-  const occupiedSlotsOnBookDate = useMemo(() => {
-    return appointments
-      .filter((a) => 
-        a.date === bookDate && 
-        a.status !== "Cancelled" && 
-        a.assignedDoctor === bookDoctor && 
-        a.id !== targetRescheduleApp?.id
-      )
-      .map((a) => a.timeSlot);
-  }, [appointments, bookDate, bookDoctor, targetRescheduleApp]);
 
   const morningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("AM") && !s.startsWith("12:"));
   const afternoonSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && (s.startsWith("12:") || parseInt(s) <= 3));
@@ -663,6 +690,7 @@ export function AppointmentsPage() {
         ))}
       </datalist>
 
+      {/* 1. TOP HEADER - CLEANED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -670,12 +698,9 @@ export function AppointmentsPage() {
             Clinic Schedule & Automated Patient Recalls
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Appointments & Recall Tracker</span>
+            <span>Appointments & Recalls</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            30-minute operatory slots from 09:00 AM to 08:00 PM, and automatic recall tracker aggregated across Rx, Workdone & Schedules.
-          </p>
         </div>
 
         <div className="flex flex-col sm:items-end gap-2.5">
@@ -722,7 +747,7 @@ export function AppointmentsPage() {
               }`}
             >
               <Calendar className="size-3.5" />
-              <span>1. Operatory Calendar</span>
+              <span>Appointment Calendar</span>
             </button>
             <button
               type="button"
@@ -1302,7 +1327,7 @@ export function AppointmentsPage() {
                   Book Patient Appointment
                 </h2>
                 <p className="text-[10px] text-muted-foreground mt-0.5">
-                  Synchronized with registration records & Workdone clinical schedule.
+                  Synchronized with registration records, doctor operatory availability & Workdone clinical schedule.
                 </p>
               </div>
               <button type="button" onClick={() => setIsBookModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
@@ -1421,7 +1446,7 @@ export function AppointmentsPage() {
               <div className="flex items-center justify-between border-b border-border pb-2 mb-1">
                 <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
                   <Clock className="size-3.5 text-primary" />
-                  Select Time Slots (Click Multiple for Long Procedures)
+                  Select Time Slots (Strict Conflict Protection)
                 </label>
                 {bookTimeSlots.length > 0 && (
                   <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-md text-[10px] shadow-2xs">
@@ -1443,8 +1468,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {morningSlots.map((slot) => {
                         const isSelected = bookTimeSlots.includes(slot);
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
-                        const isOccupied = !!slotApp;
+                        const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp?.id);
 
                         return (
                           <button
@@ -1459,10 +1483,10 @@ export function AppointmentsPage() {
                                 ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                 : "bg-background border-border text-foreground hover:border-primary"
                             }`}
-                            title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
+                            title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
-                            {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
+                            {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700 font-extrabold truncate w-full px-0.5">Booked</span>}
                           </button>
                         );
                       })}
@@ -1476,8 +1500,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {afternoonSlots.map((slot) => {
                         const isSelected = bookTimeSlots.includes(slot);
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
-                        const isOccupied = !!slotApp;
+                        const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp?.id);
 
                         return (
                           <button
@@ -1492,10 +1515,10 @@ export function AppointmentsPage() {
                                 ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                 : "bg-background border-border text-foreground hover:border-primary"
                             }`}
-                            title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
+                            title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
-                            {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
+                            {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700 font-extrabold truncate w-full px-0.5">Booked</span>}
                           </button>
                         );
                       })}
@@ -1509,8 +1532,7 @@ export function AppointmentsPage() {
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {eveningSlots.map((slot) => {
                         const isSelected = bookTimeSlots.includes(slot);
-                        const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
-                        const isOccupied = !!slotApp;
+                        const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp?.id);
 
                         return (
                           <button
@@ -1525,10 +1547,10 @@ export function AppointmentsPage() {
                                 ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                 : "bg-background border-border text-foreground hover:border-primary"
                             }`}
-                            title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
+                            title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
-                            {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
+                            {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700 font-extrabold truncate w-full px-0.5">Booked</span>}
                           </button>
                         );
                       })}
@@ -1583,7 +1605,7 @@ export function AppointmentsPage() {
                   Reschedule Patient Appointment
                 </h2>
                 <p className="text-[10px] text-muted-foreground mt-0.5">
-                  Select an active booking to reassign its date, time slot, and purpose.
+                  Select an active booking to reassign its date, time slot, and purpose with collision checking.
                 </p>
               </div>
               <button
@@ -1716,8 +1738,7 @@ export function AppointmentsPage() {
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {morningSlots.map((slot) => {
                             const isSelected = bookTimeSlots.includes(slot);
-                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
-                            const isOccupied = !!slotApp;
+                            const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp.id);
 
                             return (
                               <button
@@ -1732,10 +1753,10 @@ export function AppointmentsPage() {
                                     ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                     : "bg-background border-border text-foreground hover:border-amber-500"
                                 }`}
-                                title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
+                                title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
-                                {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
+                                {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700 font-extrabold truncate w-full px-0.5">Booked</span>}
                               </button>
                             );
                           })}
@@ -1749,8 +1770,7 @@ export function AppointmentsPage() {
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {afternoonSlots.map((slot) => {
                             const isSelected = bookTimeSlots.includes(slot);
-                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
-                            const isOccupied = !!slotApp;
+                            const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp.id);
 
                             return (
                               <button
@@ -1765,10 +1785,10 @@ export function AppointmentsPage() {
                                     ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                     : "bg-background border-border text-foreground hover:border-amber-500"
                                 }`}
-                                title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
+                                title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
-                                {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
+                                {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700 font-extrabold truncate w-full px-0.5">Booked</span>}
                               </button>
                             );
                           })}
@@ -1782,8 +1802,7 @@ export function AppointmentsPage() {
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {eveningSlots.map((slot) => {
                             const isSelected = bookTimeSlots.includes(slot);
-                            const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
-                            const isOccupied = !!slotApp;
+                            const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp.id);
 
                             return (
                               <button
@@ -1798,10 +1817,10 @@ export function AppointmentsPage() {
                                     ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
                                     : "bg-background border-border text-foreground hover:border-amber-500"
                                 }`}
-                                title={isOccupied ? `Occupied by ${slotApp.patientName} for ${bookDoctor}` : slot}
+                                title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
-                                {isOccupied && !isSelected && <span className="block text-[9px] text-amber-700 font-extrabold truncate w-full px-0.5">{slotApp.patientName.split(" ")[0]}</span>}
+                                {isOccupied && !isSelected && <span className="block text-[8px] text-amber-700 font-extrabold truncate w-full px-0.5">Booked</span>}
                               </button>
                             );
                           })}
