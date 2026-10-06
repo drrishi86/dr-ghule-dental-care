@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Stethoscope,
   Plus,
@@ -30,6 +30,7 @@ import {
   ArrowRight,
   Clock,
   Phone,
+  Mic,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -269,6 +270,93 @@ export function ClinicalRecordsPage() {
 
   const [recallPeriod, setRecallPeriod] = useState<string>("");
   const [clinicalNotes, setClinicalNotes] = useState("");
+
+  // ==========================================
+  // VOICE DICTATION LOGIC (WEB SPEECH API)
+  // ==========================================
+  const [listeningField, setListeningField] = useState<string | null>(null);
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    // Cleanup active microphone on unmount
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
+  }, []);
+
+  const toggleDictation = (field: string) => {
+    // If already listening to THIS field, stop it.
+    if (listeningField === field) {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+      setListeningField(null);
+      return;
+    }
+
+    // If listening to ANOTHER field, stop the old one first.
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert("Voice dictation is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = false;
+    recognition.lang = 'en-IN'; // Indian English optimizations
+
+    recognition.onstart = () => {
+      setListeningField(field);
+    };
+
+    recognition.onresult = (event: any) => {
+      let transcript = '';
+      for (let i = event.resultIndex; i < event.results.length; ++i) {
+        if (event.results[i].isFinal) {
+          transcript += event.results[i][0].transcript;
+        }
+      }
+      
+      if (transcript) {
+        const text = transcript.trim();
+        if (field === 'chiefComplaint') {
+          setChiefComplaint(prev => prev ? `${prev} ${text}` : text);
+        } else if (field === 'hpi') {
+          setHistoryOfPresentIllness(prev => prev ? `${prev} ${text}` : text);
+        } else if (field === 'clinicalNotes') {
+          setClinicalNotes(prev => prev ? `${prev} ${text}` : text);
+        }
+      }
+    };
+
+    recognition.onerror = (event: any) => {
+      console.error("Speech recognition error:", event.error);
+      if (event.error !== 'aborted') {
+        // Optionally alert the user, but silent fail is often better for minor background noise errors
+        console.warn(`Microphone error: ${event.error}.`);
+      }
+      setListeningField(null);
+    };
+
+    recognition.onend = () => {
+      setListeningField(null);
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch (e) {
+      console.error("Recognition start error", e);
+    }
+  };
+  // ==========================================
 
   const loadExistingRecordIntoForm = (rec: ClinicalRecord) => {
     setEditingRecordId(rec.id);
@@ -1240,10 +1328,23 @@ export function ClinicalRecordsPage() {
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
-                        <label className="block font-bold text-foreground flex items-center justify-between mb-1.5">
-                          <span>Chief Complaint *</span>
-                          <span className="text-[10px] font-normal text-muted-foreground">Patient's words</span>
-                        </label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block font-bold text-foreground">
+                            Chief Complaint * <span className="text-[10px] font-normal text-muted-foreground ml-1">(Patient's words)</span>
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => toggleDictation('chiefComplaint')}
+                            className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
+                              listeningField === 'chiefComplaint'
+                                ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
+                                : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
+                            }`}
+                            title="Dictate Chief Complaint"
+                          >
+                            <Mic className="size-3.5" />
+                          </button>
+                        </div>
                         <textarea
                           required
                           placeholder="e.g. Pain in lower right back tooth since 3 days, unable to chew..."
@@ -1256,7 +1357,21 @@ export function ClinicalRecordsPage() {
 
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
-                        <label className="block font-bold text-foreground mb-1.5">History of Present Illness (HPI)</label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block font-bold text-foreground">History of Present Illness (HPI)</label>
+                          <button
+                            type="button"
+                            onClick={() => toggleDictation('hpi')}
+                            className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
+                              listeningField === 'hpi'
+                                ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
+                                : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
+                            }`}
+                            title="Dictate HPI"
+                          >
+                            <Mic className="size-3.5" />
+                          </button>
+                        </div>
                         <textarea
                           placeholder="Onset, duration, intensity, radiating pain, triggers, night pain..."
                           value={historyOfPresentIllness}
@@ -2429,7 +2544,21 @@ export function ClinicalRecordsPage() {
                       </select>
                     </div>
                     <div className="md:col-span-3">
-                      <label className="block font-extrabold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">Overall Clinical Notes / Instructions</label>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">Overall Clinical Notes / Instructions</label>
+                        <button
+                          type="button"
+                          onClick={() => toggleDictation('clinicalNotes')}
+                          className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
+                            listeningField === 'clinicalNotes'
+                              ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
+                              : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
+                          }`}
+                          title="Dictate Clinical Notes"
+                        >
+                          <Mic className="size-3.5" />
+                        </button>
+                      </div>
                       <input
                         type="text"
                         placeholder="Additional observations, patient preferences, strict post-op instructions..."
