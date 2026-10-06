@@ -80,6 +80,48 @@ export interface MedicineMasterItem {
   customFields?: Record<string, string>;
 }
 
+// ---------------------------------------------------------
+// 1-CLICK PRESCRIPTION KITS DEFINITION
+// ---------------------------------------------------------
+const PRESCRIPTION_KITS: { id: string; name: string; items: PrescriptionItem[] }[] = [
+  {
+    id: "kit_extraction",
+    name: "Extraction / Surgery",
+    items: [
+      { medicineName: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet" as any, dosage: "625 mg", frequency: "1-0-1", duration: "5 days", instructions: "After Food, Complete full antibiotic course" },
+      { medicineName: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet" as any, dosage: "100mg + 325mg + 15mg", frequency: "1-0-1", duration: "5 days", instructions: "After Food" },
+      { medicineName: "Omee (Omeprazole)", type: "Capsule" as any, dosage: "20 mg", frequency: "1-0-0", duration: "5 days", instructions: "Before Food, Take 30 mins before morning meal" },
+      { medicineName: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash" as any, dosage: "10 ml", frequency: "1-0-1", duration: "7 days", instructions: "After Food, Start 24hrs after extraction. Do not spit vigorously." }
+    ]
+  },
+  {
+    id: "kit_pulpitis",
+    name: "Acute Pulpitis / Severe Pain",
+    items: [
+      { medicineName: "Amoxicillin", type: "Capsule" as any, dosage: "500 mg", frequency: "1-1-1", duration: "5 days", instructions: "After Food, Swallow whole with water" },
+      { medicineName: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet" as any, dosage: "400mg + 325mg", frequency: "1-0-1", duration: "3 days", instructions: "After Food" },
+      { medicineName: "Pan-D (Pantoprazole + Domperidone)", type: "Capsule" as any, dosage: "40 mg", frequency: "1-0-0", duration: "5 days", instructions: "Before Food, Take 30 mins before breakfast" }
+    ]
+  },
+  {
+    id: "kit_perio",
+    name: "Gingivitis / Perio",
+    items: [
+      { medicineName: "Metronidazole (Flagyl)", type: "Tablet" as any, dosage: "400 mg", frequency: "1-1-1", duration: "5 days", instructions: "After Food, Avoid alcohol completely" },
+      { medicineName: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash" as any, dosage: "10 ml", frequency: "1-0-1", duration: "14 days", instructions: "After Food, Rinse undiluted for 1 min twice daily" },
+      { medicineName: "Hexigel (Chlorhexidine Gluconate)", type: "Gel" as any, dosage: "1%", frequency: "1-0-1", duration: "14 days", instructions: "After Food, Apply topically over gums after brushing" }
+    ]
+  },
+  {
+    id: "kit_pedo",
+    name: "Pediatric (Child) Infection",
+    items: [
+      { medicineName: "Amoxicillin Suspension", type: "Syrup" as any, dosage: "250 mg/5ml", frequency: "1-1-1", duration: "5 days", instructions: "After Food" },
+      { medicineName: "Paracetamol Pediatric", type: "Syrup" as any, dosage: "250 mg/5ml", frequency: "1-1-1", duration: "3 days", instructions: "After Food, SOS for pain or fever" }
+    ]
+  }
+];
+
 const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
   types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection"],
   frequencies: ["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "SOS", "Stat"],
@@ -517,6 +559,11 @@ export function PrescriptionsPage() {
     setNextVisit("");
     resetMedBuilder();
     setIsModalOpen(true);
+  };
+
+  // NEW FUNCTION: Handle applying a pre-configured kit
+  const handleApplyKit = (kitItems: PrescriptionItem[]) => {
+    setItems((prev) => [...prev, ...kitItems]);
   };
 
   useEffect(() => {
@@ -1117,6 +1164,30 @@ export function PrescriptionsPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            {/* ------------------------------------------------------------- */}
+            {/* 1-CLICK PRESCRIPTION KITS */}
+            {/* ------------------------------------------------------------- */}
+            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-2.5 shadow-xs">
+              <div className="flex items-center gap-1.5 border-b border-indigo-100 pb-2">
+                <Sparkles className="size-4 text-indigo-600" />
+                <span className="font-extrabold text-[11px] uppercase tracking-wider text-indigo-900">
+                  1-Click Prescription Kits
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {PRESCRIPTION_KITS.map(kit => (
+                   <button
+                     key={kit.id}
+                     onClick={() => handleApplyKit(kit.items)}
+                     className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-lg text-[10px] font-bold transition shadow-2xs cursor-pointer"
+                   >
+                     <Pill className="size-3" />
+                     {kit.name}
+                   </button>
+                ))}
               </div>
             </div>
 
