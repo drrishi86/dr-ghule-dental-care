@@ -20,6 +20,8 @@ import {
   SlidersHorizontal,
   CreditCard,
   Wallet,
+  IndianRupee,
+  History,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -32,7 +34,6 @@ import {
   generateReceiptNo,
   getCurrentUserSession,
   syncPatientsFromCloud,
-  getSameDayRecordId,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -42,13 +43,19 @@ export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPage,
 });
 
-function getSameDayBillId(bills: BillRecord[], patientId: string): string | null {
+// Master Ledger Approach: Fetch the most recent bill for this patient regardless of date.
+function getLatestBillForPatient(bills: BillRecord[], patientId: string): BillRecord | null {
   if (!patientId) return null;
-  const todayStr = new Date().toLocaleDateString("en-IN");
-  const existing = bills.find(
-    (b) => String(b.patientId) === String(patientId) && b.date === todayStr
-  );
-  return existing ? (existing.billNo || (existing as any).bill_no || existing.id) : null;
+  const patientBills = bills.filter((b) => String(b.patientId) === String(patientId));
+  if (patientBills.length === 0) return null;
+  
+  // Sort descending by creation/date so the newest is first
+  patientBills.sort((a, b) => {
+    const timeA = new Date(a.date.split("/").reverse().join("-")).getTime() || 0;
+    const timeB = new Date(b.date.split("/").reverse().join("-")).getTime() || 0;
+    return timeB - timeA;
+  });
+  return patientBills[0];
 }
 
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
@@ -63,15 +70,11 @@ export interface SplitPaymentDetail {
   bank: number;
 }
 
+// Cleaned up Treatment Row (Decoupled from Payments)
 interface BillTreatmentRow {
   id: string;
   treatment: string;
   charges: number;
-  datePaid: string;
-  amountPaid: number;
-  receiptNo: string;
-  isSplit?: boolean;
-  splitDetails?: SplitPaymentDetail;
 }
 
 export function BillingPage() {
@@ -124,15 +127,21 @@ export function BillingPage() {
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
 
+  // === MASTER BILL FORM STATE ===
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
-
   const [consultationFee, setConsultationFee] = useState(200);
   const [iopaFee, setIopaFee] = useState(0);
-  const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
   const [billDiscount, setBillDiscount] = useState<number>(0);
-
-  // Split payment modal row ID
-  const [activeSplitRowId, setActiveSplitRowId] = useState<string | null>(null);
+  const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
+  
+  // Historical Payments (Read-Only)
+  const [historicalReceipts, setHistoricalReceipts] = useState<any[]>([]);
+  
+  // New Payment Today (Checkout)
+  const [newPaymentDate, setNewPaymentDate] = useState(new Date().toLocaleDateString("en-IN"));
+  const [newPaymentAmount, setNewPaymentAmount] = useState<number | "">("");
+  const [isSplitMode, setIsSplitMode] = useState(false);
+  const [splitDetails, setSplitDetails] = useState<SplitPaymentDetail>({ cash: 0, upi: 0, card: 0, bank: 0 });
 
   const populateBillFormForPatient = (
     patId: string,
@@ -154,6 +163,11 @@ export function BillingPage() {
 
     setConsultationFee(pat?.isComplimentary ? 0 : pat?.consultationFee ?? 200);
     setIopaFee(pat?.isComplimentary ? 0 : pat?.iopaCharges ?? 0);
+    setHistoricalReceipts(patReceipts);
+    setNewPaymentAmount("");
+    setIsSplitMode(false);
+    setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
+    setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
 
     let rows: BillTreatmentRow[] = [];
 
@@ -163,36 +177,14 @@ export function BillingPage() {
 
       const procs = latestPlan.procedures || latestPlan.items || [];
       rows = procs.map((proc: any, idx: number) => {
-        const matchedReceipt = patReceipts[idx];
         const procName = proc.procedure || proc.procedureName || "Dental Procedure";
         const tooth = proc.toothNo || proc.tooth;
         return {
           id: `brow_${Date.now()}_${idx}`,
           treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
           charges: Number(proc.cost) || 0,
-          datePaid: matchedReceipt?.date || "",
-          amountPaid: Number(matchedReceipt?.amount) || 0,
-          receiptNo: matchedReceipt?.receiptNo || matchedReceipt?.receipt_no || "",
-          isSplit: false,
-          splitDetails: { cash: Number(matchedReceipt?.amount) || 0, upi: 0, card: 0, bank: 0 },
         };
       });
-    }
-
-    if (patReceipts.length > rows.length) {
-      for (let i = rows.length; i < patReceipts.length; i++) {
-        const r = patReceipts[i];
-        rows.push({
-          id: `brow_rec_${Date.now()}_${i}`,
-          treatment: "Deposit / Advance Payment",
-          charges: 0,
-          datePaid: r.date || "",
-          amountPaid: Number(r.amount) || 0,
-          receiptNo: r.receiptNo || r.receipt_no || "",
-          isSplit: false,
-          splitDetails: { cash: Number(r.amount) || 0, upi: 0, card: 0, bank: 0 },
-        });
-      }
     }
 
     if (rows.length === 0) {
@@ -201,11 +193,6 @@ export function BillingPage() {
           id: `brow_${Date.now()}_1`,
           treatment: "Dental Procedure",
           charges: pat?.treatmentCharges || 0,
-          datePaid: "",
-          amountPaid: 0,
-          receiptNo: "",
-          isSplit: false,
-          splitDetails: { cash: 0, upi: 0, card: 0, bank: 0 },
         },
       ];
     }
@@ -218,9 +205,20 @@ export function BillingPage() {
     setEditingBillNo(bNo);
     setSelectedPatientId(bill.patientId);
     setActivePatientId(bill.patientId);
+    
     setConsultationFee(bill.consultationFee ?? (bill as any).consultation_fee ?? 200);
     setIopaFee(bill.iopaFee ?? (bill as any).iopa_fee ?? 0);
     setBillDiscount(bill.discount ?? 0);
+    
+    const patReceipts = receipts.filter(
+      (r) => String(r.patientId || r.patient_id) === String(bill.patientId)
+    );
+    setHistoricalReceipts(patReceipts);
+    
+    setNewPaymentAmount("");
+    setIsSplitMode(false);
+    setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
+    setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
 
     if (bill.items && bill.items.length > 0) {
       setTreatmentRows(
@@ -228,15 +226,10 @@ export function BillingPage() {
           id: it.id || `brow_${Date.now()}_${idx}`,
           treatment: it.treatmentName || it.treatment || "Dental Procedure",
           charges: Number(it.cost || it.charges || 0),
-          datePaid: bill.date || new Date().toLocaleDateString("en-IN"),
-          amountPaid: 0,
-          receiptNo: "",
-          isSplit: false,
-          splitDetails: { cash: 0, upi: 0, card: 0, bank: 0 },
         }))
       );
     } else {
-      populateBillFormForPatient(bill.patientId);
+      setTreatmentRows([]);
     }
     setIsModalOpen(true);
   };
@@ -254,18 +247,11 @@ export function BillingPage() {
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
 
-      const existingTodayId = (typeof getSameDayRecordId === "function")
-        ? getSameDayRecordId(currentBills, patId)
-        : getSameDayBillId(currentBills, patId);
-
-      if (existingTodayId) {
-        const existingBill = currentBills.find(
-          (b) => b.id === existingTodayId || (b.billNo || (b as any).bill_no) === existingTodayId
-        );
-        if (existingBill) {
-          loadExistingBillIntoForm(existingBill);
-          return;
-        }
+      // Fetch existing Master Bill regardless of date
+      const existingBill = getLatestBillForPatient(currentBills, patId);
+      if (existingBill) {
+        loadExistingBillIntoForm(existingBill);
+        return;
       }
 
       setEditingBillNo(null);
@@ -276,6 +262,8 @@ export function BillingPage() {
       setIopaFee(0);
       setBillDiscount(0);
       setTreatmentRows([]);
+      setHistoricalReceipts([]);
+      setNewPaymentAmount("");
     }
     setIsModalOpen(true);
   };
@@ -407,6 +395,14 @@ export function BillingPage() {
     localStorage.setItem("clinic_active_patient_id", patId);
     if (patId && !editingBillNo) {
       populateBillFormForPatient(patId);
+    } else if (patId) {
+      const existingBill = getLatestBillForPatient(bills, patId);
+      if (existingBill) {
+        loadExistingBillIntoForm(existingBill);
+      } else {
+        setEditingBillNo(null);
+        populateBillFormForPatient(patId);
+      }
     }
   };
 
@@ -417,11 +413,6 @@ export function BillingPage() {
         id: `brow_${Date.now()}_${treatmentRows.length + 1}`,
         treatment: "",
         charges: 0,
-        datePaid: new Date().toLocaleDateString("en-IN"),
-        amountPaid: 0,
-        receiptNo: "",
-        isSplit: false,
-        splitDetails: { cash: 0, upi: 0, card: 0, bank: 0 },
       },
     ]);
   };
@@ -438,29 +429,20 @@ export function BillingPage() {
     );
   };
 
-  const handleUpdateSplitField = (id: string, field: keyof SplitPaymentDetail, val: number) => {
-    setTreatmentRows(
-      treatmentRows.map((r) => {
-        if (r.id === id) {
-          const current = r.splitDetails || { cash: 0, upi: 0, card: 0, bank: 0 };
-          const updated = { ...current, [field]: val };
-          const sum = updated.cash + updated.upi + updated.card + updated.bank;
-          return {
-            ...r,
-            amountPaid: sum,
-            isSplit: true,
-            splitDetails: updated,
-          };
-        }
-        return r;
-      })
-    );
+  const handleUpdateSplitField = (field: keyof SplitPaymentDetail, val: number) => {
+    const updated = { ...splitDetails, [field]: val };
+    setSplitDetails(updated);
+    setNewPaymentAmount(updated.cash + updated.upi + updated.card + updated.bank);
   };
 
+  // Live Math Calculations
   const treatmentsTotal = treatmentRows.reduce((sum, item) => sum + (Number(item.charges) || 0), 0);
   const totalAmount = Math.max(0, consultationFee + iopaFee + treatmentsTotal - billDiscount);
-  const paidAmount = treatmentRows.reduce((sum, item) => sum + (Number(item.amountPaid) || 0), 0);
-  const outstandingBalance = Math.max(0, totalAmount - paidAmount);
+  const historicalPaidTotal = historicalReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+  
+  const paymentTodayNum = Number(newPaymentAmount) || 0;
+  const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
+  const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
   const handleSaveBill = async (printImmediately: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
@@ -474,66 +456,61 @@ export function BillingPage() {
       let updatedReceiptsList = [...receipts];
       const newlyAddedReceiptsToCloud: any[] = [];
 
-      const validRows = treatmentRows.map((row) => {
-        if (row.amountPaid > 0 && !row.receiptNo) {
-          const receiptsThisYear = updatedReceiptsList.filter((r) =>
-            (r.receiptNo || r.receipt_no)?.startsWith(`REC-${currentYear}`)
-          );
+      // Process new payment today if entered
+      if (paymentTodayNum > 0) {
+        const receiptsThisYear = updatedReceiptsList.filter((r) =>
+          (r.receiptNo || r.receipt_no)?.startsWith(`REC-${currentYear}`)
+        );
 
-          // Support for Multi-Payment Split Mode
-          if (row.isSplit && row.splitDetails) {
-            const splitModes: { mode: string; amt: number }[] = [
-              { mode: "Cash", amt: row.splitDetails.cash },
-              { mode: "UPI", amt: row.splitDetails.upi },
-              { mode: "Card", amt: row.splitDetails.card },
-              { mode: "Bank Transfer", amt: row.splitDetails.bank },
-            ].filter((s) => s.amt > 0);
+        if (isSplitMode) {
+          const splitModes: { mode: string; amt: number }[] = [
+            { mode: "Cash", amt: splitDetails.cash },
+            { mode: "UPI", amt: splitDetails.upi },
+            { mode: "Card", amt: splitDetails.card },
+            { mode: "Bank Transfer", amt: splitDetails.bank },
+          ].filter((s) => s.amt > 0);
 
-            const recNumbers: string[] = [];
-            splitModes.forEach((s, idx) => {
-              const newRecNo = generateReceiptNo(receiptsThisYear.length + idx);
-              recNumbers.push(newRecNo);
-              const newReceipt = {
-                id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-                receiptNo: newRecNo,
-                patientId: patId,
-                patientName: pat.name,
-                registrationId: pat.registrationId,
-                date: row.datePaid || new Date().toLocaleDateString("en-IN"),
-                amount: s.amt,
-                modeOfPayment: s.mode,
-              };
-              updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
-              newlyAddedReceiptsToCloud.push(newReceipt);
-            });
-
-            return { ...row, receiptNo: recNumbers.join(", ") };
-          } else {
-            // Standard Single Mode Receipt
-            const newRecNo = generateReceiptNo(receiptsThisYear.length);
+          splitModes.forEach((s, idx) => {
+            const newRecNo = generateReceiptNo(receiptsThisYear.length + idx);
             const newReceipt = {
               id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
               receiptNo: newRecNo,
               patientId: patId,
               patientName: pat.name,
               registrationId: pat.registrationId,
-              date: row.datePaid || new Date().toLocaleDateString("en-IN"),
-              amount: Number(row.amountPaid),
-              modeOfPayment: "Cash",
+              date: newPaymentDate,
+              amount: s.amt,
+              modeOfPayment: s.mode,
             };
             updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
             newlyAddedReceiptsToCloud.push(newReceipt);
-            return { ...row, receiptNo: newRecNo };
-          }
+            setHistoricalReceipts(prev => [...prev, newReceipt]);
+          });
+        } else {
+          // Standard Single Mode Receipt
+          const newRecNo = generateReceiptNo(receiptsThisYear.length);
+          const newReceipt = {
+            id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+            receiptNo: newRecNo,
+            patientId: patId,
+            patientName: pat.name,
+            registrationId: pat.registrationId,
+            date: newPaymentDate,
+            amount: paymentTodayNum,
+            modeOfPayment: "Cash",
+          };
+          updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
+          newlyAddedReceiptsToCloud.push(newReceipt);
+          setHistoricalReceipts(prev => [...prev, newReceipt]);
         }
-        return row;
-      });
+      }
 
       setReceipts(updatedReceiptsList);
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList));
 
-      for (const nr of newlyAddedReceiptsToCloud) {
-        await supabase.from("receipts").upsert({
+      // Fire and forget receipts sync
+      newlyAddedReceiptsToCloud.forEach(nr => {
+        supabase.from("receipts").upsert({
           id: nr.id,
           receipt_no: nr.receiptNo,
           patient_id: nr.patientId,
@@ -542,29 +519,32 @@ export function BillingPage() {
           date: nr.date,
           amount: nr.amount,
           mode_of_payment: nr.modeOfPayment,
-        });
-      }
+        }).catch(console.error);
+      });
 
       const patientReceiptsAccumulated = updatedReceiptsList.filter(
         (r) => String(r.patientId || r.patient_id) === String(patId)
       );
 
+      const updatedTotalPaid = patientReceiptsAccumulated.reduce((s, r) => s + (Number(r.amount)||0), 0);
+      const updatedBalanceDue = Math.max(0, totalAmount - updatedTotalPaid);
+
       const billRecord: BillRecord = {
-        id: `bill_${Date.now()}`,
+        id: editingBillNo ? (bills.find(b => (b.billNo || (b as any).bill_no) === editingBillNo)?.id || `bill_${Date.now()}`) : `bill_${Date.now()}`,
         billNo,
         patientId: patId,
         patientName: pat.name,
         registrationId: pat.registrationId,
-        date: new Date().toLocaleDateString("en-IN"),
+        date: new Date().toLocaleDateString("en-IN"), // Keep last update date
         consultationFee,
         iopaFee,
         treatmentsTotal,
         discount: billDiscount,
         totalAmount,
-        paidAmount,
-        balanceDue: outstandingBalance,
-        status: outstandingBalance === 0 ? "Paid" : paidAmount > 0 ? "Partial" : "Unpaid",
-        items: validRows.map((vr) => ({
+        paidAmount: updatedTotalPaid,
+        balanceDue: updatedBalanceDue,
+        status: updatedBalanceDue === 0 ? "Paid" : updatedTotalPaid > 0 ? "Partial" : "Unpaid",
+        items: treatmentRows.map((vr) => ({
           id: vr.id,
           treatmentName: vr.treatment,
           cost: vr.charges,
@@ -575,7 +555,7 @@ export function BillingPage() {
 
       let updatedBills: BillRecord[];
       if (editingBillNo) {
-        updatedBills = bills.map((b) => ((b.billNo || (b as any).bill_no) === editingBillNo ? { ...billRecord, id: b.id || billRecord.id } : b));
+        updatedBills = bills.map((b) => ((b.billNo || (b as any).bill_no) === editingBillNo ? billRecord : b));
       } else {
         updatedBills = [billRecord, ...bills];
       }
@@ -583,8 +563,8 @@ export function BillingPage() {
       setBills(updatedBills);
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
 
-      await supabase.from("bills").upsert({
-        id: billRecord.id || `bill_${billNo}`,
+      supabase.from("bills").upsert({
+        id: billRecord.id,
         bill_no: billNo,
         patient_id: patId,
         patient_name: pat.name,
@@ -595,13 +575,12 @@ export function BillingPage() {
         treatments_total: treatmentsTotal,
         discount: billDiscount,
         total_amount: totalAmount,
-        paid_amount: paidAmount,
-        balance_due: outstandingBalance,
-        outstanding_balance: outstandingBalance,
+        paid_amount: updatedTotalPaid,
+        balance_due: updatedBalanceDue,
+        outstanding_balance: updatedBalanceDue,
         status: billRecord.status,
         items: billRecord.items,
-        receipts: patientReceiptsAccumulated,
-      });
+      }).catch(console.error);
 
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
@@ -611,8 +590,8 @@ export function BillingPage() {
             iopaCharges: iopaFee,
             treatmentCharges: treatmentsTotal - billDiscount,
             totalCharges: totalAmount,
-            totalPaid: paidAmount,
-            outstandingBalance,
+            totalPaid: updatedTotalPaid,
+            outstandingBalance: updatedBalanceDue,
           };
         }
         return p;
@@ -700,14 +679,14 @@ export function BillingPage() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <Receipt className="size-3 text-blue-600" />
-            Financial Accounts & Multi-Payment Suite
+            Financial Accounts & Master Ledger
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Billing & Appointment Instalments</span>
+            <span>Billing & Revenue Tracker</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Multi-payment mode split (Cash + UPI + Card), sequential invoices (BILL-YYYY-XXXX), receipts, and live cloud ledgers.
+            Manage Master Bills, process partial checkout receipts, and sync live balances to the cloud instantly.
           </p>
         </div>
 
@@ -718,7 +697,7 @@ export function BillingPage() {
             className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <Plus className="size-3.5" />
-            <span>+ Generate Bill</span>
+            <span>+ Open Master Bill</span>
           </button>
         </div>
       </div>
@@ -746,12 +725,12 @@ export function BillingPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-24">Date</th>
-                <th className="px-4 py-3.5 w-36">Bill No</th>
+                <th className="px-4 py-3.5 w-24">Last Updated</th>
+                <th className="px-4 py-3.5 w-36">Master Bill No</th>
                 <th className="px-4 py-3.5 w-32">Reg ID</th>
                 <th className="px-5 py-3.5">Patient Details</th>
-                <th className="px-4 py-3.5 text-right w-28">Total Amount</th>
-                <th className="px-4 py-3.5 text-right w-28">Amount Paid</th>
+                <th className="px-4 py-3.5 text-right w-28">Total Cost</th>
+                <th className="px-4 py-3.5 text-right w-28">Total Paid</th>
                 <th className="px-4 py-3.5 text-right w-32">Balance Due</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -766,7 +745,7 @@ export function BillingPage() {
               ) : filteredBills.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
-                    No bills generated yet. Click &quot;+ Generate Bill&quot; to issue an invoice.
+                    No bills generated yet. Click &quot;+ Open Master Bill&quot; to issue an invoice.
                   </td>
                 </tr>
               ) : (
@@ -834,7 +813,7 @@ export function BillingPage() {
                                 receipts: patientReceipts,
                               });
                             }}
-                            title="View Bill"
+                            title="View Bill & Receipts"
                             className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
                           >
                             <Eye className="size-3.5" />
@@ -843,7 +822,7 @@ export function BillingPage() {
                           <button
                             type="button"
                             onClick={() => loadExistingBillIntoForm(bill)}
-                            title="Edit Bill"
+                            title="Update Ledger / Add Payment"
                             className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
                           >
                             <Edit className="size-3.5" />
@@ -860,7 +839,7 @@ export function BillingPage() {
                               });
                               setTimeout(() => window.print(), 200);
                             }}
-                            title="Print Bill"
+                            title="Print Master Bill"
                             className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
                           >
                             <Printer className="size-3.5" />
@@ -898,310 +877,323 @@ export function BillingPage() {
         </div>
       </div>
 
-      {/* 4. GENERATE / EDIT BILL MODAL (WITH MULTI-PAYMENT SPLIT MODE) */}
+      {/* 4. MASTER BILL GENERATOR & INSTALMENT MODAL */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
-                  <Receipt className="size-4" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
+          <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
+            
+            {/* Modal Header */}
+            <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <Receipt className="size-5" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-extrabold text-foreground">
-                    {editingBillNo ? `Edit Bill & Instalments (${editingBillNo})` : "Generate Bill & Payment Instalments"}
+                  <h2 className="text-base font-extrabold text-foreground">
+                    {editingBillNo ? `Master Ledger: ${editingBillNo}` : "Create New Master Ledger"}
                   </h2>
-                  <p className="text-[10px] text-muted-foreground font-medium">
-                    Dr. Ghule Dental Care & Root Canal Centre · Consultation, IOPA, Treatments & Multi-Payment Split Mode
+                  <p className="text-[11px] text-muted-foreground font-medium">
+                    Dr. Ghule Dental Care · Consolidated Treatments & Sequential Payment Receipts
                   </p>
                 </div>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1 rounded-lg hover:bg-slate-100">
-                <X className="size-4" />
+              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200">
+                <X className="size-5" />
               </button>
             </div>
 
-            {/* Patient Header Card */}
-            <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-              <div className="flex-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                  Selected Patient Profile
-                </span>
-                {activePatient ? (
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
-                    <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
-                      Reg: {activePatient.registrationId}
-                    </span>
-                    <span className="text-slate-600 font-semibold text-xs">
-                      · {activePatient.age} yrs · {activePatient.gender}
-                    </span>
-                  </div>
-                ) : (
-                  <p className="text-destructive font-bold">No patient locked in.</p>
-                )}
-              </div>
-
-              <div className="w-full sm:w-72">
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                  Change Patient
-                </label>
-                <select
-                  value={selectedPatientId}
-                  onChange={(e) => handlePatientSelectChange(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
-                >
-                  <option value="">-- Choose Patient --</option>
-                  {patients.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.registrationId})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Base Charges (Consultation + IOPA) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50/80 p-4 rounded-2xl border border-slate-200 shadow-2xs">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
-                  Consultation Fee (₹)
-                </label>
-                <input
-                  type="number"
-                  value={consultationFee}
-                  onChange={(e) => setConsultationFee(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1.5 uppercase text-[10px] tracking-wider">
-                  IOPA Radiographs Fee (₹200 per IOPA)
-                </label>
-                <input
-                  type="number"
-                  value={iopaFee}
-                  onChange={(e) => setIopaFee(Number(e.target.value))}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
-                />
-              </div>
-            </div>
-
-            {/* Treatment & Instalments Table with Multi-Payment Split Mode */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px] block">
-                    Treatments & Datewise Payment Receipts ({treatmentRows.length})
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white">
+              
+              {/* Patient Identity Plate */}
+              <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
+                    Selected Patient Profile
                   </span>
-                  <span className="text-[10px] text-slate-400 font-medium">
-                    Click &quot;Split Mode&quot; on any row to divide receipt between Cash, UPI & Card.
-                  </span>
+                  {activePatient ? (
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
+                      <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                        Reg: {activePatient.registrationId}
+                      </span>
+                      <span className="text-slate-600 font-semibold text-xs">
+                        · {activePatient.age} yrs · {activePatient.gender}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-destructive font-bold">No patient locked in.</p>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={handleAddRow}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 px-3 py-1.5 text-xs font-bold shadow-2xs transition-all cursor-pointer"
-                >
-                  <Plus className="size-3.5" />
-                  + Add Row
-                </button>
+
+                <div className="w-full sm:w-72">
+                  <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                    Change Patient
+                  </label>
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => handlePatientSelectChange(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
+                  >
+                    <option value="">-- Choose Patient --</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.registrationId})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
-              <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white shadow-xs">
-                <table className="w-full text-left">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
-                    <tr>
-                      <th className="p-3 w-10 text-center">#</th>
-                      <th className="p-3">Treatment Description</th>
-                      <th className="p-3 w-28">Charges (₹)</th>
-                      <th className="p-3 w-32">Date Paid</th>
-                      <th className="p-3 w-36">Amount Paid (₹)</th>
-                      <th className="p-3 w-36">Receipt No.</th>
-                      <th className="p-3 w-10 text-right"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {treatmentRows.map((row, idx) => (
-                      <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="p-3 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
-                        <td className="p-3">
+              {/* TWO-COLUMN GRID: Charges vs Payments */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                
+                {/* LEFT COLUMN: THE DENTIST'S CHARGES */}
+                <div className="space-y-4">
+                  <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-2">
+                    <span className="p-1 rounded bg-slate-100"><Stethoscope className="size-4" /></span>
+                    1. Billed Services & Treatments
+                  </h3>
+
+                  <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">Consultation Fee (₹)</label>
+                      <input
+                        type="number"
+                        value={consultationFee}
+                        onChange={(e) => setConsultationFee(Number(e.target.value))}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">IOPA X-Ray Fee (₹)</label>
+                      <input
+                        type="number"
+                        value={iopaFee}
+                        onChange={(e) => setIopaFee(Number(e.target.value))}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-slate-700 text-[10px] uppercase">Clinical Procedures</label>
+                      <button
+                        type="button"
+                        onClick={handleAddRow}
+                        className="text-[10px] text-blue-600 font-bold hover:underline"
+                      >
+                        + Add Treatment
+                      </button>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      {treatmentRows.map((row, idx) => (
+                        <div key={row.id} className="flex items-center gap-2">
+                          <span className="font-mono text-slate-400 font-bold text-[10px] w-4">{idx + 1}.</span>
                           <input
                             type="text"
-                            placeholder="Treatment description..."
+                            placeholder="Treatment Description..."
                             value={row.treatment}
                             onChange={(e) => handleUpdateRow(row.id, "treatment", e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
+                            className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs"
                           />
-                        </td>
-                        <td className="p-3">
                           <input
                             type="number"
-                            min={0}
-                            value={row.charges}
+                            placeholder="₹0"
+                            value={row.charges || ""}
                             onChange={(e) => handleUpdateRow(row.id, "charges", Number(e.target.value))}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
+                            className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-right"
                           />
-                        </td>
-                        <td className="p-3">
-                          <input
-                            type="text"
-                            placeholder="DD/MM/YYYY"
-                            value={row.datePaid}
-                            onChange={(e) => handleUpdateRow(row.id, "datePaid", e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-medium outline-none focus:border-blue-600 shadow-2xs"
-                          />
-                        </td>
-                        <td className="p-3">
-                          <div className="flex items-center gap-1.5">
-                            <input
-                              type="number"
-                              min={0}
-                              value={row.amountPaid}
-                              onChange={(e) => handleUpdateRow(row.id, "amountPaid", Number(e.target.value))}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-emerald-700 outline-none focus:border-blue-600 shadow-2xs"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => setActiveSplitRowId(activeSplitRowId === row.id ? null : row.id)}
-                              title="Multi-Payment Split Mode (Cash, UPI, Card, Bank)"
-                              className={`p-1.5 rounded-lg border text-[10px] font-bold transition cursor-pointer shadow-2xs shrink-0 ${
-                                row.isSplit
-                                  ? "bg-emerald-600 text-white border-emerald-700"
-                                  : "bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200"
-                              }`}
-                            >
-                              <Wallet className="size-3.5" />
-                            </button>
-                          </div>
-
-                          {/* Inline Multi-Payment Split Card */}
-                          {activeSplitRowId === row.id && (
-                            <div className="mt-2 p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 space-y-2 shadow-xs text-xs animate-in fade-in duration-100">
-                              <div className="flex items-center justify-between border-b border-emerald-200 pb-1.5">
-                                <span className="font-extrabold text-[11px] text-emerald-900 flex items-center gap-1">
-                                  <CreditCard className="size-3 text-emerald-600" />
-                                  Multi-Payment Split Mode
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setActiveSplitRowId(null)}
-                                  className="text-slate-400 hover:text-slate-700 font-bold"
-                                >
-                                  ✕
-                                </button>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                  <label className="text-[10px] font-bold text-slate-600 block uppercase">Cash ₹</label>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    placeholder="0"
-                                    value={row.splitDetails?.cash || ""}
-                                    onChange={(e) => handleUpdateSplitField(row.id, "cash", Number(e.target.value) || 0)}
-                                    className="w-full rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-mono font-bold outline-none"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="text-[10px] font-bold text-slate-600 block uppercase">UPI / QR ₹</label>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    placeholder="0"
-                                    value={row.splitDetails?.upi || ""}
-                                    onChange={(e) => handleUpdateSplitField(row.id, "upi", Number(e.target.value) || 0)}
-                                    className="w-full rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-mono font-bold outline-none"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="text-[10px] font-bold text-slate-600 block uppercase">Card ₹</label>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    placeholder="0"
-                                    value={row.splitDetails?.card || ""}
-                                    onChange={(e) => handleUpdateSplitField(row.id, "card", Number(e.target.value) || 0)}
-                                    className="w-full rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-mono font-bold outline-none"
-                                  />
-                                </div>
-                                <div>
-                                  <label className="text-[10px] font-bold text-slate-600 block uppercase">Bank / Transfer ₹</label>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    placeholder="0"
-                                    value={row.splitDetails?.bank || ""}
-                                    onChange={(e) => handleUpdateSplitField(row.id, "bank", Number(e.target.value) || 0)}
-                                    className="w-full rounded-lg border border-emerald-300 bg-white px-2 py-1 text-xs font-mono font-bold outline-none"
-                                  />
-                                </div>
-                              </div>
-                              <div className="flex justify-between items-center pt-1 border-t border-emerald-200 text-[10px]">
-                                <span className="font-semibold text-slate-600">Total Split Sum:</span>
-                                <strong className="font-mono text-emerald-800 text-xs font-extrabold">₹{row.amountPaid}</strong>
-                              </div>
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-3 font-mono font-bold text-slate-500">
-                          {row.receiptNo || (
-                            <span className="text-[10px] text-slate-400 italic">Auto-generates</span>
-                          )}
-                        </td>
-                        <td className="p-3 text-right">
                           {treatmentRows.length > 1 && (
                             <button
                               type="button"
                               onClick={() => handleRemoveRow(row.id)}
-                              title="Remove row"
-                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                              className="text-rose-400 hover:text-rose-600 p-1"
                             >
-                              <X className="size-3.5" />
+                              <X className="size-4" />
                             </button>
                           )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                     <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">Concession / Discount (₹)</label>
+                     <input
+                        type="number"
+                        value={billDiscount || ""}
+                        onChange={(e) => setBillDiscount(Number(e.target.value))}
+                        className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
+                     />
+                  </div>
+                  
+                  {/* Summary Block */}
+                  <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-200 mt-4 flex items-center justify-between shadow-inner">
+                    <span className="font-bold text-slate-700 uppercase tracking-wider text-xs">Total Bill Value:</span>
+                    <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">₹{totalAmount.toLocaleString("en-IN")}</span>
+                  </div>
+                </div>
+
+                {/* RIGHT COLUMN: THE RECEPTIONIST'S PAYMENTS */}
+                <div className="space-y-4 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
+                  <div>
+                    <h3 className="font-extrabold text-sm text-emerald-800 uppercase tracking-wider border-b border-emerald-200/60 pb-2 flex items-center gap-2 mb-3">
+                      <span className="p-1 rounded bg-emerald-100"><Wallet className="size-4" /></span>
+                      2. Checkout & Receipts
+                    </h3>
+
+                    {/* Historical Receipts Table */}
+                    {historicalReceipts.length > 0 ? (
+                      <div className="mb-4">
+                        <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Previous Payments History</span>
+                        <div className="max-h-32 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xs text-[10px]">
+                          <table className="w-full text-left">
+                            <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
+                              <tr>
+                                <th className="px-2 py-1.5 font-semibold">Date</th>
+                                <th className="px-2 py-1.5 font-semibold">Receipt No</th>
+                                <th className="px-2 py-1.5 font-semibold">Mode</th>
+                                <th className="px-2 py-1.5 font-semibold text-right">Amount</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                              {historicalReceipts.map((r, i) => (
+                                <tr key={i}>
+                                  <td className="px-2 py-1.5 font-mono">{r.date}</td>
+                                  <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">{r.receiptNo || r.receipt_no}</td>
+                                  <td className="px-2 py-1.5 font-semibold text-slate-600">{r.modeOfPayment || r.mode_of_payment || "Cash"}</td>
+                                  <td className="px-2 py-1.5 font-mono font-bold text-right">₹{r.amount}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ) : (
+                       <p className="text-[10px] text-slate-400 italic mb-4">No previous payment history found for this Master Bill.</p>
+                    )}
+
+                    {/* New Payment Today Form */}
+                    <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm space-y-3">
+                      <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                        <Plus className="size-3 text-emerald-600" /> Record New Payment Today
+                      </h4>
+                      
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                           <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
+                           <input
+                             type="date"
+                             value={newPaymentDate.includes("/") ? newPaymentDate.split("/").reverse().join("-") : newPaymentDate}
+                             onChange={(e) => {
+                               const d = e.target.value;
+                               if(d) setNewPaymentDate(d.split("-").reverse().join("/"));
+                             }}
+                             className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                           />
+                        </div>
+                        <div>
+                           <div className="flex items-center justify-between mb-1">
+                             <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
+                             <button
+                               type="button"
+                               onClick={() => setIsSplitMode(!isSplitMode)}
+                               className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                             >
+                               Split Modes
+                             </button>
+                           </div>
+                           <input
+                             type="number"
+                             min={0}
+                             disabled={isSplitMode}
+                             placeholder="₹0"
+                             value={newPaymentAmount}
+                             onChange={(e) => setNewPaymentAmount(Number(e.target.value))}
+                             className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
+                           />
+                        </div>
+                      </div>
+
+                      {/* Split Matrix */}
+                      {isSplitMode && (
+                        <div className="pt-2 mt-2 border-t border-emerald-100 grid grid-cols-2 gap-2 animate-in fade-in">
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-500 block uppercase">Cash ₹</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={splitDetails.cash || ""}
+                              onChange={(e) => handleUpdateSplitField("cash", Number(e.target.value) || 0)}
+                              className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-500 block uppercase">UPI / QR ₹</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={splitDetails.upi || ""}
+                              onChange={(e) => handleUpdateSplitField("upi", Number(e.target.value) || 0)}
+                              className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-500 block uppercase">Card ₹</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={splitDetails.card || ""}
+                              onChange={(e) => handleUpdateSplitField("card", Number(e.target.value) || 0)}
+                              className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-500 block uppercase">Bank ₹</label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={splitDetails.bank || ""}
+                              onChange={(e) => handleUpdateSplitField("bank", Number(e.target.value) || 0)}
+                              className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Waterfall Reconciliation Footer */}
+                  <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-xs font-mono space-y-1.5">
+                     <div className="flex justify-between text-slate-500 font-semibold">
+                       <span>Total Billed:</span>
+                       <span>₹{totalAmount.toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
+                       <span>Previously Paid:</span>
+                       <span>- ₹{historicalPaidTotal.toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between text-emerald-700 font-bold pt-1">
+                       <span>Paying Today:</span>
+                       <span>- ₹{paymentTodayNum.toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
+                       <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">Remaining Balance:</span>
+                       <span className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                         ₹{outstandingBalanceAfterToday.toLocaleString("en-IN")}
+                       </span>
+                     </div>
+                  </div>
+
+                </div>
               </div>
             </div>
 
-            {/* Calculations & Balance Summary */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 space-y-3 shadow-xs">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div>
-                  <span className="text-slate-500 font-bold uppercase text-[10px] tracking-wider block mb-0.5">
-                    Treatments Total
-                  </span>
-                  <strong className="font-mono text-sm text-slate-900">₹{treatmentsTotal}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500 font-bold uppercase text-[10px] tracking-wider block mb-0.5">
-                    Total Bill
-                  </span>
-                  <strong className="font-mono text-sm text-slate-900">₹{totalAmount}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500 font-bold uppercase text-[10px] tracking-wider block mb-0.5">
-                    Total Paid
-                  </span>
-                  <strong className="font-mono text-sm text-emerald-700">₹{paidAmount}</strong>
-                </div>
-                <div className="rounded-xl bg-white p-2.5 border border-slate-200 shadow-2xs">
-                  <span className="text-slate-600 block font-bold uppercase text-[10px] tracking-wider">
-                    Balance Due:
-                  </span>
-                  <strong className={`font-mono text-base ${outstandingBalance > 0 ? "text-rose-600 font-extrabold" : "text-emerald-700 font-extrabold"}`}>
-                    ₹{outstandingBalance}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
+            {/* Sticky Action Footer */}
+            <div className="p-4 sm:p-5 border-t border-border bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -1218,7 +1210,7 @@ export function BillingPage() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
                 >
                   Cancel
                 </button>
@@ -1228,7 +1220,7 @@ export function BillingPage() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
                 >
                   <Save className="size-3.5" />
-                  Save Bill
+                  Save Ledger
                 </button>
                 <button
                   type="button"
@@ -1381,6 +1373,20 @@ export function BillingPage() {
                     <span className="font-mono font-bold">₹{viewingBill.iopaFee ?? (viewingBill as any).iopa_fee}</span>
                   </div>
                 )}
+                
+                {/* Print Treatments Details */}
+                {(viewingBill.items || []).length > 0 && (
+                  <div className="pt-2 pb-1 border-b border-border/40">
+                    <span className="font-bold text-[10px] uppercase text-slate-500 mb-1 block">Treatments / Procedures</span>
+                    {viewingBill.items.map((it: any, i: number) => (
+                      <div key={i} className="flex justify-between py-0.5 text-[11px]">
+                        <span className="text-slate-700">· {it.treatmentName || it.treatment}</span>
+                        <span className="font-mono">₹{it.cost || it.charges}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div className="flex justify-between py-1 border-b border-border/40">
                   <span className="text-slate-600 font-medium">Treatments Total:</span>
                   <span className="font-mono font-bold">₹{viewingBill.treatmentsTotal ?? (viewingBill as any).treatments_total ?? 0}</span>
