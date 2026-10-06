@@ -1,0 +1,589 @@
+import { createFileRoute } from "@tanstack/react-router";
+import React, { useState, useEffect, useRef } from "react";
+import {
+  PenTool,
+  Search,
+  Plus,
+  X,
+  Save,
+  Trash2,
+  FileText,
+  AlertCircle,
+  Eye,
+  CheckCircle2,
+  Download,
+  Printer,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
+import {
+  getActivePatientId,
+  setActivePatientId,
+  getLocalPatients,
+  Patient,
+  ConsentRecord,
+  syncPatientsFromCloud,
+  syncConsentsFromCloud,
+  upsertConsentToCloud,
+  deleteConsentFromCloud,
+  getCurrentUserSession,
+} from "@/lib/clinicStore";
+
+export const Route = createFileRoute("/_authenticated/consents")({
+  component: ConsentsPage,
+});
+
+// All 10 procedure-specific Marathi consent files mapped to exact user filenames
+const PROCEDURE_FORMS = [
+  { id: "rct", name: "Root Canal Treatment (RCT)", filename: "Consent RCT.pdf" },
+  { id: "rerct", name: "Re-Root Canal Treatment (ReRCT)", filename: "Consent ReRCT.pdf" },
+  { id: "extraction", name: "Tooth Extraction", filename: "Consent Extraction.pdf" },
+  { id: "implant", name: "Dental Implant Surgery", filename: "Consent Implant Marathi.pdf" },
+  { id: "c-b", name: "Crown & Bridge (C-B)", filename: "Consent C-B.pdf" },
+  { id: "complete_denture", name: "Complete Denture", filename: "Consent Complete Denture.pdf" },
+  { id: "perio_flap", name: "Periodontal Flap Surgery", filename: "Consent Periodontal Flap Surgery.pdf" },
+  { id: "surgical_endo", name: "Surgical Endodontics", filename: "Consent Surgical Endodontics.pdf" },
+  { id: "resto", name: "Restorative Fillings (Resto)", filename: "Consent Resto.pdf" },
+  { id: "trauma", name: "Dental Trauma & Management", filename: "Consent Trauma.pdf" },
+];
+
+export function ConsentsPage() {
+  const currentSession = getCurrentUserSession();
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
+  const [consents, setConsents] = useState<ConsentRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Form State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  const [selectedForm, setSelectedForm] = useState(PROCEDURE_FORMS[0]);
+  const [searchTerm, setSearchTerm] = useState("");
+  
+  // Viewing State
+  const [viewingConsent, setViewingConsent] = useState<ConsentRecord | null>(null);
+
+  // Signature Canvas Refs & State
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [hasSignature, setHasSignature] = useState(false);
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        const [cloudPts, cloudConsents] = await Promise.all([
+          syncPatientsFromCloud(),
+          syncConsentsFromCloud(),
+        ]);
+        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+        if (cloudConsents && cloudConsents.length > 0) setConsents(cloudConsents);
+      } catch (e) {
+        console.error("Failed to sync consents:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, []);
+
+  // --- Canvas Drawing Logic ---
+  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const rect = canvas.getBoundingClientRect();
+    let clientX, clientY;
+
+    if ("touches" in e) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else {
+      clientX = (e as React.MouseEvent).clientX;
+      clientY = (e as React.MouseEvent).clientY;
+    }
+
+    ctx.beginPath();
+    ctx.moveTo(clientX - rect.left, clientY - rect.top);
+    setIsDrawing(true);
+  };
+
+  const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if (!isDrawing) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const rect = canvas.getBoundingClientRect();
+    let clientX, clientY;
+
+    if ("touches" in e) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else {
+      clientX = (e as React.MouseEvent).clientX;
+      clientY = (e as React.MouseEvent).clientY;
+    }
+
+    ctx.lineTo(clientX - rect.left, clientY - rect.top);
+    ctx.stroke();
+    setHasSignature(true);
+  };
+
+  const stopDrawing = () => {
+    if (!isDrawing) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) ctx.closePath();
+    setIsDrawing(false);
+  };
+
+  const clearSignature = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    setHasSignature(false);
+  };
+
+  useEffect(() => {
+    if (isModalOpen && canvasRef.current) {
+      const canvas = canvasRef.current;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+      }
+    }
+  }, [isModalOpen, selectedForm]);
+
+  const handleOpenNewConsent = () => {
+    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    setSelectedPatientId(lockedId);
+    setSelectedForm(PROCEDURE_FORMS[0]);
+    setIsModalOpen(true);
+    setTimeout(clearSignature, 100);
+  };
+
+  const handleSaveConsent = async () => {
+    if (!selectedPatientId) {
+      alert("Please select a patient.");
+      return;
+    }
+    if (!hasSignature || !canvasRef.current) {
+      alert("Please obtain the patient's signature before saving.");
+      return;
+    }
+
+    const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
+    if (!pat) return;
+
+    const signatureData = canvasRef.current.toDataURL("image/png");
+
+    const newConsent: ConsentRecord = {
+      id: `consent_${Date.now()}`,
+      patientId: pat.id,
+      patientName: pat.name,
+      registrationId: pat.registrationId,
+      date: new Date().toLocaleDateString("en-IN"),
+      procedureName: selectedForm.name,
+      pdfFileName: selectedForm.filename,
+      signatureData,
+    };
+
+    setConsents([newConsent, ...consents]);
+    setIsModalOpen(false);
+
+    await upsertConsentToCloud(newConsent);
+  };
+
+  const handleDeleteConsent = async (id: string) => {
+    if (currentSession?.role === "receptionist") {
+      alert("Only the Dentist can delete legal consent records.");
+      return;
+    }
+    if (!confirm("Are you sure you want to delete this legal consent record? This cannot be undone.")) return;
+    
+    setConsents(consents.filter((c) => c.id !== id));
+    await deleteConsentFromCloud(id);
+  };
+
+  const filteredConsents = consents.filter((c) => {
+    const term = searchTerm.toLowerCase();
+    return (
+      c.patientName.toLowerCase().includes(term) ||
+      c.registrationId.toLowerCase().includes(term) ||
+      c.procedureName.toLowerCase().includes(term) ||
+      c.date.includes(term)
+    );
+  });
+
+  return (
+    <div className="space-y-6 font-sans text-xs">
+      {/* 1. TOP EXECUTIVE HEADER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <PenTool className="size-3 text-blue-600" />
+            Medico-Legal & Informed Consent
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span>Digital Consent Forms</span>
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
+            Present Marathi procedure PDFs to patients and securely capture touch signatures directly on the screen.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={handleOpenNewConsent}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            <span>+ New Patient Consent</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. GLOBAL SEARCH BAR */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
+        <Search className="size-4 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Search signed consents by Patient Name, Registration ID, or Procedure..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+        />
+        {searchTerm && (
+          <button type="button" onClick={() => setSearchTerm("")} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      {/* 3. CONSENTS LEDGER TABLE */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+              <tr>
+                <th className="px-4 py-3.5 w-24">Date Signed</th>
+                <th className="px-4 py-3.5 w-32">Reg ID</th>
+                <th className="px-5 py-3.5">Patient Name</th>
+                <th className="px-5 py-3.5">Procedure Consent</th>
+                <th className="px-4 py-3.5 text-center">Signature Status</th>
+                <th className="px-5 py-3.5 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
+                    Syncing consent records from cloud...
+                  </td>
+                </tr>
+              ) : filteredConsents.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
+                    No digital consents signed yet. Click &quot;+ New Patient Consent&quot; to initiate.
+                  </td>
+                </tr>
+              ) : (
+                filteredConsents.map((consent) => (
+                  <tr key={consent.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="px-4 py-3.5 font-mono text-slate-500 font-bold">{consent.date}</td>
+                    <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
+                      <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                        {consent.registrationId}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 font-extrabold text-slate-900">{consent.patientName}</td>
+                    <td className="px-5 py-3.5 font-bold text-slate-700">
+                      <div className="flex items-center gap-1.5">
+                        <FileText className="size-3.5 text-slate-400" />
+                        {consent.procedureName}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 text-center">
+                      <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md text-[10px] font-bold border border-emerald-200">
+                        <CheckCircle2 className="size-3" /> Signed
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewingConsent(consent)}
+                          title="View Signed Consent"
+                          className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                        >
+                          <Eye className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteConsent(consent.id)}
+                          title="Delete Consent Record"
+                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 4. NEW CONSENT CAPTURE MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
+            <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <PenTool className="size-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-foreground">Digital Touch Consent</h2>
+                  <p className="text-[11px] text-muted-foreground font-medium">
+                    Dr. Ghule Dental Care · Review PDF and sign below
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200">
+                <X className="size-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-white flex flex-col">
+              
+              {/* Identity & Form Selection Strip */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">1. Select Patient</label>
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => {
+                      setSelectedPatientId(e.target.value);
+                      setActivePatientId(e.target.value);
+                      localStorage.setItem("clinic_active_patient_id", e.target.value);
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs"
+                  >
+                    <option value="">-- Choose Patient --</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name} ({p.registrationId})</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">2. Select Procedure Form (Marathi Content)</label>
+                  <select
+                    value={selectedForm.id}
+                    onChange={(e) => {
+                      const form = PROCEDURE_FORMS.find(f => f.id === e.target.value);
+                      if (form) setSelectedForm(form);
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900 outline-none focus:border-blue-500 shadow-2xs"
+                  >
+                    {PROCEDURE_FORMS.map((f) => (
+                      <option key={f.id} value={f.id}>{f.name} ({f.filename})</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* The Marathi PDF Viewer */}
+              <div className="flex-1 min-h-[300px] rounded-xl border-2 border-slate-200 overflow-hidden shadow-inner bg-slate-100 flex flex-col relative">
+                <div className="bg-slate-800 text-white px-4 py-2 text-[10px] font-bold tracking-widest uppercase flex items-center justify-between">
+                  <span>Document Viewer</span>
+                  <span className="text-slate-400 font-mono lowercase">/consents/{selectedForm.filename}</span>
+                </div>
+                <iframe 
+                  src={`/consents/${encodeURIComponent(selectedForm.filename)}`} 
+                  className="w-full h-full flex-1"
+                  title="Consent Form PDF"
+                />
+              </div>
+
+              {/* Native Touch Signature Pad */}
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/30 p-4 space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <label className="font-extrabold text-sm text-emerald-900 flex items-center gap-2">
+                    <UserCheck className="size-4 text-emerald-600" />
+                    Patient Digital Signature
+                  </label>
+                  {hasSignature && (
+                    <button 
+                      type="button" 
+                      onClick={clearSignature}
+                      className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Clear Signature
+                    </button>
+                  )}
+                </div>
+                <p className="text-[10px] text-slate-500 font-medium pb-2">
+                  Please use your finger or a stylus to sign inside the box below to acknowledge the consent document.
+                </p>
+                <div className="relative rounded-xl border-2 border-dashed border-emerald-300 bg-white overflow-hidden shadow-inner">
+                  <canvas
+                    ref={canvasRef}
+                    width={800}
+                    height={200}
+                    className="w-full h-[150px] cursor-crosshair touch-none"
+                    style={{ touchAction: 'none' }}
+                    onMouseDown={startDrawing}
+                    onMouseMove={draw}
+                    onMouseUp={stopDrawing}
+                    onMouseLeave={stopDrawing}
+                    onTouchStart={startDrawing}
+                    onTouchMove={draw}
+                    onTouchEnd={stopDrawing}
+                  />
+                  {!hasSignature && (
+                    <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-30">
+                      <span className="text-xl font-bold text-slate-300 italic">Sign Here</span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+            </div>
+
+            {/* Modal Footer Actions */}
+            <div className="p-4 sm:p-5 border-t border-border bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={!hasSignature || !selectedPatientId}
+                onClick={handleSaveConsent}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer disabled:opacity-50 disabled:grayscale transition-all"
+              >
+                <Save className="size-4" />
+                Accept & Save Consent
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 5. VIEW SIGNED CONSENT RECORD MODAL */}
+      {viewingConsent && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <style>{`
+            @media print {
+              body * { visibility: hidden !important; }
+              #printable-consent, #printable-consent * { visibility: visible !important; }
+              #printable-consent {
+                position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important;
+                padding: 15mm !important; background: white !important; color: black !important;
+                border: none !important; box-shadow: none !important;
+              }
+            }
+          `}</style>
+          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <FileText className="size-4 text-emerald-600" />
+                Verified Legal Consent Record
+              </h3>
+              <button onClick={() => setViewingConsent(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div id="printable-consent" className="rounded-2xl border border-border/80 bg-white space-y-4 p-5 shadow-xs">
+              <div className="text-center border-b border-slate-200 pb-3">
+                <h2 className="font-extrabold text-lg text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h2>
+                <p className="text-xs font-bold text-slate-600">Digital Consent & Legal Agreement</p>
+                <p className="text-[10px] font-mono text-slate-400 mt-1">Record ID: {viewingConsent.id}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
+                <div>
+                  <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Patient Name</p>
+                  <p className="font-extrabold text-slate-900 text-sm">{viewingConsent.patientName}</p>
+                </div>
+                <div>
+                  <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Registration ID</p>
+                  <p className="font-mono font-bold text-blue-700">{viewingConsent.registrationId}</p>
+                </div>
+                <div>
+                  <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Date Authorized</p>
+                  <p className="font-mono font-semibold text-slate-800">{viewingConsent.date}</p>
+                </div>
+                <div>
+                  <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Procedure Consent</p>
+                  <p className="font-bold text-emerald-700">{viewingConsent.procedureName}</p>
+                </div>
+              </div>
+
+              <div className="pt-2 text-[11px] text-slate-600 text-justify space-y-2 leading-relaxed">
+                <p>
+                  I, the undersigned, acknowledge that I have been fully informed regarding the procedure <strong>{viewingConsent.procedureName}</strong>. 
+                  The associated risks, benefits, and alternative treatment options have been explained to me in a language I understand (Marathi / English).
+                </p>
+                <p>
+                  I confirm that I have read (or had read to me) the primary consent document (<span className="font-mono">{viewingConsent.pdfFileName}</span>) 
+                  and all my questions have been answered to my satisfaction by Dr. Hrishikesh Ghule / Dr. Ashwini Ghule.
+                </p>
+                <p>
+                  By affixing my digital signature below, I voluntarily give my formal consent to proceed with the treatment.
+                </p>
+              </div>
+
+              <div className="pt-6 flex justify-end">
+                <div className="text-center">
+                  <div className="h-20 w-48 border-b border-slate-400 flex items-end justify-center mb-1 bg-slate-50/50 rounded-t-lg">
+                    <img src={viewingConsent.signatureData} alt="Patient Signature" className="max-h-full max-w-full object-contain" />
+                  </div>
+                  <p className="text-[10px] font-bold text-slate-800 uppercase tracking-wider">Patient Signature</p>
+                  <p className="text-[9px] text-slate-400 font-mono mt-0.5">{viewingConsent.date}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setViewingConsent(null)}
+                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-muted cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-900 cursor-pointer"
+              >
+                <Printer className="size-3.5" />
+                Print Certificate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
