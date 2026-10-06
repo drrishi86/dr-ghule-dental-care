@@ -153,7 +153,7 @@ export function AppointmentsPage() {
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [patientSearchTerm, setPatientSearchTerm] = useState("");
   const [bookDate, setBookDate] = useState(new Date().toISOString().split("T")[0]);
-  const [bookTimeSlot, setBookTimeSlot] = useState("10:00 AM");
+  const [bookTimeSlots, setBookTimeSlots] = useState<string[]>([]);
   const [bookVisitType, setBookVisitType] = useState("Consultation / Check-up");
   const [bookDoctor, setBookDoctor] = useState(DOCTOR_OPTIONS[0]);
   const [bookNotes, setBookNotes] = useState("");
@@ -177,7 +177,7 @@ export function AppointmentsPage() {
     if (lockedId) setSelectedPatientId(lockedId);
     const today = new Date().toISOString().split("T")[0];
     setBookDate(prefillDate || today);
-    setBookTimeSlot(prefillSlot || "10:00 AM");
+    setBookTimeSlots(prefillSlot ? [prefillSlot] : []);
     setBookVisitType("Consultation / Check-up");
     setBookDoctor(DOCTOR_OPTIONS[0]);
     setBookNotes("");
@@ -188,7 +188,7 @@ export function AppointmentsPage() {
     if (app) {
       setTargetRescheduleApp(app);
       setBookDate(app.date);
-      setBookTimeSlot(app.timeSlot);
+      setBookTimeSlots([app.timeSlot]);
       setBookVisitType(app.visitType || "Consultation / Check-up");
       setBookDoctor(app.assignedDoctor || DOCTOR_OPTIONS[0]);
       setBookNotes(app.notes || "");
@@ -249,9 +249,20 @@ export function AppointmentsPage() {
     return blockedDates.some((b) => dateStr >= b.fromDate && dateStr <= b.toDate);
   };
 
+  const toggleTimeSlot = (slot: string) => {
+    setBookTimeSlots((prev) => 
+      prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot].sort((a,b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b))
+    );
+  };
+
   const handleConfirmAppointment = async () => {
     if (!selectedPatientId) {
       alert("Error: Strictly Don't allow booking appointment without completing Patient registration process with us.");
+      return;
+    }
+
+    if (bookTimeSlots.length === 0) {
+      alert("Error: Please select at least one time slot.");
       return;
     }
 
@@ -266,10 +277,13 @@ export function AppointmentsPage() {
       return;
     }
 
-    // 🔥 STRICT OVERLAP PROTECTION
-    const isOverlap = appointments.some(a => a.date === bookDate && a.timeSlot === bookTimeSlot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled");
+    // 🔥 STRICT OVERLAP PROTECTION FOR MULTIPLE SLOTS
+    const isOverlap = bookTimeSlots.some(slot => 
+      appointments.some(a => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled")
+    );
+
     if (isOverlap) {
-      alert(`Overlap Error: ${bookTimeSlot} on ${bookDate} is already booked for ${bookDoctor}. Please select a different time slot or assigned doctor.`);
+      alert(`Overlap Error: One or more selected slots on ${bookDate} are already booked for ${bookDoctor}. Please select different time slots or change the assigned doctor.`);
       return;
     }
 
@@ -279,21 +293,21 @@ export function AppointmentsPage() {
       return;
     }
 
-    const newApp: any = {
-      id: `app_${Date.now()}`,
+    const newApps = bookTimeSlots.map((slot, index) => ({
+      id: `app_${Date.now()}_${index}`,
       patientId: pat.id,
       patientName: pat.name,
       registrationId: pat.registrationId,
       date: bookDate,
-      timeSlot: bookTimeSlot,
+      timeSlot: slot,
       visitType: bookVisitType,
       assignedDoctor: bookDoctor,
       notes: bookNotes,
-      status: "Scheduled",
-    };
+      status: "Scheduled" as const,
+    }));
 
-    // OPTIMISTIC LOCAL UI UPDATE (Instant rendering)
-    const updatedApps = [...appointments, newApp];
+    // Optimistic Local Update
+    const updatedApps = [...appointments, ...newApps];
     setAppointments(updatedApps);
     setActivePatientId(pat.id);
     setIsBookModalOpen(false);
@@ -302,12 +316,18 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
 
-    // BACKGROUND CLOUD SYNC
-    upsertAppointmentToCloud(newApp).catch(e => console.error("Cloud Sync Failed:", e));
+    // Background Sync
+    const promises = newApps.map(app => upsertAppointmentToCloud(app));
+    await Promise.all(promises);
   };
 
   const handleConfirmReschedule = async () => {
     if (!targetRescheduleApp) return;
+
+    if (bookTimeSlots.length === 0) {
+      alert("Error: Please select at least one time slot.");
+      return;
+    }
 
     const todayStr = new Date().toISOString().split("T")[0];
     if (bookDate < todayStr) {
@@ -321,25 +341,39 @@ export function AppointmentsPage() {
     }
 
     // 🔥 STRICT OVERLAP PROTECTION (Excluding the appointment currently being rescheduled)
-    const isOverlap = appointments.some(a => a.date === bookDate && a.timeSlot === bookTimeSlot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
+    const isOverlap = bookTimeSlots.some(slot => 
+      appointments.some(a => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id)
+    );
+
     if (isOverlap) {
-      alert(`Overlap Error: ${bookTimeSlot} on ${bookDate} is already booked for ${bookDoctor}. Please select a different time slot or assigned doctor.`);
+      alert(`Overlap Error: One or more selected slots on ${bookDate} are already booked for ${bookDoctor}. Please select different time slots or change the assigned doctor.`);
       return;
     }
 
+    // Since a reschedule might turn 1 appt into multiple slots, we update the first one and create the rest.
+    const sortedSlots = [...bookTimeSlots].sort((a,b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b));
+    
     const updatedApp: any = {
       ...targetRescheduleApp,
       date: bookDate,
-      timeSlot: bookTimeSlot,
+      timeSlot: sortedSlots[0],
       visitType: bookVisitType,
       assignedDoctor: bookDoctor,
       notes: bookNotes,
       status: "Scheduled",
     };
 
-    // OPTIMISTIC LOCAL UI UPDATE (Prevents Ghost Duplicates)
-    const updatedApps = appointments.map(a => a.id === updatedApp.id ? updatedApp : a);
-    setAppointments(updatedApps);
+    const extraApps = sortedSlots.slice(1).map((slot, index) => ({
+      ...updatedApp,
+      id: `app_${Date.now()}_resch_${index}`,
+      timeSlot: slot
+    }));
+
+    // OPTIMISTIC LOCAL UI UPDATE
+    let finalApps = appointments.map(a => a.id === updatedApp.id ? updatedApp : a);
+    finalApps = [...finalApps, ...extraApps];
+    
+    setAppointments(finalApps);
     setIsRescheduleModalOpen(false);
     setTargetRescheduleApp(null);
 
@@ -348,7 +382,9 @@ export function AppointmentsPage() {
     }
 
     // BACKGROUND CLOUD SYNC
-    upsertAppointmentToCloud(updatedApp).catch(e => console.error("Cloud Sync Failed:", e));
+    await upsertAppointmentToCloud(updatedApp);
+    const promises = extraApps.map(app => upsertAppointmentToCloud(app));
+    await Promise.all(promises);
   };
 
   const handleBlockDates = () => {
@@ -377,19 +413,15 @@ export function AppointmentsPage() {
     if (!confirm("Are you sure you want to cancel this appointment?")) return;
     const target = appointments.find((a) => a.id === id);
     if (!target) return;
+    const updated: any = { ...target, status: "Cancelled" as const };
     
-    const updatedApp: any = { ...target, status: "Cancelled" as const };
-    
-    // Optimistic Update
-    const updatedApps = appointments.map(a => a.id === id ? updatedApp : a);
-    setAppointments(updatedApps);
+    setAppointments(appointments.map(a => a.id === id ? updated : a));
 
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
 
-    // Background Sync
-    upsertAppointmentToCloud(updatedApp).catch(e => console.error("Cloud Sync Failed:", e));
+    upsertAppointmentToCloud(updated).catch(e => console.error("Cloud Sync Failed:", e));
   };
 
   const getWeekDates = (baseDateStr: string) => {
@@ -1292,7 +1324,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* BOOK APPOINTMENT MODAL */}
+      {/* BOOK APPOINTMENT MODAL (MULTI-SLOT SUPPORT) */}
       {isBookModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs">
@@ -1421,14 +1453,16 @@ export function AppointmentsPage() {
             </div>
 
             <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between border-b border-border pb-2 mb-1">
                 <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
                   <Clock className="size-3.5 text-primary" />
-                  Select Time Slot
+                  Select Time Slots (Click Multiple for Long Procedures)
                 </label>
-                <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-md text-[11px]">
-                  Selected: {bookTimeSlot}
-                </span>
+                {bookTimeSlots.length > 0 && (
+                  <span className="font-mono font-bold text-primary bg-primary/10 px-2.5 py-1 rounded-md text-[10px] shadow-2xs">
+                    {bookTimeSlots.length} Slots: {bookTimeSlots.join(", ")}
+                  </span>
+                )}
               </div>
 
               {isDateBlocked(bookDate) ? (
@@ -1443,7 +1477,7 @@ export function AppointmentsPage() {
                     </span>
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {morningSlots.map((slot) => {
-                        const isSelected = bookTimeSlot === slot;
+                        const isSelected = bookTimeSlots.includes(slot);
                         const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
                         const isOccupied = !!slotApp;
 
@@ -1452,7 +1486,7 @@ export function AppointmentsPage() {
                             key={slot}
                             type="button"
                             disabled={isOccupied}
-                            onClick={() => setBookTimeSlot(slot)}
+                            onClick={() => toggleTimeSlot(slot)}
                             className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
                               isSelected
                                 ? "bg-primary text-primary-foreground border-primary shadow-xs scale-105 z-10"
@@ -1476,7 +1510,7 @@ export function AppointmentsPage() {
                     </span>
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {afternoonSlots.map((slot) => {
-                        const isSelected = bookTimeSlot === slot;
+                        const isSelected = bookTimeSlots.includes(slot);
                         const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
                         const isOccupied = !!slotApp;
 
@@ -1485,7 +1519,7 @@ export function AppointmentsPage() {
                             key={slot}
                             type="button"
                             disabled={isOccupied}
-                            onClick={() => setBookTimeSlot(slot)}
+                            onClick={() => toggleTimeSlot(slot)}
                             className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
                               isSelected
                                 ? "bg-primary text-primary-foreground border-primary shadow-xs scale-105 z-10"
@@ -1509,7 +1543,7 @@ export function AppointmentsPage() {
                     </span>
                     <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                       {eveningSlots.map((slot) => {
-                        const isSelected = bookTimeSlot === slot;
+                        const isSelected = bookTimeSlots.includes(slot);
                         const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp?.id);
                         const isOccupied = !!slotApp;
 
@@ -1518,7 +1552,7 @@ export function AppointmentsPage() {
                             key={slot}
                             type="button"
                             disabled={isOccupied}
-                            onClick={() => setBookTimeSlot(slot)}
+                            onClick={() => toggleTimeSlot(slot)}
                             className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
                               isSelected
                                 ? "bg-primary text-primary-foreground border-primary shadow-xs scale-105 z-10"
@@ -1560,7 +1594,7 @@ export function AppointmentsPage() {
               </button>
               <button
                 type="button"
-                disabled={isDateBlocked(bookDate)}
+                disabled={isDateBlocked(bookDate) || bookTimeSlots.length === 0}
                 onClick={handleConfirmAppointment}
                 className="rounded-xl bg-primary px-5 py-2 font-bold text-primary-foreground hover:opacity-90 cursor-pointer shadow-xs disabled:opacity-50"
               >
@@ -1571,7 +1605,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* DEDICATED RESCHEDULE APPOINTMENT MODAL */}
+      {/* DEDICATED RESCHEDULE APPOINTMENT MODAL (MULTI-SLOT SUPPORT) */}
       {isRescheduleModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs">
@@ -1692,14 +1726,16 @@ export function AppointmentsPage() {
                 </div>
 
                 <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-1">
                     <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
                       <Clock className="size-3.5 text-primary" />
-                      Select New Time Slot
+                      Select New Time Slots
                     </label>
-                    <span className="font-mono font-bold text-amber-700 bg-amber-100 px-2.5 py-0.5 rounded-md text-[11px]">
-                      Selected: {bookTimeSlot}
-                    </span>
+                    {bookTimeSlots.length > 0 && (
+                      <span className="font-mono font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-md text-[10px] shadow-2xs">
+                        {bookTimeSlots.length} Slots: {bookTimeSlots.join(", ")}
+                      </span>
+                    )}
                   </div>
 
                   {isDateBlocked(bookDate) ? (
@@ -1714,7 +1750,7 @@ export function AppointmentsPage() {
                         </span>
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {morningSlots.map((slot) => {
-                            const isSelected = bookTimeSlot === slot;
+                            const isSelected = bookTimeSlots.includes(slot);
                             const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
                             const isOccupied = !!slotApp;
 
@@ -1723,7 +1759,7 @@ export function AppointmentsPage() {
                                 key={slot}
                                 type="button"
                                 disabled={isOccupied}
-                                onClick={() => setBookTimeSlot(slot)}
+                                onClick={() => toggleTimeSlot(slot)}
                                 className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
                                   isSelected
                                     ? "bg-amber-600 text-white border-amber-600 shadow-xs scale-105 z-10"
@@ -1747,7 +1783,7 @@ export function AppointmentsPage() {
                         </span>
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {afternoonSlots.map((slot) => {
-                            const isSelected = bookTimeSlot === slot;
+                            const isSelected = bookTimeSlots.includes(slot);
                             const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
                             const isOccupied = !!slotApp;
 
@@ -1756,7 +1792,7 @@ export function AppointmentsPage() {
                                 key={slot}
                                 type="button"
                                 disabled={isOccupied}
-                                onClick={() => setBookTimeSlot(slot)}
+                                onClick={() => toggleTimeSlot(slot)}
                                 className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
                                   isSelected
                                     ? "bg-amber-600 text-white border-amber-600 shadow-xs scale-105 z-10"
@@ -1780,7 +1816,7 @@ export function AppointmentsPage() {
                         </span>
                         <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
                           {eveningSlots.map((slot) => {
-                            const isSelected = bookTimeSlot === slot;
+                            const isSelected = bookTimeSlots.includes(slot);
                             const slotApp = appointments.find((a) => a.date === bookDate && a.timeSlot === slot && a.assignedDoctor === bookDoctor && a.status !== "Cancelled" && a.id !== targetRescheduleApp.id);
                             const isOccupied = !!slotApp;
 
@@ -1789,7 +1825,7 @@ export function AppointmentsPage() {
                                 key={slot}
                                 type="button"
                                 disabled={isOccupied}
-                                onClick={() => setBookTimeSlot(slot)}
+                                onClick={() => toggleTimeSlot(slot)}
                                 className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
                                   isSelected
                                     ? "bg-amber-600 text-white border-amber-600 shadow-xs scale-105 z-10"
@@ -1834,7 +1870,7 @@ export function AppointmentsPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={isDateBlocked(bookDate)}
+                    disabled={isDateBlocked(bookDate) || bookTimeSlots.length === 0}
                     onClick={handleConfirmReschedule}
                     className="rounded-xl bg-amber-600 px-5 py-2 font-bold text-white hover:bg-amber-700 cursor-pointer shadow-xs disabled:opacity-50"
                   >
