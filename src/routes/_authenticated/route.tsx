@@ -365,13 +365,12 @@ export function AuthenticatedLayout() {
     navigate({ to: "/" });
   };
 
-  // FULLY AUTOMATIC SMART BACKUP ON EXIT
   const initiateLogout = () => {
     if (user?.role === "dentist") {
-      handleBackup(); // Triggers instant download
+      handleBackup();
       setTimeout(() => {
         executeLogout();
-      }, 500); // Tiny delay to ensure browser captures download before redirecting
+      }, 500);
     } else {
       executeLogout();
     }
@@ -411,15 +410,16 @@ export function AuthenticatedLayout() {
     }
   };
 
+  // REORDERED NAV LINKS: Digital Consents is below Treatment Plan and above Workdone
   const allNavLinks = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard, receptionistAllowed: true, group: "General" },
     { label: "Registration", path: "/registration", icon: Users, receptionistAllowed: true, group: "Patients" },
     { label: "Appointments", path: "/appointments", icon: Calendar, receptionistAllowed: true, group: "Patients" },
     { label: "Clinical Records", path: "/clinical-records", icon: Stethoscope, receptionistAllowed: false, group: "Clinical" },
     { label: "Reports", path: "/reports", icon: FileText, receptionistAllowed: false, group: "Clinical" },
-    { label: "Digital Consents", path: "/consents", icon: PenTool, receptionistAllowed: false, group: "Clinical" },
     { label: "Prescriptions", path: "/prescriptions", icon: Pill, receptionistAllowed: false, group: "Clinical" },
     { label: "Treatment Plan", path: "/treatment-plan", icon: ClipboardList, receptionistAllowed: false, group: "Clinical" },
+    { label: "Digital Consents", path: "/consents", icon: PenTool, receptionistAllowed: false, group: "Clinical" },
     { label: "Workdone", path: "/workdone", icon: CheckSquare, receptionistAllowed: false, group: "Clinical" },
     { label: "Billing", path: "/billing", icon: Receipt, receptionistAllowed: true, group: "Financial" },
     { label: "Complete Patient Report", path: "/complete-report", icon: FileSpreadsheet, receptionistAllowed: false, group: "Clinical" },
@@ -719,7 +719,7 @@ export function AuthenticatedLayout() {
                       active ? "text-white" : "text-slate-400 group-hover:text-slate-600"
                     }`}
                   />
-                  <span className="truncate">{item.label === "Billing" ? "Master Billing" : item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </Link>
               );
             })}
@@ -936,7 +936,7 @@ export function AuthenticatedLayout() {
 
               <button
                 type="button"
-                onClick={downloadBackupAndLogout}
+                onClick={initiateLogout}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4.5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer transition-all"
               >
                 <Download className="size-4" />
