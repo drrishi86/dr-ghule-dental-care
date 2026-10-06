@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo, Component, ErrorInfo, ReactNode } from "react";
 import {
   Receipt,
   Plus,
@@ -17,6 +17,9 @@ import {
   CreditCard,
   Wallet,
   Loader2,
+  IndianRupee,
+  RefreshCw,
+  AlertTriangle,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -35,15 +38,90 @@ import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { SharePDFButton } from "@/components/SharePDFButton";
 
 // ------------------------------------------------------------------
-// 1. SSR BYPASS WRAPPER (Prevents Vercel Hydration Crashes)
+// 1. ROUTE DEFINITION & ERROR BOUNDARY SAFETY
 // ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPageWrapper,
+  errorComponent: BillingRouteErrorFallback,
 });
+
+function BillingRouteErrorFallback({ error, reset }: { error: any; reset: () => void }) {
+  return (
+    <div className="p-8 max-w-xl mx-auto my-12 bg-white rounded-3xl border border-rose-200 shadow-xl space-y-4 text-center">
+      <div className="size-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+        <AlertTriangle className="size-6" />
+      </div>
+      <div>
+        <h2 className="text-base font-extrabold text-slate-900">Billing Ledger Recovery</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          A temporary cached data conflict prevented the billing ledger from rendering.
+        </p>
+      </div>
+      {error?.message && (
+        <p className="text-[11px] font-mono bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-rose-700 text-left overflow-x-auto">
+          {error.message}
+        </p>
+      )}
+      <div className="flex items-center justify-center gap-2 pt-2">
+        <button
+          type="button"
+          onClick={() => {
+            try {
+              localStorage.removeItem(BILLS_STORAGE_KEY);
+              localStorage.removeItem(RECEIPTS_STORAGE_KEY);
+            } catch {}
+            reset();
+            window.location.reload();
+          }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
+        >
+          <RefreshCw className="size-3.5" />
+          <span>Reset Cache & Reload</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface ErrorBoundaryProps {
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+}
+
+class BillingErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
+  constructor(props: ErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, error };
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error("Billing component error caught:", error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <BillingRouteErrorFallback
+          error={this.state.error}
+          reset={() => this.setState({ hasError: false, error: null })}
+        />
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function BillingPageWrapper() {
   const [isClient, setIsClient] = useState(false);
-  
+
   useEffect(() => {
     setIsClient(true);
   }, []);
@@ -59,16 +137,26 @@ function BillingPageWrapper() {
     );
   }
 
-  return <BillingClientOnly />;
+  return (
+    <BillingErrorBoundary>
+      <BillingClientOnly />
+    </BillingErrorBoundary>
+  );
 }
 
-// Master Ledger Approach: Fetch the most recent bill for this patient regardless of date.
+// ------------------------------------------------------------------
+// 2. CONSTANTS & UTILITIES
+// ------------------------------------------------------------------
+const PATIENTS_STORAGE_KEY = "clinic_patients_data";
+const BILLS_STORAGE_KEY = "clinic_bills_data";
+const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
+const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
+
 function getLatestBillForPatient(bills: BillRecord[], patientId: string): BillRecord | null {
   if (!patientId || !Array.isArray(bills)) return null;
   const patientBills = bills.filter((b) => b && String(b.patientId) === String(patientId));
   if (patientBills.length === 0) return null;
-  
-  // Sort descending by creation/date so the newest is first
+
   patientBills.sort((a, b) => {
     const timeA = new Date(String(a?.date || "").split("/").reverse().join("-")).getTime() || 0;
     const timeB = new Date(String(b?.date || "").split("/").reverse().join("-")).getTime() || 0;
@@ -77,11 +165,6 @@ function getLatestBillForPatient(bills: BillRecord[], patientId: string): BillRe
   return patientBills[0];
 }
 
-const PATIENTS_STORAGE_KEY = "clinic_patients_data";
-const BILLS_STORAGE_KEY = "clinic_bills_data";
-const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
-const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
-
 export interface SplitPaymentDetail {
   cash: number;
   upi: number;
@@ -89,18 +172,28 @@ export interface SplitPaymentDetail {
   bank: number;
 }
 
-// Cleaned up Treatment Row (Decoupled from Payments)
 interface BillTreatmentRow {
   id: string;
   treatment: string;
   charges: number;
 }
 
+// ------------------------------------------------------------------
+// 3. MAIN COMPONENT (CLIENT ONLY)
+// ------------------------------------------------------------------
 function BillingClientOnly() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
+  const isReceptionist = currentSession?.role?.toLowerCase() === "receptionist";
 
-  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    try {
+      const pts = getLocalPatients();
+      return Array.isArray(pts) ? pts.filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  });
 
   const [bills, setBills] = useState<BillRecord[]>(() => {
     try {
@@ -144,15 +237,19 @@ function BillingClientOnly() {
 
   // === MASTER BILL FORM STATE ===
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
-    return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    try {
+      return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    } catch {
+      return "";
+    }
   });
   const [consultationFee, setConsultationFee] = useState(200);
   const [iopaFee, setIopaFee] = useState(0);
   const [billDiscount, setBillDiscount] = useState<number>(0);
   const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
   const [historicalReceipts, setHistoricalReceipts] = useState<any[]>([]);
-  
-  // New Payment Today (Checkout)
+
+  // New Payment Today
   const [newPaymentDate, setNewPaymentDate] = useState("");
   const [newPaymentAmount, setNewPaymentAmount] = useState<number | "">("");
   const [isSplitMode, setIsSplitMode] = useState(false);
@@ -194,7 +291,18 @@ function BillingClientOnly() {
       const latestPlan = patPlans[0];
       setBillDiscount(latestPlan?.discount || 0);
 
-      const procs = Array.isArray(latestPlan?.procedures) ? latestPlan.procedures : (Array.isArray(latestPlan?.items) ? latestPlan.items : []);
+      let procs: any[] = [];
+      if (Array.isArray(latestPlan?.procedures)) {
+        procs = latestPlan.procedures;
+      } else if (typeof latestPlan?.procedures === "string") {
+        try {
+          const parsed = JSON.parse(latestPlan.procedures);
+          if (Array.isArray(parsed)) procs = parsed;
+        } catch {}
+      } else if (Array.isArray(latestPlan?.items)) {
+        procs = latestPlan.items;
+      }
+
       rows = procs.filter(Boolean).map((proc: any, idx: number) => {
         const procName = proc?.procedure || proc?.procedureName || "Dental Procedure";
         const tooth = proc?.toothNo || proc?.tooth;
@@ -225,16 +333,16 @@ function BillingClientOnly() {
     setEditingBillNo(bNo);
     setSelectedPatientId(bill.patientId);
     setActivePatientId(bill.patientId);
-    
+
     setConsultationFee(bill.consultationFee ?? (bill as any).consultation_fee ?? 200);
     setIopaFee(bill.iopaFee ?? (bill as any).iopa_fee ?? 0);
     setBillDiscount(bill.discount ?? 0);
-    
-    const patReceipts = Array.isArray(receipts) ? receipts.filter(
-      (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId)
-    ) : [];
+
+    const patReceipts = Array.isArray(receipts)
+      ? receipts.filter((r) => r && String(r.patientId || r.patient_id) === String(bill.patientId))
+      : [];
     setHistoricalReceipts(patReceipts);
-    
+
     setNewPaymentAmount("");
     setIsSplitMode(false);
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
@@ -255,21 +363,29 @@ function BillingClientOnly() {
   };
 
   const openGenerateBill = (patIdToUse?: string, currentBills = bills) => {
-    const patId =
-      patIdToUse ||
-      localStorage.getItem("clinic_active_patient_id") ||
-      getActivePatientId() ||
-      selectedPatientId ||
-      (patients.length > 0 ? patients[0].id : "");
+    let patId = patIdToUse;
+    if (!patId) {
+      try {
+        patId =
+          localStorage.getItem("clinic_active_patient_id") ||
+          getActivePatientId() ||
+          selectedPatientId ||
+          (patients.length > 0 ? patients[0].id : "");
+      } catch {
+        patId = "";
+      }
+    }
 
     if (patId) {
       setSelectedPatientId(patId);
       setActivePatientId(patId);
-      localStorage.setItem("clinic_active_patient_id", patId);
+      try {
+        localStorage.setItem("clinic_active_patient_id", patId);
+      } catch {}
 
       const safeBills = Array.isArray(currentBills) ? currentBills.filter(Boolean) : [];
       const existingBill = getLatestBillForPatient(safeBills, patId);
-      
+
       if (existingBill) {
         loadExistingBillIntoForm(existingBill);
         return;
@@ -321,7 +437,9 @@ function BillingClientOnly() {
             receipts: Array.isArray(b.receipts) ? b.receipts : [],
           }));
           setBills(formattedBills);
-          localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills));
+          try {
+            localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills));
+          } catch {}
         }
 
         const { data: cloudReceipts } = await supabase
@@ -342,7 +460,9 @@ function BillingClientOnly() {
             modeOfPayment: r.mode_of_payment || r.payment_mode || "Cash",
           }));
           setReceipts(formattedReceipts);
-          localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(formattedReceipts));
+          try {
+            localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(formattedReceipts));
+          } catch {}
         }
 
         const { data: cloudPlans } = await supabase
@@ -353,7 +473,9 @@ function BillingClientOnly() {
         if (Array.isArray(cloudPlans) && cloudPlans.length > 0) {
           const safePlans = cloudPlans.filter(Boolean);
           setTreatmentPlans(safePlans);
-          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans));
+          try {
+            localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans));
+          } catch {}
         }
       } catch (e) {
         console.error("Cloud billing sync error:", e);
@@ -366,7 +488,7 @@ function BillingClientOnly() {
 
   useEffect(() => {
     try {
-      if(Array.isArray(bills)) localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(bills.filter(Boolean)));
+      if (Array.isArray(bills)) localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(bills.filter(Boolean)));
     } catch (e) {
       console.error(e);
     }
@@ -374,7 +496,7 @@ function BillingClientOnly() {
 
   useEffect(() => {
     try {
-      if(Array.isArray(receipts)) localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts.filter(Boolean)));
+      if (Array.isArray(receipts)) localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts.filter(Boolean)));
     } catch (e) {
       console.error(e);
     }
@@ -382,22 +504,27 @@ function BillingClientOnly() {
 
   useEffect(() => {
     if (!loading) {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
-      }
-      const autoOpen = localStorage.getItem("clinic_auto_open_billing");
-      if (autoOpen === "true") {
-        localStorage.removeItem("clinic_auto_open_billing");
-        openGenerateBill(lockedId || "", Array.isArray(bills) ? bills.filter(Boolean) : []);
-      }
+      try {
+        const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+        if (lockedId) {
+          setSelectedPatientId(lockedId);
+          setActivePatientId(lockedId);
+        }
+        const autoOpen = localStorage.getItem("clinic_auto_open_billing");
+        if (autoOpen === "true") {
+          localStorage.removeItem("clinic_auto_open_billing");
+          openGenerateBill(lockedId || "", Array.isArray(bills) ? bills.filter(Boolean) : []);
+        }
+      } catch {}
     }
   }, [loading]);
 
   useEffect(() => {
     const handleTrigger = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      let lockedId = "";
+      try {
+        lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+      } catch {}
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
@@ -409,12 +536,16 @@ function BillingClientOnly() {
     return () => window.removeEventListener("clinic_trigger_billing_modal", handleTrigger);
   }, [bills]);
 
-  const activePatient = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(selectedPatientId)) : undefined;
+  const activePatient = Array.isArray(patients)
+    ? patients.find((p) => p && String(p.id) === String(selectedPatientId))
+    : undefined;
 
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
-    localStorage.setItem("clinic_active_patient_id", patId);
+    try {
+      localStorage.setItem("clinic_active_patient_id", patId);
+    } catch {}
     if (patId && !editingBillNo) {
       populateBillFormForPatient(patId);
     } else if (patId) {
@@ -459,10 +590,14 @@ function BillingClientOnly() {
   };
 
   // Live Math Calculations
-  const treatmentsTotal = Array.isArray(treatmentRows) ? treatmentRows.reduce((sum, item) => sum + (Number(item?.charges) || 0), 0) : 0;
+  const treatmentsTotal = Array.isArray(treatmentRows)
+    ? treatmentRows.reduce((sum, item) => sum + (Number(item?.charges) || 0), 0)
+    : 0;
   const totalAmount = Math.max(0, consultationFee + iopaFee + treatmentsTotal - billDiscount);
-  const historicalPaidTotal = Array.isArray(historicalReceipts) ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0) : 0;
-  
+  const historicalPaidTotal = Array.isArray(historicalReceipts)
+    ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
+    : 0;
+
   const paymentTodayNum = Number(newPaymentAmount) || 0;
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
@@ -474,7 +609,9 @@ function BillingClientOnly() {
     if (patId && pat) {
       const currentYear = new Date().getFullYear().toString();
       const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
-      const thisYearBills = safeBillsArray.filter((b) => String(b.billNo || (b as any).bill_no || "").startsWith(`BILL-${currentYear}`));
+      const thisYearBills = safeBillsArray.filter((b) =>
+        String(b.billNo || (b as any).bill_no || "").startsWith(`BILL-${currentYear}`)
+      );
       const billNo = editingBillNo || generateBillNo(thisYearBills.length);
 
       let updatedReceiptsList = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
@@ -487,7 +624,7 @@ function BillingClientOnly() {
         );
 
         if (isSplitMode) {
-          const splitModes: { mode: string; amt: number }[] = [
+          const splitModes = [
             { mode: "Cash", amt: splitDetails.cash },
             { mode: "UPI", amt: splitDetails.upi },
             { mode: "Card", amt: splitDetails.card },
@@ -508,7 +645,7 @@ function BillingClientOnly() {
             };
             updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
             newlyAddedReceiptsToCloud.push(newReceipt);
-            setHistoricalReceipts(prev => [...prev, newReceipt]);
+            setHistoricalReceipts((prev) => [...prev, newReceipt]);
           });
         } else {
           // Standard Single Mode Receipt
@@ -525,41 +662,48 @@ function BillingClientOnly() {
           };
           updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
           newlyAddedReceiptsToCloud.push(newReceipt);
-          setHistoricalReceipts(prev => [...prev, newReceipt]);
+          setHistoricalReceipts((prev) => [...prev, newReceipt]);
         }
       }
 
       setReceipts(updatedReceiptsList);
-      localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList));
+      try {
+        localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList));
+      } catch {}
 
-      // Fire and forget receipts sync
-      newlyAddedReceiptsToCloud.forEach(nr => {
-        supabase.from("receipts").upsert({
-          id: nr.id,
-          receipt_no: nr.receiptNo,
-          patient_id: nr.patientId,
-          patient_name: nr.patientName,
-          registration_id: nr.registrationId,
-          date: nr.date,
-          amount: nr.amount,
-          mode_of_payment: nr.modeOfPayment,
-        }).catch(console.error);
+      newlyAddedReceiptsToCloud.forEach((nr) => {
+        supabase
+          .from("receipts")
+          .upsert({
+            id: nr.id,
+            receipt_no: nr.receiptNo,
+            patient_id: nr.patientId,
+            patient_name: nr.patientName,
+            registration_id: nr.registrationId,
+            date: nr.date,
+            amount: nr.amount,
+            mode_of_payment: nr.modeOfPayment,
+          })
+          .catch(console.error);
       });
 
       const patientReceiptsAccumulated = updatedReceiptsList.filter(
         (r) => r && String(r.patientId || r.patient_id) === String(patId)
       );
 
-      const updatedTotalPaid = patientReceiptsAccumulated.reduce((s, r) => s + (Number(r?.amount)||0), 0);
+      const updatedTotalPaid = patientReceiptsAccumulated.reduce((s, r) => s + (Number(r?.amount) || 0), 0);
       const updatedBalanceDue = Math.max(0, totalAmount - updatedTotalPaid);
 
       const billRecord: BillRecord = {
-        id: editingBillNo ? (safeBillsArray.find(b => String(b.billNo || (b as any).bill_no) === editingBillNo)?.id || `bill_${Date.now()}`) : `bill_${Date.now()}`,
+        id: editingBillNo
+          ? safeBillsArray.find((b) => String(b.billNo || (b as any).bill_no) === editingBillNo)?.id ||
+            `bill_${Date.now()}`
+          : `bill_${Date.now()}`,
         billNo,
         patientId: patId,
         patientName: pat.name,
         registrationId: pat.registrationId,
-        date: new Date().toLocaleDateString("en-IN"), 
+        date: new Date().toLocaleDateString("en-IN"),
         consultationFee,
         iopaFee,
         treatmentsTotal,
@@ -579,32 +723,39 @@ function BillingClientOnly() {
 
       let updatedBills: BillRecord[];
       if (editingBillNo) {
-        updatedBills = safeBillsArray.map((b) => (String(b.billNo || (b as any).bill_no) === editingBillNo ? billRecord : b));
+        updatedBills = safeBillsArray.map((b) =>
+          String(b.billNo || (b as any).bill_no) === editingBillNo ? billRecord : b
+        );
       } else {
         updatedBills = [billRecord, ...safeBillsArray];
       }
 
       setBills(updatedBills);
-      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
+      try {
+        localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
+      } catch {}
 
-      supabase.from("bills").upsert({
-        id: billRecord.id,
-        bill_no: billNo,
-        patient_id: patId,
-        patient_name: pat.name,
-        registration_id: pat.registrationId,
-        date: billRecord.date,
-        consultation_fee: consultationFee,
-        iopa_fee: iopaFee,
-        treatments_total: treatmentsTotal,
-        discount: billDiscount,
-        total_amount: totalAmount,
-        paid_amount: updatedTotalPaid,
-        balance_due: updatedBalanceDue,
-        outstanding_balance: updatedBalanceDue,
-        status: billRecord.status,
-        items: billRecord.items,
-      }).catch(console.error);
+      supabase
+        .from("bills")
+        .upsert({
+          id: billRecord.id,
+          bill_no: billNo,
+          patient_id: patId,
+          patient_name: pat.name,
+          registration_id: pat.registrationId,
+          date: billRecord.date,
+          consultation_fee: consultationFee,
+          iopa_fee: iopaFee,
+          treatments_total: treatmentsTotal,
+          discount: billDiscount,
+          total_amount: totalAmount,
+          paid_amount: updatedTotalPaid,
+          balance_due: updatedBalanceDue,
+          outstanding_balance: updatedBalanceDue,
+          status: billRecord.status,
+          items: billRecord.items,
+        })
+        .catch(console.error);
 
       const safePatientsArray = Array.isArray(patients) ? patients.filter(Boolean) : [];
       const updatedPatients = safePatientsArray.map((p) => {
@@ -623,7 +774,9 @@ function BillingClientOnly() {
       });
 
       setPatients(updatedPatients);
-      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
+      try {
+        localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
+      } catch {}
       setActivePatientId(patId);
 
       setIsModalOpen(false);
@@ -637,21 +790,24 @@ function BillingClientOnly() {
 
   const sendInvoiceWhatsApp = (bill: BillRecord) => {
     if (!bill) return;
-    const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(bill.patientId)) : undefined;
+    const pat = Array.isArray(patients)
+      ? patients.find((p) => p && String(p.id) === String(bill.patientId))
+      : undefined;
     const phone = pat?.mobile || "";
 
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*PATIENT BILL & TAX INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*\n• Consultation Fee: ₹${bill.consultationFee ?? (bill as any).consultation_fee ?? 200}\n• IOPA Charges: ₹${bill.iopaFee ?? (bill as any).iopa_fee ?? 0}\n• Treatments Cost: ₹${bill.treatmentsTotal ?? (bill as any).treatments_total ?? 0}\n${bill.discount ? `• Concession / Discount: -₹${bill.discount}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount}\n*Balance Due:* ₹${bill.balanceDue}\n------------------------\n\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
 
     const cleanPhone = phone.replace(/[^0-9]/g, "");
-    const waUrl = cleanPhone.length >= 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone.slice(-10)}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    const waUrl =
+      cleanPhone.length >= 10
+        ? `https://api.whatsapp.com/send?phone=91${cleanPhone.slice(-10)}&text=${encodeURIComponent(message)}`
+        : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
 
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleDeleteClick = (billNo: string) => {
-    if (currentSession.role === "receptionist") {
+    if (isReceptionist) {
       alert("Permission Denied: Deleting a financial bill record is restricted to the Owner Dentist.");
       return;
     }
@@ -667,9 +823,13 @@ function BillingClientOnly() {
     }
     if (deleteBillNo) {
       const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
-      const updated = safeBillsArray.filter((b) => b && String(b.billNo || (b as any).bill_no) !== deleteBillNo);
+      const updated = safeBillsArray.filter(
+        (b) => b && String(b.billNo || (b as any).bill_no) !== deleteBillNo
+      );
       setBills(updated);
-      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updated));
+      try {
+        localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updated));
+      } catch {}
 
       try {
         await supabase.from("bills").delete().eq("bill_no", deleteBillNo);
@@ -683,25 +843,33 @@ function BillingClientOnly() {
     }
   };
 
-  const safeFilteredBills = Array.isArray(bills) ? bills.filter(Boolean).filter((b) => {
-    const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(b.patientId)) : undefined;
-    const term = String(searchTerm || "").toLowerCase();
-    const patName = String(pat?.name || b.patientName || "").toLowerCase();
-    const regId = String(pat?.registrationId || b.registrationId || "").toLowerCase();
-    const bNo = String(b.billNo || (b as any).bill_no || "").toLowerCase();
-    const bDate = String(b.date || "").toLowerCase();
+  const safeFilteredBills = useMemo(() => {
+    if (!Array.isArray(bills)) return [];
+    return bills.filter(Boolean).filter((b) => {
+      if (!b) return false;
+      const pat = Array.isArray(patients)
+        ? patients.find((p) => p && String(p.id) === String(b.patientId))
+        : undefined;
+      const term = String(searchTerm || "").toLowerCase().trim();
+      if (!term) return true;
+      const patName = String(pat?.name || b.patientName || "").toLowerCase();
+      const regId = String(pat?.registrationId || b.registrationId || "").toLowerCase();
+      const bNo = String(b.billNo || (b as any).bill_no || "").toLowerCase();
+      const bDate = String(b.date || "").toLowerCase();
 
-    return (
-      patName.includes(term) ||
-      regId.includes(term) ||
-      bNo.includes(term) ||
-      bDate.includes(term)
-    );
-  }) : [];
+      return (
+        patName.includes(term) ||
+        regId.includes(term) ||
+        bNo.includes(term) ||
+        bDate.includes(term)
+      );
+    });
+  }, [bills, patients, searchTerm]);
 
-  const safePaymentDate = typeof newPaymentDate === "string" && newPaymentDate.includes("/") 
-    ? newPaymentDate.split("/").reverse().join("-") 
-    : String(newPaymentDate || "");
+  const safePaymentDate =
+    typeof newPaymentDate === "string" && newPaymentDate.includes("/")
+      ? newPaymentDate.split("/").reverse().join("-")
+      : String(newPaymentDate || "");
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -744,7 +912,11 @@ function BillingClientOnly() {
           className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
         />
         {searchTerm && (
-          <button type="button" onClick={() => setSearchTerm("")} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+          <button
+            type="button"
+            onClick={() => setSearchTerm("")}
+            className="text-slate-400 hover:text-slate-700 cursor-pointer"
+          >
             <X className="size-4" />
           </button>
         )}
@@ -780,19 +952,25 @@ function BillingClientOnly() {
                   </td>
                 </tr>
               ) : (
-                safeFilteredBills.map((bill) => {
-                  const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(bill.patientId)) : undefined;
-                  const patientReceipts = Array.isArray(receipts) ? receipts.filter(
-                    (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId)
-                  ) : [];
-                  const totalActuallyPaid = patientReceipts.length > 0
-                    ? patientReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
-                    : (bill.paidAmount || (bill as any).paid_amount || 0);
+                safeFilteredBills.map((bill, index) => {
+                  const pat = Array.isArray(patients)
+                    ? patients.find((p) => p && String(p.id) === String(bill.patientId))
+                    : undefined;
+                  const patientReceipts = Array.isArray(receipts)
+                    ? receipts.filter((r) => r && String(r.patientId || r.patient_id) === String(bill.patientId))
+                    : [];
+                  const totalActuallyPaid =
+                    patientReceipts.length > 0
+                      ? patientReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
+                      : bill.paidAmount || (bill as any).paid_amount || 0;
                   const billTot = Number(bill.totalAmount || (bill as any).total_amount || 0);
                   const currentBalance = Math.max(0, billTot - totalActuallyPaid);
 
                   return (
-                    <tr key={bill.billNo || (bill as any).bill_no} className="hover:bg-slate-50/80 transition-colors">
+                    <tr
+                      key={bill.id || bill.billNo || (bill as any).bill_no || `bill_key_${index}`}
+                      className="hover:bg-slate-50/80 transition-colors"
+                    >
                       <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{bill.date || "—"}</td>
                       <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
                         <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
@@ -889,7 +1067,7 @@ function BillingClientOnly() {
                             type="button"
                             onClick={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
                             title={
-                              currentSession.role === "receptionist"
+                              isReceptionist
                                 ? "Deletion restricted to Dentist"
                                 : "Delete Bill (Owner Password Required)"
                             }
@@ -912,7 +1090,6 @@ function BillingClientOnly() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
-            
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
@@ -928,14 +1105,16 @@ function BillingClientOnly() {
                   </p>
                 </div>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200">
+              <button
+                onClick={() => setIsModalOpen(false)}
+                className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200"
+              >
                 <X className="size-5" />
               </button>
             </div>
 
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white">
-              
               {/* Patient Identity Plate */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
@@ -967,28 +1146,32 @@ function BillingClientOnly() {
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                   >
                     <option value="">-- Choose Patient --</option>
-                    {Array.isArray(patients) && patients.filter(Boolean).map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.registrationId})
-                      </option>
-                    ))}
+                    {Array.isArray(patients) &&
+                      patients.filter(Boolean).map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.registrationId})
+                        </option>
+                      ))}
                   </select>
                 </div>
               </div>
 
               {/* TWO-COLUMN GRID: Charges vs Payments */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-                
                 {/* LEFT COLUMN: THE DENTIST'S CHARGES */}
                 <div className="space-y-4">
                   <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-2">
-                    <span className="p-1 rounded bg-slate-100"><Stethoscope className="size-4" /></span>
+                    <span className="p-1 rounded bg-slate-100">
+                      <Stethoscope className="size-4" />
+                    </span>
                     1. Billed Services & Treatments
                   </h3>
 
                   <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">Consultation Fee (₹)</label>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">
+                        Consultation Fee (₹)
+                      </label>
                       <input
                         type="number"
                         value={consultationFee}
@@ -997,7 +1180,9 @@ function BillingClientOnly() {
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">IOPA X-Ray Fee (₹)</label>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">
+                        IOPA X-Ray Fee (₹)
+                      </label>
                       <input
                         type="number"
                         value={iopaFee}
@@ -1018,10 +1203,10 @@ function BillingClientOnly() {
                         + Add Treatment
                       </button>
                     </div>
-                    
+
                     <div className="space-y-2">
                       {treatmentRows.map((row, idx) => (
-                        <div key={row.id} className="flex items-center gap-2">
+                        <div key={row.id || `row_${idx}`} className="flex items-center gap-2">
                           <span className="font-mono text-slate-400 font-bold text-[10px] w-4">{idx + 1}.</span>
                           <input
                             type="text"
@@ -1052,19 +1237,22 @@ function BillingClientOnly() {
                   </div>
 
                   <div>
-                     <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">Concession / Discount (₹)</label>
-                     <input
-                        type="number"
-                        value={billDiscount || ""}
-                        onChange={(e) => setBillDiscount(Number(e.target.value))}
-                        className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
-                     />
+                    <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">
+                      Concession / Discount (₹)
+                    </label>
+                    <input
+                      type="number"
+                      value={billDiscount || ""}
+                      onChange={(e) => setBillDiscount(Number(e.target.value))}
+                      className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
+                    />
                   </div>
-                  
-                  {/* Summary Block */}
+
                   <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-200 mt-4 flex items-center justify-between shadow-inner">
                     <span className="font-bold text-slate-700 uppercase tracking-wider text-xs">Total Bill Value:</span>
-                    <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">₹{totalAmount.toLocaleString("en-IN")}</span>
+                    <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">
+                      ₹{totalAmount.toLocaleString("en-IN")}
+                    </span>
                   </div>
                 </div>
 
@@ -1072,14 +1260,18 @@ function BillingClientOnly() {
                 <div className="space-y-4 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
                   <div>
                     <h3 className="font-extrabold text-sm text-emerald-800 uppercase tracking-wider border-b border-emerald-200/60 pb-2 flex items-center gap-2 mb-3">
-                      <span className="p-1 rounded bg-emerald-100"><Wallet className="size-4" /></span>
+                      <span className="p-1 rounded bg-emerald-100">
+                        <Wallet className="size-4" />
+                      </span>
                       2. Checkout & Receipts
                     </h3>
 
                     {/* Historical Receipts Table */}
                     {historicalReceipts.length > 0 ? (
                       <div className="mb-4">
-                        <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Previous Payments History</span>
+                        <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                          Previous Payments History
+                        </span>
                         <div className="max-h-32 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xs text-[10px]">
                           <table className="w-full text-left">
                             <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
@@ -1091,22 +1283,26 @@ function BillingClientOnly() {
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
-                              {historicalReceipts.map((r, i) => {
-                                if (!r) return null;
-                                return (
-                                <tr key={i}>
+                              {historicalReceipts.filter(Boolean).map((r, i) => (
+                                <tr key={r.id || `rec_${i}`}>
                                   <td className="px-2 py-1.5 font-mono">{r.date || "—"}</td>
-                                  <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">{r.receiptNo || r.receipt_no}</td>
-                                  <td className="px-2 py-1.5 font-semibold text-slate-600">{r.modeOfPayment || r.mode_of_payment || "Cash"}</td>
-                                  <td className="px-2 py-1.5 font-mono font-bold text-right">₹{r.amount}</td>
+                                  <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">
+                                    {r.receiptNo || r.receipt_no || "—"}
+                                  </td>
+                                  <td className="px-2 py-1.5 font-semibold text-slate-600">
+                                    {r.modeOfPayment || r.mode_of_payment || "Cash"}
+                                  </td>
+                                  <td className="px-2 py-1.5 font-mono font-bold text-right">₹{Number(r.amount || 0)}</td>
                                 </tr>
-                              )})}
+                              ))}
                             </tbody>
                           </table>
                         </div>
                       </div>
                     ) : (
-                       <p className="text-[10px] text-slate-400 italic mb-4">No previous payment history found for this Master Bill.</p>
+                      <p className="text-[10px] text-slate-400 italic mb-4">
+                        No previous payment history found for this Master Bill.
+                      </p>
                     )}
 
                     {/* New Payment Today Form */}
@@ -1114,40 +1310,40 @@ function BillingClientOnly() {
                       <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                         <Plus className="size-3 text-emerald-600" /> Record New Payment Today
                       </h4>
-                      
+
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                           <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
-                           <input
-                             type="date"
-                             value={safePaymentDate}
-                             onChange={(e) => {
-                               const d = String(e.target.value || "");
-                               if(d) setNewPaymentDate(d.split("-").reverse().join("/"));
-                             }}
-                             className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
-                           />
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
+                          <input
+                            type="date"
+                            value={safePaymentDate}
+                            onChange={(e) => {
+                              const d = String(e.target.value || "");
+                              if (d) setNewPaymentDate(d.split("-").reverse().join("/"));
+                            }}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                          />
                         </div>
                         <div>
-                           <div className="flex items-center justify-between mb-1">
-                             <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
-                             <button
-                               type="button"
-                               onClick={() => setIsSplitMode(!isSplitMode)}
-                               className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-                             >
-                               Split Modes
-                             </button>
-                           </div>
-                           <input
-                             type="number"
-                             min={0}
-                             disabled={isSplitMode}
-                             placeholder="₹0"
-                             value={newPaymentAmount}
-                             onChange={(e) => setNewPaymentAmount(Number(e.target.value))}
-                             className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
-                           />
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
+                            <button
+                              type="button"
+                              onClick={() => setIsSplitMode(!isSplitMode)}
+                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                            >
+                              Split Modes
+                            </button>
+                          </div>
+                          <input
+                            type="number"
+                            min={0}
+                            disabled={isSplitMode}
+                            placeholder="₹0"
+                            value={newPaymentAmount}
+                            onChange={(e) => setNewPaymentAmount(Number(e.target.value))}
+                            className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
+                          />
                         </div>
                       </div>
 
@@ -1201,26 +1397,29 @@ function BillingClientOnly() {
 
                   {/* Waterfall Reconciliation Footer */}
                   <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-xs font-mono space-y-1.5">
-                     <div className="flex justify-between text-slate-500 font-semibold">
-                       <span>Total Billed:</span>
-                       <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
-                     </div>
-                     <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
-                       <span>Previously Paid:</span>
-                       <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
-                     </div>
-                     <div className="flex justify-between text-emerald-700 font-bold pt-1">
-                       <span>Paying Today:</span>
-                       <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
-                     </div>
-                     <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
-                       <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">Remaining Balance:</span>
-                       <span className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                         ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
-                       </span>
-                     </div>
+                    <div className="flex justify-between text-slate-500 font-semibold">
+                      <span>Total Billed:</span>
+                      <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
+                      <span>Previously Paid:</span>
+                      <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-emerald-700 font-bold pt-1">
+                      <span>Paying Today:</span>
+                      <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
+                      <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">
+                        Remaining Balance:
+                      </span>
+                      <span
+                        className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}
+                      >
+                        ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
+                      </span>
+                    </div>
                   </div>
-
                 </div>
               </div>
             </div>
@@ -1406,7 +1605,7 @@ function BillingClientOnly() {
                     <span className="font-mono font-bold">₹{viewingBill.iopaFee ?? (viewingBill as any).iopa_fee}</span>
                   </div>
                 )}
-                
+
                 {/* Print Treatments Details */}
                 {Array.isArray(viewingBill.items) && viewingBill.items.length > 0 && (
                   <div className="pt-2 pb-1 border-b border-border/40">
@@ -1444,7 +1643,7 @@ function BillingClientOnly() {
                 </div>
               </div>
 
-              {/* Accumulated Receipts List (Shows exact payment modes) */}
+              {/* Accumulated Receipts List */}
               {Array.isArray(viewingBill.receipts) && viewingBill.receipts.length > 0 && (
                 <div className="pt-2">
                   <span className="font-bold text-[11px] block mb-1.5 uppercase text-slate-500 tracking-wider">
@@ -1494,10 +1693,10 @@ function BillingClientOnly() {
 
                 <SharePDFButton
                   elementId="printable-invoice"
-                  fileName={`Invoice-${viewingBill.billNo || (viewingBill as any).bill_no}`}
+                  fileName={`Invoice-${viewingBill.billNo || (viewingBill as any).bill_no || "Bill"}`}
                   patientMobile={Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(viewingBill.patientId))?.mobile : ""}
                   buttonText="Share Bill PDF"
-                  shareTitle={`Invoice ${viewingBill.billNo || (viewingBill as any).bill_no}`}
+                  shareTitle={`Invoice ${viewingBill.billNo || (viewingBill as any).bill_no || "Bill"}`}
                 />
               </div>
 
