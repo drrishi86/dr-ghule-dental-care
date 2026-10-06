@@ -15,7 +15,6 @@ import {
   Loader2,
   AlertTriangle,
   RefreshCw,
-  ArrowRight,
   Save,
 } from "lucide-react";
 import {
@@ -337,7 +336,7 @@ function TreatmentPlanClientOnly() {
   }, []);
 
   const getAutofetchedChartedTeeth = (patientId: string): string[] => {
-    if (typeof window === "undefined" || !patientId) return [];
+    if (!patientId) return [];
     const foundTeeth = new Set<string>();
 
     try {
@@ -431,11 +430,11 @@ function TreatmentPlanClientOnly() {
   };
 
   const openNewTreatmentPlan = (patIdToUse?: string, currentPlans = treatmentPlans) => {
-    const pId = patIdToUse || (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : "") || getActivePatientId() || selectedPatientId || "";
+    const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
-    if (typeof window !== "undefined" && pId) {
-      localStorage.setItem("clinic_active_patient_id", pId);
+    if (pId) {
+      try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
     }
 
     if (pId) {
@@ -515,7 +514,7 @@ function TreatmentPlanClientOnly() {
   }, [proceduresMaster]);
 
   useEffect(() => {
-    if (!loading && typeof window !== "undefined") {
+    if (!loading) {
       try {
         const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
         if (lockedId) {
@@ -532,19 +531,17 @@ function TreatmentPlanClientOnly() {
   }, [loading]);
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      const handleTrigger = () => {
-        const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-        if (lockedId) {
-          setSelectedPatientId(lockedId);
-          setActivePatientId(lockedId);
-        }
-        openNewTreatmentPlan(lockedId || "", treatmentPlans);
-      };
+    const handleTrigger = () => {
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
+      openNewTreatmentPlan(lockedId || "", treatmentPlans);
+    };
 
-      window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
-      return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
-    }
+    window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
   }, [treatmentPlans]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
@@ -702,7 +699,7 @@ function TreatmentPlanClientOnly() {
     setIsModalOpen(false);
 
     // Streamlined workflow routing directly to Digital Consent
-    if (proceedToConsent && typeof window !== "undefined") {
+    if (proceedToConsent) {
       const targetId = patId || selectedPatientId || getActivePatientId() || "";
       if (targetId) {
         setActivePatientId(targetId);
@@ -813,7 +810,7 @@ function TreatmentPlanClientOnly() {
               ) : filteredPlans.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
-                    No treatment plans created yet. Click &quot;+ Create Treatment Plan&quot; to begin.
+                    No treatment plans created yet. Click &quot;+ Add Treatment Plan&quot; to begin.
                   </td>
                 </tr>
               ) : (
@@ -1288,8 +1285,4 @@ function TreatmentPlanClientOnly() {
       )}
     </div>
   );
-}
-
-function TreatmentPlanClientOnly() {
-  return <TreatmentPlanPage />;
 }
