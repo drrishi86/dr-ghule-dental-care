@@ -85,16 +85,40 @@ export function ConsentsPage() {
     fetchData();
   }, []);
 
+  const handleOpenNewConsent = () => {
+    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    setSelectedPatientId(lockedId);
+    setSelectedForm(PROCEDURE_FORMS[0]);
+    setIsModalOpen(true);
+    setTimeout(clearSignature, 100);
+  };
+
+  useEffect(() => {
+    if (!loading) {
+      const autoOpen = localStorage.getItem("clinic_auto_open_consent");
+      if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_consent");
+        handleOpenNewConsent();
+      }
+    }
+  }, [loading]);
+
+  useEffect(() => {
+    const handleTrigger = () => {
+      handleOpenNewConsent();
+    };
+    window.addEventListener("clinic_trigger_consent_modal", handleTrigger);
+    return () => window.removeEventListener("clinic_trigger_consent_modal", handleTrigger);
+  }, []);
+
   // --- Canvas Drawing Logic ---
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
     const rect = canvas.getBoundingClientRect();
     let clientX, clientY;
-
     if ("touches" in e) {
       clientX = e.touches[0].clientX;
       clientY = e.touches[0].clientY;
@@ -102,7 +126,6 @@ export function ConsentsPage() {
       clientX = (e as React.MouseEvent).clientX;
       clientY = (e as React.MouseEvent).clientY;
     }
-
     ctx.beginPath();
     ctx.moveTo(clientX - rect.left, clientY - rect.top);
     setIsDrawing(true);
@@ -114,10 +137,8 @@ export function ConsentsPage() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
     const rect = canvas.getBoundingClientRect();
     let clientX, clientY;
-
     if ("touches" in e) {
       clientX = e.touches[0].clientX;
       clientY = e.touches[0].clientY;
@@ -125,7 +146,6 @@ export function ConsentsPage() {
       clientX = (e as React.MouseEvent).clientX;
       clientY = (e as React.MouseEvent).clientY;
     }
-
     ctx.lineTo(clientX - rect.left, clientY - rect.top);
     ctx.stroke();
     setHasSignature(true);
@@ -163,14 +183,6 @@ export function ConsentsPage() {
     }
   }, [isModalOpen, selectedForm]);
 
-  const handleOpenNewConsent = () => {
-    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
-    setSelectedPatientId(lockedId);
-    setSelectedForm(PROCEDURE_FORMS[0]);
-    setIsModalOpen(true);
-    setTimeout(clearSignature, 100);
-  };
-
   const handleSaveConsent = async () => {
     if (!selectedPatientId) {
       alert("Please select a patient.");
@@ -180,12 +192,10 @@ export function ConsentsPage() {
       alert("Please obtain the patient's signature before saving.");
       return;
     }
-
     const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
     if (!pat) return;
-
+    
     const signatureData = canvasRef.current.toDataURL("image/png");
-
     const newConsent: ConsentRecord = {
       id: `consent_${Date.now()}`,
       patientId: pat.id,
@@ -196,10 +206,9 @@ export function ConsentsPage() {
       pdfFileName: selectedForm.filename,
       signatureData,
     };
-
+    
     setConsents([newConsent, ...consents]);
     setIsModalOpen(false);
-
     await upsertConsentToCloud(newConsent);
   };
 
@@ -241,7 +250,6 @@ export function ConsentsPage() {
             Present Marathi procedure PDFs to patients and securely capture touch signatures directly on the screen.
           </p>
         </div>
-
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
@@ -461,7 +469,6 @@ export function ConsentsPage() {
                   )}
                 </div>
               </div>
-
             </div>
 
             {/* Modal Footer Actions */}
@@ -473,7 +480,6 @@ export function ConsentsPage() {
               >
                 Cancel
               </button>
-
               <button
                 type="button"
                 disabled={!hasSignature || !selectedPatientId}
