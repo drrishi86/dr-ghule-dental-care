@@ -142,7 +142,6 @@ export function DashboardView() {
 
   const isReceptionist = user.role === "receptionist";
 
-  // Re-fetch logic trigger function
   const fetchDashboardData = async () => {
     try {
       const [pts, appts, cloudBills, cloudReceipts, cloudLabs] = await Promise.all([
@@ -195,7 +194,6 @@ export function DashboardView() {
     0
   );
 
-  // Dental Lab Alerts Calculation
   const pendingLabOrders = labOrders.filter((o) => o.status !== "Completed");
   const overdueLabOrders = pendingLabOrders.filter((o) => o.expectedDate <= todayStr);
   const tomorrowLabOrders = pendingLabOrders.filter((o) => o.expectedDate === tomorrowStr);
@@ -472,26 +470,21 @@ export function DashboardView() {
     navigate({ to: isReceptionist ? "/registration" : "/workdone" });
   };
 
-  // CHECK-IN HANDLER
   const handleCheckInPatient = async (appt: AppointmentRecord) => {
     const now = new Date();
     const checkInTime = now.toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' });
     
     const updatedAppt: any = {
       ...appt,
-      checkInTime, // Storing locally inside the record
+      checkInTime, 
       status: "Confirmed",
     };
     
-    // Optimistic Update
     setAppointments(appointments.map(a => a.id === appt.id ? updatedAppt : a));
-
-    // Persist
     await upsertAppointmentToCloud(updatedAppt);
     fetchDashboardData();
   };
 
-  // CANCEL APPOINTMENT HANDLER
   const handleCancelAppointment = async (id: string) => {
     if (!confirm("Are you sure you want to cancel this appointment?")) return;
     const target = appointments.find((a) => a.id === id);
