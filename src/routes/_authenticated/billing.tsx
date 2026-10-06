@@ -14,14 +14,8 @@ import {
   Save,
   Eye,
   Sparkles,
-  ArrowRight,
-  CheckCircle2,
-  AlertCircle,
-  SlidersHorizontal,
   CreditCard,
   Wallet,
-  IndianRupee,
-  History,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -46,13 +40,13 @@ export const Route = createFileRoute("/_authenticated/billing")({
 // Master Ledger Approach: Fetch the most recent bill for this patient regardless of date.
 function getLatestBillForPatient(bills: BillRecord[], patientId: string): BillRecord | null {
   if (!patientId || !Array.isArray(bills)) return null;
-  const patientBills = bills.filter((b) => String(b.patientId) === String(patientId));
+  const patientBills = bills.filter((b) => b && String(b.patientId) === String(patientId));
   if (patientBills.length === 0) return null;
   
   // Sort descending by creation/date so the newest is first
   patientBills.sort((a, b) => {
-    const timeA = new Date((a.date || "").split("/").reverse().join("-")).getTime() || 0;
-    const timeB = new Date((b.date || "").split("/").reverse().join("-")).getTime() || 0;
+    const timeA = new Date(String(a?.date || "").split("/").reverse().join("-")).getTime() || 0;
+    const timeB = new Date(String(b?.date || "").split("/").reverse().join("-")).getTime() || 0;
     return timeB - timeA;
   });
   return patientBills[0];
@@ -70,7 +64,6 @@ export interface SplitPaymentDetail {
   bank: number;
 }
 
-// Cleaned up Treatment Row (Decoupled from Payments)
 interface BillTreatmentRow {
   id: string;
   treatment: string;
@@ -88,7 +81,7 @@ export function BillingPage() {
     try {
       const saved = localStorage.getItem(BILLS_STORAGE_KEY);
       const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch {
       return [];
     }
@@ -99,7 +92,7 @@ export function BillingPage() {
     try {
       const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
       const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch {
       return [];
     }
@@ -110,22 +103,18 @@ export function BillingPage() {
     try {
       const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
       const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch {
       return [];
     }
   });
 
   const [loading, setLoading] = useState(true);
-
-  // Print Mode State ("a4" | "a5_thermal")
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
-
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBillNo, setEditingBillNo] = useState<string | null>(null);
   const [viewingBill, setViewingBill] = useState<BillRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-
   const [deleteBillNo, setDeleteBillNo] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
@@ -136,15 +125,17 @@ export function BillingPage() {
   const [iopaFee, setIopaFee] = useState(0);
   const [billDiscount, setBillDiscount] = useState<number>(0);
   const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
-  
-  // Historical Payments (Read-Only)
   const [historicalReceipts, setHistoricalReceipts] = useState<any[]>([]);
   
   // New Payment Today (Checkout)
-  const [newPaymentDate, setNewPaymentDate] = useState(new Date().toLocaleDateString("en-IN"));
+  const [newPaymentDate, setNewPaymentDate] = useState("");
   const [newPaymentAmount, setNewPaymentAmount] = useState<number | "">("");
   const [isSplitMode, setIsSplitMode] = useState(false);
   const [splitDetails, setSplitDetails] = useState<SplitPaymentDetail>({ cash: 0, upi: 0, card: 0, bank: 0 });
+
+  useEffect(() => {
+    setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
+  }, []);
 
   const populateBillFormForPatient = (
     patId: string,
@@ -152,16 +143,16 @@ export function BillingPage() {
     customPlans?: TreatmentPlanRecord[],
     customReceipts?: any[]
   ) => {
-    const ptsList = Array.isArray(customPts) ? customPts : patients;
-    const plansList = Array.isArray(customPlans) ? customPlans : treatmentPlans;
-    const recsList = Array.isArray(customReceipts) ? customReceipts : receipts;
+    const ptsList = Array.isArray(customPts) ? customPts.filter(Boolean) : patients;
+    const plansList = Array.isArray(customPlans) ? customPlans.filter(Boolean) : treatmentPlans;
+    const recsList = Array.isArray(customReceipts) ? customReceipts.filter(Boolean) : receipts;
 
-    const pat = ptsList.find((p) => String(p.id) === String(patId));
+    const pat = ptsList.find((p) => p && String(p.id) === String(patId));
     const patPlans = plansList.filter(
-      (tp) => String(tp.patientId || (tp as any).patient_id) === String(patId)
+      (tp) => tp && String(tp.patientId || (tp as any).patient_id) === String(patId)
     );
     const patReceipts = recsList.filter(
-      (r) => String(r.patientId || r.patient_id) === String(patId)
+      (r) => r && String(r.patientId || r.patient_id) === String(patId)
     );
 
     setConsultationFee(pat?.isComplimentary ? 0 : pat?.consultationFee ?? 200);
@@ -176,16 +167,16 @@ export function BillingPage() {
 
     if (patPlans.length > 0) {
       const latestPlan = patPlans[0];
-      setBillDiscount(latestPlan.discount || 0);
+      setBillDiscount(latestPlan?.discount || 0);
 
-      const procs = Array.isArray(latestPlan.procedures) ? latestPlan.procedures : (Array.isArray(latestPlan.items) ? latestPlan.items : []);
-      rows = procs.map((proc: any, idx: number) => {
-        const procName = proc.procedure || proc.procedureName || "Dental Procedure";
-        const tooth = proc.toothNo || proc.tooth;
+      const procs = Array.isArray(latestPlan?.procedures) ? latestPlan.procedures : (Array.isArray(latestPlan?.items) ? latestPlan.items : []);
+      rows = procs.filter(Boolean).map((proc: any, idx: number) => {
+        const procName = proc?.procedure || proc?.procedureName || "Dental Procedure";
+        const tooth = proc?.toothNo || proc?.tooth;
         return {
           id: `brow_${Date.now()}_${idx}`,
           treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
-          charges: Number(proc.cost) || 0,
+          charges: Number(proc?.cost) || 0,
         };
       });
     }
@@ -204,6 +195,7 @@ export function BillingPage() {
   };
 
   const loadExistingBillIntoForm = (bill: BillRecord) => {
+    if (!bill) return;
     const bNo = bill.billNo || (bill as any).bill_no;
     setEditingBillNo(bNo);
     setSelectedPatientId(bill.patientId);
@@ -214,7 +206,7 @@ export function BillingPage() {
     setBillDiscount(bill.discount ?? 0);
     
     const patReceipts = Array.isArray(receipts) ? receipts.filter(
-      (r) => String(r.patientId || r.patient_id) === String(bill.patientId)
+      (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId)
     ) : [];
     setHistoricalReceipts(patReceipts);
     
@@ -225,10 +217,10 @@ export function BillingPage() {
 
     if (Array.isArray(bill.items) && bill.items.length > 0) {
       setTreatmentRows(
-        bill.items.map((it: any, idx: number) => ({
-          id: it.id || `brow_${Date.now()}_${idx}`,
-          treatment: it.treatmentName || it.treatment || "Dental Procedure",
-          charges: Number(it.cost || it.charges || 0),
+        bill.items.filter(Boolean).map((it: any, idx: number) => ({
+          id: it?.id || `brow_${Date.now()}_${idx}`,
+          treatment: it?.treatmentName || it?.treatment || "Dental Procedure",
+          charges: Number(it?.cost || it?.charges || 0),
         }))
       );
     } else {
@@ -250,8 +242,9 @@ export function BillingPage() {
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
 
-      // Fetch existing Master Bill regardless of date
-      const existingBill = getLatestBillForPatient(Array.isArray(currentBills) ? currentBills : [], patId);
+      const safeBills = Array.isArray(currentBills) ? currentBills.filter(Boolean) : [];
+      const existingBill = getLatestBillForPatient(safeBills, patId);
+      
       if (existingBill) {
         loadExistingBillIntoForm(existingBill);
         return;
@@ -275,7 +268,7 @@ export function BillingPage() {
     async function loadCloudBillingData() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
-        if (Array.isArray(cloudPts) && cloudPts.length > 0) setPatients(cloudPts);
+        if (Array.isArray(cloudPts) && cloudPts.length > 0) setPatients(cloudPts.filter(Boolean));
 
         const { data: cloudBills } = await supabase
           .from("bills")
@@ -283,14 +276,14 @@ export function BillingPage() {
           .order("created_at", { ascending: false });
 
         if (Array.isArray(cloudBills) && cloudBills.length > 0) {
-          const formattedBills: BillRecord[] = cloudBills.map((b: any) => ({
+          const formattedBills: BillRecord[] = cloudBills.filter(Boolean).map((b: any) => ({
             id: b.id,
             billNo: b.bill_no,
             patientId: b.patient_id,
             patientName: b.patient_name,
             registrationId: b.registration_id,
             date: b.date || "",
-            items: b.items || [],
+            items: Array.isArray(b.items) ? b.items : [],
             totalAmount: Number(b.total_amount || 0),
             discount: Number(b.discount || 0),
             finalAmount: Number(b.final_amount || b.total_amount || 0),
@@ -300,7 +293,7 @@ export function BillingPage() {
             consultationFee: Number(b.consultation_fee || 200),
             iopaFee: Number(b.iopa_fee || 0),
             treatmentsTotal: Number(b.treatments_total || 0),
-            receipts: b.receipts || [],
+            receipts: Array.isArray(b.receipts) ? b.receipts : [],
           }));
           setBills(formattedBills);
           localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills));
@@ -311,9 +304,9 @@ export function BillingPage() {
           .select("*")
           .order("created_at", { ascending: false });
 
-        let formattedReceipts: any[] = Array.isArray(receipts) ? receipts : [];
+        let formattedReceipts: any[] = Array.isArray(receipts) ? receipts.filter(Boolean) : [];
         if (Array.isArray(cloudReceipts) && cloudReceipts.length > 0) {
-          formattedReceipts = cloudReceipts.map((r: any) => ({
+          formattedReceipts = cloudReceipts.filter(Boolean).map((r: any) => ({
             id: r.id,
             receiptNo: r.receipt_no,
             patientId: r.patient_id,
@@ -333,8 +326,9 @@ export function BillingPage() {
           .order("created_at", { ascending: false });
 
         if (Array.isArray(cloudPlans) && cloudPlans.length > 0) {
-          setTreatmentPlans(cloudPlans);
-          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(cloudPlans));
+          const safePlans = cloudPlans.filter(Boolean);
+          setTreatmentPlans(safePlans);
+          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans));
         }
       } catch (e) {
         console.error("Cloud billing sync error:", e);
@@ -347,7 +341,7 @@ export function BillingPage() {
 
   useEffect(() => {
     try {
-      if(Array.isArray(bills)) localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(bills));
+      if(Array.isArray(bills)) localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(bills.filter(Boolean)));
     } catch (e) {
       console.error(e);
     }
@@ -355,7 +349,7 @@ export function BillingPage() {
 
   useEffect(() => {
     try {
-      if(Array.isArray(receipts)) localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
+      if(Array.isArray(receipts)) localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts.filter(Boolean)));
     } catch (e) {
       console.error(e);
     }
@@ -371,7 +365,7 @@ export function BillingPage() {
       const autoOpen = localStorage.getItem("clinic_auto_open_billing");
       if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_billing");
-        openGenerateBill(lockedId || "", Array.isArray(bills) ? bills : []);
+        openGenerateBill(lockedId || "", Array.isArray(bills) ? bills.filter(Boolean) : []);
       }
     }
   }, [loading]);
@@ -383,14 +377,14 @@ export function BillingPage() {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
       }
-      openGenerateBill(lockedId || "", Array.isArray(bills) ? bills : []);
+      openGenerateBill(lockedId || "", Array.isArray(bills) ? bills.filter(Boolean) : []);
     };
 
     window.addEventListener("clinic_trigger_billing_modal", handleTrigger);
     return () => window.removeEventListener("clinic_trigger_billing_modal", handleTrigger);
   }, [bills]);
 
-  const activePatient = Array.isArray(patients) ? patients.find((p) => String(p.id) === String(selectedPatientId)) : undefined;
+  const activePatient = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(selectedPatientId)) : undefined;
 
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
@@ -399,7 +393,8 @@ export function BillingPage() {
     if (patId && !editingBillNo) {
       populateBillFormForPatient(patId);
     } else if (patId) {
-      const existingBill = getLatestBillForPatient(Array.isArray(bills) ? bills : [], patId);
+      const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
+      const existingBill = getLatestBillForPatient(safeBills, patId);
       if (existingBill) {
         loadExistingBillIntoForm(existingBill);
       } else {
@@ -439,34 +434,35 @@ export function BillingPage() {
   };
 
   // Live Math Calculations
-  const treatmentsTotal = Array.isArray(treatmentRows) ? treatmentRows.reduce((sum, item) => sum + (Number(item.charges) || 0), 0) : 0;
+  const treatmentsTotal = Array.isArray(treatmentRows) ? treatmentRows.reduce((sum, item) => sum + (Number(item?.charges) || 0), 0) : 0;
   const totalAmount = Math.max(0, consultationFee + iopaFee + treatmentsTotal - billDiscount);
-  const historicalPaidTotal = Array.isArray(historicalReceipts) ? historicalReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) : 0;
+  const historicalPaidTotal = Array.isArray(historicalReceipts) ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0) : 0;
   
   const paymentTodayNum = Number(newPaymentAmount) || 0;
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
   const handleSaveBill = async (printImmediately: boolean = false) => {
-    const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
-    const pat = Array.isArray(patients) ? patients.find((p) => String(p.id) === String(patId)) : undefined;
+    const patId = selectedPatientId || (Array.isArray(patients) && patients.length > 0 ? patients[0].id : "");
+    const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(patId)) : undefined;
 
     if (patId && pat) {
       const currentYear = new Date().getFullYear().toString();
-      const thisYearBills = Array.isArray(bills) ? bills.filter((b) => (b.billNo || (b as any).bill_no)?.startsWith(`BILL-${currentYear}`)) : [];
+      const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
+      const thisYearBills = safeBillsArray.filter((b) => String(b.billNo || (b as any).bill_no || "").startsWith(`BILL-${currentYear}`));
       const billNo = editingBillNo || generateBillNo(thisYearBills.length);
 
-      let updatedReceiptsList = Array.isArray(receipts) ? [...receipts] : [];
+      let updatedReceiptsList = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
       const newlyAddedReceiptsToCloud: any[] = [];
 
       // Process new payment today if entered
       if (paymentTodayNum > 0) {
         const receiptsThisYear = updatedReceiptsList.filter((r) =>
-          (r.receiptNo || r.receipt_no)?.startsWith(`REC-${currentYear}`)
+          String(r.receiptNo || r.receipt_no || "").startsWith(`REC-${currentYear}`)
         );
 
         if (isSplitMode) {
-          const splitModes: { mode: string; amt: number }[] = [
+          const splitModes = [
             { mode: "Cash", amt: splitDetails.cash },
             { mode: "UPI", amt: splitDetails.upi },
             { mode: "Card", amt: splitDetails.card },
@@ -481,7 +477,7 @@ export function BillingPage() {
               patientId: patId,
               patientName: pat.name,
               registrationId: pat.registrationId,
-              date: newPaymentDate,
+              date: newPaymentDate || new Date().toLocaleDateString("en-IN"),
               amount: s.amt,
               modeOfPayment: s.mode,
             };
@@ -498,7 +494,7 @@ export function BillingPage() {
             patientId: patId,
             patientName: pat.name,
             registrationId: pat.registrationId,
-            date: newPaymentDate,
+            date: newPaymentDate || new Date().toLocaleDateString("en-IN"),
             amount: paymentTodayNum,
             modeOfPayment: "Cash",
           };
@@ -526,20 +522,19 @@ export function BillingPage() {
       });
 
       const patientReceiptsAccumulated = updatedReceiptsList.filter(
-        (r) => String(r.patientId || r.patient_id) === String(patId)
+        (r) => r && String(r.patientId || r.patient_id) === String(patId)
       );
 
-      const updatedTotalPaid = patientReceiptsAccumulated.reduce((s, r) => s + (Number(r.amount)||0), 0);
+      const updatedTotalPaid = patientReceiptsAccumulated.reduce((s, r) => s + (Number(r?.amount)||0), 0);
       const updatedBalanceDue = Math.max(0, totalAmount - updatedTotalPaid);
 
-      const safeBillsArray = Array.isArray(bills) ? bills : [];
       const billRecord: BillRecord = {
-        id: editingBillNo ? (safeBillsArray.find(b => (b.billNo || (b as any).bill_no) === editingBillNo)?.id || `bill_${Date.now()}`) : `bill_${Date.now()}`,
+        id: editingBillNo ? (safeBillsArray.find(b => String(b.billNo || (b as any).bill_no) === editingBillNo)?.id || `bill_${Date.now()}`) : `bill_${Date.now()}`,
         billNo,
         patientId: patId,
         patientName: pat.name,
         registrationId: pat.registrationId,
-        date: new Date().toLocaleDateString("en-IN"), // Keep last update date
+        date: new Date().toLocaleDateString("en-IN"), 
         consultationFee,
         iopaFee,
         treatmentsTotal,
@@ -559,7 +554,7 @@ export function BillingPage() {
 
       let updatedBills: BillRecord[];
       if (editingBillNo) {
-        updatedBills = safeBillsArray.map((b) => ((b.billNo || (b as any).bill_no) === editingBillNo ? billRecord : b));
+        updatedBills = safeBillsArray.map((b) => (String(b.billNo || (b as any).bill_no) === editingBillNo ? billRecord : b));
       } else {
         updatedBills = [billRecord, ...safeBillsArray];
       }
@@ -586,9 +581,9 @@ export function BillingPage() {
         items: billRecord.items,
       }).catch(console.error);
 
-      const safePatientsArray = Array.isArray(patients) ? patients : [];
+      const safePatientsArray = Array.isArray(patients) ? patients.filter(Boolean) : [];
       const updatedPatients = safePatientsArray.map((p) => {
-        if (String(p.id) === String(patId)) {
+        if (p && String(p.id) === String(patId)) {
           return {
             ...p,
             consultationFee,
@@ -616,7 +611,8 @@ export function BillingPage() {
   };
 
   const sendInvoiceWhatsApp = (bill: BillRecord) => {
-    const pat = Array.isArray(patients) ? patients.find((p) => String(p.id) === String(bill.patientId)) : undefined;
+    if (!bill) return;
+    const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(bill.patientId)) : undefined;
     const phone = pat?.mobile || "";
 
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*PATIENT BILL & TAX INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*\n• Consultation Fee: ₹${bill.consultationFee ?? (bill as any).consultation_fee ?? 200}\n• IOPA Charges: ₹${bill.iopaFee ?? (bill as any).iopa_fee ?? 0}\n• Treatments Cost: ₹${bill.treatmentsTotal ?? (bill as any).treatments_total ?? 0}\n${bill.discount ? `• Concession / Discount: -₹${bill.discount}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount}\n*Balance Due:* ₹${bill.balanceDue}\n------------------------\n\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
@@ -645,8 +641,8 @@ export function BillingPage() {
       return;
     }
     if (deleteBillNo) {
-      const safeBillsArray = Array.isArray(bills) ? bills : [];
-      const updated = safeBillsArray.filter((b) => (b.billNo || (b as any).bill_no) !== deleteBillNo);
+      const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
+      const updated = safeBillsArray.filter((b) => b && String(b.billNo || (b as any).bill_no) !== deleteBillNo);
       setBills(updated);
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updated));
 
@@ -662,13 +658,13 @@ export function BillingPage() {
     }
   };
 
-  const safeFilteredBills = Array.isArray(bills) ? bills.filter((b) => {
-    const pat = Array.isArray(patients) ? patients.find((p) => String(p.id) === String(b.patientId)) : undefined;
-    const term = searchTerm.toLowerCase();
-    const patName = (pat?.name || b.patientName || "").toLowerCase();
-    const regId = (pat?.registrationId || b.registrationId || "").toLowerCase();
-    const bNo = (b.billNo || (b as any).bill_no || "").toLowerCase();
-    const bDate = (b.date || "").toLowerCase();
+  const safeFilteredBills = Array.isArray(bills) ? bills.filter(Boolean).filter((b) => {
+    const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(b.patientId)) : undefined;
+    const term = String(searchTerm || "").toLowerCase();
+    const patName = String(pat?.name || b.patientName || "").toLowerCase();
+    const regId = String(pat?.registrationId || b.registrationId || "").toLowerCase();
+    const bNo = String(b.billNo || (b as any).bill_no || "").toLowerCase();
+    const bDate = String(b.date || "").toLowerCase();
 
     return (
       patName.includes(term) ||
@@ -677,6 +673,10 @@ export function BillingPage() {
       bDate.includes(term)
     );
   }) : [];
+
+  const safePaymentDate = typeof newPaymentDate === "string" && newPaymentDate.includes("/") 
+    ? newPaymentDate.split("/").reverse().join("-") 
+    : String(newPaymentDate || "");
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -756,12 +756,12 @@ export function BillingPage() {
                 </tr>
               ) : (
                 safeFilteredBills.map((bill) => {
-                  const pat = Array.isArray(patients) ? patients.find((p) => String(p.id) === String(bill.patientId)) : undefined;
+                  const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(bill.patientId)) : undefined;
                   const patientReceipts = Array.isArray(receipts) ? receipts.filter(
-                    (r) => String(r.patientId || r.patient_id) === String(bill.patientId)
+                    (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId)
                   ) : [];
                   const totalActuallyPaid = patientReceipts.length > 0
-                    ? patientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
+                    ? patientReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
                     : (bill.paidAmount || (bill as any).paid_amount || 0);
                   const billTot = Number(bill.totalAmount || (bill as any).total_amount || 0);
                   const currentBalance = Math.max(0, billTot - totalActuallyPaid);
@@ -780,7 +780,7 @@ export function BillingPage() {
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
                           <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                            {(pat?.name || bill.patientName || "P").charAt(0).toUpperCase()}
+                            {String(pat?.name || bill.patientName || "P").charAt(0).toUpperCase()}
                           </div>
                           <div>
                             <div className="font-bold text-slate-900">{pat?.name || bill.patientName || "Unknown Patient"}</div>
@@ -942,7 +942,7 @@ export function BillingPage() {
                     className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                   >
                     <option value="">-- Choose Patient --</option>
-                    {Array.isArray(patients) && patients.map((p) => (
+                    {Array.isArray(patients) && patients.filter(Boolean).map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({p.registrationId})
                       </option>
@@ -1066,14 +1066,16 @@ export function BillingPage() {
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
-                              {historicalReceipts.map((r, i) => (
+                              {historicalReceipts.map((r, i) => {
+                                if (!r) return null;
+                                return (
                                 <tr key={i}>
                                   <td className="px-2 py-1.5 font-mono">{r.date || "—"}</td>
                                   <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">{r.receiptNo || r.receipt_no}</td>
                                   <td className="px-2 py-1.5 font-semibold text-slate-600">{r.modeOfPayment || r.mode_of_payment || "Cash"}</td>
                                   <td className="px-2 py-1.5 font-mono font-bold text-right">₹{r.amount}</td>
                                 </tr>
-                              ))}
+                              )})}
                             </tbody>
                           </table>
                         </div>
@@ -1093,9 +1095,9 @@ export function BillingPage() {
                            <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
                            <input
                              type="date"
-                             value={(newPaymentDate || "").includes("/") ? (newPaymentDate || "").split("/").reverse().join("-") : (newPaymentDate || "")}
+                             value={safePaymentDate}
                              onChange={(e) => {
-                               const d = e.target.value;
+                               const d = String(e.target.value || "");
                                if(d) setNewPaymentDate(d.split("-").reverse().join("/"));
                              }}
                              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
@@ -1176,20 +1178,20 @@ export function BillingPage() {
                   <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-xs font-mono space-y-1.5">
                      <div className="flex justify-between text-slate-500 font-semibold">
                        <span>Total Billed:</span>
-                       <span>₹{totalAmount.toLocaleString("en-IN")}</span>
+                       <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
                      </div>
                      <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
                        <span>Previously Paid:</span>
-                       <span>- ₹{historicalPaidTotal.toLocaleString("en-IN")}</span>
+                       <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
                      </div>
                      <div className="flex justify-between text-emerald-700 font-bold pt-1">
                        <span>Paying Today:</span>
-                       <span>- ₹{paymentTodayNum.toLocaleString("en-IN")}</span>
+                       <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
                      </div>
                      <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
                        <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">Remaining Balance:</span>
                        <span className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                         ₹{outstandingBalanceAfterToday.toLocaleString("en-IN")}
+                         ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
                        </span>
                      </div>
                   </div>
@@ -1353,7 +1355,7 @@ export function BillingPage() {
               <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
 
               {(() => {
-                const pat = Array.isArray(patients) ? patients.find((p) => String(p.id) === String(viewingBill.patientId)) : undefined;
+                const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(viewingBill.patientId)) : undefined;
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <div>
@@ -1381,10 +1383,10 @@ export function BillingPage() {
                 )}
                 
                 {/* Print Treatments Details */}
-                {(viewingBill.items || []).length > 0 && (
+                {Array.isArray(viewingBill.items) && viewingBill.items.length > 0 && (
                   <div className="pt-2 pb-1 border-b border-border/40">
                     <span className="font-bold text-[10px] uppercase text-slate-500 mb-1 block">Treatments / Procedures</span>
-                    {viewingBill.items.map((it: any, i: number) => (
+                    {viewingBill.items.filter(Boolean).map((it: any, i: number) => (
                       <div key={i} className="flex justify-between py-0.5 text-[11px]">
                         <span className="text-slate-700">· {it.treatmentName || it.treatment}</span>
                         <span className="font-mono">₹{it.cost || it.charges}</span>
@@ -1418,7 +1420,7 @@ export function BillingPage() {
               </div>
 
               {/* Accumulated Receipts List (Shows exact payment modes) */}
-              {viewingBill.receipts && viewingBill.receipts.length > 0 && (
+              {Array.isArray(viewingBill.receipts) && viewingBill.receipts.length > 0 && (
                 <div className="pt-2">
                   <span className="font-bold text-[11px] block mb-1.5 uppercase text-slate-500 tracking-wider">
                     Accumulated Payment Receipts:
@@ -1434,7 +1436,7 @@ export function BillingPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/60">
-                        {viewingBill.receipts.map((rec: any, i: number) => (
+                        {viewingBill.receipts.filter(Boolean).map((rec: any, i: number) => (
                           <tr key={i}>
                             <td className="p-2 font-mono font-bold text-primary">{rec.receiptNo || rec.receipt_no}</td>
                             <td className="p-2 font-mono">{rec.date || "—"}</td>
@@ -1468,7 +1470,7 @@ export function BillingPage() {
                 <SharePDFButton
                   elementId="printable-invoice"
                   fileName={`Invoice-${viewingBill.billNo || (viewingBill as any).bill_no}`}
-                  patientMobile={Array.isArray(patients) ? patients.find((p) => String(p.id) === String(viewingBill.patientId))?.mobile : ""}
+                  patientMobile={Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(viewingBill.patientId))?.mobile : ""}
                   buttonText="Share Bill PDF"
                   shareTitle={`Invoice ${viewingBill.billNo || (viewingBill as any).bill_no}`}
                 />
