@@ -178,7 +178,6 @@ export function ClinicalRecordsPage() {
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Headless WhatsApp Loading State
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
   const [medicalMaster, setMedicalMaster] = useState<string[]>(() => {
@@ -224,7 +223,9 @@ export function ClinicalRecordsPage() {
   const [ledgerSearch, setLedgerSearch] = useState("");
   const [viewRecord, setViewRecord] = useState<ClinicalRecord | null>(null);
 
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
+    return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+  });
 
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [historyOfPresentIllness, setHistoryOfPresentIllness] = useState("");
@@ -355,7 +356,6 @@ export function ClinicalRecordsPage() {
       console.error("Recognition start error", e);
     }
   };
-  // ==========================================
 
   // ==========================================
   // HEADLESS WHATSAPP SHARING
@@ -375,12 +375,21 @@ export function ClinicalRecordsPage() {
       alert("WhatsApp clinical record successfully sent in the background!");
     }
   };
-  // ==========================================
+
+  // Helper to sync patient globally
+  const syncGlobalPatientId = (patId: string) => {
+    setSelectedPatientId(patId);
+    setActivePatientId(patId);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", patId);
+      window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    }
+  };
 
   const loadExistingRecordIntoForm = (rec: ClinicalRecord) => {
     setEditingRecordId(rec.id);
-    setSelectedPatientId(rec.patientId);
-    setActivePatientId(rec.patientId);
+    syncGlobalPatientId(rec.patientId);
+
     setExamActiveTab("history");
     setChiefComplaint(rec.chiefComplaint || "");
     setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
@@ -429,10 +438,8 @@ export function ClinicalRecordsPage() {
 
   const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
     const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
-    setSelectedPatientId(pId);
-    setActivePatientId(pId);
-
     if (pId) {
+      syncGlobalPatientId(pId);
       const existingTodayId = getSameDayClinicalRecordId(currentRecs, pId);
       if (existingTodayId) {
         const existingRecord = currentRecs.find((r) => r.id === existingTodayId);
@@ -447,7 +454,19 @@ export function ClinicalRecordsPage() {
     setExamActiveTab("history");
     setChiefComplaint("");
     setHistoryOfPresentIllness("");
-    setSelectedMedicalHistory([]);
+    
+    // Auto-prepopulate medical history from the patient's existing profile if available
+    const existingPat = patients.find(p => String(p.id) === String(pId));
+    let prefilledMedical: string[] = [];
+    if (existingPat && (existingPat as any).medicalHistory) {
+      const mHist = (existingPat as any).medicalHistory;
+      if (Array.isArray(mHist)) prefilledMedical = mHist;
+      else if (typeof mHist === "string") {
+        prefilledMedical = mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+      }
+    }
+    setSelectedMedicalHistory(prefilledMedical);
+
     setMedications("");
     setPhysicianName("");
     setPhysicianContact("");
@@ -526,8 +545,7 @@ export function ClinicalRecordsPage() {
     if (!loading) {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
+        syncGlobalPatientId(lockedId);
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_exam");
       if (autoOpen === "true") {
@@ -541,8 +559,7 @@ export function ClinicalRecordsPage() {
     const handleTrigger = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
+        syncGlobalPatientId(lockedId);
       }
       handleOpenNewExam(lockedId || "", records);
     };
@@ -858,12 +875,10 @@ export function ClinicalRecordsPage() {
     }
 
     // Trigger UI Banner Update instantly
-    setActivePatientId(selectedPatientId);
-    localStorage.setItem("clinic_active_patient_id", selectedPatientId);
-    window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    syncGlobalPatientId(selectedPatientId);
     setIsFormOpen(false);
 
-    // 2. BACKGROUND CLOUD SYNC (Fire and Forget)
+    // 2. BACKGROUND CLOUD SYNC
     upsertClinicalRecordToCloud(newRecord).catch(e => console.error("Cloud sync failed", e));
     if (activePatient) {
       const updatedPat: any = {
@@ -1035,12 +1050,10 @@ export function ClinicalRecordsPage() {
 
                   return (
                     <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
-                      {/* 1. Sr. No. */}
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
 
-                      {/* 2. Date & Reg ID Stack */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-0.5 font-mono">
                           <span className="font-bold text-slate-800 text-[11px] block">
@@ -1052,7 +1065,6 @@ export function ClinicalRecordsPage() {
                         </div>
                       </td>
 
-                      {/* 3. Patient Profile */}
                       <td className="px-4 py-3.5">
                         <div className="flex items-center gap-3">
                           <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
@@ -1075,7 +1087,6 @@ export function ClinicalRecordsPage() {
                         </div>
                       </td>
 
-                      {/* 4. Chief Complaint & Summary */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
                           <p className="font-semibold text-slate-900 text-xs line-clamp-2" title={rec.chiefComplaint}>
@@ -1089,7 +1100,6 @@ export function ClinicalRecordsPage() {
                         </div>
                       </td>
 
-                      {/* 5. Diagnosis & Teeth */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
                           {rec.diagnosis && rec.diagnosis.length > 0 ? (
@@ -1123,7 +1133,6 @@ export function ClinicalRecordsPage() {
                         </div>
                       </td>
 
-                      {/* 6. Recall Interval */}
                       <td className="px-3 py-3.5">
                         <span className="inline-block rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-[10px] font-bold text-indigo-700">
                           {rec.recallPeriod && rec.recallPeriod !== "Not Specified"
@@ -1132,7 +1141,6 @@ export function ClinicalRecordsPage() {
                         </span>
                       </td>
 
-                      {/* 7. Actions */}
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewRecord(rec)}
@@ -1184,7 +1192,7 @@ export function ClinicalRecordsPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (activePatient) setActivePatientId(activePatient.id);
+                    if (activePatient) syncGlobalPatientId(activePatient.id);
                     navigate({ to: "/registration" });
                   }}
                   className="inline-flex items-center gap-1 rounded-xl border border-border bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs"
@@ -1325,8 +1333,7 @@ export function ClinicalRecordsPage() {
                       <select
                         value={selectedPatientId}
                         onChange={(e) => {
-                          setSelectedPatientId(e.target.value);
-                          setActivePatientId(e.target.value);
+                          syncGlobalPatientId(e.target.value);
                         }}
                         className="w-full rounded-xl border border-border bg-white px-3 py-1.5 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
                       >
