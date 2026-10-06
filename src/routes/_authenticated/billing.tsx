@@ -248,9 +248,9 @@ function BillingClientOnly() {
       return "";
     }
   });
-  const [consultationFee, setConsultationFee] = useState(200);
-  const [iopaFee, setIopaFee] = useState(0);
-  const [billDiscount, setBillDiscount] = useState<number>(0);
+  const [consultationFee, setConsultationFee] = useState<number | "">(200);
+  const [iopaFee, setIopaFee] = useState<number | "">(0);
+  const [billDiscount, setBillDiscount] = useState<number | "">(0);
   const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
   const [historicalReceipts, setHistoricalReceipts] = useState<any[]>([]);
 
@@ -278,9 +278,11 @@ function BillingClientOnly() {
     const patPlans = plansList.filter(
       (tp) => tp && String(tp.patientId || (tp as any).patient_id) === String(patId)
     );
-    const patReceipts = recsList.filter(
-      (r) => r && String(r.patientId || r.patient_id) === String(patId)
-    );
+    
+    // Sort receipts sequentially
+    const patReceipts = recsList
+      .filter((r) => r && String(r.patientId || r.patient_id) === String(patId))
+      .sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
 
     setConsultationFee(pat?.isComplimentary ? 0 : pat?.consultationFee ?? 200);
     setIopaFee(pat?.isComplimentary ? 0 : pat?.iopaCharges ?? 0);
@@ -346,6 +348,7 @@ function BillingClientOnly() {
     const patReceipts = Array.isArray(receipts)
       ? receipts.filter((r) => r && String(r.patientId || r.patient_id) === String(bill.patientId))
       : [];
+    patReceipts.sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
     setHistoricalReceipts(patReceipts);
 
     setNewPaymentAmount("");
@@ -545,7 +548,6 @@ function BillingClientOnly() {
     ? patients.find((p) => p && String(p.id) === String(selectedPatientId))
     : undefined;
 
-  // STRICT MASTER LEDGER PATIENT CHANGE LOGIC
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
@@ -597,7 +599,12 @@ function BillingClientOnly() {
   const treatmentsTotal = Array.isArray(treatmentRows)
     ? treatmentRows.reduce((sum, item) => sum + (Number(item?.charges) || 0), 0)
     : 0;
-  const totalAmount = Math.max(0, consultationFee + iopaFee + treatmentsTotal - billDiscount);
+  
+  const numConsultationFee = Number(consultationFee) || 0;
+  const numIopaFee = Number(iopaFee) || 0;
+  const numBillDiscount = Number(billDiscount) || 0;
+
+  const totalAmount = Math.max(0, numConsultationFee + numIopaFee + treatmentsTotal - numBillDiscount);
   const historicalPaidTotal = Array.isArray(historicalReceipts)
     ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
     : 0;
@@ -669,7 +676,10 @@ function BillingClientOnly() {
             };
             updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
             newlyAddedReceiptsToCloud.push(newReceipt);
-            setHistoricalReceipts((prev) => [...prev, newReceipt]);
+            setHistoricalReceipts((prev) => {
+              const updated = [...prev, newReceipt];
+              return updated.sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
+            });
           });
         } else {
           // Standard Single Mode Receipt
@@ -686,7 +696,10 @@ function BillingClientOnly() {
           };
           updatedReceiptsList = [newReceipt, ...updatedReceiptsList];
           newlyAddedReceiptsToCloud.push(newReceipt);
-          setHistoricalReceipts((prev) => [...prev, newReceipt]);
+          setHistoricalReceipts((prev) => {
+             const updated = [...prev, newReceipt];
+             return updated.sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
+          });
         }
       }
 
@@ -725,10 +738,10 @@ function BillingClientOnly() {
         patientName: pat.name,
         registrationId: pat.registrationId,
         date: new Date().toLocaleDateString("en-IN"),
-        consultationFee,
-        iopaFee,
+        consultationFee: numConsultationFee,
+        iopaFee: numIopaFee,
         treatmentsTotal,
-        discount: billDiscount,
+        discount: numBillDiscount,
         totalAmount,
         paidAmount: updatedTotalPaid,
         balanceDue: updatedBalanceDue,
@@ -765,10 +778,10 @@ function BillingClientOnly() {
           patient_name: pat.name,
           registration_id: pat.registrationId,
           date: billRecord.date,
-          consultation_fee: consultationFee,
-          iopa_fee: iopaFee,
+          consultation_fee: numConsultationFee,
+          iopa_fee: numIopaFee,
           treatments_total: treatmentsTotal,
-          discount: billDiscount,
+          discount: numBillDiscount,
           total_amount: totalAmount,
           paid_amount: updatedTotalPaid,
           balance_due: updatedBalanceDue,
@@ -783,9 +796,9 @@ function BillingClientOnly() {
         if (p && String(p.id) === String(patId)) {
           return {
             ...p,
-            consultationFee,
-            iopaCharges: iopaFee,
-            treatmentCharges: treatmentsTotal - billDiscount,
+            consultationFee: numConsultationFee,
+            iopaCharges: numIopaFee,
+            treatmentCharges: treatmentsTotal - numBillDiscount,
             totalCharges: totalAmount,
             totalPaid: updatedTotalPaid,
             outstandingBalance: updatedBalanceDue,
@@ -799,6 +812,11 @@ function BillingClientOnly() {
         localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
       } catch {}
       setActivePatientId(patId);
+
+      // INSTANTLY CLEAR PAYMENT BOX SO IT DOES NOT LINGER VISUALLY
+      setNewPaymentAmount("");
+      setIsSplitMode(false);
+      setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
 
       // Execute subsequent UI actions based on user selection
       if (action === "whatsapp") {
@@ -870,7 +888,8 @@ function BillingClientOnly() {
     }
   };
 
-  // Group bills to only show one UNIQUE master ledger per patient
+  // STRICT AUTO-CLEANUP FOR MULTIPLE LEDGERS
+  // We force group by patientId and pick the one with the highest billNo
   const masterLedgers = useMemo(() => {
     if (!Array.isArray(bills)) return [];
     const uniqueMap = new Map<string, BillRecord>();
@@ -880,7 +899,9 @@ function BillingClientOnly() {
       if (!existing) {
         uniqueMap.set(b.patientId, b);
       } else {
-        if (b.id > existing.id) {
+        const currentNo = b.billNo || (b as any).bill_no || "";
+        const existingNo = existing.billNo || (existing as any).bill_no || "";
+        if (currentNo.localeCompare(existingNo) > 0) {
           uniqueMap.set(b.patientId, b);
         }
       }
@@ -1135,6 +1156,7 @@ function BillingClientOnly() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
+            
             {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
@@ -1160,6 +1182,7 @@ function BillingClientOnly() {
 
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white">
+              
               {/* Patient Identity Plate */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
@@ -1203,35 +1226,38 @@ function BillingClientOnly() {
 
               {/* TWO-COLUMN GRID: Charges vs Payments */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                
                 {/* LEFT COLUMN: THE DENTIST'S CHARGES */}
                 <div className="space-y-4">
                   <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-2">
-                    <span className="p-1 rounded bg-slate-100">
-                      <Stethoscope className="size-4" />
-                    </span>
+                    <span className="p-1 rounded bg-slate-100"><Stethoscope className="size-4" /></span>
                     1. Billed Services & Treatments
                   </h3>
 
                   <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">
-                        Consultation Fee (₹)
-                      </label>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">Consultation Fee (₹)</label>
                       <input
                         type="number"
-                        value={consultationFee}
-                        onChange={(e) => setConsultationFee(Number(e.target.value))}
+                        min={0}
+                        value={consultationFee === 0 ? "" : consultationFee}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setConsultationFee(val === "" ? 0 : Number(val));
+                        }}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">
-                        IOPA X-Ray Fee (₹)
-                      </label>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">IOPA X-Ray Fee (₹)</label>
                       <input
                         type="number"
-                        value={iopaFee}
-                        onChange={(e) => setIopaFee(Number(e.target.value))}
+                        min={0}
+                        value={iopaFee === 0 ? "" : iopaFee}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setIopaFee(val === "" ? 0 : Number(val));
+                        }}
                         className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
                       />
                     </div>
@@ -1248,7 +1274,7 @@ function BillingClientOnly() {
                         + Add Treatment
                       </button>
                     </div>
-
+                    
                     <div className="space-y-2">
                       {treatmentRows.map((row, idx) => (
                         <div key={row.id || `row_${idx}`} className="flex items-center gap-2">
@@ -1262,9 +1288,13 @@ function BillingClientOnly() {
                           />
                           <input
                             type="number"
+                            min={0}
                             placeholder="₹0"
-                            value={row.charges || ""}
-                            onChange={(e) => handleUpdateRow(row.id, "charges", Number(e.target.value))}
+                            value={row.charges === 0 ? "" : row.charges}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              handleUpdateRow(row.id, "charges", val === "" ? 0 : Number(val));
+                            }}
                             className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-right"
                           />
                           {treatmentRows.length > 1 && (
@@ -1282,22 +1312,23 @@ function BillingClientOnly() {
                   </div>
 
                   <div>
-                    <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">
-                      Concession / Discount (₹)
-                    </label>
-                    <input
-                      type="number"
-                      value={billDiscount || ""}
-                      onChange={(e) => setBillDiscount(Number(e.target.value))}
-                      className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
-                    />
+                     <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">Concession / Discount (₹)</label>
+                     <input
+                        type="number"
+                        min={0}
+                        value={billDiscount === 0 ? "" : billDiscount}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setBillDiscount(val === "" ? 0 : Number(val));
+                        }}
+                        className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
+                     />
                   </div>
-
+                  
+                  {/* Summary Block */}
                   <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-200 mt-4 flex items-center justify-between shadow-inner">
                     <span className="font-bold text-slate-700 uppercase tracking-wider text-xs">Total Bill Value:</span>
-                    <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">
-                      ₹{totalAmount.toLocaleString("en-IN")}
-                    </span>
+                    <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">₹{totalAmount.toLocaleString("en-IN")}</span>
                   </div>
                 </div>
 
@@ -1305,18 +1336,14 @@ function BillingClientOnly() {
                 <div className="space-y-4 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
                   <div>
                     <h3 className="font-extrabold text-sm text-emerald-800 uppercase tracking-wider border-b border-emerald-200/60 pb-2 flex items-center gap-2 mb-3">
-                      <span className="p-1 rounded bg-emerald-100">
-                        <Wallet className="size-4" />
-                      </span>
+                      <span className="p-1 rounded bg-emerald-100"><Wallet className="size-4" /></span>
                       2. Checkout & Receipts
                     </h3>
 
                     {/* Historical Receipts Table */}
                     {historicalReceipts.length > 0 ? (
                       <div className="mb-4">
-                        <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                          Previous Payments History
-                        </span>
+                        <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Previous Payments History</span>
                         <div className="max-h-32 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xs text-[10px]">
                           <table className="w-full text-left">
                             <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
@@ -1331,12 +1358,8 @@ function BillingClientOnly() {
                               {historicalReceipts.filter(Boolean).map((r, i) => (
                                 <tr key={r.id || `rec_${i}`}>
                                   <td className="px-2 py-1.5 font-mono">{r.date || "—"}</td>
-                                  <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">
-                                    {r.receiptNo || r.receipt_no || "—"}
-                                  </td>
-                                  <td className="px-2 py-1.5 font-semibold text-slate-600">
-                                    {r.modeOfPayment || r.mode_of_payment || "Cash"}
-                                  </td>
+                                  <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">{r.receiptNo || r.receipt_no}</td>
+                                  <td className="px-2 py-1.5 font-semibold text-slate-600">{r.modeOfPayment || r.mode_of_payment || "Cash"}</td>
                                   <td className="px-2 py-1.5 font-mono font-bold text-right">₹{Number(r.amount || 0)}</td>
                                 </tr>
                               ))}
@@ -1345,9 +1368,7 @@ function BillingClientOnly() {
                         </div>
                       </div>
                     ) : (
-                      <p className="text-[10px] text-slate-400 italic mb-4">
-                        No previous payment history found for this Master Bill.
-                      </p>
+                       <p className="text-[10px] text-slate-400 italic mb-4">No previous payment history found for this Master Bill.</p>
                     )}
 
                     {/* New Payment Today Form */}
@@ -1355,40 +1376,43 @@ function BillingClientOnly() {
                       <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                         <Plus className="size-3 text-emerald-600" /> Record New Payment Today
                       </h4>
-
+                      
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
-                          <input
-                            type="date"
-                            value={safePaymentDate}
-                            onChange={(e) => {
-                              const d = String(e.target.value || "");
-                              if (d) setNewPaymentDate(d.split("-").reverse().join("/"));
-                            }}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
-                          />
+                           <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
+                           <input
+                             type="date"
+                             value={safePaymentDate}
+                             onChange={(e) => {
+                               const d = String(e.target.value || "");
+                               if(d) setNewPaymentDate(d.split("-").reverse().join("/"));
+                             }}
+                             className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                           />
                         </div>
                         <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
-                            <button
-                              type="button"
-                              onClick={() => setIsSplitMode(!isSplitMode)}
-                              className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-                            >
-                              Split Modes
-                            </button>
-                          </div>
-                          <input
-                            type="number"
-                            min={0}
-                            disabled={isSplitMode}
-                            placeholder="₹0"
-                            value={newPaymentAmount}
-                            onChange={(e) => setNewPaymentAmount(Number(e.target.value))}
-                            className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
-                          />
+                           <div className="flex items-center justify-between mb-1">
+                             <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
+                             <button
+                               type="button"
+                               onClick={() => setIsSplitMode(!isSplitMode)}
+                               className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                             >
+                               Split Modes
+                             </button>
+                           </div>
+                           <input
+                             type="number"
+                             min={0}
+                             disabled={isSplitMode}
+                             placeholder="₹0"
+                             value={newPaymentAmount === 0 ? "" : newPaymentAmount}
+                             onChange={(e) => {
+                               const val = e.target.value;
+                               setNewPaymentAmount(val === "" ? "" : Number(val));
+                             }}
+                             className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
+                           />
                         </div>
                       </div>
 
@@ -1400,8 +1424,11 @@ function BillingClientOnly() {
                             <input
                               type="number"
                               min={0}
-                              value={splitDetails.cash || ""}
-                              onChange={(e) => handleUpdateSplitField("cash", Number(e.target.value) || 0)}
+                              value={splitDetails.cash === 0 ? "" : splitDetails.cash}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                handleUpdateSplitField("cash", val === "" ? 0 : Number(val));
+                              }}
                               className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
                             />
                           </div>
@@ -1410,8 +1437,11 @@ function BillingClientOnly() {
                             <input
                               type="number"
                               min={0}
-                              value={splitDetails.upi || ""}
-                              onChange={(e) => handleUpdateSplitField("upi", Number(e.target.value) || 0)}
+                              value={splitDetails.upi === 0 ? "" : splitDetails.upi}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                handleUpdateSplitField("upi", val === "" ? 0 : Number(val));
+                              }}
                               className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
                             />
                           </div>
@@ -1420,8 +1450,11 @@ function BillingClientOnly() {
                             <input
                               type="number"
                               min={0}
-                              value={splitDetails.card || ""}
-                              onChange={(e) => handleUpdateSplitField("card", Number(e.target.value) || 0)}
+                              value={splitDetails.card === 0 ? "" : splitDetails.card}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                handleUpdateSplitField("card", val === "" ? 0 : Number(val));
+                              }}
                               className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
                             />
                           </div>
@@ -1430,8 +1463,11 @@ function BillingClientOnly() {
                             <input
                               type="number"
                               min={0}
-                              value={splitDetails.bank || ""}
-                              onChange={(e) => handleUpdateSplitField("bank", Number(e.target.value) || 0)}
+                              value={splitDetails.bank === 0 ? "" : splitDetails.bank}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                handleUpdateSplitField("bank", val === "" ? 0 : Number(val));
+                              }}
                               className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
                             />
                           </div>
@@ -1442,29 +1478,26 @@ function BillingClientOnly() {
 
                   {/* Waterfall Reconciliation Footer */}
                   <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-xs font-mono space-y-1.5">
-                    <div className="flex justify-between text-slate-500 font-semibold">
-                      <span>Total Billed:</span>
-                      <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
-                      <span>Previously Paid:</span>
-                      <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between text-emerald-700 font-bold pt-1">
-                      <span>Paying Today:</span>
-                      <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
-                    </div>
-                    <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
-                      <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">
-                        Remaining Balance:
-                      </span>
-                      <span
-                        className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}
-                      >
-                        ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
-                      </span>
-                    </div>
+                     <div className="flex justify-between text-slate-500 font-semibold">
+                       <span>Total Billed:</span>
+                       <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
+                       <span>Previously Paid:</span>
+                       <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between text-emerald-700 font-bold pt-1">
+                       <span>Paying Today:</span>
+                       <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
+                       <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">Remaining Balance:</span>
+                       <span className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                         ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
+                       </span>
+                     </div>
                   </div>
+
                 </div>
               </div>
             </div>
