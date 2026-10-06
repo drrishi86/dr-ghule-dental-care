@@ -28,6 +28,9 @@ import {
   Keyboard,
   AlertTriangle,
   HeartPulse,
+  Download,
+  ShieldCheck,
+  PenTool,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -89,6 +92,9 @@ export function AuthenticatedLayout() {
 
   const [activePatient, setActivePatient] = useState<Patient | null>(null);
   const [showHotkeysModal, setShowHotkeysModal] = useState(false);
+
+  // Smart Auto-Backup on Exit Modal State
+  const [showExitBackupModal, setShowExitBackupModal] = useState(false);
 
   const [showRolePasswordModal, setShowRolePasswordModal] = useState(false);
   const [rolePassword, setRolePassword] = useState("");
@@ -335,6 +341,7 @@ export function AuthenticatedLayout() {
         "/complete-report",
         "/master-entries",
         "/analysis",
+        "/consents",
       ];
       if (dentistOnlyPaths.includes(currentPath)) {
         navigate({ to: "/dashboard" });
@@ -410,6 +417,7 @@ export function AuthenticatedLayout() {
     { label: "Appointments", path: "/appointments", icon: Calendar, receptionistAllowed: true, group: "Patients" },
     { label: "Clinical Records", path: "/clinical-records", icon: Stethoscope, receptionistAllowed: false, group: "Clinical" },
     { label: "Reports", path: "/reports", icon: FileText, receptionistAllowed: false, group: "Clinical" },
+    { label: "Digital Consents", path: "/consents", icon: PenTool, receptionistAllowed: false, group: "Clinical" },
     { label: "Prescriptions", path: "/prescriptions", icon: Pill, receptionistAllowed: false, group: "Clinical" },
     { label: "Treatment Plan", path: "/treatment-plan", icon: ClipboardList, receptionistAllowed: false, group: "Clinical" },
     { label: "Workdone", path: "/workdone", icon: CheckSquare, receptionistAllowed: false, group: "Clinical" },
@@ -890,6 +898,54 @@ export function AuthenticatedLayout() {
 
         <Outlet key={user.role} />
       </main>
+
+      {/* ---------------- 5. SMART AUTO-BACKUP ON EXIT MODAL ---------------- */}
+      {showExitBackupModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
+              <div className="size-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                <Database className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">End of Day Backup & Exit</h3>
+                <p className="text-[11px] text-slate-500 font-medium">Protect today&apos;s clinical records and accounts</p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 leading-relaxed font-medium">
+              Would you like to download today&apos;s full clinic snapshot backup (<code className="font-mono text-blue-700 font-bold">dr_ghule_clinic_backup_{new Date().toISOString().slice(0, 10)}.json</code>) before closing your session?
+            </p>
+
+            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-emerald-900 text-xs">
+              <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
+              <span>Recommended daily practice before closing the clinic computer.</span>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowExitBackupModal(false);
+                  executeLogout();
+                }}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer transition-colors"
+              >
+                Exit Without Backup
+              </button>
+
+              <button
+                type="button"
+                onClick={downloadBackupAndLogout}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4.5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer transition-all"
+              >
+                <Download className="size-4" />
+                <span>Save Backup & Exit</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ---------------- HOTKEYS HELPER MODAL ---------------- */}
       {showHotkeysModal && (

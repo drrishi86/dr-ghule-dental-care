@@ -245,6 +245,20 @@ export interface MedicineItem {
   duration: string;
 }
 
+// ---------------------------------------------------------
+// NEW: DIGITAL CONSENT RECORD
+// ---------------------------------------------------------
+export interface ConsentRecord {
+  id: string;
+  patientId: string;
+  patientName: string;
+  registrationId: string;
+  date: string;
+  procedureName: string;
+  pdfFileName: string;
+  signatureData: string; // Base64 encoded touch signature
+}
+
 export interface LetterheadConfig {
   clinicName: string;
   tagline: string;
@@ -339,6 +353,7 @@ const KEYS = {
   WORKDONE: "clinic_workdone_data",
   EXPENSES: "clinic_expenses_data",
   LAB_ORDERS: "clinic_lab_orders_data",
+  CONSENTS: "clinic_consents_data", // Added Consents key
 };
 
 function dedupeById<T extends { id?: string }>(items: T[]): T[] {
@@ -588,7 +603,6 @@ export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
   localStorage.setItem("clinic_expenses", JSON.stringify(deduped));
 }
 
-// Lab Orders Local Store
 export function getLocalLabOrders(): LabOrderRecord[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.LAB_ORDERS);
@@ -599,6 +613,19 @@ export function saveLocalLabOrders(orders: LabOrderRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(orders);
   localStorage.setItem(KEYS.LAB_ORDERS, JSON.stringify(deduped));
+}
+
+// Digital Consents Local Store
+export function getLocalConsents(): ConsentRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.CONSENTS);
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalConsents(consents: ConsentRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(consents);
+  localStorage.setItem(KEYS.CONSENTS, JSON.stringify(deduped));
 }
 
 export function exportAllClinicData(): string {
@@ -615,6 +642,7 @@ export function exportAllClinicData(): string {
     workdone: getLocalWorkdone(),
     expenses: getLocalExpenses(),
     labOrders: getLocalLabOrders(),
+    consents: getLocalConsents(),
     letterhead: getClinicLetterheadConfig(),
     exportedAt: new Date().toISOString(),
   };
@@ -635,6 +663,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
     if (data.workdone && Array.isArray(data.workdone)) saveLocalWorkdone(data.workdone);
     if (data.expenses && Array.isArray(data.expenses)) saveLocalExpenses(data.expenses);
     if (data.labOrders && Array.isArray(data.labOrders)) saveLocalLabOrders(data.labOrders);
+    if (data.consents && Array.isArray(data.consents)) saveLocalConsents(data.consents);
     if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
     return true;
   } catch (e) {
@@ -1270,6 +1299,63 @@ export async function deleteLabOrderFromCloud(orderId: string): Promise<void> {
     });
   } catch (e) {
     console.error("Failed to sync lab order deletion to cloud:", e);
+  }
+}
+
+// Digital Consents Cloud Sync
+export async function syncConsentsFromCloud(): Promise<ConsentRecord[]> {
+  try {
+    const { data, error } = await supabase.from("consents").select("*").order("created_at", { ascending: false });
+    if (!error && data) {
+      const formatted: ConsentRecord[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        registrationId: d.registration_id || "",
+        date: d.date || "",
+        procedureName: d.procedure_name || "",
+        pdfFileName: d.pdf_file_name || "",
+        signatureData: d.signature_data || "",
+      }));
+      const deduped = dedupeById(formatted);
+      saveLocalConsents(deduped);
+      return deduped;
+    }
+  } catch (e) {
+    console.warn("Cloud consents sync offline");
+  }
+  return getLocalConsents();
+}
+
+export async function upsertConsentToCloud(consent: ConsentRecord): Promise<void> {
+  const current = getLocalConsents();
+  const idx = current.findIndex((c) => c.id === consent.id);
+  if (idx >= 0) current[idx] = consent;
+  else current.unshift(consent);
+  saveLocalConsents(current);
+  try {
+    await supabase.from("consents").upsert({
+      id: consent.id,
+      patient_id: consent.patientId,
+      patient_name: consent.patientName,
+      registration_id: consent.registrationId,
+      date: consent.date,
+      procedure_name: consent.procedureName,
+      pdf_file_name: consent.pdfFileName,
+      signature_data: consent.signatureData,
+    });
+  } catch (e) {
+    console.error("Cloud upsert consent failed:", e);
+  }
+}
+
+export async function deleteConsentFromCloud(consentId: string): Promise<void> {
+  const current = getLocalConsents().filter((c) => c.id !== consentId);
+  saveLocalConsents(current);
+  try {
+    await supabase.from("consents").delete().eq("id", consentId);
+  } catch (e) {
+    console.error("Cloud delete consent failed:", e);
   }
 }
 
