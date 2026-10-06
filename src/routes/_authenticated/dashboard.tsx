@@ -24,6 +24,15 @@ import {
   Truck,
   TimerReset,
   Trash2,
+  Database,
+  Download,
+  Printer,
+  Calculator,
+  BarChart3,
+  LineChart,
+  Wallet,
+  TrendingUp,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -31,6 +40,8 @@ import {
   syncBillsFromCloud,
   syncReceiptsFromCloud,
   syncLabOrdersFromCloud,
+  syncTreatmentPlansFromCloud,
+  syncWorkdoneFromCloud,
   upsertAppointmentToCloud,
   upsertPatientToCloud,
   setActivePatientId,
@@ -39,7 +50,11 @@ import {
   AppointmentRecord,
   BillRecord,
   LabOrderRecord,
+  TreatmentPlanRecord,
+  WorkdoneItem,
   getCurrentUserSession,
+  exportAllClinicData,
+  getLocalExpenses,
 } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -57,6 +72,10 @@ const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const LAB_ORDERS_KEY = "clinic_lab_orders_data";
 const CHECKINS_STORAGE_KEY = "clinic_checkins_map"; 
+const PATIENTS_STORAGE_KEY = "clinic_patients_data";
+const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
+const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
+const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
 
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   if (fallbackIso) {
@@ -86,60 +105,53 @@ function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   return isNaN(parsed.getTime()) ? null : parsed;
 }
 
+function getMonthKeyFromDate(d: Date | null, fallbackRegId?: string): string {
+  if (d && !isNaN(d.getTime())) {
+    const yr = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    return `${yr}-${m}`;
+  }
+  if (fallbackRegId && /^\d{4}-\d{2}/.test(fallbackRegId)) {
+    return fallbackRegId.substring(0, 7);
+  }
+  return new Date().toISOString().substring(0, 7);
+}
+
+function getFYKeyFromDate(d: Date | null, fallbackRegId?: string): string {
+  if (d && !isNaN(d.getTime())) {
+    const yr = d.getFullYear();
+    const m = d.getMonth() + 1;
+    const startYr = m >= 4 ? yr : yr - 1;
+    return `${startYr}-${startYr + 1}`;
+  }
+  if (fallbackRegId && /^\d{4}-\d{2}/.test(fallbackRegId)) {
+    const regYear = parseInt(fallbackRegId.substring(0, 4), 10);
+    const regMonth = parseInt(fallbackRegId.substring(5, 7), 10);
+    if (regYear && regMonth) {
+      const fyStart = regMonth >= 4 ? regYear : regYear - 1;
+      return `${fyStart}-${fyStart + 1}`;
+    }
+  }
+  const now = new Date();
+  const curYr = now.getFullYear();
+  const curM = now.getMonth() + 1;
+  const startYr = curM >= 4 ? curYr : curYr - 1;
+  return `${startYr}-${startYr + 1}`;
+}
+
 export function DashboardView() {
   const navigate = useNavigate();
-  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
-  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
-  const [bills, setBills] = useState<BillRecord[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [receipts, setReceipts] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(LAB_ORDERS_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
-  const [checkInMap, setCheckInMap] = useState<Record<string, string>>(() => {
-    if (typeof window === "undefined") return {};
-    try {
-      const saved = localStorage.getItem(CHECKINS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : {};
-    } catch {
-      return {};
-    }
-  });
-
-  const [loading, setLoading] = useState(true);
   const user = getCurrentUserSession();
+  const isReceptionist = user?.role === "receptionist";
 
   const [activeDashboardTab, setActiveDashboardTab] = useState<
-    "todayAndCollection" | "followUps" | "dues" | "watchlist" | "all"
+    "todayAndCollection" | "followUps" | "dues" | "watchlist" | "cashClose" | "all"
   >("todayAndCollection");
 
   const [collectionPeriod, setCollectionPeriod] = useState<"daily" | "weekly" | "monthly">("daily");
-
+  
   const todayObj = new Date();
   const todayStr = todayObj.toISOString().slice(0, 10);
-  
   const tomorrowObj = new Date(todayObj);
   tomorrowObj.setDate(tomorrowObj.getDate() + 1);
   const tomorrowStr = tomorrowObj.toISOString().slice(0, 10);
@@ -147,26 +159,82 @@ export function DashboardView() {
   const [calMonth, setCalMonth] = useState(todayObj.getMonth());
   const [calYear, setCalYear] = useState(todayObj.getFullYear());
   const [selectedFollowUpDate, setSelectedFollowUpDate] = useState<string>(todayStr);
-  const [followUpFilterMode, setFollowUpFilterMode] = useState<
-    "upcoming" | "missed" | "grace" | "visited" | "selected"
-  >("upcoming");
+  const [followUpFilterMode, setFollowUpFilterMode] = useState<"upcoming" | "missed" | "grace" | "visited" | "selected">("upcoming");
+  const [cashCloseDate, setCashCloseDate] = useState<string>(todayStr);
 
-  const isReceptionist = user.role === "receptionist";
+  const [loading, setLoading] = useState(true);
+
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
+  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [bills, setBills] = useState<BillRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const [receipts, setReceipts] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(LAB_ORDERS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const [expenses, setExpenses] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : getLocalExpenses();
+    } catch { return []; }
+  });
+  const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const [workdoneList, setWorkdoneList] = useState<WorkdoneItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+
+  const [checkInMap, setCheckInMap] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem(CHECKINS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch { return {}; }
+  });
 
   const fetchDashboardData = async () => {
     try {
-      const [pts, appts, cloudBills, cloudReceipts, cloudLabs] = await Promise.all([
+      const [pts, appts, cloudBills, cloudReceipts, cloudLabs, cloudPlans, cloudWork] = await Promise.all([
         syncPatientsFromCloud(),
         syncAppointmentsFromCloud(),
         syncBillsFromCloud(),
         syncReceiptsFromCloud(),
         syncLabOrdersFromCloud().catch(() => []),
+        syncTreatmentPlansFromCloud(),
+        syncWorkdoneFromCloud(),
       ]);
       if (pts && pts.length > 0) setPatients(pts);
       setAppointments(appts || []);
       if (cloudBills && cloudBills.length > 0) setBills(cloudBills);
       if (cloudReceipts && cloudReceipts.length > 0) setReceipts(cloudReceipts);
       if (cloudLabs && cloudLabs.length > 0) setLabOrders(cloudLabs);
+      if (cloudPlans) setTreatmentPlans(cloudPlans);
+      if (cloudWork) setWorkdoneList(cloudWork);
     } catch (e) {
       console.error("Dashboard data load error:", e);
     } finally {
@@ -193,17 +261,9 @@ export function DashboardView() {
 
   const totalPatients = patients.length;
 
-  const patientsWithDues = patients.filter(
-    (p) => Number(p.outstandingBalance || 0) > 0
-  );
-  const totalOutstandingDuesAmount = patientsWithDues.reduce(
-    (sum, p) => sum + (Number(p.outstandingBalance) || 0),
-    0
-  );
-  const totalAllTimeCollections = patients.reduce(
-    (sum, p) => sum + (Number(p.totalPaid) || 0),
-    0
-  );
+  const patientsWithDues = patients.filter((p) => Number(p.outstandingBalance || 0) > 0);
+  const totalOutstandingDuesAmount = patientsWithDues.reduce((sum, p) => sum + (Number(p.outstandingBalance) || 0), 0);
+  const totalAllTimeCollections = patients.reduce((sum, p) => sum + (Number(p.totalPaid) || 0), 0);
 
   const pendingLabOrders = labOrders.filter((o) => o.status !== "Completed");
   const overdueLabOrders = pendingLabOrders.filter((o) => o.expectedDate <= todayStr);
@@ -218,7 +278,6 @@ export function DashboardView() {
     if (collectionPeriod === "daily") {
       return targetDay.getTime() === startOfToday.getTime();
     }
-
     if (collectionPeriod === "weekly") {
       const dayOfWeek = startOfToday.getDay();
       const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
@@ -228,7 +287,6 @@ export function DashboardView() {
       endOfWeek.setDate(startOfWeek.getDate() + 6);
       return targetDay >= startOfWeek && targetDay <= endOfWeek;
     }
-
     return (
       targetDay.getMonth() === startOfToday.getMonth() &&
       targetDay.getFullYear() === startOfToday.getFullYear()
@@ -245,12 +303,8 @@ export function DashboardView() {
       const patBill = bills.find((b) => String(b.patientId) === patId);
 
       const isComp = Boolean((p as any).isComplimentary);
-      const consultCharge = isComp
-        ? 0
-        : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
-      const iopaCharge = isComp
-        ? 0
-        : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
+      const consultCharge = isComp ? 0 : Number(patBill?.consultationFee ?? (p as any).consultationFee ?? 200);
+      const iopaCharge = isComp ? 0 : Number(patBill?.iopaFee ?? (p as any).iopaCharges ?? 0);
 
       const patReceipts = receipts
         .filter((r) => String(r.patientId || r.patient_id) === patId)
@@ -268,10 +322,7 @@ export function DashboardView() {
           const amt = Number(rec.amount) || 0;
           if (amt <= 0) return;
 
-          const recDate = parseClinicDate(
-            rec.date,
-            rec.isoDate || rec.created_at || p.createdAt
-          );
+          const recDate = parseClinicDate(rec.date, rec.isoDate || rec.created_at || p.createdAt);
           const inPeriod = isDateWithinSelectedPeriod(recDate);
 
           const cAlloc = Math.min(amt, remConsult);
@@ -306,8 +357,7 @@ export function DashboardView() {
       }
     });
 
-    const totalPeriodCollected =
-      consultationCollected + iopaCollected + treatmentCollected;
+    const totalPeriodCollected = consultationCollected + iopaCollected + treatmentCollected;
 
     return {
       consultationCollected,
@@ -318,9 +368,7 @@ export function DashboardView() {
   })();
 
   const treatmentPendingWatchlist = patients
-    .filter(
-      (p) => Number(p.clinicalExamCount || 0) > 0 || Number(p.outstandingBalance || 0) > 0
-    )
+    .filter((p) => Number(p.clinicalExamCount || 0) > 0 || Number(p.outstandingBalance || 0) > 0)
     .slice(0, 8);
 
   const allFollowUps: AppointmentRecord[] = (() => {
@@ -331,9 +379,7 @@ export function DashboardView() {
           Boolean(a.notes && a.notes.trim().length > 0))
     );
 
-    const existingKeys = new Set(
-      fromAppointments.map((a) => `${a.patientId}_${a.date}`)
-    );
+    const existingKeys = new Set(fromAppointments.map((a) => `${a.patientId}_${a.date}`));
 
     const fromPatients: AppointmentRecord[] = [];
     patients.forEach((p) => {
@@ -354,15 +400,10 @@ export function DashboardView() {
       }
     });
 
-    return [...fromAppointments, ...fromPatients].sort((a, b) =>
-      (a.date || "").localeCompare(b.date || "")
-    );
+    return [...fromAppointments, ...fromPatients].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   })();
 
-  const isFollowUpVisited = (item: AppointmentRecord) => {
-    return item.status === "Completed";
-  };
-
+  const isFollowUpVisited = (item: AppointmentRecord) => item.status === "Completed";
   const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
   const nowMs = new Date(todayStr).getTime();
 
@@ -391,18 +432,10 @@ export function DashboardView() {
   }, {} as Record<string, number>);
 
   const displayedFollowUps = (() => {
-    if (followUpFilterMode === "selected") {
-      return allFollowUps.filter((f) => f.date === selectedFollowUpDate);
-    }
-    if (followUpFilterMode === "missed") {
-      return missedFollowUps;
-    }
-    if (followUpFilterMode === "grace") {
-      return graceFollowUps;
-    }
-    if (followUpFilterMode === "visited") {
-      return visitedFollowUps;
-    }
+    if (followUpFilterMode === "selected") return allFollowUps.filter((f) => f.date === selectedFollowUpDate);
+    if (followUpFilterMode === "missed") return missedFollowUps;
+    if (followUpFilterMode === "grace") return graceFollowUps;
+    if (followUpFilterMode === "visited") return visitedFollowUps;
     return [...missedFollowUps, ...graceFollowUps, ...upcomingFollowUps];
   })();
 
@@ -438,10 +471,7 @@ export function DashboardView() {
   const handleToggleFollowUpVisited = async (appt: AppointmentRecord) => {
     const newStatus = appt.status === "Completed" ? "Scheduled" : "Completed";
 
-    const updatedAppt: AppointmentRecord = {
-      ...appt,
-      status: newStatus,
-    };
+    const updatedAppt: AppointmentRecord = { ...appt, status: newStatus };
     await upsertAppointmentToCloud(updatedAppt);
 
     const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
@@ -453,7 +483,6 @@ export function DashboardView() {
       };
       await upsertPatientToCloud(updatedPat);
     }
-
     fetchDashboardData();
   };
 
@@ -466,10 +495,9 @@ export function DashboardView() {
       ? `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nWe noticed that your scheduled dental review on *${appt.date}* was missed.\n📝 *Purpose:* ${appt.notes || "Dental follow-up"}\n\nRegular checkups ensure the longevity of your dental treatment. Please contact us at 9067801333 to reschedule.\n📍 *Clinic:* Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai.`
       : `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nThis is a gentle reminder for your scheduled dental follow-up:\n📅 *Date:* ${appt.date}\n⏰ *Time:* ${appt.timeSlot || "10:30 AM"}\n📝 *Follow-Up Note:* ${appt.notes || "Post-treatment evaluation"}\n\n📍 *Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
 
-    const waUrl =
-      cleanPhone.length === 10
-        ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
-        : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -485,16 +513,11 @@ export function DashboardView() {
     const now = new Date();
     const checkInTime = now.toLocaleTimeString("en-US", { hour: '2-digit', minute: '2-digit' });
     
-    // Save to our persistent local storage map
     const updatedMap = { ...checkInMap, [appt.id]: checkInTime };
     setCheckInMap(updatedMap);
     localStorage.setItem(CHECKINS_STORAGE_KEY, JSON.stringify(updatedMap));
 
-    // Update appointment status to Confirmed
-    const updatedAppt: any = {
-      ...appt,
-      status: "Confirmed",
-    };
+    const updatedAppt: any = { ...appt, status: "Confirmed" };
     setAppointments(appointments.map(a => a.id === appt.id ? updatedAppt : a));
     await upsertAppointmentToCloud(updatedAppt);
   };
@@ -505,7 +528,6 @@ export function DashboardView() {
     if (!target) return;
     
     const updatedApp: any = { ...target, status: "Cancelled" as const };
-    
     setAppointments(appointments.map(a => a.id === id ? updatedApp : a));
     await upsertAppointmentToCloud(updatedApp);
     fetchDashboardData();
@@ -528,6 +550,61 @@ export function DashboardView() {
     }
   };
 
+  // Day-End Cash-Close Calculations for Dashboard
+  const dayEndStats = useMemo(() => {
+    const matchedReceipts = receipts.filter((r) => {
+      const rDate = parseClinicDate(r.date, r.isoDate || r.created_at);
+      if (!rDate) return false;
+      const iso = rDate.toISOString().split("T")[0];
+      return iso === cashCloseDate;
+    });
+
+    const matchedExpenses = expenses.filter((e) => {
+      const eDate = parseClinicDate(e.date, e.isoDate || e.created_at);
+      if (!eDate) return false;
+      const iso = eDate.toISOString().split("T")[0];
+      return iso === cashCloseDate;
+    });
+
+    let cashTotal = 0;
+    let upiTotal = 0;
+    let bankTotal = 0;
+    let cardTotal = 0;
+    let chequeTotal = 0;
+    let totalCollectedToday = 0;
+
+    matchedReceipts.forEach((r) => {
+      const amt = Number(r.amount) || 0;
+      totalCollectedToday += amt;
+      const mode = (r.modeOfPayment || r.mode_of_payment || r.paymentMode || "Cash").toLowerCase();
+      if (mode.includes("upi")) upiTotal += amt;
+      else if (mode.includes("bank") || mode.includes("transfer")) bankTotal += amt;
+      else if (mode.includes("card")) cardTotal += amt;
+      else if (mode.includes("cheque")) chequeTotal += amt;
+      else cashTotal += amt; 
+    });
+
+    let totalExpensesToday = 0;
+    matchedExpenses.forEach((e) => {
+      totalExpensesToday += Number(e.amount) || 0;
+    });
+
+    const netCashDrawer = cashTotal - totalExpensesToday;
+
+    return {
+      matchedReceipts,
+      matchedExpenses,
+      cashTotal,
+      upiTotal,
+      bankTotal,
+      cardTotal,
+      chequeTotal,
+      totalCollectedToday,
+      totalExpensesToday,
+      netCashDrawer,
+    };
+  }, [receipts, expenses, cashCloseDate]);
+
   const periodLabels: Record<"daily" | "weekly" | "monthly", string> = {
     daily: "Today's Collection",
     weekly: "This Week's Collection",
@@ -541,6 +618,29 @@ export function DashboardView() {
 
   return (
     <div className="space-y-4 font-sans max-w-full overflow-x-hidden">
+      {/* Print isolation style for Day-End report */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #printable-dayend, #printable-dayend * {
+            visibility: visible !important;
+          }
+          #printable-dayend {
+            position: absolute !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            padding: 15mm !important;
+            background: white !important;
+            color: black !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+        }
+      `}</style>
+
       {/* 1. TOP EXECUTIVE HEADER & QUICK ACTIONS BAR */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
         <div>
@@ -549,7 +649,7 @@ export function DashboardView() {
             Dr. Ghule Dental Care & Root Canal Centre
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Welcome back, {user.name}</span>
+            <span>Welcome back, {user?.name}</span>
             <Sparkles className="size-4 text-amber-500 animate-pulse" />
           </h1>
           <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
@@ -564,6 +664,14 @@ export function DashboardView() {
           >
             <UserPlus className="size-3.5" />
             <span>Register Patient</span>
+          </Link>
+
+          <Link
+            to="/appointments"
+            className="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-bold rounded-lg shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Calendar className="size-3.5 text-blue-600" />
+            <span>Book Slot</span>
           </Link>
 
           <Link
@@ -708,6 +816,18 @@ export function DashboardView() {
         >
           <Stethoscope className="size-3.5" />
           Watchlist ({treatmentPendingWatchlist.length})
+        </button>
+
+        <button
+          onClick={() => setActiveDashboardTab("cashClose")}
+          className={`flex-1 min-w-[140px] flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-[11px] font-bold transition-all cursor-pointer ${
+            activeDashboardTab === "cashClose"
+              ? "bg-emerald-600 text-white shadow-xs ring-1 ring-emerald-700"
+              : "text-emerald-700 bg-emerald-50 hover:bg-emerald-100 hover:text-emerald-800"
+          }`}
+        >
+          <Calculator className="size-3.5" />
+          Day-End Close
         </button>
       </div>
 
@@ -868,6 +988,155 @@ export function DashboardView() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* =====================================================================================
+          TAB: DAY-END PRACTICE CASH-CLOSE & RECONCILIATION
+         ===================================================================================== */}
+      {(activeDashboardTab === "cashClose" || activeDashboardTab === "all") && (
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs space-y-4 hover:border-emerald-300 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 rounded-2xl bg-gradient-to-br from-emerald-50 to-teal-100 text-emerald-700 border border-emerald-200/60 shadow-2xs">
+                  <Calculator className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
+                    Day-End Cash-Close & Reconciliation
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Audit daily payments, subtract today&apos;s expenses, and reconcile the drawer.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
+                  <Calendar className="size-3.5 text-emerald-600" />
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Date:</span>
+                  <input
+                    type="date"
+                    value={cashCloseDate}
+                    onChange={(e) => setCashCloseDate(e.target.value)}
+                    className="bg-transparent text-xs font-mono tabular-nums font-bold text-emerald-700 outline-none cursor-pointer"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const data = exportAllClinicData();
+                    const blob = new Blob([data], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `dr_ghule_clinic_backup_${cashCloseDate}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    alert("Day-End Backup downloaded successfully to your local system.");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:opacity-90 transition cursor-pointer"
+                >
+                  <Database className="size-3.5" />
+                  <span>Complete Day & Auto-Backup</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Printable Container for Day-End Statement */}
+            <div id="printable-dayend" className="space-y-4 pt-2">
+              <div className="hidden print:block text-center border-b-2 border-emerald-700 pb-3 mb-4">
+                <h1 className="font-extrabold text-xl text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h1>
+                <p className="text-xs text-slate-600 font-bold">Day-End Financial Cash-Close Statement</p>
+                <p className="text-xs font-mono text-slate-500">Audit Date: {cashCloseDate}</p>
+              </div>
+
+              {/* Day-End KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block mb-1">
+                    Total Collected ({cashCloseDate})
+                  </span>
+                  <p className="font-mono tabular-nums text-2xl font-extrabold text-emerald-700">
+                    ₹{dayEndStats.totalCollectedToday.toLocaleString("en-IN")}
+                  </p>
+                  <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                    {dayEndStats.matchedReceipts.length} receipt(s) issued
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 shadow-2xs">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800 block mb-1">
+                    Expenses Paid Today
+                  </span>
+                  <p className="font-mono tabular-nums text-2xl font-extrabold text-rose-600">
+                    ₹{dayEndStats.totalExpensesToday.toLocaleString("en-IN")}
+                  </p>
+                  <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                    {dayEndStats.matchedExpenses.length} expense log(s)
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-white p-4 shadow-2xs">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-950 block mb-1">
+                    Net Cash Drawer Balance
+                  </span>
+                  <p className="font-mono tabular-nums text-2xl font-extrabold text-blue-700">
+                    ₹{dayEndStats.netCashDrawer.toLocaleString("en-IN")}
+                  </p>
+                  <span className="text-[10px] text-slate-500 font-medium mt-1 block">
+                    Cash received minus cash expenses
+                  </span>
+                </div>
+              </div>
+
+              {/* Payment Mode Breakdown */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3 shadow-2xs">
+                <span className="font-extrabold text-xs text-slate-900 block uppercase tracking-wider">
+                  Payment Mode Distribution
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Cash</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.cashTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">UPI / QR</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.upiTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Bank Transfer</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.bankTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Credit/Debit Card</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.cardTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Cheque</span>
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                      ₹{dayEndStats.chequeTotal.toLocaleString("en-IN")}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="hidden print:block pt-8 text-right border-t border-slate-200">
+                <p className="text-xs text-slate-600">Audited & Verified By</p>
+                <p className="text-sm font-bold text-slate-900 mt-2">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
