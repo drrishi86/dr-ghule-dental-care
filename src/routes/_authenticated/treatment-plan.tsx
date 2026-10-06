@@ -1,18 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import {
-  FlaskConical,
+  ClipboardList,
   Plus,
   Search,
-  Printer,
-  X,
-  ArrowLeft,
-  Save,
-  RefreshCw,
-  Sparkles,
-  ArrowRight,
   Trash2,
-  CheckCircle2,
+  X,
+  Sparkles,
+  Layers,
   Grid,
   Zap,
 } from "lucide-react";
@@ -23,10 +18,12 @@ import {
   Patient,
   getCurrentUserSession,
   syncPatientsFromCloud,
+  syncTreatmentPlansFromCloud,
+  upsertTreatmentPlanToCloud,
+  deleteTreatmentPlanFromCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
-import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanPage,
@@ -66,7 +63,6 @@ const PROCEDURES_MASTER_KEY = "clinic_procedures_master";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
 
-// Chairside One-Click Protocol Presets
 const PROTOCOL_PRESETS = [
   { label: "Molar RCT + Zirconia", procedure: "RCT F/b Zirconia Crown", cost: 9500 },
   { label: "Composite Restoration", procedure: "Restoration Composite", cost: 1200 },
@@ -167,12 +163,18 @@ const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "Segment Re-attachment with RCT", cost: 5500 },
   { name: "Surgical Endodontics", cost: 6000 },
   { name: "Tooth Supported Over-Denture", cost: 25000 },
-  { name: "Follow-Up", cost: 0 },
 ];
 
 export function TreatmentPlanPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
+
+  useEffect(() => {
+    if (currentSession?.role?.toLowerCase() === "receptionist") {
+      alert("Access Denied: Treatment Planning is restricted to the Dentist.");
+      navigate({ to: "/registration" });
+    }
+  }, [currentSession, navigate]);
 
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>(() => {
@@ -201,16 +203,6 @@ export function TreatmentPlanPage() {
     }
   });
 
-  const [clinicalRecords, setClinicalRecords] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(CLINICAL_RECORDS_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [viewingPlan, setViewingPlan] = useState<LocalTreatmentPlanRecord | null>(null);
@@ -226,21 +218,12 @@ export function TreatmentPlanPage() {
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
-  const [toothModalTargetRowId, setToothModalTargetRowId] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (currentSession?.role?.toLowerCase() === "receptionist") {
-      alert("Access Denied: Treatment Planning is restricted to the Dentist.");
-      navigate({ to: "/registration" });
-    }
-  }, [currentSession, navigate]);
+  // Self-Contained Arch Picker state
+  const [showArchPickerForRow, setShowArchPickerForRow] = useState<string | null>(null);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
-      if (
-        tableContainerRef.current &&
-        !tableContainerRef.current.contains(event.target as Node)
-      ) {
+      if (tableContainerRef.current && !tableContainerRef.current.contains(event.target as Node)) {
         setActiveDropdownRowId(null);
       }
     }
@@ -374,21 +357,6 @@ export function TreatmentPlanPage() {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         if (cloudPts && cloudPts.length > 0) {
           setPatients(cloudPts);
-        }
-
-        const { data: cRecs } = await supabase
-          .from("clinical_records")
-          .select("*")
-          .order("created_at", { ascending: false });
-        if (cRecs) {
-          const mappedRecs = cRecs.map((d: any) => ({
-            id: d.id,
-            patientId: d.patient_id || "",
-            odontogramData: d.odontogram_data || {},
-            selectedTeeth: d.selected_teeth || [],
-          }));
-          setClinicalRecords(mappedRecs);
-          localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(mappedRecs));
         }
 
         const { data: tPlans, error } = await supabase
@@ -662,35 +630,28 @@ export function TreatmentPlanPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
-            <FlaskConical className="size-3 text-blue-600" />
-            Clinical Planning & Fee Estimation Suite
+            <ClipboardList className="size-3 text-blue-600" />
+            Treatment Estimation & Sequencing
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Treatment Plan & Procedures</span>
+            <span>Treatment Plans & Estimations</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Tooth-wise procedures autofetched from Clinical Exam, one-click clinical protocol presets, and live reception ledger syncing.
-          </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <button
-            type="button"
-            onClick={() => openNewTreatmentPlan()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <Plus className="size-3.5" />
-            <span>+ Add Treatment Plan</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={handleOpenNewPlan}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+        >
+          <Plus className="size-3.5" />
+          <span>+ Create Treatment Plan</span>
+        </button>
       </div>
 
-      {/* 2. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
@@ -707,7 +668,6 @@ export function TreatmentPlanPage() {
         )}
       </div>
 
-      {/* 3. TREATMENT PLANS LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -813,25 +773,17 @@ export function TreatmentPlanPage() {
         </div>
       </div>
 
-      {/* 4. TREATMENT PLAN MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden text-xs">
             <div className="p-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
-                  <FlaskConical className="size-4" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">
-                    {editingPlanId ? "Edit Treatment Plan & Procedures" : "Add Treatment Plan & Procedures"}
-                  </h2>
-                  <p className="text-[10px] text-muted-foreground font-medium">
-                    Dr. Ghule Dental Care & Root Canal Centre · Tooth-wise Clinical Estimate
-                  </p>
-                </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">Add Treatment Plan & Estimation</h2>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  {activePatient ? `${activePatient.name} (${activePatient.registrationId})` : "Select registered patient"}
+                </p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100">
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
@@ -854,7 +806,6 @@ export function TreatmentPlanPage() {
                   </select>
                 </div>
 
-                {/* Show Live Charted Teeth Sourced Securely */}
                 {activeAutofetchedTeethList.length > 0 && (
                   <div className="bg-indigo-50 border border-indigo-200 px-3.5 py-2 rounded-xl text-indigo-900 text-xs font-bold flex items-center gap-2 shadow-2xs">
                     <Layers className="size-4 text-indigo-600 shrink-0" />
@@ -863,7 +814,6 @@ export function TreatmentPlanPage() {
                 )}
               </div>
 
-              {/* ONE-CLICK CLINICAL PROTOCOL PRESETS BAR */}
               <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-blue-900 flex items-center gap-1.5 uppercase tracking-wider">
@@ -887,7 +837,6 @@ export function TreatmentPlanPage() {
                 </div>
               </div>
 
-              {/* Tooth-Wise Procedures Table with Tooth Arch Selector */}
               <div className="space-y-3" ref={tableContainerRef}>
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
@@ -1034,7 +983,6 @@ export function TreatmentPlanPage() {
                 </div>
               </div>
 
-              {/* Costing Summary & Calculations */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 shadow-xs">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                   <div>
@@ -1073,7 +1021,6 @@ export function TreatmentPlanPage() {
                 </p>
               </div>
 
-              {/* Action & Flow Buttons */}
               <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
                 <button
                   type="button"
@@ -1117,7 +1064,6 @@ export function TreatmentPlanPage() {
         </div>
       )}
 
-      {/* 5. VIEW / PRINT TREATMENT ESTIMATE MODAL */}
       {viewingPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
@@ -1214,7 +1160,6 @@ export function TreatmentPlanPage() {
         </div>
       )}
 
-      {/* Tooth Arch Selector Modal */}
       {toothModalTargetRowId && (
         <ToothSelectorModal
           isOpen={Boolean(toothModalTargetRowId)}
