@@ -252,6 +252,7 @@ const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "Segment Re-attachment with RCT", cost: 5500 },
   { name: "Surgical Endodontics", cost: 6000 },
   { name: "Tooth Supported Over-Denture", cost: 25000 },
+  { name: "Follow-Up", cost: 0 },
 ];
 
 // ------------------------------------------------------------------
@@ -336,7 +337,7 @@ function TreatmentPlanClientOnly() {
   }, []);
 
   const getAutofetchedChartedTeeth = (patientId: string): string[] => {
-    if (!patientId) return [];
+    if (typeof window === "undefined" || !patientId) return [];
     const foundTeeth = new Set<string>();
 
     try {
@@ -430,11 +431,11 @@ function TreatmentPlanClientOnly() {
   };
 
   const openNewTreatmentPlan = (patIdToUse?: string, currentPlans = treatmentPlans) => {
-    const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+    const pId = patIdToUse || (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : "") || getActivePatientId() || selectedPatientId || "";
     setSelectedPatientId(pId);
     setActivePatientId(pId);
-    if (pId) {
-      try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
+    if (typeof window !== "undefined" && pId) {
+      localStorage.setItem("clinic_active_patient_id", pId);
     }
 
     if (pId) {
@@ -514,7 +515,7 @@ function TreatmentPlanClientOnly() {
   }, [proceduresMaster]);
 
   useEffect(() => {
-    if (!loading) {
+    if (!loading && typeof window !== "undefined") {
       try {
         const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
         if (lockedId) {
@@ -531,17 +532,19 @@ function TreatmentPlanClientOnly() {
   }, [loading]);
 
   useEffect(() => {
-    const handleTrigger = () => {
-      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        setSelectedPatientId(lockedId);
-        setActivePatientId(lockedId);
-      }
-      openNewTreatmentPlan(lockedId || "", treatmentPlans);
-    };
+    if (typeof window !== "undefined") {
+      const handleTrigger = () => {
+        const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
+        if (lockedId) {
+          setSelectedPatientId(lockedId);
+          setActivePatientId(lockedId);
+        }
+        openNewTreatmentPlan(lockedId || "", treatmentPlans);
+      };
 
-    window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
-    return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+      window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+      return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+    }
   }, [treatmentPlans]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
@@ -699,7 +702,7 @@ function TreatmentPlanClientOnly() {
     setIsModalOpen(false);
 
     // Streamlined workflow routing directly to Digital Consent
-    if (proceedToConsent) {
+    if (proceedToConsent && typeof window !== "undefined") {
       const targetId = patId || selectedPatientId || getActivePatientId() || "";
       if (targetId) {
         setActivePatientId(targetId);
@@ -772,7 +775,7 @@ function TreatmentPlanClientOnly() {
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search treatment plans by Patient Name, Registration ID, Date, or Procedure..."
+          placeholder="Search treatment plans by Patient Name, Registration ID, Date, or Treatment..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -810,7 +813,7 @@ function TreatmentPlanClientOnly() {
               ) : filteredPlans.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
-                    No treatment plans created yet. Click &quot;+ Add Treatment Plan&quot; to begin.
+                    No treatment plans created yet. Click &quot;+ Create Treatment Plan&quot; to begin.
                   </td>
                 </tr>
               ) : (
@@ -1287,7 +1290,6 @@ function TreatmentPlanClientOnly() {
   );
 }
 
-// Ensure the page only mounts on the client (browser) to avoid Server-Side Rendering (SSR) Hydration mismatches.
 function TreatmentPlanClientOnly() {
   return <TreatmentPlanPage />;
 }
