@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import React, { useState, useEffect, useRef } from "react";
 import {
   PenTool,
@@ -15,6 +15,9 @@ import {
   Printer,
   Sparkles,
   UserCheck,
+  ArrowRight,
+  Share2,
+  Loader2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -27,7 +30,9 @@ import {
   upsertConsentToCloud,
   deleteConsentFromCloud,
   getCurrentUserSession,
+  sendHeadlessWhatsApp,
 } from "@/lib/clinicStore";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/consents")({
   component: ConsentsPage,
@@ -48,14 +53,25 @@ const PROCEDURE_FORMS = [
 ];
 
 export function ConsentsPage() {
+  const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
+  const isReceptionist = currentSession?.role === "receptionist";
+
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    } catch {
+      return "";
+    }
+  });
   const [selectedForm, setSelectedForm] = useState(PROCEDURE_FORMS[0]);
   const [searchTerm, setSearchTerm] = useState("");
   
@@ -86,15 +102,19 @@ export function ConsentsPage() {
   }, []);
 
   const handleOpenNewConsent = () => {
-    const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    let lockedId = "";
+    if (typeof window !== "undefined") {
+      lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+    }
     setSelectedPatientId(lockedId);
+    if (lockedId) setActivePatientId(lockedId);
     setSelectedForm(PROCEDURE_FORMS[0]);
     setIsModalOpen(true);
     setTimeout(clearSignature, 100);
   };
 
   useEffect(() => {
-    if (!loading) {
+    if (!loading && typeof window !== "undefined") {
       const autoOpen = localStorage.getItem("clinic_auto_open_consent");
       if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_consent");
@@ -111,42 +131,65 @@ export function ConsentsPage() {
     return () => window.removeEventListener("clinic_trigger_consent_modal", handleTrigger);
   }, []);
 
-  // --- Canvas Drawing Logic ---
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+  // --- Calibrated Signature Drawing Logic (Pinpoint Accuracy) ---
+  const getCanvasPoint = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    let clientX, clientY;
+
+    let clientX = 0;
+    let clientY = 0;
+
     if ("touches" in e) {
-      clientX = e.touches[0].clientX;
-      clientY = e.touches[0].clientY;
+      if (e.touches && e.touches.length > 0) {
+        clientX = e.touches[0].clientX;
+        clientY = e.touches[0].clientY;
+      } else if ((e as any).changedTouches && (e as any).changedTouches.length > 0) {
+        clientX = (e as any).changedTouches[0].clientX;
+        clientY = (e as any).changedTouches[0].clientY;
+      }
     } else {
       clientX = (e as React.MouseEvent).clientX;
       clientY = (e as React.MouseEvent).clientY;
     }
+
+    // Exact scale mapping between display size and internal pixel buffer
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  };
+
+  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if ("touches" in e) {
+      e.stopPropagation();
+    }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const pt = getCanvasPoint(e);
     ctx.beginPath();
-    ctx.moveTo(clientX - rect.left, clientY - rect.top);
+    ctx.moveTo(pt.x, pt.y);
     setIsDrawing(true);
   };
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if (!isDrawing) return;
+    if ("touches" in e) {
+      e.stopPropagation();
+    }
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    let clientX, clientY;
-    if ("touches" in e) {
-      clientX = e.touches[0].clientX;
-      clientY = e.touches[0].clientY;
-    } else {
-      clientX = (e as React.MouseEvent).clientX;
-      clientY = (e as React.MouseEvent).clientY;
-    }
-    ctx.lineTo(clientX - rect.left, clientY - rect.top);
+
+    const pt = getCanvasPoint(e);
+    ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
     setHasSignature(true);
   };
@@ -176,16 +219,16 @@ export function ConsentsPage() {
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 2.5;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
       }
     }
   }, [isModalOpen, selectedForm]);
 
-  const handleSaveConsent = async () => {
+  const handleSaveConsent = async (proceedToWorkdone: boolean = false) => {
     if (!selectedPatientId) {
-      alert("Please select a patient.");
+      alert("Please select a registered patient.");
       return;
     }
     if (!hasSignature || !canvasRef.current) {
@@ -210,15 +253,39 @@ export function ConsentsPage() {
     setConsents([newConsent, ...consents]);
     setIsModalOpen(false);
     await upsertConsentToCloud(newConsent);
+
+    if (proceedToWorkdone) {
+      setActivePatientId(pat.id);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("clinic_active_patient_id", pat.id);
+        localStorage.setItem("clinic_auto_open_workdone", "true");
+      }
+      navigate({ to: "/workdone" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_trigger_workdone_modal"));
+      }, 80);
+    }
+  };
+
+  const handleShareConsentWhatsApp = async (consent: ConsentRecord) => {
+    const pat = patients.find((p) => String(p.id) === String(consent.patientId));
+    const phone = pat?.mobile || "";
+    const patName = pat?.name || consent.patientName;
+    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Verified Informed Consent Confirmation*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || consent.registrationId || "—"})\n📋 *Procedure:* ${consent.procedureName}\n📅 *Date Signed:* ${consent.date}\n📄 *Document Reference:* ${consent.pdfFileName}\n\nThis confirms that informed procedure consent was acknowledged and digitally signed chairside.\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+
+    setIsSendingWa(consent.id);
+    const success = await sendHeadlessWhatsApp(phone, msg);
+    setIsSendingWa(null);
+    if (success) {
+      alert(`Consent confirmation successfully sent via WhatsApp to ${patName}!`);
+    }
   };
 
   const handleDeleteConsent = async (id: string) => {
-    if (currentSession?.role === "receptionist") {
+    if (isReceptionist) {
       alert("Only the Dentist can delete legal consent records.");
       return;
     }
-    if (!confirm("Are you sure you want to delete this legal consent record? This cannot be undone.")) return;
-    
     setConsents(consents.filter((c) => c.id !== id));
     await deleteConsentFromCloud(id);
   };
@@ -235,7 +302,7 @@ export function ConsentsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER */}
+      {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -246,9 +313,6 @@ export function ConsentsPage() {
             <span>Digital Consent Forms</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Present Marathi procedure PDFs to patients and securely capture touch signatures directly on the screen.
-          </p>
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
@@ -279,7 +343,7 @@ export function ConsentsPage() {
         )}
       </div>
 
-      {/* 3. CONSENTS LEDGER TABLE */}
+      {/* 3. CONSENTS LEDGER TABLE WITH FULL ACTION COLORED SUITE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -328,24 +392,22 @@ export function ConsentsPage() {
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setViewingConsent(consent)}
-                          title="View Signed Consent"
-                          className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                        >
-                          <Eye className="size-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteConsent(consent.id)}
-                          title="Delete Consent Record"
-                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      </div>
+                      <ActionSuiteButtons
+                        onView={() => setViewingConsent(consent)}
+                        onPrint={() => {
+                          setViewingConsent(consent);
+                          setTimeout(() => window.print(), 200);
+                        }}
+                        onShare={() => handleShareConsentWhatsApp(consent)}
+                        isSharing={isSendingWa === consent.id}
+                        onDelete={() => handleDeleteConsent(consent.id)}
+                        canDelete={!isReceptionist}
+                        deleteDescription={`Deleting legal consent record for ${consent.patientName} (${consent.procedureName}) is restricted to the clinic owner. Please enter administrator password:`}
+                        viewTitle="View Signed Consent"
+                        printTitle="Print Consent Certificate"
+                        shareTitle="Share Consent Confirmation via WhatsApp"
+                        deleteTitle="Delete Consent Record"
+                      />
                     </td>
                   </tr>
                 ))
@@ -355,7 +417,7 @@ export function ConsentsPage() {
         </div>
       </div>
 
-      {/* 4. NEW CONSENT CAPTURE MODAL */}
+      {/* 4. NEW CONSENT CAPTURE MODAL WITH CALIBRATED PEN ACCURACY & WORKDONE ROUTING */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
@@ -375,7 +437,6 @@ export function ConsentsPage() {
                 <X className="size-5" />
               </button>
             </div>
-
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-white flex flex-col">
               
               {/* Identity & Form Selection Strip */}
@@ -387,7 +448,9 @@ export function ConsentsPage() {
                     onChange={(e) => {
                       setSelectedPatientId(e.target.value);
                       setActivePatientId(e.target.value);
-                      localStorage.setItem("clinic_active_patient_id", e.target.value);
+                      if (typeof window !== "undefined") {
+                        localStorage.setItem("clinic_active_patient_id", e.target.value);
+                      }
                     }}
                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs"
                   >
@@ -427,7 +490,7 @@ export function ConsentsPage() {
                 />
               </div>
 
-              {/* Native Touch Signature Pad */}
+              {/* Pinpoint-Calibrated Touch Signature Pad */}
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/30 p-4 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <label className="font-extrabold text-sm text-emerald-900 flex items-center gap-2">
@@ -471,8 +534,8 @@ export function ConsentsPage() {
               </div>
             </div>
 
-            {/* Modal Footer Actions */}
-            <div className="p-4 sm:p-5 border-t border-border bg-slate-50 flex items-center justify-between gap-3 shrink-0">
+            {/* Modal Footer Actions - Streamlined Workflow to Workdone */}
+            <div className="p-4 sm:p-5 border-t border-border bg-slate-50 flex items-center justify-between gap-3 shrink-0 flex-wrap">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
@@ -480,15 +543,27 @@ export function ConsentsPage() {
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                disabled={!hasSignature || !selectedPatientId}
-                onClick={handleSaveConsent}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer disabled:opacity-50 disabled:grayscale transition-all"
-              >
-                <Save className="size-4" />
-                Accept & Save Consent
-              </button>
+              
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  disabled={!hasSignature || !selectedPatientId}
+                  onClick={() => handleSaveConsent(false)}
+                  className="rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs disabled:opacity-50 disabled:grayscale transition-all"
+                >
+                  <Save className="size-3.5 inline mr-1" />
+                  Save Consent Only
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasSignature || !selectedPatientId}
+                  onClick={() => handleSaveConsent(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer disabled:opacity-50 disabled:grayscale transition-all"
+                >
+                  <CheckCircle2 className="size-4" />
+                  <span>Accept & Save Consent & Proceed to Workdone →</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -518,14 +593,12 @@ export function ConsentsPage() {
                 <X className="size-4" />
               </button>
             </div>
-
             <div id="printable-consent" className="rounded-2xl border border-border/80 bg-white space-y-4 p-5 shadow-xs">
               <div className="text-center border-b border-slate-200 pb-3">
                 <h2 className="font-extrabold text-lg text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h2>
                 <p className="text-xs font-bold text-slate-600">Digital Consent & Legal Agreement</p>
                 <p className="text-[10px] font-mono text-slate-400 mt-1">Record ID: {viewingConsent.id}</p>
               </div>
-
               <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
                 <div>
                   <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Patient Name</p>
@@ -544,7 +617,6 @@ export function ConsentsPage() {
                   <p className="font-bold text-emerald-700">{viewingConsent.procedureName}</p>
                 </div>
               </div>
-
               <div className="pt-2 text-[11px] text-slate-600 text-justify space-y-2 leading-relaxed">
                 <p>
                   I, the undersigned, acknowledge that I have been fully informed regarding the procedure <strong>{viewingConsent.procedureName}</strong>. 
@@ -558,7 +630,6 @@ export function ConsentsPage() {
                   By affixing my digital signature below, I voluntarily give my formal consent to proceed with the treatment.
                 </p>
               </div>
-
               <div className="pt-6 flex justify-end">
                 <div className="text-center">
                   <div className="h-20 w-48 border-b border-slate-400 flex items-end justify-center mb-1 bg-slate-50/50 rounded-t-lg">
@@ -569,7 +640,6 @@ export function ConsentsPage() {
                 </div>
               </div>
             </div>
-
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
