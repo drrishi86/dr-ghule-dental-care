@@ -8,6 +8,14 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* =========================================================
+     TAILWIND V4 NATIVE COLOR OVERRIDES FOR EXECUTIVE SAPPHIRE
+     ========================================================= */
+  --color-blue-600: #2563eb;
+  --color-blue-700: #1d4ed8;
+  --color-indigo-600: #1d4ed8;
+  --color-indigo-700: #1e40af;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -36,16 +44,6 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   
-  --color-brand: var(--brand);
-  --color-brand-deep: var(--brand-deep);
-  --color-cream: var(--cream);
-  --color-surface: var(--surface);
-  --color-ink: var(--ink);
-  --color-soft: var(--soft);
-  --color-mint: var(--mint);
-  --color-peach: var(--peach);
-  --color-lilac: var(--lilac);
-
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, sans-serif;
@@ -53,21 +51,15 @@
 }
 
 :root {
-  /* Razor-sharp modern 12px borders */
   --radius: 0.75rem;
   
-  /* =========================================================
-     EXECUTIVE SAPPHIRE & PLATINUM THEME PALETTE
-     ========================================================= */
+  /* Executive Sapphire & Platinum Luxe Palette */
   --brand: #2563eb;       /* Rich Sapphire Blue */
   --brand-deep: #1d4ed8;  /* Deep Navy Accent */
-  --cream: #f8fafc;       /* Ultra-clean Platinum Slate-50 */
-  --surface: #ffffff;     /* Pure White Cards */
-  --ink: #0f172a;         /* High-contrast Slate-900 Text */
-  --soft: #64748b;        /* Slate-500 Muted Text */
-  --mint: #10b981;        /* Success Emerald */
-  --peach: #ea580c;       /* Warning Amber/Orange */
-  --lilac: #8b5cf6;       /* Accent Purple */
+  --cream: #f8fafc;       /* Ultra-clean Platinum Slate background */
+  --surface: #ffffff;     /* Pure White cards */
+  --ink: #0f172a;         /* High-contrast Slate-900 text */
+  --soft: #64748b;        /* Slate-500 muted text */
   
   /* shadcn semantic mapping for all modules */
   --background: var(--cream);
@@ -86,7 +78,7 @@
   --accent-foreground: var(--brand-deep);
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;      /* Crisp Platinum Borders */
+  --border: #e2e8f0;      /* Crisp Platinum borders */
   --input: #e2e8f0;
   --ring: var(--brand);
 }
@@ -119,20 +111,6 @@
   }
 }
 
-/* Global Button & Action Accents */
-.from-blue-600 {
-  --tw-gradient-from: #4f46e5 !important;
-}
-.to-indigo-600 {
-  --tw-gradient-to: #9333ea !important;
-}
-.hover\:from-blue-700:hover {
-  --tw-gradient-from: #4338ca !important;
-}
-.hover\:to-indigo-700:hover {
-  --tw-gradient-to: #7e22ce !important;
-}
-
 /* Glassmorphic Studio Card Styling */
 @utility clay-card {
   background: #ffffff;
@@ -148,15 +126,15 @@
 }
 
 @utility clay-btn {
-  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.25);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   &:hover {
-    box-shadow: 0 6px 16px -2px rgba(79, 70, 229, 0.35);
+    box-shadow: 0 6px 16px -2px rgba(37, 99, 235, 0.35);
     transform: translateY(-1px);
   }
   &:active {
     transform: translateY(1px);
-    box-shadow: 0 2px 4px -1px rgba(79, 70, 229, 0.2);
+    box-shadow: 0 2px 4px -1px rgba(37, 99, 235, 0.2);
   }
 }
 
@@ -166,7 +144,7 @@
   transition: all 0.2s ease;
   &:focus {
     border-color: var(--ring);
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     outline: none;
   }
 }
