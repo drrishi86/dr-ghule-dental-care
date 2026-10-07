@@ -58,7 +58,6 @@ export function RegistrationPage() {
 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -85,7 +84,6 @@ export function RegistrationPage() {
   
   // Dedicated Complete Patient Profile Modal State
   const [viewingPatientProfile, setViewingPatientProfile] = useState<Patient | null>(null);
-
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
 
   // Centralized Follow-Up Modal State
@@ -93,7 +91,6 @@ export function RegistrationPage() {
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
 
   const [searchTerm, setSearchTerm] = useState("");
-
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -104,7 +101,6 @@ export function RegistrationPage() {
   const [referredBy, setReferredBy] = useState<"Self" | "Friend" | "Patient" | "Google" | "Doctor">("Self");
   const [doctorName, setDoctorName] = useState("");
   const [address, setAddress] = useState("");
-
   const [isComplimentary, setIsComplimentary] = useState(false);
   const [consultationFee, setConsultationFee] = useState(200);
   const [collectConsultationNow, setCollectConsultationNow] = useState(true);
@@ -210,9 +206,7 @@ export function RegistrationPage() {
     setActivePatientId(patient.id);
     localStorage.setItem("clinic_active_patient_id", patient.id);
     localStorage.setItem("clinic_active_patient", patient.id);
-
     let eventName = "";
-
     if (routePath === "/appointments") {
       localStorage.setItem("clinic_auto_open_appointment", "true");
       eventName = "clinic_trigger_appointment_modal";
@@ -238,9 +232,7 @@ export function RegistrationPage() {
       localStorage.setItem("clinic_auto_open_dossier", "true");
       eventName = "clinic_trigger_dossier_modal";
     }
-
     navigate({ to: routePath });
-
     if (eventName) {
       setTimeout(() => {
         window.dispatchEvent(new Event(eventName));
@@ -250,7 +242,6 @@ export function RegistrationPage() {
 
   const createPaymentReceipt = (patient: Patient, amount: number, mode: "Cash" | "UPI" | "Card" | "Bank Transfer") => {
     const receiptNo = generateReceiptNo();
-
     const newReceipt = {
       receiptNo,
       patientId: patient.id,
@@ -261,23 +252,18 @@ export function RegistrationPage() {
       amount,
       modeOfPayment: mode,
     };
-
     const updatedReceipts = [newReceipt, ...receipts];
     setReceipts(updatedReceipts);
     localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
-
     try {
       const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
       const existingBillIdx = billsList.findIndex((b) => b.patientId === patient.id);
-
       const billNo = existingBillIdx >= 0 ? (billsList[existingBillIdx].billNo || generateBillNo()) : generateBillNo();
-
       const allPatientReceipts = updatedReceipts.filter((r) => r.patientId === patient.id);
       const totalPaid = allPatientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
       const totalCharges = Number((patient as any).totalCharges) || 200;
       const outstanding = Math.max(0, totalCharges - totalPaid);
-
       const updatedBill: any = {
         billNo,
         patientId: patient.id,
@@ -294,18 +280,15 @@ export function RegistrationPage() {
         status: outstanding === 0 ? "Paid" : totalPaid > 0 ? "Partial" : "Unpaid",
         receipts: allPatientReceipts,
       };
-
       if (existingBillIdx >= 0) {
         billsList[existingBillIdx] = updatedBill;
       } else {
         billsList = [updatedBill, ...billsList];
       }
-
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(billsList));
     } catch (e) {
       console.error("Error syncing bill:", e);
     }
-
     return newReceipt;
   };
 
@@ -318,26 +301,20 @@ export function RegistrationPage() {
       alert("Mobile number must be exactly 10 digits.");
       return;
     }
-
     const nextRegId = editingPatient
       ? editingPatient.registrationId
       : generateRegistrationId();
-
     const consultFee = isComplimentary ? 0 : consultationFee;
     const iopaTotal = isComplimentary ? 0 : iopaCount * 200;
     const treatCharges = isComplimentary ? 0 : treatmentCharges;
     const totalCharges = consultFee + iopaTotal + treatCharges;
-
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
     let initialReceipt = null;
-
     if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
     }
-
     const patId = editingPatient ? editingPatient.id : `pat_${Date.now()}`;
     const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
-
     const patientRecord: any = {
       id: patId,
       registrationId: nextRegId,
@@ -360,7 +337,6 @@ export function RegistrationPage() {
       outstandingBalance: Math.max(0, totalCharges - totalPaid),
       isComplimentary,
     };
-
     const updatedWeightsMap = { ...patientWeights };
     if (cleanWeight) {
       updatedWeightsMap[patId] = cleanWeight;
@@ -378,25 +354,19 @@ export function RegistrationPage() {
     } catch (err) {
       console.error("Failed to sync patient weight:", err);
     }
-
     if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
       initialReceipt = createPaymentReceipt(patientRecord, consultFee, "Cash");
     }
-
     await upsertPatientToCloud(patientRecord);
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
-
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
-
     setIsRegisterModalOpen(false);
-
     if (initialReceipt) {
       setActiveReceiptForPrint(initialReceipt);
     }
-
     if (proceedToClinical) {
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
@@ -408,25 +378,19 @@ export function RegistrationPage() {
 
   const handleDeletePatient = async (patientId: string) => {
     await deletePatientFromCloud(patientId);
-
-    // Clean up local weights
     const updatedWeights = { ...patientWeights };
     delete updatedWeights[patientId];
     setPatientWeights(updatedWeights);
     localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
-
-    // Clear active patient if the deleted patient was active
     const activeId = localStorage.getItem("clinic_active_patient_id");
     if (String(activeId) === String(patientId)) {
       localStorage.removeItem("clinic_active_patient_id");
       setActivePatientId("");
       window.dispatchEvent(new Event("clinic_active_patient_changed"));
     }
-
     if (viewingPatientProfile?.id === patientId) {
       setViewingPatientProfile(null);
     }
-
     const cloudPatients = await syncPatientsFromCloud();
     setPatients(cloudPatients);
   };
@@ -440,10 +404,8 @@ export function RegistrationPage() {
     }
   };
 
-  // Helper to extract medical history from patient profile & clinical examinations
   const getPatientMedicalConditions = (p: Patient): string[] => {
     const list: string[] = [];
-
     const parse = (val: any) => {
       if (!val) return;
       if (Array.isArray(val)) {
@@ -468,9 +430,7 @@ export function RegistrationPage() {
           });
       }
     };
-
     parse((p as any).medicalHistory);
-
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -481,7 +441,6 @@ export function RegistrationPage() {
         }
       }
     } catch {}
-
     return Array.from(new Set(list));
   };
 
@@ -498,7 +457,7 @@ export function RegistrationPage() {
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE BANNER & QUICK ACTIONS */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <span className="size-2 rounded-full bg-blue-600 animate-ping" />
@@ -510,13 +469,23 @@ export function RegistrationPage() {
           </h1>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        {/* Reorganized Vertical Sequence */}
+        <div className="flex flex-col gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={openNewRegistration}
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <UserPlus className="size-3.5 shrink-0" />
+            <span>Register New Patient</span>
+          </button>
+
           <button
             type="button"
             onClick={() => openFollowUp()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <CalendarCheck className="size-4" />
+            <CalendarCheck className="size-3.5 shrink-0" />
             <span>Schedule Follow Up</span>
           </button>
 
@@ -528,19 +497,10 @@ export function RegistrationPage() {
                 window.dispatchEvent(new Event("clinic_trigger_billing_modal"));
               }, 100);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <Receipt className="size-4" />
+            <Receipt className="size-3.5 shrink-0" />
             <span>Open Master Bill</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openNewRegistration}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <UserPlus className="size-4" />
-            <span>Register New Patient</span>
           </button>
         </div>
       </div>
@@ -598,20 +558,17 @@ export function RegistrationPage() {
                         year: "numeric",
                       })
                     : "—";
-
                   const treatmentCostSynced = Number((p as any).treatmentCharges) || 0;
                   const totalChargesNum = Number((p as any).totalCharges || 200);
                   const totalPaidNum = Number((p as any).totalPaid || 0);
                   const outstandingNum = Number((p as any).outstandingBalance || 0);
-
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                       {/* 1. Sr. No. */}
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-
-                      {/* 2. Patient Profile & Contact (Alphabet Avatar Circle Removed) */}
+                      {/* 2. Patient Profile & Contact */}
                       <td className="px-4 py-3.5">
                         <div>
                           <button
@@ -633,7 +590,6 @@ export function RegistrationPage() {
                           )}
                         </div>
                       </td>
-
                       {/* 3. Admission & Schedule Info */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
@@ -652,8 +608,7 @@ export function RegistrationPage() {
                           )}
                         </div>
                       </td>
-
-                      {/* 4. Financial Ledger (Charges, Paid, Treatment Breakdown) */}
+                      {/* 4. Financial Ledger */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-0.5 font-mono">
                           <div className="text-xs">
@@ -674,7 +629,6 @@ export function RegistrationPage() {
                           </div>
                         </div>
                       </td>
-
                       {/* 5. Balance Status Badge */}
                       <td className="px-4 py-3.5">
                         {(p as any).isComplimentary ? (
@@ -692,7 +646,6 @@ export function RegistrationPage() {
                           </span>
                         )}
                       </td>
-
                       {/* 6. Actions & Clinical Hub Dropdown */}
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
@@ -734,7 +687,7 @@ export function RegistrationPage() {
         }}
       />
 
-      {/* 4. NEW ADDITION: DEDICATED COMPLETE PATIENT PROFILE MODAL (View, Edit, Delete) */}
+      {/* 4. DEDICATED COMPLETE PATIENT PROFILE MODAL */}
       {viewingPatientProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans">
@@ -758,8 +711,6 @@ export function RegistrationPage() {
                 <X className="size-4" />
               </button>
             </div>
-
-            {/* Autofetched Comprehensive Grid */}
             <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4.5 space-y-3.5 shadow-2xs">
               <div className="grid grid-cols-2 gap-3.5">
                 <div>
@@ -779,7 +730,6 @@ export function RegistrationPage() {
                   </span>
                 </div>
               </div>
-
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 pt-2 border-t border-slate-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
@@ -814,7 +764,6 @@ export function RegistrationPage() {
                   </span>
                 </div>
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
@@ -835,7 +784,6 @@ export function RegistrationPage() {
                   </span>
                 </div>
               </div>
-
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
                   Residential Address
@@ -844,8 +792,6 @@ export function RegistrationPage() {
                   {viewingPatientProfile.address || "No residential address provided."}
                 </span>
               </div>
-
-              {/* Autofetched Medical Conditions Tag Badge */}
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1">
                   <HeartPulse className="size-3 text-rose-600" />
@@ -871,8 +817,6 @@ export function RegistrationPage() {
                 })()}
               </div>
             </div>
-
-            {/* Profile Action Bar: Edit, Delete, Close */}
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
               {isDentist && (
                 <button
@@ -894,7 +838,6 @@ export function RegistrationPage() {
                   <span>Delete Profile</span>
                 </button>
               )}
-
               <div className="flex items-center gap-2 ml-auto">
                 <button
                   type="button"
@@ -908,7 +851,6 @@ export function RegistrationPage() {
                   <Edit2 className="size-3.5" />
                   <span>Edit Profile</span>
                 </button>
-
                 <button
                   type="button"
                   onClick={() => setViewingPatientProfile(null)}
@@ -941,7 +883,6 @@ export function RegistrationPage() {
                 <X className="size-4" />
               </button>
             </div>
-
             <div className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -967,7 +908,6 @@ export function RegistrationPage() {
                   />
                 </div>
               </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1">Mobile Number *</label>
@@ -993,8 +933,6 @@ export function RegistrationPage() {
                   </select>
                 </div>
               </div>
-
-              {/* DOB, Age, and Weight */}
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold mb-1">DOB</label>
@@ -1046,7 +984,6 @@ export function RegistrationPage() {
                   />
                 </div>
               </div>
-
               <div>
                 <label className="block font-bold mb-1.5">Referred By</label>
                 <div className="grid grid-cols-5 gap-1.5">
@@ -1077,7 +1014,6 @@ export function RegistrationPage() {
                   </div>
                 )}
               </div>
-
               <div>
                 <label className="block font-bold mb-1">Address</label>
                 <input
@@ -1088,7 +1024,6 @@ export function RegistrationPage() {
                   className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-primary font-medium"
                 />
               </div>
-
               <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider">
@@ -1104,7 +1039,6 @@ export function RegistrationPage() {
                     Complimentary (Friend/Relative)
                   </label>
                 </div>
-
                 {!isComplimentary ? (
                   <div className="grid grid-cols-3 gap-2.5 pt-1">
                     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
@@ -1122,7 +1056,6 @@ export function RegistrationPage() {
                         Collect Now
                       </label>
                     </div>
-
                     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
@@ -1137,7 +1070,6 @@ export function RegistrationPage() {
                         placeholder="IOPA Count"
                       />
                     </div>
-
                     <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs flex flex-col justify-between">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-[11px] text-slate-800">3. Treatment</span>
@@ -1155,7 +1087,6 @@ export function RegistrationPage() {
                 )}
               </div>
             </div>
-
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border">
               <button
                 type="button"
@@ -1200,15 +1131,12 @@ export function RegistrationPage() {
                 <X className="size-4" />
               </button>
             </div>
-
             <div className="rounded-xl border border-border/80 bg-background p-4 text-xs space-y-3 font-sans shadow-inner">
               <ClinicLetterhead compact={true} />
-
               <div className="flex justify-between items-center text-[11px] pt-1">
                 <span className="font-mono font-bold text-primary">Receipt: {activeReceiptForPrint.receiptNo}</span>
                 <span className="text-muted-foreground">{activeReceiptForPrint.date}</span>
               </div>
-
               <div className="space-y-1 text-[11px] bg-slate-50 p-2.5 rounded-lg border border-slate-100">
                 <p>
                   <span className="text-muted-foreground">Patient Name:</span>{" "}
@@ -1223,20 +1151,17 @@ export function RegistrationPage() {
                   <strong>{activeReceiptForPrint.modeOfPayment}</strong>
                 </p>
               </div>
-
               <div className="flex justify-between items-center border-t border-b border-border/60 py-2.5 text-xs">
                 <span className="font-bold text-foreground">Amount Paid:</span>
                 <span className="font-mono font-extrabold text-emerald-600 text-base">
                   ₹{activeReceiptForPrint.amount}
                 </span>
               </div>
-
               <div className="pt-2 text-right">
                 <p className="text-[10px] text-muted-foreground">Doctor's Signature</p>
                 <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
-
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
