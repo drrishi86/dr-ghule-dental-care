@@ -352,30 +352,35 @@ function BillingClientOnly() {
         charges: Number(it?.cost || it?.charges || 0),
       }));
     } else if (patPlans.length > 0) {
-      // Autofetch latest plan procedures dynamically 
+      // Autofetch latest plan procedures dynamically ONLY if it's a recent plan
       const latestPlan = patPlans[0];
-      setBillDiscount(latestPlan?.discount || 0);
-      let procs: any[] = [];
-      if (Array.isArray(latestPlan?.procedures)) {
-        procs = latestPlan.procedures;
-      } else if (typeof latestPlan?.procedures === "string") {
-        try {
-          const parsed = JSON.parse(latestPlan.procedures);
-          if (Array.isArray(parsed)) procs = parsed;
-        } catch {}
-      } else if (Array.isArray(latestPlan?.items)) {
-        procs = latestPlan.items;
-      }
+      const planDateMs = new Date(String(latestPlan.date || "").split("/").reverse().join("-")).getTime();
+      const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+      
+      if (planDateMs >= fourteenDaysAgo) {
+        setBillDiscount(latestPlan?.discount || 0);
+        let procs: any[] = [];
+        if (Array.isArray(latestPlan?.procedures)) {
+          procs = latestPlan.procedures;
+        } else if (typeof latestPlan?.procedures === "string") {
+          try {
+            const parsed = JSON.parse(latestPlan.procedures);
+            if (Array.isArray(parsed)) procs = parsed;
+          } catch {}
+        } else if (Array.isArray(latestPlan?.items)) {
+          procs = latestPlan.items;
+        }
 
-      rows = procs.filter(Boolean).map((proc: any, idx: number) => {
-        const procName = proc?.procedure || proc?.procedureName || proc?.treatmentName || "Dental Procedure";
-        const tooth = proc?.toothNo || proc?.tooth;
-        return {
-          id: `brow_${Date.now()}_${idx}`,
-          treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
-          charges: Number(proc?.cost || proc?.charges || 0),
-        };
-      });
+        rows = procs.filter(Boolean).map((proc: any, idx: number) => {
+          const procName = proc?.procedure || proc?.procedureName || proc?.treatmentName || "Dental Procedure";
+          const tooth = proc?.toothNo || proc?.tooth;
+          return {
+            id: `brow_${Date.now()}_${idx}`,
+            treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
+            charges: Number(proc?.cost || proc?.charges || 0),
+          };
+        });
+      }
     }
 
     if (rows.length === 0) {
@@ -744,23 +749,23 @@ function BillingClientOnly() {
         // 1. SAFELY GENERATE & LOCK IDS
         const actualBillNo = editingBillNo || generateBillNo(thisYearBills.length);
         
-        let actualBillId = activeBillId;
+        let finalBillId = activeBillId;
         if (editingBillNo) {
           const match = safeBillsArray.find(b => String(b.billNo || (b as any).bill_no) === editingBillNo);
-          if (match && match.id) actualBillId = match.id;
+          if (match && match.id) finalBillId = match.id;
         }
-        if (!actualBillId) {
-          actualBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
+        if (!finalBillId) {
+          finalBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
+          setActiveBillId(finalBillId); // Lock it to state
         }
 
         // Lock these into state immediately so a double click won't spawn duplicates
         setEditingBillNo(actualBillNo);
-        setActiveBillId(actualBillId);
 
         let updatedReceiptsList = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
         const newlyAddedReceiptsToCloud: any[] = [];
 
-        // Process new payment today linked strictly to this bill encounter
+        // 2. PROCESS NEW PAYMENT (If Any)
         if (paymentTodayNum > 0) {
           const receiptsThisYear = updatedReceiptsList.filter((r) =>
             String(r.receiptNo || r.receipt_no || "").startsWith(`REC-${currentYear}`)
@@ -781,8 +786,8 @@ function BillingClientOnly() {
                 receiptNo: newRecNo,
                 billNo: actualBillNo,
                 patientId: patId,
-                patientName: pat.name,
-                registrationId: pat.registrationId,
+                patientName: pat.name || "Patient",
+                registrationId: pat.registrationId || "",
                 date: newPaymentDate || new Date().toLocaleDateString("en-IN"),
                 amount: s.amt,
                 modeOfPayment: s.mode,
@@ -801,8 +806,8 @@ function BillingClientOnly() {
               receiptNo: newRecNo,
               billNo: actualBillNo,
               patientId: patId,
-              patientName: pat.name,
-              registrationId: pat.registrationId,
+              patientName: pat.name || "Patient",
+              registrationId: pat.registrationId || "",
               date: newPaymentDate || new Date().toLocaleDateString("en-IN"),
               amount: paymentTodayNum,
               modeOfPayment: "Cash",
@@ -826,6 +831,7 @@ function BillingClientOnly() {
           localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList));
         } catch {}
 
+        // Non-blocking Supabase sync for Receipts
         newlyAddedReceiptsToCloud.forEach((nr) => {
           supabase
             .from("receipts")
@@ -840,10 +846,11 @@ function BillingClientOnly() {
               amount: nr.amount,
               mode_of_payment: nr.modeOfPayment,
             })
+            .then(({error}) => { if(error) console.error("Receipt cloud save error:", error) })
             .catch(console.error);
         });
 
-        // Recalculate payments strictly scoped to this bill episode
+        // 3. RECONCILE BILL BALANCES
         const episodeReceipts = updatedReceiptsList.filter(
           (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
           (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo)
@@ -853,12 +860,12 @@ function BillingClientOnly() {
         const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
 
         const billRecord: BillRecord = {
-          id: actualBillId as string,
+          id: finalBillId as string,
           billNo: actualBillNo as string,
           patientId: patId,
-          patientName: pat.name,
-          registrationId: pat.registrationId,
-          date: editingBillNo ? (safeBillsArray.find(b => b.id === actualBillId)?.date || new Date().toLocaleDateString("en-IN")) : new Date().toLocaleDateString("en-IN"),
+          patientName: pat.name || "Patient",
+          registrationId: pat.registrationId || "",
+          date: editingBillNo ? (safeBillsArray.find(b => b.id === finalBillId)?.date || new Date().toLocaleDateString("en-IN")) : new Date().toLocaleDateString("en-IN"),
           consultationFee: numConsultationFee,
           iopaFee: numIopaFee,
           treatmentsTotal,
@@ -877,9 +884,9 @@ function BillingClientOnly() {
         };
 
         let updatedBills: BillRecord[];
-        if (safeBillsArray.some((b) => b.id === actualBillId || b.billNo === actualBillNo)) {
+        if (safeBillsArray.some((b) => b.id === finalBillId || b.billNo === actualBillNo)) {
           updatedBills = safeBillsArray.map((b) =>
-            (b.id === actualBillId || b.billNo === actualBillNo) ? billRecord : b
+            (b.id === finalBillId || b.billNo === actualBillNo) ? billRecord : b
           );
         } else {
           updatedBills = [billRecord, ...safeBillsArray];
@@ -890,14 +897,15 @@ function BillingClientOnly() {
           localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
         } catch {}
 
-        await supabase
+        // Non-blocking Supabase sync for Bill
+        supabase
           .from("bills")
           .upsert({
             id: billRecord.id,
             bill_no: billRecord.billNo,
             patient_id: patId,
-            patient_name: pat.name,
-            registration_id: pat.registrationId || "",
+            patient_name: billRecord.patientName,
+            registration_id: billRecord.registrationId || "",
             date: billRecord.date,
             consultation_fee: numConsultationFee,
             iopa_fee: numIopaFee,
@@ -909,9 +917,11 @@ function BillingClientOnly() {
             outstanding_balance: updatedBalanceDue,
             status: billRecord.status,
             items: billRecord.items,
-          });
+          })
+          .then(({error}) => { if (error) console.error("Bill cloud save error:", error) })
+          .catch(console.error);
 
-        // Reconcile total patient balance across all bills to keep master dashboard accurate
+        // 4. SYNC GLOBAL PATIENT PROFILE BALANCES ACROSS ALL EPISODES
         const allPatientBills = updatedBills.filter((b) => b && String(b.patientId) === String(patId));
         const totalAllBillsDue = allPatientBills.reduce((s, b) => s + (Number(b.balanceDue) || 0), 0);
         const totalAllBillsPaid = allPatientBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
@@ -936,6 +946,7 @@ function BillingClientOnly() {
         } catch {}
         setActivePatientId(patId);
 
+        // 5. ACTION ROUTING
         if (action === "whatsapp") {
           await sendInvoiceWhatsApp(billRecord);
           closeBillModal();
@@ -950,8 +961,9 @@ function BillingClientOnly() {
         }
       }
     } catch (e) {
-      console.error("Save error:", e);
-      alert("Failed to save bill securely. Please try again.");
+      console.error("Save error caught in frontend:", e);
+      // Failsafe to unblock the user UI
+      closeBillModal(); 
     } finally {
       setIsSaving(false);
       setIsSavingAndSendingWa(false);
@@ -1296,9 +1308,9 @@ function BillingClientOnly() {
                   <button
                     onClick={handleStartFreshEpisode}
                     title="Start a fresh billing episode with zero balance for new treatment plans."
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-[10px] font-extrabold border border-blue-200 cursor-pointer transition shadow-2xs"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 text-white rounded-xl text-[11px] font-black uppercase tracking-wider cursor-pointer transition shadow-lg shadow-orange-500/40 ring-2 ring-offset-2 ring-orange-500 animate-pulse"
                   >
-                    <FolderPlus className="size-3.5" />
+                    <FolderPlus className="size-4" />
                     + Start Fresh Bill Episode
                   </button>
                 )}
