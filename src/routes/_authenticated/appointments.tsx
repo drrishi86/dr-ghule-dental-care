@@ -127,12 +127,10 @@ export function AppointmentsPage() {
   const [selectedDate, setSelectedDate] = useState<string>(
     new Date().toISOString().split("T")[0]
   );
-
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
-
   const [blockedDates, setBlockedDates] = useState<BlockedDateRange[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(BLOCKED_DATES_STORAGE_KEY);
@@ -231,7 +229,6 @@ export function AppointmentsPage() {
         openBookModal();
       }
     };
-
     handleTrigger();
     window.addEventListener("clinic_trigger_appointment_modal", handleTrigger);
     return () => window.removeEventListener("clinic_trigger_appointment_modal", handleTrigger);
@@ -270,7 +267,6 @@ export function AppointmentsPage() {
   };
 
   const checkSlotOverlap = (targetDate: string, slot: string, doctor: string, excludeAppId?: string) => {
-    // 1. Direct appointments overlap
     const appConflict = appointments.some(
       (a) =>
         a.date === targetDate &&
@@ -280,8 +276,6 @@ export function AppointmentsPage() {
         a.id !== excludeAppId
     );
     if (appConflict) return true;
-
-    // 2. Workdone Next Sitting collision
     const wdConflict = getWorkdoneCollisions.some(
       (w) => w.date === targetDate && w.timeSlot === slot && w.assignedDoctor === doctor
     );
@@ -293,36 +287,29 @@ export function AppointmentsPage() {
       alert("Error: Strictly Don't allow booking appointment without completing Patient registration process with us.");
       return;
     }
-
     if (bookTimeSlots.length === 0) {
       alert("Error: Please select at least one time slot.");
       return;
     }
-
     const todayStr = new Date().toISOString().split("T")[0];
     if (bookDate < todayStr) {
       alert("Error: Strictly Don't allow booking appointment in backdate at backtime.");
       return;
     }
-
     if (isDateBlocked(bookDate)) {
       alert("Notice: This date has been blocked by the clinic for appointments. Please choose another date.");
       return;
     }
-
     const isOverlap = bookTimeSlots.some((slot) => checkSlotOverlap(bookDate, slot, bookDoctor));
-
     if (isOverlap) {
       alert(`Overlap Error: One or more selected slots on ${bookDate} are already occupied for ${bookDoctor} (via Appointments or Scheduled Workdone sitting). Please select different time slots or assign another doctor.`);
       return;
     }
-
     const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
     if (!pat) {
       alert("Please register the patient first.");
       return;
     }
-
     const newApps = bookTimeSlots.map((slot, index) => ({
       id: `app_${Date.now()}_${index}`,
       patientId: pat.id,
@@ -335,48 +322,39 @@ export function AppointmentsPage() {
       notes: bookNotes,
       status: "Scheduled" as const,
     }));
-
     const updatedApps = [...appointments, ...newApps];
     setAppointments(updatedApps);
     setActivePatientId(pat.id);
     setIsBookModalOpen(false);
-
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
-
     const promises = newApps.map(app => upsertAppointmentToCloud(app));
     await Promise.all(promises);
   };
 
   const handleConfirmReschedule = async () => {
     if (!targetRescheduleApp) return;
-
     if (bookTimeSlots.length === 0) {
       alert("Error: Please select at least one time slot.");
       return;
     }
-
     const todayStr = new Date().toISOString().split("T")[0];
     if (bookDate < todayStr) {
       alert("Error: Cannot reschedule to a past date.");
       return;
     }
-
     if (isDateBlocked(bookDate)) {
       alert("Notice: This target date is blocked. Please pick another date.");
       return;
     }
-
     const isOverlap = bookTimeSlots.some((slot) =>
       checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp.id)
     );
-
     if (isOverlap) {
       alert(`Overlap Error: One or more selected slots on ${bookDate} are already booked for ${bookDoctor}. Please select different time slots or change the assigned doctor.`);
       return;
     }
-
     const sortedSlots = [...bookTimeSlots].sort((a,b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b));
     
     const updatedApp: any = {
@@ -388,24 +366,20 @@ export function AppointmentsPage() {
       notes: bookNotes,
       status: "Scheduled",
     };
-
     const extraApps = sortedSlots.slice(1).map((slot, index) => ({
       ...updatedApp,
       id: `app_${Date.now()}_resch_${index}`,
       timeSlot: slot
     }));
-
     let finalApps = appointments.map(a => a.id === updatedApp.id ? updatedApp : a);
     finalApps = [...finalApps, ...extraApps];
     
     setAppointments(finalApps);
     setIsRescheduleModalOpen(false);
     setTargetRescheduleApp(null);
-
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
-
     await upsertAppointmentToCloud(updatedApp);
     const promises = extraApps.map(app => upsertAppointmentToCloud(app));
     await Promise.all(promises);
@@ -416,14 +390,12 @@ export function AppointmentsPage() {
       alert("'To Date' cannot be before 'From Date'.");
       return;
     }
-
     const newBlock: BlockedDateRange = {
       id: `blk_${Date.now()}`,
       fromDate: blockFromDate,
       toDate: blockToDate,
       reason: blockReason || "Doctor Unavailable / Clinic Closed",
     };
-
     setBlockedDates([...blockedDates, newBlock]);
     setIsBlockModalOpen(false);
     setBlockReason("");
@@ -448,7 +420,6 @@ export function AppointmentsPage() {
     const day = base.getDay();
     const diff = base.getDate() - day + (day === 0 ? -6 : 1);
     const monday = new Date(base.setDate(diff));
-
     const week: string[] = [];
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday);
@@ -464,14 +435,11 @@ export function AppointmentsPage() {
     const month = base.getMonth();
     const firstDay = new Date(year, month, 1).getDay();
     const totalDays = new Date(year, month + 1, 0).getDate();
-
     const days: { dateStr: string; dayNum: number; isCurrentMonth: boolean }[] = [];
     const offset = firstDay === 0 ? 6 : firstDay - 1;
-
     for (let i = 0; i < offset; i++) {
       days.push({ dateStr: "", dayNum: 0, isCurrentMonth: false });
     }
-
     for (let d = 1; d <= totalDays; d++) {
       const dateStr = `${year}-${(month + 1).toString().padStart(2, "0")}-${d.toString().padStart(2, "0")}`;
       days.push({ dateStr, dayNum: d, isCurrentMonth: true });
@@ -648,7 +616,6 @@ export function AppointmentsPage() {
     setIsSendingWa(r.id);
     const phone = (r.mobile || "").replace(/[^0-9]/g, "");
     const isOverdue = r.dueDate < todayStrIso;
-
     const message = isOverdue
       ? `*Dr. Ghule Dental Care & Root Canal Centre*\n*Gentle Follow-Up & Recall Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nWe noticed your scheduled dental review on *${r.dueDate}* was missed.\n📝 *Purpose:* ${r.purpose}\n\nRegular dental checkups ensure treatment longevity and oral hygiene. Please call us at +91 90678 01333 to reschedule.\n📍 Tathagat Chowk, Ambajogai.`
       : `*Dr. Ghule Dental Care & Root Canal Centre*\n*Dental Appointment & Review Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nThis is a reminder for your upcoming dental visit:\n📅 *Date:* ${r.dueDate}\n📝 *Purpose:* ${r.purpose}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
@@ -690,8 +657,8 @@ export function AppointmentsPage() {
         ))}
       </datalist>
 
-      {/* 1. TOP HEADER - CLEANED */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
+      {/* 1. TOP HEADER - REORGANIZED VERTICAL BUTTON SEQUENCE */}
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <CalendarDays className="size-3 text-blue-600" />
@@ -703,33 +670,33 @@ export function AppointmentsPage() {
           </h1>
         </div>
 
-        <div className="flex flex-col sm:items-end gap-2.5">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setIsBlockModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 px-4 py-2.5 text-xs font-bold text-rose-700 shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-            >
-              <Ban className="size-3.5" />
-              <span>Block Dates</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => openBookModal()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-            >
-              <Plus className="size-3.5" />
-              <span>Book Appointment</span>
-            </button>
-          </div>
+        {/* Reorganized Vertical Sequence: 1. Book Appointment, 2. Reschedule Appointment, 3. Block Dates */}
+        <div className="flex flex-col gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => openBookModal()}
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Plus className="size-3.5 shrink-0" />
+            <span>Book Appointment</span>
+          </button>
 
           <button
             type="button"
             onClick={() => openRescheduleModal()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50/60 hover:from-amber-100 hover:to-orange-100/70 px-4 py-1.5 text-xs font-extrabold text-amber-900 shadow-2xs hover:shadow transition-all cursor-pointer w-full sm:w-auto"
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50/60 hover:from-amber-100 hover:to-orange-100/70 px-4.5 py-2.5 text-xs font-extrabold text-amber-900 shadow-2xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <RefreshCw className="size-3 text-amber-700" />
+            <RefreshCw className="size-3.5 shrink-0 text-amber-700" />
             <span>Reschedule Appointment</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsBlockModalOpen(true)}
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 px-4.5 py-2.5 text-xs font-bold text-rose-700 shadow-xs hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Ban className="size-3.5 shrink-0 text-rose-600" />
+            <span>Block Dates</span>
           </button>
         </div>
       </div>
@@ -787,7 +754,6 @@ export function AppointmentsPage() {
                 </button>
               ))}
             </div>
-
             <div className="flex items-center gap-2">
               <input
                 type="date"
@@ -901,19 +867,16 @@ export function AppointmentsPage() {
                   </span>
                 )}
               </div>
-
               <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto pr-1 space-y-0.5">
                 {TIME_SLOTS_30MIN.map((slot) => {
                   const appsForSlot = filteredAppointments.filter(
                     (a) => a.date === selectedDate && a.timeSlot === slot && a.status !== "Cancelled"
                   );
-
                   return (
                     <div key={slot} className="flex flex-col sm:flex-row sm:items-center py-2.5 gap-2 sm:gap-4 hover:bg-slate-50/80 px-2 rounded-xl transition-colors">
                       <span className="font-mono font-bold text-slate-500 w-20 shrink-0 text-xs text-left">
                         {slot}
                       </span>
-
                       {appsForSlot.length > 0 ? (
                         <div className="flex-1 flex flex-col gap-2">
                           {appsForSlot.map(app => (
@@ -921,7 +884,7 @@ export function AppointmentsPage() {
                               <div>
                                 <div className="flex items-center gap-2">
                                   <p className="font-bold text-slate-900 text-xs sm:text-sm">{app.patientName}</p>
-                                  <span className="rounded-full bg-emerald-100/70 text-emerald-800 border border-emerald-200 text-[10px] px-2 py-0.5 font-bold">
+                                  <span className="rounded-md bg-emerald-100/70 text-emerald-800 border border-emerald-200 text-[9px] px-1.5 py-0.5 font-bold">
                                     {app.status}
                                   </span>
                                   <span className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[9px] px-1.5 py-0.5 font-bold">
@@ -993,7 +956,6 @@ export function AppointmentsPage() {
                   </p>
                 </div>
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-7 gap-3">
                 {currentWeekDates.map((dateStr, i) => {
                   const d = new Date(dateStr);
@@ -1004,7 +966,6 @@ export function AppointmentsPage() {
                   const dayApps = filteredAppointments.filter(
                     (a) => a.date === dateStr && a.status !== "Cancelled"
                   );
-
                   const colPastelGradients = [
                     "from-sky-50/50 to-white",
                     "from-emerald-50/50 to-white",
@@ -1014,7 +975,6 @@ export function AppointmentsPage() {
                     "from-teal-50/50 to-white",
                     "from-rose-50/50 to-white",
                   ];
-
                   return (
                     <div
                       key={dateStr}
@@ -1032,7 +992,6 @@ export function AppointmentsPage() {
                           {dayNum}
                         </span>
                       </div>
-
                       {blocked ? (
                         <div className="flex-1 flex flex-col items-center justify-center p-3 text-center text-rose-700 text-xs font-bold space-y-1">
                           <Ban className="size-4" />
@@ -1073,7 +1032,6 @@ export function AppointmentsPage() {
                               </p>
                             </div>
                           ))}
-
                           <button
                             type="button"
                             onClick={() => openBookModal(dateStr)}
@@ -1102,23 +1060,19 @@ export function AppointmentsPage() {
                   </p>
                 </div>
               </div>
-
               <div className="grid grid-cols-7 gap-1 text-center font-bold text-[11px] text-slate-400 uppercase py-1">
                 <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
               </div>
-
               <div className="grid grid-cols-7 gap-2">
                 {currentMonthDays.map((cell, idx) => {
                   if (!cell.isCurrentMonth) {
                     return <div key={idx} className="h-20 bg-slate-50/40 rounded-xl border border-transparent" />;
                   }
-
                   const blocked = isDateBlocked(cell.dateStr);
                   const dayApps = filteredAppointments.filter(
                     (a) => a.date === cell.dateStr && a.status !== "Cancelled"
                   );
                   const isToday = cell.dateStr === new Date().toISOString().split("T")[0];
-
                   return (
                     <div
                       key={cell.dateStr}
@@ -1137,7 +1091,6 @@ export function AppointmentsPage() {
                         </span>
                         {blocked && <span className="text-[9px] text-rose-600 font-bold">Blocked</span>}
                       </div>
-
                       <div className="overflow-hidden space-y-0.5 mt-1">
                         {dayApps.slice(0, 3).map((a) => (
                           <div
@@ -1178,7 +1131,6 @@ export function AppointmentsPage() {
               {displayedRecalls.length} Filtered Patients
             </span>
           </div>
-
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
@@ -1203,7 +1155,6 @@ export function AppointmentsPage() {
                   displayedRecalls.map((r) => {
                     const isOverdue = r.dueDate < todayStrIso && r.status === "Pending";
                     const isToday = r.dueDate === todayStrIso && r.status === "Pending";
-
                     return (
                       <tr
                         key={r.id}
@@ -1228,11 +1179,9 @@ export function AppointmentsPage() {
                             <span className="text-slate-600">{r.dueDate}</span>
                           )}
                         </td>
-
                         <td className="px-4 py-3.5 font-mono text-slate-500 font-bold">
                           {r.registrationId}
                         </td>
-
                         <td className="px-5 py-3.5">
                           <div>
                             <span className="font-bold text-slate-900 block">{r.patientName}</span>
@@ -1243,17 +1192,14 @@ export function AppointmentsPage() {
                             )}
                           </div>
                         </td>
-
                         <td className="px-4 py-3.5">
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
                             {r.source}
                           </span>
                         </td>
-
                         <td className="px-5 py-3.5 max-w-xs truncate font-medium text-slate-800" title={r.purpose}>
                           {r.purpose}
                         </td>
-
                         <td className="px-4 py-3.5">
                           <span
                             className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
@@ -1267,7 +1213,6 @@ export function AppointmentsPage() {
                             {r.status === "Completed" ? "Visited ✓" : isOverdue ? "Overdue" : "Pending"}
                           </span>
                         </td>
-
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
@@ -1280,7 +1225,6 @@ export function AppointmentsPage() {
                               {isSendingWa === r.id ? <Loader2 className="size-3 animate-spin" /> : <Share2 className="size-3" />}
                               <span>{isSendingWa === r.id ? "Sending..." : "WhatsApp Recall"}</span>
                             </button>
-
                             <button
                               type="button"
                               onClick={() => handleOpenPatientFile(r)}
@@ -1289,7 +1233,6 @@ export function AppointmentsPage() {
                             >
                               <Stethoscope className="size-3.5" />
                             </button>
-
                             <button
                               type="button"
                               onClick={() => handleToggleRecallStatus(r)}
@@ -1339,7 +1282,6 @@ export function AppointmentsPage() {
               <label className="block font-bold text-foreground">
                 Patient Name & Unique Registration ID *
               </label>
-
               {activePatient ? (
                 <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 flex items-center justify-between shadow-2xs">
                   <div>
@@ -1368,7 +1310,6 @@ export function AppointmentsPage() {
                       className="w-full bg-transparent text-xs outline-none"
                     />
                   </div>
-
                   {matchingPatients.length > 0 && (
                     <div className="max-h-40 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1 shadow-inner">
                       {matchingPatients.map((p) => (
@@ -1394,7 +1335,6 @@ export function AppointmentsPage() {
                       ))}
                     </div>
                   )}
-
                   {patientSearchTerm && matchingPatients.length === 0 && (
                     <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-[11px] text-amber-700 font-semibold flex items-center gap-2">
                       <AlertCircle className="size-4 shrink-0" />
@@ -1416,7 +1356,6 @@ export function AppointmentsPage() {
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-mono font-bold text-primary"
                 />
               </div>
-
               <div>
                 <label className="block font-bold mb-1">Purpose *</label>
                 <input
@@ -1427,7 +1366,6 @@ export function AppointmentsPage() {
                   className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-slate-700"
                 />
               </div>
-
               <div>
                 <label className="block font-bold mb-1">Assigned Doctor *</label>
                 <select
@@ -1454,7 +1392,6 @@ export function AppointmentsPage() {
                   </span>
                 )}
               </div>
-
               {isDateBlocked(bookDate) ? (
                 <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700 font-bold flex items-center gap-2 text-xs my-2">
                   <Ban className="size-4" /> This date is currently blocked. Scheduling is disabled.
@@ -1469,7 +1406,6 @@ export function AppointmentsPage() {
                       {morningSlots.map((slot) => {
                         const isSelected = bookTimeSlots.includes(slot);
                         const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp?.id);
-
                         return (
                           <button
                             key={slot}
@@ -1492,7 +1428,6 @@ export function AppointmentsPage() {
                       })}
                     </div>
                   </div>
-
                   <div className="space-y-1 pt-1">
                     <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                       <Sunset className="size-3 text-orange-500" /> Afternoon:
@@ -1501,7 +1436,6 @@ export function AppointmentsPage() {
                       {afternoonSlots.map((slot) => {
                         const isSelected = bookTimeSlots.includes(slot);
                         const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp?.id);
-
                         return (
                           <button
                             key={slot}
@@ -1524,7 +1458,6 @@ export function AppointmentsPage() {
                       })}
                     </div>
                   </div>
-
                   <div className="space-y-1 pt-1">
                     <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                       <Moon className="size-3 text-indigo-500" /> Evening:
@@ -1533,7 +1466,6 @@ export function AppointmentsPage() {
                       {eveningSlots.map((slot) => {
                         const isSelected = bookTimeSlots.includes(slot);
                         const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp?.id);
-
                         return (
                           <button
                             key={slot}
@@ -1632,7 +1564,6 @@ export function AppointmentsPage() {
                     className="w-full bg-transparent text-xs outline-none"
                   />
                 </div>
-
                 <div className="space-y-1.5 max-h-64 overflow-y-auto pr-1">
                   {activeRescheduleCandidates.length === 0 ? (
                     <p className="text-center py-6 text-slate-400 font-medium">No matching active appointments to reschedule.</p>
@@ -1686,7 +1617,6 @@ export function AppointmentsPage() {
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-amber-500 font-mono font-bold text-slate-900"
                     />
                   </div>
-
                   <div>
                     <label className="block font-bold mb-1">Purpose *</label>
                     <input
@@ -1697,7 +1627,6 @@ export function AppointmentsPage() {
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-amber-500 font-semibold text-slate-700"
                     />
                   </div>
-
                   <div>
                     <label className="block font-bold mb-1">Assigned Doctor *</label>
                     <select
@@ -1724,7 +1653,6 @@ export function AppointmentsPage() {
                       </span>
                     )}
                   </div>
-
                   {isDateBlocked(bookDate) ? (
                     <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700 font-bold flex items-center gap-2 text-xs my-2">
                       <Ban className="size-4" /> This date is currently blocked. Scheduling is disabled.
@@ -1739,7 +1667,6 @@ export function AppointmentsPage() {
                           {morningSlots.map((slot) => {
                             const isSelected = bookTimeSlots.includes(slot);
                             const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp.id);
-
                             return (
                               <button
                                 key={slot}
@@ -1762,7 +1689,6 @@ export function AppointmentsPage() {
                           })}
                         </div>
                       </div>
-
                       <div className="space-y-1 pt-1">
                         <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                           <Sunset className="size-3 text-orange-500" /> Afternoon:
@@ -1771,7 +1697,6 @@ export function AppointmentsPage() {
                           {afternoonSlots.map((slot) => {
                             const isSelected = bookTimeSlots.includes(slot);
                             const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp.id);
-
                             return (
                               <button
                                 key={slot}
@@ -1794,7 +1719,6 @@ export function AppointmentsPage() {
                           })}
                         </div>
                       </div>
-
                       <div className="space-y-1 pt-1">
                         <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                           <Moon className="size-3 text-indigo-500" /> Evening:
@@ -1803,7 +1727,6 @@ export function AppointmentsPage() {
                           {eveningSlots.map((slot) => {
                             const isSelected = bookTimeSlots.includes(slot);
                             const isOccupied = checkSlotOverlap(bookDate, slot, bookDoctor, targetRescheduleApp.id);
-
                             return (
                               <button
                                 key={slot}
@@ -1880,11 +1803,9 @@ export function AppointmentsPage() {
                 <X className="size-4" />
               </button>
             </div>
-
             <p className="text-muted-foreground">
               Block appointments for a single day or date range (From – To). Patients will not be booked on these dates.
             </p>
-
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold mb-1">From Date</label>
@@ -1905,7 +1826,6 @@ export function AppointmentsPage() {
                 />
               </div>
             </div>
-
             <div>
               <label className="block font-bold mb-1">Reason for Blocking</label>
               <input
@@ -1916,7 +1836,6 @@ export function AppointmentsPage() {
                 className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-destructive"
               />
             </div>
-
             <div className="flex justify-end gap-2 pt-2 border-t border-border">
               <button
                 type="button"
