@@ -77,7 +77,7 @@ export function AuthenticatedLayout() {
     return pts.find((p) => String(p.id) === String(lockedId)) || null;
   });
 
-  // Continuous Day, Date and Time
+  // Continuous Concise Day, Date and Time
   const [liveClock, setLiveClock] = useState(new Date());
 
   useEffect(() => {
@@ -85,15 +85,14 @@ export function AuthenticatedLayout() {
     return () => clearInterval(timer);
   }, []);
 
-  const formattedGlobalClock = liveClock.toLocaleDateString("en-IN", {
-    weekday: "long",
+  const conciseClock = liveClock.toLocaleDateString("en-IN", {
+    weekday: "short",
     day: "numeric",
-    month: "long",
+    month: "short",
     year: "numeric",
   }) + " · " + liveClock.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
     hour12: true,
   });
 
@@ -444,8 +443,8 @@ export function AuthenticatedLayout() {
           >
             <Menu className="size-6" />
           </button>
-          <div className="size-9 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-slate-100 flex items-center justify-center">
-            <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="size-full object-cover" />
+          <div className="size-9 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-white flex items-center justify-center">
+            <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="w-full h-full object-contain" />
           </div>
           <div>
             <h1 className="text-xs font-extrabold leading-tight text-slate-900">ClinicDesk</h1>
@@ -492,8 +491,8 @@ export function AuthenticatedLayout() {
         <div className="space-y-4 p-4 pb-24">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-slate-100 flex items-center justify-center">
-                <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="size-full object-cover" />
+              <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-white flex items-center justify-center">
+                <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="w-full h-full object-contain" />
               </div>
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900">ClinicDesk</h2>
@@ -600,8 +599,8 @@ export function AuthenticatedLayout() {
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)] z-30">
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-3 p-2.5 bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl border border-slate-200/60 shadow-2xs">
-            <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-slate-100 flex items-center justify-center">
-              <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="size-full object-cover" />
+            <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-white flex items-center justify-center">
+              <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0">
               <h1 className="text-xs font-extrabold leading-tight text-slate-900 truncate">
@@ -748,19 +747,17 @@ export function AuthenticatedLayout() {
       {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-28 lg:pb-10 space-y-4">
         
-        {/* Centralized Clinic Header & Right-Aligned Live Clock Banner */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-slate-200 bg-white px-5 py-3.5 rounded-2xl shadow-xs">
-          <div className="text-center sm:text-left flex-1 min-w-0">
-            <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 truncate">
-              Dr. Ghule Dental Care & Root Canal Centre
-            </h2>
-            <p className="text-[10px] sm:text-[11px] font-semibold text-blue-600 tracking-wide mt-0.5 truncate">
-              Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 font-mono font-bold text-xs text-slate-700 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-2xs shrink-0">
-            <Clock className="size-3.5 text-blue-600" />
-            <span>{formattedGlobalClock}</span>
+        {/* Absolute Centered Prominent Clinic Header & Below-Tagline Concise Clock */}
+        <div className="flex flex-col items-center justify-center text-center gap-1.5 bg-white px-6 py-4 rounded-2xl border border-slate-200/90 shadow-xs">
+          <h2 className="text-base sm:text-lg lg:text-xl font-black tracking-tight bg-gradient-to-r from-indigo-800 via-blue-800 to-purple-800 bg-clip-text text-transparent">
+            Dr. Ghule Dental Care & Root Canal Centre
+          </h2>
+          <p className="text-xs sm:text-sm font-bold text-indigo-600 tracking-wide">
+            Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants
+          </p>
+          <div className="inline-flex items-center gap-1.5 font-mono font-bold text-[11px] text-slate-600 bg-slate-50 px-3 py-1 rounded-full border border-slate-200/80 shadow-2xs mt-1">
+            <Clock className="size-3 text-blue-600" />
+            <span>{conciseClock}</span>
           </div>
         </div>
 
