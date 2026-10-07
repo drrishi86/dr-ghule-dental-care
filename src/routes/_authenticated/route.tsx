@@ -61,6 +61,39 @@ export const Route = createFileRoute("/_authenticated")({
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
+// Zero-Storage Pure Web Audio Medical Alert Chime
+const playMedicalAlertChime = () => {
+  try {
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+
+    // First Note: 587.33 Hz (D5) - Soft caution
+    const osc1 = ctx.createOscillator();
+    const gain1 = ctx.createGain();
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(587.33, ctx.currentTime);
+    gain1.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain1.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    osc1.start();
+    osc1.stop(ctx.currentTime + 0.35);
+
+    // Second Note: 880 Hz (A5) - High alertness chime
+    const osc2 = ctx.createOscillator();
+    const gain2 = ctx.createGain();
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+    gain2.gain.setValueAtTime(0.08, ctx.currentTime + 0.12);
+    gain2.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55);
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
+    osc2.start(ctx.currentTime + 0.12);
+    osc2.stop(ctx.currentTime + 0.55);
+  } catch {}
+};
+
 export function AuthenticatedLayout() {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
@@ -81,12 +114,15 @@ export function AuthenticatedLayout() {
   const [showPatientBanner, setShowPatientBanner] = useState(false);
   const bannerTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const triggerPatientBanner = () => {
+  const triggerPatientBanner = (hasAlerts: boolean) => {
     setShowPatientBanner(true);
+    if (hasAlerts) {
+      playMedicalAlertChime();
+    }
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     bannerTimerRef.current = setTimeout(() => {
       setShowPatientBanner(false);
-    }, 6000); // Automatically dismisses after 6 seconds
+    }, 6000); // Auto-dismiss after 6 seconds
   };
 
   // Continuous Concise Day, Date and Time
@@ -124,24 +160,12 @@ export function AuthenticatedLayout() {
       const pts = getLocalPatients();
       const matched = pts.find((p) => String(p.id) === String(lockedId));
       setActivePatient(matched || null);
+      return matched || null;
     } else {
       setActivePatient(null);
+      return null;
     }
   };
-
-  useEffect(() => {
-    const handlePatientChange = () => {
-      updateActivePatientFromStorage();
-      triggerPatientBanner();
-    };
-
-    updateActivePatientFromStorage();
-    window.addEventListener("clinic_active_patient_changed", handlePatientChange);
-    return () => {
-      window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
-      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
-    };
-  }, []);
 
   // Aggregated Medical Conditions Parser for Active Patient
   const patientMedicalAlerts = useMemo(() => {
@@ -197,6 +221,27 @@ export function AuthenticatedLayout() {
 
     return Array.from(new Set(rawList.filter(Boolean)));
   }, [activePatient]);
+
+  useEffect(() => {
+    const handlePatientChange = () => {
+      const currentPt = updateActivePatientFromStorage();
+      if (currentPt) {
+        const hasAlerts = Boolean(
+          (currentPt as any).medicalHistory &&
+          String((currentPt as any).medicalHistory).trim() !== "" &&
+          String((currentPt as any).medicalHistory).trim() !== "[]"
+        );
+        triggerPatientBanner(hasAlerts);
+      }
+    };
+
+    updateActivePatientFromStorage();
+    window.addEventListener("clinic_active_patient_changed", handlePatientChange);
+    return () => {
+      window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const checkSupabaseHeartbeat = async () => {
@@ -616,7 +661,6 @@ export function AuthenticatedLayout() {
       {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR ---------------- */}
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)] z-30">
         <div className="p-4 space-y-3">
-          {/* Prominent ClinicDesk Header */}
           <div className="flex items-center gap-3 p-3 bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 rounded-2xl border border-slate-200/80 shadow-xs">
             <div className="size-11 rounded-2xl overflow-hidden shadow-xs ring-2 ring-indigo-500/25 shrink-0 bg-white flex items-center justify-center p-0.5">
               <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="w-full h-full object-contain" />
@@ -663,7 +707,6 @@ export function AuthenticatedLayout() {
             )}
           </div>
 
-          {/* Dominant Sidebar Navigation */}
           <nav className="space-y-1">
             {visibleNavLinks.map((item) => {
               const active = currentPath === item.path;
