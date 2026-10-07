@@ -1,4 +1,4 @@
-/* 1. Import the full weights for Inter (Body) and Plus Jakarta Sans (Titles) */
+/* 1. Google Fonts: Inter (Body & Numbers) + Plus Jakarta Sans (Headings) */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
 @import "tailwindcss" source(none);
@@ -55,15 +55,16 @@
 :root {
   --radius: 0.85rem;
   
-  --brand: #2563eb;
-  --brand-deep: #1d4ed8;
-  --cream: #f8fafc;
-  --surface: #ffffff;
-  --ink: #0f172a;
-  --soft: #64748b;
-  --mint: #10b981;
-  --peach: #ea580c;
-  --lilac: #8b5cf6;
+  /* Executive Sapphire & Platinum Luxe Palette */
+  --brand: #2563eb;       /* Royal Sapphire */
+  --brand-deep: #1d4ed8;  /* Deep Sapphire Accent */
+  --cream: #f8fafc;       /* Crisp Platinum Slate-50 */
+  --surface: #ffffff;     /* Pure Porcelain Card White */
+  --ink: #0f172a;         /* High-Contrast Slate-900 */
+  --soft: #64748b;        /* Muted Slate-500 */
+  --mint: #10b981;        /* Clinical Emerald */
+  --peach: #f59e0b;       /* Warm Amber */
+  --lilac: #8b5cf6;       /* Violet Highlight */
   
   --background: var(--cream);
   --foreground: var(--ink);
@@ -81,7 +82,7 @@
   --accent-foreground: var(--brand-deep);
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
+  --border: #e2e8f0;      /* Platinum Slate-200 Divider */
   --input: #e2e8f0;
   --ring: var(--brand);
 }
@@ -115,9 +116,9 @@
 }
 
 /* =========================================================
-   GLOBAL BUTTON GRADIENT OVERRIDE
-   Transforms primary blue-to-indigo buttons into 
-   Indigo-to-Purple (#4f46e5 to #9333ea) in one go
+   INDIGO-TO-PURPLE BUTTON GRADIENTS
+   Strictly locked to ensure all front-page action buttons
+   retain their rich #4f46e5 -> #9333ea gradient
    ========================================================= */
 .from-blue-600 {
   --tw-gradient-from: #4f46e5 !important;
@@ -132,12 +133,14 @@
   --tw-gradient-to: #7e22ce !important;
 }
 
-/* UI Overrides */
+/* =========================================================
+   EXECUTIVE SAPPHIRE & PLATINUM LUXE CARD STYLING
+   ========================================================= */
 @utility clay-card {
   background: #ffffff;
-  box-shadow: 0 4px 24px -6px rgba(15, 23, 42, 0.06), 0 0 1px rgba(15, 23, 42, 0.1);
-  border: 1px solid rgba(226, 232, 240, 0.8);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  transition: box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s ease, transform 0.2s ease;
 }
 
 @utility clay-chip {
@@ -147,10 +150,10 @@
 }
 
 @utility clay-btn {
-  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 4px 14px -2px rgba(79, 70, 229, 0.25);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   &:hover {
-    box-shadow: 0 6px 16px -2px rgba(79, 70, 229, 0.35);
+    box-shadow: 0 6px 18px -2px rgba(79, 70, 229, 0.35);
     transform: translateY(-1px);
   }
   &:active {
@@ -161,11 +164,12 @@
 
 @utility clay-input {
   border: 1px solid #e2e8f0;
+  background-color: #ffffff;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02) inset;
   transition: all 0.2s ease;
   &:focus {
-    border-color: var(--ring);
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     outline: none;
   }
 }
