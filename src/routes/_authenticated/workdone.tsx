@@ -57,7 +57,6 @@ import {
   upsertAppointmentToCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
-import { generateAndSharePDF } from "@/lib/pdfShare";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
@@ -285,6 +284,7 @@ function WorkdoneClientOnly() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
+  const [viewingLabOrder, setViewingLabOrder] = useState<LabOrderRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   // Popups State
@@ -336,7 +336,10 @@ function WorkdoneClientOnly() {
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
 
-  const [selectedPatientId, setSelectedPatientId] = useState<string>("");
+  const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
+    if (typeof window === "undefined") return "";
+    return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+  });
   const [workLogRows, setWorkLogRows] = useState<WorkLogEntry[]>([]);
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
 
@@ -481,7 +484,7 @@ function WorkdoneClientOnly() {
         openNewWorkdone(lockedId || "");
       }
     }
-  }, [loading, workdoneRecords]);
+  }, [loading]);
 
   // Actions
   const loadPlannedProceduresForPatient = (patId: string) => {
@@ -585,7 +588,7 @@ function WorkdoneClientOnly() {
     setActivePatientId(pId);
     if (pId) localStorage.setItem("clinic_active_patient_id", pId);
 
-    if (pId && Array.isArray(workdoneRecords)) {
+    if (pId && Array.isArray(workdoneRecords) && workdoneRecords.length > 0) {
       const existingTodayId = (typeof getSameDayRecordId === "function")
         ? getSameDayRecordId(workdoneRecords, pId)
         : getSameDayWorkdoneId(workdoneRecords, pId);
@@ -886,7 +889,7 @@ function WorkdoneClientOnly() {
   };
 
   const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}[cite: 6]\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -2216,6 +2219,76 @@ function WorkdoneClientOnly() {
             }}
           />
         </div>
+      )}
+
+      {/* Centralized Follow-Up Modal */}
+      <FollowUpModal
+        isOpen={isFollowUpModalOpen}
+        onClose={() => setIsFollowUpModalOpen(false)}
+        patients={patients}
+        defaultPatient={followUpPatient}
+        onSaved={async (newAppt) => {
+          if (isModalOpen && workLogRows.length > 0) {
+            const lastIdx = workLogRows.length - 1;
+            setWorkLogRows(
+              workLogRows.map((row, i) =>
+                i === lastIdx
+                  ? {
+                      ...row,
+                      nextAppointmentDate: newAppt.date,
+                      nextAppointmentSlot: newAppt.timeSlot,
+                    }
+                  : row
+              )
+            );
+          }
+          const cloudPts = await syncPatientsFromCloud();
+          if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
+        }}
+      />
+
+      {/* Tooth Arch Selector Modal for Workdone Main Grid */}
+      {workdoneToothTarget && (
+        <ToothSelectorModal
+          isOpen={Boolean(workdoneToothTarget)}
+          onClose={() => setWorkdoneToothTarget(null)}
+          initialValue={workLogRows.find((r) => r.id === workdoneToothTarget)?.toothNo || ""}
+          onSelectTeeth={(teethStr) => {
+            handleUpdateRow(workdoneToothTarget, "toothNo", teethStr);
+            setWorkdoneToothTarget(null);
+          }}
+        />
+      )}
+
+      {/* Tooth Arch Selector Modal for Implant Sites */}
+      {implantToothTarget && (
+        <ToothSelectorModal
+          isOpen={Boolean(implantToothTarget)}
+          onClose={() => setImplantToothTarget(null)}
+          initialValue={
+            workLogRows
+              .find((r) => r.id === implantToothTarget?.rowId)
+              ?.implants?.find((it) => it.id === implantToothTarget?.subId)?.toothNo || ""
+          }
+          onSelectTeeth={(teethStr) => {
+            if (implantToothTarget) {
+              setWorkLogRows(
+                workLogRows.map((r) => {
+                  if (r.id === implantToothTarget.rowId) {
+                    const currentImplants = r.implants || [];
+                    return {
+                      ...r,
+                      implants: currentImplants.map((item) =>
+                        item.id === implantToothTarget.subId ? { ...item, toothNo: teethStr } : item
+                      ),
+                    };
+                  }
+                  return r;
+                })
+              );
+            }
+          }}
+        />
       )}
 
       {/* 9. REFINED CLINICAL VIEWER FOR WORKDONE RECORD */}
