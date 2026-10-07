@@ -435,7 +435,7 @@ export function AuthenticatedLayout() {
       
       {/* ---------------- 1. MOBILE TOP HEADER ---------------- */}
       <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
@@ -444,12 +444,12 @@ export function AuthenticatedLayout() {
           >
             <Menu className="size-6" />
           </button>
-          <div className="size-9 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
-            DG
+          <div className="size-9 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-slate-100 flex items-center justify-center">
+            <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="size-full object-cover" />
           </div>
-          <div className="min-w-0">
-            <h1 className="text-[11px] font-extrabold leading-tight text-slate-900 truncate">Dr. Ghule Dental Care & Root Canal Centre</h1>
-            <p className="text-[9px] text-blue-600 font-semibold truncate">Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants</p>
+          <div>
+            <h1 className="text-xs font-extrabold leading-tight text-slate-900">ClinicDesk</h1>
+            <p className="text-[9px] text-blue-600 font-semibold">Practice Portal</p>
           </div>
         </div>
 
@@ -491,13 +491,13 @@ export function AuthenticatedLayout() {
       >
         <div className="space-y-4 p-4 pb-24">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
-                DG
+            <div className="flex items-center gap-3">
+              <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-slate-100 flex items-center justify-center">
+                <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="size-full object-cover" />
               </div>
-              <div className="min-w-0">
-                <h2 className="text-xs font-extrabold text-slate-900 truncate">Dr. Ghule Dental Care & Root Canal Centre</h2>
-                <p className="text-[9px] text-blue-600 font-semibold truncate">Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants</p>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">ClinicDesk</h2>
+                <p className="text-[10px] text-blue-600 font-semibold">{user.name}</p>
               </div>
             </div>
             <button
@@ -600,15 +600,15 @@ export function AuthenticatedLayout() {
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)] z-30">
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-3 p-2.5 bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl border border-slate-200/60 shadow-2xs">
-            <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-xs ring-2 ring-blue-500/25 shrink-0">
-              DG
+            <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-slate-100 flex items-center justify-center">
+              <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="size-full object-cover" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-[11px] font-extrabold leading-tight text-slate-900 truncate">
-                Dr. Ghule Dental Care & Root Canal Centre
+              <h1 className="text-xs font-extrabold leading-tight text-slate-900 truncate">
+                ClinicDesk
               </h1>
-              <p className="text-[9px] text-blue-600 font-semibold tracking-tight truncate mt-0.5">
-                Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants
+              <p className="text-[10px] text-blue-600 font-semibold tracking-tight truncate mt-0.5">
+                Practice Portal
               </p>
             </div>
           </div>
@@ -748,13 +748,20 @@ export function AuthenticatedLayout() {
       {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-28 lg:pb-10 space-y-4">
         
-        {/* Continuous Global Clock Bar */}
-        <div className="flex items-center justify-between pb-2 text-xs text-slate-500 border-b border-slate-100">
-          <div className="flex items-center gap-1.5 font-mono font-bold text-slate-700">
+        {/* Centralized Clinic Header & Right-Aligned Live Clock Banner */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pb-3 border-b border-slate-200 bg-white px-5 py-3.5 rounded-2xl shadow-xs">
+          <div className="text-center sm:text-left flex-1 min-w-0">
+            <h2 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-900 truncate">
+              Dr. Ghule Dental Care & Root Canal Centre
+            </h2>
+            <p className="text-[10px] sm:text-[11px] font-semibold text-blue-600 tracking-wide mt-0.5 truncate">
+              Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 font-mono font-bold text-xs text-slate-700 bg-slate-50 px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-2xs shrink-0">
             <Clock className="size-3.5 text-blue-600" />
             <span>{formattedGlobalClock}</span>
           </div>
-          <span className="text-[11px] text-slate-400 font-medium">Dr. Ghule Dental Care & Root Canal Centre</span>
         </div>
 
         {/* Global Patient Banner - Only shown when a specific patient is genuinely active */}
