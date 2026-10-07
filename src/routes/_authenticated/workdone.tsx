@@ -166,6 +166,20 @@ const DEFAULT_PROSTHESIS_TYPES = [
   "Clear Aligners Stage Setup",
 ];
 
+const DEFAULT_IMPLANT_PROSTHESIS = [
+  "Screw-Retained Zirconia Crown",
+  "Cement-Retained Zirconia Crown",
+  "Screw-Retained PFM Crown",
+  "Cement-Retained PFM Crown",
+  "Implant Supported Overdenture (Ball/Locator)",
+  "Hybrid Denture (Milled Bar/All-on-X)",
+  "MUA Supported Full Arch Prosthesis",
+  "Custom Titanium Abutment + Crown",
+  "Ti-Base Supported Crown",
+  "Temporary PMMA Crown",
+  "Cast Partial Denture over Implants"
+];
+
 const DEFAULT_INITIAL_STAGES = [
   "Impression Sent",
   "Metal Try-in",
@@ -298,6 +312,9 @@ function WorkdoneClientOnly() {
   const [shadeListMaster, setShadeListMaster] = useState<string[]>([]);
   const [initialStagesList, setInitialStagesList] = useState<string[]>(DEFAULT_INITIAL_STAGES);
   const [labInstructionsList, setLabInstructionsList] = useState<string[]>(DEFAULT_INSTRUCTIONS);
+  
+  // NEW MASTER LIST FOR IMPLANT SPECIFICATIONS
+  const [implantProsthesisList, setImplantProsthesisList] = useState<string[]>(DEFAULT_IMPLANT_PROSTHESIS);
 
   // HD Interactive Canvas Shade Mapper State & Complete Tool Set
   const [isShadeMapModalOpen, setIsShadeMapModalOpen] = useState(false);
@@ -390,6 +407,9 @@ function WorkdoneClientOnly() {
             }
             if (row.key === "prosthesis_types" && Array.isArray(row.value) && row.value.length > 0) {
               setProsthListMaster(row.value);
+            }
+            if (row.key === "implant_prosthesis_options" && Array.isArray(row.value) && row.value.length > 0) {
+              setImplantProsthesisList(row.value);
             }
             if (row.key === "shade_guide" && Array.isArray(row.value) && row.value.length > 0) {
               setShadeListMaster(row.value);
@@ -775,37 +795,6 @@ function WorkdoneClientOnly() {
     const updated = labInstructionsList.filter((i) => i !== instToRemove);
     setLabInstructionsList(updated);
     await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
-  };
-
-  const saveImplantMasterEntry = async (key: string, value: string, category: string) => {
-    if (!value.trim()) return;
-    try {
-      if (category === "bone_graft_library") {
-        if (!boneGrafts.some(g => (g.name || g) === value)) {
-          const updated = [...boneGrafts, value];
-          setBoneGrafts(updated);
-          await supabase.from("clinic_settings").upsert({ key, value: updated });
-        }
-      } else if (category === "membrane_library") {
-        if (!membranes.some(m => (m.name || m) === value)) {
-          const updated = [...membranes, value];
-          setMembranes(updated);
-          await supabase.from("clinic_settings").upsert({ key, value: updated });
-        }
-      } else if (category === "suture_library") {
-        if (!sutures.some(s => (s.name || s) === value)) {
-          const updated = [...sutures, value];
-          setSutures(updated);
-          await supabase.from("clinic_settings").upsert({ key, value: updated });
-        }
-      } else if (category === "implant_library") {
-        const updated = [...implantLibraries, { companyName: value, implantSystem: value }];
-        setImplantLibraries(updated);
-        await supabase.from("clinic_settings").upsert({ key, value: updated });
-      }
-    } catch (e) {
-      console.error(`Failed to save to master library ${category}:`, e);
-    }
   };
 
   const handleSaveLabOrder = async () => {
@@ -1225,10 +1214,8 @@ function WorkdoneClientOnly() {
                       const firstAb = matchedSys.abutmentTypes.split(/[|,]/)[0]?.trim();
                       if (firstAb && !updatedItem.abutmentType) updatedItem.abutmentType = firstAb;
                     }
-                    if (matchedSys.prosthesisTypes) {
-                      const firstPr = matchedSys.prosthesisTypes.split(/[|,]/)[0]?.trim();
-                      if (firstPr && !updatedItem.prosthesisType) updatedItem.prosthesisType = firstPr;
-                    }
+                    // prosthesisType is no longer auto-filled from implantSystem 
+                    // because the libraries were decoupled in master entries.
                   }
                 }
                 return updatedItem;
@@ -2995,7 +2982,7 @@ function WorkdoneClientOnly() {
                                               className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold outline-none focus:border-sky-600 shadow-2xs"
                                             >
                                               <option value="">--Select--</option>
-                                              {prosthListMaster.map((pr) => <option key={pr} value={pr}>{pr}</option>)}
+                                              {implantProsthesisList.map((pr) => <option key={pr} value={pr}>{pr}</option>)}
                                             </select>
                                           </div>
                                         </div>
