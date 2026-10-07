@@ -273,6 +273,14 @@ function BillingClientOnly() {
     setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
   }, []);
 
+  // Standardize Modal Close
+  const closeBillModal = () => {
+    setIsModalOpen(false);
+    setNewPaymentAmount("");
+    setIsSplitMode(false);
+    setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
+  };
+
   // Autofetches treatments from Treatment Plan dynamically with safe overrides
   const populateBillFormForPatient = (
     patId: string,
@@ -341,31 +349,35 @@ function BillingClientOnly() {
         charges: Number(it?.cost || it?.charges || 0),
       }));
     } else if (patPlans.length > 0) {
-      // Autofetch latest plan procedures dynamically
+      // Autofetch latest plan procedures dynamically ONLY if it's a recent plan (last 14 days)
       const latestPlan = patPlans[0];
-      setBillDiscount(latestPlan?.discount || 0);
+      const planDateMs = new Date(String(latestPlan.date || "").split("/").reverse().join("-")).getTime();
+      const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
+      
+      if (planDateMs >= fourteenDaysAgo) {
+        setBillDiscount(latestPlan?.discount || 0);
+        let procs: any[] = [];
+        if (Array.isArray(latestPlan?.procedures)) {
+          procs = latestPlan.procedures;
+        } else if (typeof latestPlan?.procedures === "string") {
+          try {
+            const parsed = JSON.parse(latestPlan.procedures);
+            if (Array.isArray(parsed)) procs = parsed;
+          } catch {}
+        } else if (Array.isArray(latestPlan?.items)) {
+          procs = latestPlan.items;
+        }
 
-      let procs: any[] = [];
-      if (Array.isArray(latestPlan?.procedures)) {
-        procs = latestPlan.procedures;
-      } else if (typeof latestPlan?.procedures === "string") {
-        try {
-          const parsed = JSON.parse(latestPlan.procedures);
-          if (Array.isArray(parsed)) procs = parsed;
-        } catch {}
-      } else if (Array.isArray(latestPlan?.items)) {
-        procs = latestPlan.items;
+        rows = procs.filter(Boolean).map((proc: any, idx: number) => {
+          const procName = proc?.procedure || proc?.procedureName || proc?.treatmentName || "Dental Procedure";
+          const tooth = proc?.toothNo || proc?.tooth;
+          return {
+            id: `brow_${Date.now()}_${idx}`,
+            treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
+            charges: Number(proc?.cost || proc?.charges || 0),
+          };
+        });
       }
-
-      rows = procs.filter(Boolean).map((proc: any, idx: number) => {
-        const procName = proc?.procedure || proc?.procedureName || proc?.treatmentName || "Dental Procedure";
-        const tooth = proc?.toothNo || proc?.tooth;
-        return {
-          id: `brow_${Date.now()}_${idx}`,
-          treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
-          charges: Number(proc?.cost || proc?.charges || 0),
-        };
-      });
     }
 
     if (rows.length === 0) {
@@ -373,7 +385,7 @@ function BillingClientOnly() {
         {
           id: `brow_${Date.now()}_1`,
           treatment: "Dental Procedure",
-          charges: pat?.treatmentCharges || 0,
+          charges: 0,
         },
       ];
     }
@@ -397,7 +409,22 @@ function BillingClientOnly() {
     if (!selectedPatientId) return;
     setEditingBillNo(null);
     setActiveBillId(null);
-    populateBillFormForPatient(selectedPatientId, null);
+    
+    // Explicitly wipe the form to give a true blank slate for the new episode
+    setConsultationFee(200);
+    setIopaFee(0);
+    setBillDiscount(0);
+    setHistoricalReceipts([]);
+    setNewPaymentAmount("");
+    setIsSplitMode(false);
+    setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
+    setTreatmentRows([
+      {
+        id: `brow_${Date.now()}_1`,
+        treatment: "Dental Procedure",
+        charges: 0,
+      }
+    ]);
   };
 
   const openGenerateBill = (patIdToUse?: string, currentBills = bills) => {
@@ -424,7 +451,7 @@ function BillingClientOnly() {
       const safeBills = Array.isArray(currentBills) ? currentBills.filter(Boolean) : [];
       const existingBill = getActiveOrLatestBillForPatient(safeBills, patId);
 
-      // If existing bill is ongoing with balance, reload it; otherwise generate fresh encounter
+      // If existing bill is ongoing with balance, reload it
       if (existingBill && Number(existingBill.balanceDue || (existingBill as any).outstanding_balance || 0) > 0) {
         loadExistingBillIntoForm(existingBill);
         return;
@@ -647,6 +674,7 @@ function BillingClientOnly() {
   const paymentTodayNum = Number(newPaymentAmount) || 0;
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
+  const remainingBalanceBeforeToday = Math.max(0, totalAmount - historicalPaidTotal);
 
   // REFACTORED TO SUPPORT 3 ACTIONS: save, print, whatsapp
   const handleSaveBill = async (action: "save" | "print" | "whatsapp" = "save") => {
@@ -826,7 +854,7 @@ function BillingClientOnly() {
         })
         .catch(console.error);
 
-      // Reconcile total patient balance across all bills
+      // Reconcile total patient balance across all bills to keep master dashboard accurate
       const allPatientBills = updatedBills.filter((b) => b && String(b.patientId) === String(patId));
       const totalAllBillsDue = allPatientBills.reduce((s, b) => s + (Number(b.balanceDue) || 0), 0);
       const totalAllBillsPaid = allPatientBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
@@ -851,19 +879,15 @@ function BillingClientOnly() {
       } catch {}
       setActivePatientId(patId);
 
-      setNewPaymentAmount("");
-      setIsSplitMode(false);
-      setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
-
       if (action === "whatsapp") {
         await sendInvoiceWhatsApp(billRecord);
         setIsSavingAndSendingWa(false);
-        setIsModalOpen(false);
+        closeBillModal();
       } else {
-        setIsModalOpen(false);
+        closeBillModal();
         if (action === "print") {
           setViewingBill(billRecord);
-          setTimeout(() => window.print(), 300);
+          setTimeout(() => window.print(), 600); // 600ms ensures React renders the modal before print dialog opens
         }
       }
     }
@@ -924,6 +948,7 @@ function BillingClientOnly() {
     }
   };
 
+  // Un-grouped Ledger list: Every individual bill gets its own row.
   const safeFilteredBills = useMemo(() => {
     const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
     return safeBills.filter((b) => {
@@ -944,6 +969,10 @@ function BillingClientOnly() {
         bNo.includes(term) ||
         bDate.includes(term)
       );
+    }).sort((a, b) => {
+      const timeA = new Date(String(a?.date || "").split("/").reverse().join("-")).getTime() || 0;
+      const timeB = new Date(String(b?.date || "").split("/").reverse().join("-")).getTime() || 0;
+      return timeB - timeA;
     });
   }, [bills, patients, searchTerm]);
 
@@ -1181,6 +1210,7 @@ function BillingClientOnly() {
                 {editingBillNo && (
                   <button
                     onClick={handleStartFreshEpisode}
+                    title="Start a fresh billing episode with zero balance for new treatment plans."
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-[10px] font-extrabold border border-blue-200 cursor-pointer transition shadow-2xs"
                   >
                     <FolderPlus className="size-3.5" />
@@ -1188,7 +1218,7 @@ function BillingClientOnly() {
                   </button>
                 )}
                 <button
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeBillModal}
                   className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200"
                 >
                   <X className="size-5" />
@@ -1414,13 +1444,26 @@ function BillingClientOnly() {
                         <div>
                            <div className="flex items-center justify-between mb-1">
                              <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
-                             <button
-                               type="button"
-                               onClick={() => setIsSplitMode(!isSplitMode)}
-                               className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-                             >
-                               Split Modes
-                             </button>
+                             <div className="flex items-center gap-2">
+                               <button
+                                 type="button"
+                                 onClick={() => {
+                                   if (!isSplitMode) {
+                                     setNewPaymentAmount(Math.max(0, totalAmount - historicalPaidTotal));
+                                   }
+                                 }}
+                                 className="text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
+                               >
+                                 Pay Full
+                               </button>
+                               <button
+                                 type="button"
+                                 onClick={() => setIsSplitMode(!isSplitMode)}
+                                 className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                               >
+                                 Split Modes
+                               </button>
+                             </div>
                            </div>
                            <input
                              type="number"
@@ -1539,7 +1582,7 @@ function BillingClientOnly() {
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeBillModal}
                   className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
                 >
                   Cancel
