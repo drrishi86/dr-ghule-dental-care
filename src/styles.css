@@ -1,19 +1,24 @@
-@import "tailwindcss" source(none);
+/* 1. MUST BE AT THE VERY TOP: Import Google Fonts */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+
+/* 2. Tailwind Core Imports */
+@import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
 
-/* Create a "Ghost" font that strictly intercepts numbers (0-9) and forces them into Inter Bold */
+/* 3. Ghost Font for Numerals (Forces Inter Bold for 0-9) */
 @font-face {
-  font-family: 'InterNumbersBold';
+  font-family: 'InterNumbers';
   font-style: normal;
-  font-weight: 700;
+  /* 100-900 ensures the bold font is applied regardless of surrounding text weight */
+  font-weight: 100 900; 
   font-display: swap;
   src: url('https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuFuYMZhrib2Bg-4.woff2') format('woff2');
   unicode-range: U+0030-0039;
 }
 
 @custom-variant dark (&:is(.dark *));
+
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -22,6 +27,7 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+  
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -41,6 +47,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  
   --color-brand: var(--brand);
   --color-brand-deep: var(--brand-deep);
   --color-cream: var(--cream);
@@ -51,9 +58,11 @@
   --color-peach: var(--peach);
   --color-lilac: var(--lilac);
 
-  /* TYPOGRAPHY OVERRIDE: Preserving your exact variable names */
-  --font-display: "Plus Jakarta Sans", "Segoe UI", sans-serif;
-  --font-body: "InterNumbersBold", "Segoe UI", system-ui, sans-serif;
+  /* TYPOGRAPHY INTEGRATION (Titles = Geometric, Letters = Segoe UI, Numbers = Inter Bold) */
+  --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --font-body: "InterNumbers", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "InterNumbers", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Inter", "Segoe UI", monospace;
 }
 
 :root {
@@ -68,6 +77,7 @@
   --mint: #8fdcc2;
   --peach: #ffc2a6;
   --lilac: #c7b4f0;
+  
   /* shadcn semantic mapping */
   --background: var(--cream);
   --foreground: var(--ink);
@@ -97,22 +107,13 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: var(--font-body) !important;
+    font-family: var(--font-body);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-display) !important;
+    font-family: var(--font-display);
     letter-spacing: -0.02em;
-  }
-}
-
-@layer utilities {
-  /* Force existing mono/tabular-nums used in ledgers to utilize Inter Bold */
-  .font-mono {
-    font-family: 'Inter', ui-monospace, SFMono-Regular, monospace !important;
-    font-weight: 700 !important;
-    letter-spacing: -0.01em;
   }
 }
 
