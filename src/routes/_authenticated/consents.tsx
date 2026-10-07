@@ -79,6 +79,7 @@ export function ConsentsPage() {
   const [viewingConsent, setViewingConsent] = useState<ConsentRecord | null>(null);
 
   // Signature Canvas Refs & State
+  const canvasContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
@@ -131,29 +132,46 @@ export function ConsentsPage() {
     return () => window.removeEventListener("clinic_trigger_consent_modal", handleTrigger);
   }, []);
 
-  // --- Calibrated Signature Drawing Logic (Pinpoint Accuracy) ---
-  const getCanvasPoint = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+  // --- 1:1 PINPOINT CALIBRATED SIGNATURE DRAWING LOGIC ---
+  useEffect(() => {
+    if (isModalOpen && canvasRef.current && canvasContainerRef.current) {
+      const canvas = canvasRef.current;
+      const container = canvasContainerRef.current;
+      const rect = container.getBoundingClientRect();
+      
+      // Match internal resolution precisely to CSS rendered layout to prevent offset
+      canvas.width = rect.width;
+      canvas.height = 150; // Fixed CSS height
+
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.strokeStyle = "#0f172a";
+        ctx.lineWidth = 2.5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+      }
+    }
+  }, [isModalOpen, selectedForm]);
+
+  const getCanvasPoint = (e: any) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-
+    
     let clientX = 0;
     let clientY = 0;
 
-    if ("touches" in e) {
-      if (e.touches && e.touches.length > 0) {
-        clientX = e.touches[0].clientX;
-        clientY = e.touches[0].clientY;
-      } else if ((e as any).changedTouches && (e as any).changedTouches.length > 0) {
-        clientX = (e as any).changedTouches[0].clientX;
-        clientY = (e as any).changedTouches[0].clientY;
-      }
+    if (e.touches && e.touches.length > 0) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else if (e.changedTouches && e.changedTouches.length > 0) {
+      clientX = e.changedTouches[0].clientX;
+      clientY = e.changedTouches[0].clientY;
     } else {
-      clientX = (e as React.MouseEvent).clientX;
-      clientY = (e as React.MouseEvent).clientY;
+      clientX = e.clientX;
+      clientY = e.clientY;
     }
 
-    // Exact scale mapping between display size and internal pixel buffer
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
 
@@ -164,9 +182,7 @@ export function ConsentsPage() {
   };
 
   const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    if ("touches" in e) {
-      e.stopPropagation();
-    }
+    if ("touches" in e) e.stopPropagation();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -180,9 +196,7 @@ export function ConsentsPage() {
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if (!isDrawing) return;
-    if ("touches" in e) {
-      e.stopPropagation();
-    }
+    if ("touches" in e) e.stopPropagation();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -212,19 +226,6 @@ export function ConsentsPage() {
     }
     setHasSignature(false);
   };
-
-  useEffect(() => {
-    if (isModalOpen && canvasRef.current) {
-      const canvas = canvasRef.current;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.5;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-      }
-    }
-  }, [isModalOpen, selectedForm]);
 
   const handleSaveConsent = async (proceedToWorkdone: boolean = false) => {
     if (!selectedPatientId) {
@@ -286,6 +287,8 @@ export function ConsentsPage() {
       alert("Only the Dentist can delete legal consent records.");
       return;
     }
+    if (!confirm("Are you sure you want to delete this legal consent record? This cannot be undone.")) return;
+    
     setConsents(consents.filter((c) => c.id !== id));
     await deleteConsentFromCloud(id);
   };
@@ -349,9 +352,8 @@ export function ConsentsPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-24">Date Signed</th>
-                <th className="px-4 py-3.5 w-32">Reg ID</th>
-                <th className="px-5 py-3.5">Patient Name</th>
+                <th className="px-4 py-3.5 w-28">Date Signed</th>
+                <th className="px-5 py-3.5 min-w-[200px]">Patient Details</th>
                 <th className="px-5 py-3.5">Procedure Consent</th>
                 <th className="px-4 py-3.5 text-center">Signature Status</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
@@ -360,13 +362,13 @@ export function ConsentsPage() {
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing consent records from cloud...
                   </td>
                 </tr>
               ) : filteredConsents.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400 font-medium">
                     No digital consents signed yet. Click &quot;+ New Patient Consent&quot; to initiate.
                   </td>
                 </tr>
@@ -374,12 +376,16 @@ export function ConsentsPage() {
                 filteredConsents.map((consent) => (
                   <tr key={consent.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="px-4 py-3.5 font-mono text-slate-500 font-bold">{consent.date}</td>
-                    <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                      <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                        {consent.registrationId}
-                      </span>
+                    
+                    <td className="px-5 py-3.5">
+                      <div className="font-extrabold text-slate-900">{consent.patientName}</div>
+                      <div className="text-[10px] font-mono font-bold text-blue-700 mt-0.5">
+                        <span className="bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-100">
+                          {consent.registrationId}
+                        </span>
+                      </div>
                     </td>
-                    <td className="px-5 py-3.5 font-extrabold text-slate-900">{consent.patientName}</td>
+
                     <td className="px-5 py-3.5 font-bold text-slate-700">
                       <div className="flex items-center gap-1.5">
                         <FileText className="size-3.5 text-slate-400" />
@@ -510,11 +516,12 @@ export function ConsentsPage() {
                 <p className="text-[10px] text-slate-500 font-medium pb-2">
                   Please use your finger or a stylus to sign inside the box below to acknowledge the consent document.
                 </p>
-                <div className="relative rounded-xl border-2 border-dashed border-emerald-300 bg-white overflow-hidden shadow-inner">
+                <div 
+                  ref={canvasContainerRef}
+                  className="relative rounded-xl border-2 border-dashed border-emerald-300 bg-white overflow-hidden shadow-inner w-full"
+                >
                   <canvas
                     ref={canvasRef}
-                    width={800}
-                    height={200}
                     className="w-full h-[150px] cursor-crosshair touch-none"
                     style={{ touchAction: 'none' }}
                     onMouseDown={startDrawing}
