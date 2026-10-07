@@ -1,21 +1,9 @@
-/* 1. MUST BE AT THE VERY TOP: Import Google Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
+/* 1. Import the full weights for Inter (Body) and Plus Jakarta Sans (Titles) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
-/* 2. Tailwind Core Imports */
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
-
-/* 3. Ghost Font for Numerals (Forces Inter Bold for 0-9) */
-@font-face {
-  font-family: 'InterNumbers';
-  font-style: normal;
-  /* 100-900 ensures the bold font is applied regardless of surrounding text weight */
-  font-weight: 100 900; 
-  font-display: swap;
-  src: url('https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuFuYMZhrib2Bg-4.woff2') format('woff2');
-  unicode-range: U+0030-0039;
-}
 
 @custom-variant dark (&:is(.dark *));
 
@@ -58,25 +46,27 @@
   --color-peach: var(--peach);
   --color-lilac: var(--lilac);
 
-  /* TYPOGRAPHY INTEGRATION (Titles = Geometric, Letters = Segoe UI, Numbers = Inter Bold) */
-  --font-display: "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
-  --font-body: "InterNumbers", "Segoe UI", system-ui, sans-serif;
-  --font-sans: "InterNumbers", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "Inter", "Segoe UI", monospace;
+  /* PREMIUM TYPOGRAPHY: Inter for everything, Plus Jakarta for titles */
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "Inter", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  --radius: 1.25rem;
-  /* Clay 3D Soft palette */
-  --brand: #7c9ef0;
-  --brand-deep: #5b79d8;
-  --cream: #f3f5fb;
-  --surface: #ffffff;
-  --ink: #343a5e;
-  --soft: #7b82a6;
-  --mint: #8fdcc2;
-  --peach: #ffc2a6;
-  --lilac: #c7b4f0;
+  /* Sharper, more elegant border radius (14px instead of 20px) */
+  --radius: 0.85rem;
+  
+  /* Classy Corporate Color Palette */
+  --brand: #2563eb;       /* Royal Blue */
+  --brand-deep: #1d4ed8;  /* Deep Sapphire */
+  --cream: #f8fafc;       /* Crisp, clean Slate-50 instead of yellow-cream */
+  --surface: #ffffff;     /* Pure White */
+  --ink: #0f172a;         /* High-contrast Slate-900 for razor-sharp letters */
+  --soft: #64748b;        /* Slate-500 for elegant muted text */
+  --mint: #10b981;
+  --peach: #ea580c;
+  --lilac: #8b5cf6;
   
   /* shadcn semantic mapping */
   --background: var(--cream);
@@ -91,12 +81,12 @@
   --secondary-foreground: var(--ink);
   --muted: var(--cream);
   --muted-foreground: var(--soft);
-  --accent: color-mix(in srgb, var(--brand) 12%, transparent);
+  --accent: color-mix(in srgb, var(--brand) 10%, transparent);
   --accent-foreground: var(--brand-deep);
-  --destructive: #e0654f;
+  --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #e8ecf8;
-  --input: #e8ecf8;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
   --ring: var(--brand);
 }
 
@@ -107,44 +97,70 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: var(--font-body);
+    font-family: var(--font-body) !important;
+    
+    /* Font Sharpening Magic */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility; 
   }
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-display);
+    font-family: var(--font-display) !important;
     letter-spacing: -0.02em;
+    font-weight: 800; /* Richer, bolder titles */
   }
 }
 
-/* Clay 3D effect utilities */
-@utility clay-card {
-  box-shadow:
-    0 10px 0 0 #e8ecf8,
-    0 24px 40px -20px rgb(52 58 94 / 0.28);
-}
-@utility clay-chip {
-  box-shadow:
-    0 5px 0 0 rgb(255 255 255 / 0.5),
-    inset 0 2px 0 rgb(255 255 255 / 0.6);
-}
-@utility clay-btn {
-  box-shadow:
-    0 8px 0 0 var(--brand-deep),
-    0 16px 22px -8px rgb(91 121 216 / 0.45);
-  transition:
-    transform 0.1s ease,
-    box-shadow 0.1s ease;
-  &:active {
-    transform: translateY(5px);
-    box-shadow: 0 3px 0 0 var(--brand-deep);
+@layer utilities {
+  .font-mono {
+    font-family: 'Inter', ui-monospace, SFMono-Regular, monospace !important;
+    font-weight: 700 !important;
+    font-feature-settings: "tnum"; /* Forces numbers to align perfectly in tables */
+    letter-spacing: -0.01em;
   }
 }
+
+/* =========================================================
+   ELEGANT UI OVERRIDES
+   Replacing "Bubbly 3D" with "Premium Studio" aesthetics
+   ========================================================= */
+
+@utility clay-card {
+  background: #ffffff;
+  /* Soft, diffused, elegant drop shadow */
+  box-shadow: 0 4px 24px -6px rgba(15, 23, 42, 0.06), 0 0 1px rgba(15, 23, 42, 0.1);
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+@utility clay-chip {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+}
+
+@utility clay-btn {
+  /* Rich, glowing button shadows instead of chunky blocks */
+  box-shadow: 0 4px 12px -2px rgba(37, 99, 235, 0.25);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  &:hover {
+    box-shadow: 0 6px 16px -2px rgba(37, 99, 235, 0.35);
+    transform: translateY(-1px);
+  }
+  &:active {
+    transform: translateY(1px);
+    box-shadow: 0 2px 4px -1px rgba(37, 99, 235, 0.2);
+  }
+}
+
 @utility clay-input {
-  border: none;
-  outline: none;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02) inset;
+  transition: all 0.2s ease;
   &:focus {
-    box-shadow: 0 0 0 2px var(--ring);
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    outline: none;
   }
 }
 
