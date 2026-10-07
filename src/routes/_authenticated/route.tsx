@@ -435,25 +435,25 @@ export function AuthenticatedLayout() {
       
       {/* ---------------- 1. MOBILE TOP HEADER ---------------- */}
       <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className="p-1.5 -ml-1.5 text-slate-700 hover:bg-slate-100/80 rounded-lg transition"
+            className="p-1.5 -ml-1.5 text-slate-700 hover:bg-slate-100/80 rounded-lg transition shrink-0"
             aria-label="Open Navigation Menu"
           >
             <Menu className="size-6" />
           </button>
-          <div className="size-9 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-xs">
+          <div className="size-9 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-xs shadow-xs shrink-0">
             DG
           </div>
-          <div>
-            <h1 className="text-[13px] font-bold leading-tight text-slate-900">Dr. Ghule Dental</h1>
-            <p className="text-[10px] text-slate-500 font-medium">Root Canal & Implant</p>
+          <div className="min-w-0">
+            <h1 className="text-[11px] font-extrabold leading-tight text-slate-900 truncate">Dr. Ghule Dental Care & Root Canal Centre</h1>
+            <p className="text-[9px] text-blue-600 font-semibold truncate">Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants</p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <div
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border shadow-2xs ${
               isFullyConnected
@@ -491,19 +491,19 @@ export function AuthenticatedLayout() {
       >
         <div className="space-y-4 p-4 pb-24">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
-            <div className="flex items-center gap-3">
-              <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-xs">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-xs shrink-0">
                 DG
               </div>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">Dr. Ghule Dental</h2>
-                <p className="text-[11px] text-slate-500 font-medium">{user.name}</p>
+              <div className="min-w-0">
+                <h2 className="text-xs font-extrabold text-slate-900 truncate">Dr. Ghule Dental Care & Root Canal Centre</h2>
+                <p className="text-[9px] text-blue-600 font-semibold truncate">Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants</p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="p-2 -mr-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition"
+              className="p-2 -mr-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition shrink-0"
             >
               <X className="size-5" />
             </button>
@@ -599,16 +599,16 @@ export function AuthenticatedLayout() {
       {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR ---------------- */}
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)] z-30">
         <div className="p-4 space-y-3">
-          <div className="flex items-center gap-3 p-2 bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl border border-slate-200/60 shadow-2xs">
-            <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-xs ring-2 ring-blue-500/20">
+          <div className="flex items-center gap-3 p-2.5 bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl border border-slate-200/60 shadow-2xs">
+            <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-xs ring-2 ring-blue-500/25 shrink-0">
               DG
             </div>
             <div className="min-w-0">
-              <h1 className="text-xs font-bold leading-tight text-slate-900 truncate">
-                Dr. Ghule Dental Care
+              <h1 className="text-[11px] font-extrabold leading-tight text-slate-900 truncate">
+                Dr. Ghule Dental Care & Root Canal Centre
               </h1>
-              <p className="text-[10px] text-blue-600 font-semibold tracking-tight truncate flex items-center gap-1">
-                <span>Root Canal & Implant</span>
+              <p className="text-[9px] text-blue-600 font-semibold tracking-tight truncate mt-0.5">
+                Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants
               </p>
             </div>
           </div>
@@ -746,7 +746,6 @@ export function AuthenticatedLayout() {
       </aside>
 
       {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
-      {/* Notice the padded bottom (pb-24 lg:pb-10) to safely prevent overlap with the mobile bottom nav bar */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-28 lg:pb-10 space-y-4">
         
         {/* Continuous Global Clock Bar */}
