@@ -21,6 +21,7 @@ import {
   RefreshCw,
   AlertTriangle,
   Stethoscope,
+  FolderPlus,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -392,6 +393,13 @@ function BillingClientOnly() {
     setIsModalOpen(true);
   };
 
+  const handleStartFreshEpisode = () => {
+    if (!selectedPatientId) return;
+    setEditingBillNo(null);
+    setActiveBillId(null);
+    populateBillFormForPatient(selectedPatientId, null);
+  };
+
   const openGenerateBill = (patIdToUse?: string, currentBills = bills) => {
     let patId = patIdToUse;
     if (!patId) {
@@ -640,6 +648,7 @@ function BillingClientOnly() {
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
+  // REFACTORED TO SUPPORT 3 ACTIONS: save, print, whatsapp
   const handleSaveBill = async (action: "save" | "print" | "whatsapp" = "save") => {
     if (paymentTodayNum > 0) {
       const maxAllowed = Math.max(0, totalAmount - historicalPaidTotal);
@@ -821,16 +830,14 @@ function BillingClientOnly() {
       const allPatientBills = updatedBills.filter((b) => b && String(b.patientId) === String(patId));
       const totalAllBillsDue = allPatientBills.reduce((s, b) => s + (Number(b.balanceDue) || 0), 0);
       const totalAllBillsPaid = allPatientBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
+      const totalAllBillsCharges = allPatientBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), 0);
 
       const safePatientsArray = Array.isArray(patients) ? patients.filter(Boolean) : [];
       const updatedPatients = safePatientsArray.map((p) => {
         if (p && String(p.id) === String(patId)) {
           return {
             ...p,
-            consultationFee: numConsultationFee,
-            iopaCharges: numIopaFee,
-            treatmentCharges: treatmentsTotal - numBillDiscount,
-            totalCharges: totalAmount,
+            totalCharges: totalAllBillsCharges,
             totalPaid: totalAllBillsPaid,
             outstandingBalance: totalAllBillsDue,
           };
@@ -918,7 +925,8 @@ function BillingClientOnly() {
   };
 
   const safeFilteredBills = useMemo(() => {
-    return bills.filter((b) => {
+    const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
+    return safeBills.filter((b) => {
       if (!b) return false;
       const pat = Array.isArray(patients)
         ? patients.find((p) => p && String(p.id) === String(b.patientId))
@@ -946,7 +954,7 @@ function BillingClientOnly() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
+      {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -1048,7 +1056,7 @@ function BillingClientOnly() {
                     >
                       <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{bill.date || "—"}</td>
                       <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                        <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
                           {bill.billNo || (bill as any).bill_no}
                         </span>
                       </td>
@@ -1157,7 +1165,7 @@ function BillingClientOnly() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
             
-            {/* Modal Header - Subtitle Removed */}
+            {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
                 <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1169,12 +1177,23 @@ function BillingClientOnly() {
                   </h2>
                 </div>
               </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200"
-              >
-                <X className="size-5" />
-              </button>
+              <div className="flex items-center gap-3">
+                {editingBillNo && (
+                  <button
+                    onClick={handleStartFreshEpisode}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg text-[10px] font-extrabold border border-blue-200 cursor-pointer transition shadow-2xs"
+                  >
+                    <FolderPlus className="size-3.5" />
+                    + Start Fresh Bill Episode
+                  </button>
+                )}
+                <button
+                  onClick={() => setIsModalOpen(false)}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
             </div>
 
             {/* Scrollable Body */}
@@ -1330,7 +1349,7 @@ function BillingClientOnly() {
                   </div>
                 </div>
 
-                {/* RIGHT COLUMN: RECEPTIONIST PAYMENTS & PERIOD-ISOLATED HISTORICAL RECEIPTS */}
+                {/* RIGHT COLUMN: THE RECEPTIONIST'S PAYMENTS */}
                 <div className="space-y-4 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
                   <div>
                     <h3 className="font-extrabold text-sm text-emerald-800 uppercase tracking-wider border-b border-emerald-200/60 pb-2 flex items-center gap-2 mb-3">
@@ -1526,6 +1545,7 @@ function BillingClientOnly() {
                   Cancel
                 </button>
 
+                {/* THE NEW MAGICAL "SAVE & SHARE WA" BUTTON */}
                 <button
                   type="button"
                   disabled={isSavingAndSendingWa}
