@@ -561,7 +561,7 @@ function WorkdoneClientOnly() {
           irrigationSolutions: [],
           obturation: "",
         },
-        implants: [
+        implants: rec.implants && rec.implants.length > 0 ? rec.implants : [
           {
             id: `imp_item_${Date.now()}_1`,
             toothNo: "",
@@ -795,6 +795,75 @@ function WorkdoneClientOnly() {
     const updated = labInstructionsList.filter((i) => i !== instToRemove);
     setLabInstructionsList(updated);
     await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
+  };
+
+  // Dedicated function for Type-to-Save on Implant Specs
+  const handleAddCustomImplantField = async (
+    category: string,
+    newValue: string,
+    context?: any
+  ) => {
+    const val = newValue.trim();
+    if (!val) return;
+
+    try {
+      if (category === 'prosthesis') {
+        if (implantProsthesisList.includes(val)) return;
+        const updated = [...implantProsthesisList, val];
+        setImplantProsthesisList(updated);
+        await supabase.from("clinic_settings").upsert({ key: "implant_prosthesis_options", value: updated });
+      } else if (category === 'company') {
+        if (implantLibraries.some(l => l.companyName === val)) return;
+        const newItem = { id: `imp_${Date.now()}`, companyName: val, implantSystem: 'General', sizes: '', abutmentTypes: '' };
+        const updated = [...implantLibraries, newItem];
+        setImplantLibraries(updated);
+        await supabase.from("clinic_settings").upsert({ key: "implant_library", value: updated });
+      } else if (category === 'system') {
+        const { company } = context;
+        if (implantLibraries.some(l => l.companyName === company && l.implantSystem === val)) return;
+        const newItem = { id: `imp_${Date.now()}`, companyName: company, implantSystem: val, sizes: '', abutmentTypes: '' };
+        const updated = [...implantLibraries, newItem];
+        setImplantLibraries(updated);
+        await supabase.from("clinic_settings").upsert({ key: "implant_library", value: updated });
+      } else if (category === 'size' || category === 'abutment') {
+        const { company, system } = context;
+        const updated = implantLibraries.map(l => {
+          if (l.companyName === company && l.implantSystem === system) {
+            if (category === 'size') {
+              const sizes = l.sizes ? l.sizes.split(/[|,]/).map((s:string)=>s.trim()) : [];
+              if (!sizes.includes(val)) {
+                return { ...l, sizes: l.sizes ? `${l.sizes}, ${val}` : val };
+              }
+            } else if (category === 'abutment') {
+              const abuts = l.abutmentTypes ? l.abutmentTypes.split(/[|,]/).map((s:string)=>s.trim()) : [];
+              if (!abuts.includes(val)) {
+                return { ...l, abutmentTypes: l.abutmentTypes ? `${l.abutmentTypes}, ${val}` : val };
+              }
+            }
+          }
+          return l;
+        });
+        setImplantLibraries(updated);
+        await supabase.from("clinic_settings").upsert({ key: "implant_library", value: updated });
+      } else if (category === 'boneGraft') {
+        if (boneGrafts.some(g => (g.brand || g.name || g) === val)) return;
+        const updated = [...boneGrafts, { id: `bg_${Date.now()}`, brand: val, type: 'Custom', details: '' }];
+        setBoneGrafts(updated);
+        await supabase.from("clinic_settings").upsert({ key: "bone_graft_library", value: updated });
+      } else if (category === 'membrane') {
+        if (membranes.some(m => (m.brand || m.name || m) === val)) return;
+        const updated = [...membranes, { id: `mem_${Date.now()}`, brand: val, type: 'Custom', details: '' }];
+        setMembranes(updated);
+        await supabase.from("clinic_settings").upsert({ key: "membrane_library", value: updated });
+      } else if (category === 'suture') {
+        if (sutures.some(s => (s.name || s) === val)) return;
+        const updated = [...sutures, { id: `sut_${Date.now()}`, company: 'Standard', name: val, type: 'Custom', size: '', needleProfile: '' }];
+        setSutures(updated);
+        await supabase.from("clinic_settings").upsert({ key: "suture_library", value: updated });
+      }
+    } catch (e) {
+      console.error(`Failed to add custom ${category}:`, e);
+    }
   };
 
   const handleSaveLabOrder = async () => {
@@ -1148,7 +1217,7 @@ function WorkdoneClientOnly() {
                 id: `imp_item_${Date.now()}_${currentImplants.length + 1}`,
                 toothNo: "",
                 rehabTypes: ["Single Tooth"],
-                companyName: currentImplants[0]?.companyName || "",
+                companyName: "",
                 implantSystem: "",
                 implantType: "",
                 size: "",
@@ -1183,6 +1252,7 @@ function WorkdoneClientOnly() {
     );
   };
 
+  // CASCADING DROPDOWN LOGIC
   const handleUpdateImplantSubField = (rowId: string, impSubId: string, field: keyof ImplantSubEntry, value: any) => {
     setWorkLogRows(
       workLogRows.map((r) => {
@@ -1193,31 +1263,29 @@ function WorkdoneClientOnly() {
             implants: currentImplants.map((item) => {
               if (item.id === impSubId) {
                 const updatedItem = { ...item, [field]: value };
+                
+                // If Company changes, wipe the dependent fields
+                if (field === "companyName") {
+                  updatedItem.implantSystem = "";
+                  updatedItem.size = "";
+                  updatedItem.abutmentType = "";
+                }
+                // If System changes, wipe the sizes & abutments
                 if (field === "implantSystem") {
-                  const cleanVal = String(value || "").toLowerCase().trim();
-                  const matchedSys = implantLibraries.find((sys: any) => {
-                    const sysName = String(sys.implantSystem || "").toLowerCase().trim();
-                    return sysName === cleanVal || sysName.includes(cleanVal);
-                  });
-                  if (matchedSys) {
-                    if (matchedSys.companyName && !updatedItem.companyName) {
-                      updatedItem.companyName = matchedSys.companyName;
-                    }
-                    if (matchedSys.implantType) {
-                      updatedItem.implantType = matchedSys.implantType;
-                    }
-                    if (matchedSys.sizes) {
-                      const firstSize = matchedSys.sizes.split(/[|,]/)[0]?.trim();
-                      if (firstSize && !updatedItem.size) updatedItem.size = firstSize;
-                    }
-                    if (matchedSys.abutmentTypes) {
-                      const firstAb = matchedSys.abutmentTypes.split(/[|,]/)[0]?.trim();
-                      if (firstAb && !updatedItem.abutmentType) updatedItem.abutmentType = firstAb;
-                    }
-                    // prosthesisType is no longer auto-filled from implantSystem 
-                    // because the libraries were decoupled in master entries.
+                  updatedItem.size = "";
+                  updatedItem.abutmentType = "";
+                }
+
+                // Auto-fill Implant Type (Design/Connection) if System is selected
+                if (field === "implantSystem") {
+                  const matchedSys = implantLibraries.find(
+                    (sys: any) => sys.companyName === updatedItem.companyName && sys.implantSystem === value
+                  );
+                  if (matchedSys && matchedSys.implantType) {
+                    updatedItem.implantType = matchedSys.implantType;
                   }
                 }
+                
                 return updatedItem;
               }
               return item;
@@ -1509,22 +1577,6 @@ function WorkdoneClientOnly() {
         }
       `}</style>
       
-      <datalist id="bone-grafts-list">
-        {boneGrafts.map(g => <option key={g.name || g} value={g.name || g} />)}
-      </datalist>
-      <datalist id="membranes-list">
-        {membranes.map(m => <option key={m.name || m} value={m.name || m} />)}
-      </datalist>
-      <datalist id="sutures-list">
-        {sutures.map(s => <option key={s.name || s} value={s.name || s} />)}
-      </datalist>
-      <datalist id="implant-company-list">
-        {implantLibraries.map(l => l.companyName).filter((v,i,a) => v && a.indexOf(v) === i).map(c => <option key={c} value={c} />)}
-      </datalist>
-      <datalist id="implant-system-list">
-        {implantLibraries.map(l => l.implantSystem).filter((v,i,a) => v && a.indexOf(v) === i).map(s => <option key={s} value={s} />)}
-      </datalist>
-
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
@@ -2861,15 +2913,20 @@ function WorkdoneClientOnly() {
                                 </div>
                                 <div className="space-y-4">
                                   {impList.map((impSub, subIdx) => {
-                                    const compRecords = implantLibraries.filter(l => !impSub.companyName || l.companyName === impSub.companyName);
-                                    const sysList = Array.from(new Set(compRecords.map(l => l.implantSystem).filter(Boolean)));
-                                    const sizeList = Array.from(new Set(compRecords.flatMap(l => (l.sizes || "").split(/[|,]/)).map(s=>s.trim()).filter(Boolean)));
-                                    const abutList = Array.from(new Set(compRecords.flatMap(l => (l.abutmentTypes || "").split(/[|,]/)).map(s=>s.trim()).filter(Boolean)));
+                                    // Strictly populate derived lists based on cascading selections
+                                    const allCompanies = Array.from(new Set(implantLibraries.map(l => l.companyName).filter(Boolean)));
+                                    const sysList = Array.from(new Set(implantLibraries.filter(l => l.companyName === impSub.companyName).map(l => l.implantSystem).filter(Boolean)));
+                                    const matchedSys = implantLibraries.find(l => l.companyName === impSub.companyName && l.implantSystem === impSub.implantSystem);
+                                    
+                                    const sizeList = Array.from(new Set((matchedSys?.sizes || "").split(/[|,]/).map((s:string)=>s.trim()).filter(Boolean)));
+                                    const abutList = Array.from(new Set((matchedSys?.abutmentTypes || "").split(/[|,]/).map((s:string)=>s.trim()).filter(Boolean)));
+                                    
+                                    const bgList = boneGrafts.map(g => g.brand || g.name || g).filter(Boolean);
+                                    const memList = membranes.map(m => m.brand || m.name || m).filter(Boolean);
+                                    const sutList = sutures.map(s => s.name || s).filter(Boolean);
+
                                     return (
                                     <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-3 shadow-2xs">
-                                      <datalist id={`sys-${impSub.id}`}>{sysList.map(s => <option key={s} value={s} />)}</datalist>
-                                      <datalist id={`sz-${impSub.id}`}>{sizeList.map(s => <option key={s} value={s} />)}</datalist>
-                                      <datalist id={`ab-${impSub.id}`}>{abutList.map(s => <option key={s} value={s} />)}</datalist>
                                       <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
                                         <span className="font-extrabold text-xs text-sky-900">
                                           Site #{subIdx + 1} {impSub.toothNo ? `— Tooth #${impSub.toothNo}` : ""}
@@ -2905,114 +2962,194 @@ function WorkdoneClientOnly() {
                                           <Grid className="size-3.5" />
                                         </button>
                                       </div>
+                                      
                                       <div className="grid grid-cols-2 gap-2.5">
                                         <div>
                                           <div className="flex items-center justify-between mb-0.5">
                                             <label className="text-[10px] font-bold uppercase text-slate-500">Company</label>
+                                            <button 
+                                              type="button" 
+                                              onClick={() => { const val = prompt("New Company Name:"); if(val) handleAddCustomImplantField('company', val); }} 
+                                              className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            >
+                                              + New
+                                            </button>
                                           </div>
-                                          <input
-                                            list="implant-company-list"
-                                            placeholder="Bredent / Osstem..."
+                                          <select
                                             value={impSub.companyName || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
                                             className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-600 shadow-2xs"
-                                          />
+                                          >
+                                            <option value="">--Select--</option>
+                                            {allCompanies.map(c => <option key={c as string} value={c as string}>{c as string}</option>)}
+                                          </select>
                                         </div>
                                         <div>
-                                          <label className="block text-[10px] font-bold uppercase text-sky-800 mb-0.5">
-                                            Implant System
-                                          </label>
-                                          <input
-                                            list={`sys-${impSub.id}`}
-                                            placeholder="blueSKY / TS III..."
+                                          <div className="flex items-center justify-between mb-0.5">
+                                            <label className="text-[10px] font-bold uppercase text-sky-800">Implant System</label>
+                                            <button 
+                                              type="button" 
+                                              onClick={() => { 
+                                                if(!impSub.companyName) return alert("Select a Company first.");
+                                                const val = prompt(`New System for ${impSub.companyName}:`); 
+                                                if(val) handleAddCustomImplantField('system', val, { company: impSub.companyName }); 
+                                              }} 
+                                              className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            >
+                                              + New
+                                            </button>
+                                          </div>
+                                          <select
                                             value={impSub.implantSystem || ""}
+                                            disabled={!impSub.companyName}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
                                             className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-700 outline-none focus:border-sky-600 shadow-2xs"
-                                          />
+                                          >
+                                            <option value="">--Select--</option>
+                                            {sysList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                          </select>
                                         </div>
                                       </div>
+
                                       <div className="grid grid-cols-2 gap-2.5">
                                         <div>
-                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
-                                            Size
-                                          </label>
-                                          <input
-                                            list={`sz-${impSub.id}`}
-                                            placeholder="Ø 4.0 x 10 mm"
+                                          <div className="flex items-center justify-between mb-0.5">
+                                            <label className="text-[10px] font-bold uppercase text-slate-500">Size</label>
+                                            <button 
+                                              type="button" 
+                                              onClick={() => { 
+                                                if(!impSub.implantSystem) return alert("Select an Implant System first.");
+                                                const val = prompt(`New Size for ${impSub.implantSystem}:`); 
+                                                if(val) handleAddCustomImplantField('size', val, { company: impSub.companyName, system: impSub.implantSystem }); 
+                                              }} 
+                                              className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            >
+                                              + New
+                                            </button>
+                                          </div>
+                                          <select
                                             value={impSub.size || ""}
+                                            disabled={!impSub.implantSystem}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
                                             className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 shadow-2xs"
-                                          />
+                                          >
+                                            <option value="">--Select--</option>
+                                            {sizeList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                          </select>
                                         </div>
                                         <div>
                                           <div className="flex items-center justify-between mb-0.5">
                                             <label className="text-[10px] font-bold uppercase text-slate-500">Suture Material</label>
+                                            <button 
+                                              type="button" 
+                                              onClick={() => { const val = prompt("New Suture Material:"); if(val) handleAddCustomImplantField('suture', val); }} 
+                                              className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            >
+                                              + New
+                                            </button>
                                           </div>
-                                          <input
-                                            list="sutures-list"
-                                            placeholder="Vicryl 3-0 / Prolene..."
+                                          <select
                                             value={impSub.sutureMaterial || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
                                             className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                          />
+                                          >
+                                            <option value="">--Select--</option>
+                                            {sutList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                          </select>
                                         </div>
                                       </div>
                                       
                                       <div className="grid grid-cols-2 gap-2.5">
                                         <div>
-                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
-                                            Abutment Type
-                                          </label>
-                                          <input
-                                            list={`ab-${impSub.id}`}
-                                            placeholder="Straight / MUA / Ti-Base"
+                                          <div className="flex items-center justify-between mb-0.5">
+                                            <label className="text-[10px] font-bold uppercase text-slate-500">Abutment Type</label>
+                                            <button 
+                                              type="button" 
+                                              onClick={() => { 
+                                                if(!impSub.implantSystem) return alert("Select an Implant System first.");
+                                                const val = prompt(`New Abutment Type for ${impSub.implantSystem}:`); 
+                                                if(val) handleAddCustomImplantField('abutment', val, { company: impSub.companyName, system: impSub.implantSystem }); 
+                                              }} 
+                                              className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            >
+                                              + New
+                                            </button>
+                                          </div>
+                                          <select
                                             value={impSub.abutmentType || ""}
+                                            disabled={!impSub.implantSystem}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
                                             className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                          />
+                                          >
+                                            <option value="">--Select--</option>
+                                            {abutList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                          </select>
                                         </div>
                                         <div>
                                           <div className="flex items-center justify-between mb-0.5">
                                             <label className="text-[10px] font-bold uppercase text-slate-500">Prosthesis Type</label>
-                                          </div>
-                                          <div className="flex items-center gap-1">
-                                            <select
-                                              value={impSub.prosthesisType || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold outline-none focus:border-sky-600 shadow-2xs"
+                                            <button 
+                                              type="button" 
+                                              onClick={() => { const val = prompt("New Prosthesis Type:"); if(val) handleAddCustomImplantField('prosthesis', val); }} 
+                                              className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
                                             >
-                                              <option value="">--Select--</option>
-                                              {implantProsthesisList.map((pr) => <option key={pr} value={pr}>{pr}</option>)}
-                                            </select>
+                                              + New
+                                            </button>
                                           </div>
+                                          <select
+                                            value={impSub.prosthesisType || ""}
+                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
+                                            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold outline-none focus:border-sky-600 shadow-2xs"
+                                          >
+                                            <option value="">--Select--</option>
+                                            {implantProsthesisList.map((pr) => <option key={pr} value={pr}>{pr}</option>)}
+                                          </select>
                                         </div>
                                       </div>
+
                                       <div className="grid grid-cols-2 gap-2.5">
                                         <div>
                                           <div className="flex items-center justify-between mb-0.5">
                                             <label className="text-[10px] font-bold uppercase text-slate-500">Bone Graft</label>
+                                            <button 
+                                              type="button" 
+                                              onClick={() => { const val = prompt("New Bone Graft Brand:"); if(val) handleAddCustomImplantField('boneGraft', val); }} 
+                                              className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            >
+                                              + New
+                                            </button>
                                           </div>
-                                          <input
-                                            list="bone-grafts-list"
-                                            placeholder="Bio-Oss / Novabone"
+                                          <select
                                             value={impSub.boneGraft || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
                                             className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                          />
+                                          >
+                                            <option value="">--Select--</option>
+                                            {bgList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                          </select>
                                         </div>
                                         <div>
                                           <div className="flex items-center justify-between mb-0.5">
                                             <label className="text-[10px] font-bold uppercase text-slate-500">Membrane</label>
+                                            <button 
+                                              type="button" 
+                                              onClick={() => { const val = prompt("New Membrane Brand:"); if(val) handleAddCustomImplantField('membrane', val); }} 
+                                              className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            >
+                                              + New
+                                            </button>
                                           </div>
-                                          <input
-                                            list="membranes-list"
-                                            placeholder="Bio-Gide / Healiguide"
+                                          <select
                                             value={impSub.membrane || ""}
                                             onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
                                             className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                          />
+                                          >
+                                            <option value="">--Select--</option>
+                                            {memList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                          </select>
                                         </div>
                                       </div>
+
                                       <div>
                                         <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
                                           Surgical Notes / Torque
