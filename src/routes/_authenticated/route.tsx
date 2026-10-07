@@ -466,7 +466,7 @@ export function AuthenticatedLayout() {
                 isFullyConnected ? "bg-emerald-500" : "bg-amber-500 animate-ping"
               }`}
             />
-            <span>{isFullyConnected ? "Synced" : "Offline"}</span>
+            <span className="hidden sm:inline-block">{isFullyConnected ? "Synced" : "Offline"}</span>
           </div>
 
           <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/70 shadow-2xs">
@@ -477,7 +477,7 @@ export function AuthenticatedLayout() {
 
       {/* ---------------- 2. MOBILE SLIDE-OVER DRAWER ---------------- */}
       <div
-        className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden z-40 ${
+        className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden z-50 ${
           mobileMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         onClick={() => setMobileMenuOpen(false)}
@@ -485,11 +485,11 @@ export function AuthenticatedLayout() {
       />
 
       <div
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-white shadow-2xl ring-1 ring-slate-900/5 transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${
+        className={`fixed inset-y-0 left-0 z-[60] w-72 max-w-[85vw] bg-white shadow-2xl ring-1 ring-slate-900/5 transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="space-y-4 p-4">
+        <div className="space-y-4 p-4 pb-24">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div className="flex items-center gap-3">
               <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 to-blue-500 text-white flex items-center justify-center font-bold text-sm shadow-xs">
@@ -532,7 +532,7 @@ export function AuthenticatedLayout() {
           </nav>
         </div>
 
-        <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/50">
+        <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/50 mt-auto">
           {user.role === "dentist" && (
             <div className="flex items-center gap-2">
               <button
@@ -597,7 +597,7 @@ export function AuthenticatedLayout() {
       </div>
 
       {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR ---------------- */}
-      <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)]">
+      <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)] z-30">
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-3 p-2 bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl border border-slate-200/60 shadow-2xs">
             <div className="size-10 rounded-xl bg-gradient-to-tr from-blue-700 via-blue-600 to-indigo-500 text-white flex items-center justify-center font-bold text-sm shadow-xs ring-2 ring-blue-500/20">
@@ -746,7 +746,8 @@ export function AuthenticatedLayout() {
       </aside>
 
       {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
-      <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-10 space-y-4">
+      {/* Notice the padded bottom (pb-24 lg:pb-10) to safely prevent overlap with the mobile bottom nav bar */}
+      <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-28 lg:pb-10 space-y-4">
         
         {/* Continuous Global Clock Bar */}
         <div className="flex items-center justify-between pb-2 text-xs text-slate-500 border-b border-slate-100">
@@ -801,14 +802,41 @@ export function AuthenticatedLayout() {
                 </div>
               </div>
             </div>
-            {/* The Advance button is completely removed */}
           </div>
         )}
 
         <Outlet key={user.role} />
       </main>
 
-      {/* ---------------- 5. SMART AUTO-BACKUP ON EXIT MODAL ---------------- */}
+      {/* ---------------- 5. MOBILE BOTTOM NAVIGATION (Thumb-Friendly) ---------------- */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_15px_rgba(0,0,0,0.03)] safe-area-pb">
+        <div className="flex items-center justify-around px-2 py-2">
+          {visibleNavLinks
+            .filter(item => ["/dashboard", "/registration", user?.role === "dentist" ? "/workdone" : "/appointments", "/billing"].includes(item.path))
+            .map(item => {
+              const active = currentPath === item.path;
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  className={`flex flex-col items-center justify-center w-20 h-12 gap-1 rounded-xl transition-colors ${
+                    active ? "text-blue-600" : "text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  <div className={`flex items-center justify-center transition-all ${active ? "bg-blue-100/50 px-3 py-1 rounded-full shadow-inner" : ""}`}>
+                    <Icon className={`size-[18px] transition-transform ${active ? "text-blue-600 fill-blue-600/20 scale-110" : ""}`} />
+                  </div>
+                  <span className={`text-[9px] font-bold tracking-tight truncate w-full text-center ${active ? "text-blue-700" : ""}`}>
+                    {item.label === "Registration" ? "Patients" : item.label === "Appointments" ? "Schedule" : item.label}
+                  </span>
+                </Link>
+              )
+          })}
+        </div>
+      </nav>
+
+      {/* ---------------- 6. SMART AUTO-BACKUP ON EXIT MODAL ---------------- */}
       {showExitBackupModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
@@ -856,7 +884,7 @@ export function AuthenticatedLayout() {
         </div>
       )}
 
-      {/* ---------------- ROLE SWITCH PASSWORD MODAL ---------------- */}
+      {/* ---------------- 7. ROLE SWITCH PASSWORD MODAL ---------------- */}
       {showRolePasswordModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">

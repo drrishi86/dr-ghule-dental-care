@@ -16,6 +16,7 @@ import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authent
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedClinicalRecordsRouteImport } from './routes/_authenticated/clinical-records'
 import { Route as AuthenticatedCompleteReportRouteImport } from './routes/_authenticated/complete-report'
+import { Route as AuthenticatedConsentsRouteImport } from './routes/_authenticated/consents'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
 import { Route as AuthenticatedMasterEntriesRouteImport } from './routes/_authenticated/master-entries'
@@ -62,6 +63,11 @@ const AuthenticatedCompleteReportRoute =
     path: '/complete-report',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedConsentsRoute = AuthenticatedConsentsRouteImport.update({
+  id: '/consents',
+  path: '/consents',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -114,6 +120,7 @@ export interface FileRoutesByFullPath {
   '/billing': typeof AuthenticatedBillingRoute
   '/clinical-records': typeof AuthenticatedClinicalRecordsRoute
   '/complete-report': typeof AuthenticatedCompleteReportRoute
+  '/consents': typeof AuthenticatedConsentsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/master-entries': typeof AuthenticatedMasterEntriesRoute
@@ -130,6 +137,7 @@ export interface FileRoutesByTo {
   '/billing': typeof AuthenticatedBillingRoute
   '/clinical-records': typeof AuthenticatedClinicalRecordsRoute
   '/complete-report': typeof AuthenticatedCompleteReportRoute
+  '/consents': typeof AuthenticatedConsentsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/master-entries': typeof AuthenticatedMasterEntriesRoute
@@ -148,6 +156,7 @@ export interface FileRoutesById {
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/clinical-records': typeof AuthenticatedClinicalRecordsRoute
   '/_authenticated/complete-report': typeof AuthenticatedCompleteReportRoute
+  '/_authenticated/consents': typeof AuthenticatedConsentsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/master-entries': typeof AuthenticatedMasterEntriesRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/clinical-records'
     | '/complete-report'
+    | '/consents'
     | '/dashboard'
     | '/expenses'
     | '/master-entries'
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/clinical-records'
     | '/complete-report'
+    | '/consents'
     | '/dashboard'
     | '/expenses'
     | '/master-entries'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/_authenticated/billing'
     | '/_authenticated/clinical-records'
     | '/_authenticated/complete-report'
+    | '/_authenticated/consents'
     | '/_authenticated/dashboard'
     | '/_authenticated/expenses'
     | '/_authenticated/master-entries'
@@ -263,6 +275,13 @@ declare module '@tanstack/react-router' {
       path: '/complete-report'
       fullPath: '/complete-report'
       preLoaderRoute: typeof AuthenticatedCompleteReportRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/consents': {
+      id: '/_authenticated/consents'
+      path: '/consents'
+      fullPath: '/consents'
+      preLoaderRoute: typeof AuthenticatedConsentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/dashboard': {
@@ -330,6 +349,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedClinicalRecordsRoute: typeof AuthenticatedClinicalRecordsRoute
   AuthenticatedCompleteReportRoute: typeof AuthenticatedCompleteReportRoute
+  AuthenticatedConsentsRoute: typeof AuthenticatedConsentsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
   AuthenticatedMasterEntriesRoute: typeof AuthenticatedMasterEntriesRoute
@@ -346,6 +366,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedClinicalRecordsRoute: AuthenticatedClinicalRecordsRoute,
   AuthenticatedCompleteReportRoute: AuthenticatedCompleteReportRoute,
+  AuthenticatedConsentsRoute: AuthenticatedConsentsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
   AuthenticatedMasterEntriesRoute: AuthenticatedMasterEntriesRoute,
