@@ -105,20 +105,6 @@ const DEFAULT_INSTRUCTIONS = [
   "Broad Contact Points", "Polished Tissue Surface", "Glazed Tissue Surface"
 ];
 
-// Exact 10-Tooth Schematic Library
-const TOOTH_LIBRARY = [
-  { id: "max_central", category: "Maxillary", name: "Maxillary Central Incisor", shortName: "Cent Inc", viewBox: "0 0 1000 1500", path: "M233 1119 c-29 -22 -53 -43 -53 -47 0 -4 -17 -25 -38 -48 -33 -35 -42 -55 -62 -140 -12 -54 -31 -129 -41 -166 -24 -93 -42 -282 -36 -386 15 -272 114 -331 549 -332 211 0 270 10 314 54 50 50 58 97 45 266 -14 181 -45 392 -72 490 -26 93 -80 230 -89 230 -5 0 -30 18 -56 41 -47 39 -115 79 -131 79 -4 -1 10 -10 32 -22 57 -29 122 -85 150 -127 69 -104 142 -459 152 -736 5 -160 -5 -193 -67 -230 -32 -18 -55 -20 -253 -23 -374 -6 -470 22 -528 150 -23 50 -24 64 -23 243 l0 190 49 192 48 192 51 57 c27 31 68 70 90 85 21 16 35 29 30 29 -5 0 -33 -18 -61 -41z" },
-  { id: "max_lateral", category: "Maxillary", name: "Maxillary Lateral Incisor", shortName: "Lat Inc", viewBox: "0 0 1000 1200", path: "M383 839 c54 -13 91 -34 121 -70 15 -17 29 -29 32 -26 9 9 -63 70 -104 89 -21 10 -48 17 -62 17 -18 -1 -15 -3 13 -10z M262 811 c-54 -36 -101 -90 -101 -116 0 -14 5 -10 19 16 24 45 94 106 135 118 20 6 23 9 10 10 -11 1 -39 -12 -63 -28z M115 250 c11 -70 103 -167 183 -190 20 -6 73 -13 117 -15 l80 -4 -77 8 c-42 5 -101 17 -130 27 -70 25 -141 95 -163 160 -12 39 -14 42 -10 14z" },
-  { id: "max_canine", category: "Maxillary", name: "Maxillary Canine", shortName: "Canine", viewBox: "0 0 1000 1500", path: "M341 1129 c-50 -10 -108 -46 -138 -88 -12 -15 -56 -97 -98 -181 -98 -195 -112 -255 -91 -377 27 -153 53 -185 241 -303 156 -99 185 -96 347 40 163 136 174 163 139 351 -59 313 -90 404 -163 479 -68 72 -145 97 -237 79z m155 -30 c108 -52 161 -163 218 -457 50 -259 50 -259 -67 -367 -124 -115 -180 -150 -236 -150 -40 0 -61 9 -156 69 -142 90 -188 135 -210 206 -23 75 -30 198 -16 257 14 59 154 340 193 387 61 74 184 99 274 55z" },
-  { id: "max_premolar", category: "Maxillary", name: "Maxillary Premolar", shortName: "Premolar", viewBox: "0 0 1000 1500", path: "M408 1044 c-69 -21 -170 -92 -190 -134 -9 -19 -42 -89 -74 -155 -55 -114 -58 -123 -58 -200 -1 -121 25 -167 173 -304 65 -60 132 -116 149 -125 44 -23 101 -20 153 7 328 172 333 175 348 249 17 77 13 188 -8 249 -26 76 -114 246 -119 231 -2 -7 22 -66 53 -132 62 -131 73 -185 60 -305 -5 -52 -13 -73 -33 -96 -27 -29 -308 -182 -356 -195 -60 -15 -92 3 -222 123 -154 142 -179 184 -178 304 0 69 4 81 41 150 23 40 53 104 68 141 22 55 36 74 80 108 69 53 155 84 214 76 56 -8 139 -45 202 -92 41 -30 49 -33 49 -17 0 21 -107 88 -184 115 -61 21 -105 21 -168 2z" },
-  { id: "max_molar", category: "Maxillary", name: "Maxillary Molar", shortName: "Molar", viewBox: "0 0 1200 1200", path: "M249 889 l-46 -11 -53 -135 c-104 -267 -115 -320 -84 -424 29 -96 69 -165 106 -180 18 -7 48 -24 67 -36 19 -13 42 -23 51 -23 10 0 57 20 104 45 47 25 86 43 86 40 0 -7 90 42 112 62 15 13 18 12 28 -7 12 -22 208 -124 261 -135 63 -14 135 27 257 147 70 69 97 133 86 198 -10 57 -195 398 -219 403 -11 3 -60 19 -110 37 -84 30 -95 32 -165 24 -96 -10 -252 -11 -355 -2 -46 4 -100 2 -126 -3z m314 -22 c59 1 146 3 195 5 81 2 93 0 172 -33 l85 -36 73 -134 c40 -74 82 -154 94 -179 26 -55 28 -123 4 -169 -23 -44 -114 -131 -191 -183 -75 -50 -86 -48 -240 26 -111 53 -114 55 -125 95 -10 38 -30 49 -30 16 0 -20 -54 -61 -97 -75 -21 -7 -74 -32 -119 -56 -45 -24 -86 -44 -91 -44 -6 0 -34 16 -63 36 -29 20 -49 30 -44 22 6 -9 1 -8 -16 3 -34 22 -91 156 -97 228 -7 79 13 144 144 458 9 21 76 32 158 25 44 -4 128 -6 188 -5z" },
-  { id: "man_central", category: "Mandibular", name: "Mandibular Central Incisor", shortName: "Cent Inc", viewBox: "0 0 1000 1500", path: "M300 1200 C 200 1000 200 800 220 500 C 250 200 400 100 500 100 C 600 100 750 200 780 500 C 800 800 800 1000 700 1200 C 600 1300 400 1300 300 1200 Z" },
-  { id: "man_lateral", category: "Mandibular", name: "Mandibular Lateral Incisor", shortName: "Lat Inc", viewBox: "0 0 1000 1500", path: "M280 1180 C 180 980 200 800 220 500 C 250 200 400 100 500 100 C 600 100 750 200 780 500 C 800 800 780 1000 680 1180 C 580 1280 380 1280 280 1180 Z" },
-  { id: "man_canine", category: "Mandibular", name: "Mandibular Canine", shortName: "Canine", viewBox: "0 0 1000 1500", path: "M320 1250 C 150 1050 180 800 200 500 C 240 200 450 80 550 80 C 650 80 800 200 850 500 C 880 800 850 1050 720 1250 C 620 1350 420 1350 320 1250 Z" },
-  { id: "man_premolar", category: "Mandibular", name: "Mandibular Premolar", shortName: "Premolar", viewBox: "0 0 1000 1500", path: "M280 1150 C 150 950 150 750 180 450 C 220 150 400 80 550 80 C 700 80 880 150 900 450 C 920 750 850 950 720 1150 C 600 1300 400 1300 280 1150 Z" },
-  { id: "man_molar", category: "Mandibular", name: "Mandibular Molar", shortName: "Molar", viewBox: "0 0 1200 1200", path: "M200 1000 C 100 800 80 600 100 400 C 150 150 350 100 500 100 C 650 100 850 150 900 400 C 920 600 900 800 800 1000 C 650 1150 350 1150 200 1000 Z" },
-];
-
 const WORKDONE_PROTOCOLS = [
   {
     name: "Molar RCT (Full Protocol)",
@@ -236,7 +222,6 @@ interface DraftLabOrder {
   labDispatchDate: string;
   labExpectedDate: string;
   labStatus: string;
-  labCost: number | "";
   labNotes: string;
 }
 
@@ -317,13 +302,12 @@ function WorkdoneClientOnly() {
 
   // HD Interactive Canvas Shade Mapper State
   const [isShadeMapModalOpen, setIsShadeMapModalOpen] = useState(false);
-  const [selectedShadeTeeth, setSelectedShadeTeeth] = useState<string[]>([]);
-  
   const [drawingColor, setDrawingColor] = useState("#d97706");
   const [penLineWidth, setPenLineWidth] = useState(3);
   const [shadeDrawMode, setShadeDrawMode] = useState<"draw" | "erase">("draw");
   const [drawnShadeDataUrl, setDrawnShadeDataUrl] = useState<string | null>(null);
   const [shadeNotes, setShadeNotes] = useState("");
+  
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
 
@@ -664,7 +648,6 @@ function WorkdoneClientOnly() {
     setEditingLabOrderId(null);
     setLabIssueDate(todayIso);
     setDrawnShadeDataUrl(null);
-    setSelectedShadeTeeth([]);
     setShadeNotes("");
 
     const d = new Date();
@@ -839,9 +822,8 @@ function WorkdoneClientOnly() {
       if (row.isBridge) {
         compiledNotes = `[Multi-Unit Bridge] ` + compiledNotes;
       }
-      if (shadeNotes.trim() || drawnShadeDataUrl || selectedShadeTeeth.length > 0) {
-        const selectedNames = selectedShadeTeeth.map(id => TOOTH_LIBRARY.find(t => t.id === id)?.name || id).join(", ");
-        const shadeMapText = `[Shade Map Targets: ${selectedNames} | Details: ${shadeNotes}]`;
+      if (shadeNotes.trim() || drawnShadeDataUrl) {
+        const shadeMapText = `[Shade Map Attached | Details: ${shadeNotes}]`;
         compiledNotes = compiledNotes ? `${compiledNotes} | ${shadeMapText}` : shadeMapText;
       }
 
@@ -862,7 +844,6 @@ function WorkdoneClientOnly() {
         dispatchDate: row.labDispatchDate,
         expectedDate: row.labExpectedDate,
         status: (row.labStatus as any) || "Impression Sent",
-        cost: row.labCost === "" ? undefined : Number(row.labCost),
         notes: compiledNotes,
       });
     });
@@ -1271,6 +1252,7 @@ function WorkdoneClientOnly() {
     await supabase.from("workdone").delete().eq("id", recordId);
   };
 
+  // Image Upload for Shade Map Canvas
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1283,6 +1265,7 @@ function WorkdoneClientOnly() {
           const ctx = canvas.getContext("2d");
           if (ctx) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // Draw image scaled to fit canvas nicely
             const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
             const w = img.width * scale;
             const h = img.height * scale;
@@ -1297,8 +1280,7 @@ function WorkdoneClientOnly() {
     reader.readAsDataURL(file);
   };
 
-  const redrawCanvasBackground = () => {
-    if (typeof window === "undefined") return;
+  const handleCanvasClear = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -1306,86 +1288,66 @@ function WorkdoneClientOnly() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#94a3b8";
-
-    const selectedTeethObjects = TOOTH_LIBRARY.filter(t => selectedShadeTeeth.includes(t.id));
-    if (selectedTeethObjects.length === 0) return;
-
-    const numTeeth = selectedTeethObjects.length;
-    const canvasWidth = canvas.width;
-    const canvasHeight = canvas.height;
-    
-    const padding = 40;
-    const availableWidth = canvasWidth - (padding * 2);
-    const gap = 20;
-    const totalGaps = (numTeeth - 1) * gap;
-    
-    const rawToothWidth = 1000;
-    const rawToothHeight = 1500;
-    
-    const widthPerTooth = (availableWidth - totalGaps) / numTeeth;
-    const scaleByWidth = widthPerTooth / rawToothWidth;
-    const scaleByHeight = (canvasHeight - padding * 2) / rawToothHeight;
-    const scale = Math.min(scaleByWidth, scaleByHeight, 0.22); 
-
-    const actualToothWidth = rawToothWidth * scale;
-    const actualToothHeight = rawToothHeight * scale;
-    
-    const totalDrawWidth = (actualToothWidth * numTeeth) + (gap * (numTeeth - 1));
-    let startX = (canvasWidth - totalDrawWidth) / 2;
-    const startY = (canvasHeight - actualToothHeight) / 2;
-
-    selectedTeethObjects.forEach((t) => {
-      ctx.save();
-      ctx.translate(startX, startY);
-      ctx.scale(scale, scale);
-      
-      if (typeof Path2D !== "undefined") {
-        const p = new Path2D(t.path);
-        ctx.stroke(p);
-      } else {
-        ctx.strokeRect(0, 0, rawToothWidth, rawToothHeight);
-      }
-      
-      ctx.restore();
-      startX += actualToothWidth + gap;
-    });
   };
 
   useEffect(() => {
     if (isShadeMapModalOpen) {
-      setTimeout(() => redrawCanvasBackground(), 50);
+      setTimeout(() => handleCanvasClear(), 50);
     }
-  }, [isShadeMapModalOpen, selectedShadeTeeth]);
+  }, [isShadeMapModalOpen]);
 
-  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  // --- 1:1 PINPOINT CALIBRATED SIGNATURE DRAWING LOGIC ---
+  const getCanvasPoint = (e: any) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    
+    let clientX = e.clientX;
+    let clientY = e.clientY;
+
+    if (e.touches && e.touches.length > 0) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else if (e.changedTouches && e.changedTouches.length > 0) {
+      clientX = e.changedTouches[0].clientX;
+      clientY = e.changedTouches[0].clientY;
+    }
+
+    return {
+      x: ((clientX - rect.left) / rect.width) * canvas.width,
+      y: ((clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
+  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+    if ("touches" in e) e.stopPropagation();
     isDrawingRef.current = true;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
+    
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    ctx.lineWidth = penLineWidth;
+    // Increase eraser size heavily for better UX
+    ctx.lineWidth = shadeDrawMode === "erase" ? penLineWidth * 8 : penLineWidth;
     ctx.strokeStyle = shadeDrawMode === "erase" ? "#ffffff" : drawingColor;
+
+    const pt = getCanvasPoint(e);
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
   };
 
-  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if (!isDrawingRef.current) return;
+    if ("touches" in e) e.stopPropagation();
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    ctx.lineTo(x, y);
+    
+    const pt = getCanvasPoint(e);
+    ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
   };
 
@@ -1408,6 +1370,7 @@ function WorkdoneClientOnly() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
+      {/* Print Specific CSS */}
       <style>{`
         @media print {
           body * {
@@ -1445,7 +1408,7 @@ function WorkdoneClientOnly() {
         {implantLibraries.map(l => l.implantSystem).filter((v,i,a) => v && a.indexOf(v) === i).map(s => <option key={s} value={s} />)}
       </datalist>
 
-      {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
+      {/* 1. TOP EXECUTIVE HEADER - SUBTITLES REMOVED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -2037,19 +2000,10 @@ function WorkdoneClientOnly() {
                             </div>
                           </div>
                         </div>
+                        {/* Col 3: Instructions & Notes (Removed Lab Cost) */}
                         <div className="space-y-2.5 col-span-1">
                           <div>
-                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lab Cost (₹)</label>
-                            <input
-                              type="number"
-                              placeholder="e.g. 1500"
-                              value={row.labCost}
-                              onChange={(e) => handleUpdateLabRow(row._tempId, "labCost", e.target.value === "" ? "" : Number(e.target.value))}
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
-                            />
-                          </div>
-                          <div>
-                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">Instructions</label>
+                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">Instructions & Notes</label>
                             <div className="flex flex-wrap gap-1.5 mb-1.5 max-h-12 overflow-y-auto">
                                {labInstructionsList.map((inst) => (
                                   <span 
@@ -2079,7 +2033,7 @@ function WorkdoneClientOnly() {
                               placeholder="e.g. Custom notes..."
                               value={row.labNotes}
                               onChange={(e) => handleUpdateLabRow(row._tempId, "labNotes", e.target.value)}
-                              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[11px] outline-none focus:border-indigo-600 focus:bg-white shadow-inner font-medium resize-none h-10"
+                              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[11px] outline-none focus:border-indigo-600 focus:bg-white shadow-inner font-medium resize-none h-16"
                             />
                           </div>
                         </div>
@@ -2110,10 +2064,27 @@ function WorkdoneClientOnly() {
         </div>
       )}
 
-      {/* 6. DYNAMIC LIBRARY HD SHADE MAPPER */}
+      {/* Tooth Arch Selector Modal for LAB SLIP ROWS */}
+      {labOrderToothTarget && (
+        <div className="relative z-[999]">
+          <ToothSelectorModal
+            isOpen={Boolean(labOrderToothTarget)}
+            onClose={() => setLabOrderToothTarget(null)}
+            initialValue={labOrderRows.find(r => r._tempId === labOrderToothTarget)?.toothNo || ""}
+            onSelectTeeth={(teethStr) => {
+              if (labOrderToothTarget) {
+                handleUpdateLabRow(labOrderToothTarget, "toothNo", teethStr);
+              }
+              setLabOrderToothTarget(null);
+            }}
+          />
+        </div>
+      )}
+
+      {/* 6. DYNAMIC LIBRARY HD SHADE MAPPER - PURE IMAGE IMPORT MODE */}
       {isShadeMapModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
-          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
+          <div className="w-full max-w-4xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-100 shadow-2xs">
@@ -2121,10 +2092,10 @@ function WorkdoneClientOnly() {
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-foreground">
-                    Schematic Tooth Shade Mapping Studio
+                    HD Shade Map Studio
                   </h3>
                   <p className="text-[10px] text-muted-foreground font-medium">
-                    Select specific teeth from the library to import into the canvas for detailed shading.
+                    Upload an image (e.g., patient smile or teeth) and draw custom shades directly.
                   </p>
                 </div>
               </div>
@@ -2132,74 +2103,8 @@ function WorkdoneClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
-            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="font-extrabold text-[10px] uppercase tracking-wider text-slate-600">Select Teeth to Import:</span>
-                <span className="text-[10px] font-mono font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">
-                  {selectedShadeTeeth.length} Selected
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <span className="block text-[10px] font-bold text-slate-400 mb-1.5 uppercase">Maxillary (Upper)</span>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {TOOTH_LIBRARY.filter(t => t.category === "Maxillary").map(tooth => {
-                      const isSelected = selectedShadeTeeth.includes(tooth.id);
-                      return (
-                        <button
-                          key={tooth.id}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              setSelectedShadeTeeth(selectedShadeTeeth.filter((id) => id !== tooth.id));
-                            } else {
-                              setSelectedShadeTeeth([...selectedShadeTeeth, tooth.id]);
-                            }
-                          }}
-                          className={`p-1.5 shrink-0 w-[60px] h-[65px] rounded-xl border flex flex-col items-center justify-between transition cursor-pointer shadow-2xs ${
-                            isSelected ? "bg-amber-100 border-amber-400 text-amber-900 scale-105" : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
-                          }`}
-                        >
-                          <svg viewBox={tooth.viewBox || "0 0 1000 1500"} className="w-full h-8 drop-shadow-sm">
-                            <path d={tooth.path} fill={isSelected ? "#fef3c7" : "#f8fafc"} stroke={isSelected ? "#d97706" : "#64748b"} strokeWidth="15" />
-                          </svg>
-                          <span className="text-[9px] font-bold text-center leading-tight truncate w-full">{tooth.shortName}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <div>
-                  <span className="block text-[10px] font-bold text-slate-400 mb-1.5 uppercase">Mandibular (Lower)</span>
-                  <div className="flex gap-2 overflow-x-auto pb-1">
-                    {TOOTH_LIBRARY.filter(t => t.category === "Mandibular").map(tooth => {
-                      const isSelected = selectedShadeTeeth.includes(tooth.id);
-                      return (
-                        <button
-                          key={tooth.id}
-                          type="button"
-                          onClick={() => {
-                            if (isSelected) {
-                              setSelectedShadeTeeth(selectedShadeTeeth.filter((id) => id !== tooth.id));
-                            } else {
-                              setSelectedShadeTeeth([...selectedShadeTeeth, tooth.id]);
-                            }
-                          }}
-                          className={`p-1.5 shrink-0 w-[60px] h-[65px] rounded-xl border flex flex-col items-center justify-between transition cursor-pointer shadow-2xs ${
-                            isSelected ? "bg-amber-100 border-amber-400 text-amber-900 scale-105" : "bg-white border-slate-200 text-slate-500 hover:bg-slate-100"
-                          }`}
-                        >
-                          <svg viewBox={tooth.viewBox || "0 0 1000 1500"} className="w-full h-8 drop-shadow-sm">
-                            <path d={tooth.path} fill={isSelected ? "#fef3c7" : "#f8fafc"} stroke={isSelected ? "#d97706" : "#64748b"} strokeWidth="15" />
-                          </svg>
-                          <span className="text-[9px] font-bold text-center leading-tight truncate w-full">{tooth.shortName}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </div>
+
+            {/* Drawing Toolbar */}
             <div className="flex items-center justify-between flex-wrap gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
               <div className="flex items-center gap-2 flex-wrap">
                 <button
@@ -2220,7 +2125,7 @@ function WorkdoneClientOnly() {
                   }`}
                 >
                   <Scissors className="size-3.5" />
-                  Eraser
+                  Eraser (Large)
                 </button>
                 <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
                   {["#d97706", "#2563eb", "#dc2626", "#16a34a", "#7c3aed", "#000000"].map((c) => (
@@ -2259,23 +2164,29 @@ function WorkdoneClientOnly() {
                 </label>
                 <button
                   type="button"
-                  onClick={redrawCanvasBackground}
+                  onClick={handleCanvasClear}
                   className="px-3 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-700 font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
                 >
-                  <RotateCcw className="size-3" /> Clear Sketch
+                  <RotateCcw className="size-3" /> Clear Canvas
                 </button>
               </div>
             </div>
-            <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2 min-h-[380px]">
+
+            {/* High-Definition Dynamic Canvas */}
+            <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2 min-h-[400px]">
               <canvas
                 ref={canvasRef}
                 width={860}
-                height={380}
+                height={400}
                 onMouseDown={handleCanvasMouseDown}
                 onMouseMove={handleCanvasMouseMove}
                 onMouseUp={handleCanvasMouseUp}
                 onMouseLeave={handleCanvasMouseUp}
+                onTouchStart={handleCanvasMouseDown}
+                onTouchMove={handleCanvasMouseMove}
+                onTouchEnd={handleCanvasMouseUp}
                 className="cursor-crosshair relative z-10 bg-transparent w-full max-w-full"
+                style={{ touchAction: 'none' }}
               />
             </div>
             <div>
@@ -2310,7 +2221,7 @@ function WorkdoneClientOnly() {
         </div>
       )}
 
-      {/* 7. REFINED WORKDONE FORM MODAL */}
+      {/* 7. REFINED WORKDONE FORM MODAL - Subtitles Removed & Columns Merged */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[720px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans">
@@ -2329,6 +2240,8 @@ function WorkdoneClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
+            
+            {/* Patient Header Card */}
             <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className="flex-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
@@ -2374,6 +2287,7 @@ function WorkdoneClientOnly() {
               </div>
             </div>
             
+            {/* Protocols Bar */}
             <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1.5 shadow-2xs">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1.5 uppercase tracking-wider">
@@ -2395,6 +2309,8 @@ function WorkdoneClientOnly() {
                 ))}
               </div>
             </div>
+
+            {/* Planned Procedures */}
             {plannedProcedures.length > 0 && (
               <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-1.5 shadow-2xs">
                 <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">
@@ -2419,6 +2335,8 @@ function WorkdoneClientOnly() {
                 </div>
               </div>
             )}
+
+            {/* Work Log Rows Table */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
@@ -2441,7 +2359,7 @@ function WorkdoneClientOnly() {
                       <th className="p-2.5 w-28">Date</th>
                       <th className="p-2.5 w-24">Tooth #</th>
                       <th className="p-2.5">Workdone Description</th>
-                      <th className="p-2.5 w-32 text-center">Modules</th>
+                      <th className="p-2.5 w-32 text-center">Clinical Modules</th>
                       <th className="p-2.5 w-48">Next Appointment</th>
                       <th className="p-2.5 w-10 text-right"></th>
                     </tr>
@@ -2491,6 +2409,7 @@ function WorkdoneClientOnly() {
                                 onChange={(e) => handleUpdateRow(row.id, "toothNo", e.target.value)}
                                 className="w-12 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-center"
                               />
+                              {/* Tooth Selector Modal Trigger for Main Grid */}
                               <button
                                 type="button"
                                 onClick={() => setWorkdoneToothTarget(row.id)}
@@ -2510,6 +2429,7 @@ function WorkdoneClientOnly() {
                               className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs text-slate-900 placeholder:text-slate-400"
                             />
                           </td>
+                          {/* MERGED ENDO & IMPLANT MODULE COLUMN */}
                           <td className="p-2.5 relative align-top">
                             <div className="flex flex-col gap-1.5">
                               <button
@@ -2551,7 +2471,6 @@ function WorkdoneClientOnly() {
                               </button>
                             </div>
 
-                            {/* Dropdowns remain unchanged inside structure */}
                             {isEndoOpen && (
                               <div className="absolute right-0 top-full z-50 mt-1.5 w-96 rounded-2xl border border-purple-200 bg-white p-4.5 shadow-2xl space-y-3.5 text-left">
                                 <div className="flex items-center justify-between border-b border-purple-100 pb-2">
@@ -2856,6 +2775,7 @@ function WorkdoneClientOnly() {
                               </div>
                             )}
                           </td>
+                          {/* Next Appointment (Tightened Layout with Collision Warning) */}
                           <td className="p-2.5">
                             <div className="flex items-center gap-1 w-48">
                               <input
@@ -2989,7 +2909,7 @@ function WorkdoneClientOnly() {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
                 >
                   Cancel
                 </button>
@@ -3013,6 +2933,7 @@ function WorkdoneClientOnly() {
           </div>
         </div>
       )}
+
       {/* Centralized Follow-Up Modal */}
       <FollowUpModal
         isOpen={isFollowUpModalOpen}
@@ -3038,6 +2959,7 @@ function WorkdoneClientOnly() {
           if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
         }}
       />
+
       {/* Tooth Arch Selector Modal for Workdone Main Grid */}
       {workdoneToothTarget && (
         <ToothSelectorModal
@@ -3050,6 +2972,7 @@ function WorkdoneClientOnly() {
           }}
         />
       )}
+
       {/* Tooth Arch Selector Modal for Implant Sites */}
       {implantToothTarget && (
         <ToothSelectorModal
@@ -3080,6 +3003,7 @@ function WorkdoneClientOnly() {
           }}
         />
       )}
+
       {/* 9. REFINED CLINICAL VIEWER FOR WORKDONE RECORD */}
       {viewingRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
