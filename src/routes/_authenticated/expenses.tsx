@@ -132,7 +132,7 @@ export function ExpensesView() {
     }
   }, [staffList]);
 
-  // Load live expenses and staff from Supabase cloud on mount (no dummy fallback)
+  // Load live expenses and staff from Supabase cloud on mount
   useEffect(() => {
     async function loadCloudExpensesData() {
       try {
@@ -186,6 +186,7 @@ export function ExpensesView() {
         setLoading(false);
       }
     }
+
     loadCloudExpensesData();
   }, []);
 
@@ -212,6 +213,7 @@ export function ExpensesView() {
     if (activeTab === "payroll") {
       return matchCat && matchSearch && item.category === "Salary of staff";
     }
+
     return matchCat && matchSearch;
   });
 
@@ -258,6 +260,7 @@ export function ExpensesView() {
     const recDate = date ? new Date(date).toLocaleDateString("en-GB") : new Date().toLocaleDateString("en-GB");
     const numAmount = parseFloat(amount) || 0;
     const expRecipient = recipient || "Vendor / Staff";
+
     const recordId = editingExpenseId || `exp-${Date.now()}`;
 
     const newRecord: ExpenseEntry = {
@@ -319,7 +322,7 @@ export function ExpensesView() {
     const updated = [...staffList, newStaff];
     setStaffList(updated);
     localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
-
+    
     setNewStaffName("");
     setNewStaffRole("");
     setNewStaffSalary("");
@@ -364,25 +367,21 @@ export function ExpensesView() {
       const updated = expenses.filter((e) => e.id !== deleteTargetId);
       setExpenses(updated);
       saveLocalExpenses(updated as ExpenseRecord[]);
-
       try {
         await supabase.from("expenses").delete().eq("id", deleteTargetId);
       } catch (err) {
         console.error("Cloud expense delete failed:", err);
       }
-
       setDeleteTargetId(null);
     } else if (deleteStaffId) {
       const updated = staffList.filter((s) => s.id !== deleteStaffId);
       setStaffList(updated);
       localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
-
       try {
         await supabase.from("staff").delete().eq("id", deleteStaffId);
       } catch (err) {
         console.error("Cloud staff delete failed:", err);
       }
-
       setDeleteStaffId(null);
     }
 
@@ -405,7 +404,7 @@ export function ExpensesView() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER (Styled to match Reports & Imaging) */}
+      {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -416,11 +415,7 @@ export function ExpensesView() {
             <span>Clinic Expenses & Staff Payroll</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Manage operating expenses, vendor bills, purchases, and month-wise staff salary payroll records with real-time cloud sync.
-          </p>
         </div>
-
         <div className="flex flex-wrap items-center gap-2.5">
           {activeTab === "staff" ? (
             <button
@@ -453,7 +448,6 @@ export function ExpensesView() {
           </div>
           <p className="text-[11px] text-slate-400 font-medium mt-1">Across {filteredExpenses.length} entries</p>
         </div>
-
         <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-colors">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Outstanding Dues</p>
           <div className="text-2xl font-extrabold text-amber-600 mt-1.5 font-mono tabular-nums">
@@ -461,7 +455,6 @@ export function ExpensesView() {
           </div>
           <p className="text-[11px] text-amber-600/80 font-medium mt-1">Pending vendor / lab payments</p>
         </div>
-
         <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-colors">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Settled / Paid Amount</p>
           <div className="text-2xl font-extrabold text-emerald-600 mt-1.5 font-mono tabular-nums">
@@ -469,7 +462,6 @@ export function ExpensesView() {
           </div>
           <p className="text-[11px] text-emerald-600/80 font-medium mt-1">Cleared clinical payments</p>
         </div>
-
         <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Module Navigator</p>
           <div className="flex rounded-xl bg-slate-100/80 p-1 text-xs font-bold mt-2 gap-1 border border-slate-200/60">
@@ -554,25 +546,23 @@ export function ExpensesView() {
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="px-4 py-3.5 w-24">Date</th>
-                  <th className="px-5 py-3.5">Title / Particulars</th>
-                  <th className="px-4 py-3.5">Category</th>
-                  <th className="px-4 py-3.5">Recipient / Vendor / Staff</th>
-                  <th className="px-4 py-3.5">Payment Mode</th>
-                  <th className="px-4 py-3.5 font-right">Amount (₹)</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-5 py-3.5 min-w-[200px]">Expense Details</th>
+                  <th className="px-4 py-3.5 min-w-[160px]">Recipient & Mode</th>
+                  <th className="px-4 py-3.5 text-right w-32">Amount (₹)</th>
+                  <th className="px-4 py-3.5 text-center w-28">Status</th>
+                  <th className="px-5 py-3.5 text-right w-32">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-12 text-center text-slate-400 font-medium">
+                    <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                       Syncing expenses from cloud...
                     </td>
                   </tr>
                 ) : filteredExpenses.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-12 text-center text-slate-400 font-medium">
+                    <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                       No expense records found. Click &quot;+ Record New Expense&quot; to begin.
                     </td>
                   </tr>
@@ -582,25 +572,27 @@ export function ExpensesView() {
                       <td className="px-4 py-3.5 whitespace-nowrap font-mono tabular-nums text-slate-500 font-medium">
                         {item.date}
                       </td>
-                      <td className="px-5 py-3.5 font-bold text-slate-900">
-                        {item.description}
+                      <td className="px-5 py-3.5">
+                        <div className="font-extrabold text-slate-900">{item.description}</div>
+                        <div className="mt-1">
+                          <span className="rounded-md bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">
+                            {item.category}
+                          </span>
+                        </div>
                       </td>
                       <td className="px-4 py-3.5">
-                        <span className="rounded-lg bg-indigo-50 border border-indigo-100 px-2.5 py-1 text-[10px] font-extrabold text-indigo-700">
-                          {item.category}
-                        </span>
+                        <div className="font-bold text-slate-700">{item.recipient || "—"}</div>
+                        <div className="text-[10px] text-slate-500 font-medium mt-0.5">Mode: {item.paymentMode}</div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-700 font-medium">{item.recipient || "—"}</td>
-                      <td className="px-4 py-3.5 text-slate-500 font-medium">{item.paymentMode}</td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-slate-900">
+                      <td className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-slate-900 text-right">
                         ₹{Number(item.amount).toLocaleString("en-IN")}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3.5 text-center">
                         <span
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold ${
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
                             item.status === "Due"
-                              ? "bg-amber-50 text-amber-700 border border-amber-200"
-                              : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
                           }`}
                         >
                           {item.status || "Paid"}
@@ -608,7 +600,6 @@ export function ExpensesView() {
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          {/* 1. View: Blue */}
                           <button
                             type="button"
                             onClick={() => setViewingExpense(item)}
@@ -617,8 +608,6 @@ export function ExpensesView() {
                           >
                             <Eye className="size-3.5" />
                           </button>
-
-                          {/* 2. Edit: Amber */}
                           <button
                             type="button"
                             onClick={() => openEditExpense(item)}
@@ -627,8 +616,6 @@ export function ExpensesView() {
                           >
                             <Edit className="size-3.5" />
                           </button>
-
-                          {/* 3. Print: Purple */}
                           <button
                             type="button"
                             onClick={() => {
@@ -640,8 +627,6 @@ export function ExpensesView() {
                           >
                             <Printer className="size-3.5" />
                           </button>
-
-                          {/* 4. Share: Emerald */}
                           <button
                             type="button"
                             onClick={() => {
@@ -654,8 +639,6 @@ export function ExpensesView() {
                           >
                             <Share2 className="size-3.5" />
                           </button>
-
-                          {/* 5. Delete: Rose */}
                           <button
                             type="button"
                             onClick={() => promptDeleteExpense(item.id)}
@@ -724,7 +707,6 @@ export function ExpensesView() {
                           {staff.role} · Base: <span className="font-mono tabular-nums font-bold text-slate-700">₹{staff.monthlySalary.toLocaleString("en-IN")}</span>
                         </div>
                       </td>
-
                       {MONTHS.map((m) => {
                         const paidEntry = expenses.find(
                           (exp) =>
@@ -807,7 +789,6 @@ export function ExpensesView() {
                     <Trash2 className="size-3.5" />
                   </button>
                 </div>
-
                 <div className="border-t border-slate-100 pt-3 space-y-1.5 text-[11px]">
                   <p className="flex justify-between">
                     <span className="text-slate-400 font-medium">Monthly Base Salary:</span>
@@ -826,7 +807,6 @@ export function ExpensesView() {
                     </p>
                   )}
                 </div>
-
                 <button
                   type="button"
                   onClick={() => {
@@ -865,7 +845,7 @@ export function ExpensesView() {
 
             <div className="rounded-xl border border-slate-200 p-4 space-y-3.5 bg-white shadow-inner">
               <ClinicLetterhead compact={true} />
-
+              
               <div className="flex justify-between items-center text-[11px] border-b border-slate-100 pb-2">
                 <span className="font-mono tabular-nums font-bold text-blue-700">Voucher: {viewingExpense.id}</span>
                 <span className="text-slate-500 font-mono tabular-nums">Date: {viewingExpense.date}</span>
@@ -1049,7 +1029,6 @@ export function ExpensesView() {
                     <option value="Miscellaneous">Miscellaneous</option>
                   </select>
                 </div>
-
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Recipient / Staff / Vendor</label>
                   {category === "Salary of staff" && staffList.length > 0 ? (
@@ -1112,7 +1091,6 @@ export function ExpensesView() {
                     required
                   />
                 </div>
-
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Payment Mode</label>
                   <select
@@ -1127,7 +1105,6 @@ export function ExpensesView() {
                     <option value="Cheque">Cheque</option>
                   </select>
                 </div>
-
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Status</label>
                   <select
@@ -1191,7 +1168,6 @@ export function ExpensesView() {
                   className="w-full px-3 py-2 border border-slate-200 bg-white rounded-xl outline-none focus:border-blue-600 shadow-2xs font-medium"
                 />
               </div>
-
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Role / Designation</label>
                 <input
@@ -1202,7 +1178,6 @@ export function ExpensesView() {
                   className="w-full px-3 py-2 border border-slate-200 bg-white rounded-xl outline-none focus:border-blue-600 shadow-2xs"
                 />
               </div>
-
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Monthly Base Salary (₹) *</label>
                 <input
@@ -1215,7 +1190,6 @@ export function ExpensesView() {
                   className="w-full px-3 py-2 border border-slate-200 bg-white rounded-xl outline-none focus:border-blue-600 font-mono tabular-nums font-bold shadow-2xs"
                 />
               </div>
-
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Contact Phone</label>
                 <input
@@ -1226,7 +1200,6 @@ export function ExpensesView() {
                   className="w-full px-3 py-2 border border-slate-200 bg-white rounded-xl outline-none focus:border-blue-600 font-mono tabular-nums shadow-2xs"
                 />
               </div>
-
               <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                 <button
                   type="button"
