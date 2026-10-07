@@ -1,4 +1,4 @@
-/* 1. Import the full weights for Inter (Body) and Plus Jakarta Sans (Titles) */
+/* 1. Import Google Fonts (Inter for body, Plus Jakarta Sans for titles) */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 
 @import "tailwindcss" source(none);
@@ -53,18 +53,23 @@
 }
 
 :root {
-  --radius: 0.85rem;
+  /* Razor-sharp modern 12px borders */
+  --radius: 0.75rem;
   
-  --brand: #2563eb;
-  --brand-deep: #1d4ed8;
-  --cream: #f8fafc;
-  --surface: #ffffff;
-  --ink: #0f172a;
-  --soft: #64748b;
-  --mint: #10b981;
-  --peach: #ea580c;
-  --lilac: #8b5cf6;
+  /* =========================================================
+     EXECUTIVE SAPPHIRE & PLATINUM THEME PALETTE
+     ========================================================= */
+  --brand: #2563eb;       /* Rich Sapphire Blue */
+  --brand-deep: #1d4ed8;  /* Deep Navy Accent */
+  --cream: #f8fafc;       /* Ultra-clean Platinum Slate-50 */
+  --surface: #ffffff;     /* Pure White Cards */
+  --ink: #0f172a;         /* High-contrast Slate-900 Text */
+  --soft: #64748b;        /* Slate-500 Muted Text */
+  --mint: #10b981;        /* Success Emerald */
+  --peach: #ea580c;       /* Warning Amber/Orange */
+  --lilac: #8b5cf6;       /* Accent Purple */
   
+  /* shadcn semantic mapping for all modules */
   --background: var(--cream);
   --foreground: var(--ink);
   --card: var(--surface);
@@ -81,7 +86,7 @@
   --accent-foreground: var(--brand-deep);
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
+  --border: #e2e8f0;      /* Crisp Platinum Borders */
   --input: #e2e8f0;
   --ring: var(--brand);
 }
@@ -114,11 +119,7 @@
   }
 }
 
-/* =========================================================
-   GLOBAL BUTTON GRADIENT OVERRIDE
-   Transforms primary blue-to-indigo buttons into 
-   Indigo-to-Purple (#4f46e5 to #9333ea) in one go
-   ========================================================= */
+/* Global Button & Action Accents */
 .from-blue-600 {
   --tw-gradient-from: #4f46e5 !important;
 }
@@ -132,7 +133,7 @@
   --tw-gradient-to: #7e22ce !important;
 }
 
-/* UI Overrides */
+/* Glassmorphic Studio Card Styling */
 @utility clay-card {
   background: #ffffff;
   box-shadow: 0 4px 24px -6px rgba(15, 23, 42, 0.06), 0 0 1px rgba(15, 23, 42, 0.1);
