@@ -16,12 +16,10 @@ import {
   Sparkles,
   Wallet,
   Loader2,
-  IndianRupee,
   RefreshCw,
   AlertTriangle,
   Stethoscope,
   FolderPlus,
-  DownloadCloud,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -70,8 +68,8 @@ function BillingRouteErrorFallback({ error, reset }: { error: any; reset: () => 
           type="button"
           onClick={() => {
             try {
-              localStorage.removeItem("clinic_bills_data");
-              localStorage.removeItem("clinic_receipts_data");
+              localStorage.removeItem(BILLS_STORAGE_KEY);
+              localStorage.removeItem(RECEIPTS_STORAGE_KEY);
             } catch {}
             reset();
             window.location.reload();
@@ -274,7 +272,7 @@ function BillingClientOnly() {
     setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
   }, []);
 
-  // Standardize Modal Close
+  // Standardize Modal Close & Wipe
   const closeBillModal = () => {
     setIsModalOpen(false);
     setNewPaymentAmount("");
@@ -282,6 +280,7 @@ function BillingClientOnly() {
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
   };
 
+  // Autofetches treatments from Treatment Plan dynamically with safe overrides
   const populateBillFormForPatient = (
     patId: string,
     targetBill?: BillRecord | null,
@@ -744,9 +743,16 @@ function BillingClientOnly() {
         );
         
         const actualBillNo = editingBillNo || generateBillNo(thisYearBills.length);
-        const actualBillId = activeBillId || editingBillNo 
-          ? safeBillsArray.find((b) => String(b.billNo || (b as any).bill_no) === editingBillNo)?.id 
-          : `bill_${Date.now()}`;
+        
+        // BUG FIX: Strictly assign activeBillId to prevent generating new IDs for existing bills
+        let actualBillId = activeBillId;
+        if (editingBillNo) {
+          const match = safeBillsArray.find(b => String(b.billNo || (b as any).bill_no) === editingBillNo);
+          if (match && match.id) actualBillId = match.id;
+        }
+        if (!actualBillId) {
+          actualBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
+        }
 
         let updatedReceiptsList = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
         const newlyAddedReceiptsToCloud: any[] = [];
@@ -844,7 +850,7 @@ function BillingClientOnly() {
           patientId: patId,
           patientName: pat.name,
           registrationId: pat.registrationId,
-          date: new Date().toLocaleDateString("en-IN"),
+          date: editingBillNo ? (safeBillsArray.find(b => b.id === actualBillId)?.date || new Date().toLocaleDateString("en-IN")) : new Date().toLocaleDateString("en-IN"),
           consultationFee: numConsultationFee,
           iopaFee: numIopaFee,
           treatmentsTotal,
@@ -883,7 +889,7 @@ function BillingClientOnly() {
             bill_no: billRecord.billNo,
             patient_id: patId,
             patient_name: pat.name,
-            registration_id: pat.registrationId,
+            registration_id: pat.registrationId || "",
             date: billRecord.date,
             consultation_fee: numConsultationFee,
             iopa_fee: numIopaFee,
@@ -936,7 +942,7 @@ function BillingClientOnly() {
       }
     } catch (e) {
       console.error("Save error:", e);
-      alert("Failed to save bill. Please try again.");
+      alert("Failed to save bill securely. Please try again.");
     } finally {
       setIsSaving(false);
       setIsSavingAndSendingWa(false);
@@ -998,7 +1004,7 @@ function BillingClientOnly() {
     }
   };
 
-  // Safe Flat Filtered Bills showing ALL episodes individually, no grouping required
+  // Un-grouped Ledger list: Every individual bill gets its own row.
   const safeFilteredBills = useMemo(() => {
     const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
     return safeBills.filter((b) => {
@@ -1088,23 +1094,24 @@ function BillingClientOnly() {
                 <th className="px-4 py-3.5 w-24">Date</th>
                 <th className="px-4 py-3.5 w-36">Bill No</th>
                 <th className="px-5 py-3.5 min-w-[200px]">Patient Profile</th>
+                <th className="px-4 py-3.5 min-w-[220px]">Episode Summary</th>
                 <th className="px-4 py-3.5 text-right w-28">Total Cost</th>
                 <th className="px-4 py-3.5 text-right w-28">Paid</th>
-                <th className="px-4 py-3.5 text-right w-32">Balance Due</th>
-                <th className="px-5 py-3.5 text-center w-28">Status</th>
+                <th className="px-4 py-3.5 text-right w-28">Balance Due</th>
+                <th className="px-5 py-3.5 text-center w-24">Status</th>
                 <th className="px-5 py-3.5 text-right w-32">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
                     Syncing bills and financial ledgers from cloud...
                   </td>
                 </tr>
               ) : safeFilteredBills.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
                     No bills generated yet. Click &quot;+ Open Master Bill&quot; to issue an invoice.
                   </td>
                 </tr>
@@ -1129,6 +1136,10 @@ function BillingClientOnly() {
                   const billTot = Number(bill.totalAmount || (bill as any).total_amount || 0);
                   const currentBalance = Math.max(0, billTot - totalActuallyPaid);
 
+                  const episodeSummary = Array.isArray(bill.items) && bill.items.length > 0
+                    ? bill.items.map(i => i.treatmentName || i.treatment).join(", ")
+                    : "Consultation & Imaging";
+
                   return (
                     <tr
                       key={bill.id || bill.billNo || (bill as any).bill_no || `bill_key_${index}`}
@@ -1145,6 +1156,9 @@ function BillingClientOnly() {
                         <div className="text-[10px] font-mono text-slate-500 font-semibold mt-0.5">
                           ID: {pat?.registrationId || bill.registrationId || "—"} · {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
                         </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-[10px] font-semibold text-slate-600 max-w-xs truncate" title={episodeSummary}>
+                        {episodeSummary}
                       </td>
                       <td className="px-4 py-3.5 font-mono text-right font-semibold text-slate-800 tabular-nums">₹{billTot}</td>
                       <td className="px-4 py-3.5 font-mono text-right font-bold text-emerald-700 tabular-nums">
@@ -1371,6 +1385,7 @@ function BillingClientOnly() {
                     </div>
                   </div>
 
+                  {/* Renamed to Treatments & Autofetched */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
                       <label className="font-bold text-slate-700 text-[10px] uppercase">Treatments</label>
@@ -1540,7 +1555,7 @@ function BillingClientOnly() {
                              min={0}
                              disabled={isSplitMode}
                              placeholder="₹0"
-                             value={newPaymentAmount}
+                             value={newPaymentAmount === 0 ? "" : newPaymentAmount}
                              onChange={(e) => {
                                const val = e.target.value;
                                setNewPaymentAmount(val === "" ? "" : Number(val));
