@@ -61,6 +61,9 @@ export function ConsentsPage() {
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
+  
+  // Safe-lock to prevent duplicate creation
+  const [isSaving, setIsSaving] = useState(false);
 
   // Form State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -79,7 +82,6 @@ export function ConsentsPage() {
   const [viewingConsent, setViewingConsent] = useState<ConsentRecord | null>(null);
 
   // Signature Canvas Refs & State
-  const canvasContainerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasSignature, setHasSignature] = useState(false);
@@ -133,26 +135,6 @@ export function ConsentsPage() {
   }, []);
 
   // --- 1:1 PINPOINT CALIBRATED SIGNATURE DRAWING LOGIC ---
-  useEffect(() => {
-    if (isModalOpen && canvasRef.current && canvasContainerRef.current) {
-      const canvas = canvasRef.current;
-      const container = canvasContainerRef.current;
-      const rect = container.getBoundingClientRect();
-      
-      // Match internal resolution precisely to CSS rendered layout to prevent offset
-      canvas.width = rect.width;
-      canvas.height = 150; // Fixed CSS height
-
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.strokeStyle = "#0f172a";
-        ctx.lineWidth = 2.5;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-      }
-    }
-  }, [isModalOpen, selectedForm]);
-
   const getCanvasPoint = (e: any) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
@@ -172,12 +154,10 @@ export function ConsentsPage() {
       clientY = e.clientY;
     }
 
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-
+    // Mathematical projection of CSS scaling back to native canvas resolution
     return {
-      x: (clientX - rect.left) * scaleX,
-      y: (clientY - rect.top) * scaleY,
+      x: ((clientX - rect.left) / rect.width) * canvas.width,
+      y: ((clientY - rect.top) / rect.height) * canvas.height,
     };
   };
 
@@ -187,6 +167,11 @@ export function ConsentsPage() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
 
     const pt = getCanvasPoint(e);
     ctx.beginPath();
@@ -228,6 +213,8 @@ export function ConsentsPage() {
   };
 
   const handleSaveConsent = async (proceedToWorkdone: boolean = false) => {
+    if (isSaving) return;
+    
     if (!selectedPatientId) {
       alert("Please select a registered patient.");
       return;
@@ -236,35 +223,42 @@ export function ConsentsPage() {
       alert("Please obtain the patient's signature before saving.");
       return;
     }
-    const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
-    if (!pat) return;
-    
-    const signatureData = canvasRef.current.toDataURL("image/png");
-    const newConsent: ConsentRecord = {
-      id: `consent_${Date.now()}`,
-      patientId: pat.id,
-      patientName: pat.name,
-      registrationId: pat.registrationId,
-      date: new Date().toLocaleDateString("en-IN"),
-      procedureName: selectedForm.name,
-      pdfFileName: selectedForm.filename,
-      signatureData,
-    };
-    
-    setConsents([newConsent, ...consents]);
-    setIsModalOpen(false);
-    await upsertConsentToCloud(newConsent);
 
-    if (proceedToWorkdone) {
-      setActivePatientId(pat.id);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clinic_active_patient_id", pat.id);
-        localStorage.setItem("clinic_auto_open_workdone", "true");
+    setIsSaving(true);
+    try {
+      const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
+      if (!pat) return;
+      
+      const signatureData = canvasRef.current.toDataURL("image/png");
+      const newConsent: ConsentRecord = {
+        id: `consent_${Date.now()}`,
+        patientId: pat.id,
+        patientName: pat.name,
+        registrationId: pat.registrationId,
+        date: new Date().toLocaleDateString("en-IN"),
+        procedureName: selectedForm.name,
+        pdfFileName: selectedForm.filename,
+        signatureData,
+      };
+      
+      setConsents((prev) => [newConsent, ...prev]);
+      setIsModalOpen(false);
+      await upsertConsentToCloud(newConsent);
+
+      if (proceedToWorkdone) {
+        setActivePatientId(pat.id);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("clinic_active_patient_id", pat.id);
+          localStorage.setItem("clinic_auto_open_workdone", "true");
+        }
+        navigate({ to: "/workdone" }).then(() => {
+          setTimeout(() => {
+            window.dispatchEvent(new Event("clinic_trigger_workdone_modal"));
+          }, 150);
+        });
       }
-      navigate({ to: "/workdone" });
-      setTimeout(() => {
-        window.dispatchEvent(new Event("clinic_trigger_workdone_modal"));
-      }, 80);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -507,7 +501,8 @@ export function ConsentsPage() {
                     <button 
                       type="button" 
                       onClick={clearSignature}
-                      className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                      disabled={isSaving}
+                      className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
                     >
                       Clear Signature
                     </button>
@@ -516,12 +511,11 @@ export function ConsentsPage() {
                 <p className="text-[10px] text-slate-500 font-medium pb-2">
                   Please use your finger or a stylus to sign inside the box below to acknowledge the consent document.
                 </p>
-                <div 
-                  ref={canvasContainerRef}
-                  className="relative rounded-xl border-2 border-dashed border-emerald-300 bg-white overflow-hidden shadow-inner w-full"
-                >
+                <div className="relative rounded-xl border-2 border-dashed border-emerald-300 bg-white overflow-hidden shadow-inner w-full flex justify-center">
                   <canvas
                     ref={canvasRef}
+                    width={1000}
+                    height={200}
                     className="w-full h-[150px] cursor-crosshair touch-none"
                     style={{ touchAction: 'none' }}
                     onMouseDown={startDrawing}
@@ -546,7 +540,8 @@ export function ConsentsPage() {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
+                disabled={isSaving}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -554,21 +549,21 @@ export function ConsentsPage() {
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
-                  disabled={!hasSignature || !selectedPatientId}
+                  disabled={!hasSignature || !selectedPatientId || isSaving}
                   onClick={() => handleSaveConsent(false)}
-                  className="rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs disabled:opacity-50 disabled:grayscale transition-all"
+                  className="rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs disabled:opacity-50 disabled:grayscale transition-all inline-flex items-center"
                 >
-                  <Save className="size-3.5 inline mr-1" />
-                  Save Consent Only
+                  {isSaving ? <Loader2 className="size-3.5 mr-1 animate-spin" /> : <Save className="size-3.5 mr-1" />}
+                  {isSaving ? "Saving..." : "Save Consent Only"}
                 </button>
                 <button
                   type="button"
-                  disabled={!hasSignature || !selectedPatientId}
+                  disabled={!hasSignature || !selectedPatientId || isSaving}
                   onClick={() => handleSaveConsent(true)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer disabled:opacity-50 disabled:grayscale transition-all"
                 >
-                  <CheckCircle2 className="size-4" />
-                  <span>Accept & Save Consent & Proceed to Workdone →</span>
+                  {isSaving ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+                  <span>{isSaving ? "Processing..." : "Accept & Save Consent & Proceed to Workdone →"}</span>
                 </button>
               </div>
             </div>
