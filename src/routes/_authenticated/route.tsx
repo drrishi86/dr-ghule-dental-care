@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet, Link, useRouterState, useNavigate, redirect } from "@tanstack/react-router";
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useRef } from "react";
 import {
   LayoutDashboard,
   Users,
@@ -77,6 +77,18 @@ export function AuthenticatedLayout() {
     return pts.find((p) => String(p.id) === String(lockedId)) || null;
   });
 
+  // Patient alert banner auto-dismiss timer state
+  const [showPatientBanner, setShowPatientBanner] = useState(false);
+  const bannerTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const triggerPatientBanner = () => {
+    setShowPatientBanner(true);
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    bannerTimerRef.current = setTimeout(() => {
+      setShowPatientBanner(false);
+    }, 6000); // Automatically dismisses after 6 seconds
+  };
+
   // Continuous Concise Day, Date and Time
   const [liveClock, setLiveClock] = useState(new Date());
 
@@ -118,9 +130,17 @@ export function AuthenticatedLayout() {
   };
 
   useEffect(() => {
+    const handlePatientChange = () => {
+      updateActivePatientFromStorage();
+      triggerPatientBanner();
+    };
+
     updateActivePatientFromStorage();
-    window.addEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
-    return () => window.removeEventListener("clinic_active_patient_changed", updateActivePatientFromStorage);
+    window.addEventListener("clinic_active_patient_changed", handlePatientChange);
+    return () => {
+      window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
+      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+    };
   }, []);
 
   // Aggregated Medical Conditions Parser for Active Patient
@@ -154,10 +174,8 @@ export function AuthenticatedLayout() {
       }
     };
 
-    // Parse from patient profile
     parseField((activePatient as any).medicalHistory);
 
-    // Parse from latest clinical examination
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -443,12 +461,12 @@ export function AuthenticatedLayout() {
           >
             <Menu className="size-6" />
           </button>
-          <div className="size-9 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-white flex items-center justify-center">
+          <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-indigo-500/25 shrink-0 bg-white flex items-center justify-center p-0.5">
             <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="w-full h-full object-contain" />
           </div>
           <div>
-            <h1 className="text-xs font-extrabold leading-tight text-slate-900">ClinicDesk</h1>
-            <p className="text-[9px] text-blue-600 font-semibold">Practice Portal</p>
+            <h1 className="text-sm font-black leading-tight text-slate-900">ClinicDesk</h1>
+            <p className="text-[10px] text-indigo-600 font-bold">Executive Dental Portal</p>
           </div>
         </div>
 
@@ -491,12 +509,12 @@ export function AuthenticatedLayout() {
         <div className="space-y-4 p-4 pb-24">
           <div className="flex items-center justify-between pb-4 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-white flex items-center justify-center">
+              <div className="size-11 rounded-xl overflow-hidden shadow-xs ring-2 ring-indigo-500/25 shrink-0 bg-white flex items-center justify-center p-0.5">
                 <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="w-full h-full object-contain" />
               </div>
               <div>
-                <h2 className="text-sm font-extrabold text-slate-900">ClinicDesk</h2>
-                <p className="text-[10px] text-blue-600 font-semibold">{user.name}</p>
+                <h2 className="text-base font-black text-slate-900 leading-none">ClinicDesk</h2>
+                <p className="text-[11px] text-indigo-600 font-bold mt-1">{user.name}</p>
               </div>
             </div>
             <button
@@ -517,13 +535,13 @@ export function AuthenticatedLayout() {
                   key={item.path}
                   to={item.path}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center gap-3 px-3 py-3 rounded-xl text-[13px] font-bold transition ${
+                  className={`flex items-center gap-3 px-3.5 py-3 rounded-xl text-[14px] font-bold tracking-tight transition ${
                     active
-                      ? "bg-blue-600 text-white shadow-md shadow-blue-500/20 translate-x-1"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                      ? "bg-blue-600 text-white font-extrabold shadow-md shadow-blue-500/20 translate-x-1"
+                      : "text-slate-700 hover:text-slate-950 hover:bg-slate-50"
                   }`}
                 >
-                  <Icon className={`size-4 shrink-0 ${active ? "text-white" : "text-slate-400"}`} />
+                  <Icon className={`size-5 shrink-0 ${active ? "text-white" : "text-slate-400"}`} />
                   <span>{item.label}</span>
                 </Link>
               );
@@ -598,16 +616,17 @@ export function AuthenticatedLayout() {
       {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR ---------------- */}
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)] z-30">
         <div className="p-4 space-y-3">
-          <div className="flex items-center gap-3 p-2.5 bg-gradient-to-br from-slate-50 to-blue-50/40 rounded-2xl border border-slate-200/60 shadow-2xs">
-            <div className="size-10 rounded-xl overflow-hidden shadow-xs ring-2 ring-blue-500/25 shrink-0 bg-white flex items-center justify-center">
+          {/* Prominent ClinicDesk Header */}
+          <div className="flex items-center gap-3 p-3 bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 rounded-2xl border border-slate-200/80 shadow-xs">
+            <div className="size-11 rounded-2xl overflow-hidden shadow-xs ring-2 ring-indigo-500/25 shrink-0 bg-white flex items-center justify-center p-0.5">
               <img src="/ClinicLogo/ClinicLogo.png" alt="Clinic Logo" className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xs font-extrabold leading-tight text-slate-900 truncate">
+              <h1 className="text-base font-black tracking-tight text-slate-900 leading-none">
                 ClinicDesk
               </h1>
-              <p className="text-[10px] text-blue-600 font-semibold tracking-tight truncate mt-0.5">
-                Practice Portal
+              <p className="text-[11px] text-indigo-600 font-bold tracking-tight truncate mt-1">
+                Executive Dental Portal
               </p>
             </div>
           </div>
@@ -644,7 +663,8 @@ export function AuthenticatedLayout() {
             )}
           </div>
 
-          <nav className="space-y-0.5">
+          {/* Dominant Sidebar Navigation */}
+          <nav className="space-y-1">
             {visibleNavLinks.map((item) => {
               const active = currentPath === item.path;
               const Icon = item.icon;
@@ -652,17 +672,17 @@ export function AuthenticatedLayout() {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition-all group ${
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-bold tracking-tight transition-all group ${
                     active
-                      ? "bg-blue-600 text-white font-semibold shadow-xs shadow-blue-500/20 translate-x-0.5"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/70"
+                      ? "bg-blue-600 text-white font-extrabold shadow-sm shadow-blue-500/25 translate-x-1"
+                      : "text-slate-700 hover:text-slate-950 hover:bg-slate-100/80"
                   } ${
                     item.label === "Dashboard" ? "mb-2" : ""
                   }`}
                 >
                   <Icon
-                    className={`size-4 shrink-0 transition-transform group-hover:scale-105 ${
-                      active ? "text-white" : "text-slate-400 group-hover:text-slate-600"
+                    className={`size-[18px] shrink-0 transition-transform group-hover:scale-110 ${
+                      active ? "text-white" : "text-slate-400 group-hover:text-blue-600"
                     }`}
                   />
                   <span className="truncate">{item.label}</span>
@@ -761,50 +781,46 @@ export function AuthenticatedLayout() {
           </div>
         </div>
 
-        {/* Global Patient Banner - Only shown when a specific patient is genuinely active */}
-        {activePatient && (
-          <div className="rounded-2xl border border-slate-200 bg-white p-3 shadow-xs hover:border-slate-300 transition-colors flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  localStorage.removeItem("clinic_active_patient_id");
-                  setActivePatientId("");
-                  setActivePatient(null);
-                  window.dispatchEvent(new Event("clinic_active_patient_changed"));
-                }}
-                title="Unlock & Close Patient"
-                className="p-1.5 bg-slate-100 hover:bg-rose-100 text-slate-500 hover:text-rose-600 rounded-lg transition-colors cursor-pointer shrink-0"
-              >
-                <X className="size-4" />
-              </button>
-
-              <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+        {/* Global Patient Banner - Appears fit-to-width ONLY when patient is clicked/in-process and auto-dismisses after 6s */}
+        {showPatientBanner && activePatient && (
+          <div className="w-full rounded-xl border border-slate-200 bg-white/95 backdrop-blur-sm p-2.5 px-4 shadow-sm hover:border-slate-300 transition-all flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <div className="size-8 rounded-lg bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs text-xs">
                 {activePatient.name.charAt(0).toUpperCase()}
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-extrabold text-xs text-slate-900 truncate">{activePatient.name}</span>
-                  <span className="font-mono tabular-nums text-[10px] font-bold bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded border border-blue-100">
-                    {activePatient.registrationId}
-                  </span>
+              <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                <span className="font-extrabold text-xs text-slate-900 truncate">{activePatient.name}</span>
+                <span className="font-mono tabular-nums text-[10px] font-bold bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded border border-blue-100 shrink-0">
+                  {activePatient.registrationId}
+                </span>
+                <span className="text-[10px] text-slate-400 font-medium shrink-0">
+                  {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""}
+                </span>
 
-                  {/* 🚨 ALL SYSTEMIC CONDITIONS IN BRIGHT RED */}
-                  {patientMedicalAlerts.length > 0 && (
-                    <span
-                      title={`Medical Alert: ${patientMedicalAlerts.join(", ")}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse shadow-xs border border-rose-700"
-                    >
-                      <AlertTriangle className="size-3" />
-                      <span>ALERT: {patientMedicalAlerts.join(", ")}</span>
-                    </span>
-                  )}
-                </div>
-                <div className="text-[10px] text-slate-400 font-medium mt-0.5">
-                  {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""} · Clinic Active
-                </div>
+                {/* 🚨 ALL SYSTEMIC CONDITIONS IN BRIGHT RED */}
+                {patientMedicalAlerts.length > 0 && (
+                  <span
+                    title={`Medical Alert: ${patientMedicalAlerts.join(", ")}`}
+                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white animate-pulse shadow-xs border border-rose-700 shrink-0"
+                  >
+                    <AlertTriangle className="size-3" />
+                    <span>ALERT: {patientMedicalAlerts.join(", ")}</span>
+                  </span>
+                )}
               </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowPatientBanner(false);
+                if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
+              }}
+              title="Dismiss Alert"
+              className="p-1 bg-slate-100 hover:bg-slate-200 text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer shrink-0"
+            >
+              <X className="size-3.5" />
+            </button>
           </div>
         )}
 
