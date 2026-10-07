@@ -29,6 +29,7 @@ import {
   RotateCcw,
   Lock,
   Upload,
+  Type,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -304,9 +305,10 @@ function WorkdoneClientOnly() {
   const [isShadeMapModalOpen, setIsShadeMapModalOpen] = useState(false);
   const [drawingColor, setDrawingColor] = useState("#d97706");
   const [penLineWidth, setPenLineWidth] = useState(3);
-  const [shadeDrawMode, setShadeDrawMode] = useState<"draw" | "erase">("draw");
+  const [shadeDrawMode, setShadeDrawMode] = useState<"draw" | "erase" | "text">("draw");
   const [drawnShadeDataUrl, setDrawnShadeDataUrl] = useState<string | null>(null);
   const [shadeNotes, setShadeNotes] = useState("");
+  const [canvasTextPrompt, setCanvasTextPrompt] = useState("");
   
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
@@ -649,6 +651,7 @@ function WorkdoneClientOnly() {
     setLabIssueDate(todayIso);
     setDrawnShadeDataUrl(null);
     setShadeNotes("");
+    setCanvasTextPrompt("");
 
     const d = new Date();
     d.setDate(d.getDate() + 4);
@@ -664,7 +667,6 @@ function WorkdoneClientOnly() {
       labDispatchDate: todayIso,
       labExpectedDate: expDate,
       labStatus: "Impression Sent",
-      labCost: "",
       labNotes: ""
     }]);
     
@@ -684,7 +686,6 @@ function WorkdoneClientOnly() {
         labDispatchDate: last?.labDispatchDate || todayIso,
         labExpectedDate: last?.labExpectedDate || "",
         labStatus: "Impression Sent",
-        labCost: "",
         labNotes: ""
       }];
     });
@@ -875,19 +876,15 @@ function WorkdoneClientOnly() {
   };
 
   const checkSlotOverlap = (targetDate: string, slot: string, rowId: string) => {
-    // 1. Check blocked dates
     const isBlocked = blockedDates.some(b => targetDate >= b.fromDate && targetDate <= b.toDate);
     if (isBlocked) return "Blocked";
 
-    // 2. Check general appointments
     const apptConflict = globalAppointments.some(a => a.date === targetDate && a.timeSlot === slot && a.status !== "Cancelled");
     if (apptConflict) return "Appointment";
 
-    // 3. Check other saved workdone next sittings
     const wdConflict = workdoneRecords.some(w => w.id !== editingRecordId && w.nextAppointmentDate === targetDate && w.nextAppointmentSlot === slot);
     if (wdConflict) return "Workdone";
 
-    // 4. Check within current modal rows
     const currentRowsConflict = workLogRows.some(r => r.id !== rowId && r.nextAppointmentDate === targetDate && r.nextAppointmentSlot === slot);
     if (currentRowsConflict) return "CurrentRows";
 
@@ -899,7 +896,6 @@ function WorkdoneClientOnly() {
     const pat = patients.find((p) => String(p.id) === String(patId));
 
     if (patId && pat) {
-      // 1. Appointment Double-Booking Conflict Check
       for (const row of workLogRows) {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
            const conflict = checkSlotOverlap(row.nextAppointmentDate, row.nextAppointmentSlot, row.id);
@@ -920,7 +916,6 @@ function WorkdoneClientOnly() {
       }
       const rowsToSave = validRows.length > 0 ? validRows : workLogRows;
 
-      // Ensure any selected appointments are pushed to the central appointments cloud
       const appointmentPromises = rowsToSave.map((row) => {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
           const apptId = `appt_wd_${Date.now()}_${Math.random().toString(36).substring(2,6)}`;
@@ -1265,7 +1260,6 @@ function WorkdoneClientOnly() {
           const ctx = canvas.getContext("2d");
           if (ctx) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            // Draw image scaled to fit canvas nicely
             const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
             const w = img.width * scale;
             const h = img.height * scale;
@@ -1321,25 +1315,35 @@ function WorkdoneClientOnly() {
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if ("touches" in e) e.stopPropagation();
-    isDrawingRef.current = true;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    
+
+    const pt = getCanvasPoint(e);
+
+    if (shadeDrawMode === "text") {
+      const textToStamp = canvasTextPrompt.trim() || prompt("Enter text to stamp on canvas:") || "";
+      if (textToStamp) {
+        ctx.fillStyle = drawingColor;
+        ctx.font = `bold ${Math.max(14, penLineWidth * 4)}px sans-serif`;
+        ctx.fillText(textToStamp, pt.x, pt.y);
+      }
+      return;
+    }
+
+    isDrawingRef.current = true;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    // Increase eraser size heavily for better UX
     ctx.lineWidth = shadeDrawMode === "erase" ? penLineWidth * 8 : penLineWidth;
     ctx.strokeStyle = shadeDrawMode === "erase" ? "#ffffff" : drawingColor;
 
-    const pt = getCanvasPoint(e);
     ctx.beginPath();
     ctx.moveTo(pt.x, pt.y);
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current) return;
+    if (!isDrawingRef.current || shadeDrawMode === "text") return;
     if ("touches" in e) e.stopPropagation();
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1370,7 +1374,6 @@ function WorkdoneClientOnly() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* Print Specific CSS */}
       <style>{`
         @media print {
           body * {
@@ -2081,7 +2084,7 @@ function WorkdoneClientOnly() {
         </div>
       )}
 
-      {/* 6. DYNAMIC LIBRARY HD SHADE MAPPER - PURE IMAGE IMPORT MODE */}
+      {/* 6. DYNAMIC LIBRARY HD SHADE MAPPER - PURE IMAGE IMPORT MODE WITH TEXT CAPTURE */}
       {isShadeMapModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
@@ -2095,7 +2098,7 @@ function WorkdoneClientOnly() {
                     HD Shade Map Studio
                   </h3>
                   <p className="text-[10px] text-muted-foreground font-medium">
-                    Upload an image (e.g., patient smile or teeth) and draw custom shades directly.
+                    Upload image, stamp shade text, and draw contours with pinpoint accuracy.
                   </p>
                 </div>
               </div>
@@ -2127,6 +2130,27 @@ function WorkdoneClientOnly() {
                   <Scissors className="size-3.5" />
                   Eraser (Large)
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setShadeDrawMode("text")}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
+                    shadeDrawMode === "text" ? "bg-indigo-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                  }`}
+                >
+                  <Type className="size-3.5" />
+                  Add Text
+                </button>
+
+                {shadeDrawMode === "text" && (
+                  <input
+                    type="text"
+                    placeholder="Type text, then click on canvas..."
+                    value={canvasTextPrompt}
+                    onChange={(e) => setCanvasTextPrompt(e.target.value)}
+                    className="rounded-lg border border-indigo-300 bg-white px-2 py-1 text-xs font-bold outline-none text-indigo-700 w-48 shadow-2xs"
+                  />
+                )}
+
                 <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
                   {["#d97706", "#2563eb", "#dc2626", "#16a34a", "#7c3aed", "#000000"].map((c) => (
                     <button
@@ -2134,10 +2158,10 @@ function WorkdoneClientOnly() {
                       type="button"
                       onClick={() => {
                         setDrawingColor(c);
-                        setShadeDrawMode("draw");
+                        if (shadeDrawMode === "erase") setShadeDrawMode("draw");
                       }}
                       className={`size-6 rounded-full border-2 transition-transform ${
-                        drawingColor === c && shadeDrawMode === "draw" ? "scale-115 ring-2 ring-primary ring-offset-1" : ""
+                        drawingColor === c && shadeDrawMode !== "erase" ? "scale-115 ring-2 ring-primary ring-offset-1" : ""
                       }`}
                       style={{ backgroundColor: c }}
                     />
@@ -2221,7 +2245,7 @@ function WorkdoneClientOnly() {
         </div>
       )}
 
-      {/* 7. REFINED WORKDONE FORM MODAL - Subtitles Removed & Columns Merged */}
+      {/* 7. REFINED WORKDONE FORM MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[720px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans">
@@ -2360,7 +2384,7 @@ function WorkdoneClientOnly() {
                       <th className="p-2.5 w-24">Tooth #</th>
                       <th className="p-2.5">Workdone Description</th>
                       <th className="p-2.5 w-32 text-center">Clinical Modules</th>
-                      <th className="p-2.5 w-48">Next Appointment</th>
+                      <th className="p-2.5 w-36">Next Appointment</th>
                       <th className="p-2.5 w-10 text-right"></th>
                     </tr>
                   </thead>
@@ -2409,7 +2433,6 @@ function WorkdoneClientOnly() {
                                 onChange={(e) => handleUpdateRow(row.id, "toothNo", e.target.value)}
                                 className="w-12 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-center"
                               />
-                              {/* Tooth Selector Modal Trigger for Main Grid */}
                               <button
                                 type="button"
                                 onClick={() => setWorkdoneToothTarget(row.id)}
@@ -2775,20 +2798,20 @@ function WorkdoneClientOnly() {
                               </div>
                             )}
                           </td>
-                          {/* Next Appointment (Tightened Layout with Collision Warning) */}
+                          {/* Next Appointment - Stacked vertically (One below the other) */}
                           <td className="p-2.5">
-                            <div className="flex items-center gap-1 w-48">
+                            <div className="flex flex-col gap-1.5 w-32">
                               <input
                                 type="date"
                                 min={todayIso}
                                 value={row.nextAppointmentDate}
                                 onChange={(e) => handleUpdateRow(row.id, "nextAppointmentDate", e.target.value)}
-                                className="w-24 rounded-xl border border-slate-300 bg-white px-1.5 py-1.5 text-[10px] font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
+                                className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
                               />
                               <select
                                 value={row.nextAppointmentSlot}
                                 onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
-                                className="w-24 rounded-xl border border-slate-300 bg-white px-1 py-1.5 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
+                                className="w-full rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
                               >
                                 {TIME_SLOTS_30MIN.map((slot) => {
                                   const disabled = !!checkSlotOverlap(row.nextAppointmentDate, slot, row.id);
@@ -2933,7 +2956,6 @@ function WorkdoneClientOnly() {
           </div>
         </div>
       )}
-
       {/* Centralized Follow-Up Modal */}
       <FollowUpModal
         isOpen={isFollowUpModalOpen}
