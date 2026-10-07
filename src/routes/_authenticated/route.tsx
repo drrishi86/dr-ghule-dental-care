@@ -767,9 +767,9 @@ export function AuthenticatedLayout() {
       {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-28 lg:pb-10 space-y-4">
         
-        {/* Absolute Centered Prominent Clinic Header & Below-Tagline Concise Clock */}
-        <div className="flex flex-col items-center justify-center text-center gap-1.5 bg-white px-6 py-4 rounded-2xl border border-slate-200/90 shadow-xs">
-          <h2 className="text-base sm:text-lg lg:text-xl font-black tracking-tight bg-gradient-to-r from-indigo-800 via-blue-800 to-purple-800 bg-clip-text text-transparent">
+        {/* OPTION A: Centered Prominent Clinic Header (Enlarged) - Hidden on Mobile, Flex on sm+ screens */}
+        <div className="hidden sm:flex flex-col items-center justify-center text-center gap-1.5 bg-white px-6 py-4 rounded-2xl border border-slate-200/90 shadow-xs">
+          <h2 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight bg-gradient-to-r from-indigo-800 via-blue-800 to-purple-800 bg-clip-text text-transparent">
             Dr. Ghule Dental Care & Root Canal Centre
           </h2>
           <p className="text-xs sm:text-sm font-bold text-indigo-600 tracking-wide">
