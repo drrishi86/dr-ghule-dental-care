@@ -352,35 +352,30 @@ function BillingClientOnly() {
         charges: Number(it?.cost || it?.charges || 0),
       }));
     } else if (patPlans.length > 0) {
-      // Autofetch latest plan procedures dynamically ONLY if it's a recent plan
+      // Autofetch latest plan procedures dynamically 
       const latestPlan = patPlans[0];
-      const planDateMs = new Date(String(latestPlan.date || "").split("/").reverse().join("-")).getTime();
-      const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
-      
-      if (planDateMs >= fourteenDaysAgo) {
-        setBillDiscount(latestPlan?.discount || 0);
-        let procs: any[] = [];
-        if (Array.isArray(latestPlan?.procedures)) {
-          procs = latestPlan.procedures;
-        } else if (typeof latestPlan?.procedures === "string") {
-          try {
-            const parsed = JSON.parse(latestPlan.procedures);
-            if (Array.isArray(parsed)) procs = parsed;
-          } catch {}
-        } else if (Array.isArray(latestPlan?.items)) {
-          procs = latestPlan.items;
-        }
-
-        rows = procs.filter(Boolean).map((proc: any, idx: number) => {
-          const procName = proc?.procedure || proc?.procedureName || proc?.treatmentName || "Dental Procedure";
-          const tooth = proc?.toothNo || proc?.tooth;
-          return {
-            id: `brow_${Date.now()}_${idx}`,
-            treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
-            charges: Number(proc?.cost || proc?.charges || 0),
-          };
-        });
+      setBillDiscount(latestPlan?.discount || 0);
+      let procs: any[] = [];
+      if (Array.isArray(latestPlan?.procedures)) {
+        procs = latestPlan.procedures;
+      } else if (typeof latestPlan?.procedures === "string") {
+        try {
+          const parsed = JSON.parse(latestPlan.procedures);
+          if (Array.isArray(parsed)) procs = parsed;
+        } catch {}
+      } else if (Array.isArray(latestPlan?.items)) {
+        procs = latestPlan.items;
       }
+
+      rows = procs.filter(Boolean).map((proc: any, idx: number) => {
+        const procName = proc?.procedure || proc?.procedureName || proc?.treatmentName || "Dental Procedure";
+        const tooth = proc?.toothNo || proc?.tooth;
+        return {
+          id: `brow_${Date.now()}_${idx}`,
+          treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
+          charges: Number(proc?.cost || proc?.charges || 0),
+        };
+      });
     }
 
     if (rows.length === 0) {
@@ -429,7 +424,7 @@ function BillingClientOnly() {
       }
     ]);
     
-    // Auto-fetch if there's a recent plan
+    // Auto-fetch if there's a recent plan for this fresh episode
     populateBillFormForPatient(selectedPatientId, null);
   };
 
@@ -746,18 +741,21 @@ function BillingClientOnly() {
           String(b.billNo || (b as any).bill_no || "").startsWith(`BILL-${currentYear}`)
         );
         
+        // 1. SAFELY GENERATE & LOCK IDS
         const actualBillNo = editingBillNo || generateBillNo(thisYearBills.length);
         
-        // BUG FIX: Strictly assign activeBillId to prevent generating new IDs for existing bills
-        let finalBillId = activeBillId;
+        let actualBillId = activeBillId;
         if (editingBillNo) {
           const match = safeBillsArray.find(b => String(b.billNo || (b as any).bill_no) === editingBillNo);
-          if (match && match.id) finalBillId = match.id;
+          if (match && match.id) actualBillId = match.id;
         }
-        if (!finalBillId) {
-          finalBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
-          setActiveBillId(finalBillId);
+        if (!actualBillId) {
+          actualBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
         }
+
+        // Lock these into state immediately so a double click won't spawn duplicates
+        setEditingBillNo(actualBillNo);
+        setActiveBillId(actualBillId);
 
         let updatedReceiptsList = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
         const newlyAddedReceiptsToCloud: any[] = [];
@@ -817,7 +815,7 @@ function BillingClientOnly() {
             });
           }
 
-          // Instantly wipe the payment box so it doesn't get stuck on subsequent saves
+          // Wipe the payment box cleanly upon successful commit to state
           setNewPaymentAmount("");
           setIsSplitMode(false);
           setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
@@ -855,12 +853,12 @@ function BillingClientOnly() {
         const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
 
         const billRecord: BillRecord = {
-          id: finalBillId,
+          id: actualBillId as string,
           billNo: actualBillNo as string,
           patientId: patId,
           patientName: pat.name,
           registrationId: pat.registrationId,
-          date: editingBillNo ? (safeBillsArray.find(b => b.id === finalBillId)?.date || new Date().toLocaleDateString("en-IN")) : new Date().toLocaleDateString("en-IN"),
+          date: editingBillNo ? (safeBillsArray.find(b => b.id === actualBillId)?.date || new Date().toLocaleDateString("en-IN")) : new Date().toLocaleDateString("en-IN"),
           consultationFee: numConsultationFee,
           iopaFee: numIopaFee,
           treatmentsTotal,
@@ -879,9 +877,9 @@ function BillingClientOnly() {
         };
 
         let updatedBills: BillRecord[];
-        if (safeBillsArray.some((b) => b.id === finalBillId || b.billNo === actualBillNo)) {
+        if (safeBillsArray.some((b) => b.id === actualBillId || b.billNo === actualBillNo)) {
           updatedBills = safeBillsArray.map((b) =>
-            (b.id === finalBillId || b.billNo === actualBillNo) ? billRecord : b
+            (b.id === actualBillId || b.billNo === actualBillNo) ? billRecord : b
           );
         } else {
           updatedBills = [billRecord, ...safeBillsArray];
@@ -947,6 +945,7 @@ function BillingClientOnly() {
           // Wait slightly longer to ensure the modal unmounts and print modal mounts safely
           setTimeout(() => window.print(), 800); 
         } else {
+          // Standard Save just closes the modal
           closeBillModal();
         }
       }
@@ -1486,7 +1485,7 @@ function BillingClientOnly() {
                     {historicalReceipts.length > 0 ? (
                       <div className="mb-4">
                         <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                          Payment Receipts for this Bill Episode ({editingBillNo || "Active"})
+                          Payment Receipts for this Bill Episode ({editingBillNo || "New Episode"})
                         </span>
                         <div className="max-h-32 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xs text-[10px]">
                           <table className="w-full text-left">
