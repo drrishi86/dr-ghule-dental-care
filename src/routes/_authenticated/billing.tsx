@@ -20,6 +20,7 @@ import {
   AlertTriangle,
   Stethoscope,
   FolderPlus,
+  CheckCircle2,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -237,8 +238,11 @@ function BillingClientOnly() {
   const [isSaving, setIsSaving] = useState(false);
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  
+  // Safe identifiers to prevent duplicate bill generation
   const [editingBillNo, setEditingBillNo] = useState<string | null>(null);
   const [activeBillId, setActiveBillId] = useState<string | null>(null);
+  
   const [viewingBill, setViewingBill] = useState<BillRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [deleteBillNo, setDeleteBillNo] = useState<string | null>(null);
@@ -745,13 +749,14 @@ function BillingClientOnly() {
         const actualBillNo = editingBillNo || generateBillNo(thisYearBills.length);
         
         // BUG FIX: Strictly assign activeBillId to prevent generating new IDs for existing bills
-        let actualBillId = activeBillId;
+        let finalBillId = activeBillId;
         if (editingBillNo) {
           const match = safeBillsArray.find(b => String(b.billNo || (b as any).bill_no) === editingBillNo);
-          if (match && match.id) actualBillId = match.id;
+          if (match && match.id) finalBillId = match.id;
         }
-        if (!actualBillId) {
-          actualBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
+        if (!finalBillId) {
+          finalBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
+          setActiveBillId(finalBillId);
         }
 
         let updatedReceiptsList = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
@@ -811,6 +816,11 @@ function BillingClientOnly() {
                return updated.sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
             });
           }
+
+          // Instantly wipe the payment box so it doesn't get stuck on subsequent saves
+          setNewPaymentAmount("");
+          setIsSplitMode(false);
+          setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
         }
 
         setReceipts(updatedReceiptsList);
@@ -845,12 +855,12 @@ function BillingClientOnly() {
         const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
 
         const billRecord: BillRecord = {
-          id: actualBillId,
-          billNo: actualBillNo,
+          id: finalBillId,
+          billNo: actualBillNo as string,
           patientId: patId,
           patientName: pat.name,
           registrationId: pat.registrationId,
-          date: editingBillNo ? (safeBillsArray.find(b => b.id === actualBillId)?.date || new Date().toLocaleDateString("en-IN")) : new Date().toLocaleDateString("en-IN"),
+          date: editingBillNo ? (safeBillsArray.find(b => b.id === finalBillId)?.date || new Date().toLocaleDateString("en-IN")) : new Date().toLocaleDateString("en-IN"),
           consultationFee: numConsultationFee,
           iopaFee: numIopaFee,
           treatmentsTotal,
@@ -869,9 +879,9 @@ function BillingClientOnly() {
         };
 
         let updatedBills: BillRecord[];
-        if (safeBillsArray.some((b) => b.id === actualBillId || b.billNo === actualBillNo)) {
+        if (safeBillsArray.some((b) => b.id === finalBillId || b.billNo === actualBillNo)) {
           updatedBills = safeBillsArray.map((b) =>
-            (b.id === actualBillId || b.billNo === actualBillNo) ? billRecord : b
+            (b.id === finalBillId || b.billNo === actualBillNo) ? billRecord : b
           );
         } else {
           updatedBills = [billRecord, ...safeBillsArray];
@@ -931,13 +941,13 @@ function BillingClientOnly() {
         if (action === "whatsapp") {
           await sendInvoiceWhatsApp(billRecord);
           closeBillModal();
+        } else if (action === "print") {
+          closeBillModal();
+          setViewingBill(billRecord);
+          // Wait slightly longer to ensure the modal unmounts and print modal mounts safely
+          setTimeout(() => window.print(), 800); 
         } else {
           closeBillModal();
-          if (action === "print") {
-            setViewingBill(billRecord);
-            // Wait slightly longer to ensure the edit modal unmounts and view modal mounts safely
-            setTimeout(() => window.print(), 800); 
-          }
         }
       }
     } catch (e) {
