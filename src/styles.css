@@ -1,9 +1,19 @@
 @import "tailwindcss" source(none);
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 @source "../src";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Create a "Ghost" font that strictly intercepts numbers (0-9) and forces them into Inter Bold */
+@font-face {
+  font-family: 'InterNumbersBold';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://fonts.gstatic.com/s/inter/v13/UcCO3FwrK3iLTeHuS_fvQtMwCp50KnMw2boKoduKmMEVuFuYMZhrib2Bg-4.woff2') format('woff2');
+  unicode-range: U+0030-0039;
+}
 
+@custom-variant dark (&:is(.dark *));
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -40,8 +50,10 @@
   --color-mint: var(--mint);
   --color-peach: var(--peach);
   --color-lilac: var(--lilac);
-  --font-display: "Quicksand", sans-serif;
-  --font-body: "Nunito", sans-serif;
+
+  /* TYPOGRAPHY OVERRIDE: Preserving your exact variable names */
+  --font-display: "Plus Jakarta Sans", "Segoe UI", sans-serif;
+  --font-body: "InterNumbersBold", "Segoe UI", system-ui, sans-serif;
 }
 
 :root {
@@ -82,11 +94,25 @@
   * {
     border-color: var(--color-border);
   }
-
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
-    font-family: var(--font-body);
+    font-family: var(--font-body) !important;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display) !important;
+    letter-spacing: -0.02em;
+  }
+}
+
+@layer utilities {
+  /* Force existing mono/tabular-nums used in ledgers to utilize Inter Bold */
+  .font-mono {
+    font-family: 'Inter', ui-monospace, SFMono-Regular, monospace !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
   }
 }
 
@@ -96,13 +122,11 @@
     0 10px 0 0 #e8ecf8,
     0 24px 40px -20px rgb(52 58 94 / 0.28);
 }
-
 @utility clay-chip {
   box-shadow:
     0 5px 0 0 rgb(255 255 255 / 0.5),
     inset 0 2px 0 rgb(255 255 255 / 0.6);
 }
-
 @utility clay-btn {
   box-shadow:
     0 8px 0 0 var(--brand-deep),
@@ -115,7 +139,6 @@
     box-shadow: 0 3px 0 0 var(--brand-deep);
   }
 }
-
 @utility clay-input {
   border: none;
   outline: none;
