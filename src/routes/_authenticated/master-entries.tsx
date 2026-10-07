@@ -25,6 +25,9 @@ import {
   Layers,
   Scissors,
   CheckCircle,
+  Truck,
+  Palette,
+  Phone,
 } from "lucide-react";
 import {
   MASTER_PROCEDURES,
@@ -48,6 +51,7 @@ const MEDICINES_DATA_KEY = "clinic_medicines_master_data";
 const FORMULARY_COLUMNS_KEY = "clinic_formulary_columns_master";
 const FORMULARY_DROPDOWNS_KEY = "clinic_formulary_dropdowns_master";
 const IMPLANT_LIBRARY_KEY = "clinic_implant_library_master";
+const IMPLANT_PROSTHESIS_KEY = "clinic_implant_prosthesis_master";
 const BONE_GRAFT_LIBRARY_KEY = "clinic_bone_graft_library_master";
 const MEMBRANE_LIBRARY_KEY = "clinic_membrane_library_master";
 const SUTURE_LIBRARY_KEY = "clinic_suture_library_master";
@@ -60,12 +64,21 @@ const MEMBRANE_EXTRA_COLS_KEY = "clinic_mem_extra_cols_master";
 const SUTURE_EXTRA_COLS_KEY = "clinic_suture_extra_cols_master";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 const STAFF_PIN_KEY = "clinic_staff_pin";
+const DENTAL_LABS_MASTER_KEY = "clinic_dental_labs_master";
+const PROSTHESIS_TYPES_MASTER_KEY = "clinic_prosthesis_types_master";
+const SHADE_GUIDE_MASTER_KEY = "clinic_shade_guide_master";
 
 export interface DynamicColumn {
   id: string;
   label: string;
 }
-
+export interface DentalLabMasterItem {
+  id: string;
+  name: string;
+  contactPerson?: string;
+  phone?: string;
+  turnaroundDays: number;
+}
 export interface ImplantSystemMasterItem {
   id: string;
   companyName: string;
@@ -73,11 +86,10 @@ export interface ImplantSystemMasterItem {
   implantType?: string;
   sizes: string;
   abutmentTypes: string;
-  prosthesisTypes: string;
+  prosthesisTypes?: string; // Kept as optional to prevent old data breakage
   notes?: string;
   customFields?: Record<string, string>;
 }
-
 export interface BoneGraftMasterItem {
   id: string;
   brand: string;
@@ -85,7 +97,6 @@ export interface BoneGraftMasterItem {
   details: string;
   customFields?: Record<string, string>;
 }
-
 export interface MembraneMasterItem {
   id: string;
   brand: string;
@@ -93,7 +104,6 @@ export interface MembraneMasterItem {
   details: string;
   customFields?: Record<string, string>;
 }
-
 export interface SutureMasterItem {
   id: string;
   company: string;
@@ -103,20 +113,17 @@ export interface SutureMasterItem {
   needleProfile?: string;
   customFields?: Record<string, string>;
 }
-
 export interface FormularyColumnConfig {
   id: string;
   label: string;
   showInRxReference: boolean;
 }
-
 export interface FormularyDropdownsConfig {
   types: string[];
   frequencies: string[];
   durations: string[];
   timings: string[];
 }
-
 export interface MasterMedicineRecord {
   id: string;
   name: string;
@@ -139,7 +146,6 @@ export const DEFAULT_BONE_GRAFT_TYPES = [
   "Synthetic (Beta-TCP / HA)",
   "Autograft Bone Scraping / Block",
 ];
-
 export const DEFAULT_MEMBRANE_TYPES = [
   "Resorbable Porcine Collagen",
   "Resorbable Bovine Collagen",
@@ -149,7 +155,6 @@ export const DEFAULT_MEMBRANE_TYPES = [
   "Titanium Mesh",
   "Pericardium Membrane",
 ];
-
 export const DEFAULT_SUTURE_TYPES = [
   "Braided Synthetic Absorbable (Vicryl / PGA)",
   "Monofilament Synthetic Absorbable (Monocryl)",
@@ -157,7 +162,45 @@ export const DEFAULT_SUTURE_TYPES = [
   "PTFE Non-Absorbable (Cytoplast)",
   "Natural Non-Absorbable (Black Braided Silk)",
 ];
-
+export const DEFAULT_DENTAL_LABS: DentalLabMasterItem[] = [
+  { id: "lab_1", name: "DentCare Dental Lab", contactPerson: "Customer Care", phone: "0484-2790000", turnaroundDays: 5 },
+  { id: "lab_2", name: "Katana CAD/CAM Milling Centre", contactPerson: "Lab Dispatch", phone: "9822011223", turnaroundDays: 4 },
+  { id: "lab_3", name: "Illusion Dental Laboratory", contactPerson: "Coordinator", phone: "022-41122334", turnaroundDays: 5 },
+  { id: "lab_4", name: "Local Prosthetics Lab", contactPerson: "Technician", phone: "9422001122", turnaroundDays: 3 },
+];
+export const DEFAULT_PROSTHESIS_TYPES: string[] = [
+  "Zirconia Monolithic Crown (Multi-Layer)",
+  "Zirconia Ultra-Translucent Anterior Crown",
+  "DMLS PFM Crown (Cobalt-Chrome)",
+  "E-max Ceramic Veneer / Laminate",
+  "E-max Ceramic Inlay / Onlay",
+  "Implant Screw-Retained Crown with Ti-Base",
+  "Implant Custom Titanium Abutment + Crown",
+  "Cast Partial Denture (Bego / Wironit)",
+  "Lucitone Complete Denture",
+  "Clear Aligners Stage Setup",
+];
+export const DEFAULT_IMPLANT_PROSTHESIS = [
+  "Screw-Retained Zirconia Crown",
+  "Cement-Retained Zirconia Crown",
+  "Screw-Retained PFM Crown",
+  "Cement-Retained PFM Crown",
+  "Implant Supported Overdenture (Ball/Locator)",
+  "Hybrid Denture (Milled Bar/All-on-X)",
+  "MUA Supported Full Arch Prosthesis",
+  "Custom Titanium Abutment + Crown",
+  "Ti-Base Supported Crown",
+  "Temporary PMMA Crown",
+  "Cast Partial Denture over Implants"
+];
+export const DEFAULT_SHADE_GUIDE: string[] = [
+  "A1", "A2", "A3", "A3.5", "A4",
+  "B1", "B2", "B3", "B4",
+  "C1", "C2", "C3", "C4",
+  "D2", "D3", "D4",
+  "Bleach BL1", "Bleach BL2", "Bleach BL3", "Bleach BL4",
+  "3D Master 1M1", "3D Master 2M2", "3D Master 3M2", "3D Master 4M2"
+];
 export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
   {
     id: "imp_1",
@@ -166,7 +209,6 @@ export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
     implantType: "Subcrestal Internal Torq-Tite",
     sizes: "Ø 3.5, 4.0, 4.5, 5.5 mm | Length: 8, 10, 12, 14 mm",
     abutmentTypes: "Straight, 15°/25° Angled, Multi-Unit (MUA), Ti-Base, Elegance",
-    prosthesisTypes: "Screw-Retained Crown, Cement-Retained, Hybrid Bridge, Overdenture",
     notes: "Platform switching, Osseo Connect surface",
   },
   {
@@ -176,7 +218,6 @@ export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
     implantType: "Ultrashort / Low Bone Height",
     sizes: "Ø 4.0, 5.2 mm | Length: 5.2, 6.0, 8.0 mm",
     abutmentTypes: "Straight, Angled, Multi-Unit (MUA), copaSKY Elegance",
-    prosthesisTypes: "Screw-Retained Crown, Cement-Retained, Overdenture",
     notes: "Ideal for resorbed posterior ridges",
   },
   {
@@ -186,7 +227,6 @@ export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
     implantType: "Tapered Internal 11° Morse Taper",
     sizes: "Ø 3.5, 4.0, 4.5, 5.0 mm | Length: 8.5, 10, 11.5, 13 mm",
     abutmentTypes: "Transfer, Dual, Angled, Multi-Unit, FreeForm Custom",
-    prosthesisTypes: "Screw-Retained, Cement-Retained, Bar Overdenture",
     notes: "SA surface / 11° Morse taper connection",
   },
   {
@@ -196,11 +236,9 @@ export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
     implantType: "Fully Tapered Bone Level",
     sizes: "Ø 3.5, 3.75, 4.0, 4.5 mm | Length: 8, 10, 12, 14 mm",
     abutmentTypes: "Variobase, TorcTite, Multi-Unit, Novaloc",
-    prosthesisTypes: "Screw-Retained Crown, Zirconia Full Arch Framework",
     notes: "Roxolid SLActive high-performance implant alloy",
   },
 ];
-
 export const DEFAULT_BONE_GRAFTS: BoneGraftMasterItem[] = [
   {
     id: "bg_1",
@@ -221,7 +259,6 @@ export const DEFAULT_BONE_GRAFTS: BoneGraftMasterItem[] = [
     details: "Gamma-irradiated, osteoconductive bone mineral granules",
   },
 ];
-
 export const DEFAULT_MEMBRANES: MembraneMasterItem[] = [
   {
     id: "mem_1",
@@ -242,7 +279,6 @@ export const DEFAULT_MEMBRANES: MembraneMasterItem[] = [
     details: "Impermeable to bacteria, open-healing extraction preservation",
   },
 ];
-
 export const DEFAULT_SUTURES: SutureMasterItem[] = [
   {
     id: "sut_1",
@@ -536,7 +572,6 @@ const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
     },
   },
 ];
-
 const DEFAULT_MEDICAL_CONDITIONS_SEED = [
   "Diabetes", "Hypertension", "Hypotension", "Angiography", "Angioplasty",
   "CABG", "Allergy", "Anti-platelet Therapy", "Pregnancy", "Thyroid",
@@ -552,7 +587,6 @@ function sortProceduresAlphabetically(
     (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
   );
 }
-
 function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
   return [...list].sort((a, b) =>
     (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
@@ -561,8 +595,31 @@ function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
 
 export function MasterEntriesPage() {
   const [activeTab, setActiveTab] = useState<
-    "implantLibrary" | "letterhead" | "procedures" | "medicines" | "conditions" | "medical" | "security"
-  >("implantLibrary");
+    "dentalLabs" | "implantLibrary" | "letterhead" | "procedures" | "medicines" | "conditions" | "medical" | "security"
+  >("dentalLabs");
+
+  // DENTAL LABS MASTER STATE
+  const [dentalLabs, setDentalLabs] = useState<DentalLabMasterItem[]>(() => {
+    if (typeof window === "undefined") return DEFAULT_DENTAL_LABS;
+    const saved = localStorage.getItem(DENTAL_LABS_MASTER_KEY);
+    return saved ? JSON.parse(saved) : DEFAULT_DENTAL_LABS;
+  });
+  const [newLabName, setNewLabName] = useState("");
+  const [newLabContact, setNewLabContact] = useState("");
+  const [newLabPhone, setNewLabPhone] = useState("");
+  const [newLabDays, setNewLabDays] = useState(4);
+  const [prosthesisTypes, setProsthesisTypes] = useState<string[]>(() => {
+    if (typeof window === "undefined") return DEFAULT_PROSTHESIS_TYPES;
+    const saved = localStorage.getItem(PROSTHESIS_TYPES_MASTER_KEY);
+    return saved ? JSON.parse(saved) : DEFAULT_PROSTHESIS_TYPES;
+  });
+  const [newProsthesisName, setNewProsthesisName] = useState("");
+  const [shadeGuide, setShadeGuide] = useState<string[]>(() => {
+    if (typeof window === "undefined") return DEFAULT_SHADE_GUIDE;
+    const saved = localStorage.getItem(SHADE_GUIDE_MASTER_KEY);
+    return saved ? JSON.parse(saved) : DEFAULT_SHADE_GUIDE;
+  });
+  const [newShadeName, setNewShadeName] = useState("");
 
   // 1. LETTERHEAD STATE
   const [letterhead, setLetterhead] = useState<TwoDoctorsLetterheadConfig>(() => {
@@ -625,6 +682,15 @@ export function MasterEntriesPage() {
     const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_IMPLANT_SYSTEMS;
   });
+  
+  // NEW: 5TH LIBRARY - IMPLANT PROSTHESIS OPTIONS
+  const [implantProsthesisOptions, setImplantProsthesisOptions] = useState<string[]>(() => {
+    if (typeof window === "undefined") return DEFAULT_IMPLANT_PROSTHESIS;
+    const saved = localStorage.getItem(IMPLANT_PROSTHESIS_KEY);
+    return saved ? JSON.parse(saved) : DEFAULT_IMPLANT_PROSTHESIS;
+  });
+  const [newImpProsthesis, setNewImpProsthesis] = useState("");
+
   const [boneGrafts, setBoneGrafts] = useState<BoneGraftMasterItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_BONE_GRAFTS;
     const saved = localStorage.getItem(BONE_GRAFT_LIBRARY_KEY);
@@ -640,8 +706,6 @@ export function MasterEntriesPage() {
     const saved = localStorage.getItem(SUTURE_LIBRARY_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_SUTURES;
   });
-
-  // Dropdown Types
   const [boneGraftTypes, setBoneGraftTypes] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_BONE_GRAFT_TYPES;
     const saved = localStorage.getItem(BONE_GRAFT_TYPES_KEY);
@@ -657,8 +721,6 @@ export function MasterEntriesPage() {
     const saved = localStorage.getItem(SUTURE_TYPES_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_SUTURE_TYPES;
   });
-
-  // Dynamic Parameter Columns
   const [implantExtraCols, setImplantExtraCols] = useState<DynamicColumn[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(IMPLANT_EXTRA_COLS_KEY);
@@ -680,13 +742,11 @@ export function MasterEntriesPage() {
     return saved ? JSON.parse(saved) : [];
   });
 
-  // Form Fields
   const [impCompany, setImpCompany] = useState("");
   const [impSystem, setImpSystem] = useState("");
   const [impType, setImpType] = useState("");
   const [impSizes, setImpSizes] = useState("");
   const [impAbutments, setImpAbutments] = useState("");
-  const [impProsthesis, setImpProsthesis] = useState("");
   const [impNotes, setImpNotes] = useState("");
   const [impCustomFields, setImpCustomFields] = useState<Record<string, string>>({});
   const [editingImpId, setEditingImpId] = useState<string | null>(null);
@@ -707,6 +767,7 @@ export function MasterEntriesPage() {
 
   const [activeTypeManager, setActiveTypeManager] = useState<"bg" | "mem" | "sut" | null>(null);
   const [newTypeOptionText, setNewTypeOptionText] = useState("");
+
   const [newImpColName, setNewImpColName] = useState("");
   const [showImpColModal, setShowImpColModal] = useState(false);
 
@@ -771,7 +832,6 @@ export function MasterEntriesPage() {
     }
     return DEFAULT_FORMULARY_DROPDOWNS;
   });
-
   const [activeDropdownManager, setActiveDropdownManager] = useState<
     null | "types" | "frequencies" | "durations" | "timings"
   >(null);
@@ -795,7 +855,6 @@ export function MasterEntriesPage() {
   const [confirmPwdInput, setConfirmPwdInput] = useState("");
   const [pwdSuccess, setPwdSuccess] = useState(false);
 
-  // STAFF PIN STATE
   const [actualStaffPin, setActualStaffPin] = useState(() => {
     if (typeof window === "undefined") return "CLINIC123";
     return localStorage.getItem(STAFF_PIN_KEY) || "CLINIC123";
@@ -810,6 +869,7 @@ export function MasterEntriesPage() {
     const freqVal = raw.freq || raw.frequency || "1-0-1";
     const specInst = raw.specificInstructions ?? raw.instructions ?? "";
     const timingVal = raw.timing || "After Food";
+
     const custom: Record<string, string> = { ...(raw.customFields || {}) };
     if (raw.drugInteractions && !custom.drugInteractions) custom.drugInteractions = raw.drugInteractions;
     if (raw.dosagePerKg && !custom.dosagePerKg) custom.dosagePerKg = raw.dosagePerKg;
@@ -857,6 +917,7 @@ export function MasterEntriesPage() {
   const [medSpecificInstructions, setMedSpecificInstructions] = useState("");
   const [medCustomFields, setMedCustomFields] = useState<Record<string, string>>({});
   const [medSearch, setMedSearch] = useState("");
+
   const medFormRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -865,6 +926,18 @@ export function MasterEntriesPage() {
         const { data, error } = await supabase.from("clinic_settings").select("*");
         if (!error && data) {
           data.forEach((row: any) => {
+            if (row.key === "dental_labs" && Array.isArray(row.value)) {
+              setDentalLabs(row.value);
+              localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "prosthesis_types" && Array.isArray(row.value)) {
+              setProsthesisTypes(row.value);
+              localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "shade_guide" && Array.isArray(row.value)) {
+              setShadeGuide(row.value);
+              localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(row.value));
+            }
             if (row.key === "letterhead" && row.value) {
               const val = row.value;
               setLetterhead((prev) => ({
@@ -897,6 +970,10 @@ export function MasterEntriesPage() {
             if (row.key === "implant_library" && Array.isArray(row.value)) {
               setImplantSystems(row.value);
               localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(row.value));
+            }
+            if (row.key === "implant_prosthesis_options" && Array.isArray(row.value)) {
+              setImplantProsthesisOptions(row.value);
+              localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(row.value));
             }
             if (row.key === "bone_graft_library" && Array.isArray(row.value)) {
               setBoneGrafts(row.value);
@@ -993,81 +1070,70 @@ export function MasterEntriesPage() {
     }
   };
 
-  // Security Handlers
-  const handleUpdatePassword = async () => {
-    if (currentPwdInput !== actualAdminPassword) {
-      alert("Current Master Password is incorrect.");
-      return;
-    }
-    if (newPwdInput.length < 4) {
-      alert("New password must be at least 4 characters long.");
-      return;
-    }
-    if (newPwdInput !== confirmPwdInput) {
-      alert("New passwords do not match.");
-      return;
-    }
-
-    setActualAdminPassword(newPwdInput);
-    localStorage.setItem(ADMIN_PASSWORD_KEY, newPwdInput);
-    await syncSettingToCloud("admin_password", newPwdInput);
-
-    setPwdSuccess(true);
-    setCurrentPwdInput("");
-    setNewPwdInput("");
-    setConfirmPwdInput("");
-    setTimeout(() => setPwdSuccess(false), 3000);
-  };
-
-  const handleUpdateStaffPin = async () => {
-    if (adminAuthForPinInput !== actualAdminPassword) {
-      alert("Admin Master Password is required to authorize changing the Staff PIN.");
-      return;
-    }
-    if (newPinInput.length < 4) {
-      alert("New PIN must be at least 4 characters long.");
-      return;
-    }
-    if (newPinInput !== confirmPinInput) {
-      alert("New PINs do not match.");
-      return;
-    }
-
-    setActualStaffPin(newPinInput);
-    localStorage.setItem(STAFF_PIN_KEY, newPinInput);
-    await syncSettingToCloud("staff_pin", newPinInput);
-
-    setPinSuccess(true);
-    setAdminAuthForPinInput("");
-    setNewPinInput("");
-    setConfirmPinInput("");
-    setTimeout(() => setPinSuccess(false), 3000);
-  };
-
-  // Letterhead Handlers
-  const handleSaveLetterhead = async () => {
-    const mergedDocName = `${letterhead.doctor1Name || "Dr. Hrishikesh Ghule"} · ${letterhead.doctor2Name || "Dr. Ashwini Shep Ghule"}`;
-    const mergedRegNo = `${letterhead.doctor1RegNo || "A-16133"} / ${letterhead.doctor2RegNo || "A-35976"}`.replace(/Reg\. No:\s*/g, "Reg. No: ");
-
-    const updatedConfig: TwoDoctorsLetterheadConfig = {
-      ...letterhead,
-      doctorName: mergedDocName,
-      regNumber: mergedRegNo,
+  // Lab Partner Handlers
+  const handleAddDentalLab = async () => {
+    if (!newLabName.trim()) return;
+    const item: DentalLabMasterItem = {
+      id: `lab_${Date.now()}`,
+      name: newLabName.trim(),
+      contactPerson: newLabContact.trim() || undefined,
+      phone: newLabPhone.trim() || undefined,
+      turnaroundDays: Number(newLabDays) || 4,
     };
-
-    setLetterhead(updatedConfig);
-    setClinicLetterheadConfig(updatedConfig);
-    await syncSettingToCloud("letterhead", updatedConfig);
-    setLetterheadSaved(true);
-    setTimeout(() => setLetterheadSaved(false), 3000);
+    const updated = [...dentalLabs, item];
+    setDentalLabs(updated);
+    localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("dental_labs", updated);
+    setNewLabName("");
+    setNewLabContact("");
+    setNewLabPhone("");
+    setNewLabDays(4);
   };
 
-  const handleResetLetterhead = async () => {
-    if (confirm("Reset letterhead settings to factory defaults?")) {
-      setLetterhead(DEFAULT_TWO_DOCTORS_CONFIG);
-      setClinicLetterheadConfig(DEFAULT_TWO_DOCTORS_CONFIG);
-      await syncSettingToCloud("letterhead", DEFAULT_TWO_DOCTORS_CONFIG);
-    }
+  const handleDeleteDentalLab = async (id: string) => {
+    if (!confirm("Delete this dental laboratory partner from master list?")) return;
+    const updated = dentalLabs.filter((l) => l.id !== id);
+    setDentalLabs(updated);
+    localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("dental_labs", updated);
+  };
+
+  // Prosthesis Type Handlers (General / Labs)
+  const handleAddProsthesisType = async () => {
+    if (!newProsthesisName.trim()) return;
+    const val = newProsthesisName.trim();
+    if (prosthesisTypes.includes(val)) return;
+    const updated = [...prosthesisTypes, val];
+    setProsthesisTypes(updated);
+    localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("prosthesis_types", updated);
+    setNewProsthesisName("");
+  };
+
+  const handleDeleteProsthesisType = async (val: string) => {
+    const updated = prosthesisTypes.filter((p) => p !== val);
+    setProsthesisTypes(updated);
+    localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("prosthesis_types", updated);
+  };
+
+  // Shade Guide Handlers
+  const handleAddShade = async () => {
+    if (!newShadeName.trim()) return;
+    const val = newShadeName.trim();
+    if (shadeGuide.includes(val)) return;
+    const updated = [...shadeGuide, val];
+    setShadeGuide(updated);
+    localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("shade_guide", updated);
+    setNewShadeName("");
+  };
+
+  const handleDeleteShade = async (val: string) => {
+    const updated = shadeGuide.filter((s) => s !== val);
+    setShadeGuide(updated);
+    localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("shade_guide", updated);
   };
 
   // Procedures Handlers
@@ -1111,6 +1177,79 @@ export function MasterEntriesPage() {
     await saveProceduresList(updated);
   };
 
+  // Security Handlers
+  const handleUpdatePassword = async () => {
+    if (currentPwdInput !== actualAdminPassword) {
+      alert("Current Master Password is incorrect.");
+      return;
+    }
+    if (newPwdInput.length < 4) {
+      alert("New password must be at least 4 characters long.");
+      return;
+    }
+    if (newPwdInput !== confirmPwdInput) {
+      alert("New passwords do not match.");
+      return;
+    }
+    setActualAdminPassword(newPwdInput);
+    localStorage.setItem(ADMIN_PASSWORD_KEY, newPwdInput);
+    await syncSettingToCloud("admin_password", newPwdInput);
+    setPwdSuccess(true);
+    setCurrentPwdInput("");
+    setNewPwdInput("");
+    setConfirmPwdInput("");
+    setTimeout(() => setPwdSuccess(false), 3000);
+  };
+
+  const handleUpdateStaffPin = async () => {
+    if (adminAuthForPinInput !== actualAdminPassword) {
+      alert("Admin Master Password is required to authorize changing the Staff PIN.");
+      return;
+    }
+    if (newPinInput.length < 4) {
+      alert("New PIN must be at least 4 characters long.");
+      return;
+    }
+    if (newPinInput !== confirmPinInput) {
+      alert("New PINs do not match.");
+      return;
+    }
+    setActualStaffPin(newPinInput);
+    localStorage.setItem(STAFF_PIN_KEY, newPinInput);
+    await syncSettingToCloud("staff_pin", newPinInput);
+    setPinSuccess(true);
+    setAdminAuthForPinInput("");
+    setNewPinInput("");
+    setConfirmPinInput("");
+    setTimeout(() => setPinSuccess(false), 3000);
+  };
+
+  // Letterhead Handlers
+  const handleSaveLetterhead = async () => {
+    const mergedDocName = `${letterhead.doctor1Name || "Dr. Hrishikesh Ghule"} · ${letterhead.doctor2Name || "Dr. Ashwini Shep Ghule"}`;
+    const mergedRegNo = `${letterhead.doctor1RegNo || "A-16133"} / ${letterhead.doctor2RegNo || "A-35976"}`.replace(/Reg\. No:\s*/g, "Reg. No: ");
+
+    const updatedConfig: TwoDoctorsLetterheadConfig = {
+      ...letterhead,
+      doctorName: mergedDocName,
+      regNumber: mergedRegNo,
+    };
+
+    setLetterhead(updatedConfig);
+    setClinicLetterheadConfig(updatedConfig);
+    await syncSettingToCloud("letterhead", updatedConfig);
+    setLetterheadSaved(true);
+    setTimeout(() => setLetterheadSaved(false), 3000);
+  };
+
+  const handleResetLetterhead = async () => {
+    if (confirm("Reset letterhead settings to factory defaults?")) {
+      setLetterhead(DEFAULT_TWO_DOCTORS_CONFIG);
+      setClinicLetterheadConfig(DEFAULT_TWO_DOCTORS_CONFIG);
+      await syncSettingToCloud("letterhead", DEFAULT_TWO_DOCTORS_CONFIG);
+    }
+  };
+
   // Implant Library Handlers
   const handleSaveImplantSystem = async () => {
     if (!impCompany.trim() || !impSystem.trim()) {
@@ -1124,11 +1263,9 @@ export function MasterEntriesPage() {
       implantType: impType.trim(),
       sizes: impSizes.trim(),
       abutmentTypes: impAbutments.trim(),
-      prosthesisTypes: impProsthesis.trim(),
       notes: impNotes.trim(),
       customFields: { ...impCustomFields },
     };
-
     let updated: ImplantSystemMasterItem[];
     if (editingImpId) {
       updated = implantSystems.map((m) => (m.id === editingImpId ? item : m));
@@ -1144,7 +1281,6 @@ export function MasterEntriesPage() {
     setImpType("");
     setImpSizes("");
     setImpAbutments("");
-    setImpProsthesis("");
     setImpNotes("");
     setImpCustomFields({});
     setEditingImpId(null);
@@ -1175,6 +1311,26 @@ export function MasterEntriesPage() {
     setImplantExtraCols(updated);
     localStorage.setItem(IMPLANT_EXTRA_COLS_KEY, JSON.stringify(updated));
     await syncSettingToCloud("implant_extra_cols", updated);
+  };
+
+  // Implant Prosthesis Options Handlers
+  const handleAddImpProsthesis = async () => {
+    if (!newImpProsthesis.trim()) return;
+    const val = newImpProsthesis.trim();
+    if (implantProsthesisOptions.includes(val)) return;
+    const updated = [...implantProsthesisOptions, val];
+    setImplantProsthesisOptions(updated);
+    localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("implant_prosthesis_options", updated);
+    setNewImpProsthesis("");
+  };
+
+  const handleDeleteImpProsthesis = async (val: string) => {
+    if (!confirm(`Delete "${val}" from Prosthesis Options?`)) return;
+    const updated = implantProsthesisOptions.filter((p) => p !== val);
+    setImplantProsthesisOptions(updated);
+    localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("implant_prosthesis_options", updated);
   };
 
   const handleAddBoneGraft = async () => {
@@ -1380,10 +1536,12 @@ export function MasterEntriesPage() {
     if (!val) return;
     const oldVal = formularyDropdowns[category][idx];
     const updatedList = formularyDropdowns[category].map((item, i) => (i === idx ? val : item));
+
     const updated: FormularyDropdownsConfig = {
       ...formularyDropdowns,
       [category]: updatedList,
     };
+
     setEditingDropdownIdx(null);
     setEditingDropdownText("");
     await saveFormularyDropdowns(updated);
@@ -1405,6 +1563,7 @@ export function MasterEntriesPage() {
     }
     const optToRemove = currentList[idx];
     if (!confirm(`Delete "${optToRemove}" from dropdown options?`)) return;
+
     const updatedList = currentList.filter((_, i) => i !== idx);
     const updated: FormularyDropdownsConfig = {
       ...formularyDropdowns,
@@ -1486,10 +1645,8 @@ export function MasterEntriesPage() {
       alert("Please enter the Medicine Name.");
       return;
     }
-
     const cleanDosage = medDosage.trim() || "Standard";
     const cleanInst = medSpecificInstructions.trim();
-
     const record: MasterMedicineRecord = {
       id: editingMedIndex !== null ? medicines[editingMedIndex].id : `med_${Date.now()}`,
       name: medName.trim(),
@@ -1527,6 +1684,7 @@ export function MasterEntriesPage() {
     setMedTiming(m.timing || "After Food");
     setMedSpecificInstructions(m.specificInstructions ?? m.instructions ?? "");
     setMedCustomFields({ ...(m.customFields || {}) });
+
     medFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -1557,11 +1715,7 @@ export function MasterEntriesPage() {
             <span>Master Entries & Clinic Settings</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Configure letterhead, dental implant master library, procedures, drug formulary, and clinical security locks with real-time cloud sync.
-          </p>
         </div>
-
         <div className="flex items-center gap-2.5">
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold shadow-2xs">
             <CheckCircle2 className="size-4 text-emerald-600" />
@@ -1573,6 +1727,17 @@ export function MasterEntriesPage() {
       {/* 2. Elevated Sub-Module Tab Navigator */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <button
+          onClick={() => setActiveTab("dentalLabs")}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
+            activeTab === "dentalLabs"
+              ? "bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-xs"
+              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+          }`}
+        >
+          <Truck className="size-3.5" />
+          <span>Dental Labs & Shades</span>
+        </button>
+        <button
           onClick={() => setActiveTab("implantLibrary")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
             activeTab === "implantLibrary"
@@ -1583,7 +1748,6 @@ export function MasterEntriesPage() {
           <Wrench className="size-3.5" />
           <span>Dental Implant Library</span>
         </button>
-
         <button
           onClick={() => setActiveTab("letterhead")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1595,7 +1759,6 @@ export function MasterEntriesPage() {
           <Printer className="size-3.5" />
           <span>Letterhead & Print Header</span>
         </button>
-
         <button
           onClick={() => setActiveTab("procedures")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1607,7 +1770,6 @@ export function MasterEntriesPage() {
           <DollarSign className="size-3.5" />
           <span>Procedures & Costs</span>
         </button>
-
         <button
           onClick={() => setActiveTab("medicines")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1619,7 +1781,6 @@ export function MasterEntriesPage() {
           <Pill className="size-3.5" />
           <span>Drug Formulary</span>
         </button>
-
         <button
           onClick={() => setActiveTab("conditions")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1631,7 +1792,6 @@ export function MasterEntriesPage() {
           <Activity className="size-3.5" />
           <span>Tooth Conditions</span>
         </button>
-
         <button
           onClick={() => setActiveTab("medical")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1643,7 +1803,6 @@ export function MasterEntriesPage() {
           <HeartPulse className="size-3.5" />
           <span>Medical History</span>
         </button>
-
         <button
           onClick={() => setActiveTab("security")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1657,7 +1816,202 @@ export function MasterEntriesPage() {
         </button>
       </div>
 
-      {/* TAB 1: DENTAL IMPLANT LIBRARY */}
+      {/* TAB: DENTAL LABS & SHADES MASTER */}
+      {activeTab === "dentalLabs" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            {/* 1. LAB PARTNERS DIRECTORY */}
+            <div className="lg:col-span-2 rounded-2xl border border-indigo-200 bg-white p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100 shadow-2xs">
+                    <Truck className="size-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900">Commercial Dental Laboratories</h3>
+                    <p className="text-[11px] text-slate-500 font-medium">Outsourced milling centres and lab partners.</p>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
+                  {dentalLabs.length} Labs
+                </span>
+              </div>
+              
+              {/* Add Lab Form */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80">
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Laboratory Name *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. DentCare, Katana CAD/CAM..."
+                    value={newLabName}
+                    onChange={(e) => setNewLabName(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Phone / Mobile</label>
+                  <input
+                    type="text"
+                    placeholder="Contact number"
+                    value={newLabPhone}
+                    onChange={(e) => setNewLabPhone(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Avg Turnaround</label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      max={30}
+                      value={newLabDays}
+                      onChange={(e) => setNewLabDays(Number(e.target.value) || 4)}
+                      className="w-16 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddDentalLab}
+                      className="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-2xs transition cursor-pointer"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Labs Table */}
+              <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3">Lab Name</th>
+                      <th className="px-4 py-3">Phone</th>
+                      <th className="px-4 py-3 text-center">Avg Days</th>
+                      <th className="px-4 py-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {dentalLabs.map((lab) => (
+                      <tr key={lab.id} className="hover:bg-slate-50/80">
+                        <td className="px-4 py-3 font-bold text-slate-900">{lab.name}</td>
+                        <td className="px-4 py-3 font-mono text-slate-500">{lab.phone || "—"}</td>
+                        <td className="px-4 py-3 text-center font-mono font-bold text-blue-700">
+                          <span className="bg-blue-50 px-2 py-0.5 rounded border border-blue-100">
+                            {lab.turnaroundDays} days
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteDentalLab(lab.id)}
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* 2. SHADE GUIDE MASTER */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center border border-amber-100 shadow-2xs">
+                    <Palette className="size-4" />
+                  </div>
+                  <h3 className="font-extrabold text-xs text-slate-900">VITA / Tooth Shade Library</h3>
+                </div>
+                <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-100">
+                  {shadeGuide.length}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  placeholder="New shade (e.g. BL1, 2M2)..."
+                  value={newShadeName}
+                  onChange={(e) => setNewShadeName(e.target.value)}
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold outline-none focus:border-amber-500 shadow-2xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddShade}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer"
+                >
+                  + Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5 max-h-72 overflow-y-auto p-2 rounded-xl bg-slate-50 border border-slate-100">
+                {shadeGuide.map((s) => (
+                  <span
+                    key={s}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-mono font-bold text-slate-800 shadow-2xs"
+                  >
+                    <span>{s}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteShade(s)}
+                      className="text-slate-300 hover:text-rose-600 font-bold cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* 3. PROSTHESIS TYPES DIRECTORY */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">
+                Prosthesis Work-Order Options ({prosthesisTypes.length})
+              </h3>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Add custom prosthesis type..."
+                  value={newProsthesisName}
+                  onChange={(e) => setNewProsthesisName(e.target.value)}
+                  className="w-64 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-600 shadow-2xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddProsthesisType}
+                  className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer"
+                >
+                  + Add
+                </button>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {prosthesisTypes.map((pt) => (
+                <span
+                  key={pt}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs"
+                >
+                  <span>{pt}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteProsthesisType(pt)}
+                    className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: DENTAL IMPLANT LIBRARY */}
       {activeTab === "implantLibrary" && (
         <div className="space-y-6">
           <div className="rounded-2xl border border-sky-200 bg-white p-5 shadow-xs space-y-4 hover:border-sky-300 transition-colors">
@@ -1675,7 +2029,6 @@ export function MasterEntriesPage() {
                   </p>
                 </div>
               </div>
-
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1725,7 +2078,6 @@ export function MasterEntriesPage() {
               <span className="font-extrabold text-xs text-slate-900 block">
                 {editingImpId ? "Edit Implant System Entry" : "+ Register New Implant System"}
               </span>
-
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
@@ -1764,7 +2116,6 @@ export function MasterEntriesPage() {
                   />
                 </div>
               </div>
-
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
@@ -1792,18 +2143,18 @@ export function MasterEntriesPage() {
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    Supported Prosthesis Types
+                    Notes / Extras
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Screw-Retained Crown, Cement-Retained, Hybrid Bridge..."
-                    value={impProsthesis}
-                    onChange={(e) => setImpProsthesis(e.target.value)}
+                    placeholder="e.g. Platform switching, SLA surface..."
+                    value={impNotes}
+                    onChange={(e) => setImpNotes(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-sky-500 shadow-2xs font-medium"
                   />
                 </div>
               </div>
-
+              
               <div className="flex justify-end gap-2.5 pt-1">
                 {editingImpId && (
                   <button
@@ -1827,14 +2178,14 @@ export function MasterEntriesPage() {
             <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold tracking-wider text-slate-600">
                     <tr>
                       <th className="px-4 py-3.5">Company</th>
                       <th className="px-4 py-3.5 text-sky-700">System</th>
                       <th className="px-4 py-3.5">Type</th>
                       <th className="px-4 py-3.5">Sizes</th>
                       <th className="px-4 py-3.5">Abutment Options</th>
-                      <th className="px-4 py-3.5">Prosthesis Options</th>
+                      <th className="px-4 py-3.5">Notes</th>
                       <th className="px-5 py-3.5 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -1857,7 +2208,7 @@ export function MasterEntriesPage() {
                         <td className="px-4 py-3.5 text-slate-600 font-medium">{m.implantType || "—"}</td>
                         <td className="px-4 py-3.5 font-mono tabular-nums text-[11px] text-slate-600 font-semibold">{m.sizes || "—"}</td>
                         <td className="px-4 py-3.5 text-slate-600 font-medium">{m.abutmentTypes || "—"}</td>
-                        <td className="px-4 py-3.5 text-slate-600 font-medium">{m.prosthesisTypes || "—"}</td>
+                        <td className="px-4 py-3.5 text-slate-600 font-medium">{m.notes || "—"}</td>
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
                             <button
@@ -1869,7 +2220,6 @@ export function MasterEntriesPage() {
                                 setImpType(m.implantType || "");
                                 setImpSizes(m.sizes);
                                 setImpAbutments(m.abutmentTypes);
-                                setImpProsthesis(m.prosthesisTypes);
                                 setImpNotes(m.notes || "");
                               }}
                               className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
@@ -1893,16 +2243,59 @@ export function MasterEntriesPage() {
             </div>
           </div>
 
-          {/* Section B & C: Bone Grafts, Membranes & Sutures */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-            {/* 2. BONE GRAFT LIBRARY */}
+          {/* Additional Libraries Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            
+            {/* 2. IMPLANT PROSTHESIS OPTIONS */}
+            <div className="rounded-2xl border border-orange-200 bg-white p-4.5 shadow-xs space-y-3.5 hover:border-orange-300 transition-colors">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <span className="font-extrabold text-xs text-slate-900 flex items-center gap-2">
+                  <div className="size-7 rounded-lg bg-orange-50 text-orange-600 flex items-center justify-center border border-orange-100 shadow-2xs">
+                    <Palette className="size-3.5" />
+                  </div>
+                  2. Implant Prosthesis Options
+                </span>
+                <span className="text-[10px] font-bold text-orange-700 bg-orange-50 px-2.5 py-1 rounded-lg border border-orange-100">
+                  {implantProsthesisOptions.length} Options
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  placeholder="New prosthesis option (e.g. Screw-Retained)..."
+                  value={newImpProsthesis}
+                  onChange={(e) => setNewImpProsthesis(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleAddImpProsthesis();
+                  }}
+                  className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-orange-500 shadow-2xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddImpProsthesis}
+                  className="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer"
+                >
+                  Add
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2 max-h-52 overflow-y-auto p-2 rounded-xl bg-slate-50 border border-slate-100">
+                {implantProsthesisOptions.map(opt => (
+                  <span key={opt} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800 shadow-2xs">
+                    {opt}
+                    <button onClick={() => handleDeleteImpProsthesis(opt)} className="text-slate-400 hover:text-rose-600 font-extrabold cursor-pointer ml-1">×</button>
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. BONE GRAFT LIBRARY */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-xs space-y-3.5 hover:border-slate-300 transition-colors">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <span className="font-extrabold text-xs text-slate-900 flex items-center gap-2">
                   <div className="size-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs">
                     <Layers className="size-3.5" />
                   </div>
-                  2. Bone Grafts
+                  3. Bone Grafts
                 </span>
                 <button
                   onClick={() => setActiveTypeManager(activeTypeManager === "bg" ? null : "bg")}
@@ -1911,7 +2304,6 @@ export function MasterEntriesPage() {
                   Edit Types ({boneGraftTypes.length})
                 </button>
               </div>
-
               {activeTypeManager === "bg" && (
                 <div className="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 backdrop-blur-xs space-y-2.5 shadow-2xs">
                   <div className="flex gap-1.5">
@@ -1939,7 +2331,6 @@ export function MasterEntriesPage() {
                   </div>
                 </div>
               )}
-
               <div className="space-y-2 bg-slate-50/60 p-3 rounded-2xl border border-slate-200/80 shadow-2xs">
                 <input
                   type="text"
@@ -1969,7 +2360,6 @@ export function MasterEntriesPage() {
                   + Add Graft
                 </button>
               </div>
-
               <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                 {boneGrafts.map((bg) => (
                   <div key={bg.id} className="flex justify-between items-center p-2.5 rounded-xl border border-slate-200 bg-white text-xs shadow-2xs hover:border-slate-300 transition-colors">
@@ -1988,14 +2378,14 @@ export function MasterEntriesPage() {
               </div>
             </div>
 
-            {/* 3. BARRIER MEMBRANE LIBRARY */}
+            {/* 4. BARRIER MEMBRANE LIBRARY */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-xs space-y-3.5 hover:border-slate-300 transition-colors">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <span className="font-extrabold text-xs text-slate-900 flex items-center gap-2">
                   <div className="size-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center border border-purple-100 shadow-2xs">
                     <Layers className="size-3.5" />
                   </div>
-                  3. Membranes
+                  4. Membranes
                 </span>
                 <button
                   onClick={() => setActiveTypeManager(activeTypeManager === "mem" ? null : "mem")}
@@ -2004,7 +2394,6 @@ export function MasterEntriesPage() {
                   Edit Types ({membraneTypes.length})
                 </button>
               </div>
-
               {activeTypeManager === "mem" && (
                 <div className="p-3 rounded-2xl border border-purple-200 bg-purple-50/60 backdrop-blur-xs space-y-2.5 shadow-2xs">
                   <div className="flex gap-1.5">
@@ -2032,7 +2421,6 @@ export function MasterEntriesPage() {
                   </div>
                 </div>
               )}
-
               <div className="space-y-2 bg-slate-50/60 p-3 rounded-2xl border border-slate-200/80 shadow-2xs">
                 <input
                   type="text"
@@ -2062,7 +2450,6 @@ export function MasterEntriesPage() {
                   + Add Membrane
                 </button>
               </div>
-
               <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                 {membranes.map((mem) => (
                   <div key={mem.id} className="flex justify-between items-center p-2.5 rounded-xl border border-slate-200 bg-white text-xs shadow-2xs hover:border-slate-300 transition-colors">
@@ -2081,14 +2468,14 @@ export function MasterEntriesPage() {
               </div>
             </div>
 
-            {/* 4. SUTURE MATERIALS LIBRARY */}
+            {/* 5. SUTURE MATERIALS LIBRARY */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-xs space-y-3.5 hover:border-slate-300 transition-colors">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <span className="font-extrabold text-xs text-slate-900 flex items-center gap-2">
                   <div className="size-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
                     <Scissors className="size-3.5" />
                   </div>
-                  4. Suture Materials
+                  5. Suture Materials
                 </span>
                 <button
                   onClick={() => setActiveTypeManager(activeTypeManager === "sut" ? null : "sut")}
@@ -2097,7 +2484,6 @@ export function MasterEntriesPage() {
                   Edit Types ({sutureTypes.length})
                 </button>
               </div>
-
               {activeTypeManager === "sut" && (
                 <div className="p-3 rounded-2xl border border-blue-200 bg-blue-50/60 backdrop-blur-xs space-y-2.5 shadow-2xs">
                   <div className="flex gap-1.5">
@@ -2125,7 +2511,6 @@ export function MasterEntriesPage() {
                   </div>
                 </div>
               )}
-
               <div className="space-y-2 bg-slate-50/60 p-3 rounded-2xl border border-slate-200/80 shadow-2xs">
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -2173,7 +2558,6 @@ export function MasterEntriesPage() {
                   + Add Suture
                 </button>
               </div>
-
               <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
                 {sutures.map((s) => (
                   <div key={s.id} className="flex justify-between items-center p-2.5 rounded-xl border border-slate-200 bg-white text-xs shadow-2xs hover:border-slate-300 transition-colors">
@@ -2191,11 +2575,12 @@ export function MasterEntriesPage() {
                 ))}
               </div>
             </div>
+
           </div>
         </div>
       )}
 
-      {/* TAB 2: LETTERHEAD TAB */}
+      {/* TAB 3: LETTERHEAD TAB */}
       {activeTab === "letterhead" && (
         <div className="space-y-5">
           <div className="rounded-2xl border border-blue-200 bg-white p-5 shadow-xs space-y-3.5 hover:border-blue-300 transition-colors">
@@ -2212,7 +2597,6 @@ export function MasterEntriesPage() {
               <ClinicLetterhead customConfig={letterhead} />
             </div>
           </div>
-
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 hover:border-slate-300 transition-colors">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
               <div>
@@ -2237,14 +2621,12 @@ export function MasterEntriesPage() {
                 </button>
               </div>
             </div>
-
             {letterheadSaved && (
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-emerald-700 font-bold text-xs flex items-center gap-2 shadow-2xs">
                 <CheckCircle2 className="size-4 text-emerald-600" />
                 <span>Letterhead saved to cloud successfully!</span>
               </div>
             )}
-
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="space-y-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4.5 shadow-2xs">
                 <h3 className="font-extrabold text-xs uppercase tracking-wider text-slate-900">1. Clinic Branding</h3>
@@ -2305,7 +2687,6 @@ export function MasterEntriesPage() {
                   />
                 </div>
               </div>
-
               <div className="space-y-4">
                 <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4.5 shadow-2xs">
                   <h3 className="font-extrabold text-xs text-blue-700 uppercase tracking-wider">Doctor 1 (Left Column)</h3>
@@ -2337,7 +2718,6 @@ export function MasterEntriesPage() {
                     />
                   </div>
                 </div>
-
                 <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4.5 shadow-2xs">
                   <h3 className="font-extrabold text-xs text-blue-700 uppercase tracking-wider">Doctor 2 (Right Column)</h3>
                   <div>
@@ -2374,7 +2754,7 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* TAB 3: PROCEDURES TAB */}
+      {/* TAB 4: PROCEDURES TAB */}
       {activeTab === "procedures" && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-slate-300 transition-colors">
@@ -2411,7 +2791,6 @@ export function MasterEntriesPage() {
               </button>
             </div>
           </div>
-
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
             <Search className="size-4 text-slate-400" />
             <input
@@ -2434,7 +2813,6 @@ export function MasterEntriesPage() {
               Sorted A–Z
             </span>
           </div>
-
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold tracking-wider text-slate-600">
@@ -2533,7 +2911,7 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* TAB 4: DRUG FORMULARY MASTER */}
+      {/* TAB 5: DRUG FORMULARY MASTER */}
       {activeTab === "medicines" && (
         <div className="space-y-5" ref={medFormRef}>
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5 space-y-3.5 shadow-2xs">
@@ -2589,7 +2967,6 @@ export function MasterEntriesPage() {
                     Add Column
                   </button>
                 </div>
-
                 <div className="space-y-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
                     Active Formulary Columns:
@@ -2642,7 +3019,6 @@ export function MasterEntriesPage() {
                               </button>
                             </div>
                           )}
-
                           {!isEditingCol && (
                             <div className="flex items-center gap-1 shrink-0">
                               <button
@@ -2681,7 +3057,6 @@ export function MasterEntriesPage() {
                   ? `Editing Medicine: ${medicines[editingMedIndex]?.name}`
                   : "Add New Medicine to Drug Formulary"}
               </h3>
-
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-bold text-slate-400 mr-1 uppercase tracking-wider">
                   Options:
@@ -2786,7 +3161,6 @@ export function MasterEntriesPage() {
                     <X className="size-4" />
                   </button>
                 </div>
-
                 <div className="flex items-center gap-2">
                   <input
                     type="text"
@@ -2810,7 +3184,6 @@ export function MasterEntriesPage() {
                     Add Option
                   </button>
                 </div>
-
                 <div className="flex flex-wrap gap-2 pt-1">
                   {formularyDropdowns[activeDropdownManager].map((opt, optIdx) => {
                     const isEditingOpt = editingDropdownIdx === optIdx;
@@ -2895,7 +3268,6 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-blue-600 shadow-2xs"
                 />
               </div>
-
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                   Type
@@ -2913,7 +3285,6 @@ export function MasterEntriesPage() {
                   )}
                 </select>
               </div>
-
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                   Strength / Dosage
@@ -2926,7 +3297,6 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono tabular-nums outline-none focus:border-blue-600 shadow-2xs"
                 />
               </div>
-
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                   Frequency
@@ -2944,7 +3314,6 @@ export function MasterEntriesPage() {
                   )}
                 </select>
               </div>
-
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                   Duration & Timing
@@ -2977,7 +3346,6 @@ export function MasterEntriesPage() {
                 </div>
               </div>
             </div>
-
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                 Specific Instructions
@@ -3078,11 +3446,12 @@ export function MasterEntriesPage() {
                     ) {
                       return null;
                     }
+                    const isEditing = editingMedIndex === idx;
                     return (
                       <tr
                         key={m.id || idx}
                         className={`hover:bg-slate-50/80 transition-colors ${
-                          editingMedIndex === idx ? "bg-amber-50/60" : ""
+                          isEditing ? "bg-amber-50/60" : ""
                         }`}
                       >
                         <td className="px-4 py-3.5 font-mono tabular-nums text-slate-400 font-semibold">{idx + 1}</td>
@@ -3145,7 +3514,7 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* TAB 5: TOOTH CONDITIONS MASTER */}
+      {/* TAB 6: CONDITIONS */}
       {activeTab === "conditions" && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-slate-300 transition-colors">
@@ -3167,7 +3536,6 @@ export function MasterEntriesPage() {
               Add Condition
             </button>
           </div>
-
           <div className="flex flex-wrap gap-2.5 p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
             {conditions.map((c, idx) => {
               const isEditing = editingConditionIdx === idx;
@@ -3234,7 +3602,7 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* TAB 6: MEDICAL HISTORY MASTER */}
+      {/* TAB 7: MEDICAL HISTORY */}
       {activeTab === "medical" && (
         <div className="space-y-4">
           <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-slate-300 transition-colors">
@@ -3256,7 +3624,6 @@ export function MasterEntriesPage() {
               Add Condition
             </button>
           </div>
-
           <div className="flex flex-wrap gap-2.5 p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
             {medicalConditions.map((m, idx) => {
               const isEditing = editingMedicalIdx === idx;
@@ -3323,7 +3690,7 @@ export function MasterEntriesPage() {
         </div>
       )}
 
-      {/* TAB 7: SECURITY & ACCESS TAB */}
+      {/* TAB 8: SECURITY & ACCESS TAB */}
       {activeTab === "security" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* Card 1: Owner Admin Passphrase */}
@@ -3339,14 +3706,12 @@ export function MasterEntriesPage() {
                 </p>
               </div>
             </div>
-
             {pwdSuccess && (
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-center gap-2 text-emerald-700 font-bold text-xs shadow-2xs">
                 <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
                 <span>Master password successfully updated and secured across all modules!</span>
               </div>
             )}
-
             <div className="space-y-3.5">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Current Password *</label>
@@ -3358,7 +3723,6 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-mono tabular-nums shadow-2xs"
                 />
               </div>
-
               <div className="pt-1">
                 <label className="block font-bold text-slate-700 mb-1">New Master Password *</label>
                 <input
@@ -3369,7 +3733,6 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-extrabold text-indigo-700 font-mono tabular-nums shadow-2xs"
                 />
               </div>
-
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Confirm New Password *</label>
                 <input
@@ -3380,7 +3743,6 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-extrabold text-indigo-700 font-mono tabular-nums shadow-2xs"
                 />
               </div>
-
               <div className="pt-2">
                 <button
                   type="button"
@@ -3393,7 +3755,6 @@ export function MasterEntriesPage() {
               </div>
             </div>
           </div>
-
           {/* Card 2: Front Desk / Staff PIN */}
           <div className="rounded-2xl border border-sky-200 bg-white p-5 shadow-xs space-y-4 hover:border-sky-300 transition-colors">
             <div className="flex items-center gap-3 border-b border-slate-100 pb-3.5">
@@ -3407,14 +3768,12 @@ export function MasterEntriesPage() {
                 </p>
               </div>
             </div>
-
             {pinSuccess && (
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-center gap-2 text-emerald-700 font-bold text-xs shadow-2xs">
                 <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
                 <span>Staff PIN successfully updated!</span>
               </div>
             )}
-
             <div className="space-y-3.5">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Owner Admin Password (Authorization) *</label>
@@ -3426,7 +3785,6 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-mono tabular-nums shadow-2xs"
                 />
               </div>
-
               <div className="pt-1">
                 <label className="block font-bold text-slate-700 mb-1">New Staff PIN *</label>
                 <input
@@ -3437,7 +3795,6 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-extrabold text-sky-700 font-mono tabular-nums shadow-2xs"
                 />
               </div>
-
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Confirm New Staff PIN *</label>
                 <input
@@ -3448,7 +3805,6 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-extrabold text-sky-700 font-mono tabular-nums shadow-2xs"
                 />
               </div>
-
               <div className="pt-2">
                 <button
                   type="button"
