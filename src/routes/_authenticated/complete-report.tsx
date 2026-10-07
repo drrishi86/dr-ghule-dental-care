@@ -72,7 +72,6 @@ interface PrintSectionsConfig {
 
 export function CompleteReportPage() {
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
-
   const [clinicalRecords, setClinicalRecords] = useState<ClinicalRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -82,7 +81,6 @@ export function CompleteReportPage() {
       return [];
     }
   });
-
   const [reports, setReports] = useState<PatientReport[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -92,7 +90,6 @@ export function CompleteReportPage() {
       return [];
     }
   });
-
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -102,7 +99,6 @@ export function CompleteReportPage() {
       return [];
     }
   });
-
   const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -112,7 +108,6 @@ export function CompleteReportPage() {
       return [];
     }
   });
-
   const [workdoneList, setWorkdoneList] = useState<WorkdoneItem[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -122,7 +117,6 @@ export function CompleteReportPage() {
       return [];
     }
   });
-
   const [bills, setBills] = useState<BillRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -132,7 +126,6 @@ export function CompleteReportPage() {
       return [];
     }
   });
-
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -142,13 +135,11 @@ export function CompleteReportPage() {
       return [];
     }
   });
-
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
-
   const [printConfig, setPrintConfig] = useState<PrintSectionsConfig>({
     demographics: true,
     clinicalExam: true,
@@ -182,7 +173,6 @@ export function CompleteReportPage() {
           syncBillsFromCloud().catch(() => []),
           syncReceiptsFromCloud().catch(() => []),
         ]);
-
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         if (cloudExams) setClinicalRecords(cloudExams);
         if (cloudReps) setReports(cloudReps);
@@ -220,7 +210,6 @@ export function CompleteReportPage() {
         }
       }
     };
-
     handleTrigger();
     window.addEventListener("clinic_trigger_dossier_modal", handleTrigger);
     return () => window.removeEventListener("clinic_trigger_dossier_modal", handleTrigger);
@@ -242,7 +231,6 @@ export function CompleteReportPage() {
     setViewingPatient(patient);
     setSelectedPatientId(patient.id);
     setActivePatientId(patient.id);
-
     setIsSharingPdf(true);
     setTimeout(async () => {
       try {
@@ -301,7 +289,7 @@ export function CompleteReportPage() {
           }
         }
       `}</style>
-
+      
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 print:hidden">
         <div>
@@ -313,9 +301,6 @@ export function CompleteReportPage() {
             <span>Complete Patient Report Hub</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Consolidated comprehensive patient dossier with section-wise print controls, clinical encounters, and accounting archives.
-          </p>
         </div>
         {targetPatient && (
           <button
@@ -351,26 +336,22 @@ export function CompleteReportPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-32">Reg ID</th>
-                <th className="px-5 py-3.5">Patient Details</th>
-                <th className="px-4 py-3.5 w-32">Age / Gender</th>
-                <th className="px-4 py-3.5 w-32">Mobile</th>
-                <th className="px-4 py-3.5 w-32">Clinical Exams</th>
-                <th className="px-4 py-3.5 w-32">Reports</th>
+                <th className="px-5 py-3.5 min-w-[250px]">Patient Profile</th>
+                <th className="px-4 py-3.5 w-48 text-center">Clinical Archives</th>
                 <th className="px-4 py-3.5 text-right w-32">Balance Due</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th className="px-5 py-3.5 text-right w-44">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={4} className="px-4 py-12 text-center text-slate-400">
                     Syncing patient dossier data from cloud...
                   </td>
                 </tr>
               ) : filteredPatients.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={4} className="px-4 py-12 text-center text-slate-400">
                     No registered patients found. Register a patient to generate their complete dossier.
                   </td>
                 </tr>
@@ -380,44 +361,37 @@ export function CompleteReportPage() {
                   const patReps = reports.filter((r) => String(r.patientId) === String(p.id));
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
-                          {p.registrationId}
-                        </span>
-                      </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
                           <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                             {(p.name || "P").charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <div className="font-bold text-slate-900">{p.name}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">
-                              Reg #{p.registrationId}
+                            <div className="font-extrabold text-slate-900">{p.name}</div>
+                            <div className="text-[10px] font-mono text-slate-500 font-semibold mt-0.5">
+                              ID: <span className="text-blue-600">{p.registrationId}</span> · {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""} · 📞 {p.mobile}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">{p.age} yrs · {p.gender}</td>
-                      <td className="px-4 py-3.5 font-mono text-slate-600 font-medium">{p.mobile}</td>
-                      <td className="px-4 py-3.5">
-                        <span className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 text-[11px] font-mono text-slate-700">
-                          {patExams.length} record(s)
-                        </span>
+                      <td className="px-4 py-3.5 text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <span className="bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 text-[10px] font-bold text-slate-600 shadow-2xs flex items-center gap-1" title="Clinical Encounters">
+                            <Stethoscope className="size-3" /> {patExams.length}
+                          </span>
+                          <span className="bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200 text-[10px] font-bold text-slate-600 shadow-2xs flex items-center gap-1" title="Uploaded Reports">
+                            <FolderArchive className="size-3" /> {patReps.length}
+                          </span>
+                        </div>
                       </td>
-                      <td className="px-4 py-3.5">
-                        <span className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 text-[11px] font-mono text-slate-700">
-                          {patReps.length} file(s)
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-right font-bold">
+                      <td className="px-4 py-3.5 font-mono text-right font-bold tabular-nums">
                         {p.outstandingBalance && p.outstandingBalance > 0 ? (
-                          <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-100">
+                          <span className="bg-rose-50 text-rose-700 px-2.5 py-1 rounded-md border border-rose-100">
                             ₹{p.outstandingBalance}
                           </span>
                         ) : (
-                          <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md border border-emerald-100">
-                            Settled
+                          <span className="bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-md border border-emerald-100 inline-flex items-center justify-end gap-1">
+                            <CheckCircle2 className="size-3" /> Settled
                           </span>
                         )}
                       </td>
@@ -471,7 +445,6 @@ export function CompleteReportPage() {
                   </p>
                 </div>
               </div>
-
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
@@ -507,7 +480,6 @@ export function CompleteReportPage() {
                 </button>
               </div>
             </div>
-
             {/* Section-Wise Print Controls (Hidden in Print) */}
             <div className="print:hidden rounded-2xl border border-border bg-slate-50/80 p-3.5 space-y-2 select-none shadow-2xs">
               <span className="font-extrabold text-slate-800 flex items-center gap-1.5 text-[11px] uppercase tracking-wider">
@@ -543,7 +515,6 @@ export function CompleteReportPage() {
                 })}
               </div>
             </div>
-
             {/* Printable Dossier Sheet */}
             <div
               id="printable-dossier"
@@ -551,7 +522,6 @@ export function CompleteReportPage() {
             >
               {/* Central Letterhead */}
               <ClinicLetterhead />
-
               {/* 1. Demographics Section */}
               {printConfig.demographics && (
                 <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/60 space-y-2.5 shadow-2xs">
@@ -575,7 +545,6 @@ export function CompleteReportPage() {
                   </div>
                 </div>
               )}
-
               {/* 2. Clinical Examination */}
               {printConfig.clinicalExam && targetExam && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -623,7 +592,6 @@ export function CompleteReportPage() {
                   </div>
                 </div>
               )}
-
               {/* 3. Diagnostic Reports & Scans */}
               {printConfig.investigations && targetReports.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -656,7 +624,6 @@ export function CompleteReportPage() {
                   </div>
                 </div>
               )}
-
               {/* 4. Prescriptions (Rx) */}
               {printConfig.prescriptions && targetPrescriptions.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -698,7 +665,6 @@ export function CompleteReportPage() {
                   })}
                 </div>
               )}
-
               {/* 5. Treatment Plan & Procedures */}
               {printConfig.treatmentPlan && targetPlans.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -743,7 +709,6 @@ export function CompleteReportPage() {
                   })}
                 </div>
               )}
-
               {/* 6. Workdone Log */}
               {printConfig.workdone && targetWorkdone.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -771,7 +736,6 @@ export function CompleteReportPage() {
                   </table>
                 </div>
               )}
-
               {/* 7. Billing & Receipts */}
               {printConfig.billing && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs bg-white">
@@ -779,7 +743,6 @@ export function CompleteReportPage() {
                     <Receipt className="size-3.5" />
                     Billing & Receipts Ledger
                   </h3>
-
                   {targetBills.length > 0 ? (
                     targetBills.map((b, i) => {
                       const billTot = b.totalAmount || (b as any).total_amount || 0;
@@ -806,7 +769,6 @@ export function CompleteReportPage() {
                       <p>Balance Due: <strong className="font-mono text-rose-600 font-bold">₹{viewingPatient.outstandingBalance || 0}</strong></p>
                     </div>
                   )}
-
                   {/* All Accumulated Receipts Table */}
                   {targetReceipts.length > 0 && (
                     <div className="pt-2">
@@ -841,7 +803,6 @@ export function CompleteReportPage() {
                   )}
                 </div>
               )}
-
               {/* Clean Signature Line */}
               <div className="pt-6 flex justify-between items-end text-xs border-t border-slate-100">
                 <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care Practice Manager</p>
@@ -851,7 +812,6 @@ export function CompleteReportPage() {
                 </div>
               </div>
             </div>
-
             {/* Modal Bottom Actions (Hidden in Print) */}
             <div className="print:hidden flex justify-between items-center pt-3 border-t border-slate-200">
               <button
@@ -872,7 +832,6 @@ export function CompleteReportPage() {
                   </>
                 )}
               </button>
-
               <div className="flex gap-2.5">
                 <button
                   type="button"
