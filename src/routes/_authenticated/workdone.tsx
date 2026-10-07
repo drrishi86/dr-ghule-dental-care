@@ -889,7 +889,7 @@ function WorkdoneClientOnly() {
   };
 
   const handleShareLabOrderWhatsApp = (order: LabOrderRecord) => {
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}[cite: 6]\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*DENTAL LAB WORK ORDER & DOCKET SLIP*\n\n📋 *Slip No:* ${order.slipNo || "—"}\n📅 *Date of Issue:* ${order.dispatchDate || todayIso}\n👤 *Patient:* ${order.patientName || "—"} (${order.registrationId || "—"})\n🦷 *Tooth/Site:* #${order.toothNo || "—"}\n🏭 *Laboratory:* ${order.labName || "—"}\n👑 *Prosthesis:* ${order.prosthesisType || "—"}\n🎨 *VITA Shade:* ${order.shade || "—"}\n📅 *Dispatch Date:* ${order.dispatchDate || "—"}\n⏳ *Expected Delivery:* ${order.expectedDate || "—"}\n📌 *Current Stage:* ${order.status || "—"}\n${order.notes ? `📝 *Lab Instructions / Shade Mapping:* ${order.notes}\n` : ""}\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -2183,7 +2183,6 @@ function WorkdoneClientOnly() {
                 })}
               </div>
             </div>
-            {/* Footer Actions */}
             <div className="flex justify-end gap-2.5 bg-slate-50 px-5 py-4 border-t border-slate-200 shrink-0">
               <button
                 type="button"
@@ -2221,77 +2220,302 @@ function WorkdoneClientOnly() {
         </div>
       )}
 
-      {/* Centralized Follow-Up Modal */}
-      <FollowUpModal
-        isOpen={isFollowUpModalOpen}
-        onClose={() => setIsFollowUpModalOpen(false)}
-        patients={patients}
-        defaultPatient={followUpPatient}
-        onSaved={async (newAppt) => {
-          if (isModalOpen && workLogRows.length > 0) {
-            const lastIdx = workLogRows.length - 1;
-            setWorkLogRows(
-              workLogRows.map((row, i) =>
-                i === lastIdx
-                  ? {
-                      ...row,
-                      nextAppointmentDate: newAppt.date,
-                      nextAppointmentSlot: newAppt.timeSlot,
-                    }
-                  : row
-              )
-            );
-          }
-          const cloudPts = await syncPatientsFromCloud();
-          if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
-        }}
-      />
+      {/* 6. DYNAMIC STUDIO - TEXT, CROP, SHAPES & ARTISTIC TOOLS */}
+      {isShadeMapModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
+          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-border pb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-100 shadow-2xs">
+                  <Palette className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-foreground">
+                    HD Shade Map Studio
+                  </h3>
+                  <p className="text-[10px] text-muted-foreground font-medium">
+                    Upload intraoral images, draw contours, add shapes, stamp custom text annotations, and crop.
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setIsShadeMapModalOpen(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                <X className="size-4" />
+              </button>
+            </div>
 
-      {/* Tooth Arch Selector Modal for Workdone Main Grid */}
-      {workdoneToothTarget && (
-        <ToothSelectorModal
-          isOpen={Boolean(workdoneToothTarget)}
-          onClose={() => setWorkdoneToothTarget(null)}
-          initialValue={workLogRows.find((r) => r.id === workdoneToothTarget)?.toothNo || ""}
-          onSelectTeeth={(teethStr) => {
-            handleUpdateRow(workdoneToothTarget, "toothNo", teethStr);
-            setWorkdoneToothTarget(null);
-          }}
-        />
+            {/* Drawing Toolbar */}
+            <div className="flex items-center justify-between flex-wrap gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("select")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                    activeTool === "select" ? "bg-slate-800 text-white shadow-xs" : "bg-white text-slate-700 border"
+                  }`}
+                  title="Select / Move mode"
+                >
+                  <MousePointer className="size-3.5" />
+                  Select
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("pencil")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                    activeTool === "pencil" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                  }`}
+                  title="Fine drawing pencil"
+                >
+                  <PenTool className="size-3.5" />
+                  Pencil
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("brush")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                    activeTool === "brush" ? "bg-amber-700 text-white shadow-xs" : "bg-white text-slate-700 border"
+                  }`}
+                  title="Translucent shading brush"
+                >
+                  <Paintbrush className="size-3.5" />
+                  Brush
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("eraser")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                    activeTool === "eraser" ? "bg-rose-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                  }`}
+                  title="Large eraser"
+                >
+                  <Scissors className="size-3.5" />
+                  Eraser
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("text")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                    activeTool === "text" ? "bg-indigo-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                  }`}
+                  title="Add text annotation"
+                >
+                  <Type className="size-3.5" />
+                  Text
+                </button>
+
+                <div className="h-5 w-px bg-slate-300 mx-1" />
+
+                {/* Geometric Shapes */}
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("line")}
+                  className={`p-1.5 rounded-lg border cursor-pointer ${activeTool === "line" ? "bg-indigo-50 border-indigo-500 text-indigo-700" : "bg-white text-slate-600"}`}
+                  title="Straight Line"
+                >
+                  <Minus className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("arrow")}
+                  className={`p-1.5 rounded-lg border cursor-pointer ${activeTool === "arrow" ? "bg-indigo-50 border-indigo-500 text-indigo-700" : "bg-white text-slate-600"}`}
+                  title="Arrow Pointer"
+                >
+                  <MoveRight className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("curve")}
+                  className={`px-2 py-1 rounded-lg border text-xs font-bold cursor-pointer ${activeTool === "curve" ? "bg-indigo-50 border-indigo-500 text-indigo-700" : "bg-white text-slate-600"}`}
+                  title="Curve / Arc"
+                >
+                  Curve
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("rectangle")}
+                  className={`p-1.5 rounded-lg border cursor-pointer ${activeTool === "rectangle" ? "bg-indigo-50 border-indigo-500 text-indigo-700" : "bg-white text-slate-600"}`}
+                  title="Rectangle"
+                >
+                  <Maximize2 className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("square")}
+                  className={`p-1.5 rounded-lg border cursor-pointer ${activeTool === "square" ? "bg-indigo-50 border-indigo-500 text-indigo-700" : "bg-white text-slate-600"}`}
+                  title="Square"
+                >
+                  <Square className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("oval")}
+                  className={`px-2 py-1 rounded-lg border text-xs font-bold cursor-pointer ${activeTool === "oval" ? "bg-indigo-50 border-indigo-500 text-indigo-700" : "bg-white text-slate-600"}`}
+                  title="Oval"
+                >
+                  Oval
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("circle")}
+                  className={`p-1.5 rounded-lg border cursor-pointer ${activeTool === "circle" ? "bg-indigo-50 border-indigo-500 text-indigo-700" : "bg-white text-slate-600"}`}
+                  title="Circle"
+                >
+                  <Circle className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("crop")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                    activeTool === "crop" ? "bg-blue-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                  }`}
+                  title="Crop Area"
+                >
+                  <Crop className="size-3.5" />
+                  Crop
+                </button>
+                {activeTool === "crop" && cropBox && (
+                  <button
+                    type="button"
+                    onClick={handleApplyCrop}
+                    className="px-2 py-1 bg-emerald-600 text-white rounded-lg text-xs font-bold hover:bg-emerald-700 cursor-pointer shadow-2xs"
+                  >
+                    Apply Crop ✓
+                  </button>
+                )}
+              </div>
+
+              {/* Tool Parameters */}
+              <div className="flex items-center gap-2 flex-wrap">
+                {activeTool === "text" && (
+                  <input
+                    type="text"
+                    placeholder="Type text annotation..."
+                    value={canvasTextPrompt}
+                    onChange={(e) => setCanvasTextPrompt(e.target.value)}
+                    className="rounded-lg border border-indigo-300 bg-white px-2 py-1 text-xs font-bold outline-none text-indigo-700 w-44 shadow-2xs"
+                  />
+                )}
+
+                {activeTool === "brush" && (
+                  <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500">
+                    <span>Opacity:</span>
+                    <input
+                      type="range"
+                      min={0.1}
+                      max={1.0}
+                      step={0.1}
+                      value={brushOpacity}
+                      onChange={(e) => setBrushOpacity(parseFloat(e.target.value))}
+                      className="w-16 accent-amber-600"
+                    />
+                  </div>
+                )}
+
+                <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+                  {["#d97706", "#2563eb", "#dc2626", "#16a34a", "#7c3aed", "#000000"].map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setDrawingColor(c)}
+                      className={`size-5 rounded-full border-2 transition-transform ${
+                        drawingColor === c && activeTool !== "eraser" ? "scale-115 ring-2 ring-primary ring-offset-1" : ""
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1 pl-2 border-l border-slate-200">
+                  <span className="text-[10px] font-bold text-slate-500">Size:</span>
+                  {[2, 4, 6].map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onClick={() => setPenLineWidth(w)}
+                      className={`size-5.5 rounded-md border text-xs font-mono font-bold ${penLineWidth === w ? "bg-slate-800 text-white" : "bg-white"}`}
+                    >
+                      {w}
+                    </button>
+                  ))}
+                </div>
+
+                <label className="px-2.5 py-1 bg-white border border-indigo-300 hover:bg-indigo-50 rounded-lg text-indigo-700 font-bold flex items-center gap-1 cursor-pointer shadow-2xs text-[11px]">
+                  <Upload className="size-3" /> Image
+                  <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                </label>
+
+                <button
+                  type="button"
+                  onClick={handleCanvasClear}
+                  className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-700 font-bold flex items-center gap-1 cursor-pointer shadow-2xs text-[11px]"
+                >
+                  <RotateCcw className="size-3" /> Clear
+                </button>
+              </div>
+            </div>
+
+            {/* High-Definition Dynamic Canvas Area */}
+            <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2 min-h-[420px]">
+              <canvas
+                ref={canvasRef}
+                width={860}
+                height={420}
+                onMouseDown={handleCanvasMouseDown}
+                onMouseMove={handleCanvasMouseMove}
+                onMouseUp={handleCanvasMouseUp}
+                onMouseLeave={handleCanvasMouseUp}
+                onTouchStart={handleCanvasMouseDown}
+                onTouchMove={handleCanvasMouseMove}
+                onTouchEnd={handleCanvasMouseUp}
+                className={`relative z-10 bg-transparent w-full max-w-full ${
+                  activeTool === "crop"
+                    ? "cursor-crosshair"
+                    : activeTool === "text"
+                    ? "cursor-text"
+                    : activeTool === "select"
+                    ? "cursor-default"
+                    : "cursor-crosshair"
+                }`}
+                style={{ touchAction: 'none' }}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                Detailed Shade Notes
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. High translucency with bluish halo effect..."
+                value={shadeNotes}
+                onChange={(e) => setShadeNotes(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-amber-500 shadow-2xs text-slate-900"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setIsShadeMapModalOpen(false)}
+                className="px-4 py-1.5 rounded-xl border border-slate-200 bg-slate-50 font-bold text-slate-600 hover:bg-slate-100 cursor-pointer shadow-2xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveShadeCanvas}
+                className="px-5 py-1.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-xl font-bold text-xs shadow-sm cursor-pointer"
+              >
+                Save & Attach Shade Map to Docket ✓
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
-      {/* Tooth Arch Selector Modal for Implant Sites */}
-      {implantToothTarget && (
-        <ToothSelectorModal
-          isOpen={Boolean(implantToothTarget)}
-          onClose={() => setImplantToothTarget(null)}
-          initialValue={
-            workLogRows
-              .find((r) => r.id === implantToothTarget?.rowId)
-              ?.implants?.find((it) => it.id === implantToothTarget?.subId)?.toothNo || ""
-          }
-          onSelectTeeth={(teethStr) => {
-            if (implantToothTarget) {
-              setWorkLogRows(
-                workLogRows.map((r) => {
-                  if (r.id === implantToothTarget.rowId) {
-                    const currentImplants = r.implants || [];
-                    return {
-                      ...r,
-                      implants: currentImplants.map((item) =>
-                        item.id === implantToothTarget.subId ? { ...item, toothNo: teethStr } : item
-                      ),
-                    };
-                  }
-                  return r;
-                })
-              );
-            }
-          }}
-        />
-      )}
-
-      {/* 9. REFINED CLINICAL VIEWER FOR WORKDONE RECORD */}
+      {/* 8. REFINED CLINICAL VIEWER FOR WORKDONE RECORD */}
       {viewingRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
