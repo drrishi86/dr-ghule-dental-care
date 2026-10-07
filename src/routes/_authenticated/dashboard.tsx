@@ -582,7 +582,7 @@ export function DashboardView() {
   return (
     <div className="space-y-4 font-sans max-w-full overflow-x-hidden">
       {/* 1. TOP EXECUTIVE HEADER */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-3 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-1.5 border border-blue-100 shadow-2xs">
             <span className="size-2 rounded-full bg-blue-600 animate-ping" />
@@ -594,32 +594,32 @@ export function DashboardView() {
           </h1>
         </div>
 
-        {/* Action Buttons: Unified appearance using safe router navigation */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        {/* Vertical Action Buttons Layout */}
+        <div className="flex flex-col gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => navigate({ to: "/registration" })}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <UserPlus className="size-3.5" />
+            <UserPlus className="size-3.5 shrink-0" />
             <span>+ Register New Patient</span>
           </button>
 
           <button
             type="button"
             onClick={handleDirectBookAppointment}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-3.5 shrink-0" />
             <span>Book Appointment</span>
           </button>
 
           <button
             type="button"
             onClick={handleOpenMasterBill}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
-            <Receipt className="size-3.5" />
+            <Receipt className="size-3.5 shrink-0" />
             <span>Open Master Bill</span>
           </button>
         </div>
