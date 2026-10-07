@@ -814,9 +814,6 @@ export function AnalysisPage() {
             <span>Clinic Financial & Clinical Analysis</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1 font-medium">
-            Clear, organized practice intelligence: 3-way collection split, multi-year trends, procedure volumes, and daily cash-close reconciliation.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -861,9 +858,9 @@ export function AnalysisPage() {
 
       {/* 2. TOP-LEVEL FINANCIAL HEALTH KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-emerald-300 transition-all flex flex-col justify-between">
+        <div className="bg-gradient-to-br from-emerald-50/50 to-white p-4.5 rounded-2xl border border-emerald-100 shadow-xs hover:border-emerald-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Total Revenue Collected
             </span>
             <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 shadow-2xs">
@@ -878,9 +875,9 @@ export function AnalysisPage() {
           </span>
         </div>
 
-        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-rose-300 transition-all flex flex-col justify-between">
+        <div className="bg-gradient-to-br from-rose-50/50 to-white p-4.5 rounded-2xl border border-rose-100 shadow-xs hover:border-rose-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Total Clinic Expenses
             </span>
             <span className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shadow-2xs">
@@ -895,9 +892,9 @@ export function AnalysisPage() {
           </span>
         </div>
 
-        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
+        <div className="bg-gradient-to-br from-blue-50/50 to-white p-4.5 rounded-2xl border border-blue-100 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Net Clinic Balance Margin
             </span>
             <span className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 shadow-2xs">
@@ -918,11 +915,11 @@ export function AnalysisPage() {
 
         <div
           onClick={() => setActiveSectionTab("dues")}
-          className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-amber-400 transition-all flex flex-col justify-between cursor-pointer group"
+          className="bg-gradient-to-br from-amber-50/50 to-white p-4.5 rounded-2xl border border-amber-100 shadow-xs hover:border-amber-300 transition-all flex flex-col justify-between cursor-pointer group"
           title="Click to view patients with balance due"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
               Outstanding Patient Dues
             </span>
             <span className="p-2 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 shadow-2xs group-hover:scale-105 transition-transform">
@@ -1422,7 +1419,7 @@ export function AnalysisPage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition cursor-pointer"
                 >
                   <Printer className="size-3.5" />
                   <span>Print Statement</span>
@@ -1483,31 +1480,31 @@ export function AnalysisPage() {
                   Payment Mode Distribution for {cashCloseDate}
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                  <div className="bg-white p-3 rounded-xl border border-emerald-200 shadow-2xs hover:border-emerald-300 transition-colors">
                     <span className="text-[10px] font-bold text-slate-400 block uppercase">Cash</span>
-                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-emerald-700 mt-1 block">
                       ₹{dayEndStats.cashTotal.toLocaleString("en-IN")}
                     </strong>
                   </div>
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                  <div className="bg-white p-3 rounded-xl border border-blue-200 shadow-2xs hover:border-blue-300 transition-colors">
                     <span className="text-[10px] font-bold text-slate-400 block uppercase">UPI / QR</span>
-                    <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
+                    <strong className="font-mono tabular-nums text-sm font-extrabold text-blue-700 mt-1 block">
                       ₹{dayEndStats.upiTotal.toLocaleString("en-IN")}
                     </strong>
                   </div>
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs hover:border-slate-300 transition-colors">
                     <span className="text-[10px] font-bold text-slate-400 block uppercase">Bank Transfer</span>
                     <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
                       ₹{dayEndStats.bankTotal.toLocaleString("en-IN")}
                     </strong>
                   </div>
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs hover:border-slate-300 transition-colors">
                     <span className="text-[10px] font-bold text-slate-400 block uppercase">Credit/Debit Card</span>
                     <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
                       ₹{dayEndStats.cardTotal.toLocaleString("en-IN")}
                     </strong>
                   </div>
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
+                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs hover:border-slate-300 transition-colors">
                     <span className="text-[10px] font-bold text-slate-400 block uppercase">Cheque</span>
                     <strong className="font-mono tabular-nums text-sm font-extrabold text-slate-900 mt-1 block">
                       ₹{dayEndStats.chequeTotal.toLocaleString("en-IN")}
