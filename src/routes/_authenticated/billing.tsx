@@ -43,6 +43,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { SharePDFButton } from "@/components/SharePDFButton";
+
 // ------------------------------------------------------------------
 // 1. ROUTE DEFINITION & ERROR BOUNDARY SAFETY
 // ------------------------------------------------------------------
@@ -50,6 +51,7 @@ export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPageWrapper,
   errorComponent: BillingRouteErrorFallback,
 });
+
 function BillingRouteErrorFallback({ error, reset }: { error: any; reset: () => void }) {
   return (
     <div className="p-8 max-w-xl mx-auto my-12 bg-white rounded-3xl border border-rose-200 shadow-xl space-y-4 text-center">
@@ -88,6 +90,7 @@ function BillingRouteErrorFallback({ error, reset }: { error: any; reset: () => 
     </div>
   );
 }
+
 interface ErrorBoundaryProps {
   children: ReactNode;
 }
@@ -95,6 +98,7 @@ interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
 }
+
 class BillingErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
@@ -118,6 +122,7 @@ class BillingErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return this.props.children;
   }
 }
+
 function BillingPageWrapper() {
   const [isClient, setIsClient] = useState(false);
   useEffect(() => {
@@ -140,6 +145,7 @@ function BillingPageWrapper() {
     </BillingErrorBoundary>
   );
 }
+
 // ------------------------------------------------------------------
 // 2. CONSTANTS & SECURE ID GENERATORS
 // ------------------------------------------------------------------
@@ -147,6 +153,9 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
+
+const CLINIC_UPI_ID = "9067801333@upi"; // Clinic UPI ID
+const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 const getNextSafeBillNo = (allBills: any[]) => {
   const currentYear = new Date().getFullYear().toString();
@@ -185,7 +194,6 @@ function getActiveOrLatestBillForPatient(bills: BillRecord[], patientId: string,
   const patientBills = bills.filter((b) => b && String(b.patientId) === String(patientId));
   if (patientBills.length === 0) return null;
 
-  // If a specific episode is active, prioritize the bill linked to that episode
   if (episodeId) {
     const epBill = patientBills.find((b) => (b.episodeId || (b as any).episode_id) === episodeId);
     if (epBill) return epBill;
@@ -779,6 +787,43 @@ function BillingClientOnly() {
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
+  // ------------------------------------------------------------------
+  // 1-CLICK DISPATCHER: WHATSAPP BILL SUMMARY + ZERO-FRICTION UPI LINK
+  // ------------------------------------------------------------------
+  const sendInvoiceWhatsApp = async (bill: BillRecord) => {
+    if (!bill) return;
+    const pat = Array.isArray(patients)
+      ? patients.find((p) => p && String(p.id) === String(bill.patientId))
+      : undefined;
+    const phone = pat?.mobile || "";
+    const dueAmount = Number(bill.balanceDue ?? (bill as any).outstanding_balance ?? 0);
+    const isSettled = dueAmount <= 0;
+
+    // Direct Instant UPI Deep-Link
+    const upiLink = !isSettled 
+      ? `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR`
+      : "";
+
+    // Items serialization
+    const itemsList = Array.isArray(bill.items) && bill.items.length > 0
+      ? bill.items.filter(Boolean).map((it: any) => `  • ${it.treatmentName || it.treatment}: ₹${it.cost || it.charges}`).join("\n")
+      : "";
+
+    let message = "";
+    if (isSettled) {
+      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*DIGITAL PAYMENT RECEIPT & INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Receipt / Bill No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*SERVICES & TREATMENT:*[cite: 6]\n• Consultation: ₹${bill.consultationFee ?? 200}\n${bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : ""}${itemsList ? `${itemsList}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount} ✅ (Fully Settled)\n*Balance Due:* ₹0\n------------------------\n\nThank you for choosing Dr. Ghule Dental Care!\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 Helpline: +91 90678 01333`;
+    } else {
+      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*TREATMENT BILL & PAYMENT INTIMATION*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*[cite: 6]\n• Total Charges: ₹${bill.totalAmount}\n• Amount Received: ₹${bill.paidAmount}\n• *Pending Balance Due: ₹${dueAmount}*\n\n📲 *Click to Pay Balance via UPI (GPay/PhonePe/Paytm):*\n${upiLink}\n\n(Or send to UPI ID: *${CLINIC_UPI_ID}*)\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 Helpline: +91 90678 01333`;
+    }
+
+    setIsSendingWa(bill.id);
+    const success = await sendHeadlessWhatsApp(phone, message);
+    setIsSendingWa(null);
+    if (success) {
+      alert("WhatsApp bill summary & UPI payment details sent successfully!");
+    }
+  };
+
   const handleSaveBill = async (action: "save" | "print" | "whatsapp" = "save") => {
     if (isSaving) return;
     if (paymentTodayNum > 0) {
@@ -983,21 +1028,6 @@ function BillingClientOnly() {
     } finally {
       setIsSaving(false);
       setIsSavingAndSendingWa(false);
-    }
-  };
-
-  const sendInvoiceWhatsApp = async (bill: BillRecord) => {
-    if (!bill) return;
-    const pat = Array.isArray(patients)
-      ? patients.find((p) => p && String(p.id) === String(bill.patientId))
-      : undefined;
-    const phone = pat?.mobile || "";
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*PATIENT BILL & TAX INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*\n• Consultation Fee: ₹${bill.consultationFee ?? (bill as any).consultation_fee ?? 200}\n• IOPA Charges: ₹${bill.iopaFee ?? (bill as any).iopa_fee ?? 0}\n• Treatments Cost: ₹${bill.treatmentsTotal ?? (bill as any).treatments_total ?? 0}\n${bill.discount ? `• Concession / Discount: -₹${bill.discount}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount}\n*Balance Due:* ₹${bill.balanceDue}\n------------------------\n\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-    setIsSendingWa(bill.id);
-    const success = await sendHeadlessWhatsApp(phone, message);
-    setIsSendingWa(null);
-    if (success) {
-      alert("WhatsApp invoice successfully sent in the background!");
     }
   };
 
@@ -1292,7 +1322,7 @@ function BillingClientOnly() {
                             type="button"
                             disabled={isSendingWa === bill.id}
                             onClick={() => sendInvoiceWhatsApp(bill)}
-                            title="Share Invoice via Headless WhatsApp"
+                            title="Share Invoice & UPI Payment Link via WhatsApp"
                             className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
                           >
                             {isSendingWa === bill.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
@@ -1794,7 +1824,7 @@ function BillingClientOnly() {
                           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
                         >
                           {isSavingAndSendingWa ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
-                          {isSavingAndSendingWa ? "Sending..." : "Save & Share via WA"}
+                          {isSavingAndSendingWa ? "Sending..." : "Save & Share via WA (with UPI)"}
                         </button>
                         <button
                           type="button"
@@ -2043,7 +2073,7 @@ function BillingClientOnly() {
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
                 >
                   {isSendingWa === viewingBill.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
-                  <span>{isSendingWa === viewingBill.id ? "Sending..." : "Share via WhatsApp"}</span>
+                  <span>{isSendingWa === viewingBill.id ? "Sending..." : "Share Invoice via WhatsApp (with UPI)"}</span>
                 </button>
                 <SharePDFButton
                   elementId="printable-invoice"
