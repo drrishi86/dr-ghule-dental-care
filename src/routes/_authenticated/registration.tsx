@@ -65,7 +65,7 @@ export function RegistrationPage() {
   const isDentist = currentSession?.role?.toLowerCase() === "dentist";
   
   const [patients, setPatients] = useState<Patient[]>([]);
-  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 2 State
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
@@ -100,10 +100,14 @@ export function RegistrationPage() {
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
 
-  // Episode of Care Modal State
+  // Episode of Care Modal State & Dedicated Initial Billing State
   const [isNewEpisodeModalOpen, setIsNewEpisodeModalOpen] = useState(false);
   const [newEpisodeComplaint, setNewEpisodeComplaint] = useState("");
   const [newEpisodePatient, setNewEpisodePatient] = useState<Patient | null>(null);
+  const [epConsultationFee, setEpConsultationFee] = useState(200);
+  const [epCollectConsultationNow, setEpCollectConsultationNow] = useState(true);
+  const [epIopaCount, setEpIopaCount] = useState(0);
+  const [epIsComplimentary, setEpIsComplimentary] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -128,7 +132,7 @@ export function RegistrationPage() {
         const [cloudPatients, weightsRes, cloudEpisodes] = await Promise.all([
           syncPatientsFromCloud(),
           supabase.from("clinic_settings").select("*").eq("key", "patient_weights").maybeSingle(),
-          syncEpisodesFromCloud() // Fetch Episodes Phase 2
+          syncEpisodesFromCloud()
         ]);
         
         setPatients(cloudPatients || []);
@@ -232,19 +236,30 @@ export function RegistrationPage() {
     setIsFollowUpModalOpen(true);
   };
 
-  // Phase 2: Start New Episode Modals
   const openNewEpisodeModal = (p: Patient | null) => {
     setNewEpisodePatient(p);
     setNewEpisodeComplaint("");
+    setEpConsultationFee(200);
+    setEpCollectConsultationNow(true);
+    setEpIopaCount(0);
+    setEpIsComplimentary(false);
     setIsNewEpisodeModalOpen(true);
   };
 
+  // RETURNING CASE: ATOMIC BILLING & EPISODE GENERATION
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
     if (!newEpisodeComplaint.trim()) { alert("Please enter a chief complaint or case name."); return; }
 
     const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
 
+    const consultCharge = epIsComplimentary ? 0 : Number(epConsultationFee) || 0;
+    const iopaCharge = epIsComplimentary ? 0 : (Number(epIopaCount) || 0) * 200;
+    const initialEpisodeCharges = consultCharge + iopaCharge;
+    const initialEpisodePaid = (!epIsComplimentary && epCollectConsultationNow) ? initialEpisodeCharges : 0;
+    const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
+
+    // 1. Close previously active episodes
     const updatedEpisodes = episodes.map(e => {
       if (e.patientId === newEpisodePatient.id && e.status === "Active") {
         const closedEp = { ...e, status: "Closed" as const };
@@ -259,7 +274,7 @@ export function RegistrationPage() {
       patientId: newEpisodePatient.id,
       patientName: newEpisodePatient.name,
       startDate: new Date().toISOString(),
-      chiefComplaint: newEpisodeComplaint,
+      chiefComplaint: newEpisodeComplaint.trim(),
       status: "Active"
     };
 
@@ -268,12 +283,84 @@ export function RegistrationPage() {
     saveLocalEpisodes(updatedEpisodes);
     await upsertEpisodeToCloud(newEp);
 
+    // 2. Generate Receipt & Seed Master Billing Record if charges exist
+    let newReceiptObj: any = null;
+    if (initialEpisodePaid > 0) {
+      const receiptNo = generateReceiptNo();
+      newReceiptObj = {
+        receiptNo,
+        patientId: newEpisodePatient.id,
+        patientName: newEpisodePatient.name,
+        registrationId: newEpisodePatient.registrationId,
+        date: new Date().toLocaleDateString("en-IN"),
+        isoDate: new Date().toISOString(),
+        amount: initialEpisodePaid,
+        modeOfPayment: "Cash" as const,
+        episodeId: epId,
+      };
+
+      const updatedReceipts = [newReceiptObj, ...receipts];
+      setReceipts(updatedReceipts);
+      localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
+    }
+
+    // 3. Create Episode-Scoped Bill Record
+    try {
+      const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
+      let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
+      const billNo = generateBillNo();
+
+      const newEpisodeBill: any = {
+        billNo,
+        episodeId: epId,
+        patientId: newEpisodePatient.id,
+        patientName: newEpisodePatient.name,
+        registrationId: newEpisodePatient.registrationId,
+        date: new Date().toLocaleDateString("en-IN"),
+        consultationFee: consultCharge,
+        iopaFee: iopaCharge,
+        treatmentsTotal: 0,
+        discount: 0,
+        totalAmount: initialEpisodeCharges,
+        paidAmount: initialEpisodePaid,
+        balanceDue: initialEpisodeBalance,
+        status: initialEpisodeBalance === 0 && initialEpisodeCharges > 0 ? "Paid" : initialEpisodePaid > 0 ? "Partial" : initialEpisodeCharges === 0 ? "Paid" : "Unpaid",
+        receipts: newReceiptObj ? [newReceiptObj] : [],
+      };
+
+      billsList = [newEpisodeBill, ...billsList];
+      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(billsList));
+    } catch (e) {
+      console.error("Error creating returning case bill:", e);
+    }
+
+    // 4. Update Patient Cumulative Balances
+    const prevTotalCharges = Number((newEpisodePatient as any).totalCharges) || 0;
+    const prevTotalPaid = Number((newEpisodePatient as any).totalPaid) || 0;
+    const updatedPatientRecord: any = {
+      ...newEpisodePatient,
+      totalCharges: prevTotalCharges + initialEpisodeCharges,
+      totalPaid: prevTotalPaid + initialEpisodePaid,
+      outstandingBalance: Math.max(0, (prevTotalCharges + initialEpisodeCharges) - (prevTotalPaid + initialEpisodePaid)),
+    };
+
+    await upsertPatientToCloud(updatedPatientRecord);
+    const updatedList = await syncPatientsFromCloud();
+    setPatients(updatedList);
+
+    // 5. Establish Active Context
     setActivePatientId(newEpisodePatient.id);
     setActiveEpisodeId(newEp.id);
+    localStorage.setItem("clinic_active_patient_id", newEpisodePatient.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
 
     setIsNewEpisodeModalOpen(false);
-    alert("New Episode of Care started successfully!");
+
+    if (newReceiptObj) {
+      setActiveReceiptForPrint(newReceiptObj);
+    }
+
+    alert(`Returning Case / New Episode started successfully! Initial fee of ₹${initialEpisodePaid} recorded.`);
   };
 
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
@@ -689,11 +776,9 @@ export function RegistrationPage() {
                   const outstandingNum = Number((p as any).outstandingBalance || 0);
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      {/* 1. Sr. No. */}
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-                      {/* 2. Patient Profile & Contact */}
                       <td className="px-4 py-3.5">
                         <div>
                           <button
@@ -715,7 +800,6 @@ export function RegistrationPage() {
                           )}
                         </div>
                       </td>
-                      {/* 3. Admission & Schedule Info */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
                           <span className="inline-block bg-blue-50 text-blue-700 font-mono font-bold text-[10px] px-2 py-0.5 rounded-md border border-blue-100 shadow-2xs">
@@ -733,7 +817,6 @@ export function RegistrationPage() {
                           )}
                         </div>
                       </td>
-                      {/* 4. Financial Ledger */}
                       <td className="px-4 py-3.5">
                         <div className="space-y-0.5 font-mono">
                           <div className="text-xs">
@@ -754,7 +837,6 @@ export function RegistrationPage() {
                           </div>
                         </div>
                       </td>
-                      {/* 5. Balance Status Badge */}
                       <td className="px-4 py-3.5">
                         {(p as any).isComplimentary ? (
                           <span className="inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold text-blue-700 border border-blue-200">
@@ -771,7 +853,6 @@ export function RegistrationPage() {
                           </span>
                         )}
                       </td>
-                      {/* 6. Actions & Clinical Hub Dropdown */}
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           showModulesDropdown={true}
@@ -1037,30 +1118,39 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 8. NEW EPISODE OF CARE MODAL (Phase 2 Overlay) */}
+      {/* 8. RETURNING CASE / NEW EPISODE MODAL WITH INTEGRATED INITIAL CHARGES */}
       {isNewEpisodeModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-              <div className="size-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs shrink-0">
-                <FolderPlus className="size-5" />
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs shrink-0">
+                  <FolderPlus className="size-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">Returning Case / New Episode</h3>
+                  <p className="text-[11px] text-slate-500 font-medium">Admit returning patient & collect fees</p>
+                </div>
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Returning Case / New Episode</h3>
-                <p className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">Create isolated case folder</p>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsNewEpisodeModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100"
+              >
+                <X className="size-4" />
+              </button>
             </div>
             
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Select Patient *</label>
+                <label className="block font-bold text-slate-700 mb-1">Select Returning Patient *</label>
                 <select
                   value={newEpisodePatient?.id || ""}
                   onChange={(e) => {
                     const pat = patients.find((p) => String(p.id) === e.target.value);
                     setNewEpisodePatient(pat || null);
                   }}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 outline-none focus:border-emerald-500 font-semibold cursor-pointer"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 outline-none focus:border-emerald-500 font-semibold cursor-pointer shadow-2xs"
                 >
                   <option value="">-- Choose Patient --</option>
                   {patients.map(p => (
@@ -1069,20 +1159,95 @@ export function RegistrationPage() {
                 </select>
               </div>
 
-              <div className="space-y-2">
-                <label className="block font-bold text-slate-700">Chief Complaint / Case Name *</label>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Chief Complaint / Case Name *</label>
                 <textarea
-                  autoFocus
-                  rows={3}
-                  placeholder="e.g. Pain in lower right tooth, Broken filling, Routine checkup..."
+                  rows={2}
+                  placeholder="e.g. Pain in lower right molar, Bleeding gums, Broken restoration..."
                   value={newEpisodeComplaint}
                   onChange={(e) => setNewEpisodeComplaint(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800"
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800 shadow-2xs"
                 />
-                <p className="text-[10px] text-slate-500 pt-1 leading-relaxed">
-                  This creates a new isolated clinical and financial folder for this specific issue. All past records remain safely locked and viewable via the "Past Episodes" menu.
-                </p>
               </div>
+
+              {/* INTEGRATED RETURNING CASE ADMISSIONS & CHARGES CARD */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider">
+                    Reception Admission Charges
+                  </span>
+                  <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={epIsComplimentary}
+                      onChange={(e) => setEpIsComplimentary(e.target.checked)}
+                      className="rounded border-slate-300 size-3.5 text-emerald-600 accent-emerald-600"
+                    />
+                    Complimentary (Waived)
+                  </label>
+                </div>
+
+                {!epIsComplimentary ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {/* 1. Consultation Fee */}
+                    <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
+                        <span className="font-mono font-extrabold text-emerald-700">₹{epConsultationFee}</span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-1.5">
+                        <input
+                          type="number"
+                          min={0}
+                          value={epConsultationFee}
+                          onChange={(e) => setEpConsultationFee(Number(e.target.value) || 0)}
+                          className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold"
+                        />
+                        <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-slate-600 whitespace-nowrap">
+                          <input
+                            type="checkbox"
+                            checked={epCollectConsultationNow}
+                            onChange={(e) => setEpCollectConsultationNow(e.target.checked)}
+                            className="rounded border-slate-300 text-emerald-600 accent-emerald-600"
+                          />
+                          Collect Now
+                        </label>
+                      </div>
+                    </div>
+
+                    {/* 2. Initial IOPA X-Rays */}
+                    <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
+                        <span className="font-mono font-extrabold text-slate-900">₹{epIopaCount * 200}</span>
+                      </div>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="IOPA Count"
+                        value={epIopaCount}
+                        onChange={(e) => setEpIopaCount(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs mt-2 font-mono font-bold"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-blue-700 font-semibold italic bg-blue-50 p-2 rounded-xl border border-blue-100">
+                    Charges waived under complimentary clinic policy. ₹0 invoice logged.
+                  </p>
+                )}
+
+                <div className="flex items-center justify-between pt-1 border-t border-emerald-100/80 font-mono text-xs">
+                  <span className="text-slate-600 font-sans font-medium">Opening Case Total:</span>
+                  <strong className="text-slate-900">
+                    ₹{epIsComplimentary ? 0 : (Number(epConsultationFee) || 0) + ((Number(epIopaCount) || 0) * 200)}
+                  </strong>
+                </div>
+              </div>
+
+              <p className="text-[10px] text-slate-500 pt-0.5 leading-relaxed">
+                Starting this episode locks previous episode files into Time Machine read-only mode and opens a fresh billing folio linked to this new case.
+              </p>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -1099,7 +1264,7 @@ export function RegistrationPage() {
                 disabled={!newEpisodePatient || !newEpisodeComplaint.trim()}
                 className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50 disabled:grayscale"
               >
-                Start Episode
+                Start Episode & Log Fee
               </button>
             </div>
           </div>
