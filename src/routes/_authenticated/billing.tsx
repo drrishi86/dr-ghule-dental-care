@@ -33,7 +33,6 @@ import {
   TreatmentPlanRecord,
   getCurrentUserSession,
   syncPatientsFromCloud,
-  sendHeadlessWhatsApp,
   // Phase 4: Episode Imports
   EpisodeRecord,
   getActiveEpisodeId,
@@ -154,7 +153,7 @@ const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 
-const CLINIC_UPI_ID = "9067801333@upi"; // Clinic UPI ID
+const CLINIC_UPI_ID = "9067801333@upi";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 const getNextSafeBillNo = (allBills: any[]) => {
@@ -285,9 +284,6 @@ function BillingClientOnly() {
   const [deleteBillNo, setDeleteBillNo] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
-  
-  const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
-  const [isSavingAndSendingWa, setIsSavingAndSendingWa] = useState(false);
   
   // === MASTER BILL FORM STATE ===
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
@@ -788,40 +784,34 @@ function BillingClientOnly() {
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
   // ------------------------------------------------------------------
-  // 1-CLICK DISPATCHER: WHATSAPP BILL SUMMARY + ZERO-FRICTION UPI LINK
+  // 1-CLICK DISPATCHER: DIRECT WHATSAPP LAUNCH WITH UPI PAYMENT LINK
   // ------------------------------------------------------------------
-  const sendInvoiceWhatsApp = async (bill: BillRecord) => {
+  const sendInvoiceWhatsApp = (bill: BillRecord) => {
     if (!bill) return;
     const pat = Array.isArray(patients)
       ? patients.find((p) => p && String(p.id) === String(bill.patientId))
       : undefined;
-    const phone = pat?.mobile || "";
+    const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
     const dueAmount = Number(bill.balanceDue ?? (bill as any).outstanding_balance ?? 0);
     const isSettled = dueAmount <= 0;
 
-    // Direct Instant UPI Deep-Link
-    const upiLink = !isSettled 
-      ? `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR`
-      : "";
-
-    // Items serialization
     const itemsList = Array.isArray(bill.items) && bill.items.length > 0
       ? bill.items.filter(Boolean).map((it: any) => `  • ${it.treatmentName || it.treatment}: ₹${it.cost || it.charges}`).join("\n")
       : "";
 
     let message = "";
     if (isSettled) {
-      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*DIGITAL PAYMENT RECEIPT & INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Receipt / Bill No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*SERVICES & TREATMENT:*[cite: 6]\n• Consultation: ₹${bill.consultationFee ?? 200}\n${bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : ""}${itemsList ? `${itemsList}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount} ✅ (Fully Settled)\n*Balance Due:* ₹0\n------------------------\n\nThank you for choosing Dr. Ghule Dental Care!\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 Helpline: +91 90678 01333`;
+      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*DIGITAL PAYMENT RECEIPT & INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Receipt / Bill No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*SERVICES & TREATMENT:*\n• Consultation: ₹${bill.consultationFee ?? 200}\n${bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : ""}${itemsList ? `${itemsList}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount} ✅ (Fully Settled)\n*Balance Due:* ₹0\n------------------------\n\nThank you for choosing Dr. Ghule Dental Care!\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 Helpline: +91 90678 01333`;
     } else {
-      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*TREATMENT BILL & PAYMENT INTIMATION*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*[cite: 6]\n• Total Charges: ₹${bill.totalAmount}\n• Amount Received: ₹${bill.paidAmount}\n• *Pending Balance Due: ₹${dueAmount}*\n\n📲 *Click to Pay Balance via UPI (GPay/PhonePe/Paytm):*\n${upiLink}\n\n(Or send to UPI ID: *${CLINIC_UPI_ID}*)\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 Helpline: +91 90678 01333`;
+      const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR`;
+      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*TREATMENT BILL & PAYMENT INTIMATION*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*\n• Total Charges: ₹${bill.totalAmount}\n• Amount Received: ₹${bill.paidAmount}\n• *Pending Balance Due: ₹${dueAmount}*\n\n📲 *Pay Balance via UPI (GPay/PhonePe/Paytm):*\n${upiLink}\n\nOr transfer to Clinic UPI ID: *${CLINIC_UPI_ID}*\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 Helpline: +91 90678 01333`;
     }
 
-    setIsSendingWa(bill.id);
-    const success = await sendHeadlessWhatsApp(phone, message);
-    setIsSendingWa(null);
-    if (success) {
-      alert("WhatsApp bill summary & UPI payment details sent successfully!");
-    }
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleSaveBill = async (action: "save" | "print" | "whatsapp" = "save") => {
@@ -836,7 +826,6 @@ function BillingClientOnly() {
     setIsSaving(true);
     
     try {
-      if (action === "whatsapp") setIsSavingAndSendingWa(true);
       const patId = selectedPatientId || (Array.isArray(patients) && patients.length > 0 ? patients[0].id : "");
       const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(patId)) : undefined;
       if (patId && pat) {
@@ -1011,15 +1000,17 @@ function BillingClientOnly() {
         try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); } catch {}
         
         setActivePatientId(patId);
+        closeBillModal();
+
         if (action === "whatsapp") {
-          await sendInvoiceWhatsApp(billRecord);
-          closeBillModal();
+          sendInvoiceWhatsApp(billRecord);
         } else if (action === "print") {
-          closeBillModal();
           setViewingBill(billRecord);
           setTimeout(() => window.print(), 800); 
         } else {
-          closeBillModal();
+          if (confirm("Bill saved successfully! Would you like to open WhatsApp to send the invoice & UPI payment link to the patient now?")) {
+            sendInvoiceWhatsApp(billRecord);
+          }
         }
       }
     } catch (e) {
@@ -1027,7 +1018,6 @@ function BillingClientOnly() {
       closeBillModal(); 
     } finally {
       setIsSaving(false);
-      setIsSavingAndSendingWa(false);
     }
   };
 
@@ -1320,12 +1310,11 @@ function BillingClientOnly() {
                           </button>
                           <button
                             type="button"
-                            disabled={isSendingWa === bill.id}
                             onClick={() => sendInvoiceWhatsApp(bill)}
                             title="Share Invoice & UPI Payment Link via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
                           >
-                            {isSendingWa === bill.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
+                            <Share2 className="size-3.5" />
                           </button>
                           <button
                             type="button"
@@ -1819,12 +1808,12 @@ function BillingClientOnly() {
                        <>
                         <button
                           type="button"
-                          disabled={isSavingAndSendingWa || isSaving}
+                          disabled={isSaving}
                           onClick={() => handleSaveBill("whatsapp")}
                           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
                         >
-                          {isSavingAndSendingWa ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
-                          {isSavingAndSendingWa ? "Sending..." : "Save & Share via WA (with UPI)"}
+                          <Share2 className="size-3.5" />
+                          <span>Save & Share via WA (with UPI)</span>
                         </button>
                         <button
                           type="button"
@@ -2068,12 +2057,11 @@ function BillingClientOnly() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  disabled={isSendingWa === viewingBill.id}
                   onClick={() => sendInvoiceWhatsApp(viewingBill)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
                 >
-                  {isSendingWa === viewingBill.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
-                  <span>{isSendingWa === viewingBill.id ? "Sending..." : "Share Invoice via WhatsApp (with UPI)"}</span>
+                  <Share2 className="size-3.5" />
+                  <span>Share via WhatsApp (with UPI)</span>
                 </button>
                 <SharePDFButton
                   elementId="printable-invoice"
