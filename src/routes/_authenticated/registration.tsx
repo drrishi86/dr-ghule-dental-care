@@ -150,6 +150,17 @@ export function RegistrationPage() {
     fetchClinicData();
   }, []);
 
+  // AUTO-OPEN LISTENER FOR DASHBOARD BUTTON FLAG
+  useEffect(() => {
+    if (!loading && typeof window !== "undefined") {
+      const autoOpenReg = localStorage.getItem("clinic_auto_open_registration");
+      if (autoOpenReg === "true") {
+        localStorage.removeItem("clinic_auto_open_registration");
+        openNewRegistration();
+      }
+    }
+  }, [loading]);
+
   useEffect(() => {
     try {
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(receipts));
@@ -221,7 +232,6 @@ export function RegistrationPage() {
     setIsFollowUpModalOpen(true);
   };
 
-  // Phase 2: Start New Episode Modals
   const openNewEpisodeModal = (p: Patient | null) => {
     setNewEpisodePatient(p);
     setNewEpisodeComplaint("");
@@ -234,11 +244,10 @@ export function RegistrationPage() {
 
     const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
 
-    // Optional: Close any previous active episodes so there's only one active at a time
     const updatedEpisodes = episodes.map(e => {
       if (e.patientId === newEpisodePatient.id && e.status === "Active") {
         const closedEp = { ...e, status: "Closed" as const };
-        upsertEpisodeToCloud(closedEp); // async update
+        upsertEpisodeToCloud(closedEp);
         return closedEp;
       }
       return e;
@@ -266,11 +275,9 @@ export function RegistrationPage() {
     alert("New Episode of Care started successfully!");
   };
 
-  // Phase 2: Navigation Bridge updated to support Episode Context
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
 
-    // AUTO-SELECT LATEST ACTIVE EPISODE OR LATEST OVERALL EPISODE
     const patientEps = episodes.filter((e) => e.patientId === patient.id);
     const activeEp = patientEps.find((e) => e.status === "Active") || 
                      patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
@@ -447,7 +454,6 @@ export function RegistrationPage() {
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
 
-    // Phase 2: Create initial episode for brand new patients
     if (!editingPatient) {
       const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
       const initialEp: EpisodeRecord = {
@@ -464,7 +470,6 @@ export function RegistrationPage() {
       upsertEpisodeToCloud(initialEp);
       setActiveEpisodeId(initialEp.id);
     } else {
-       // Maintain active episode for edited patient
        const patientEps = episodes.filter((e) => e.patientId === patientRecord.id);
        const activeEp = patientEps.find((e) => e.status === "Active") || 
                         patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
