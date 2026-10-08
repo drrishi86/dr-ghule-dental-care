@@ -65,18 +65,23 @@ function PrescriptionsErrorFallback({ error, reset }: { error: any; reset: () =>
       <div>
         <h2 className="text-base font-extrabold text-slate-900">Prescriptions Suite Recovery</h2>
         <p className="text-xs text-slate-500 mt-1">
-          A temporary cached data conflict prevented the module from rendering.
+          A corrupted local cache (such as a malformed master medicine list or formulary dropdown configuration) caused the module to crash.
         </p>
       </div>
       <div className="flex items-center justify-center gap-2 pt-2">
         <button
           type="button"
           onClick={() => {
-            // Forcefully clear the auto-triggers that trap the user in the loop
+            // Forcefully purge all pharmacology and routing caches that could cause an endless crash loop
             try {
               localStorage.removeItem("clinic_auto_open_prescription");
               localStorage.removeItem("clinic_active_patient_id");
               localStorage.removeItem("clinic_active_episode_id");
+              localStorage.removeItem("clinic_medicines_master");
+              localStorage.removeItem("clinic_medicines_master_data");
+              localStorage.removeItem("clinic_formulary_columns_master");
+              localStorage.removeItem("clinic_formulary_dropdowns_master");
+              localStorage.removeItem("clinic_prescriptions_data");
             } catch (e) {}
             reset();
             window.location.reload();
@@ -84,7 +89,7 @@ function PrescriptionsErrorFallback({ error, reset }: { error: any; reset: () =>
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
         >
           <RefreshCw className="size-3.5" />
-          <span>Reset Cache & Reload</span>
+          <span>Purge Pharmacology Cache & Reload</span>
         </button>
       </div>
     </div>
@@ -648,14 +653,15 @@ function PrescriptionsClientOnly() {
 
   const loadExistingPrescriptionIntoForm = (rx: PrescriptionRecord) => {
     try {
+      if (!rx) return;
       setEditingPrescriptionId(rx.id);
-      setSelectedPatientId(rx.patientId);
-      setActivePatientId(rx.patientId);
+      setSelectedPatientId(rx.patientId || "");
+      setActivePatientId(rx.patientId || "");
       
       setCurrentEpisodeId(rx.episodeId || null);
       setActiveEpisodeId(rx.episodeId || null);
 
-      if (typeof window !== "undefined") {
+      if (typeof window !== "undefined" && rx.patientId) {
         localStorage.setItem("clinic_active_patient_id", rx.patientId);
       }
       
@@ -705,8 +711,8 @@ function PrescriptionsClientOnly() {
         const patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
         const activeEp = patEps.find(e => e.status === "Active") || 
                          (patEps.length > 0 ? [...patEps].sort((a, b) => {
-                            const d1 = new Date(b.startDate || 0).getTime();
-                            const d2 = new Date(a.startDate || 0).getTime();
+                            const d1 = new Date(b?.startDate || 0).getTime();
+                            const d2 = new Date(a?.startDate || 0).getTime();
                             return (isNaN(d1) ? 0 : d1) - (isNaN(d2) ? 0 : d2);
                          })[0] : undefined);
                          
@@ -746,7 +752,7 @@ function PrescriptionsClientOnly() {
   };
 
   const handleApplyKit = (kitItems: PrescriptionItem[]) => {
-    setItems((prev) => [...(Array.isArray(prev) ? prev : []), ...kitItems]);
+    setItems((prev) => [...(Array.isArray(prev) ? prev : []), ...(Array.isArray(kitItems) ? kitItems : [])]);
   };
 
   useEffect(() => {
@@ -929,6 +935,7 @@ function PrescriptionsClientOnly() {
   };
 
   const handleSelectMed = (med: MedicineMasterItem) => {
+    if (!med) return;
     setSelectedMed(med);
     setMedSearch(med.name || "");
     setIsMedDropdownOpen(false);
@@ -961,15 +968,19 @@ function PrescriptionsClientOnly() {
       instructions: medInstructions.trim(),
       customFields: { ...medCustomFields },
     };
-    const existingIdx = medicinesMaster.findIndex(
-      (m) => m.id === selectedMed?.id || (m.name || "").toLowerCase() === medNameClean.toLowerCase()
+    
+    const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster : [];
+    const existingIdx = safeMaster.findIndex(
+      (m) => m?.id === selectedMed?.id || (m?.name || "").toLowerCase() === medNameClean.toLowerCase()
     );
+    
     let updatedMasterList: MedicineMasterItem[];
     if (existingIdx >= 0) {
-      updatedMasterList = medicinesMaster.map((m, i) => (i === existingIdx ? updatedMedObj : m));
+      updatedMasterList = safeMaster.map((m, i) => (i === existingIdx ? updatedMedObj : m));
     } else {
-      updatedMasterList = [updatedMedObj, ...medicinesMaster];
+      updatedMasterList = [updatedMedObj, ...safeMaster];
     }
+    
     const sortedMasterList = sortMedicinesAlphabetically(updatedMasterList);
     setMedicinesMaster(sortedMasterList);
     setSelectedMed(updatedMedObj);
@@ -1006,31 +1017,40 @@ function PrescriptionsClientOnly() {
       duration: medDuration,
       instructions: combinedInstructions,
     };
+    
+    const safeItems = Array.isArray(items) ? items : [];
     if (editingItemIdx !== null) {
-      setItems(items.map((it, idx) => (idx === editingItemIdx ? newItem : it)));
+      setItems(safeItems.map((it, idx) => (idx === editingItemIdx ? newItem : it)));
     } else {
-      setItems([...(Array.isArray(items) ? items : []), newItem]);
+      setItems([...safeItems, newItem]);
     }
     resetMedBuilder();
   };
 
   const handleEditAddedItem = (idx: number) => {
-    const it = items[idx];
+    const safeItems = Array.isArray(items) ? items : [];
+    const it = safeItems[idx];
     if (!it) return;
+    
     setEditingItemIdx(idx);
-    const matchedMaster = medicinesMaster.find(
-      (m) => (m.name || "").toLowerCase() === (it.medicineName || "").toLowerCase()
+    const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster : [];
+    const matchedMaster = safeMaster.find(
+      (m) => (m?.name || "").toLowerCase() === (it.medicineName || "").toLowerCase()
     );
+    
     setSelectedMed(matchedMaster || null);
     setMedSearch(it.medicineName || "");
     setMedType(it.type || matchedMaster?.type || "Tablet");
     setMedDosage(it.dosage === "As directed" ? "" : it.dosage);
     setMedFrequency(it.frequency || "1-0-1");
     setMedDuration(it.duration || "5 days");
+    
     const rawInst = it.instructions || "";
-    const matchedTiming = formularyDropdowns.timings.find((t) =>
+    const safeTimings = Array.isArray(formularyDropdowns.timings) ? formularyDropdowns.timings : [];
+    const matchedTiming = safeTimings.find((t) =>
       rawInst.toLowerCase().startsWith(t.toLowerCase())
     );
+    
     if (matchedTiming) {
       setMedTiming(matchedTiming);
       const regex = new RegExp(`^${matchedTiming},?\\s*`, "i");
@@ -1051,8 +1071,9 @@ function PrescriptionsClientOnly() {
   };
 
   const handleSavePrescription = async (proceedToTreatmentPlan: boolean = false) => {
-    const patId = selectedPatientId || (Array.isArray(patients) && patients.length > 0 ? patients[0].id : "");
-    const pat = patients.find((p) => String(p?.id) === String(patId));
+    const safePts = Array.isArray(patients) ? patients : [];
+    const patId = selectedPatientId || (safePts.length > 0 ? safePts[0].id : "");
+    const pat = safePts.find((p) => String(p?.id) === String(patId));
     if (!patId) {
       alert("Please select a patient first.");
       return;
@@ -1103,7 +1124,8 @@ function PrescriptionsClientOnly() {
 
   const sendPrescriptionWhatsApp = async (rx: PrescriptionRecord) => {
     if (!rx) return;
-    const pat = patients.find((p) => String(p?.id) === String(rx.patientId));
+    const safePts = Array.isArray(patients) ? patients : [];
+    const pat = safePts.find((p) => String(p?.id) === String(rx.patientId));
     const phone = pat?.mobile || "";
     
     const safeItems = Array.isArray(rx.items) ? rx.items : [];
@@ -1133,8 +1155,9 @@ function PrescriptionsClientOnly() {
     window.print();
   };
 
+  const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster : [];
   const filteredMedicines = sortMedicinesAlphabetically(
-    medicinesMaster.filter((m) =>
+    safeMaster.filter((m) =>
       (m?.name || "").toLowerCase().includes(medSearch.toLowerCase())
     )
   );
@@ -1142,9 +1165,12 @@ function PrescriptionsClientOnly() {
   const visibleReferenceColumns = Array.isArray(formularyColumns) ? formularyColumns.filter((col) => col?.showInRxReference) : [];
   
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-  const filteredPrescriptions = Array.isArray(prescriptions) ? prescriptions.filter((rx) => {
+  const safePrescriptions = Array.isArray(prescriptions) ? prescriptions : [];
+  const safePts = Array.isArray(patients) ? patients : [];
+  
+  const filteredPrescriptions = safePrescriptions.filter((rx) => {
     if (!safeSearchTerm) return true;
-    const pat = patients.find((p) => String(p?.id) === String(rx?.patientId));
+    const pat = safePts.find((p) => String(p?.id) === String(rx?.patientId));
     const patName = pat?.name || rx?.patientName || "";
     const regId = pat?.registrationId || "";
     const epId = rx?.episodeId || "";
@@ -1158,7 +1184,7 @@ function PrescriptionsClientOnly() {
       epId.toLowerCase().includes(safeSearchTerm) ||
       medsText.includes(safeSearchTerm)
     );
-  }) : [];
+  });
 
   const dropdownCategoryTitles: Record<keyof FormularyDropdownsConfig, string> = {
     types: "1. TYPE Dropdown Options",
@@ -1197,7 +1223,7 @@ function PrescriptionsClientOnly() {
         </div>
       </div>
 
-      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
@@ -1241,7 +1267,7 @@ function PrescriptionsClientOnly() {
                 </tr>
               ) : (
                 filteredPrescriptions.map((rx) => {
-                  const pat = patients.find((p) => String(p?.id) === String(rx?.patientId));
+                  const pat = safePts.find((p) => String(p?.id) === String(rx?.patientId));
                   return (
                     <tr key={rx.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{rx.date}</td>
@@ -1249,7 +1275,6 @@ function PrescriptionsClientOnly() {
                         <span className="inline-block bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 w-fit">
                           {pat?.registrationId || rx.registrationId || "—"}
                         </span>
-                        {/* Phase 3 Episode ID in Ledger */}
                         {rx.episodeId && (
                           <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rx.episodeId}>
                             {rx.episodeId}
@@ -1258,7 +1283,7 @@ function PrescriptionsClientOnly() {
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                             {(pat?.name || rx.patientName || "P").charAt(0).toUpperCase()}
                           </div>
                           <div>
@@ -1306,7 +1331,6 @@ function PrescriptionsClientOnly() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
             
-            {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
               <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-xl shrink-0 -mx-2 -mt-2 mb-2">
                 <Clock className="size-4 shrink-0" />
@@ -1366,7 +1390,6 @@ function PrescriptionsClientOnly() {
                         if (typeof window !== "undefined") {
                           localStorage.setItem("clinic_active_patient_id", e.target.value);
                         }
-                        const safeEps = Array.isArray(episodes) ? episodes : [];
                         const patEps = safeEps.filter(ep => String(ep?.patientId) === String(e.target.value));
                         const activeEp = patEps.find(ep => ep?.status === "Active") || 
                                          (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
@@ -1381,7 +1404,7 @@ function PrescriptionsClientOnly() {
                       className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
                     >
                       <option value="">-- Choose Patient --</option>
-                      {Array.isArray(patients) && patients.map((p) => (
+                      {safePts.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name} ({p.registrationId})
                         </option>
@@ -1401,7 +1424,7 @@ function PrescriptionsClientOnly() {
                         className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
                       >
                         <option value="">-- Legacy / Global File --</option>
-                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
+                        {safeEps.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
                           <option key={ep.id} value={ep.id}>
                             {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "").substring(0, 30)}... ({new Date(ep.startDate || 0).toLocaleDateString()})
                           </option>
