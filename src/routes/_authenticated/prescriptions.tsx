@@ -65,14 +65,13 @@ function PrescriptionsErrorFallback({ error, reset }: { error: any; reset: () =>
       <div>
         <h2 className="text-base font-extrabold text-slate-900">Prescriptions Suite Recovery</h2>
         <p className="text-xs text-slate-500 mt-1">
-          A corrupted local cache (such as a malformed master medicine list or formulary dropdown configuration) caused the module to crash.
+          A corrupted local cache containing 'null' legacy data caused the module to crash.
         </p>
       </div>
       <div className="flex items-center justify-center gap-2 pt-2">
         <button
           type="button"
           onClick={() => {
-            // Forcefully purge all pharmacology and routing caches that could cause an endless crash loop
             try {
               localStorage.removeItem("clinic_auto_open_prescription");
               localStorage.removeItem("clinic_active_patient_id");
@@ -82,6 +81,7 @@ function PrescriptionsErrorFallback({ error, reset }: { error: any; reset: () =>
               localStorage.removeItem("clinic_formulary_columns_master");
               localStorage.removeItem("clinic_formulary_dropdowns_master");
               localStorage.removeItem("clinic_prescriptions_data");
+              localStorage.removeItem("clinic_prescriptions"); // Purging legacy key
             } catch (e) {}
             reset();
             window.location.reload();
@@ -89,7 +89,7 @@ function PrescriptionsErrorFallback({ error, reset }: { error: any; reset: () =>
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
         >
           <RefreshCw className="size-3.5" />
-          <span>Purge Pharmacology Cache & Reload</span>
+          <span>Purge All Cache & Reload</span>
         </button>
       </div>
     </div>
@@ -145,7 +145,7 @@ function PrescriptionsWrapper() {
 function getSameDayPrescriptionIdFallback(records: PrescriptionRecord[], patientId: string): string | null {
   if (!patientId || !Array.isArray(records)) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
-  const existing = records.find(
+  const existing = records.filter(Boolean).find(
     (r) => r && String(r.patientId) === String(patientId) && r.date === todayStr
   );
   return existing ? existing.id : null;
@@ -179,9 +179,6 @@ export interface MedicineMasterItem {
   customFields?: Record<string, string>;
 }
 
-// ---------------------------------------------------------
-// 1-CLICK PRESCRIPTION KITS DEFINITION
-// ---------------------------------------------------------
 const PRESCRIPTION_KITS: { id: string; name: string; items: PrescriptionItem[] }[] = [
   {
     id: "kit_extraction",
@@ -461,7 +458,7 @@ const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
 
 function sortMedicinesAlphabetically(list: MedicineMasterItem[]): MedicineMasterItem[] {
   if (!Array.isArray(list)) return [];
-  return [...list].sort((a, b) =>
+  return [...list].filter(Boolean).sort((a, b) =>
     (a?.name || "").localeCompare(b?.name || "", undefined, { sensitivity: "base" })
   );
 }
@@ -516,7 +513,7 @@ function PrescriptionsClientOnly() {
   const [patients, setPatients] = useState<Patient[]>(() => {
     try {
       const pts = getLocalPatients();
-      return Array.isArray(pts) ? pts : [];
+      return Array.isArray(pts) ? pts.filter(Boolean) : [];
     } catch { return []; }
   });
   
@@ -544,7 +541,7 @@ function PrescriptionsClientOnly() {
       const saved = localStorage.getItem(FORMULARY_COLUMNS_KEY);
       if (saved && saved !== "null") {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed.filter(Boolean);
       }
     } catch {}
     return DEFAULT_FORMULARY_COLUMNS;
@@ -558,10 +555,10 @@ function PrescriptionsClientOnly() {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === "object") {
           return {
-            types: Array.isArray(parsed.types) && parsed.types.length > 0 ? parsed.types : DEFAULT_FORMULARY_DROPDOWNS.types,
-            frequencies: Array.isArray(parsed.frequencies) && parsed.frequencies.length > 0 ? parsed.frequencies : DEFAULT_FORMULARY_DROPDOWNS.frequencies,
-            durations: Array.isArray(parsed.durations) && parsed.durations.length > 0 ? parsed.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
-            timings: Array.isArray(parsed.timings) && parsed.timings.length > 0 ? parsed.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
+            types: Array.isArray(parsed.types) && parsed.types.length > 0 ? parsed.types.filter(Boolean) : DEFAULT_FORMULARY_DROPDOWNS.types,
+            frequencies: Array.isArray(parsed.frequencies) && parsed.frequencies.length > 0 ? parsed.frequencies.filter(Boolean) : DEFAULT_FORMULARY_DROPDOWNS.frequencies,
+            durations: Array.isArray(parsed.durations) && parsed.durations.length > 0 ? parsed.durations.filter(Boolean) : DEFAULT_FORMULARY_DROPDOWNS.durations,
+            timings: Array.isArray(parsed.timings) && parsed.timings.length > 0 ? parsed.timings.filter(Boolean) : DEFAULT_FORMULARY_DROPDOWNS.timings,
           };
         }
       }
@@ -583,7 +580,7 @@ function PrescriptionsClientOnly() {
       if (saved && saved !== "null") {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return sortMedicinesAlphabetically(parsed.map((m, i) => normalizeMasterMed(m, i)));
+          return sortMedicinesAlphabetically(parsed.filter(Boolean).map((m, i) => normalizeMasterMed(m, i)));
         }
       }
     } catch {}
@@ -665,7 +662,7 @@ function PrescriptionsClientOnly() {
         localStorage.setItem("clinic_active_patient_id", rx.patientId);
       }
       
-      setItems(Array.isArray(rx.items) ? rx.items : []);
+      setItems(Array.isArray(rx.items) ? rx.items.filter(Boolean) : []);
       setSpecialInstructions(rx.instructions || "");
       
       if ((rx as any).recallPeriod) {
@@ -707,7 +704,7 @@ function PrescriptionsClientOnly() {
       }
       
       if (pId) {
-        const safeEps = Array.isArray(episodes) ? episodes : [];
+        const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
         const patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
         const activeEp = patEps.find(e => e.status === "Active") || 
                          (patEps.length > 0 ? [...patEps].sort((a, b) => {
@@ -724,7 +721,7 @@ function PrescriptionsClientOnly() {
           setActiveEpisodeId(null);
         }
 
-        const safeRxs = Array.isArray(currentRxs) ? currentRxs : [];
+        const safeRxs = Array.isArray(currentRxs) ? currentRxs.filter(Boolean) : [];
         const existingTodayId = (typeof getSameDayRecordId === "function")
           ? getSameDayRecordId(safeRxs, pId)
           : getSameDayPrescriptionIdFallback(safeRxs, pId);
@@ -752,7 +749,7 @@ function PrescriptionsClientOnly() {
   };
 
   const handleApplyKit = (kitItems: PrescriptionItem[]) => {
-    setItems((prev) => [...(Array.isArray(prev) ? prev : []), ...(Array.isArray(kitItems) ? kitItems : [])]);
+    setItems((prev) => [...(Array.isArray(prev) ? prev.filter(Boolean) : []), ...(Array.isArray(kitItems) ? kitItems.filter(Boolean) : [])]);
   };
 
   useEffect(() => {
@@ -763,29 +760,29 @@ function PrescriptionsClientOnly() {
         const cloudEps = await syncEpisodesFromCloud().catch(() => []); 
         const settingsRes = await supabase.from("clinic_settings").select("*").catch(() => ({ data: null }));
         
-        setPatients(Array.isArray(cloudPts) ? cloudPts : []);
-        setPrescriptions(Array.isArray(cloudRxs) ? cloudRxs : []);
-        setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
+        setPatients(Array.isArray(cloudPts) ? cloudPts.filter(Boolean) : []);
+        setPrescriptions(Array.isArray(cloudRxs) ? cloudRxs.filter(Boolean) : []);
+        setEpisodes(Array.isArray(cloudEps) ? cloudEps.filter(Boolean) : []);
         
         if (settingsRes?.data) {
           settingsRes.data.forEach((row: any) => {
             if (row.key === "formulary_columns" && Array.isArray(row.value)) {
-              setFormularyColumns(row.value);
-              localStorage.setItem(FORMULARY_COLUMNS_KEY, JSON.stringify(row.value));
+              setFormularyColumns(row.value.filter(Boolean));
+              localStorage.setItem(FORMULARY_COLUMNS_KEY, JSON.stringify(row.value.filter(Boolean)));
             }
             if (row.key === "formulary_dropdowns" && row.value && typeof row.value === "object") {
               const mergedDropdowns: FormularyDropdownsConfig = {
-                types: Array.isArray(row.value.types) && row.value.types.length > 0 ? row.value.types : DEFAULT_FORMULARY_DROPDOWNS.types,
-                frequencies: Array.isArray(row.value.frequencies) && row.value.frequencies.length > 0 ? row.value.frequencies : DEFAULT_FORMULARY_DROPDOWNS.frequencies,
-                durations: Array.isArray(row.value.durations) && row.value.durations.length > 0 ? row.value.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
-                timings: Array.isArray(row.value.timings) && row.value.timings.length > 0 ? row.value.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
+                types: Array.isArray(row.value.types) && row.value.types.length > 0 ? row.value.types.filter(Boolean) : DEFAULT_FORMULARY_DROPDOWNS.types,
+                frequencies: Array.isArray(row.value.frequencies) && row.value.frequencies.length > 0 ? row.value.frequencies.filter(Boolean) : DEFAULT_FORMULARY_DROPDOWNS.frequencies,
+                durations: Array.isArray(row.value.durations) && row.value.durations.length > 0 ? row.value.durations.filter(Boolean) : DEFAULT_FORMULARY_DROPDOWNS.durations,
+                timings: Array.isArray(row.value.timings) && row.value.timings.length > 0 ? row.value.timings.filter(Boolean) : DEFAULT_FORMULARY_DROPDOWNS.timings,
               };
               setFormularyDropdowns(mergedDropdowns);
               localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(mergedDropdowns));
             }
             if (row.key === "medicines" && Array.isArray(row.value)) {
               const normalized = sortMedicinesAlphabetically(
-                row.value.map((m: any, i: number) => normalizeMasterMed(m, i))
+                row.value.filter(Boolean).map((m: any, i: number) => normalizeMasterMed(m, i))
               );
               setMedicinesMaster(normalized);
               localStorage.setItem(MEDICINES_KEY, JSON.stringify(normalized));
@@ -851,7 +848,8 @@ function PrescriptionsClientOnly() {
     };
   }, [prescriptions]);
 
-  const activePatient = Array.isArray(patients) ? patients.find((p) => String(p?.id) === String(selectedPatientId)) : undefined;
+  const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
+  const activePatient = safePts.find((p) => String(p?.id) === String(selectedPatientId));
   const activePatientWeight = activePatient && patientWeights
     ? (activePatient as any).weight || patientWeights[activePatient?.id] || ""
     : "";
@@ -873,7 +871,7 @@ function PrescriptionsClientOnly() {
   const handleAddDropdownOption = async (category: keyof FormularyDropdownsConfig) => {
     const val = newDropdownOptionText.trim();
     if (!val) return;
-    const currentList = formularyDropdowns[category] || [];
+    const currentList = Array.isArray(formularyDropdowns[category]) ? formularyDropdowns[category].filter(Boolean) : [];
     if (currentList.includes(val)) {
       alert("This option already exists.");
       return;
@@ -896,8 +894,9 @@ function PrescriptionsClientOnly() {
   ) => {
     const val = editingDropdownText.trim();
     if (!val) return;
-    const oldVal = formularyDropdowns[category][idx];
-    const updatedList = formularyDropdowns[category].map((item, i) => (i === idx ? val : item));
+    const safeList = Array.isArray(formularyDropdowns[category]) ? formularyDropdowns[category] : [];
+    const oldVal = safeList[idx];
+    const updatedList = safeList.map((item, i) => (i === idx ? val : item)).filter(Boolean);
     const updated: FormularyDropdownsConfig = {
       ...formularyDropdowns,
       [category]: updatedList,
@@ -915,7 +914,7 @@ function PrescriptionsClientOnly() {
     category: keyof FormularyDropdownsConfig,
     idx: number
   ) => {
-    const currentList = formularyDropdowns[category];
+    const currentList = Array.isArray(formularyDropdowns[category]) ? formularyDropdowns[category].filter(Boolean) : [];
     if (currentList.length <= 1) {
       alert("At least one dropdown option must remain.");
       return;
@@ -969,7 +968,7 @@ function PrescriptionsClientOnly() {
       customFields: { ...medCustomFields },
     };
     
-    const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster : [];
+    const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster.filter(Boolean) : [];
     const existingIdx = safeMaster.findIndex(
       (m) => m?.id === selectedMed?.id || (m?.name || "").toLowerCase() === medNameClean.toLowerCase()
     );
@@ -1018,7 +1017,7 @@ function PrescriptionsClientOnly() {
       instructions: combinedInstructions,
     };
     
-    const safeItems = Array.isArray(items) ? items : [];
+    const safeItems = Array.isArray(items) ? items.filter(Boolean) : [];
     if (editingItemIdx !== null) {
       setItems(safeItems.map((it, idx) => (idx === editingItemIdx ? newItem : it)));
     } else {
@@ -1028,12 +1027,12 @@ function PrescriptionsClientOnly() {
   };
 
   const handleEditAddedItem = (idx: number) => {
-    const safeItems = Array.isArray(items) ? items : [];
+    const safeItems = Array.isArray(items) ? items.filter(Boolean) : [];
     const it = safeItems[idx];
     if (!it) return;
     
     setEditingItemIdx(idx);
-    const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster : [];
+    const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster.filter(Boolean) : [];
     const matchedMaster = safeMaster.find(
       (m) => (m?.name || "").toLowerCase() === (it.medicineName || "").toLowerCase()
     );
@@ -1046,7 +1045,7 @@ function PrescriptionsClientOnly() {
     setMedDuration(it.duration || "5 days");
     
     const rawInst = it.instructions || "";
-    const safeTimings = Array.isArray(formularyDropdowns.timings) ? formularyDropdowns.timings : [];
+    const safeTimings = Array.isArray(formularyDropdowns.timings) ? formularyDropdowns.timings.filter(Boolean) : [];
     const matchedTiming = safeTimings.find((t) =>
       rawInst.toLowerCase().startsWith(t.toLowerCase())
     );
@@ -1067,18 +1066,19 @@ function PrescriptionsClientOnly() {
 
   const handleRemoveMedicineItem = (idx: number) => {
     if (editingItemIdx === idx) resetMedBuilder();
-    setItems(Array.isArray(items) ? items.filter((_, i) => i !== idx) : []);
+    setItems(Array.isArray(items) ? items.filter(Boolean).filter((_, i) => i !== idx) : []);
   };
 
   const handleSavePrescription = async (proceedToTreatmentPlan: boolean = false) => {
-    const safePts = Array.isArray(patients) ? patients : [];
+    const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
     const patId = selectedPatientId || (safePts.length > 0 ? safePts[0].id : "");
     const pat = safePts.find((p) => String(p?.id) === String(patId));
     if (!patId) {
       alert("Please select a patient first.");
       return;
     }
-    if (!Array.isArray(items) || items.length === 0) {
+    const safeItems = Array.isArray(items) ? items.filter(Boolean) : [];
+    if (safeItems.length === 0) {
       alert("Please prescribe at least one medication.");
       return;
     }
@@ -1091,14 +1091,14 @@ function PrescriptionsClientOnly() {
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
       date: new Date().toLocaleDateString("en-IN"),
-      items,
+      items: safeItems,
       instructions: specialInstructions,
       nextVisit: calculatedRecall,
       recallPeriod: recallPeriodPreset,
     };
     await upsertPrescriptionToCloud(newRx);
     const updatedList = await syncPrescriptionsFromCloud();
-    setPrescriptions(Array.isArray(updatedList) ? updatedList : []);
+    setPrescriptions(Array.isArray(updatedList) ? updatedList.filter(Boolean) : []);
     setActivePatientId(patId);
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", patId);
@@ -1119,16 +1119,16 @@ function PrescriptionsClientOnly() {
     if (!confirm("Are you sure you want to delete this prescription record?")) return;
     await deletePrescriptionFromCloud(prescriptionId);
     const updatedList = await syncPrescriptionsFromCloud();
-    setPrescriptions(Array.isArray(updatedList) ? updatedList : []);
+    setPrescriptions(Array.isArray(updatedList) ? updatedList.filter(Boolean) : []);
   };
 
   const sendPrescriptionWhatsApp = async (rx: PrescriptionRecord) => {
     if (!rx) return;
-    const safePts = Array.isArray(patients) ? patients : [];
+    const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
     const pat = safePts.find((p) => String(p?.id) === String(rx.patientId));
     const phone = pat?.mobile || "";
     
-    const safeItems = Array.isArray(rx.items) ? rx.items : [];
+    const safeItems = Array.isArray(rx.items) ? rx.items.filter(Boolean) : [];
     const itemsList = safeItems
       .map(
         (m, idx) =>
@@ -1155,18 +1155,17 @@ function PrescriptionsClientOnly() {
     window.print();
   };
 
-  const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster : [];
+  const safeMaster = Array.isArray(medicinesMaster) ? medicinesMaster.filter(Boolean) : [];
   const filteredMedicines = sortMedicinesAlphabetically(
     safeMaster.filter((m) =>
       (m?.name || "").toLowerCase().includes(medSearch.toLowerCase())
     )
   );
   
-  const visibleReferenceColumns = Array.isArray(formularyColumns) ? formularyColumns.filter((col) => col?.showInRxReference) : [];
+  const visibleReferenceColumns = Array.isArray(formularyColumns) ? formularyColumns.filter(Boolean).filter((col) => col?.showInRxReference) : [];
   
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-  const safePrescriptions = Array.isArray(prescriptions) ? prescriptions : [];
-  const safePts = Array.isArray(patients) ? patients : [];
+  const safePrescriptions = Array.isArray(prescriptions) ? prescriptions.filter(Boolean) : [];
   
   const filteredPrescriptions = safePrescriptions.filter((rx) => {
     if (!safeSearchTerm) return true;
@@ -1174,7 +1173,7 @@ function PrescriptionsClientOnly() {
     const patName = pat?.name || rx?.patientName || "";
     const regId = pat?.registrationId || "";
     const epId = rx?.episodeId || "";
-    const safeItems = Array.isArray(rx?.items) ? rx.items : [];
+    const safeItems = Array.isArray(rx?.items) ? rx.items.filter(Boolean) : [];
     const medsText = safeItems.map((i) => i?.medicineName).join(" ").toLowerCase();
     
     return (
@@ -1194,7 +1193,7 @@ function PrescriptionsClientOnly() {
   };
 
   // Time Machine Read-Only Detection
-  const safeEps = Array.isArray(episodes) ? episodes : [];
+  const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
   const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingPrescriptionId && !currentEpisodeId);
 
@@ -1268,6 +1267,7 @@ function PrescriptionsClientOnly() {
               ) : (
                 filteredPrescriptions.map((rx) => {
                   const pat = safePts.find((p) => String(p?.id) === String(rx?.patientId));
+                  const rxItems = Array.isArray(rx?.items) ? rx.items.filter(Boolean) : [];
                   return (
                     <tr key={rx.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{rx.date}</td>
@@ -1294,8 +1294,8 @@ function PrescriptionsClientOnly() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={Array.isArray(rx.items) ? rx.items.map((i) => i?.medicineName).join(", ") : "—"}>
-                        {Array.isArray(rx.items) && rx.items.length > 0 ? rx.items.map((i) => i?.medicineName).join(", ") : "—"}
+                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={rxItems.length > 0 ? rxItems.map((i) => i?.medicineName).join(", ") : "—"}>
+                        {rxItems.length > 0 ? rxItems.map((i) => i?.medicineName).join(", ") : "—"}
                       </td>
                       <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">
                         {rx.nextVisit || (rx as any).recallPeriod || "No strict recall"}
@@ -1522,7 +1522,7 @@ function PrescriptionsClientOnly() {
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {Array.isArray(formularyDropdowns[activeDropdownManager]) && formularyDropdowns[activeDropdownManager].map((opt, optIdx) => {
+                      {Array.isArray(formularyDropdowns[activeDropdownManager]) && formularyDropdowns[activeDropdownManager].filter(Boolean).map((opt, optIdx) => {
                         const isEditingOpt = editingDropdownIdx === optIdx;
                         return (
                           <span
@@ -1610,9 +1610,9 @@ function PrescriptionsClientOnly() {
                           const val = e.target.value;
                           setMedSearch(val);
                           setIsMedDropdownOpen(true);
-                          const exact = Array.isArray(medicinesMaster) ? medicinesMaster.find(
+                          const exact = safeMaster.find(
                             (m) => (m?.name || "").toLowerCase() === val.trim().toLowerCase()
-                          ) : undefined;
+                          );
                           if (exact) {
                             handleSelectMed(exact);
                           } else {
@@ -1653,15 +1653,15 @@ function PrescriptionsClientOnly() {
                               className="p-2 hover:bg-blue-50 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
                             >
                               <div>
-                                <span className="font-bold text-slate-900">{m.name}</span>
-                                {(m.dosage || m.strength) && (
+                                <span className="font-bold text-slate-900">{m?.name}</span>
+                                {(m?.dosage || m?.strength) && (
                                   <span className="text-[10px] text-slate-500 font-mono ml-2 font-semibold">
                                     ({m.dosage || m.strength})
                                   </span>
                                 )}
                               </div>
                               <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                                {m.type} · {m.freq || m.frequency || "1-0-1"}
+                                {m?.type} · {m?.freq || m?.frequency || "1-0-1"}
                               </span>
                             </div>
                           ))
@@ -1692,7 +1692,7 @@ function PrescriptionsClientOnly() {
                         onChange={(e) => setMedType(e.target.value)}
                         className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all"
                       >
-                        {Array.isArray(formularyDropdowns.types) && formularyDropdowns.types.map((t) => (
+                        {Array.isArray(formularyDropdowns.types) && formularyDropdowns.types.filter(Boolean).map((t) => (
                           <option key={t} value={t}>
                             {t}
                           </option>
@@ -1740,7 +1740,7 @@ function PrescriptionsClientOnly() {
                       onChange={(e) => setMedFrequency(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all hover:border-blue-400"
                     >
-                      {Array.isArray(formularyDropdowns.frequencies) && formularyDropdowns.frequencies.map((f) => (
+                      {Array.isArray(formularyDropdowns.frequencies) && formularyDropdowns.frequencies.filter(Boolean).map((f) => (
                         <option key={f} value={f}>
                           {f}
                         </option>
@@ -1772,7 +1772,7 @@ function PrescriptionsClientOnly() {
                       onChange={(e) => setMedDuration(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
                     >
-                      {Array.isArray(formularyDropdowns.durations) && formularyDropdowns.durations.map((d) => (
+                      {Array.isArray(formularyDropdowns.durations) && formularyDropdowns.durations.filter(Boolean).map((d) => (
                         <option key={d} value={d}>
                           {d}
                         </option>
@@ -1804,7 +1804,7 @@ function PrescriptionsClientOnly() {
                       onChange={(e) => setMedTiming(e.target.value)}
                       className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
                     >
-                      {Array.isArray(formularyDropdowns.timings) && formularyDropdowns.timings.map((t) => (
+                      {Array.isArray(formularyDropdowns.timings) && formularyDropdowns.timings.filter(Boolean).map((t) => (
                         <option key={t} value={t}>
                           {t}
                         </option>
@@ -1891,7 +1891,7 @@ function PrescriptionsClientOnly() {
               <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
                 <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                   <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">
-                    Prescription Rx Items ({Array.isArray(items) ? items.length : 0})
+                    Prescription Rx Items ({Array.isArray(items) ? items.filter(Boolean).length : 0})
                   </span>
                   <span className="text-[10px] text-slate-400 font-medium">Verified for print & WhatsApp sharing</span>
                 </div>
@@ -1908,14 +1908,14 @@ function PrescriptionsClientOnly() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-slate-700">
-                      {!Array.isArray(items) || items.length === 0 ? (
+                      {!Array.isArray(items) || items.filter(Boolean).length === 0 ? (
                         <tr>
                           <td colSpan={6} className="px-4 py-8 text-center text-slate-400 font-medium">
                             No medications added yet. Use the medication builder above to add medicines.
                           </td>
                         </tr>
                       ) : (
-                        items.map((item, idx) => (
+                        items.filter(Boolean).map((item, idx) => (
                           <tr
                             key={idx}
                             className={`hover:bg-slate-50/80 transition-colors ${
@@ -2113,7 +2113,7 @@ function PrescriptionsClientOnly() {
             <div id="printable-rx-slip" className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"}`}>
               <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
               {(() => {
-                const pat = Array.isArray(patients) ? patients.find((p) => String(p?.id) === String(viewingRx.patientId)) : undefined;
+                const pat = safePts.find((p) => String(p?.id) === String(viewingRx.patientId));
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <div>
@@ -2146,7 +2146,7 @@ function PrescriptionsClientOnly() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
-                    {Array.isArray(viewingRx.items) && viewingRx.items.map((it, idx) => (
+                    {Array.isArray(viewingRx.items) && viewingRx.items.filter(Boolean).map((it, idx) => (
                       <tr key={idx}>
                         <td className="p-2 font-mono text-center text-muted-foreground">{idx + 1}</td>
                         <td className="p-2 font-bold text-blue-700">{it?.type || "Tablet"}</td>
