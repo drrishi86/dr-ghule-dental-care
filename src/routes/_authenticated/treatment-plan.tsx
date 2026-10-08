@@ -16,6 +16,8 @@ import {
   AlertTriangle,
   RefreshCw,
   Save,
+  Clock,
+  FolderOpen,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -27,6 +29,11 @@ import {
   syncTreatmentPlansFromCloud,
   upsertTreatmentPlanToCloud,
   deleteTreatmentPlanFromCloud,
+  // Phase 3 Episode Imports
+  EpisodeRecord,
+  getActiveEpisodeId,
+  setActiveEpisodeId,
+  syncEpisodesFromCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -69,8 +76,8 @@ function TreatmentPlanErrorFallback({ error, reset }: { error: any; reset: () =>
   );
 }
 
-class TreatmentPlanErrorBoundary extends Component<{children: ReactNode}, {hasError: boolean, error: Error | null}> {
-  constructor(props: {children: ReactNode}) {
+class TreatmentPlanErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
+  constructor(props: { children: ReactNode }) {
     super(props);
     this.state = { hasError: false, error: null };
   }
@@ -124,6 +131,7 @@ interface LocalProcedureRow {
 
 interface LocalTreatmentPlanRecord {
   id: string;
+  episodeId?: string; // Phase 3 Episode Link
   patientId: string;
   patientName?: string;
   registrationId?: string;
@@ -287,6 +295,7 @@ function TreatmentPlanClientOnly() {
     }
   });
 
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 3 Episode State
   const [loading, setLoading] = useState(true);
 
   const [proceduresMaster, setProceduresMaster] = useState<{ name: string; cost: number }[]>(() => {
@@ -313,14 +322,15 @@ function TreatmentPlanClientOnly() {
     }
   });
 
+  // Phase 3 Episode Context
+  const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => getActiveEpisodeId());
+
   const [procedureRows, setProcedureRows] = useState<LocalProcedureRow[]>([
     { id: "proc_init", toothNo: "", procedure: "", cost: 0 },
   ]);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
-
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
-
   const [toothModalTargetRowId, setToothModalTargetRowId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -338,7 +348,6 @@ function TreatmentPlanClientOnly() {
   const getAutofetchedChartedTeeth = (patientId: string): string[] => {
     if (!patientId) return [];
     const foundTeeth = new Set<string>();
-
     try {
       const liveData = localStorage.getItem(CHARTED_TEETH_KEY);
       if (liveData) {
@@ -348,7 +357,6 @@ function TreatmentPlanClientOnly() {
         }
       }
     } catch {}
-
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -369,7 +377,6 @@ function TreatmentPlanClientOnly() {
         }
       }
     } catch {}
-
     return Array.from(foundTeeth).sort((a, b) => Number(a) - Number(b));
   };
 
@@ -419,6 +426,11 @@ function TreatmentPlanClientOnly() {
     setEditingPlanId(plan.id);
     setSelectedPatientId(plan.patientId);
     setActivePatientId(plan.patientId);
+    
+    // Episode Context Sync
+    setCurrentEpisodeId(plan.episodeId || null);
+    setActiveEpisodeId(plan.episodeId || null);
+
     try {
       localStorage.setItem("clinic_active_patient_id", plan.patientId);
     } catch {}
@@ -435,6 +447,15 @@ function TreatmentPlanClientOnly() {
     setActivePatientId(pId);
     if (pId) {
       try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
+      
+      // Auto-fetch active episode
+      const patEps = episodes.filter(e => e.patientId === pId);
+      const activeEp = patEps.find(e => e.status === "Active") || 
+                       patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+      if (activeEp) {
+        setCurrentEpisodeId(activeEp.id);
+        setActiveEpisodeId(activeEp.id);
+      }
     }
 
     if (pId) {
@@ -447,10 +468,8 @@ function TreatmentPlanClientOnly() {
         }
       }
     }
-
     setEditingPlanId(null);
     setDiscountAmount(0);
-
     if (pId) {
       populateRowsFromOdontogram(pId);
     } else {
@@ -469,6 +488,9 @@ function TreatmentPlanClientOnly() {
           setPatients(cloudPts);
         }
 
+        const cloudEps = await syncEpisodesFromCloud().catch(() => []);
+        setEpisodes(cloudEps || []);
+
         const { data: tPlans, error } = await supabase
           .from("treatment_plans")
           .select("*")
@@ -477,6 +499,7 @@ function TreatmentPlanClientOnly() {
         if (!error && tPlans) {
           const formatted: LocalTreatmentPlanRecord[] = tPlans.map((p: any) => ({
             id: String(p.id),
+            episodeId: p.episode_id || p.episodeId || undefined,
             patientId: String(p.patient_id || ""),
             patientName: p.patient_name || "",
             registrationId: p.registration_id || "",
@@ -520,6 +543,7 @@ function TreatmentPlanClientOnly() {
         if (lockedId) {
           setSelectedPatientId(lockedId);
           setActivePatientId(lockedId);
+          setCurrentEpisodeId(getActiveEpisodeId());
         }
         const autoOpen = localStorage.getItem("clinic_auto_open_treatment_plan");
         if (autoOpen === "true") {
@@ -537,11 +561,21 @@ function TreatmentPlanClientOnly() {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
       }
+      setCurrentEpisodeId(getActiveEpisodeId());
       openNewTreatmentPlan(lockedId || "", treatmentPlans);
     };
 
+    const handlePatientChange = () => {
+      setCurrentEpisodeId(getActiveEpisodeId());
+    };
+
+    window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
-    return () => window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+    
+    return () => {
+      window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
+      window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
+    };
   }, [treatmentPlans]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
@@ -552,6 +586,19 @@ function TreatmentPlanClientOnly() {
     try {
       localStorage.setItem("clinic_active_patient_id", patId);
     } catch {}
+
+    // Auto sync episode
+    const patEps = episodes.filter(e => e.patientId === patId);
+    const activeEp = patEps.find(e => e.status === "Active") || 
+                     patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+    if (activeEp) {
+      setCurrentEpisodeId(activeEp.id);
+      setActiveEpisodeId(activeEp.id);
+    } else {
+      setCurrentEpisodeId(null);
+      setActiveEpisodeId(null);
+    }
+
     if (patId && !editingPlanId) {
       populateRowsFromOdontogram(patId);
     }
@@ -610,11 +657,9 @@ function TreatmentPlanClientOnly() {
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
     const patId = selectedPatientId || getActivePatientId() || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
-
     if (patId) {
       const validRows = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
       const rowsToSave = validRows.length > 0 ? validRows : procedureRows;
-
       let updatedMaster = [...proceduresMaster];
       validRows.forEach((r) => {
         const trimmedName = (r.procedure || "").trim();
@@ -635,6 +680,7 @@ function TreatmentPlanClientOnly() {
       const planId = editingPlanId || `plan_${Date.now()}`;
       const newPlan: LocalTreatmentPlanRecord = {
         id: planId,
+        episodeId: currentEpisodeId || undefined, // Attaching Episode ID securely
         patientId: patId,
         patientName: pat?.name || "",
         registrationId: pat?.registrationId || "",
@@ -651,12 +697,12 @@ function TreatmentPlanClientOnly() {
       } else {
         updatedList = [newPlan, ...treatmentPlans];
       }
-
       setTreatmentPlans(updatedList);
       localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
 
       const { error } = await supabase.from("treatment_plans").upsert({
         id: planId,
+        episode_id: currentEpisodeId || null,
         patient_id: patId,
         patient_name: pat?.name || "",
         registration_id: pat?.registrationId || "",
@@ -689,13 +735,11 @@ function TreatmentPlanClientOnly() {
         }
         return p;
       });
-
       setPatients(updatedPatients);
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
     }
-
     setIsModalOpen(false);
 
     // Streamlined workflow routing directly to Digital Consent
@@ -718,7 +762,6 @@ function TreatmentPlanClientOnly() {
     const updated = treatmentPlans.filter((p) => p.id !== planId);
     setTreatmentPlans(updated);
     localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updated));
-
     try {
       await supabase.from("treatment_plans").delete().eq("id", planId);
     } catch (e) {
@@ -727,22 +770,26 @@ function TreatmentPlanClientOnly() {
   };
 
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-
   const filteredPlans = treatmentPlans.filter((tp) => {
     if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(tp.patientId));
     const patName = (pat?.name || tp.patientName || "").toLowerCase();
     const patRegId = (pat?.registrationId || tp.registrationId || "").toLowerCase();
     const planDate = (tp.date || "").toLowerCase();
+    const epId = (tp.episodeId || "").toLowerCase();
     const procs = Array.isArray(tp.procedures) ? tp.procedures : [];
-
     return (
       patName.includes(safeSearchTerm) ||
       patRegId.includes(safeSearchTerm) ||
       planDate.includes(safeSearchTerm) ||
+      epId.includes(safeSearchTerm) ||
       procs.some((pr) => (pr.procedure || "").toLowerCase().includes(safeSearchTerm))
     );
   });
+
+  // Time Machine Read-Only Detection
+  const activeEp = episodes.find(e => e.id === currentEpisodeId);
+  const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingPlanId && !currentEpisodeId);
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -757,7 +804,6 @@ function TreatmentPlanClientOnly() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
-
         <button
           type="button"
           onClick={() => openNewTreatmentPlan()}
@@ -791,7 +837,7 @@ function TreatmentPlanClientOnly() {
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-4 py-3.5 w-24">Date</th>
-                <th className="px-4 py-3.5 w-32">Reg ID</th>
+                <th className="px-4 py-3.5 w-32">Reg ID & Case</th>
                 <th className="px-5 py-3.5">Patient Details</th>
                 <th className="px-4 py-3.5">Proposed Treatments</th>
                 <th className="px-4 py-3.5 text-right w-24">Est. Total</th>
@@ -821,9 +867,15 @@ function TreatmentPlanClientOnly() {
                     <tr key={plan.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{plan.date}</td>
                       <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 block w-fit">
                           {pat?.registrationId || plan.registrationId || "—"}
                         </span>
+                        {/* Phase 3 Episode ID in Ledger */}
+                        {plan.episodeId && (
+                          <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={plan.episodeId}>
+                            {plan.episodeId}
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
@@ -893,6 +945,17 @@ function TreatmentPlanClientOnly() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden text-xs">
+            
+            {/* Phase 3 Time Machine Banner */}
+            {isHistoricalReadOnly && (
+              <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner shrink-0">
+                <Clock className="size-4 shrink-0" />
+                <span className="text-[11px] font-extrabold uppercase tracking-wider">
+                  Time Machine Mode: You are viewing a historical or closed episode. This treatment plan is locked (Read-Only) to prevent overwriting past estimates.
+                </span>
+              </div>
+            )}
+
             <div className="p-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -909,22 +972,46 @@ function TreatmentPlanClientOnly() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4 overflow-y-auto">
+            <div className={`p-5 space-y-4 overflow-y-auto ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex-1 max-w-xs">
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select Patient</label>
-                  <select
-                    value={selectedPatientId}
-                    onChange={(e) => handlePatientSelectChange(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs"
-                  >
-                    <option value="">-- Choose Patient --</option>
-                    {patients.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.registrationId})
-                      </option>
-                    ))}
-                  </select>
+                <div className="flex flex-col gap-2 w-full max-w-xs">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select Patient</label>
+                    <select
+                      value={selectedPatientId}
+                      onChange={(e) => handlePatientSelectChange(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs pointer-events-auto"
+                    >
+                      <option value="">-- Choose Patient --</option>
+                      {patients.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.registrationId})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Phase 3 Episode Context Selector */}
+                  {selectedPatientId && (
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
+                      <select
+                        value={currentEpisodeId || ""}
+                        onChange={(e) => {
+                          setCurrentEpisodeId(e.target.value);
+                          setActiveEpisodeId(e.target.value);
+                        }}
+                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                      >
+                        <option value="">-- Legacy / Global File --</option>
+                        {episodes.filter(ep => ep.patientId === selectedPatientId).map(ep => (
+                          <option key={ep.id} value={ep.id}>
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </div>
 
                 {activeAutofetchedTeethList.length > 0 && (
@@ -972,7 +1059,6 @@ function TreatmentPlanClientOnly() {
                     + Add Tooth Treatment
                   </button>
                 </div>
-
                 <div className="rounded-2xl border border-slate-200 overflow-visible bg-white shadow-xs">
                   <table className="w-full text-left">
                     <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
@@ -990,7 +1076,6 @@ function TreatmentPlanClientOnly() {
                         const matchingProcedures = proceduresMaster.filter((m) =>
                           (m.name || "").toLowerCase().includes(inputLower)
                         );
-
                         return (
                           <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
                             <td className="p-3 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
@@ -1026,7 +1111,6 @@ function TreatmentPlanClientOnly() {
                                   }}
                                   className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-600 font-semibold shadow-2xs text-slate-900"
                                 />
-
                                 {activeDropdownRowId === row.id && (
                                   <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-1.5">
                                     <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 text-[10px] text-slate-500 font-bold">
@@ -1042,7 +1126,6 @@ function TreatmentPlanClientOnly() {
                                         ✕
                                       </button>
                                     </div>
-
                                     {matchingProcedures.length === 0 ? (
                                       <div
                                         onMouseDown={(e) => {
@@ -1112,7 +1195,6 @@ function TreatmentPlanClientOnly() {
                     </span>
                     <strong className="font-mono text-base font-extrabold text-slate-900">₹{estimatedTotalCost}</strong>
                   </div>
-
                   <div className="flex items-center gap-2">
                     <label className="text-xs font-bold text-slate-600">Discount (₹):</label>
                     <input
@@ -1127,7 +1209,6 @@ function TreatmentPlanClientOnly() {
                       className="w-28 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 text-right"
                     />
                   </div>
-
                   <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-2 shadow-2xs">
                     <span className="text-emerald-800 font-extrabold uppercase text-[10px] tracking-wider block mb-0.5">
                       Final Treatment Cost:
@@ -1151,21 +1232,30 @@ function TreatmentPlanClientOnly() {
                   Cancel
                 </button>
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => handleSaveTreatmentPlan(false)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
-                  >
-                    <Save className="size-3.5" />
-                    Save Treatment Plan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSaveTreatmentPlan(true)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer"
-                  >
-                    Save & Proceed to Digital Consent →
-                  </button>
+                  {!isHistoricalReadOnly ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveTreatmentPlan(false)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                      >
+                        <Save className="size-3.5" />
+                        Save Treatment Plan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveTreatmentPlan(true)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer"
+                      >
+                        Save & Proceed to Digital Consent →
+                      </button>
+                    </>
+                  ) : (
+                    <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                      <FolderOpen className="size-4" />
+                      Plan Locked (Historical Archive)
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -1185,7 +1275,6 @@ function TreatmentPlanClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
-
             <div className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
               <div className="text-center border-b border-border/60 pb-3">
                 <p className="font-extrabold text-base text-foreground">Dr. Ghule Dental Care & Root Canal Centre</p>
@@ -1196,7 +1285,6 @@ function TreatmentPlanClientOnly() {
                   1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai · Ph: 9067801333
                 </p>
               </div>
-
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
                 return (
@@ -1204,6 +1292,9 @@ function TreatmentPlanClientOnly() {
                     <div>
                       <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingPlan.patientName || "Unknown"}</strong></p>
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingPlan.registrationId || "—"}</span></p>
+                      {viewingPlan.episodeId && (
+                        <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewingPlan.episodeId}</span></p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">Date:</span> {viewingPlan.date}</p>
@@ -1212,7 +1303,6 @@ function TreatmentPlanClientOnly() {
                   </div>
                 );
               })()}
-
               <table className="w-full text-left border border-border/60">
                 <thead className="bg-muted/50 text-[10px] uppercase font-bold text-muted-foreground border-b border-border/60">
                   <tr>
@@ -1233,7 +1323,6 @@ function TreatmentPlanClientOnly() {
                   ))}
                 </tbody>
               </table>
-
               <div className="space-y-1 text-right text-xs pt-2 border-t border-border/60">
                 <p><span className="text-muted-foreground">Estimated Total:</span> <span className="font-mono font-bold">₹{viewingPlan.estimatedTotal}</span></p>
                 {viewingPlan.discount > 0 && (
@@ -1241,13 +1330,11 @@ function TreatmentPlanClientOnly() {
                 )}
                 <p className="font-bold text-sm"><span className="text-foreground">Final Treatment Cost:</span> <span className="font-mono text-emerald-600 font-extrabold">₹{viewingPlan.finalTreatmentCost}</span></p>
               </div>
-
               <div className="pt-4 text-right border-t border-slate-100">
                 <p className="text-[10px] text-muted-foreground">Consulting Dental Surgeon</p>
                 <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
-
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
