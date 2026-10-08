@@ -49,7 +49,6 @@ import {
   syncPatientsFromCloud,
   upsertPatientToCloud,
   sendHeadlessWhatsApp,
-  // Phase 3 Episode Imports
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
@@ -183,7 +182,7 @@ export function ClinicalRecordsPage() {
 
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
-  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 3
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); 
   const [loading, setLoading] = useState(true);
   
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
@@ -236,7 +235,6 @@ export function ClinicalRecordsPage() {
     return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
   });
 
-  // Phase 3 Episode State
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => getActiveEpisodeId());
 
   // Form Fields
@@ -282,7 +280,6 @@ export function ClinicalRecordsPage() {
   }>({});
   const [clinicalNotes, setClinicalNotes] = useState("");
 
-  // Live broadcast of charted teeth to Treatment Planning
   const broadcastChartedTeeth = (data: Record<string, any>) => {
     const activeTeeth = Object.keys(data)
       .filter((k) => data[k]?.selected)
@@ -292,9 +289,6 @@ export function ClinicalRecordsPage() {
     window.dispatchEvent(new Event("clinic_charted_teeth_changed"));
   };
 
-  // ==========================================
-  // VOICE DICTATION LOGIC (WEB SPEECH API)
-  // ==========================================
   const [listeningField, setListeningField] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -363,9 +357,6 @@ export function ClinicalRecordsPage() {
     }
   };
 
-  // ==========================================
-  // HEADLESS WHATSAPP SHARING
-  // ==========================================
   const handleShareRecordWhatsApp = async (rec: ClinicalRecord) => {
     if (!rec) return;
     const pat = patients.find((p) => String(p.id) === String(rec.patientId));
@@ -390,130 +381,148 @@ export function ClinicalRecordsPage() {
     }
   };
 
+  // --- SAFEGUARDED LOAD EXISTING EXAM FUNCTION ---
   const loadExistingRecordIntoForm = (rec: ClinicalRecord) => {
-    setEditingRecordId(rec.id);
-    syncGlobalPatientId(rec.patientId);
-    setCurrentEpisodeId(rec.episodeId || null); // Load Episode Context
-    setActiveEpisodeId(rec.episodeId || null);
-    
-    setExamActiveTab("history");
-    setChiefComplaint(rec.chiefComplaint || "");
-    setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
-    setSelectedMedicalHistory(rec.pastMedicalHistory || []);
-    setMedications(rec.medications || "");
-    setPhysicianName(rec.physicianName || "");
-    setPhysicianContact(rec.physicianContact || "");
-    setPastDentalHistory(rec.pastDentalHistory || "");
-    setExtraoralExam(rec.extraoralExamination || "");
-    
-    const oData = rec.odontogramData || {};
-    setOdontogramData(oData);
-    broadcastChartedTeeth(oData);
-    
-    const keys = Object.keys(oData);
-    setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
-    
-    if (rec.dentitionType === "Edentulous") {
-      setMaxillaArchState("Edentulous");
-      setMandibleArchState("Edentulous");
-    } else {
-      setMaxillaArchState(rec.softTissueExamination?.includes("Maxilla: Edentulous") ? "Edentulous" : "Dentulous");
-      setMandibleArchState(rec.softTissueExamination?.includes("Mandible: Edentulous") ? "Edentulous" : "Dentulous");
+    try {
+      setEditingRecordId(rec.id);
+      syncGlobalPatientId(rec.patientId);
+      setCurrentEpisodeId(rec.episodeId || null); 
+      setActiveEpisodeId(rec.episodeId || null);
+      
+      setExamActiveTab("history");
+      setChiefComplaint(rec.chiefComplaint || "");
+      setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
+      setSelectedMedicalHistory(rec.pastMedicalHistory || []);
+      setMedications(rec.medications || "");
+      setPhysicianName(rec.physicianName || "");
+      setPhysicianContact(rec.physicianContact || "");
+      setPastDentalHistory(rec.pastDentalHistory || "");
+      setExtraoralExam(rec.extraoralExamination || "");
+      
+      const oData = rec.odontogramData || {};
+      setOdontogramData(oData);
+      broadcastChartedTeeth(oData);
+      
+      const keys = Object.keys(oData);
+      setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
+      
+      if (rec.dentitionType === "Edentulous") {
+        setMaxillaArchState("Edentulous");
+        setMandibleArchState("Edentulous");
+      } else {
+        setMaxillaArchState(rec.softTissueExamination?.includes("Maxilla: Edentulous") ? "Edentulous" : "Dentulous");
+        setMandibleArchState(rec.softTissueExamination?.includes("Mandible: Edentulous") ? "Edentulous" : "Dentulous");
+      }
+      
+      setPeriodontalNotes(rec.periodontalStatus || "");
+      setOcclusionNotes(rec.occlusion || "");
+      setOrthodonticFindings(rec.orthodonticFindings || []);
+      setDiagnosisList(rec.diagnosis || []);
+      setClinicalNotes(rec.clinicalNotes || "");
+      setVitals(rec.vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
+      
+      const rads = rec.investigations?.radiographs || [];
+      const plainRads = rads.filter((r) => r && typeof r === 'string' && !r.startsWith("IOPA:") && !r.startsWith("CBCT:"));
+      setSelectedRadiographs(plainRads);
+      
+      const iopaEntry = rads.find((r) => r && typeof r === 'string' && r.startsWith("IOPA:"));
+      if (iopaEntry) {
+        const teethStr = iopaEntry.replace("IOPA: Teeth ", "").trim();
+        setIopaTeeth(teethStr ? teethStr.split(", ") : []);
+      } else {
+        setIopaTeeth([]);
+      }
+      
+      setSelectedBloodTests(rec.investigations?.blood || []);
+    } catch (e) {
+      console.error("Clinical Record Map Error: Handled gracefully.", e);
+    } finally {
+      setIsFormOpen(true);
     }
-    
-    setPeriodontalNotes(rec.periodontalStatus || "");
-    setOcclusionNotes(rec.occlusion || "");
-    setOrthodonticFindings(rec.orthodonticFindings || []);
-    setDiagnosisList(rec.diagnosis || []);
-    setClinicalNotes(rec.clinicalNotes || "");
-    setVitals(rec.vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
-    
-    const rads = rec.investigations?.radiographs || [];
-    const plainRads = rads.filter((r) => !r.startsWith("IOPA:") && !r.startsWith("CBCT:"));
-    setSelectedRadiographs(plainRads);
-    const iopaEntry = rads.find((r) => r.startsWith("IOPA:"));
-    if (iopaEntry) {
-      const teethStr = iopaEntry.replace("IOPA: Teeth ", "").trim();
-      setIopaTeeth(teethStr ? teethStr.split(", ") : []);
-    } else {
-      setIopaTeeth([]);
-    }
-    
-    setSelectedBloodTests(rec.investigations?.blood || []);
-    setIsFormOpen(true);
   };
 
+  // --- SAFEGUARDED OPEN NEW EXAM FUNCTION ---
   const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
-    const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
-    if (pId) {
-      syncGlobalPatientId(pId);
-      
-      // Auto-load current active episode
-      const patEps = episodes.filter(e => e.patientId === pId);
-      const activeEp = patEps.find(e => e.status === "Active") || 
-                       patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-      if (activeEp) {
-        setCurrentEpisodeId(activeEp.id);
-        setActiveEpisodeId(activeEp.id);
-      }
+    try {
+      const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+      if (pId) {
+        syncGlobalPatientId(pId);
+        
+        // Auto-load current active episode (Protected against invalid Dates)
+        const patEps = episodes.filter(e => String(e.patientId) === String(pId));
+        const activeEp = patEps.find(e => e.status === "Active") || 
+                         (patEps.length > 0 ? [...patEps].sort((a, b) => {
+                            const d1 = new Date(b.startDate || 0).getTime();
+                            const d2 = new Date(a.startDate || 0).getTime();
+                            return (isNaN(d1) ? 0 : d1) - (isNaN(d2) ? 0 : d2);
+                         })[0] : undefined);
+                         
+        if (activeEp) {
+          setCurrentEpisodeId(activeEp.id);
+          setActiveEpisodeId(activeEp.id);
+        }
 
-      const existingTodayId = getSameDayClinicalRecordId(currentRecs, pId);
-      if (existingTodayId) {
-        const existingRecord = currentRecs.find((r) => r.id === existingTodayId);
-        if (existingRecord) {
-          loadExistingRecordIntoForm(existingRecord);
-          return;
+        const existingTodayId = getSameDayClinicalRecordId(currentRecs, pId);
+        if (existingTodayId) {
+          const existingRecord = currentRecs.find((r) => r.id === existingTodayId);
+          if (existingRecord) {
+            loadExistingRecordIntoForm(existingRecord);
+            return; // Load existing handles the setIsFormOpen(true)
+          }
         }
       }
-    }
-    
-    setEditingRecordId(null);
-    setExamActiveTab("history");
-    setChiefComplaint("");
-    setHistoryOfPresentIllness("");
-    
-    const existingPat = patients.find(p => String(p.id) === String(pId));
-    let prefilledMedical: string[] = [];
-    if (existingPat && (existingPat as any).medicalHistory) {
-      const mHist = (existingPat as any).medicalHistory;
-      if (Array.isArray(mHist)) prefilledMedical = mHist;
-      else if (typeof mHist === "string") {
-        prefilledMedical = mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+      
+      setEditingRecordId(null);
+      setExamActiveTab("history");
+      setChiefComplaint("");
+      setHistoryOfPresentIllness("");
+      
+      const existingPat = patients.find(p => String(p.id) === String(pId));
+      let prefilledMedical: string[] = [];
+      if (existingPat && (existingPat as any).medicalHistory) {
+        const mHist = (existingPat as any).medicalHistory;
+        if (Array.isArray(mHist)) prefilledMedical = mHist;
+        else if (typeof mHist === "string") {
+          prefilledMedical = mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+        }
       }
+      setSelectedMedicalHistory(prefilledMedical);
+      setMedications("");
+      setPhysicianName("");
+      setPhysicianContact("");
+      setPastDentalHistory("");
+      setExtraoralExam("");
+      setDentitionType("Adult");
+      setMaxillaArchState("Dentulous");
+      setMandibleArchState("Dentulous");
+      setOdontogramData({});
+      broadcastChartedTeeth({});
+      setActiveTooth(null);
+      setManualToothInput("");
+      setIopaTeeth([]);
+      setSelectedRadiographs([]);
+      setCbctSelection("");
+      setCbctToothNo("");
+      setSelectedBloodTests([]);
+      setOtherBloodTest("");
+      setOtherRadiograph("");
+      setVitals({ heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
+      setPeriodontalNotes("");
+      setOcclusionNotes("");
+      setOrthodonticFindings([]);
+      setOtherOrthoFinding("");
+      setDiagnosisList([]);
+      setPrognosisData({});
+      setClinicalNotes("");
+      setToothConditionSearch("");
+      setImplantChecklist(
+        implantChecklist.map((item) => ({ ...item, checked: false, value: "" }))
+      );
+    } catch (err) {
+      console.error("Clinical Record Init Error: Handled gracefully.", err);
+    } finally {
+      setIsFormOpen(true);
     }
-    setSelectedMedicalHistory(prefilledMedical);
-    setMedications("");
-    setPhysicianName("");
-    setPhysicianContact("");
-    setPastDentalHistory("");
-    setExtraoralExam("");
-    setDentitionType("Adult");
-    setMaxillaArchState("Dentulous");
-    setMandibleArchState("Dentulous");
-    setOdontogramData({});
-    broadcastChartedTeeth({});
-    setActiveTooth(null);
-    setManualToothInput("");
-    setIopaTeeth([]);
-    setSelectedRadiographs([]);
-    setCbctSelection("");
-    setCbctToothNo("");
-    setSelectedBloodTests([]);
-    setOtherBloodTest("");
-    setOtherRadiograph("");
-    setVitals({ heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
-    setPeriodontalNotes("");
-    setOcclusionNotes("");
-    setOrthodonticFindings([]);
-    setOtherOrthoFinding("");
-    setDiagnosisList([]);
-    setPrognosisData({});
-    setClinicalNotes("");
-    setToothConditionSearch("");
-    setImplantChecklist(
-      implantChecklist.map((item) => ({ ...item, checked: false, value: "" }))
-    );
-    setIsFormOpen(true);
   };
 
   useEffect(() => {
@@ -521,7 +530,7 @@ export function ClinicalRecordsPage() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         const cloudRecs = await syncClinicalRecordsFromCloud().catch(() => []);
-        const cloudEps = await syncEpisodesFromCloud().catch(() => []); // Fetch Episodes
+        const cloudEps = await syncEpisodesFromCloud().catch(() => []); 
         
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setRecords(cloudRecs || []);
@@ -560,7 +569,7 @@ export function ClinicalRecordsPage() {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
       if (lockedId) {
         syncGlobalPatientId(lockedId);
-        setCurrentEpisodeId(getActiveEpisodeId()); // Sync active episode
+        setCurrentEpisodeId(getActiveEpisodeId()); 
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_exam");
       if (autoOpen === "true") {
@@ -850,7 +859,7 @@ export function ClinicalRecordsPage() {
     
     const newRecord: ClinicalRecord = {
       id: recordId,
-      episodeId: currentEpisodeId || undefined, // Attaching Episode ID securely
+      episodeId: currentEpisodeId || undefined, 
       patientId: selectedPatientId,
       date: recordDate,
       chiefComplaint,
@@ -997,7 +1006,6 @@ export function ClinicalRecordsPage() {
     c.toLowerCase().includes(toothConditionSearch.toLowerCase())
   );
 
-  // Time Machine Read-Only Detection
   const activeEp = episodes.find(e => e.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
 
