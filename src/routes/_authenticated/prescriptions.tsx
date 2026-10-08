@@ -22,6 +22,7 @@ import {
   Share2,
   Loader2,
   CalendarCheck,
+  FolderOpen
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -36,6 +37,11 @@ import {
   deletePrescriptionFromCloud,
   getSameDayRecordId,
   sendHeadlessWhatsApp,
+  // Phase 3 Episode Imports
+  EpisodeRecord,
+  getActiveEpisodeId,
+  setActiveEpisodeId,
+  syncEpisodesFromCloud
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -377,17 +383,14 @@ function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
     (raw.instructions && String(raw.instructions).toLowerCase().includes("before")
       ? "Before Food"
       : "After Food");
-
   let specInst = raw.specificInstructions ?? raw.instructions ?? "";
   if (specInst === "After Food" || specInst === "Before Food") {
     specInst = "";
   }
-
   const custom: Record<string, string> = { ...(raw.customFields || {}) };
   if (raw.drugInteractions && !custom.drugInteractions) custom.drugInteractions = raw.drugInteractions;
   if (raw.dosagePerKg && !custom.dosagePerKg) custom.dosagePerKg = raw.dosagePerKg;
   if (raw.dosageByAge && !custom.dosageByAge) custom.dosageByAge = raw.dosageByAge;
-
   return {
     id: raw.id || `med_${idx}_${Date.now()}`,
     name: raw.name || "",
@@ -406,14 +409,13 @@ function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
 
 export function PrescriptionsPage() {
   const navigate = useNavigate();
-
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 3
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
-
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
-
+  
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -488,13 +490,18 @@ export function PrescriptionsPage() {
     }
   });
 
+  // Phase 3 Episode State
+  const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return getActiveEpisodeId();
+  });
+
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
   
   // RELOCATED RECALL PERIOD STATE (Replacing Next Review Visit Date)
   const [recallPeriodPreset, setRecallPeriodPreset] = useState<string>("1 week");
   const [specificRecallDate, setSpecificRecallDate] = useState<string>("");
-
   const [medSearch, setMedSearch] = useState("");
   const [isMedDropdownOpen, setIsMedDropdownOpen] = useState(false);
   const [selectedMed, setSelectedMed] = useState<MedicineMasterItem | null>(null);
@@ -526,14 +533,12 @@ export function PrescriptionsPage() {
   const calculateTargetRecallDate = (): string => {
     if (specificRecallDate) return specificRecallDate;
     if (recallPeriodPreset === "No strict recall") return "No strict recall";
-
     const d = new Date();
     if (recallPeriodPreset === "1 week") d.setDate(d.getDate() + 7);
     else if (recallPeriodPreset === "2 weeks") d.setDate(d.getDate() + 14);
     else if (recallPeriodPreset === "1 month") d.setMonth(d.getMonth() + 1);
     else if (recallPeriodPreset === "3 months") d.setMonth(d.getMonth() + 3);
     else if (recallPeriodPreset === "6 months") d.setMonth(d.getMonth() + 6);
-
     return d.toISOString().split("T")[0];
   };
 
@@ -541,6 +546,11 @@ export function PrescriptionsPage() {
     setEditingPrescriptionId(rx.id);
     setSelectedPatientId(rx.patientId);
     setActivePatientId(rx.patientId);
+    
+    // Episode Context Sync
+    setCurrentEpisodeId(rx.episodeId || null);
+    setActiveEpisodeId(rx.episodeId || null);
+
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", rx.patientId);
     }
@@ -562,7 +572,6 @@ export function PrescriptionsPage() {
       setRecallPeriodPreset("1 week");
       setSpecificRecallDate("");
     }
-
     resetMedBuilder();
     setIsModalOpen(true);
   };
@@ -579,12 +588,25 @@ export function PrescriptionsPage() {
     if (pId && typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", pId);
     }
-
+    
     if (pId) {
+      // Auto-fetch active episode
+      const safeEps = Array.isArray(episodes) ? episodes : [];
+      const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
+      const activeEp = patEps.find(e => e.status === "Active") || 
+                       (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0] : undefined);
+                       
+      if (activeEp) {
+        setCurrentEpisodeId(activeEp.id);
+        setActiveEpisodeId(activeEp.id);
+      } else {
+        setCurrentEpisodeId(null);
+        setActiveEpisodeId(null);
+      }
+
       const existingTodayId = (typeof getSameDayRecordId === "function")
         ? getSameDayRecordId(currentRxs, pId)
         : getSameDayPrescriptionIdFallback(currentRxs, pId);
-
       if (existingTodayId) {
         const existingRx = currentRxs.find((rx) => rx.id === existingTodayId);
         if (existingRx) {
@@ -593,7 +615,6 @@ export function PrescriptionsPage() {
         }
       }
     }
-
     setEditingPrescriptionId(null);
     setItems([]);
     setSpecialInstructions("");
@@ -612,11 +633,13 @@ export function PrescriptionsPage() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         const cloudRxs = await syncPrescriptionsFromCloud().catch(() => []);
+        const cloudEps = await syncEpisodesFromCloud().catch(() => []); // Fetch Episodes
         const settingsRes = await supabase.from("clinic_settings").select("*").catch(() => ({ data: null }));
-
+        
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setPrescriptions(cloudRxs || []);
-
+        setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
+        
         if (settingsRes?.data) {
           settingsRes.data.forEach((row: any) => {
             if (row.key === "formulary_columns" && Array.isArray(row.value)) {
@@ -665,6 +688,7 @@ export function PrescriptionsPage() {
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
+        setCurrentEpisodeId(getActiveEpisodeId()); // Sync episode
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_prescription");
       if (autoOpen === "true") {
@@ -684,16 +708,24 @@ export function PrescriptionsPage() {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
       }
+      setCurrentEpisodeId(getActiveEpisodeId());
       openNewPrescription(lockedId || "", prescriptions);
     };
-
+    
+    const handlePatientChange = () => {
+      setCurrentEpisodeId(getActiveEpisodeId());
+    };
+    
     window.addEventListener("clinic_trigger_prescription_modal", handleTrigger);
-    return () => window.removeEventListener("clinic_trigger_prescription_modal", handleTrigger);
+    window.addEventListener("clinic_active_patient_changed", handlePatientChange);
+    return () => {
+      window.removeEventListener("clinic_trigger_prescription_modal", handleTrigger);
+      window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
+    };
   }, [prescriptions]);
 
-  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
   const activePatientWeight = activePatient
-    ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
+    ? (activePatient as any).weight || patientWeights[activePatient?.id] || ""
     : "";
 
   const saveFormularyDropdowns = async (updated: FormularyDropdownsConfig) => {
@@ -745,7 +777,6 @@ export function PrescriptionsPage() {
     setEditingDropdownIdx(null);
     setEditingDropdownText("");
     await saveFormularyDropdowns(updated);
-
     if (category === "types" && medType === oldVal) setMedType(val);
     if (category === "frequencies" && medFrequency === oldVal) setMedFrequency(val);
     if (category === "durations" && medDuration === oldVal) setMedDuration(val);
@@ -769,7 +800,6 @@ export function PrescriptionsPage() {
       [category]: updatedList,
     };
     await saveFormularyDropdowns(updated);
-
     if (category === "types" && medType === optToRemove) setMedType(updatedList[0] || "Tablet");
     if (category === "frequencies" && medFrequency === optToRemove) setMedFrequency(updatedList[0] || "1-0-1");
     if (category === "durations" && medDuration === optToRemove) setMedDuration(updatedList[0] || "5 days");
@@ -795,7 +825,6 @@ export function PrescriptionsPage() {
       alert("Please select or enter a medicine name first.");
       return;
     }
-
     const updatedMedObj: MedicineMasterItem = {
       id: selectedMed?.id || `med_${Date.now()}`,
       name: medNameClean,
@@ -810,25 +839,20 @@ export function PrescriptionsPage() {
       instructions: medInstructions.trim(),
       customFields: { ...medCustomFields },
     };
-
     const existingIdx = medicinesMaster.findIndex(
       (m) => m.id === selectedMed?.id || m.name.toLowerCase() === medNameClean.toLowerCase()
     );
-
     let updatedMasterList: MedicineMasterItem[];
     if (existingIdx >= 0) {
       updatedMasterList = medicinesMaster.map((m, i) => (i === existingIdx ? updatedMedObj : m));
     } else {
       updatedMasterList = [updatedMedObj, ...medicinesMaster];
     }
-
     const sortedMasterList = sortMedicinesAlphabetically(updatedMasterList);
-
     setMedicinesMaster(sortedMasterList);
     setSelectedMed(updatedMedObj);
     localStorage.setItem(MEDICINES_KEY, JSON.stringify(sortedMasterList));
     localStorage.setItem(MEDICINES_STORAGE_KEY, JSON.stringify(sortedMasterList));
-
     try {
       await supabase.from("clinic_settings").upsert({
         key: "medicines",
@@ -838,7 +862,6 @@ export function PrescriptionsPage() {
     } catch (e) {
       console.error("Failed to sync updated medicine to cloud:", e);
     }
-
     setMasterSavedFeedback(true);
     setTimeout(() => setMasterSavedFeedback(false), 2500);
   };
@@ -848,13 +871,11 @@ export function PrescriptionsPage() {
       alert("Please select or enter a medicine name.");
       return;
     }
-
     const medName = selectedMed ? selectedMed.name : medSearch.trim();
     const cleanInstructions = medInstructions.trim();
     const combinedInstructions = cleanInstructions
       ? `${medTiming}, ${cleanInstructions}`
       : medTiming;
-
     const newItem: PrescriptionItem = {
       medicineName: medName,
       type: (medType || "Tablet") as any,
@@ -863,7 +884,6 @@ export function PrescriptionsPage() {
       duration: medDuration,
       instructions: combinedInstructions,
     };
-
     if (editingItemIdx !== null) {
       setItems(items.map((it, idx) => (idx === editingItemIdx ? newItem : it)));
     } else {
@@ -875,18 +895,15 @@ export function PrescriptionsPage() {
   const handleEditAddedItem = (idx: number) => {
     const it = items[idx];
     setEditingItemIdx(idx);
-
     const matchedMaster = medicinesMaster.find(
       (m) => m.name.toLowerCase() === it.medicineName.toLowerCase()
     );
-
     setSelectedMed(matchedMaster || null);
     setMedSearch(it.medicineName);
     setMedType(it.type || matchedMaster?.type || "Tablet");
     setMedDosage(it.dosage === "As directed" ? "" : it.dosage);
     setMedFrequency(it.frequency || "1-0-1");
     setMedDuration(it.duration || "5 days");
-
     const rawInst = it.instructions || "";
     const matchedTiming = formularyDropdowns.timings.find((t) =>
       rawInst.toLowerCase().startsWith(t.toLowerCase())
@@ -902,7 +919,6 @@ export function PrescriptionsPage() {
       setMedTiming("After Food");
       setMedInstructions(rawInst.replace(/^After Food,?\s*/i, ""));
     }
-
     setMedCustomFields({ ...(matchedMaster?.customFields || {}) });
   };
 
@@ -914,7 +930,6 @@ export function PrescriptionsPage() {
   const handleSavePrescription = async (proceedToTreatmentPlan: boolean = false) => {
     const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
-
     if (!patId) {
       alert("Please select a patient first.");
       return;
@@ -923,12 +938,11 @@ export function PrescriptionsPage() {
       alert("Please prescribe at least one medication.");
       return;
     }
-
     const calculatedRecall = calculateTargetRecallDate();
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
-
     const newRx: any = {
       id: rxId,
+      episodeId: currentEpisodeId || undefined, // Attaching Episode ID securely
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
@@ -938,17 +952,14 @@ export function PrescriptionsPage() {
       nextVisit: calculatedRecall,
       recallPeriod: recallPeriodPreset,
     };
-
     await upsertPrescriptionToCloud(newRx);
     const updatedList = await syncPrescriptionsFromCloud();
     setPrescriptions(updatedList);
-
     setActivePatientId(patId);
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", patId);
     }
     setIsModalOpen(false);
-
     if (proceedToTreatmentPlan) {
       if (typeof window !== "undefined") {
         localStorage.setItem("clinic_auto_open_treatment_plan", "true");
@@ -977,13 +988,11 @@ export function PrescriptionsPage() {
           `${idx + 1}. *${m.medicineName}* (${m.dosage || "Std"})\n   • Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Duration: ${m.duration}\n   • Instructions: ${m.instructions}`
       )
       .join("\n\n");
-
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${
       rx.instructions ? `*Special Advice:* ${rx.instructions}\n` : ""
     }${
       rx.nextVisit ? `*Recall / Next Review:* ${rx.nextVisit}\n` : ""
     }\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-
     setIsSendingWa(rx.id);
     const success = await sendHeadlessWhatsApp(phone, message);
     setIsSendingWa(null);
@@ -1002,20 +1011,22 @@ export function PrescriptionsPage() {
       m.name.toLowerCase().includes(medSearch.toLowerCase())
     )
   );
-
   const visibleReferenceColumns = formularyColumns.filter((col) => col.showInRxReference);
-
+  
+  const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
   const filteredPrescriptions = prescriptions.filter((rx) => {
+    if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(rx.patientId));
-    const term = searchTerm.toLowerCase();
     const patName = pat?.name || rx.patientName || "";
     const regId = pat?.registrationId || "";
+    const epId = rx.episodeId || "";
     const medsText = rx.items?.map((i) => i.medicineName).join(" ").toLowerCase() || "";
     return (
-      patName.toLowerCase().includes(term) ||
-      regId.toLowerCase().includes(term) ||
-      (rx.date || "").includes(term) ||
-      medsText.includes(term)
+      patName.toLowerCase().includes(safeSearchTerm) ||
+      regId.toLowerCase().includes(safeSearchTerm) ||
+      (rx.date || "").includes(safeSearchTerm) ||
+      epId.toLowerCase().includes(safeSearchTerm) ||
+      medsText.includes(safeSearchTerm)
     );
   });
 
@@ -1025,6 +1036,10 @@ export function PrescriptionsPage() {
     durations: "3A. DURATION Dropdown Options",
     timings: "3B. TIMING Dropdown Options",
   };
+
+  // Time Machine Read-Only Detection
+  const activeEp = episodes.find(e => e.id === currentEpisodeId);
+  const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingPrescriptionId && !currentEpisodeId);
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -1040,7 +1055,6 @@ export function PrescriptionsPage() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
-
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
             type="button"
@@ -1077,7 +1091,7 @@ export function PrescriptionsPage() {
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-4 py-3.5 w-24">Date</th>
-                <th className="px-4 py-3.5 w-32">Reg ID</th>
+                <th className="px-4 py-3.5 w-32">Reg ID & Case</th>
                 <th className="px-5 py-3.5">Patient Details</th>
                 <th className="px-4 py-3.5">Medicines Prescribed</th>
                 <th className="px-4 py-3.5">Recall / Review</th>
@@ -1104,9 +1118,15 @@ export function PrescriptionsPage() {
                     <tr key={rx.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{rx.date}</td>
                       <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                        <span className="inline-block bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                           {pat?.registrationId || rx.registrationId || "—"}
                         </span>
+                        {/* Phase 3 Episode ID in Ledger */}
+                        {rx.episodeId && (
+                          <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rx.episodeId}>
+                            {rx.episodeId}
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
@@ -1158,6 +1178,17 @@ export function PrescriptionsPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
+            
+            {/* Phase 3 Time Machine Banner */}
+            {isHistoricalReadOnly && (
+              <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-xl shrink-0 -mx-2 -mt-2 mb-2">
+                <Clock className="size-4 shrink-0" />
+                <span className="text-[11px] font-extrabold uppercase tracking-wider">
+                  Time Machine Mode: You are viewing a historical or closed episode. This prescription is locked (Read-Only) to prevent overwriting past data.
+                </span>
+              </div>
+            )}
+
             {/* Modal Top Header - SUBTITLE REMOVED */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
@@ -1175,308 +1206,387 @@ export function PrescriptionsPage() {
               </button>
             </div>
 
-            {/* Patient Header Card */}
-            <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-              <div className="flex-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                  Selected Patient Profile
-                </span>
-                {activePatient ? (
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
-                    <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
-                      Reg: {activePatient.registrationId}
-                    </span>
-                    <span className="text-slate-600 font-semibold text-xs">
-                      · {activePatient.age} yrs · {activePatient.gender}
-                      {activePatientWeight ? ` · ${activePatientWeight} kg` : ""}
-                    </span>
-                  </div>
-                ) : (
-                  <p className="text-destructive font-bold">No patient locked in.</p>
-                )}
-              </div>
-
-              <div className="w-full sm:w-72">
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                  Change Patient
-                </label>
-                <select
-                  value={selectedPatientId}
-                  onChange={(e) => {
-                    setSelectedPatientId(e.target.value);
-                    setActivePatientId(e.target.value);
-                    if (typeof window !== "undefined") {
-                      localStorage.setItem("clinic_active_patient_id", e.target.value);
-                    }
-                  }}
-                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
-                >
-                  <option value="">-- Choose Patient --</option>
-                  {patients.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.registrationId})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* 1-CLICK PRESCRIPTION KITS */}
-            <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-2.5 shadow-xs">
-              <div className="flex items-center gap-1.5 border-b border-indigo-100 pb-2">
-                <Sparkles className="size-4 text-indigo-600" />
-                <span className="font-extrabold text-[11px] uppercase tracking-wider text-indigo-900">
-                  1-Click Prescription Kits
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {PRESCRIPTION_KITS.map(kit => (
-                   <button
-                     key={kit.id}
-                     type="button"
-                     onClick={() => handleApplyKit(kit.items)}
-                     className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-lg text-[10px] font-bold transition shadow-2xs cursor-pointer"
-                   >
-                     <Pill className="size-3" />
-                     {kit.name}
-                   </button>
-                ))}
-              </div>
-            </div>
-
-            {/* STREAMLINED MEDICATION BUILDER */}
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4 shadow-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-                <div className="flex items-center gap-2">
-                  <span className="p-1 rounded-lg bg-indigo-50 text-indigo-600 font-bold">
-                    <Plus className="size-4" />
+            <div className={`space-y-4 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+              {/* Patient Header Card */}
+              <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
+                    Selected Patient Profile
                   </span>
-                  <h3 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider">
-                    {editingItemIdx !== null ? `Editing Medication Row #${editingItemIdx + 1}` : "Add Medication to Rx Slip"}
-                  </h3>
-                  {selectedMed && (
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      Autofilled from Formulary
-                    </span>
+                  {activePatient ? (
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
+                      <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                        Reg: {activePatient.registrationId}
+                      </span>
+                      <span className="text-slate-600 font-semibold text-xs">
+                        · {activePatient.age} yrs · {activePatient.gender}
+                        {activePatientWeight ? ` · ${activePatientWeight} kg` : ""}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-destructive font-bold">No patient locked in.</p>
                   )}
                 </div>
-
-                {editingItemIdx !== null && (
-                  <button
-                    type="button"
-                    onClick={resetMedBuilder}
-                    className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-                  >
-                    Cancel Row Edit
-                  </button>
-                )}
-              </div>
-
-              {/* Inline Dropdown Options Manager Card */}
-              {activeDropdownManager && (
-                <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2.5 shadow-xs">
-                  <div className="flex items-center justify-between border-b border-blue-200 pb-2">
-                    <span className="font-bold text-xs text-blue-900 flex items-center gap-1.5">
-                      <Settings2 className="size-3.5" />
-                      Manage {dropdownCategoryTitles[activeDropdownManager]}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setActiveDropdownManager(null)}
-                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      placeholder={`Add new option to ${activeDropdownManager}...`}
-                      value={newDropdownOptionText}
-                      onChange={(e) => setNewDropdownOptionText(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleAddDropdownOption(activeDropdownManager);
-                        }
-                      }}
-                      className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-500 font-medium"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleAddDropdownOption(activeDropdownManager)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 cursor-pointer"
-                    >
-                      <Plus className="size-3.5" />
-                      Add Option
-                    </button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {formularyDropdowns[activeDropdownManager].map((opt, optIdx) => {
-                      const isEditingOpt = editingDropdownIdx === optIdx;
-                      return (
-                        <span
-                          key={optIdx}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold shadow-2xs text-slate-800"
-                        >
-                          {isEditingOpt ? (
-                            <>
-                              <input
-                                type="text"
-                                value={editingDropdownText}
-                                onChange={(e) => setEditingDropdownText(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    handleSaveEditDropdownOption(activeDropdownManager, optIdx);
-                                  }
-                                }}
-                                className="w-28 rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs outline-none font-bold"
-                                autoFocus
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleSaveEditDropdownOption(activeDropdownManager, optIdx)
-                                }
-                                className="text-emerald-600 font-bold cursor-pointer"
-                              >
-                                ✓
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingDropdownIdx(null)}
-                                className="text-slate-400 font-bold cursor-pointer"
-                              >
-                                ×
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <span>{opt}</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingDropdownIdx(optIdx);
-                                  setEditingDropdownText(opt);
-                                }}
-                                title="Edit Option"
-                                className="text-amber-600 hover:text-amber-700 ml-1 cursor-pointer font-bold"
-                              >
-                                ✎
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleDeleteDropdownOption(activeDropdownManager, optIdx)
-                                }
-                                title="Delete Option"
-                                className="text-rose-600 hover:text-rose-700 cursor-pointer font-extrabold"
-                              >
-                                ×
-                              </button>
-                            </>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* MEDICINE SEARCH & IDENTITY ROW */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="space-y-1 md:col-span-2">
-                  <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                    1. Search / Select Medicine (A–Z) *
-                  </label>
-                  <div className="relative">
-                    <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-                    <input
-                      type="text"
-                      placeholder="Type medicine name (e.g. Amoxicillin, Augmentin)..."
-                      value={medSearch}
-                      onFocus={() => setIsMedDropdownOpen(true)}
+                <div className="flex flex-col gap-2 w-full sm:w-72">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                      Change Patient
+                    </label>
+                    <select
+                      value={selectedPatientId}
                       onChange={(e) => {
-                        const val = e.target.value;
-                        setMedSearch(val);
-                        setIsMedDropdownOpen(true);
-                        const exact = medicinesMaster.find(
-                          (m) => m.name.toLowerCase() === val.trim().toLowerCase()
-                        );
-                        if (exact) {
-                          handleSelectMed(exact);
+                        setSelectedPatientId(e.target.value);
+                        setActivePatientId(e.target.value);
+                        if (typeof window !== "undefined") {
+                          localStorage.setItem("clinic_active_patient_id", e.target.value);
+                        }
+                        // Auto-sync episode
+                        const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
+                        const activeEp = patEps.find(ep => ep.status === "Active") || 
+                                         patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+                        if(activeEp) {
+                           setCurrentEpisodeId(activeEp.id);
+                           setActiveEpisodeId(activeEp.id);
                         } else {
-                          setSelectedMed(null);
+                           setCurrentEpisodeId(null);
+                           setActiveEpisodeId(null);
                         }
                       }}
-                      className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-8 py-2.5 text-xs outline-none focus:border-blue-600 font-bold shadow-2xs text-slate-900 transition-all focus:ring-2 focus:ring-blue-100"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setIsMedDropdownOpen(!isMedDropdownOpen)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
                     >
-                      <ChevronDown className="size-4" />
-                    </button>
+                      <option value="">-- Choose Patient --</option>
+                      {patients.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.registrationId})
+                        </option>
+                      ))}
+                    </select>
                   </div>
-
-                  {isMedDropdownOpen && (
-                    <div className="absolute z-30 max-h-48 w-[92%] max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 space-y-1 mt-1 shadow-xl">
-                      <div className="flex items-center justify-between px-2 py-1 text-[10px] text-slate-500 font-bold border-b border-slate-100">
-                        <span>Formulary Directory (Sorted A–Z):</span>
-                        <button
-                          type="button"
-                          onClick={() => setIsMedDropdownOpen(false)}
-                          className="hover:text-slate-900 cursor-pointer font-extrabold"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                      {filteredMedicines.length === 0 ? (
-                        <div className="p-2.5 text-xs text-slate-500 italic">
-                          Custom medicine: &quot;{medSearch}&quot; (Will be saved as new)
-                        </div>
-                      ) : (
-                        filteredMedicines.map((m) => (
-                          <div
-                            key={m.id}
-                            onClick={() => handleSelectMed(m)}
-                            className="p-2 hover:bg-blue-50 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
-                          >
-                            <div>
-                              <span className="font-bold text-slate-900">{m.name}</span>
-                              {(m.dosage || m.strength) && (
-                                <span className="text-[10px] text-slate-500 font-mono ml-2 font-semibold">
-                                  ({m.dosage || m.strength})
-                                </span>
-                              )}
-                            </div>
-                            <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                              {m.type} · {m.freq || m.frequency || "1-0-1"}
-                            </span>
-                          </div>
-                        ))
-                      )}
+                  
+                  {/* Phase 3 Episode Context Selector */}
+                  {selectedPatientId && (
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
+                      <select
+                        value={currentEpisodeId || ""}
+                        onChange={(e) => {
+                          setCurrentEpisodeId(e.target.value);
+                          setActiveEpisodeId(e.target.value);
+                        }}
+                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                      >
+                        <option value="">-- Legacy / Global File --</option>
+                        {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
+                          <option key={ep.id} value={ep.id}>
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   )}
                 </div>
+              </div>
 
-                {/* Type & Dosage */}
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
+              {/* 1-CLICK PRESCRIPTION KITS */}
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-2.5 shadow-xs">
+                <div className="flex items-center gap-1.5 border-b border-indigo-100 pb-2">
+                  <Sparkles className="size-4 text-indigo-600" />
+                  <span className="font-extrabold text-[11px] uppercase tracking-wider text-indigo-900">
+                    1-Click Prescription Kits
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {PRESCRIPTION_KITS.map(kit => (
+                     <button
+                       key={kit.id}
+                       type="button"
+                       onClick={() => handleApplyKit(kit.items)}
+                       className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-lg text-[10px] font-bold transition shadow-2xs cursor-pointer"
+                     >
+                       <Pill className="size-3" />
+                       {kit.name}
+                     </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* STREAMLINED MEDICATION BUILDER */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+                  <div className="flex items-center gap-2">
+                    <span className="p-1 rounded-lg bg-indigo-50 text-indigo-600 font-bold">
+                      <Plus className="size-4" />
+                    </span>
+                    <h3 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider">
+                      {editingItemIdx !== null ? `Editing Medication Row #${editingItemIdx + 1}` : "Add Medication to Rx Slip"}
+                    </h3>
+                    {selectedMed && (
+                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        Autofilled from Formulary
+                      </span>
+                    )}
+                  </div>
+                  {editingItemIdx !== null && (
+                    <button
+                      type="button"
+                      onClick={resetMedBuilder}
+                      className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                    >
+                      Cancel Row Edit
+                    </button>
+                  )}
+                </div>
+
+                {/* Inline Dropdown Options Manager Card */}
+                {activeDropdownManager && (
+                  <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2.5 shadow-xs">
+                    <div className="flex items-center justify-between border-b border-blue-200 pb-2">
+                      <span className="font-bold text-xs text-blue-900 flex items-center gap-1.5">
+                        <Settings2 className="size-3.5" />
+                        Manage {dropdownCategoryTitles[activeDropdownManager]}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveDropdownManager(null)}
+                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        placeholder={`Add new option to ${activeDropdownManager}...`}
+                        value={newDropdownOptionText}
+                        onChange={(e) => setNewDropdownOptionText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddDropdownOption(activeDropdownManager);
+                          }
+                        }}
+                        className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-500 font-medium"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleAddDropdownOption(activeDropdownManager)}
+                        className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 cursor-pointer"
+                      >
+                        <Plus className="size-3.5" />
+                        Add Option
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {formularyDropdowns[activeDropdownManager].map((opt, optIdx) => {
+                        const isEditingOpt = editingDropdownIdx === optIdx;
+                        return (
+                          <span
+                            key={optIdx}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold shadow-2xs text-slate-800"
+                          >
+                            {isEditingOpt ? (
+                              <>
+                                <input
+                                  type="text"
+                                  value={editingDropdownText}
+                                  onChange={(e) => setEditingDropdownText(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleSaveEditDropdownOption(activeDropdownManager, optIdx);
+                                    }
+                                  }}
+                                  className="w-28 rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs outline-none font-bold"
+                                  autoFocus
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleSaveEditDropdownOption(activeDropdownManager, optIdx)
+                                  }
+                                  className="text-emerald-600 font-bold cursor-pointer"
+                                >
+                                  ✓
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingDropdownIdx(null)}
+                                  className="text-slate-400 font-bold cursor-pointer"
+                                >
+                                  ×
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <span>{opt}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingDropdownIdx(optIdx);
+                                    setEditingDropdownText(opt);
+                                  }}
+                                  title="Edit Option"
+                                  className="text-amber-600 hover:text-amber-700 ml-1 cursor-pointer font-bold"
+                                >
+                                  ✎
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleDeleteDropdownOption(activeDropdownManager, optIdx)
+                                  }
+                                  title="Delete Option"
+                                  className="text-rose-600 hover:text-rose-700 cursor-pointer font-extrabold"
+                                >
+                                  ×
+                                </button>
+                              </>
+                            )}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* MEDICINE SEARCH & IDENTITY ROW */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div className="space-y-1 md:col-span-2">
+                    <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                      1. Search / Select Medicine (A–Z) *
+                    </label>
+                    <div className="relative">
+                      <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                      <input
+                        type="text"
+                        placeholder="Type medicine name (e.g. Amoxicillin, Augmentin)..."
+                        value={medSearch}
+                        onFocus={() => setIsMedDropdownOpen(true)}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setMedSearch(val);
+                          setIsMedDropdownOpen(true);
+                          const exact = medicinesMaster.find(
+                            (m) => m.name.toLowerCase() === val.trim().toLowerCase()
+                          );
+                          if (exact) {
+                            handleSelectMed(exact);
+                          } else {
+                            setSelectedMed(null);
+                          }
+                        }}
+                        className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-8 py-2.5 text-xs outline-none focus:border-blue-600 font-bold shadow-2xs text-slate-900 transition-all focus:ring-2 focus:ring-blue-100"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setIsMedDropdownOpen(!isMedDropdownOpen)}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        <ChevronDown className="size-4" />
+                      </button>
+                    </div>
+                    {isMedDropdownOpen && (
+                      <div className="absolute z-30 max-h-48 w-[92%] max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 space-y-1 mt-1 shadow-xl">
+                        <div className="flex items-center justify-between px-2 py-1 text-[10px] text-slate-500 font-bold border-b border-slate-100">
+                          <span>Formulary Directory (Sorted A–Z):</span>
+                          <button
+                            type="button"
+                            onClick={() => setIsMedDropdownOpen(false)}
+                            className="hover:text-slate-900 cursor-pointer font-extrabold"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                        {filteredMedicines.length === 0 ? (
+                          <div className="p-2.5 text-xs text-slate-500 italic">
+                            Custom medicine: &quot;{medSearch}&quot; (Will be saved as new)
+                          </div>
+                        ) : (
+                          filteredMedicines.map((m) => (
+                            <div
+                              key={m.id}
+                              onClick={() => handleSelectMed(m)}
+                              className="p-2 hover:bg-blue-50 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
+                            >
+                              <div>
+                                <span className="font-bold text-slate-900">{m.name}</span>
+                                {(m.dosage || m.strength) && (
+                                  <span className="text-[10px] text-slate-500 font-mono ml-2 font-semibold">
+                                    ({m.dosage || m.strength})
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
+                                {m.type} · {m.freq || m.frequency || "1-0-1"}
+                              </span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {/* Type & Dosage */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider">
+                          Type
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveDropdownManager(
+                              activeDropdownManager === "types" ? null : "types"
+                            )
+                          }
+                          className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
+                        >
+                          + Edit
+                        </button>
+                      </div>
+                      <select
+                        value={medType}
+                        onChange={(e) => setMedType(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all"
+                      >
+                        {formularyDropdowns.types.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                        {!formularyDropdowns.types.includes(medType) && medType && (
+                          <option value={medType}>{medType}</option>
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-1">
+                        Dosage
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. 625 mg"
+                        value={medDosage}
+                        onChange={(e) => setMedDosage(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/80 items-stretch">
+                  <div className="lg:col-span-2 flex flex-col justify-between">
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider">
-                        Type
+                      <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                        Freq *
                       </label>
                       <button
                         type="button"
                         onClick={() =>
                           setActiveDropdownManager(
-                            activeDropdownManager === "types" ? null : "types"
+                            activeDropdownManager === "frequencies" ? null : "frequencies"
                           )
                         }
                         className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
@@ -1485,335 +1595,278 @@ export function PrescriptionsPage() {
                       </button>
                     </div>
                     <select
-                      value={medType}
-                      onChange={(e) => setMedType(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all"
+                      value={medFrequency}
+                      onChange={(e) => setMedFrequency(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all hover:border-blue-400"
                     >
-                      {formularyDropdowns.types.map((t) => (
+                      {formularyDropdowns.frequencies.map((f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ))}
+                      {!formularyDropdowns.frequencies.includes(medFrequency) && medFrequency && (
+                        <option value={medFrequency}>{medFrequency}</option>
+                      )}
+                    </select>
+                  </div>
+                  <div className="lg:col-span-2 flex flex-col justify-between">
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                        Duration *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveDropdownManager(
+                            activeDropdownManager === "durations" ? null : "durations"
+                          )
+                        }
+                        className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
+                      >
+                        + Edit
+                      </button>
+                    </div>
+                    <select
+                      value={medDuration}
+                      onChange={(e) => setMedDuration(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
+                    >
+                      {formularyDropdowns.durations.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                      {!formularyDropdowns.durations.includes(medDuration) && medDuration && (
+                        <option value={medDuration}>{medDuration}</option>
+                      )}
+                    </select>
+                  </div>
+                  <div className="lg:col-span-2 flex flex-col justify-between">
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                        Timing *
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveDropdownManager(
+                            activeDropdownManager === "timings" ? null : "timings"
+                          )
+                        }
+                        className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
+                      >
+                        + Edit
+                      </button>
+                    </div>
+                    <select
+                      value={medTiming}
+                      onChange={(e) => setMedTiming(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
+                    >
+                      {formularyDropdowns.timings.map((t) => (
                         <option key={t} value={t}>
                           {t}
                         </option>
                       ))}
-                      {!formularyDropdowns.types.includes(medType) && medType && (
-                        <option value={medType}>{medType}</option>
+                      {!formularyDropdowns.timings.includes(medTiming) && medTiming && (
+                        <option value={medTiming}>{medTiming}</option>
                       )}
                     </select>
                   </div>
-
-                  <div>
-                    <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-1">
-                      Dosage
+                  <div className="lg:col-span-6 flex flex-col justify-between">
+                    <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider mb-1">
+                      Specific Instructions
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. 625 mg"
-                      value={medDosage}
-                      onChange={(e) => setMedDosage(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all"
+                      placeholder="e.g. warm water, do not chew..."
+                      value={medInstructions}
+                      onChange={(e) => setMedInstructions(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs text-slate-900 transition-all hover:border-blue-400"
                     />
                   </div>
                 </div>
-              </div>
 
-              {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/80 items-stretch">
-                <div className="lg:col-span-2 flex flex-col justify-between">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                      Freq *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveDropdownManager(
-                          activeDropdownManager === "frequencies" ? null : "frequencies"
-                        )
-                      }
-                      className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
-                    >
-                      + Edit
-                    </button>
-                  </div>
-                  <select
-                    value={medFrequency}
-                    onChange={(e) => setMedFrequency(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all hover:border-blue-400"
-                  >
-                    {formularyDropdowns.frequencies.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                    {!formularyDropdowns.frequencies.includes(medFrequency) && medFrequency && (
-                      <option value={medFrequency}>{medFrequency}</option>
-                    )}
-                  </select>
-                </div>
-
-                <div className="lg:col-span-2 flex flex-col justify-between">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                      Duration *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveDropdownManager(
-                          activeDropdownManager === "durations" ? null : "durations"
-                        )
-                      }
-                      className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
-                    >
-                      + Edit
-                    </button>
-                  </div>
-                  <select
-                    value={medDuration}
-                    onChange={(e) => setMedDuration(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
-                  >
-                    {formularyDropdowns.durations.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                    {!formularyDropdowns.durations.includes(medDuration) && medDuration && (
-                      <option value={medDuration}>{medDuration}</option>
-                    )}
-                  </select>
-                </div>
-
-                <div className="lg:col-span-2 flex flex-col justify-between">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                      Timing *
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setActiveDropdownManager(
-                          activeDropdownManager === "timings" ? null : "timings"
-                        )
-                      }
-                      className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
-                    >
-                      + Edit
-                    </button>
-                  </div>
-                  <select
-                    value={medTiming}
-                    onChange={(e) => setMedTiming(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs transition-all hover:border-blue-400"
-                  >
-                    {formularyDropdowns.timings.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                    {!formularyDropdowns.timings.includes(medTiming) && medTiming && (
-                      <option value={medTiming}>{medTiming}</option>
-                    )}
-                  </select>
-                </div>
-
-                <div className="lg:col-span-6 flex flex-col justify-between">
-                  <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider mb-1">
-                    Specific Instructions
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. warm water, do not chew..."
-                    value={medInstructions}
-                    onChange={(e) => setMedInstructions(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs text-slate-900 transition-all hover:border-blue-400"
-                  />
-                </div>
-              </div>
-
-              {/* Doctor-Only Reference Panel */}
-              {visibleReferenceColumns.length > 0 && (
-                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-                      <Info className="size-3.5 text-indigo-600" />
-                      Clinical Reference & Dosage Guide (Synced · Editable · Not Printed on Rx Slip)
-                    </span>
-                    {masterSavedFeedback && (
-                      <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1 bg-white px-2 py-0.5 rounded-md border border-emerald-200">
-                        ✓ Saved to Master Formulary!
+                {/* Doctor-Only Reference Panel */}
+                {visibleReferenceColumns.length > 0 && (
+                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5 shadow-2xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                        <Info className="size-3.5 text-indigo-600" />
+                        Clinical Reference & Dosage Guide (Synced · Editable · Not Printed on Rx Slip)
                       </span>
-                    )}
+                      {masterSavedFeedback && (
+                        <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1 bg-white px-2 py-0.5 rounded-md border border-emerald-200">
+                          ✓ Saved to Master Formulary!
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      {visibleReferenceColumns.map((col) => (
+                        <div key={col.id}>
+                          <label className="block text-[10px] font-bold text-slate-700 mb-1">
+                            {col.label}
+                          </label>
+                          <input
+                            type="text"
+                            placeholder={`No ${col.label} noted...`}
+                            value={medCustomFields[col.id] || ""}
+                            onChange={(e) =>
+                              setMedCustomFields({
+                                ...medCustomFields,
+                                [col.id]: e.target.value,
+                              })
+                            }
+                            className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-600 font-medium shadow-2xs transition-all"
+                          />
+                        </div>
+                      ))}
+                    </div>
                   </div>
+                )}
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {visibleReferenceColumns.map((col) => (
-                      <div key={col.id}>
-                        <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                          {col.label}
-                        </label>
-                        <input
-                          type="text"
-                          placeholder={`No ${col.label} noted...`}
-                          value={medCustomFields[col.id] || ""}
-                          onChange={(e) =>
-                            setMedCustomFields({
-                              ...medCustomFields,
-                              [col.id]: e.target.value,
-                            })
-                          }
-                          className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-600 font-medium shadow-2xs transition-all"
-                        />
-                      </div>
-                    ))}
-                  </div>
+                {/* Action Buttons for Medication Builder */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/85">
+                  <button
+                    type="button"
+                    onClick={handleSaveCurrentMedToMasterFormulary}
+                    disabled={!selectedMed && !medSearch.trim()}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 transition cursor-pointer shadow-2xs disabled:opacity-40"
+                    title="Save current Dosage, Frequency, Instructions, and Reference fields permanently to Drug Formulary"
+                  >
+                    <Save className="size-3.5" />
+                    Save Edits to Master Formulary
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddMedicineItem}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-black px-5 py-2.5 text-xs font-bold text-white shadow-sm cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
+                  >
+                    <Plus className="size-4" />
+                    {editingItemIdx !== null ? "Update Medication Row" : "+ Add to Prescription Slip"}
+                  </button>
                 </div>
-              )}
-
-              {/* Action Buttons for Medication Builder */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/85">
-                <button
-                  type="button"
-                  onClick={handleSaveCurrentMedToMasterFormulary}
-                  disabled={!selectedMed && !medSearch.trim()}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 transition cursor-pointer shadow-2xs disabled:opacity-40"
-                  title="Save current Dosage, Frequency, Instructions, and Reference fields permanently to Drug Formulary"
-                >
-                  <Save className="size-3.5" />
-                  Save Edits to Master Formulary
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleAddMedicineItem}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-black px-5 py-2.5 text-xs font-bold text-white shadow-sm cursor-pointer transition-all hover:scale-[1.02] active:scale-[0.98]"
-                >
-                  <Plus className="size-4" />
-                  {editingItemIdx !== null ? "Update Medication Row" : "+ Add to Prescription Slip"}
-                </button>
               </div>
-            </div>
 
-            {/* Added Medications Table */}
-            <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
-              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">
-                  Prescription Rx Items ({items.length})
-                </span>
-                <span className="text-[10px] text-slate-400 font-medium">Verified for print & WhatsApp sharing</span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-100 text-slate-500 uppercase text-[10px] font-bold">
-                    <tr>
-                      <th className="px-4 py-2.5 w-10 text-center">#</th>
-                      <th className="px-4 py-2.5">Medication & Dosage</th>
-                      <th className="px-4 py-2.5">Frequency</th>
-                      <th className="px-4 py-2.5">Duration</th>
-                      <th className="px-4 py-2.5">Instructions</th>
-                      <th className="px-4 py-2.5 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {items.length === 0 ? (
+              {/* Added Medications Table */}
+              <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+                <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                  <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">
+                    Prescription Rx Items ({items.length})
+                  </span>
+                  <span className="text-[10px] text-slate-400 font-medium">Verified for print & WhatsApp sharing</span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-100 text-slate-500 uppercase text-[10px] font-bold">
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-slate-400 font-medium">
-                          No medications added yet. Use the medication builder above to add medicines.
-                        </td>
+                        <th className="px-4 py-2.5 w-10 text-center">#</th>
+                        <th className="px-4 py-2.5">Medication & Dosage</th>
+                        <th className="px-4 py-2.5">Frequency</th>
+                        <th className="px-4 py-2.5">Duration</th>
+                        <th className="px-4 py-2.5">Instructions</th>
+                        <th className="px-4 py-2.5 text-right">Actions</th>
                       </tr>
-                    ) : (
-                      items.map((item, idx) => (
-                        <tr
-                          key={idx}
-                          className={`hover:bg-slate-50/80 transition-colors ${
-                            editingItemIdx === idx ? "bg-amber-50/60" : ""
-                          }`}
-                        >
-                          <td className="px-4 py-3 text-center font-bold text-slate-400">{idx + 1}</td>
-                          <td className="px-4 py-3 font-bold text-slate-900">
-                            <span className="text-blue-600 mr-1.5 font-extrabold">{item.type}</span>
-                            {item.medicineName} {item.dosage ? <span className="font-mono text-slate-500 font-normal">({item.dosage})</span> : ""}
-                          </td>
-                          <td className="px-4 py-3 font-mono font-extrabold text-blue-700">{item.frequency}</td>
-                          <td className="px-4 py-3 font-semibold text-slate-700">{item.duration}</td>
-                          <td className="px-4 py-3 text-slate-600 font-medium">{item.instructions}</td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
-                            <button
-                              type="button"
-                              onClick={() => handleEditAddedItem(idx)}
-                              title="Edit this medication row"
-                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 mr-1 cursor-pointer transition-colors"
-                            >
-                              <Edit2 className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveMedicineItem(idx)}
-                              title="Remove medication"
-                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer transition-colors"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700">
+                      {items.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-8 text-center text-slate-400 font-medium">
+                            No medications added yet. Use the medication builder above to add medicines.
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* General Advice & RELOCATED RECALL PERIOD SECTION (Next Review Visit Date replaced) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-              <div>
-                <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">General / Special Advice</label>
-                <textarea
-                  rows={2}
-                  placeholder="e.g. Drink plenty of water, soft diet for 3 days, do not spit vigorously..."
-                  value={specialInstructions}
-                  onChange={(e) => setSpecialInstructions(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all"
-                />
-              </div>
-
-              {/* RECALL PERIOD SECTION REPLACING THE PREVIOUS NEXT REVIEW VISIT DATE */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block font-bold text-slate-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
-                    <CalendarCheck className="size-3.5 text-indigo-600" />
-                    Recall Period
-                  </label>
-                  <span className="text-[10px] font-bold text-indigo-700 font-mono">
-                    {specificRecallDate ? `Exact: ${specificRecallDate}` : recallPeriodPreset}
-                  </span>
+                      ) : (
+                        items.map((item, idx) => (
+                          <tr
+                            key={idx}
+                            className={`hover:bg-slate-50/80 transition-colors ${
+                              editingItemIdx === idx ? "bg-amber-50/60" : ""
+                            }`}
+                          >
+                            <td className="px-4 py-3 text-center font-bold text-slate-400">{idx + 1}</td>
+                            <td className="px-4 py-3 font-bold text-slate-900">
+                              <span className="text-blue-600 mr-1.5 font-extrabold">{item.type}</span>
+                              {item.medicineName} {item.dosage ? <span className="font-mono text-slate-500 font-normal">({item.dosage})</span> : ""}
+                            </td>
+                            <td className="px-4 py-3 font-mono font-extrabold text-blue-700">{item.frequency}</td>
+                            <td className="px-4 py-3 font-semibold text-slate-700">{item.duration}</td>
+                            <td className="px-4 py-3 text-slate-600 font-medium">{item.instructions}</td>
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => handleEditAddedItem(idx)}
+                                title="Edit this medication row"
+                                className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 mr-1 cursor-pointer transition-colors"
+                              >
+                                <Edit2 className="size-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveMedicineItem(idx)}
+                                title="Remove medication"
+                                className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="size-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
+              </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <select
-                      value={recallPeriodPreset}
-                      onChange={(e) => {
-                        setRecallPeriodPreset(e.target.value);
-                        setSpecificRecallDate("");
-                      }}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
-                    >
-                      <option value="1 week">1 week</option>
-                      <option value="2 weeks">2 weeks</option>
-                      <option value="1 month">1 month</option>
-                      <option value="3 months">3 months</option>
-                      <option value="6 months">6 months</option>
-                      <option value="No strict recall">No strict recall</option>
-                    </select>
+              {/* General Advice & RELOCATED RECALL PERIOD SECTION */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <div>
+                  <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">General / Special Advice</label>
+                  <textarea
+                    rows={2}
+                    placeholder="e.g. Drink plenty of water, soft diet for 3 days, do not spit vigorously..."
+                    value={specialInstructions}
+                    onChange={(e) => setSpecialInstructions(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all"
+                  />
+                </div>
+                {/* RECALL PERIOD SECTION REPLACING THE PREVIOUS NEXT REVIEW VISIT DATE */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-slate-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
+                      <CalendarCheck className="size-3.5 text-indigo-600" />
+                      Recall Period
+                    </label>
+                    <span className="text-[10px] font-bold text-indigo-700 font-mono">
+                      {specificRecallDate ? `Exact: ${specificRecallDate}` : recallPeriodPreset}
+                    </span>
                   </div>
-
-                  <div className="relative">
-                    <input
-                      type="date"
-                      min={new Date().toISOString().split("T")[0]}
-                      value={specificRecallDate}
-                      onChange={(e) => setSpecificRecallDate(e.target.value)}
-                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
-                    />
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <select
+                        value={recallPeriodPreset}
+                        onChange={(e) => {
+                          setRecallPeriodPreset(e.target.value);
+                          setSpecificRecallDate("");
+                        }}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+                      >
+                        <option value="1 week">1 week</option>
+                        <option value="2 weeks">2 weeks</option>
+                        <option value="1 month">1 month</option>
+                        <option value="3 months">3 months</option>
+                        <option value="6 months">6 months</option>
+                        <option value="No strict recall">No strict recall</option>
+                      </select>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type="date"
+                        min={new Date().toISOString().split("T")[0]}
+                        value={specificRecallDate}
+                        onChange={(e) => setSpecificRecallDate(e.target.value)}
+                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1832,7 +1885,7 @@ export function PrescriptionsPage() {
                 <ArrowLeft className="size-3.5" />
                 Back to Reports
               </button>
-
+              
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
@@ -1841,21 +1894,31 @@ export function PrescriptionsPage() {
                 >
                   Cancel
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleSavePrescription(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
-                >
-                  <Save className="size-3.5" />
-                  Save Prescription Only
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSavePrescription(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
-                >
-                  Save & Treatment Plan →
-                </button>
+                
+                {!isHistoricalReadOnly ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleSavePrescription(false)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                    >
+                      <Save className="size-3.5" />
+                      Save Prescription Only
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSavePrescription(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                    >
+                      Save & Treatment Plan →
+                    </button>
+                  </>
+                ) : (
+                  <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                    <FolderOpen className="size-4" />
+                    Record Locked (Historical Archive)
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1894,7 +1957,6 @@ export function PrescriptionsPage() {
                   Clinic Prescription Slip
                 </h3>
               </div>
-
               {/* Dual Print Format Switcher */}
               <div className="flex items-center gap-2">
                 <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
@@ -1917,13 +1979,11 @@ export function PrescriptionsPage() {
                     A5 / Half Slip
                   </button>
                 </div>
-
                 <button onClick={() => setViewingRx(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                   <X className="size-4" />
                 </button>
               </div>
             </div>
-
             <div
               id="printable-rx-slip"
               className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${
@@ -1931,7 +1991,6 @@ export function PrescriptionsPage() {
               }`}
             >
               <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
-
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
                 return (
@@ -1939,6 +1998,9 @@ export function PrescriptionsPage() {
                     <div>
                       <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingRx.patientName || "Unknown"}</strong></p>
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "—"}</span></p>
+                      {viewingRx.episodeId && (
+                        <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewingRx.episodeId}</span></p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">Date:</span> {viewingRx.date}</p>
@@ -1947,7 +2009,6 @@ export function PrescriptionsPage() {
                   </div>
                 );
               })()}
-
               <div className="space-y-3 pt-1">
                 <div className="text-sm font-bold text-primary">℞</div>
                 <table className="w-full text-left text-xs border border-border/60">
@@ -1976,7 +2037,6 @@ export function PrescriptionsPage() {
                     ))}
                   </tbody>
                 </table>
-
                 {viewingRx.instructions && (
                   <p className="pt-2"><strong className="text-muted-foreground">General / Special Advice:</strong> {viewingRx.instructions}</p>
                 )}
@@ -1984,13 +2044,11 @@ export function PrescriptionsPage() {
                   <p><strong className="text-muted-foreground">Recall / Next Review:</strong> {viewingRx.nextVisit}</p>
                 )}
               </div>
-
               <div className="pt-6 text-right border-t border-slate-100">
                 <p className="text-[10px] text-muted-foreground">Doctor's Signature</p>
                 <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
-
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
@@ -2001,7 +2059,6 @@ export function PrescriptionsPage() {
                 {isSendingWa === viewingRx.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
                 <span>{isSendingWa === viewingRx.id ? "Sending..." : "Share via WhatsApp"}</span>
               </button>
-
               <div className="flex items-center gap-2">
                 <button
                   type="button"
