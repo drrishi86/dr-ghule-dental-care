@@ -232,6 +232,7 @@ export function RegistrationPage() {
     setIsFollowUpModalOpen(true);
   };
 
+  // Phase 2: Start New Episode Modals
   const openNewEpisodeModal = (p: Patient | null) => {
     setNewEpisodePatient(p);
     setNewEpisodeComplaint("");
@@ -603,7 +604,7 @@ export function RegistrationPage() {
             className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <FolderPlus className="size-3.5 shrink-0" />
-            <span>Start New Case / Episode</span>
+            <span>Returning Case/New Episode</span>
           </button>
           <button
             type="button"
@@ -958,7 +959,7 @@ export function RegistrationPage() {
                     onClick={() => openNewEpisodeModal(viewingPatientProfile)}
                     className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-bold border border-blue-200 transition cursor-pointer shadow-2xs"
                   >
-                    + Start New Episode
+                    + Returning Case/New Episode
                   </button>
                 </div>
                 
@@ -1045,7 +1046,7 @@ export function RegistrationPage() {
                 <FolderPlus className="size-5" />
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">Start New Episode</h3>
+                <h3 className="text-sm font-extrabold text-slate-900">Returning Case / New Episode</h3>
                 <p className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">Create isolated case folder</p>
               </div>
             </div>
