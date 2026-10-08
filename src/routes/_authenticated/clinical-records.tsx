@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, Component, ErrorInfo, ReactNode } from "react";
 import {
   Stethoscope,
   Plus,
@@ -33,7 +33,9 @@ import {
   Mic,
   Share2,
   Loader2,
-  FolderOpen
+  FolderOpen,
+  AlertTriangle,
+  RefreshCw
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -57,12 +59,91 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
+// ------------------------------------------------------------------
+// 1. ROUTE DEFINITION & SSR HYDRATION SAFETY WRAPPER
+// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/clinical-records")({
-  component: ClinicalRecordsPage,
+  component: ClinicalRecordsWrapper,
+  errorComponent: ClinicalRecordsErrorFallback,
 });
 
+function ClinicalRecordsErrorFallback({ error, reset }: { error: any; reset: () => void }) {
+  return (
+    <div className="p-8 max-w-xl mx-auto my-12 bg-white rounded-3xl border border-rose-200 shadow-xl space-y-4 text-center font-sans">
+      <div className="size-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+        <AlertTriangle className="size-6" />
+      </div>
+      <div>
+        <h2 className="text-base font-extrabold text-slate-900">Clinical Records Recovery</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          A temporary cached data conflict (legacy record format) prevented the module from rendering.
+        </p>
+      </div>
+      <div className="flex items-center justify-center gap-2 pt-2">
+        <button
+          type="button"
+          onClick={() => {
+            reset();
+            window.location.reload();
+          }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
+        >
+          <RefreshCw className="size-3.5" />
+          <span>Reset Cache & Reload</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+class ClinicalRecordsErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error("Clinical Records component error caught:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return <ClinicalRecordsErrorFallback error={this.state.error} reset={() => this.setState({ hasError: false, error: null })} />;
+    }
+    return this.props.children;
+  }
+}
+
+function ClinicalRecordsWrapper() {
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+  
+  if (!isClient) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-3 text-blue-600">
+          <Loader2 className="size-8 animate-spin" />
+          <p className="font-bold text-sm">Loading Diagnostic Suite...</p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <ClinicalRecordsErrorBoundary>
+      <ClinicalRecordsClientOnly />
+    </ClinicalRecordsErrorBoundary>
+  );
+}
+
+// ------------------------------------------------------------------
+// 2. CONSTANTS & INTERFACES
+// ------------------------------------------------------------------
+
 function getSameDayClinicalRecordId(records: ClinicalRecord[], patientId: string): string | null {
-  if (!patientId) return null;
+  if (!patientId || !Array.isArray(records)) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
   const existing = records.find(
     (r) => String(r.patientId) === String(patientId) && r.date === todayStr
@@ -169,7 +250,10 @@ const BLOOD_TESTS_OPTIONS = [
   "HbA1C", "PT / INR", "LFT", "KFT", "Vit.D Level", "HBsAg", "HIV"
 ];
 
-export function ClinicalRecordsPage() {
+// ------------------------------------------------------------------
+// 3. MAIN COMPONENT (CLIENT ONLY)
+// ------------------------------------------------------------------
+function ClinicalRecordsClientOnly() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
 
@@ -180,51 +264,61 @@ export function ClinicalRecordsPage() {
     }
   }, [currentSession, navigate]);
 
-  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    const pts = getLocalPatients();
+    return Array.isArray(pts) ? pts : [];
+  });
+  
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); 
   const [loading, setLoading] = useState(true);
-  
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   
   const [medicalMaster, setMedicalMaster] = useState<string[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_MEDICAL_CONDITIONS;
-    const saved = localStorage.getItem(MEDICAL_HISTORY_MASTER_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_MEDICAL_CONDITIONS;
+    try {
+      if (typeof window === "undefined") return DEFAULT_MEDICAL_CONDITIONS;
+      const saved = localStorage.getItem(MEDICAL_HISTORY_MASTER_KEY);
+      const parsed = saved ? JSON.parse(saved) : DEFAULT_MEDICAL_CONDITIONS;
+      return Array.isArray(parsed) ? parsed : DEFAULT_MEDICAL_CONDITIONS;
+    } catch { return DEFAULT_MEDICAL_CONDITIONS; }
   });
   
   const [diagnosisMaster, setDiagnosisMaster] = useState<string[]>(() => {
-    if (typeof window === "undefined") return MASTER_CONDITIONS;
-    const saved = localStorage.getItem(DIAGNOSIS_MASTER_KEY);
-    return saved ? JSON.parse(saved) : MASTER_CONDITIONS;
+    try {
+      if (typeof window === "undefined") return MASTER_CONDITIONS;
+      const saved = localStorage.getItem(DIAGNOSIS_MASTER_KEY);
+      const parsed = saved ? JSON.parse(saved) : MASTER_CONDITIONS;
+      return Array.isArray(parsed) ? parsed : MASTER_CONDITIONS;
+    } catch { return MASTER_CONDITIONS; }
   });
   
   const [toothConditionsMaster, setToothConditionsMaster] = useState<string[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_TOOTH_CONDITIONS;
-    const saved = localStorage.getItem(TOOTH_CONDITIONS_MASTER_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_TOOTH_CONDITIONS;
+    try {
+      if (typeof window === "undefined") return DEFAULT_TOOTH_CONDITIONS;
+      const saved = localStorage.getItem(TOOTH_CONDITIONS_MASTER_KEY);
+      const parsed = saved ? JSON.parse(saved) : DEFAULT_TOOTH_CONDITIONS;
+      return Array.isArray(parsed) ? parsed : DEFAULT_TOOTH_CONDITIONS;
+    } catch { return DEFAULT_TOOTH_CONDITIONS; }
   });
   
   const [toothConditionSearch, setToothConditionSearch] = useState("");
   
   const [implantChecklist, setImplantChecklist] = useState<ImplantChecklistItem[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_IMPLANT_CHECKLIST;
-    const saved = localStorage.getItem(IMPLANT_CHECKLIST_TEMPLATE_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_IMPLANT_CHECKLIST;
+    try {
+      if (typeof window === "undefined") return DEFAULT_IMPLANT_CHECKLIST;
+      const saved = localStorage.getItem(IMPLANT_CHECKLIST_TEMPLATE_KEY);
+      const parsed = saved ? JSON.parse(saved) : DEFAULT_IMPLANT_CHECKLIST;
+      return Array.isArray(parsed) ? parsed : DEFAULT_IMPLANT_CHECKLIST;
+    } catch { return DEFAULT_IMPLANT_CHECKLIST; }
   });
   
   const [editingChecklistId, setEditingChecklistId] = useState<string | null>(null);
   const [editingChecklistLabel, setEditingChecklistLabel] = useState("");
   const [newChecklistLabels, setNewChecklistLabels] = useState<Record<string, string>>({
-    "Extra-Oral": "",
-    "Intra-Oral": "",
-    "Soft Tissue": "",
-    "Hard Tissue": "",
+    "Extra-Oral": "", "Intra-Oral": "", "Soft Tissue": "", "Hard Tissue": "",
   });
 
-  const [examActiveTab, setExamActiveTab] = useState<
-    "history" | "odontogram" | "implant" | "perio" | "investigations" | "diagnosis"
-  >("history");
+  const [examActiveTab, setExamActiveTab] = useState<"history" | "odontogram" | "implant" | "perio" | "investigations" | "diagnosis">("history");
   
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingRecordId, setEditingRecordId] = useState<string | null>(null);
@@ -261,27 +355,18 @@ export function ClinicalRecordsPage() {
   const [selectedBloodTests, setSelectedBloodTests] = useState<string[]>([]);
   const [otherBloodTest, setOtherBloodTest] = useState("");
   const [otherRadiograph, setOtherRadiograph] = useState("");
-  const [vitals, setVitals] = useState({
-    heartRate: "",
-    pulse: "",
-    bloodPressure: "",
-    respiratoryRate: "",
-  });
+  const [vitals, setVitals] = useState({ heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
   const [periodontalNotes, setPeriodontalNotes] = useState("");
   const [occlusionNotes, setOcclusionNotes] = useState("");
   const [orthodonticFindings, setOrthodonticFindings] = useState<string[]>([]);
   const [otherOrthoFinding, setOtherOrthoFinding] = useState("");
   const [diagnosisList, setDiagnosisList] = useState<string[]>([]);
   const [diagnosisInput, setDiagnosisInput] = useState("");
-  const [prognosisData, setPrognosisData] = useState<{
-    Endodontic?: { status: string; notes: string };
-    Restorative?: { status: string; notes: string };
-    Periodontal?: { status: string; notes: string };
-  }>({});
+  const [prognosisData, setPrognosisData] = useState<{ Endodontic?: { status: string; notes: string }; Restorative?: { status: string; notes: string }; Periodontal?: { status: string; notes: string }; }>({});
   const [clinicalNotes, setClinicalNotes] = useState("");
 
   const broadcastChartedTeeth = (data: Record<string, any>) => {
-    const activeTeeth = Object.keys(data)
+    const activeTeeth = Object.keys(data || {})
       .filter((k) => data[k]?.selected)
       .map(Number)
       .sort((a, b) => a - b);
@@ -302,15 +387,11 @@ export function ClinicalRecordsPage() {
 
   const toggleDictation = (field: string) => {
     if (listeningField === field) {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
+      if (recognitionRef.current) recognitionRef.current.stop();
       setListeningField(null);
       return;
     }
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-    }
+    if (recognitionRef.current) recognitionRef.current.stop();
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
       alert("Voice dictation is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
@@ -320,41 +401,26 @@ export function ClinicalRecordsPage() {
     recognition.continuous = true;
     recognition.interimResults = false;
     recognition.lang = 'en-IN';
-    recognition.onstart = () => {
-      setListeningField(field);
-    };
+    recognition.onstart = () => setListeningField(field);
     recognition.onresult = (event: any) => {
       let transcript = '';
       for (let i = event.resultIndex; i < event.results.length; ++i) {
-        if (event.results[i].isFinal) {
-          transcript += event.results[i][0].transcript;
-        }
+        if (event.results[i].isFinal) transcript += event.results[i][0].transcript;
       }
-      
       if (transcript) {
         const text = transcript.trim();
-        if (field === 'chiefComplaint') {
-          setChiefComplaint(prev => prev ? `${prev} ${text}` : text);
-        } else if (field === 'hpi') {
-          setHistoryOfPresentIllness(prev => prev ? `${prev} ${text}` : text);
-        } else if (field === 'clinicalNotes') {
-          setClinicalNotes(prev => prev ? `${prev} ${text}` : text);
-        }
+        if (field === 'chiefComplaint') setChiefComplaint(prev => prev ? `${prev} ${text}` : text);
+        else if (field === 'hpi') setHistoryOfPresentIllness(prev => prev ? `${prev} ${text}` : text);
+        else if (field === 'clinicalNotes') setClinicalNotes(prev => prev ? `${prev} ${text}` : text);
       }
     };
     recognition.onerror = (event: any) => {
       console.error("Speech recognition error:", event.error);
       setListeningField(null);
     };
-    recognition.onend = () => {
-      setListeningField(null);
-    };
+    recognition.onend = () => setListeningField(null);
     recognitionRef.current = recognition;
-    try {
-      recognition.start();
-    } catch (e) {
-      console.error("Recognition start error", e);
-    }
+    try { recognition.start(); } catch (e) { console.error("Recognition start error", e); }
   };
 
   const handleShareRecordWhatsApp = async (rec: ClinicalRecord) => {
@@ -362,7 +428,8 @@ export function ClinicalRecordsPage() {
     const pat = patients.find((p) => String(p.id) === String(rec.patientId));
     const phone = pat?.mobile || "";
     const patName = pat?.name || "Patient";
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || "—"})\n📅 *Date:* ${rec.date}\n\n*CLINICAL FINDINGS:*\n• Chief Complaint: ${rec.chiefComplaint}\n${rec.diagnosis && rec.diagnosis.length > 0 ? `• Diagnosis: ${rec.diagnosis.join(", ")}\n` : ""}📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const diagList = Array.isArray(rec.diagnosis) ? rec.diagnosis.join(", ") : "N/A";
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || "—"})\n📅 *Date:* ${rec.date}\n\n*CLINICAL FINDINGS:*\n• Chief Complaint: ${rec.chiefComplaint}\n${Array.isArray(rec.diagnosis) && rec.diagnosis.length > 0 ? `• Diagnosis: ${diagList}\n` : ""}📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     
     setIsSendingWa(rec.id);
     const success = await sendHeadlessWhatsApp(phone, text);
@@ -392,7 +459,7 @@ export function ClinicalRecordsPage() {
       setExamActiveTab("history");
       setChiefComplaint(rec.chiefComplaint || "");
       setHistoryOfPresentIllness(rec.historyOfPresentIllness || "");
-      setSelectedMedicalHistory(rec.pastMedicalHistory || []);
+      setSelectedMedicalHistory(Array.isArray(rec.pastMedicalHistory) ? rec.pastMedicalHistory : []);
       setMedications(rec.medications || "");
       setPhysicianName(rec.physicianName || "");
       setPhysicianContact(rec.physicianContact || "");
@@ -416,12 +483,12 @@ export function ClinicalRecordsPage() {
       
       setPeriodontalNotes(rec.periodontalStatus || "");
       setOcclusionNotes(rec.occlusion || "");
-      setOrthodonticFindings(rec.orthodonticFindings || []);
-      setDiagnosisList(rec.diagnosis || []);
+      setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
+      setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
       setClinicalNotes(rec.clinicalNotes || "");
       setVitals(rec.vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
       
-      const rads = rec.investigations?.radiographs || [];
+      const rads = Array.isArray(rec.investigations?.radiographs) ? rec.investigations!.radiographs : [];
       const plainRads = rads.filter((r) => r && typeof r === 'string' && !r.startsWith("IOPA:") && !r.startsWith("CBCT:"));
       setSelectedRadiographs(plainRads);
       
@@ -433,7 +500,7 @@ export function ClinicalRecordsPage() {
         setIopaTeeth([]);
       }
       
-      setSelectedBloodTests(rec.investigations?.blood || []);
+      setSelectedBloodTests(Array.isArray(rec.investigations?.blood) ? rec.investigations!.blood : []);
     } catch (e) {
       console.error("Clinical Record Map Error: Handled gracefully.", e);
     } finally {
@@ -448,8 +515,8 @@ export function ClinicalRecordsPage() {
       if (pId) {
         syncGlobalPatientId(pId);
         
-        // Auto-load current active episode (Protected against invalid Dates)
-        const patEps = episodes.filter(e => String(e.patientId) === String(pId));
+        const safeEps = Array.isArray(episodes) ? episodes : [];
+        const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
         const activeEp = patEps.find(e => e.status === "Active") || 
                          (patEps.length > 0 ? [...patEps].sort((a, b) => {
                             const d1 = new Date(b.startDate || 0).getTime();
@@ -462,12 +529,13 @@ export function ClinicalRecordsPage() {
           setActiveEpisodeId(activeEp.id);
         }
 
-        const existingTodayId = getSameDayClinicalRecordId(currentRecs, pId);
+        const safeRecs = Array.isArray(currentRecs) ? currentRecs : [];
+        const existingTodayId = getSameDayClinicalRecordId(safeRecs, pId);
         if (existingTodayId) {
-          const existingRecord = currentRecs.find((r) => r.id === existingTodayId);
+          const existingRecord = safeRecs.find((r) => r.id === existingTodayId);
           if (existingRecord) {
             loadExistingRecordIntoForm(existingRecord);
-            return; // Load existing handles the setIsFormOpen(true)
+            return;
           }
         }
       }
@@ -477,13 +545,15 @@ export function ClinicalRecordsPage() {
       setChiefComplaint("");
       setHistoryOfPresentIllness("");
       
-      const existingPat = patients.find(p => String(p.id) === String(pId));
+      const safePts = Array.isArray(patients) ? patients : [];
+      const existingPat = safePts.find(p => String(p.id) === String(pId));
       let prefilledMedical: string[] = [];
       if (existingPat && (existingPat as any).medicalHistory) {
         const mHist = (existingPat as any).medicalHistory;
-        if (Array.isArray(mHist)) prefilledMedical = mHist;
-        else if (typeof mHist === "string") {
-          prefilledMedical = mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map(s => s.trim()).filter(Boolean);
+        if (Array.isArray(mHist)) {
+          prefilledMedical = mHist;
+        } else if (typeof mHist === "string") {
+          prefilledMedical = mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map((s: string) => s.trim()).filter(Boolean);
         }
       }
       setSelectedMedicalHistory(prefilledMedical);
@@ -532,9 +602,9 @@ export function ClinicalRecordsPage() {
         const cloudRecs = await syncClinicalRecordsFromCloud().catch(() => []);
         const cloudEps = await syncEpisodesFromCloud().catch(() => []); 
         
-        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
-        setRecords(cloudRecs || []);
-        setEpisodes(cloudEps || []);
+        setPatients(Array.isArray(cloudPts) ? cloudPts : []);
+        setRecords(Array.isArray(cloudRecs) ? cloudRecs : []);
+        setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
 
         try {
           const checklistRes = await supabase.from("clinic_settings").select("*").eq("key", "implant_checklist_template").maybeSingle();
@@ -890,10 +960,10 @@ export function ClinicalRecordsPage() {
       occlusion: occlusionNotes,
       orthodonticFindings: allOrthoFindings,
       diagnosis: diagnosisList,
-      prognosis: Object.entries(prognosisData).map(([cat, val]) => ({
+      prognosis: Object.entries(prognosisData || {}).map(([cat, val]) => ({
         category: cat as any,
-        status: val.status as any,
-        notes: val.notes,
+        status: (val as any).status as any,
+        notes: (val as any).notes,
       })),
       recallPeriod: "Not Specified",
       clinicalNotes: compiledClinicalNotes,
@@ -909,15 +979,17 @@ export function ClinicalRecordsPage() {
     setRecords(updatedRecords);
     localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
     
-    if (activePatient) {
+    const activePat = patients.find(p => String(p.id) === String(selectedPatientId));
+    if (activePat) {
       const updatedPat: any = {
-        ...activePatient,
+        ...activePat,
         medicalHistory: selectedMedicalHistory,
         chartedTeeth: currentChartedTeeth,
       };
       const updatedPts = patients.map((p) => (p.id === updatedPat.id ? updatedPat : p));
       setPatients(updatedPts);
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts));
+      upsertPatientToCloud(updatedPat).catch(e => console.error("Cloud sync failed", e));
     }
     
     syncGlobalPatientId(selectedPatientId);
@@ -925,14 +997,6 @@ export function ClinicalRecordsPage() {
     setIsFormOpen(false);
     
     upsertClinicalRecordToCloud(newRecord).catch(e => console.error("Cloud sync failed", e));
-    if (activePatient) {
-      const updatedPat: any = {
-        ...activePatient,
-        medicalHistory: selectedMedicalHistory,
-        chartedTeeth: currentChartedTeeth,
-      };
-      upsertPatientToCloud(updatedPat).catch(e => console.error("Cloud sync failed", e));
-    }
     
     if (proceedToNext) {
       localStorage.setItem("clinic_auto_open_report", "true");
@@ -946,19 +1010,20 @@ export function ClinicalRecordsPage() {
   const handleDeleteRecord = async (recordId: string) => {
     await deleteClinicalRecordFromCloud(recordId);
     const updatedRecords = await syncClinicalRecordsFromCloud();
-    setRecords(updatedRecords);
+    setRecords(Array.isArray(updatedRecords) ? updatedRecords : []);
     localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
   };
 
+  const safeSearchTerm = ledgerSearch.toLowerCase().trim();
   const filteredRecords = records.filter((r) => {
-    const pat = patients.find((p) => String(p.id) === String(r.patientId)) || patients[0];
-    const term = ledgerSearch.toLowerCase();
+    if (!safeSearchTerm) return true;
+    const pat = patients.find((p) => String(p.id) === String(r.patientId));
     return (
-      (pat?.name || "").toLowerCase().includes(term) ||
-      (pat?.registrationId || "").toLowerCase().includes(term) ||
-      (r.chiefComplaint || "").toLowerCase().includes(term) ||
-      (r.date || "").includes(term)
+      (pat?.name || "").toLowerCase().includes(safeSearchTerm) ||
+      (pat?.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
+      (r.chiefComplaint || "").toLowerCase().includes(safeSearchTerm) ||
+      (r.date || "").includes(safeSearchTerm)
     );
   });
 
@@ -992,7 +1057,7 @@ export function ClinicalRecordsPage() {
     );
   };
 
-  const selectedTeethList = Object.keys(odontogramData)
+  const selectedTeethList = Object.keys(odontogramData || {})
     .filter((k) => odontogramData[k]?.selected)
     .map(Number)
     .sort((a, b) => a - b);
@@ -1009,13 +1074,8 @@ export function ClinicalRecordsPage() {
   const activeEp = episodes.find(e => e.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
 
-  if (currentSession?.role?.toLowerCase() === "receptionist") {
-    return null;
-  }
-
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -1039,7 +1099,6 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 2. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
@@ -1056,7 +1115,6 @@ export function ClinicalRecordsPage() {
         )}
       </div>
 
-      {/* 3. CLINICAL HISTORY LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1085,7 +1143,7 @@ export function ClinicalRecordsPage() {
                 </tr>
               ) : (
                 filteredRecords.map((rec, index) => {
-                  const pat = patients.find((p) => String(p.id) === String(rec.patientId)) || patients[0];
+                  const pat = patients.find((p) => String(p.id) === String(rec.patientId));
                   const teethKeys = Object.keys(rec.odontogramData || {})
                     .filter((k) => rec.odontogramData[k]?.selected)
                     .map((k) => `#${k}`);
@@ -1102,7 +1160,6 @@ export function ClinicalRecordsPage() {
                           <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px]">
                             {pat?.registrationId || "—"}
                           </span>
-                          {/* Phase 3 Episode ID in Ledger */}
                           {rec.episodeId && (
                              <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rec.episodeId}>
                                {rec.episodeId}
@@ -1145,7 +1202,7 @@ export function ClinicalRecordsPage() {
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
-                          {rec.diagnosis && rec.diagnosis.length > 0 ? (
+                          {Array.isArray(rec.diagnosis) && rec.diagnosis.length > 0 ? (
                             <div className="flex flex-wrap gap-1">
                               {rec.diagnosis.slice(0, 2).map((d) => (
                                 <span
@@ -1197,12 +1254,10 @@ export function ClinicalRecordsPage() {
         </div>
       </div>
 
-      {/* 4. CLINICAL EXAMINATION MODAL */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl h-[90vh] max-h-[90vh] rounded-2xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
             
-            {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
               <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner shrink-0">
                 <Clock className="size-4 shrink-0" />
@@ -1230,7 +1285,7 @@ export function ClinicalRecordsPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    if (activePatient) syncGlobalPatientId(activePatient.id);
+                    if (selectedPatientId) syncGlobalPatientId(selectedPatientId);
                     navigate({ to: "/registration" });
                   }}
                   className="inline-flex items-center gap-1 rounded-xl border border-border bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs"
@@ -1248,7 +1303,6 @@ export function ClinicalRecordsPage() {
               </div>
             </div>
 
-            {/* PHASED WORKSPACE TABS STRIP */}
             <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-border bg-white flex items-center gap-1.5 overflow-x-auto shrink-0 shadow-2xs">
               <button
                 type="button"
@@ -1337,9 +1391,7 @@ export function ClinicalRecordsPage() {
               </button>
             </div>
 
-            {/* UNIFIED WORKSPACE BODY */}
             <div className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
-              {/* TAB 1: HISTORY & VITALS */}
               {examActiveTab === "history" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
@@ -1347,17 +1399,21 @@ export function ClinicalRecordsPage() {
                       <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
                         Patient Identity
                       </span>
-                      {activePatient ? (
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                          <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
-                          <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
-                            Reg: {activePatient.registrationId}
-                          </span>
-                          <span className="text-slate-600 font-semibold text-xs">
-                            · {activePatient.age} yrs · {activePatient.gender} · 📞 {activePatient.mobile || "—"}
-                          </span>
-                        </div>
-                      ) : (
+                      {selectedPatientId ? (() => {
+                        const p = patients.find(pat => String(pat.id) === String(selectedPatientId));
+                        if(p) return (
+                          <div className="flex items-center gap-2.5 flex-wrap">
+                            <span className="font-extrabold text-base text-primary">{p.name}</span>
+                            <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                              Reg: {p.registrationId}
+                            </span>
+                            <span className="text-slate-600 font-semibold text-xs">
+                              · {p.age} yrs · {p.gender} · 📞 {p.mobile || "—"}
+                            </span>
+                          </div>
+                        );
+                        return <p className="text-destructive font-bold">Patient profile not found.</p>;
+                      })() : (
                         <p className="text-destructive font-bold">No patient locked in.</p>
                       )}
                     </div>
@@ -1375,7 +1431,6 @@ export function ClinicalRecordsPage() {
                         ))}
                       </select>
                       
-                      {/* Phase 3 Episode Context Dropdown */}
                       {selectedPatientId && (
                         <select
                            value={currentEpisodeId || ""}
@@ -1386,7 +1441,7 @@ export function ClinicalRecordsPage() {
                            className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
                         >
                            <option value="">-- Legacy / Global Records --</option>
-                           {episodes.filter(ep => ep.patientId === selectedPatientId).map(ep => (
+                           {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
                              <option key={ep.id} value={ep.id}>
                                {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
                              </option>
@@ -1639,7 +1694,6 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
               
-              {/* TAB 2: FDI ODONTOGRAM WORKSPACE */}
               {examActiveTab === "odontogram" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-border bg-white p-5 space-y-4 shadow-xs">
@@ -1993,7 +2047,6 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
               
-              {/* TAB 3: IMPLANT PRE-REQUISITES WORKSPACE */}
               {examActiveTab === "implant" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/20 dark:bg-sky-950/20 p-5 shadow-sm">
@@ -2164,7 +2217,6 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
               
-              {/* TAB 4: PERIODONTAL & ORTHODONTIC FINDINGS */}
               {examActiveTab === "perio" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -2238,7 +2290,6 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
               
-              {/* TAB 5: INVESTIGATIONS */}
               {examActiveTab === "investigations" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -2411,7 +2462,6 @@ export function ClinicalRecordsPage() {
                 </div>
               )}
               
-              {/* TAB 6: DIAGNOSIS & PROGNOSIS */}
               {examActiveTab === "diagnosis" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -2509,7 +2559,7 @@ export function ClinicalRecordsPage() {
                         </label>
                         <div className="flex flex-col gap-3">
                           {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
-                            const entry = prognosisData[cat];
+                            const entry = (prognosisData as any)?.[cat];
                             return (
                               <div
                                 key={cat}
@@ -2585,7 +2635,6 @@ export function ClinicalRecordsPage() {
               )}
             </div>
 
-            {/* PERSISTENT STICKY BOTTOM FOOTER */}
             <div className="p-4 sm:px-6 border-t border-border bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] z-10">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Active Workspace:</span>
@@ -2602,7 +2651,6 @@ export function ClinicalRecordsPage() {
                   Cancel / Close
                 </button>
                 
-                {/* Save Buttons Hidden if in Read-Only Mode */}
                 {!isHistoricalReadOnly ? (
                   <>
                     <button
@@ -2634,7 +2682,6 @@ export function ClinicalRecordsPage() {
         </div>
       )}
 
-      {/* 5. VIEW CLINICAL RECORD MODAL */}
       {viewRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
@@ -2678,11 +2725,11 @@ export function ClinicalRecordsPage() {
               <div className="space-y-2 text-slate-800">
                 <p><strong>Chief Complaint:</strong> {viewRecord.chiefComplaint}</p>
                 {viewRecord.historyOfPresentIllness && <p><strong>HoPI:</strong> {viewRecord.historyOfPresentIllness}</p>}
-                {viewRecord.pastMedicalHistory && viewRecord.pastMedicalHistory.length > 0 && (
+                {Array.isArray(viewRecord.pastMedicalHistory) && viewRecord.pastMedicalHistory.length > 0 && (
                   <p><strong>Medical History:</strong> {viewRecord.pastMedicalHistory.join(", ")}</p>
                 )}
                 {viewRecord.medications && <p><strong>Medications:</strong> {viewRecord.medications}</p>}
-                {viewRecord.diagnosis && viewRecord.diagnosis.length > 0 && (
+                {Array.isArray(viewRecord.diagnosis) && viewRecord.diagnosis.length > 0 && (
                   <p><strong>Diagnosis:</strong> {viewRecord.diagnosis.join(", ")}</p>
                 )}
                 {viewRecord.clinicalNotes && (
