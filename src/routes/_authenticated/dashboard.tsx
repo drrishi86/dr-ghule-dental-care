@@ -411,8 +411,19 @@ export function DashboardView() {
     const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "");
     const missed = isFollowUpMissed(appt);
     const msg = missed
-      ? `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nWe noticed that your scheduled dental review on *${appt.date}* was missed.\n📝 *Purpose:* ${appt.notes || "Dental follow-up"}\n\nRegular checkups ensure the longevity of your dental treatment. Please contact us at 9067801333 to reschedule.\n📍 *Clinic:* Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai.`
-      : `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nThis is a gentle reminder for your scheduled dental follow-up:\n📅 *Date:* ${appt.date}\n⏰ *Time:* ${appt.timeSlot || "10:30 AM"}\n📝 *Follow-Up Note:* ${appt.notes || "Post-treatment evaluation"}\n\n📍 *Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
+      ? `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nWe noticed that your scheduled dental review on *${appt.date}* was missed.\n📝 *Purpose:* ${appt.notes || "Dental follow-up"}\n\nRegular checkups ensure the longevity of your dental treatment. Please contact us at 9067801333 to reschedule.\n📍 *Clinic:* Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai.\n🗺️ *Location:* https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai`
+      : `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}* (Reg ID: ${appt.registrationId || "—"}),\nThis is a gentle reminder for your scheduled dental follow-up:\n📅 *Date:* ${appt.date}\n⏰ *Time:* ${appt.timeSlot || "10:30 AM"}\n📝 *Follow-Up Note:* ${appt.notes || "Post-treatment evaluation"}\n\n📍 *Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n🗺️ *Location:* https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n📞 *Contact:* 9067801333`;
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
+  // 1-CLICK APPOINTMENT CONFIRMATION DISPATCHER WITH GOOGLE MAPS
+  const handleShareAppointmentConfirmationWhatsApp = (appt: AppointmentRecord) => {
+    const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
+    const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "");
+    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${appt.patientName}*,\nYour dental consultation appointment is confirmed! ✅\n\n📅 *Date:* ${appt.date}\n⏰ *Time Slot:* ${appt.timeSlot}\n👨‍⚕️ *Doctor:* Dr. Hrishikesh Ghule (M.D.S) / Dr. Ashwini Ghule\n📝 *Purpose:* ${appt.visitType || "Dental Consultation"}\n\n📍 *Clinic Address:*\nShop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n\n🗺️ *Google Maps Directions:*\nhttps://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n\n📞 *Clinic Helpline:* 9067801333\n_Please arrive 5 minutes prior to your scheduled time._`;
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
@@ -778,6 +789,15 @@ export function DashboardView() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                          {/* 1-Click WhatsApp Confirmation Button */}
+                          <button
+                            type="button"
+                            onClick={() => handleShareAppointmentConfirmationWhatsApp(appt)}
+                            title="Send WhatsApp Confirmation & Google Maps Link"
+                            className="p-1.5 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg cursor-pointer transition-colors shadow-2xs"
+                          >
+                            <Share2 className="size-3.5" />
+                          </button>
                           {!localCheckInTime && (
                             <button
                               type="button"
