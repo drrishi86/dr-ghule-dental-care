@@ -30,6 +30,19 @@ export interface Patient {
   createdAt?: string;
 }
 
+// ---------------------------------------------------------
+// NEW: EPISODE OF CARE RECORD
+// ---------------------------------------------------------
+export interface EpisodeRecord {
+  id: string;
+  patientId: string;
+  patientName?: string;
+  startDate: string;
+  chiefComplaint: string;
+  status: "Active" | "Closed";
+  notes?: string;
+}
+
 export interface AppointmentRecord {
   id: string;
   patientId: string;
@@ -51,6 +64,7 @@ export interface BillItem {
 
 export interface BillRecord {
   id: string;
+  episodeId?: string; // New Link
   billNo?: string;
   patientId: string;
   patientName: string;
@@ -86,6 +100,7 @@ export interface ReceiptRecord {
 
 export interface ClinicalRecord {
   id: string;
+  episodeId?: string; // New Link
   patientId: string;
   date: string;
   chiefComplaint: string;
@@ -128,6 +143,7 @@ export interface ClinicalRecord {
 
 export interface ReportRecord {
   id: string;
+  episodeId?: string; // New Link
   patientId: string;
   patientName?: string;
   registrationId?: string;
@@ -150,6 +166,7 @@ export interface PrescriptionItem {
 
 export interface PrescriptionRecord {
   id: string;
+  episodeId?: string; // New Link
   patientId: string;
   patientName?: string;
   date: string;
@@ -178,6 +195,7 @@ export interface TreatmentItem {
 
 export interface TreatmentPlanRecord {
   id: string;
+  episodeId?: string; // New Link
   patientId: string;
   patientName?: string;
   registrationId?: string;
@@ -194,6 +212,7 @@ export interface TreatmentPlanRecord {
 
 export interface WorkdoneItem {
   id: string;
+  episodeId?: string; // New Link
   patientId: string;
   patientName?: string;
   registrationId?: string;
@@ -245,18 +264,16 @@ export interface MedicineItem {
   duration: string;
 }
 
-// ---------------------------------------------------------
-// NEW: DIGITAL CONSENT RECORD
-// ---------------------------------------------------------
 export interface ConsentRecord {
   id: string;
+  episodeId?: string; // New Link
   patientId: string;
   patientName: string;
   registrationId: string;
   date: string;
   procedureName: string;
   pdfFileName: string;
-  signatureData: string; // Base64 encoded touch signature
+  signatureData: string; 
 }
 
 export interface LetterheadConfig {
@@ -341,8 +358,10 @@ export const MASTER_PROCEDURES: string[] = [
 const KEYS = {
   SESSION: "clinic_session",
   ACTIVE_PATIENT: "clinic_active_patient_id",
+  ACTIVE_EPISODE: "clinic_active_episode_id", // NEW
   LETTERHEAD: "clinic_letterhead_config",
   PATIENTS: "clinic_patients_data",
+  EPISODES: "clinic_episodes_data", // NEW
   APPOINTMENTS: "clinic_appointments_data",
   BILLS: "clinic_bills_data",
   RECEIPTS: "clinic_receipts_data",
@@ -353,7 +372,7 @@ const KEYS = {
   WORKDONE: "clinic_workdone_data",
   EXPENSES: "clinic_expenses_data",
   LAB_ORDERS: "clinic_lab_orders_data",
-  CONSENTS: "clinic_consents_data", // Added Consents key
+  CONSENTS: "clinic_consents_data", 
 };
 
 function dedupeById<T extends { id?: string }>(items: T[]): T[] {
@@ -379,9 +398,7 @@ export function getCurrentUserSession(): UserSession {
   if (saved) {
     try {
       return JSON.parse(saved);
-    } catch {
-      // fallback
-    }
+    } catch {}
   }
   return { name: "Dr. Hrishikesh Ghule", role: "dentist" };
 }
@@ -417,15 +434,93 @@ export function setActivePatientId(patientId: string | null): void {
   }
 }
 
+// ---------------- EPISODES STORE LOGIC ----------------
+export function getActiveEpisodeId(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(KEYS.ACTIVE_EPISODE) || null;
+}
+
+export function setActiveEpisodeId(episodeId: string | null): void {
+  if (typeof window === "undefined") return;
+  if (!episodeId) {
+    localStorage.removeItem(KEYS.ACTIVE_EPISODE);
+  } else {
+    localStorage.setItem(KEYS.ACTIVE_EPISODE, episodeId);
+  }
+}
+
+export function getLocalEpisodes(): EpisodeRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.EPISODES);
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalEpisodes(episodes: EpisodeRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(episodes);
+  localStorage.setItem(KEYS.EPISODES, JSON.stringify(deduped));
+}
+
+// --- ZERO DATA LOSS EPISODE MIGRATION ENGINE ---
+export function runEpisodeMigration(): void {
+  if (typeof window === "undefined") return;
+  if (localStorage.getItem("clinic_episodes_migrated")) return; // Only run once
+
+  let episodes = getLocalEpisodes();
+  let newEpisodesAdded = false;
+
+  const migrateData = (getter: any, setter: any) => {
+    let items = getter();
+    let changed = false;
+    
+    items = items.map((item: any) => {
+      if (!item.episodeId && item.patientId) {
+        // Tag legacy records with a unique legacy folder for that specific patient
+        const legacyId = `EP-LEGACY-${item.patientId}`;
+        item.episodeId = legacyId;
+        changed = true;
+        
+        // Ensure this legacy episode folder exists
+        if (!episodes.find(e => e.id === legacyId)) {
+          episodes.push({
+            id: legacyId,
+            patientId: item.patientId,
+            patientName: item.patientName || "Unknown Patient",
+            startDate: item.date || item.createdAt || new Date().toISOString().slice(0, 10),
+            chiefComplaint: "Legacy Clinical Records & Accounts",
+            status: "Closed" // Close legacy cases so they don't block fresh active cases
+          });
+          newEpisodesAdded = true;
+        }
+      }
+      return item;
+    });
+    
+    if (changed) setter(items);
+  };
+
+  migrateData(getLocalClinicalRecords, saveLocalClinicalRecords);
+  migrateData(getLocalBills, saveLocalBills);
+  migrateData(getLocalPrescriptions, saveLocalPrescriptions);
+  migrateData(getLocalTreatmentPlans, saveLocalTreatmentPlans);
+  migrateData(getLocalWorkdone, saveLocalWorkdone);
+  migrateData(getLocalReports, saveLocalReports);
+  migrateData(getLocalConsents, saveLocalConsents);
+
+  if (newEpisodesAdded) saveLocalEpisodes(episodes);
+
+  localStorage.setItem("clinic_episodes_migrated", "true");
+  console.log("ClinicDesk: Legacy data safely migrated to Episodic Architecture.");
+}
+// ------------------------------------------------------
+
 export function getClinicLetterheadConfig(): LetterheadConfig {
   if (typeof window === "undefined") return DEFAULT_LETTERHEAD_CONFIG;
   const raw = localStorage.getItem(KEYS.LETTERHEAD);
   if (raw) {
     try {
       return JSON.parse(raw);
-    } catch {
-      // fallback
-    }
+    } catch {}
   }
   return DEFAULT_LETTERHEAD_CONFIG;
 }
@@ -478,7 +573,6 @@ export function getLocalPatients(): Patient[] {
   const raw = localStorage.getItem(KEYS.PATIENTS) || localStorage.getItem("clinic_patients");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalPatients(patients: Patient[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(patients);
@@ -491,7 +585,6 @@ export function getLocalAppointments(): AppointmentRecord[] {
   const raw = localStorage.getItem(KEYS.APPOINTMENTS) || localStorage.getItem("clinic_appointments");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalAppointments(appts: AppointmentRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(appts);
@@ -504,7 +597,6 @@ export function getLocalBills(): BillRecord[] {
   const raw = localStorage.getItem(KEYS.BILLS) || localStorage.getItem("clinic_bills");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalBills(bills: BillRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(bills);
@@ -517,7 +609,6 @@ export function getLocalReceipts(): ReceiptRecord[] {
   const raw = localStorage.getItem(KEYS.RECEIPTS) || localStorage.getItem("clinic_receipts");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalReceipts(receipts: ReceiptRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(receipts);
@@ -530,7 +621,6 @@ export function getLocalClinicalRecords(): ClinicalRecord[] {
   const raw = localStorage.getItem(KEYS.CLINICAL_RECORDS) || localStorage.getItem("clinic_clinical_records");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalClinicalRecords(records: ClinicalRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(records);
@@ -543,7 +633,6 @@ export function getLocalReports(): ReportRecord[] {
   const raw = localStorage.getItem(KEYS.REPORTS) || localStorage.getItem("clinic_reports");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalReports(reports: ReportRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(reports);
@@ -556,7 +645,6 @@ export function getLocalPrescriptions(): PrescriptionRecord[] {
   const raw = localStorage.getItem(KEYS.PRESCRIPTIONS) || localStorage.getItem("clinic_prescriptions");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalPrescriptions(prescriptions: PrescriptionRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(prescriptions);
@@ -569,7 +657,6 @@ export function getLocalTreatmentPlans(): TreatmentPlanRecord[] {
   const raw = localStorage.getItem(KEYS.TREATMENTS) || localStorage.getItem("clinic_treatment_plans");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalTreatmentPlans(plans: TreatmentPlanRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(plans);
@@ -582,7 +669,6 @@ export function getLocalWorkdone(): WorkdoneItem[] {
   const raw = localStorage.getItem(KEYS.WORKDONE) || localStorage.getItem("clinic_workdone");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalWorkdone(items: WorkdoneItem[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(items);
@@ -595,7 +681,6 @@ export function getLocalExpenses(): ExpenseRecord[] {
   const raw = localStorage.getItem(KEYS.EXPENSES) || localStorage.getItem("clinic_expenses");
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(expenses);
@@ -608,20 +693,17 @@ export function getLocalLabOrders(): LabOrderRecord[] {
   const raw = localStorage.getItem(KEYS.LAB_ORDERS);
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalLabOrders(orders: LabOrderRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(orders);
   localStorage.setItem(KEYS.LAB_ORDERS, JSON.stringify(deduped));
 }
 
-// Digital Consents Local Store
 export function getLocalConsents(): ConsentRecord[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.CONSENTS);
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
-
 export function saveLocalConsents(consents: ConsentRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(consents);
@@ -632,6 +714,7 @@ export function exportAllClinicData(): string {
   if (typeof window === "undefined") return "{}";
   const dump = {
     patients: getLocalPatients(),
+    episodes: getLocalEpisodes(), // NEW
     appointments: getLocalAppointments(),
     bills: getLocalBills(),
     receipts: getLocalReceipts(),
@@ -653,6 +736,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
   try {
     const data = JSON.parse(jsonString);
     if (data.patients && Array.isArray(data.patients)) saveLocalPatients(data.patients);
+    if (data.episodes && Array.isArray(data.episodes)) saveLocalEpisodes(data.episodes); // NEW
     if (data.appointments && Array.isArray(data.appointments)) saveLocalAppointments(data.appointments);
     if (data.bills && Array.isArray(data.bills)) saveLocalBills(data.bills);
     if (data.receipts && Array.isArray(data.receipts)) saveLocalReceipts(data.receipts);
@@ -676,9 +760,39 @@ export function restoreAllClinicData(jsonString: string): boolean {
 export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
   exportAllClinicData();
 }
-
 export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYear?: string): void {
   exportAllClinicData();
+}
+
+// Episodes Cloud Sync Bridge
+export async function syncEpisodesFromCloud(): Promise<EpisodeRecord[]> {
+  try {
+    const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "episodes").maybeSingle();
+    if (!error && data?.value && Array.isArray(data.value)) {
+      const deduped = dedupeById(data.value);
+      saveLocalEpisodes(deduped);
+      return deduped;
+    }
+  } catch (e) {
+    console.warn("Cloud episodes sync offline");
+  }
+  return getLocalEpisodes();
+}
+export async function upsertEpisodeToCloud(episode: EpisodeRecord): Promise<void> {
+  const current = getLocalEpisodes();
+  const idx = current.findIndex((e) => e.id === episode.id);
+  if (idx >= 0) current[idx] = episode;
+  else current.unshift(episode);
+  saveLocalEpisodes(current);
+  try {
+    await supabase.from("clinic_settings").upsert({
+      key: "episodes",
+      value: current,
+      updated_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.error("Failed to sync episodes to cloud:", e);
+  }
 }
 
 // Patients Sync
@@ -708,7 +822,6 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
   }
   return getLocalPatients();
 }
-
 export async function upsertPatientToCloud(patient: Patient): Promise<void> {
   const current = getLocalPatients();
   const idx = current.findIndex((p) => p.id === patient.id);
@@ -732,7 +845,6 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
     console.error("Cloud upsert patient failed:", e);
   }
 }
-
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
   const current = getLocalPatients().filter((p) => p.id !== patientId);
   saveLocalPatients(current);
@@ -742,7 +854,6 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
     console.error("Cloud delete patient failed:", e);
   }
 }
-
 // Appointments Sync
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
   try {
@@ -768,7 +879,6 @@ export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> 
   }
   return getLocalAppointments();
 }
-
 export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise<void> {
   const current = getLocalAppointments();
   const idx = current.findIndex((a) => a.id === appt.id);
@@ -791,7 +901,6 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
     console.error("Cloud upsert appointment failed:", e);
   }
 }
-
 // Bills Sync
 export async function syncBillsFromCloud(): Promise<BillRecord[]> {
   try {
@@ -825,7 +934,6 @@ export async function syncBillsFromCloud(): Promise<BillRecord[]> {
   }
   return getLocalBills();
 }
-
 export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
   const current = getLocalBills();
   const idx = current.findIndex((b) => b.id === bill.id || b.billNo === bill.billNo);
@@ -856,7 +964,6 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
     console.error("Cloud upsert bill failed:", e);
   }
 }
-
 // Receipts Sync
 export async function syncReceiptsFromCloud(): Promise<ReceiptRecord[]> {
   try {
@@ -885,7 +992,6 @@ export async function syncReceiptsFromCloud(): Promise<ReceiptRecord[]> {
   }
   return getLocalReceipts();
 }
-
 export async function upsertReceiptToCloud(receipt: ReceiptRecord): Promise<void> {
   const current = getLocalReceipts();
   const idx = current.findIndex((r) => r.id === receipt.id || r.receiptNo === receipt.receiptNo);
@@ -911,7 +1017,6 @@ export async function upsertReceiptToCloud(receipt: ReceiptRecord): Promise<void
     console.error("Cloud upsert receipt failed:", e);
   }
 }
-
 export async function deleteReceiptFromCloud(receiptId: string): Promise<void> {
   const current = getLocalReceipts().filter((r) => r.id !== receiptId);
   saveLocalReceipts(current);
@@ -921,7 +1026,6 @@ export async function deleteReceiptFromCloud(receiptId: string): Promise<void> {
     console.error("Cloud delete receipt failed:", e);
   }
 }
-
 // Clinical Records Sync
 export async function syncClinicalRecordsFromCloud(): Promise<ClinicalRecord[]> {
   try {
@@ -961,7 +1065,6 @@ export async function syncClinicalRecordsFromCloud(): Promise<ClinicalRecord[]> 
   }
   return getLocalClinicalRecords();
 }
-
 export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promise<void> {
   const current = getLocalClinicalRecords();
   const idx = current.findIndex((r) => r.id === record.id);
@@ -997,7 +1100,6 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     console.error("Supabase clinical record upsert error:", error);
   }
 }
-
 export async function deleteClinicalRecordFromCloud(recordId: string): Promise<void> {
   const current = getLocalClinicalRecords().filter((r) => r.id !== recordId);
   saveLocalClinicalRecords(current);
@@ -1007,7 +1109,6 @@ export async function deleteClinicalRecordFromCloud(recordId: string): Promise<v
     console.error("Cloud delete clinical record failed:", e);
   }
 }
-
 // Reports Sync
 export async function syncReportsFromCloud(): Promise<ReportRecord[]> {
   try {
@@ -1032,7 +1133,6 @@ export async function syncReportsFromCloud(): Promise<ReportRecord[]> {
   }
   return getLocalReports();
 }
-
 export async function upsertReportToCloud(report: ReportRecord): Promise<void> {
   const current = getLocalReports();
   const idx = current.findIndex((r) => r.id === report.id);
@@ -1053,7 +1153,6 @@ export async function upsertReportToCloud(report: ReportRecord): Promise<void> {
     console.error("Supabase report upsert error:", error);
   }
 }
-
 export async function deleteReportFromCloud(reportId: string): Promise<void> {
   const current = getLocalReports().filter((r) => r.id !== reportId);
   saveLocalReports(current);
@@ -1063,7 +1162,6 @@ export async function deleteReportFromCloud(reportId: string): Promise<void> {
     console.error("Cloud delete report failed:", e);
   }
 }
-
 // Prescriptions Sync
 export async function syncPrescriptionsFromCloud(): Promise<PrescriptionRecord[]> {
   try {
@@ -1087,7 +1185,6 @@ export async function syncPrescriptionsFromCloud(): Promise<PrescriptionRecord[]
   }
   return getLocalPrescriptions();
 }
-
 export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise<void> {
   const current = getLocalPrescriptions();
   const idx = current.findIndex((r) => r.id === rx.id);
@@ -1111,7 +1208,6 @@ export async function upsertPrescriptionToCloud(rx: PrescriptionRecord): Promise
     console.error("Cloud prescription upsert exception:", e);
   }
 }
-
 export async function deletePrescriptionFromCloud(rxId: string): Promise<void> {
   const current = getLocalPrescriptions().filter((r) => r.id !== rxId);
   saveLocalPrescriptions(current);
@@ -1121,7 +1217,6 @@ export async function deletePrescriptionFromCloud(rxId: string): Promise<void> {
     console.error("Cloud delete prescription failed:", e);
   }
 }
-
 // Treatment Plans Sync
 export async function syncTreatmentPlansFromCloud(): Promise<TreatmentPlanRecord[]> {
   try {
@@ -1149,7 +1244,6 @@ export async function syncTreatmentPlansFromCloud(): Promise<TreatmentPlanRecord
   }
   return getLocalTreatmentPlans();
 }
-
 export async function upsertTreatmentPlanToCloud(plan: TreatmentPlanRecord): Promise<void> {
   const current = getLocalTreatmentPlans();
   const idx = current.findIndex((p) => p.id === plan.id);
@@ -1177,7 +1271,6 @@ export async function upsertTreatmentPlanToCloud(plan: TreatmentPlanRecord): Pro
     console.error("Cloud treatment plan upsert exception:", e);
   }
 }
-
 export async function deleteTreatmentPlanFromCloud(planId: string): Promise<void> {
   const current = getLocalTreatmentPlans().filter((p) => p.id !== planId);
   saveLocalTreatmentPlans(current);
@@ -1187,7 +1280,6 @@ export async function deleteTreatmentPlanFromCloud(planId: string): Promise<void
     console.error("Cloud delete treatment plan failed:", e);
   }
 }
-
 // Workdone Sync
 export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
   try {
@@ -1216,7 +1308,6 @@ export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
   }
   return getLocalWorkdone();
 }
-
 export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
   const current = getLocalWorkdone();
   const idx = current.findIndex((w) => w.id === item.id);
@@ -1245,7 +1336,6 @@ export async function upsertWorkdoneToCloud(item: WorkdoneItem): Promise<void> {
     console.error("Cloud workdone upsert exception:", e);
   }
 }
-
 export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
   const current = getLocalWorkdone().filter((w) => w.id !== itemId);
   saveLocalWorkdone(current);
@@ -1255,7 +1345,6 @@ export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
     console.error("Cloud delete workdone failed:", e);
   }
 }
-
 // Dental Lab Orders Sync Bridge
 export async function syncLabOrdersFromCloud(): Promise<LabOrderRecord[]> {
   try {
@@ -1270,7 +1359,6 @@ export async function syncLabOrdersFromCloud(): Promise<LabOrderRecord[]> {
   }
   return getLocalLabOrders();
 }
-
 export async function upsertLabOrderToCloud(order: LabOrderRecord): Promise<void> {
   const current = getLocalLabOrders();
   const idx = current.findIndex((o) => o.id === order.id);
@@ -1287,7 +1375,6 @@ export async function upsertLabOrderToCloud(order: LabOrderRecord): Promise<void
     console.error("Failed to sync lab orders to cloud:", e);
   }
 }
-
 export async function deleteLabOrderFromCloud(orderId: string): Promise<void> {
   const current = getLocalLabOrders().filter((o) => o.id !== orderId);
   saveLocalLabOrders(current);
@@ -1301,7 +1388,6 @@ export async function deleteLabOrderFromCloud(orderId: string): Promise<void> {
     console.error("Failed to sync lab order deletion to cloud:", e);
   }
 }
-
 // Digital Consents Cloud Sync
 export async function syncConsentsFromCloud(): Promise<ConsentRecord[]> {
   try {
@@ -1326,7 +1412,6 @@ export async function syncConsentsFromCloud(): Promise<ConsentRecord[]> {
   }
   return getLocalConsents();
 }
-
 export async function upsertConsentToCloud(consent: ConsentRecord): Promise<void> {
   const current = getLocalConsents();
   const idx = current.findIndex((c) => c.id === consent.id);
@@ -1348,7 +1433,6 @@ export async function upsertConsentToCloud(consent: ConsentRecord): Promise<void
     console.error("Cloud upsert consent failed:", e);
   }
 }
-
 export async function deleteConsentFromCloud(consentId: string): Promise<void> {
   const current = getLocalConsents().filter((c) => c.id !== consentId);
   saveLocalConsents(current);
@@ -1383,27 +1467,7 @@ export async function sendHeadlessWhatsApp(phone: string, message: string): Prom
       return false;
     }
     
-    // --- TWILIO / META CLOUD API INTEGRATION POINT ---
-    // Replace this block with your actual Twilio or Meta WhatsApp Business API endpoint.
-    // Example for Meta Cloud API:
-    /*
-    const response = await fetch("https://graph.facebook.com/v17.0/YOUR_PHONE_NUMBER_ID/messages", {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer YOUR_ACCESS_TOKEN",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        messaging_product: "whatsapp",
-        to: `91${cleanPhone.slice(-10)}`,
-        type: "text",
-        text: { body: message }
-      })
-    });
-    if (!response.ok) throw new Error("WhatsApp API failed");
-    */
-    
-    // Simulating the headless API request (Replace this with actual fetch above)
+    // Simulating the headless API request
     console.log(`[Headless API] Sending WhatsApp to ${cleanPhone}:\n${message}`);
     await new Promise(resolve => setTimeout(resolve, 800)); 
     
