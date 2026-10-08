@@ -20,6 +20,7 @@ import {
   ArrowRight,
   CheckCircle2,
   User,
+  Clock
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -42,6 +43,11 @@ import {
   syncReceiptsFromCloud,
   deletePatientFromCloud,
   getSameDayRecordId,
+  // Phase 4 Episode Imports
+  EpisodeRecord,
+  getActiveEpisodeId,
+  setActiveEpisodeId,
+  syncEpisodesFromCloud
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { generateAndSharePDF } from "@/lib/pdfShare";
@@ -72,6 +78,7 @@ interface PrintSectionsConfig {
 
 export function CompleteReportPage() {
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 4 Episode State
   const [clinicalRecords, setClinicalRecords] = useState<ClinicalRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -135,11 +142,18 @@ export function CompleteReportPage() {
       return [];
     }
   });
+  
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
+  const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
+  });
+
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [isSharingPdf, setIsSharingPdf] = useState(false);
+  
   const [printConfig, setPrintConfig] = useState<PrintSectionsConfig>({
     demographics: true,
     clinicalExam: true,
@@ -163,6 +177,7 @@ export function CompleteReportPage() {
           cloudWork,
           cloudBills,
           cloudReceipts,
+          cloudEps,
         ] = await Promise.all([
           syncPatientsFromCloud().catch(() => getLocalPatients()),
           syncClinicalRecordsFromCloud().catch(() => []),
@@ -172,6 +187,7 @@ export function CompleteReportPage() {
           syncWorkdoneFromCloud().catch(() => []),
           syncBillsFromCloud().catch(() => []),
           syncReceiptsFromCloud().catch(() => []),
+          typeof syncEpisodesFromCloud === "function" ? syncEpisodesFromCloud().catch(() => []) : Promise.resolve([]),
         ]);
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         if (cloudExams) setClinicalRecords(cloudExams);
@@ -181,6 +197,7 @@ export function CompleteReportPage() {
         if (cloudWork) setWorkdoneList(cloudWork);
         if (cloudBills) setBills(cloudBills);
         if (cloudReceipts) setReceipts(cloudReceipts);
+        if (cloudEps) setEpisodes(Array.isArray(cloudEps) ? cloudEps.filter(Boolean) : []);
       } catch (e) {
         console.error("Cloud complete report sync error:", e);
       } finally {
@@ -197,6 +214,7 @@ export function CompleteReportPage() {
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
+        if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_dossier");
       if (autoOpen === "true") {
@@ -258,17 +276,37 @@ export function CompleteReportPage() {
   });
 
   const targetPatient = viewingPatient || activePatient;
-  const targetExam = targetPatient ? clinicalRecords.find((r) => String(r.patientId) === String(targetPatient.id)) : null;
-  const targetReports = targetPatient ? reports.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
-  const targetPrescriptions = targetPatient ? prescriptions.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
-  const targetPlans = targetPatient ? treatmentPlans.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
-  const targetWorkdone = targetPatient ? workdoneList.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
-  const targetBills = targetPatient ? bills.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
-  const targetReceipts = targetPatient ? receipts.filter((r) => String(r.patientId) === String(targetPatient.id)) : [];
+  
+  // Auto-sync active episode when viewingPatient changes
+  useEffect(() => {
+    if (targetPatient) {
+      const patEps = episodes.filter(e => String(e.patientId) === String(targetPatient.id));
+      const activeEp = patEps.find(e => e.status === "Active") || 
+                       patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+      if (activeEp && !currentEpisodeId) {
+        setCurrentEpisodeId(activeEp.id);
+      }
+    }
+  }, [targetPatient]);
+
+  // EPISODE-FILTERED DATA LOGIC
+  const filterByEpisode = (list: any[]) => {
+    if (!targetPatient) return [];
+    const patientItems = list.filter((r) => r && String(r.patientId || r.patient_id) === String(targetPatient.id));
+    if (!currentEpisodeId) return patientItems; // Global / Legacy fallback
+    return patientItems.filter((r) => r.episodeId === currentEpisodeId || (r as any).episode_id === currentEpisodeId);
+  };
+
+  const targetExam = targetPatient ? filterByEpisode(clinicalRecords)[0] || null : null;
+  const targetReports = filterByEpisode(reports);
+  const targetPrescriptions = filterByEpisode(prescriptions);
+  const targetPlans = filterByEpisode(treatmentPlans);
+  const targetWorkdone = filterByEpisode(workdoneList);
+  const targetBills = filterByEpisode(bills);
+  const targetReceipts = filterByEpisode(receipts);
 
   return (
     <div className="space-y-6 font-sans text-xs [text-decoration:none]">
-      {/* Print Style Fix to ensure clean full-page print */}
       <style>{`
         @media print {
           body * {
@@ -430,6 +468,7 @@ export function CompleteReportPage() {
       {viewingPatient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 print:p-0 print:bg-transparent print:static print:inset-auto">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-5 text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
+            
             {/* Modal Header Toolbar (Hidden in Print) */}
             <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
               <div className="flex items-center gap-2.5">
@@ -480,6 +519,32 @@ export function CompleteReportPage() {
                 </button>
               </div>
             </div>
+
+            {/* Episode Selector Bar (Hidden in Print) */}
+            <div className="print:hidden rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-2">
+                <Clock className="size-4 text-amber-700 shrink-0" />
+                <div>
+                  <span className="font-extrabold text-amber-900 block text-xs">Filter Dossier by Case / Episode</span>
+                  <span className="text-[10px] text-amber-700 font-medium">Select a specific treatment case or view the global legacy archive.</span>
+                </div>
+              </div>
+              <div className="w-full sm:w-72">
+                <select
+                  value={currentEpisodeId || ""}
+                  onChange={(e) => setCurrentEpisodeId(e.target.value || null)}
+                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-950 outline-none focus:border-amber-500 shadow-2xs cursor-pointer"
+                >
+                  <option value="">-- Legacy / Global File (All Records) --</option>
+                  {episodes.filter(ep => String(ep.patientId) === String(viewingPatient.id)).map(ep => (
+                    <option key={ep.id} value={ep.id}>
+                      {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             {/* Section-Wise Print Controls (Hidden in Print) */}
             <div className="print:hidden rounded-2xl border border-border bg-slate-50/80 p-3.5 space-y-2 select-none shadow-2xs">
               <span className="font-extrabold text-slate-800 flex items-center gap-1.5 text-[11px] uppercase tracking-wider">
@@ -515,6 +580,7 @@ export function CompleteReportPage() {
                 })}
               </div>
             </div>
+
             {/* Printable Dossier Sheet */}
             <div
               id="printable-dossier"
@@ -522,6 +588,15 @@ export function CompleteReportPage() {
             >
               {/* Central Letterhead */}
               <ClinicLetterhead />
+
+              {/* Episode Banner inside Print View if filtered */}
+              {currentEpisodeId && (
+                <div className="bg-slate-100 border border-slate-300 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 flex justify-between items-center">
+                  <span>Case / Episode Filter: {episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}</span>
+                  <span className="font-mono text-[10px] text-slate-500">{currentEpisodeId}</span>
+                </div>
+              )}
+
               {/* 1. Demographics Section */}
               {printConfig.demographics && (
                 <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/60 space-y-2.5 shadow-2xs">
@@ -545,6 +620,7 @@ export function CompleteReportPage() {
                   </div>
                 </div>
               )}
+
               {/* 2. Clinical Examination */}
               {printConfig.clinicalExam && targetExam && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -592,6 +668,7 @@ export function CompleteReportPage() {
                   </div>
                 </div>
               )}
+
               {/* 3. Diagnostic Reports & Scans */}
               {printConfig.investigations && targetReports.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -624,6 +701,7 @@ export function CompleteReportPage() {
                   </div>
                 </div>
               )}
+
               {/* 4. Prescriptions (Rx) */}
               {printConfig.prescriptions && targetPrescriptions.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -665,6 +743,7 @@ export function CompleteReportPage() {
                   })}
                 </div>
               )}
+
               {/* 5. Treatment Plan & Procedures */}
               {printConfig.treatmentPlan && targetPlans.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -709,6 +788,7 @@ export function CompleteReportPage() {
                   })}
                 </div>
               )}
+
               {/* 6. Workdone Log */}
               {printConfig.workdone && targetWorkdone.length > 0 && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
@@ -736,6 +816,7 @@ export function CompleteReportPage() {
                   </table>
                 </div>
               )}
+
               {/* 7. Billing & Receipts */}
               {printConfig.billing && (
                 <div className="rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs bg-white">
@@ -769,6 +850,7 @@ export function CompleteReportPage() {
                       <p>Balance Due: <strong className="font-mono text-rose-600 font-bold">₹{viewingPatient.outstandingBalance || 0}</strong></p>
                     </div>
                   )}
+
                   {/* All Accumulated Receipts Table */}
                   {targetReceipts.length > 0 && (
                     <div className="pt-2">
@@ -803,6 +885,7 @@ export function CompleteReportPage() {
                   )}
                 </div>
               )}
+
               {/* Clean Signature Line */}
               <div className="pt-6 flex justify-between items-end text-xs border-t border-slate-100">
                 <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care Practice Manager</p>
@@ -812,6 +895,7 @@ export function CompleteReportPage() {
                 </div>
               </div>
             </div>
+
             {/* Modal Bottom Actions (Hidden in Print) */}
             <div className="print:hidden flex justify-between items-center pt-3 border-t border-slate-200">
               <button
