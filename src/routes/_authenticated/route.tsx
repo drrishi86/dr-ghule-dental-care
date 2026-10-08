@@ -122,7 +122,7 @@ export function AuthenticatedLayout() {
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     bannerTimerRef.current = setTimeout(() => {
       setShowPatientBanner(false);
-    }, 6000); // Auto-dismiss after 6 seconds
+    }, 10000); // Set to 10 seconds display time
   };
 
   // Continuous Concise Day, Date and Time
@@ -810,7 +810,7 @@ export function AuthenticatedLayout() {
       {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-28 lg:pb-10 space-y-4">
         
-        {/* OPTION A: Centered Prominent Clinic Header (Enlarged) - Hidden on Mobile, Flex on sm+ screens */}
+        {/* Centered Prominent Clinic Header - Hidden on Mobile, Flex on sm+ screens */}
         <div className="hidden sm:flex flex-col items-center justify-center text-center gap-1.5 bg-white px-6 py-4 rounded-2xl border border-slate-200/90 shadow-xs">
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight bg-gradient-to-r from-indigo-800 via-blue-800 to-purple-800 bg-clip-text text-transparent">
             Dr. Ghule Dental Care & Root Canal Centre
@@ -824,7 +824,7 @@ export function AuthenticatedLayout() {
           </div>
         </div>
 
-        {/* Global Patient Banner - Appears fit-to-width ONLY when patient is clicked/in-process and auto-dismisses after 6s */}
+        {/* Global Patient Banner - Appears fit-to-width ONLY when patient is clicked/in-process and auto-dismisses after 10s */}
         {showPatientBanner && activePatient && (
           <div className="w-full rounded-xl border border-slate-200 bg-white/95 backdrop-blur-sm p-2.5 px-4 shadow-sm hover:border-slate-300 transition-all flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -840,7 +840,7 @@ export function AuthenticatedLayout() {
                   {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""}
                 </span>
 
-                {/* 🚨 ALL SYSTEMIC CONDITIONS IN BRIGHT RED */}
+                {/* Systemic Conditions Highlight */}
                 {patientMedicalAlerts.length > 0 && (
                   <span
                     title={`Medical Alert: ${patientMedicalAlerts.join(", ")}`}
@@ -870,7 +870,7 @@ export function AuthenticatedLayout() {
         <Outlet key={user.role} />
       </main>
 
-      {/* ---------------- 5. MOBILE BOTTOM NAVIGATION (Thumb-Friendly) ---------------- */}
+      {/* ---------------- 5. MOBILE BOTTOM NAVIGATION ---------------- */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_15px_rgba(0,0,0,0.03)] safe-area-pb">
         <div className="flex items-center justify-around px-2 py-2">
           {visibleNavLinks
