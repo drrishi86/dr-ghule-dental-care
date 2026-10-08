@@ -37,7 +37,7 @@ import {
   deletePrescriptionFromCloud,
   getSameDayRecordId,
   sendHeadlessWhatsApp,
-  getCurrentUserSession, // <--- THE MISSING IMPORT HAS BEEN ADDED HERE
+  getCurrentUserSession,
   // Phase 3 Episode Imports
   EpisodeRecord,
   getActiveEpisodeId,
@@ -421,7 +421,7 @@ export function PrescriptionsPage() {
 
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
-  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 3
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); 
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
@@ -500,7 +500,6 @@ export function PrescriptionsPage() {
     }
   });
 
-  // Phase 3 Episode State
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return getActiveEpisodeId();
@@ -509,7 +508,6 @@ export function PrescriptionsPage() {
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
   
-  // RELOCATED RECALL PERIOD STATE (Replacing Next Review Visit Date)
   const [recallPeriodPreset, setRecallPeriodPreset] = useState<string>("1 week");
   const [specificRecallDate, setSpecificRecallDate] = useState<string>("");
   const [medSearch, setMedSearch] = useState("");
@@ -557,7 +555,6 @@ export function PrescriptionsPage() {
     setSelectedPatientId(rx.patientId);
     setActivePatientId(rx.patientId);
     
-    // Episode Context Sync
     setCurrentEpisodeId(rx.episodeId || null);
     if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(rx.episodeId || null);
 
@@ -695,7 +692,7 @@ export function PrescriptionsPage() {
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
-        if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
+        setCurrentEpisodeId(getActiveEpisodeId());
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_prescription");
       if (autoOpen === "true") {
@@ -715,12 +712,12 @@ export function PrescriptionsPage() {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
       }
-      if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
+      setCurrentEpisodeId(getActiveEpisodeId());
       openNewPrescription(lockedId || "", prescriptions);
     };
     
     const handlePatientChange = () => {
-      if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
+      setCurrentEpisodeId(getActiveEpisodeId());
     };
     
     window.addEventListener("clinic_trigger_prescription_modal", handleTrigger);
@@ -731,6 +728,7 @@ export function PrescriptionsPage() {
     };
   }, [prescriptions]);
 
+  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
   const activePatientWeight = activePatient
     ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
     : "";
@@ -949,7 +947,7 @@ export function PrescriptionsPage() {
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
     const newRx: any = {
       id: rxId,
-      episodeId: currentEpisodeId || undefined, // Attaching Episode ID securely
+      episodeId: currentEpisodeId || undefined, 
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
@@ -1193,7 +1191,6 @@ export function PrescriptionsPage() {
               </div>
             )}
 
-            {/* Modal Top Header - SUBTITLE REMOVED */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1211,7 +1208,6 @@ export function PrescriptionsPage() {
             </div>
 
             <div className={`space-y-4 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
-              {/* Patient Header Card */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
@@ -1252,10 +1248,10 @@ export function PrescriptionsPage() {
                                          patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
                         if(activeEp) {
                            setCurrentEpisodeId(activeEp.id);
-                           if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
+                           setActiveEpisodeId(activeEp.id);
                         } else {
                            setCurrentEpisodeId(null);
-                           if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
+                           setActiveEpisodeId(null);
                         }
                       }}
                       className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
@@ -1277,14 +1273,14 @@ export function PrescriptionsPage() {
                         value={currentEpisodeId || ""}
                         onChange={(e) => {
                           setCurrentEpisodeId(e.target.value);
-                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
+                          setActiveEpisodeId(e.target.value);
                         }}
                         className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
                       >
                         <option value="">-- Legacy / Global File --</option>
                         {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
                           <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "").substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
                           </option>
                         ))}
                       </select>
