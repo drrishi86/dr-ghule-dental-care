@@ -246,7 +246,7 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  // RETURNING CASE: ATOMIC BILLING & EPISODE GENERATION
+  // RETURNING CASE: ATOMIC BILLING, EPISODE GENERATION & WORKFLOW ROUTING
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
     if (!newEpisodeComplaint.trim()) { alert("Please enter a chief complaint or case name."); return; }
@@ -283,7 +283,7 @@ export function RegistrationPage() {
     saveLocalEpisodes(updatedEpisodes);
     await upsertEpisodeToCloud(newEp);
 
-    // 2. Generate Receipt & Seed Master Billing Record if charges exist
+    // 2. Generate Receipt if payment was collected
     let newReceiptObj: any = null;
     if (initialEpisodePaid > 0) {
       const receiptNo = generateReceiptNo();
@@ -356,11 +356,12 @@ export function RegistrationPage() {
 
     setIsNewEpisodeModalOpen(false);
 
-    if (newReceiptObj) {
-      setActiveReceiptForPrint(newReceiptObj);
-    }
-
-    alert(`Returning Case / New Episode started successfully! Initial fee of ₹${initialEpisodePaid} recorded.`);
+    // 6. Direct jump into Clinical Examination Workflow
+    localStorage.setItem("clinic_auto_open_exam", "true");
+    navigate({ to: "/clinical-records" });
+    setTimeout(() => {
+      window.dispatchEvent(new Event("clinic_trigger_exam_modal"));
+    }, 60);
   };
 
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
@@ -1264,7 +1265,7 @@ export function RegistrationPage() {
                 disabled={!newEpisodePatient || !newEpisodeComplaint.trim()}
                 className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50 disabled:grayscale"
               >
-                Start Episode & Log Fee
+                Start Episode
               </button>
             </div>
           </div>
