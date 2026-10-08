@@ -37,6 +37,7 @@ import {
   deletePrescriptionFromCloud,
   getSameDayRecordId,
   sendHeadlessWhatsApp,
+  getCurrentUserSession, // <--- THE MISSING IMPORT HAS BEEN ADDED HERE
   // Phase 3 Episode Imports
   EpisodeRecord,
   getActiveEpisodeId,
@@ -508,6 +509,7 @@ export function PrescriptionsPage() {
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
   
+  // RELOCATED RECALL PERIOD STATE (Replacing Next Review Visit Date)
   const [recallPeriodPreset, setRecallPeriodPreset] = useState<string>("1 week");
   const [specificRecallDate, setSpecificRecallDate] = useState<string>("");
   const [medSearch, setMedSearch] = useState("");
@@ -551,91 +553,82 @@ export function PrescriptionsPage() {
   };
 
   const loadExistingPrescriptionIntoForm = (rx: PrescriptionRecord) => {
-    try {
-      setEditingPrescriptionId(rx.id);
-      setSelectedPatientId(rx.patientId);
-      setActivePatientId(rx.patientId);
-      
-      setCurrentEpisodeId(rx.episodeId || null);
-      if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(rx.episodeId || null);
+    setEditingPrescriptionId(rx.id);
+    setSelectedPatientId(rx.patientId);
+    setActivePatientId(rx.patientId);
+    
+    // Episode Context Sync
+    setCurrentEpisodeId(rx.episodeId || null);
+    if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(rx.episodeId || null);
 
-      if (typeof window !== "undefined") {
-        localStorage.setItem("clinic_active_patient_id", rx.patientId);
-      }
-      setItems(rx.items || []);
-      setSpecialInstructions(rx.instructions || "");
-      
-      if ((rx as any).recallPeriod) {
-        setRecallPeriodPreset((rx as any).recallPeriod);
-        if (rx.nextVisit && rx.nextVisit !== (rx as any).recallPeriod && rx.nextVisit !== "No strict recall") {
-          setSpecificRecallDate(rx.nextVisit);
-        } else {
-          setSpecificRecallDate("");
-        }
-      } else if (rx.nextVisit) {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", rx.patientId);
+    }
+    setItems(rx.items || []);
+    setSpecialInstructions(rx.instructions || "");
+    
+    if ((rx as any).recallPeriod) {
+      setRecallPeriodPreset((rx as any).recallPeriod);
+      if (rx.nextVisit && rx.nextVisit !== (rx as any).recallPeriod && rx.nextVisit !== "No strict recall") {
         setSpecificRecallDate(rx.nextVisit);
-        setRecallPeriodPreset("1 week");
       } else {
-        setRecallPeriodPreset("1 week");
         setSpecificRecallDate("");
       }
-      resetMedBuilder();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsModalOpen(true);
+    } else if (rx.nextVisit) {
+      setSpecificRecallDate(rx.nextVisit);
+      setRecallPeriodPreset("1 week");
+    } else {
+      setRecallPeriodPreset("1 week");
+      setSpecificRecallDate("");
     }
+    resetMedBuilder();
+    setIsModalOpen(true);
   };
 
   const openNewPrescription = (patIdToUse?: string, currentRxs = prescriptions) => {
-    try {
-      const pId =
-        patIdToUse ||
-        (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : "") ||
-        getActivePatientId() ||
-        selectedPatientId ||
-        "";
-      setSelectedPatientId(pId);
-      setActivePatientId(pId);
-      if (pId && typeof window !== "undefined") {
-        localStorage.setItem("clinic_active_patient_id", pId);
-      }
-      
-      if (pId) {
-        const patEps = episodes.filter(e => String(e.patientId) === String(pId));
-        const activeEp = patEps.find(e => e.status === "Active") || 
-                         patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-                         
-        if (activeEp) {
-          setCurrentEpisodeId(activeEp.id);
-          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
-        } else {
-          setCurrentEpisodeId(null);
-          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
-        }
-
-        const existingTodayId = (typeof getSameDayRecordId === "function")
-          ? getSameDayRecordId(currentRxs, pId)
-          : getSameDayPrescriptionIdFallback(currentRxs, pId);
-        if (existingTodayId) {
-          const existingRx = currentRxs.find((rx) => rx.id === existingTodayId);
-          if (existingRx) {
-            loadExistingPrescriptionIntoForm(existingRx);
-            return;
-          }
-        }
-      }
-      setEditingPrescriptionId(null);
-      setItems([]);
-      setSpecialInstructions("");
-      setRecallPeriodPreset("1 week");
-      setSpecificRecallDate("");
-      resetMedBuilder();
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsModalOpen(true);
+    const pId =
+      patIdToUse ||
+      (typeof window !== "undefined" ? localStorage.getItem("clinic_active_patient_id") : "") ||
+      getActivePatientId() ||
+      selectedPatientId ||
+      "";
+    setSelectedPatientId(pId);
+    setActivePatientId(pId);
+    if (pId && typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", pId);
     }
+    
+    if (pId) {
+      const patEps = episodes.filter(e => String(e.patientId) === String(pId));
+      const activeEp = patEps.find(e => e.status === "Active") || 
+                       patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+                       
+      if (activeEp) {
+        setCurrentEpisodeId(activeEp.id);
+        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
+      } else {
+        setCurrentEpisodeId(null);
+        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
+      }
+
+      const existingTodayId = (typeof getSameDayRecordId === "function")
+        ? getSameDayRecordId(currentRxs, pId)
+        : getSameDayPrescriptionIdFallback(currentRxs, pId);
+      if (existingTodayId) {
+        const existingRx = currentRxs.find((rx) => rx.id === existingTodayId);
+        if (existingRx) {
+          loadExistingPrescriptionIntoForm(existingRx);
+          return;
+        }
+      }
+    }
+    setEditingPrescriptionId(null);
+    setItems([]);
+    setSpecialInstructions("");
+    setRecallPeriodPreset("1 week");
+    setSpecificRecallDate("");
+    resetMedBuilder();
+    setIsModalOpen(true);
   };
 
   const handleApplyKit = (kitItems: PrescriptionItem[]) => {
@@ -738,7 +731,6 @@ export function PrescriptionsPage() {
     };
   }, [prescriptions]);
 
-  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
   const activePatientWeight = activePatient
     ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
     : "";
@@ -1201,6 +1193,7 @@ export function PrescriptionsPage() {
               </div>
             )}
 
+            {/* Modal Top Header - SUBTITLE REMOVED */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1218,6 +1211,7 @@ export function PrescriptionsPage() {
             </div>
 
             <div className={`space-y-4 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+              {/* Patient Header Card */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
@@ -1275,6 +1269,7 @@ export function PrescriptionsPage() {
                     </select>
                   </div>
                   
+                  {/* Phase 3 Episode Context Selector */}
                   {selectedPatientId && (
                     <div className="mt-2">
                       <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
@@ -1289,7 +1284,7 @@ export function PrescriptionsPage() {
                         <option value="">-- Legacy / Global File --</option>
                         {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
                           <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "").substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
                           </option>
                         ))}
                       </select>
@@ -1298,6 +1293,7 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
+              {/* 1-CLICK PRESCRIPTION KITS */}
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-2.5 shadow-xs">
                 <div className="flex items-center gap-1.5 border-b border-indigo-100 pb-2">
                   <Sparkles className="size-4 text-indigo-600" />
@@ -1320,6 +1316,7 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
+              {/* STREAMLINED MEDICATION BUILDER */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
                   <div className="flex items-center gap-2">
@@ -1346,6 +1343,7 @@ export function PrescriptionsPage() {
                   )}
                 </div>
 
+                {/* Inline Dropdown Options Manager Card */}
                 {activeDropdownManager && (
                   <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2.5 shadow-xs">
                     <div className="flex items-center justify-between border-b border-blue-200 pb-2">
