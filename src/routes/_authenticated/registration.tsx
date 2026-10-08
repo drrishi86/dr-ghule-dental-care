@@ -36,6 +36,13 @@ import {
   syncPatientsFromCloud,
   upsertPatientToCloud,
   deletePatientFromCloud,
+  // Phase 2: Episode of Care Imports
+  EpisodeRecord,
+  setActiveEpisodeId,
+  getLocalEpisodes,
+  saveLocalEpisodes,
+  upsertEpisodeToCloud,
+  syncEpisodesFromCloud
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -55,9 +62,11 @@ export function RegistrationPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
   const isDentist = currentSession?.role?.toLowerCase() === "dentist";
-
+  
   const [patients, setPatients] = useState<Patient[]>([]);
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 2 State
   const [loading, setLoading] = useState(true);
+  
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -67,7 +76,7 @@ export function RegistrationPage() {
       return {};
     }
   });
-
+  
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -85,10 +94,15 @@ export function RegistrationPage() {
   // Dedicated Complete Patient Profile Modal State
   const [viewingPatientProfile, setViewingPatientProfile] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
-
+  
   // Centralized Follow-Up Modal State
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
+
+  // Episode of Care Modal State
+  const [isNewEpisodeModalOpen, setIsNewEpisodeModalOpen] = useState(false);
+  const [newEpisodeComplaint, setNewEpisodeComplaint] = useState("");
+  const [newEpisodePatient, setNewEpisodePatient] = useState<Patient | null>(null);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -108,13 +122,17 @@ export function RegistrationPage() {
   const [treatmentCharges, setTreatmentCharges] = useState(0);
 
   useEffect(() => {
-    async function fetchPatients() {
+    async function fetchClinicData() {
       try {
-        const [cloudPatients, weightsRes] = await Promise.all([
+        const [cloudPatients, weightsRes, cloudEpisodes] = await Promise.all([
           syncPatientsFromCloud(),
           supabase.from("clinic_settings").select("*").eq("key", "patient_weights").maybeSingle(),
+          syncEpisodesFromCloud() // Fetch Episodes Phase 2
         ]);
+        
         setPatients(cloudPatients || []);
+        setEpisodes(cloudEpisodes || []);
+
         if (weightsRes?.data?.value && typeof weightsRes.data.value === "object") {
           setPatientWeights((prev) => {
             const merged = { ...prev, ...weightsRes.data.value };
@@ -123,12 +141,12 @@ export function RegistrationPage() {
           });
         }
       } catch (e) {
-        console.error("Failed to sync patients from cloud:", e);
+        console.error("Failed to sync clinical data from cloud:", e);
       } finally {
         setLoading(false);
       }
     }
-    fetchPatients();
+    fetchClinicData();
   }, []);
 
   useEffect(() => {
@@ -202,10 +220,69 @@ export function RegistrationPage() {
     setIsFollowUpModalOpen(true);
   };
 
+  // Phase 2: Start New Episode Modals
+  const openNewEpisodeModal = (p: Patient) => {
+    setNewEpisodePatient(p);
+    setNewEpisodeComplaint("");
+    setIsNewEpisodeModalOpen(true);
+  };
+
+  const handleCreateEpisode = async () => {
+    if (!newEpisodePatient) return;
+    if (!newEpisodeComplaint.trim()) { alert("Please enter a chief complaint."); return; }
+
+    const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
+
+    // Optional: Close any previous active episodes so there's only one active at a time
+    const updatedEpisodes = episodes.map(e => {
+      if (e.patientId === newEpisodePatient.id && e.status === "Active") {
+        const closedEp = { ...e, status: "Closed" as const };
+        upsertEpisodeToCloud(closedEp); // async update
+        return closedEp;
+      }
+      return e;
+    });
+
+    const newEp: EpisodeRecord = {
+      id: epId,
+      patientId: newEpisodePatient.id,
+      patientName: newEpisodePatient.name,
+      startDate: new Date().toISOString(),
+      chiefComplaint: newEpisodeComplaint,
+      status: "Active"
+    };
+
+    updatedEpisodes.unshift(newEp);
+    setEpisodes(updatedEpisodes);
+    saveLocalEpisodes(updatedEpisodes);
+    await upsertEpisodeToCloud(newEp);
+
+    setActivePatientId(newEpisodePatient.id);
+    setActiveEpisodeId(newEp.id);
+    window.dispatchEvent(new Event("clinic_active_patient_changed"));
+
+    setIsNewEpisodeModalOpen(false);
+    alert("New Episode of Care started successfully!");
+  };
+
+  // Phase 2: Navigation Bridge updated to support Episode Context
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
+
+    // AUTO-SELECT LATEST ACTIVE EPISODE OR LATEST OVERALL EPISODE
+    const patientEps = episodes.filter((e) => e.patientId === patient.id);
+    const activeEp = patientEps.find((e) => e.status === "Active") || 
+                     patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+
+    if (activeEp) {
+      setActiveEpisodeId(activeEp.id);
+    } else {
+      setActiveEpisodeId(null);
+    }
+
     localStorage.setItem("clinic_active_patient_id", patient.id);
     localStorage.setItem("clinic_active_patient", patient.id);
+    
     let eventName = "";
     if (routePath === "/appointments") {
       localStorage.setItem("clinic_auto_open_appointment", "true");
@@ -232,7 +309,10 @@ export function RegistrationPage() {
       localStorage.setItem("clinic_auto_open_dossier", "true");
       eventName = "clinic_trigger_dossier_modal";
     }
+    
+    window.dispatchEvent(new Event("clinic_active_patient_changed"));
     navigate({ to: routePath });
+    
     if (eventName) {
       setTimeout(() => {
         window.dispatchEvent(new Event(eventName));
@@ -301,20 +381,22 @@ export function RegistrationPage() {
       alert("Mobile number must be exactly 10 digits.");
       return;
     }
-    const nextRegId = editingPatient
-      ? editingPatient.registrationId
-      : generateRegistrationId();
+    
+    const nextRegId = editingPatient ? editingPatient.registrationId : generateRegistrationId();
     const consultFee = isComplimentary ? 0 : consultationFee;
     const iopaTotal = isComplimentary ? 0 : iopaCount * 200;
     const treatCharges = isComplimentary ? 0 : treatmentCharges;
     const totalCharges = consultFee + iopaTotal + treatCharges;
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
     let initialReceipt = null;
+    
     if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
     }
+    
     const patId = editingPatient ? editingPatient.id : `pat_${Date.now()}`;
     const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
+    
     const patientRecord: any = {
       id: patId,
       registrationId: nextRegId,
@@ -337,6 +419,7 @@ export function RegistrationPage() {
       outstandingBalance: Math.max(0, totalCharges - totalPaid),
       isComplimentary,
     };
+    
     const updatedWeightsMap = { ...patientWeights };
     if (cleanWeight) {
       updatedWeightsMap[patId] = cleanWeight;
@@ -354,16 +437,44 @@ export function RegistrationPage() {
     } catch (err) {
       console.error("Failed to sync patient weight:", err);
     }
+    
     if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
       initialReceipt = createPaymentReceipt(patientRecord, consultFee, "Cash");
     }
+
     await upsertPatientToCloud(patientRecord);
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
+
+    // Phase 2: Create initial episode for brand new patients
+    if (!editingPatient) {
+      const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
+      const initialEp: EpisodeRecord = {
+         id: epId,
+         patientId: patientRecord.id,
+         patientName: patientRecord.name,
+         startDate: new Date().toISOString(),
+         chiefComplaint: "Initial Consultation / Admission",
+         status: "Active"
+      };
+      const updatedEps = [initialEp, ...episodes];
+      setEpisodes(updatedEps);
+      saveLocalEpisodes(updatedEps);
+      upsertEpisodeToCloud(initialEp);
+      setActiveEpisodeId(initialEp.id);
+    } else {
+       // Maintain active episode for edited patient
+       const patientEps = episodes.filter((e) => e.patientId === patientRecord.id);
+       const activeEp = patientEps.find((e) => e.status === "Active") || 
+                        patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+       if(activeEp) setActiveEpisodeId(activeEp.id);
+    }
+
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsRegisterModalOpen(false);
+    
     if (initialReceipt) {
       setActiveReceiptForPrint(initialReceipt);
     }
@@ -382,10 +493,12 @@ export function RegistrationPage() {
     delete updatedWeights[patientId];
     setPatientWeights(updatedWeights);
     localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
+    
     const activeId = localStorage.getItem("clinic_active_patient_id");
     if (String(activeId) === String(patientId)) {
       localStorage.removeItem("clinic_active_patient_id");
       setActivePatientId("");
+      setActiveEpisodeId(null);
       window.dispatchEvent(new Event("clinic_active_patient_changed"));
     }
     if (viewingPatientProfile?.id === patientId) {
@@ -468,8 +581,7 @@ export function RegistrationPage() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
-
-        {/* Reorganized Vertical Sequence */}
+        
         <div className="flex flex-col gap-2 w-full sm:w-auto">
           <button
             type="button"
@@ -479,7 +591,6 @@ export function RegistrationPage() {
             <UserPlus className="size-3.5 shrink-0" />
             <span>Register New Patient</span>
           </button>
-
           <button
             type="button"
             onClick={() => openFollowUp()}
@@ -488,7 +599,6 @@ export function RegistrationPage() {
             <CalendarCheck className="size-3.5 shrink-0" />
             <span>Schedule Follow Up</span>
           </button>
-
           <button
             type="button"
             onClick={() => {
@@ -711,6 +821,7 @@ export function RegistrationPage() {
                 <X className="size-4" />
               </button>
             </div>
+            
             <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4.5 space-y-3.5 shadow-2xs">
               <div className="grid grid-cols-2 gap-3.5">
                 <div>
@@ -730,6 +841,7 @@ export function RegistrationPage() {
                   </span>
                 </div>
               </div>
+              
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 pt-2 border-t border-slate-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
@@ -764,6 +876,7 @@ export function RegistrationPage() {
                   </span>
                 </div>
               </div>
+              
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
@@ -784,6 +897,7 @@ export function RegistrationPage() {
                   </span>
                 </div>
               </div>
+              
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
                   Residential Address
@@ -792,6 +906,7 @@ export function RegistrationPage() {
                   {viewingPatientProfile.address || "No residential address provided."}
                 </span>
               </div>
+              
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1">
                   <HeartPulse className="size-3 text-rose-600" />
@@ -816,7 +931,50 @@ export function RegistrationPage() {
                   );
                 })()}
               </div>
+
+              {/* PHASE 2: EPISODES OF CARE HUB */}
+              <div className="pt-3 border-t border-slate-100">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                    <FileSpreadsheet className="size-3 text-blue-600" />
+                    Episodes of Care (Cases)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => openNewEpisodeModal(viewingPatientProfile)}
+                    className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-bold border border-blue-200 transition cursor-pointer shadow-2xs"
+                  >
+                    + Start New Episode
+                  </button>
+                </div>
+                
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  {(() => {
+                    const patientEpisodes = episodes.filter(e => e.patientId === viewingPatientProfile.id).sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
+                    
+                    if (patientEpisodes.length === 0) {
+                      return <span className="text-[11px] text-slate-400 italic">No isolated episodes found. Older records belong to the global legacy file.</span>;
+                    }
+
+                    return patientEpisodes.map(ep => (
+                      <div key={ep.id} className="flex justify-between items-center bg-white border border-slate-200 p-2.5 rounded-xl shadow-2xs">
+                        <div>
+                          <div className="text-[11px] font-bold text-slate-800">{ep.chiefComplaint}</div>
+                          <div className="text-[9px] text-slate-500 font-mono mt-0.5">
+                            {new Date(ep.startDate).toLocaleDateString('en-IN')} • {ep.id}
+                          </div>
+                        </div>
+                        <span className={`text-[9px] font-bold px-2 py-1 rounded-full ${ep.status === 'Active' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-slate-50 text-slate-500 border border-slate-200'}`}>
+                          {ep.status}
+                        </span>
+                      </div>
+                    ));
+                  })()}
+                </div>
+              </div>
+
             </div>
+
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
               {isDentist && (
                 <button
@@ -859,6 +1017,55 @@ export function RegistrationPage() {
                   Close
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. NEW EPISODE OF CARE MODAL (Phase 2 Overlay) */}
+      {isNewEpisodeModalOpen && newEpisodePatient && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
+            <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
+              <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs shrink-0">
+                <FileSpreadsheet className="size-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">Start New Episode</h3>
+                <p className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">For: {newEpisodePatient.name}</p>
+              </div>
+            </div>
+            
+            <div className="space-y-2">
+              <label className="block font-bold text-slate-700">Chief Complaint / Reason for Visit *</label>
+              <textarea
+                autoFocus
+                rows={3}
+                placeholder="e.g. Pain in lower right tooth, Broken filling, Routine checkup..."
+                value={newEpisodeComplaint}
+                onChange={(e) => setNewEpisodeComplaint(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all resize-none text-xs font-medium text-slate-800"
+              />
+              <p className="text-[10px] text-slate-500 pt-1 leading-relaxed">
+                This creates a new isolated clinical and financial folder for this specific issue. All past records remain safely locked and viewable via the "Past Episodes" menu.
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsNewEpisodeModalOpen(false)}
+                className="rounded-xl border border-slate-200 px-4 py-2 font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer shadow-2xs"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateEpisode}
+                className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2 font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition cursor-pointer"
+              >
+                Start Episode
+              </button>
             </div>
           </div>
         </div>
