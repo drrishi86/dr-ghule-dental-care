@@ -240,7 +240,6 @@ export function AppointmentsPage() {
     return blockedDates.some((b) => dateStr >= b.fromDate && dateStr <= b.toDate);
   };
 
-  // Check external collision across Workdone Next Sittings
   const getWorkdoneCollisions = useMemo(() => {
     try {
       const savedWd = localStorage.getItem(WORKDONE_STORAGE_KEY);
@@ -280,6 +279,17 @@ export function AppointmentsPage() {
       (w) => w.date === targetDate && w.timeSlot === slot && w.assignedDoctor === doctor
     );
     return wdConflict;
+  };
+
+  // WhatsApp Appointment Confirmation Dispatcher
+  const handleSendWhatsAppConfirmation = (app: AppointmentItem) => {
+    const pat = patients.find((p) => String(p.id) === String(app.patientId));
+    const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
+    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${app.patientName}*,\nYour dental appointment is confirmed! ✅\n\n📅 *Date:* ${app.date}\n⏰ *Time Slot:* ${app.timeSlot}\n👨‍⚕️ *Doctor:* ${app.assignedDoctor || "Dr. Hrishikesh Ghule (M.D.S) / Dr. Ashwini Ghule"}\n📝 *Purpose:* ${app.visitType || "Dental Consultation"}\n\n📍 *Clinic Address:*\nShop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n\n🗺️ *Google Maps Directions:*\nhttps://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n\n📞 *Clinic Helpline:* 9067801333\n_Please arrive 5 minutes prior to your scheduled time._`;
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleConfirmAppointment = async () => {
@@ -331,6 +341,10 @@ export function AppointmentsPage() {
     }
     const promises = newApps.map(app => upsertAppointmentToCloud(app));
     await Promise.all(promises);
+
+    if (confirm("Appointment booked successfully! Would you like to send an instant confirmation with Google Maps location to the patient via WhatsApp?")) {
+      handleSendWhatsAppConfirmation(newApps[0]);
+    }
   };
 
   const handleConfirmReschedule = async () => {
@@ -383,6 +397,10 @@ export function AppointmentsPage() {
     await upsertAppointmentToCloud(updatedApp);
     const promises = extraApps.map(app => upsertAppointmentToCloud(app));
     await Promise.all(promises);
+
+    if (confirm("Appointment rescheduled! Would you like to send the updated confirmation via WhatsApp?")) {
+      handleSendWhatsAppConfirmation(updatedApp);
+    }
   };
 
   const handleBlockDates = () => {
@@ -493,7 +511,6 @@ export function AppointmentsPage() {
   const harvestedRecalls: AutomatedRecallRecord[] = useMemo(() => {
     const list: AutomatedRecallRecord[] = [];
     const seen = new Set<string>();
-
     const hasUpcomingAppointment = (patientId: string) => {
       return appointments.some(a => String(a.patientId) === String(patientId) && (a.status === "Scheduled" || a.status === "Confirmed") && a.date >= todayStrIso);
     };
@@ -584,7 +601,6 @@ export function AppointmentsPage() {
     } catch (e) {
       console.error(e);
     }
-
     return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   }, [appointments, patients, todayStrIso]);
 
@@ -617,9 +633,8 @@ export function AppointmentsPage() {
     const phone = (r.mobile || "").replace(/[^0-9]/g, "");
     const isOverdue = r.dueDate < todayStrIso;
     const message = isOverdue
-      ? `*Dr. Ghule Dental Care & Root Canal Centre*\n*Gentle Follow-Up & Recall Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nWe noticed your scheduled dental review on *${r.dueDate}* was missed.\n📝 *Purpose:* ${r.purpose}\n\nRegular dental checkups ensure treatment longevity and oral hygiene. Please call us at +91 90678 01333 to reschedule.\n📍 Tathagat Chowk, Ambajogai.`
-      : `*Dr. Ghule Dental Care & Root Canal Centre*\n*Dental Appointment & Review Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nThis is a reminder for your upcoming dental visit:\n📅 *Date:* ${r.dueDate}\n📝 *Purpose:* ${r.purpose}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-
+      ? `*Dr. Ghule Dental Care & Root Canal Centre*\n*Gentle Follow-Up & Recall Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nWe noticed your scheduled dental review on *${r.dueDate}* was missed.\n📝 *Purpose:* ${r.purpose}\n\nRegular dental checkups ensure treatment longevity and oral hygiene. Please call us at +91 90678 01333 to reschedule.\n📍 Tathagat Chowk, Ambajogai.\n🗺️ Location: https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai`
+      : `*Dr. Ghule Dental Care & Root Canal Centre*\n*Dental Appointment & Review Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nThis is a reminder for your upcoming dental visit:\n📅 *Date:* ${r.dueDate}\n📝 *Purpose:* ${r.purpose}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai\n🗺️ Location: https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n📞 Helpline: +91 90678 01333`;
     const success = await sendHeadlessWhatsApp(phone, message);
     setIsSendingWa(null);
     
@@ -657,7 +672,7 @@ export function AppointmentsPage() {
         ))}
       </datalist>
 
-      {/* 1. TOP HEADER - REORGANIZED VERTICAL BUTTON SEQUENCE */}
+      {/* 1. TOP HEADER - VERTICAL BUTTON SEQUENCE */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -670,7 +685,6 @@ export function AppointmentsPage() {
           </h1>
         </div>
 
-        {/* Reorganized Vertical Sequence: 1. Book Appointment, 2. Reschedule Appointment, 3. Block Dates */}
         <div className="flex flex-col gap-2 w-full sm:w-auto">
           <button
             type="button"
@@ -680,7 +694,6 @@ export function AppointmentsPage() {
             <Plus className="size-3.5 shrink-0" />
             <span>Book Appointment</span>
           </button>
-
           <button
             type="button"
             onClick={() => openRescheduleModal()}
@@ -689,7 +702,6 @@ export function AppointmentsPage() {
             <RefreshCw className="size-3.5 shrink-0 text-amber-700" />
             <span>Reschedule Appointment</span>
           </button>
-
           <button
             type="button"
             onClick={() => setIsBlockModalOpen(true)}
@@ -867,6 +879,7 @@ export function AppointmentsPage() {
                   </span>
                 )}
               </div>
+
               <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto pr-1 space-y-0.5">
                 {TIME_SLOTS_30MIN.map((slot) => {
                   const appsForSlot = filteredAppointments.filter(
@@ -895,7 +908,16 @@ export function AppointmentsPage() {
                                   Reg: {app.registrationId} · <span className="font-semibold text-indigo-700">{app.visitType}</span>
                                 </p>
                               </div>
+
                               <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSendWhatsAppConfirmation(app)}
+                                  title="Send WhatsApp Confirmation & Google Maps Link"
+                                  className="rounded-lg p-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs transition-all"
+                                >
+                                  <Share2 className="size-3.5" />
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => openRescheduleModal(app)}
@@ -956,6 +978,7 @@ export function AppointmentsPage() {
                   </p>
                 </div>
               </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-7 gap-3">
                 {currentWeekDates.map((dateStr, i) => {
                   const d = new Date(dateStr);
@@ -992,6 +1015,7 @@ export function AppointmentsPage() {
                           {dayNum}
                         </span>
                       </div>
+
                       {blocked ? (
                         <div className="flex-1 flex flex-col items-center justify-center p-3 text-center text-rose-700 text-xs font-bold space-y-1">
                           <Ban className="size-4" />
@@ -1392,6 +1416,7 @@ export function AppointmentsPage() {
                   </span>
                 )}
               </div>
+
               {isDateBlocked(bookDate) ? (
                 <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700 font-bold flex items-center gap-2 text-xs my-2">
                   <Ban className="size-4" /> This date is currently blocked. Scheduling is disabled.
@@ -1428,6 +1453,7 @@ export function AppointmentsPage() {
                       })}
                     </div>
                   </div>
+
                   <div className="space-y-1 pt-1">
                     <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                       <Sunset className="size-3 text-orange-500" /> Afternoon:
@@ -1458,6 +1484,7 @@ export function AppointmentsPage() {
                       })}
                     </div>
                   </div>
+
                   <div className="space-y-1 pt-1">
                     <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                       <Moon className="size-3 text-indigo-500" /> Evening:
@@ -1653,6 +1680,7 @@ export function AppointmentsPage() {
                       </span>
                     )}
                   </div>
+
                   {isDateBlocked(bookDate) ? (
                     <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700 font-bold flex items-center gap-2 text-xs my-2">
                       <Ban className="size-4" /> This date is currently blocked. Scheduling is disabled.
@@ -1689,6 +1717,7 @@ export function AppointmentsPage() {
                           })}
                         </div>
                       </div>
+
                       <div className="space-y-1 pt-1">
                         <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                           <Sunset className="size-3 text-orange-500" /> Afternoon:
@@ -1719,6 +1748,7 @@ export function AppointmentsPage() {
                           })}
                         </div>
                       </div>
+
                       <div className="space-y-1 pt-1">
                         <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                           <Moon className="size-3 text-indigo-500" /> Evening:
@@ -1881,22 +1911,32 @@ export function AppointmentsPage() {
             <div className="flex justify-between pt-2 border-t border-border items-center mt-2">
               <button
                 type="button"
-                onClick={() => {
-                  const target = viewingAppointment;
-                  setViewingAppointment(null);
-                  openRescheduleModal(target);
-                }}
-                className="rounded-xl bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 font-bold hover:bg-amber-100 cursor-pointer flex items-center gap-1"
+                onClick={() => handleSendWhatsAppConfirmation(viewingAppointment)}
+                title="Send WhatsApp Confirmation"
+                className="rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 font-bold hover:bg-emerald-100 cursor-pointer flex items-center gap-1 shadow-2xs"
               >
-                <RefreshCw className="size-3" /> Reschedule
+                <Share2 className="size-3" /> WhatsApp
               </button>
-              <button
-                type="button"
-                onClick={() => setViewingAppointment(null)}
-                className="rounded-xl border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingAppointment;
+                    setViewingAppointment(null);
+                    openRescheduleModal(target);
+                  }}
+                  className="rounded-xl bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 font-bold hover:bg-amber-100 cursor-pointer flex items-center gap-1"
+                >
+                  <RefreshCw className="size-3" /> Reschedule
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingAppointment(null)}
+                  className="rounded-xl border border-border px-3 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>
