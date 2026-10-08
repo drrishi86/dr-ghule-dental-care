@@ -132,23 +132,11 @@
 }
 
 /* =========================================================
-   OPTION 3: MODERN FROST SLATE & PLATINUM TABLE HEADERS
-   Clean, light, hospital-grade glare-free header framing
+   UNIFIED MODERN FROST SLATE & PLATINUM HEADERS
+   Applies across both Table Headers and Deep Inner Module Cards
    ========================================================= */
 
-/* 1. Main Page Module Title Text */
-main h2 {
-  color: #0f172a !important;
-}
-
-/* 2. Top-level Module Subtitle Badges */
-main [class*="bg-blue-50"] {
-  background-color: #f1f5f9 !important;
-  color: #1e293b !important;
-  border-color: #cbd5e1 !important;
-}
-
-/* 3. Global Table Header Strip (Modern Frost Slate) */
+/* 1. Global Table Headers */
 thead,
 table th {
   background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
@@ -166,7 +154,23 @@ table th svg {
   color: #475569 !important;
 }
 
-/* 4. Active Navigation Item Accent */
+/* 2. Deep Inner Card/Desk Header Strips & Subtitle Pill Badges */
+main [class*="bg-blue-50"] {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+  color: #1e293b !important;
+  border-color: #cbd5e1 !important;
+  font-weight: 700 !important;
+}
+
+/* 3. Deep Card Section Top Ribbons & Card Headers */
+.clay-card > div:first-child:not(:only-child),
+main .rounded-2xl > div.border-b:first-child,
+main .rounded-xl > div.border-b:first-child {
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border-bottom: 1.5px solid #cbd5e1;
+}
+
+/* 4. Active Sidebar Navigation Link */
 aside a[class*="bg-blue-600"],
 header a[class*="bg-blue-600"] {
   background: #2563eb !important;
