@@ -31,6 +31,8 @@ import {
   deleteConsentFromCloud,
   getCurrentUserSession,
   sendHeadlessWhatsApp,
+  // Phase 4: Episode Imports
+  getActiveEpisodeId,
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
@@ -56,7 +58,6 @@ export function ConsentsPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
   const isReceptionist = currentSession?.role === "receptionist";
-
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -75,6 +76,13 @@ export function ConsentsPage() {
       return "";
     }
   });
+  
+  // Phase 4 Episode Context
+  const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
+  });
+
   const [selectedForm, setSelectedForm] = useState(PROCEDURE_FORMS[0]);
   const [searchTerm, setSearchTerm] = useState("");
   
@@ -111,6 +119,12 @@ export function ConsentsPage() {
     }
     setSelectedPatientId(lockedId);
     if (lockedId) setActivePatientId(lockedId);
+    
+    // Auto-sync episode
+    if (typeof getActiveEpisodeId === "function") {
+      setCurrentEpisodeId(getActiveEpisodeId());
+    }
+
     setSelectedForm(PROCEDURE_FORMS[0]);
     setIsModalOpen(true);
     setTimeout(clearSignature, 100);
@@ -142,7 +156,6 @@ export function ConsentsPage() {
     
     let clientX = 0;
     let clientY = 0;
-
     if (e.touches && e.touches.length > 0) {
       clientX = e.touches[0].clientX;
       clientY = e.touches[0].clientY;
@@ -153,7 +166,6 @@ export function ConsentsPage() {
       clientX = e.clientX;
       clientY = e.clientY;
     }
-
     // Mathematical projection of CSS scaling back to native canvas resolution
     return {
       x: ((clientX - rect.left) / rect.width) * canvas.width,
@@ -167,12 +179,10 @@ export function ConsentsPage() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
     ctx.strokeStyle = "#0f172a";
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-
     const pt = getCanvasPoint(e);
     ctx.beginPath();
     ctx.moveTo(pt.x, pt.y);
@@ -186,7 +196,6 @@ export function ConsentsPage() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-
     const pt = getCanvasPoint(e);
     ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
@@ -223,7 +232,6 @@ export function ConsentsPage() {
       alert("Please obtain the patient's signature before saving.");
       return;
     }
-
     setIsSaving(true);
     try {
       const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
@@ -232,6 +240,7 @@ export function ConsentsPage() {
       const signatureData = canvasRef.current.toDataURL("image/png");
       const newConsent: ConsentRecord = {
         id: `consent_${Date.now()}`,
+        episodeId: currentEpisodeId || undefined, // Phase 4 Episode Link
         patientId: pat.id,
         patientName: pat.name,
         registrationId: pat.registrationId,
@@ -244,7 +253,7 @@ export function ConsentsPage() {
       setConsents((prev) => [newConsent, ...prev]);
       setIsModalOpen(false);
       await upsertConsentToCloud(newConsent);
-
+      
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
         if (typeof window !== "undefined") {
@@ -267,7 +276,6 @@ export function ConsentsPage() {
     const phone = pat?.mobile || "";
     const patName = pat?.name || consent.patientName;
     const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Verified Informed Consent Confirmation*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || consent.registrationId || "—"})\n📋 *Procedure:* ${consent.procedureName}\n📅 *Date Signed:* ${consent.date}\n📄 *Document Reference:* ${consent.pdfFileName}\n\nThis confirms that informed procedure consent was acknowledged and digitally signed chairside.\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-
     setIsSendingWa(consent.id);
     const success = await sendHeadlessWhatsApp(phone, msg);
     setIsSendingWa(null);
@@ -293,6 +301,7 @@ export function ConsentsPage() {
       c.patientName.toLowerCase().includes(term) ||
       c.registrationId.toLowerCase().includes(term) ||
       c.procedureName.toLowerCase().includes(term) ||
+      (c.episodeId || "").toLowerCase().includes(term) ||
       c.date.includes(term)
     );
   });
@@ -328,7 +337,7 @@ export function ConsentsPage() {
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search signed consents by Patient Name, Registration ID, or Procedure..."
+          placeholder="Search signed consents by Patient Name, Registration ID, Case ID, or Procedure..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -369,7 +378,14 @@ export function ConsentsPage() {
               ) : (
                 filteredConsents.map((consent) => (
                   <tr key={consent.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-4 py-3.5 font-mono text-slate-500 font-bold">{consent.date}</td>
+                    <td className="px-4 py-3.5 font-mono text-slate-500 font-bold">
+                      {consent.date}
+                      {consent.episodeId && (
+                        <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={consent.episodeId}>
+                          {consent.episodeId}
+                        </span>
+                      )}
+                    </td>
                     
                     <td className="px-5 py-3.5">
                       <div className="font-extrabold text-slate-900">{consent.patientName}</div>
@@ -379,7 +395,6 @@ export function ConsentsPage() {
                         </span>
                       </div>
                     </td>
-
                     <td className="px-5 py-3.5 font-bold text-slate-700">
                       <div className="flex items-center gap-1.5">
                         <FileText className="size-3.5 text-slate-400" />
@@ -437,6 +452,7 @@ export function ConsentsPage() {
                 <X className="size-5" />
               </button>
             </div>
+            
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-white flex flex-col">
               
               {/* Identity & Form Selection Strip */}
@@ -451,6 +467,8 @@ export function ConsentsPage() {
                       if (typeof window !== "undefined") {
                         localStorage.setItem("clinic_active_patient_id", e.target.value);
                       }
+                      // Note: We don't auto-sync episode ID dynamically here during creation 
+                      // because the consent is purely procedural. It will attach to active episode on Save.
                     }}
                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs"
                   >
@@ -595,12 +613,14 @@ export function ConsentsPage() {
                 <X className="size-4" />
               </button>
             </div>
+            
             <div id="printable-consent" className="rounded-2xl border border-border/80 bg-white space-y-4 p-5 shadow-xs">
               <div className="text-center border-b border-slate-200 pb-3">
                 <h2 className="font-extrabold text-lg text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h2>
                 <p className="text-xs font-bold text-slate-600">Digital Consent & Legal Agreement</p>
                 <p className="text-[10px] font-mono text-slate-400 mt-1">Record ID: {viewingConsent.id}</p>
               </div>
+              
               <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
                 <div>
                   <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Patient Name</p>
@@ -619,6 +639,7 @@ export function ConsentsPage() {
                   <p className="font-bold text-emerald-700">{viewingConsent.procedureName}</p>
                 </div>
               </div>
+              
               <div className="pt-2 text-[11px] text-slate-600 text-justify space-y-2 leading-relaxed">
                 <p>
                   I, the undersigned, acknowledge that I have been fully informed regarding the procedure <strong>{viewingConsent.procedureName}</strong>. 
@@ -632,6 +653,7 @@ export function ConsentsPage() {
                   By affixing my digital signature below, I voluntarily give my formal consent to proceed with the treatment.
                 </p>
               </div>
+              
               <div className="pt-6 flex justify-end">
                 <div className="text-center">
                   <div className="h-20 w-48 border-b border-slate-400 flex items-end justify-center mb-1 bg-slate-50/50 rounded-t-lg">
@@ -642,6 +664,7 @@ export function ConsentsPage() {
                 </div>
               </div>
             </div>
+            
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
