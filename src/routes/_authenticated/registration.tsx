@@ -24,6 +24,7 @@ import {
   HeartPulse,
   Weight,
   UserCheck,
+  FolderPlus
 } from "lucide-react";
 import {
   Patient,
@@ -221,7 +222,7 @@ export function RegistrationPage() {
   };
 
   // Phase 2: Start New Episode Modals
-  const openNewEpisodeModal = (p: Patient) => {
+  const openNewEpisodeModal = (p: Patient | null) => {
     setNewEpisodePatient(p);
     setNewEpisodeComplaint("");
     setIsNewEpisodeModalOpen(true);
@@ -229,7 +230,7 @@ export function RegistrationPage() {
 
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
-    if (!newEpisodeComplaint.trim()) { alert("Please enter a chief complaint."); return; }
+    if (!newEpisodeComplaint.trim()) { alert("Please enter a chief complaint or case name."); return; }
 
     const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
 
@@ -590,6 +591,14 @@ export function RegistrationPage() {
           >
             <UserPlus className="size-3.5 shrink-0" />
             <span>Register New Patient</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openNewEpisodeModal(null)}
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <FolderPlus className="size-3.5 shrink-0" />
+            <span>Start New Case / Episode</span>
           </button>
           <button
             type="button"
@@ -1023,32 +1032,51 @@ export function RegistrationPage() {
       )}
 
       {/* 8. NEW EPISODE OF CARE MODAL (Phase 2 Overlay) */}
-      {isNewEpisodeModalOpen && newEpisodePatient && (
+      {isNewEpisodeModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
             <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-              <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs shrink-0">
-                <FileSpreadsheet className="size-5" />
+              <div className="size-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs shrink-0">
+                <FolderPlus className="size-5" />
               </div>
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">Start New Episode</h3>
-                <p className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">For: {newEpisodePatient.name}</p>
+                <p className="text-[11px] text-slate-500 font-medium truncate max-w-[200px]">Create isolated case folder</p>
               </div>
             </div>
             
-            <div className="space-y-2">
-              <label className="block font-bold text-slate-700">Chief Complaint / Reason for Visit *</label>
-              <textarea
-                autoFocus
-                rows={3}
-                placeholder="e.g. Pain in lower right tooth, Broken filling, Routine checkup..."
-                value={newEpisodeComplaint}
-                onChange={(e) => setNewEpisodeComplaint(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all resize-none text-xs font-medium text-slate-800"
-              />
-              <p className="text-[10px] text-slate-500 pt-1 leading-relaxed">
-                This creates a new isolated clinical and financial folder for this specific issue. All past records remain safely locked and viewable via the "Past Episodes" menu.
-              </p>
+            <div className="space-y-3">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Select Patient *</label>
+                <select
+                  value={newEpisodePatient?.id || ""}
+                  onChange={(e) => {
+                    const pat = patients.find((p) => String(p.id) === e.target.value);
+                    setNewEpisodePatient(pat || null);
+                  }}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 outline-none focus:border-emerald-500 font-semibold cursor-pointer"
+                >
+                  <option value="">-- Choose Patient --</option>
+                  {patients.map(p => (
+                    <option key={p.id} value={p.id}>{p.name} ({p.registrationId})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-bold text-slate-700">Chief Complaint / Case Name *</label>
+                <textarea
+                  autoFocus
+                  rows={3}
+                  placeholder="e.g. Pain in lower right tooth, Broken filling, Routine checkup..."
+                  value={newEpisodeComplaint}
+                  onChange={(e) => setNewEpisodeComplaint(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-3 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800"
+                />
+                <p className="text-[10px] text-slate-500 pt-1 leading-relaxed">
+                  This creates a new isolated clinical and financial folder for this specific issue. All past records remain safely locked and viewable via the "Past Episodes" menu.
+                </p>
+              </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
@@ -1062,7 +1090,8 @@ export function RegistrationPage() {
               <button
                 type="button"
                 onClick={handleCreateEpisode}
-                className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2 font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition cursor-pointer"
+                disabled={!newEpisodePatient || !newEpisodeComplaint.trim()}
+                className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50 disabled:grayscale"
               >
                 Start Episode
               </button>
