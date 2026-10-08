@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, Component, ErrorInfo, ReactNode } from "react";
 import {
   Pill,
   Plus,
@@ -22,7 +22,9 @@ import {
   Share2,
   Loader2,
   CalendarCheck,
-  FolderOpen
+  FolderOpen,
+  AlertTriangle,
+  RefreshCw
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -37,7 +39,6 @@ import {
   deletePrescriptionFromCloud,
   getSameDayRecordId,
   sendHeadlessWhatsApp,
-  // Phase 3 Episode Imports
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
@@ -47,11 +48,89 @@ import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
+// ------------------------------------------------------------------
+// 1. ROUTE DEFINITION & SSR HYDRATION SAFETY WRAPPER
+// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/prescriptions")({
-  component: PrescriptionsPage,
+  component: PrescriptionsWrapper,
+  errorComponent: PrescriptionsErrorFallback,
 });
 
-// Self-contained fallback resolver for same-day prescriptions
+function PrescriptionsErrorFallback({ error, reset }: { error: any; reset: () => void }) {
+  return (
+    <div className="p-8 max-w-xl mx-auto my-12 bg-white rounded-3xl border border-rose-200 shadow-xl space-y-4 text-center font-sans">
+      <div className="size-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+        <AlertTriangle className="size-6" />
+      </div>
+      <div>
+        <h2 className="text-base font-extrabold text-slate-900">Prescriptions Suite Recovery</h2>
+        <p className="text-xs text-slate-500 mt-1">
+          A temporary cached data conflict prevented the module from rendering.
+        </p>
+      </div>
+      <div className="flex items-center justify-center gap-2 pt-2">
+        <button
+          type="button"
+          onClick={() => {
+            reset();
+            window.location.reload();
+          }}
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
+        >
+          <RefreshCw className="size-3.5" />
+          <span>Reset Cache & Reload</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+class PrescriptionsErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: Error | null }> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, error: null };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error("Prescriptions component error caught:", error, errorInfo);
+  }
+  render() {
+    if (this.state.hasError) {
+      return <PrescriptionsErrorFallback error={this.state.error} reset={() => this.setState({ hasError: false, error: null })} />;
+    }
+    return this.props.children;
+  }
+}
+
+function PrescriptionsWrapper() {
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+  
+  if (!isClient) {
+    return (
+      <div className="flex items-center justify-center min-h-[500px]">
+        <div className="flex flex-col items-center gap-3 text-blue-600">
+          <Loader2 className="size-8 animate-spin" />
+          <p className="font-bold text-sm">Loading Pharmacology Suite...</p>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <PrescriptionsErrorBoundary>
+      <PrescriptionsClientOnly />
+    </PrescriptionsErrorBoundary>
+  );
+}
+
+// ------------------------------------------------------------------
+// 2. CONSTANTS & INTERFACES
+// ------------------------------------------------------------------
+
 function getSameDayPrescriptionIdFallback(records: PrescriptionRecord[], patientId: string): string | null {
   if (!patientId) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
@@ -407,11 +486,27 @@ function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
   };
 }
 
-export function PrescriptionsPage() {
+// ------------------------------------------------------------------
+// 3. MAIN COMPONENT (CLIENT ONLY)
+// ------------------------------------------------------------------
+function PrescriptionsClientOnly() {
   const navigate = useNavigate();
-  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
+  const currentSession = getCurrentUserSession();
+
+  useEffect(() => {
+    if (currentSession?.role?.toLowerCase() === "receptionist") {
+      alert("Access Denied: Prescriptions are restricted to the Dentist.");
+      navigate({ to: "/registration" });
+    }
+  }, [currentSession, navigate]);
+
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    const pts = getLocalPatients();
+    return Array.isArray(pts) ? pts : [];
+  });
+  
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
-  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 3
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); 
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
@@ -490,7 +585,6 @@ export function PrescriptionsPage() {
     }
   });
 
-  // Phase 3 Episode State
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return getActiveEpisodeId();
@@ -499,7 +593,6 @@ export function PrescriptionsPage() {
   const [items, setItems] = useState<PrescriptionItem[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
   
-  // RELOCATED RECALL PERIOD STATE (Replacing Next Review Visit Date)
   const [recallPeriodPreset, setRecallPeriodPreset] = useState<string>("1 week");
   const [specificRecallDate, setSpecificRecallDate] = useState<string>("");
   const [medSearch, setMedSearch] = useState("");
@@ -547,17 +640,17 @@ export function PrescriptionsPage() {
     setSelectedPatientId(rx.patientId);
     setActivePatientId(rx.patientId);
     
-    // Episode Context Sync
     setCurrentEpisodeId(rx.episodeId || null);
     setActiveEpisodeId(rx.episodeId || null);
 
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", rx.patientId);
     }
-    setItems(rx.items || []);
+    
+    // Fallback safe array mapping
+    setItems(Array.isArray(rx.items) ? rx.items : []);
     setSpecialInstructions(rx.instructions || "");
     
-    // Auto-detect recall state from existing record
     if ((rx as any).recallPeriod) {
       setRecallPeriodPreset((rx as any).recallPeriod);
       if (rx.nextVisit && rx.nextVisit !== (rx as any).recallPeriod && rx.nextVisit !== "No strict recall") {
@@ -590,11 +683,14 @@ export function PrescriptionsPage() {
     }
     
     if (pId) {
-      // Auto-fetch active episode
       const safeEps = Array.isArray(episodes) ? episodes : [];
       const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
       const activeEp = patEps.find(e => e.status === "Active") || 
-                       (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0] : undefined);
+                       (patEps.length > 0 ? [...patEps].sort((a, b) => {
+                          const d1 = new Date(b.startDate || 0).getTime();
+                          const d2 = new Date(a.startDate || 0).getTime();
+                          return (isNaN(d1) ? 0 : d1) - (isNaN(d2) ? 0 : d2);
+                       })[0] : undefined);
                        
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
@@ -604,11 +700,12 @@ export function PrescriptionsPage() {
         setActiveEpisodeId(null);
       }
 
+      const safeRxs = Array.isArray(currentRxs) ? currentRxs : [];
       const existingTodayId = (typeof getSameDayRecordId === "function")
-        ? getSameDayRecordId(currentRxs, pId)
-        : getSameDayPrescriptionIdFallback(currentRxs, pId);
+        ? getSameDayRecordId(safeRxs, pId)
+        : getSameDayPrescriptionIdFallback(safeRxs, pId);
       if (existingTodayId) {
-        const existingRx = currentRxs.find((rx) => rx.id === existingTodayId);
+        const existingRx = safeRxs.find((rx) => rx.id === existingTodayId);
         if (existingRx) {
           loadExistingPrescriptionIntoForm(existingRx);
           return;
@@ -633,11 +730,11 @@ export function PrescriptionsPage() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         const cloudRxs = await syncPrescriptionsFromCloud().catch(() => []);
-        const cloudEps = await syncEpisodesFromCloud().catch(() => []); // Fetch Episodes
+        const cloudEps = await syncEpisodesFromCloud().catch(() => []); 
         const settingsRes = await supabase.from("clinic_settings").select("*").catch(() => ({ data: null }));
         
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
-        setPrescriptions(cloudRxs || []);
+        setPrescriptions(Array.isArray(cloudRxs) ? cloudRxs : []);
         setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
         
         if (settingsRes?.data) {
@@ -688,7 +785,7 @@ export function PrescriptionsPage() {
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
-        setCurrentEpisodeId(getActiveEpisodeId()); // Sync episode
+        setCurrentEpisodeId(getActiveEpisodeId());
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_prescription");
       if (autoOpen === "true") {
@@ -942,7 +1039,7 @@ export function PrescriptionsPage() {
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
     const newRx: any = {
       id: rxId,
-      episodeId: currentEpisodeId || undefined, // Attaching Episode ID securely
+      episodeId: currentEpisodeId || undefined, 
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
@@ -954,7 +1051,7 @@ export function PrescriptionsPage() {
     };
     await upsertPrescriptionToCloud(newRx);
     const updatedList = await syncPrescriptionsFromCloud();
-    setPrescriptions(updatedList);
+    setPrescriptions(Array.isArray(updatedList) ? updatedList : []);
     setActivePatientId(patId);
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", patId);
@@ -975,24 +1072,28 @@ export function PrescriptionsPage() {
     if (!confirm("Are you sure you want to delete this prescription record?")) return;
     await deletePrescriptionFromCloud(prescriptionId);
     const updatedList = await syncPrescriptionsFromCloud();
-    setPrescriptions(updatedList);
+    setPrescriptions(Array.isArray(updatedList) ? updatedList : []);
   };
 
   const sendPrescriptionWhatsApp = async (rx: PrescriptionRecord) => {
     if (!rx) return;
     const pat = patients.find((p) => String(p.id) === String(rx.patientId));
     const phone = pat?.mobile || "";
-    const itemsList = (rx.items || [])
+    
+    const safeItems = Array.isArray(rx.items) ? rx.items : [];
+    const itemsList = safeItems
       .map(
         (m, idx) =>
           `${idx + 1}. *${m.medicineName}* (${m.dosage || "Std"})\n   • Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Duration: ${m.duration}\n   • Instructions: ${m.instructions}`
       )
       .join("\n\n");
+      
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${
       rx.instructions ? `*Special Advice:* ${rx.instructions}\n` : ""
     }${
       rx.nextVisit ? `*Recall / Next Review:* ${rx.nextVisit}\n` : ""
     }\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    
     setIsSendingWa(rx.id);
     const success = await sendHeadlessWhatsApp(phone, message);
     setIsSendingWa(null);
@@ -1011,6 +1112,7 @@ export function PrescriptionsPage() {
       m.name.toLowerCase().includes(medSearch.toLowerCase())
     )
   );
+  
   const visibleReferenceColumns = formularyColumns.filter((col) => col.showInRxReference);
   
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
@@ -1020,7 +1122,9 @@ export function PrescriptionsPage() {
     const patName = pat?.name || rx.patientName || "";
     const regId = pat?.registrationId || "";
     const epId = rx.episodeId || "";
-    const medsText = rx.items?.map((i) => i.medicineName).join(" ").toLowerCase() || "";
+    const safeItems = Array.isArray(rx.items) ? rx.items : [];
+    const medsText = safeItems.map((i) => i.medicineName).join(" ").toLowerCase();
+    
     return (
       patName.toLowerCase().includes(safeSearchTerm) ||
       regId.toLowerCase().includes(safeSearchTerm) ||
@@ -1043,7 +1147,6 @@ export function PrescriptionsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -1067,7 +1170,6 @@ export function PrescriptionsPage() {
         </div>
       </div>
 
-      {/* 2. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
@@ -1084,7 +1186,6 @@ export function PrescriptionsPage() {
         )}
       </div>
 
-      {/* 3. PRESCRIPTIONS LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1121,7 +1222,6 @@ export function PrescriptionsPage() {
                         <span className="inline-block bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
                           {pat?.registrationId || rx.registrationId || "—"}
                         </span>
-                        {/* Phase 3 Episode ID in Ledger */}
                         {rx.episodeId && (
                           <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rx.episodeId}>
                             {rx.episodeId}
@@ -1141,8 +1241,8 @@ export function PrescriptionsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={rx.items?.map((i) => i.medicineName).join(", ") || "—"}>
-                        {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
+                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={Array.isArray(rx.items) ? rx.items.map((i) => i.medicineName).join(", ") : "—"}>
+                        {Array.isArray(rx.items) && rx.items.length > 0 ? rx.items.map((i) => i.medicineName).join(", ") : "—"}
                       </td>
                       <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">
                         {rx.nextVisit || (rx as any).recallPeriod || "No strict recall"}
@@ -1174,12 +1274,10 @@ export function PrescriptionsPage() {
         </div>
       </div>
 
-      {/* 4. CREATE / EDIT PRESCRIPTION MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
             
-            {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
               <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-xl shrink-0 -mx-2 -mt-2 mb-2">
                 <Clock className="size-4 shrink-0" />
@@ -1189,7 +1287,6 @@ export function PrescriptionsPage() {
               </div>
             )}
 
-            {/* Modal Top Header - SUBTITLE REMOVED */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1207,7 +1304,6 @@ export function PrescriptionsPage() {
             </div>
 
             <div className={`space-y-4 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
-              {/* Patient Header Card */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
@@ -1228,7 +1324,7 @@ export function PrescriptionsPage() {
                     <p className="text-destructive font-bold">No patient locked in.</p>
                   )}
                 </div>
-                <div className="flex flex-col gap-2 w-full sm:w-72">
+                <div className="w-full sm:w-72">
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
                       Change Patient
@@ -1241,7 +1337,6 @@ export function PrescriptionsPage() {
                         if (typeof window !== "undefined") {
                           localStorage.setItem("clinic_active_patient_id", e.target.value);
                         }
-                        // Auto-sync episode
                         const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
                         const activeEp = patEps.find(ep => ep.status === "Active") || 
                                          patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
@@ -1264,9 +1359,8 @@ export function PrescriptionsPage() {
                     </select>
                   </div>
                   
-                  {/* Phase 3 Episode Context Selector */}
                   {selectedPatientId && (
-                    <div>
+                    <div className="mt-2">
                       <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
                       <select
                         value={currentEpisodeId || ""}
@@ -1288,7 +1382,6 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* 1-CLICK PRESCRIPTION KITS */}
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-2.5 shadow-xs">
                 <div className="flex items-center gap-1.5 border-b border-indigo-100 pb-2">
                   <Sparkles className="size-4 text-indigo-600" />
@@ -1311,7 +1404,6 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* STREAMLINED MEDICATION BUILDER */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
                   <div className="flex items-center gap-2">
@@ -1338,7 +1430,6 @@ export function PrescriptionsPage() {
                   )}
                 </div>
 
-                {/* Inline Dropdown Options Manager Card */}
                 {activeDropdownManager && (
                   <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2.5 shadow-xs">
                     <div className="flex items-center justify-between border-b border-blue-200 pb-2">
@@ -1450,7 +1541,6 @@ export function PrescriptionsPage() {
                   </div>
                 )}
 
-                {/* MEDICINE SEARCH & IDENTITY ROW */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="space-y-1 md:col-span-2">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1526,7 +1616,6 @@ export function PrescriptionsPage() {
                       </div>
                     )}
                   </div>
-                  {/* Type & Dosage */}
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <div className="flex items-center justify-between mb-1">
@@ -1575,7 +1664,6 @@ export function PrescriptionsPage() {
                   </div>
                 </div>
 
-                {/* FREQUENCY, DURATION, TIMING & SPECIFIC INSTRUCTIONS */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200/80 items-stretch">
                   <div className="lg:col-span-2 flex flex-col justify-between">
                     <div className="flex items-center justify-between mb-1">
@@ -1687,7 +1775,6 @@ export function PrescriptionsPage() {
                   </div>
                 </div>
 
-                {/* Doctor-Only Reference Panel */}
                 {visibleReferenceColumns.length > 0 && (
                   <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5 shadow-2xs">
                     <div className="flex items-center justify-between">
@@ -1725,7 +1812,6 @@ export function PrescriptionsPage() {
                   </div>
                 )}
 
-                {/* Action Buttons for Medication Builder */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/85">
                   <button
                     type="button"
@@ -1817,7 +1903,7 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* General Advice & RELOCATED RECALL PERIOD SECTION */}
+              {/* General Advice & Recall */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
                 <div>
                   <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">General / Special Advice</label>
@@ -1829,7 +1915,6 @@ export function PrescriptionsPage() {
                     className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all"
                   />
                 </div>
-                {/* RECALL PERIOD SECTION REPLACING THE PREVIOUS NEXT REVIEW VISIT DATE */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="block font-bold text-slate-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
@@ -1885,7 +1970,6 @@ export function PrescriptionsPage() {
                 <ArrowLeft className="size-3.5" />
                 Back to Reports
               </button>
-              
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
@@ -1894,7 +1978,7 @@ export function PrescriptionsPage() {
                 >
                   Cancel
                 </button>
-                
+
                 {!isHistoricalReadOnly ? (
                   <>
                     <button
@@ -1930,16 +2014,11 @@ export function PrescriptionsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <style>{`
             @media print {
-              body * {
-                visibility: hidden !important;
-              }
-              #printable-rx-slip, #printable-rx-slip * {
-                visibility: visible !important;
-              }
+              body * { visibility: hidden !important; }
+              #printable-rx-slip, #printable-rx-slip * { visibility: visible !important; }
               #printable-rx-slip {
                 position: absolute !important;
-                left: 0 !important;
-                top: 0 !important;
+                left: 0 !important; top: 0 !important;
                 width: 100% !important;
                 padding: ${printLayoutPreset === "a5_thermal" ? "8mm" : "15mm"} !important;
                 background: white !important;
@@ -1953,28 +2032,21 @@ export function PrescriptionsPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 gap-2">
               <div className="flex items-center gap-2">
                 <Pill className="size-4 text-primary" />
-                <h3 className="text-sm font-bold text-foreground">
-                  Clinic Prescription Slip
-                </h3>
+                <h3 className="text-sm font-bold text-foreground">Clinic Prescription Slip</h3>
               </div>
-              {/* Dual Print Format Switcher */}
               <div className="flex items-center gap-2">
                 <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
                   <button
                     type="button"
                     onClick={() => setPrintLayoutPreset("a4")}
-                    className={`px-2.5 py-1 rounded-lg transition ${
-                      printLayoutPreset === "a4" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg transition ${printLayoutPreset === "a4" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"}`}
                   >
                     A4 Full Page
                   </button>
                   <button
                     type="button"
                     onClick={() => setPrintLayoutPreset("a5_thermal")}
-                    className={`px-2.5 py-1 rounded-lg transition ${
-                      printLayoutPreset === "a5_thermal" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                    }`}
+                    className={`px-2.5 py-1 rounded-lg transition ${printLayoutPreset === "a5_thermal" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"}`}
                   >
                     A5 / Half Slip
                   </button>
@@ -1984,12 +2056,8 @@ export function PrescriptionsPage() {
                 </button>
               </div>
             </div>
-            <div
-              id="printable-rx-slip"
-              className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${
-                printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"
-              }`}
-            >
+            
+            <div id="printable-rx-slip" className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"}`}>
               <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
@@ -2009,6 +2077,7 @@ export function PrescriptionsPage() {
                   </div>
                 );
               })()}
+              
               <div className="space-y-3 pt-1">
                 <div className="text-sm font-bold text-primary">℞</div>
                 <table className="w-full text-left text-xs border border-border/60">
@@ -2024,7 +2093,7 @@ export function PrescriptionsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border/60">
-                    {viewingRx.items?.map((it, idx) => (
+                    {Array.isArray(viewingRx.items) && viewingRx.items.map((it, idx) => (
                       <tr key={idx}>
                         <td className="p-2 font-mono text-center text-muted-foreground">{idx + 1}</td>
                         <td className="p-2 font-bold text-blue-700">{it.type || "Tablet"}</td>
