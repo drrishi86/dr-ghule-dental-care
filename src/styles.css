@@ -55,8 +55,10 @@
 :root {
   --radius: 0.85rem;
   
-  --brand: #2563eb;
-  --brand-deep: #1d4ed8;
+  /* Midnight Indigo & Plum Palette */
+  --brand: #4f46e5;
+  --brand-deep: #1e1b4b;
+  --plum: #6D183B;
   --cream: #f8fafc;
   --surface: #ffffff;
   --ink: #0f172a;
@@ -115,9 +117,7 @@
 }
 
 /* =========================================================
-   GLOBAL BUTTON GRADIENT OVERRIDE
-   Transforms primary blue-to-indigo buttons into 
-   Indigo-to-Purple (#4f46e5 to #9333ea) in one go
+   PRIMARY BUTTON OVERRIDES (Indigo-to-Purple)
    ========================================================= */
 .from-blue-600 {
   --tw-gradient-from: #4f46e5 !important;
@@ -132,11 +132,52 @@
   --tw-gradient-to: #7e22ce !important;
 }
 
-/* UI Overrides */
+/* =========================================================
+   MIDNIGHT INDIGO & PLUM UNIFIED CARD HEADERS
+   Applies a rich, cohesive luxury banner across all desks
+   ========================================================= */
+
+/* 1. Main Page Action Header Badges */
+main h2 {
+  color: #1e1b4b !important;
+}
+
+/* 2. Top-level Module Subtitle Badges */
+main > div:first-of-type span[class*="text-blue-700"],
+main > div:first-of-type span[class*="text-blue-600"],
+main [class*="bg-blue-50"] {
+  background: linear-gradient(135deg, rgba(30, 27, 75, 0.06), rgba(109, 24, 59, 0.08)) !important;
+  color: #4a1525 !important;
+  border-color: rgba(109, 24, 59, 0.2) !important;
+}
+
+/* 3. Global Table Header Strip (Midnight Indigo with Plum Accent) */
+thead,
+table th {
+  background: linear-gradient(90deg, #1e1b4b 0%, #2e1065 60%, #4a1525 100%) !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em !important;
+  border-bottom: 2px solid #6D183B !important;
+}
+
+table th span,
+table th svg {
+  color: #fce7f3 !important;
+}
+
+/* 4. Active Navigation Item Accent */
+aside a[class*="bg-blue-600"],
+header a[class*="bg-blue-600"] {
+  background: linear-gradient(135deg, #1e1b4b 0%, #4a1525 100%) !important;
+  box-shadow: 0 4px 14px -2px rgba(109, 24, 59, 0.35) !important;
+}
+
+/* UI Card Shadows */
 @utility clay-card {
   background: #ffffff;
-  box-shadow: 0 4px 24px -6px rgba(15, 23, 42, 0.06), 0 0 1px rgba(15, 23, 42, 0.1);
-  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 4px 20px -4px rgba(30, 27, 75, 0.06), 0 1px 3px rgba(109, 24, 59, 0.03);
+  border: 1px solid rgba(226, 232, 240, 0.85);
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
@@ -164,8 +205,8 @@
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02) inset;
   transition: all 0.2s ease;
   &:focus {
-    border-color: var(--ring);
-    box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.15);
+    border-color: #6D183B;
+    box-shadow: 0 0 0 3px rgba(109, 24, 59, 0.15);
     outline: none;
   }
 }
