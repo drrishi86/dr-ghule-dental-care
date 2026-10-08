@@ -15,6 +15,8 @@ import {
   Trash2,
   CheckCircle2,
   Image as ImageIcon,
+  Clock,
+  FolderOpen
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -27,6 +29,11 @@ import {
   upsertReportToCloud,
   deleteReportFromCloud,
   getSameDayRecordId,
+  // Phase 3 Episode Imports
+  EpisodeRecord,
+  getActiveEpisodeId,
+  setActiveEpisodeId,
+  syncEpisodesFromCloud
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
@@ -49,6 +56,7 @@ export function ReportsPage() {
 
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [reports, setReports] = useState<PatientReport[]>([]);
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 3
   const [loading, setLoading] = useState(true);
 
   // Modal controls
@@ -67,6 +75,12 @@ export function ReportsPage() {
     }
   });
 
+  // Phase 3 Episode State
+  const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    return getActiveEpisodeId();
+  });
+
   // Upload Form fields
   const [reportType, setReportType] = useState<"IOPA" | "OPG" | "CBCT" | "Blood Report" | "Other">("IOPA");
   const [reportNotes, setReportNotes] = useState("");
@@ -77,6 +91,11 @@ export function ReportsPage() {
     setEditingReportId(rep.id);
     setSelectedPatientId(rep.patientId);
     setActivePatientId(rep.patientId);
+    
+    // Episode Context Sync
+    setCurrentEpisodeId(rep.episodeId || null);
+    setActiveEpisodeId(rep.episodeId || null);
+
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", rep.patientId);
     }
@@ -100,10 +119,25 @@ export function ReportsPage() {
     }
     const safeId = lockedId || "";
     setSelectedPatientId(safeId);
+    
     if (safeId) {
       setActivePatientId(safeId);
       if (typeof window !== "undefined") {
         localStorage.setItem("clinic_active_patient_id", safeId);
+      }
+      
+      // Auto-fetch active episode
+      const safeEps = Array.isArray(episodes) ? episodes : [];
+      const patEps = safeEps.filter(e => String(e.patientId) === String(safeId));
+      const activeEp = patEps.find(e => e.status === "Active") || 
+                       (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0] : undefined);
+                       
+      if (activeEp) {
+        setCurrentEpisodeId(activeEp.id);
+        setActiveEpisodeId(activeEp.id);
+      } else {
+        setCurrentEpisodeId(null);
+        setActiveEpisodeId(null);
       }
     }
 
@@ -135,8 +169,11 @@ export function ReportsPage() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         const cloudReps = await syncReportsFromCloud().catch(() => []);
+        const cloudEps = await syncEpisodesFromCloud().catch(() => []); // Fetch Episodes
+        
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setReports(cloudReps || []);
+        setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
       } catch (e) {
         console.error("Failed to sync reports data:", e);
       } finally {
@@ -153,6 +190,7 @@ export function ReportsPage() {
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
+        setCurrentEpisodeId(getActiveEpisodeId());
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_report");
       if (autoOpen === "true") {
@@ -172,11 +210,20 @@ export function ReportsPage() {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
       }
+      setCurrentEpisodeId(getActiveEpisodeId());
       openNewUpload(lockedId || "", reports);
     };
 
+    const handlePatientChange = () => {
+      setCurrentEpisodeId(getActiveEpisodeId());
+    };
+
     window.addEventListener("clinic_trigger_report_modal", handleTrigger);
-    return () => window.removeEventListener("clinic_trigger_report_modal", handleTrigger);
+    window.addEventListener("clinic_active_patient_changed", handlePatientChange);
+    return () => {
+      window.removeEventListener("clinic_trigger_report_modal", handleTrigger);
+      window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
+    };
   }, [reports]);
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
@@ -222,6 +269,7 @@ export function ReportsPage() {
     const reportId = editingReportId || `rep_${Date.now()}`;
     const newReport: PatientReport = {
       id: reportId,
+      episodeId: currentEpisodeId || undefined, // Attaching Episode ID securely
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "",
@@ -261,17 +309,23 @@ export function ReportsPage() {
   };
 
   // Search filter
+  const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
   const filteredReports = reports.filter((r) => {
+    if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(r.patientId)) || patients[0];
-    const term = searchTerm.toLowerCase();
     return (
-      (pat?.name || "").toLowerCase().includes(term) ||
-      (pat?.registrationId || "").toLowerCase().includes(term) ||
-      (r.reportType || "").toLowerCase().includes(term) ||
-      (r.date || "").includes(term) ||
-      (r.notes && r.notes.toLowerCase().includes(term))
+      (pat?.name || "").toLowerCase().includes(safeSearchTerm) ||
+      (pat?.registrationId || "").toLowerCase().includes(safeSearchTerm) ||
+      (r.reportType || "").toLowerCase().includes(safeSearchTerm) ||
+      (r.date || "").includes(safeSearchTerm) ||
+      (r.episodeId || "").toLowerCase().includes(safeSearchTerm) ||
+      (r.notes && r.notes.toLowerCase().includes(safeSearchTerm))
     );
   });
+
+  // Time Machine Read-Only Detection
+  const activeEp = episodes.find(e => e.id === currentEpisodeId);
+  const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingReportId && !currentEpisodeId);
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -375,9 +429,15 @@ export function ReportsPage() {
                     <tr key={rep.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3.5 font-mono">
                         <span className="font-bold text-slate-800 text-xs block">{rep.date}</span>
-                        <span className="inline-block mt-0.5 rounded-md bg-blue-50 border border-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">
+                        <span className="inline-block mt-0.5 rounded-md bg-blue-50 border border-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700 w-fit">
                           {pat?.registrationId || rep.registrationId || "—"}
                         </span>
+                        {/* Phase 3 Episode ID in Ledger */}
+                        {rep.episodeId && (
+                          <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rep.episodeId}>
+                            {rep.episodeId}
+                          </span>
+                        )}
                       </td>
 
                       <td className="px-5 py-3.5">
@@ -452,6 +512,17 @@ export function ReportsPage() {
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
+            
+            {/* Phase 3 Time Machine Banner */}
+            {isHistoricalReadOnly && (
+              <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-xl shrink-0 -mx-2 -mt-2 mb-2">
+                <Clock className="size-4 shrink-0" />
+                <span className="text-[11px] font-extrabold uppercase tracking-wider">
+                  Time Machine Mode: You are viewing a historical or closed episode. This report is locked (Read-Only) to prevent overwriting past data.
+                </span>
+              </div>
+            )}
+
             {/* Modal Top Header - SUBTITLE REMOVED */}
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2.5">
@@ -469,131 +540,169 @@ export function ReportsPage() {
               </button>
             </div>
 
-            {/* Patient Header Card */}
-            <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-              <div className="flex-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                  Selected Patient Profile
-                </span>
-                {activePatient ? (
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
-                    <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
-                      Reg: {activePatient.registrationId}
-                    </span>
-                    <span className="text-slate-600 font-semibold text-xs">
-                      · {activePatient.age} yrs · {activePatient.gender}
-                    </span>
+            <div className={`space-y-5 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+              {/* Patient Header Card */}
+              <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
+                    Selected Patient Profile
+                  </span>
+                  {activePatient ? (
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
+                      <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                        Reg: {activePatient.registrationId}
+                      </span>
+                      <span className="text-slate-600 font-semibold text-xs">
+                        · {activePatient.age} yrs · {activePatient.gender}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-destructive font-bold">No patient locked in.</p>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-2 w-full sm:w-64">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                      Change Patient
+                    </label>
+                    <select
+                      value={selectedPatientId}
+                      onChange={(e) => {
+                        setSelectedPatientId(e.target.value);
+                        setActivePatientId(e.target.value);
+                        if (typeof window !== "undefined") {
+                          localStorage.setItem("clinic_active_patient_id", e.target.value);
+                        }
+                        
+                        // Auto-sync episode
+                        const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
+                        const activeEp = patEps.find(ep => ep.status === "Active") || 
+                                         patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+                        if(activeEp) {
+                           setCurrentEpisodeId(activeEp.id);
+                           setActiveEpisodeId(activeEp.id);
+                        } else {
+                           setCurrentEpisodeId(null);
+                           setActiveEpisodeId(null);
+                        }
+                      }}
+                      className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
+                    >
+                      <option value="">-- Choose Patient --</option>
+                      {patients.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.registrationId})
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                ) : (
-                  <p className="text-destructive font-bold">No patient locked in.</p>
+                  
+                  {/* Phase 3 Episode Context Selector */}
+                  {selectedPatientId && (
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
+                      <select
+                        value={currentEpisodeId || ""}
+                        onChange={(e) => {
+                          setCurrentEpisodeId(e.target.value);
+                          setActiveEpisodeId(e.target.value);
+                        }}
+                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                      >
+                        <option value="">-- Legacy / Global File --</option>
+                        {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
+                          <option key={ep.id} value={ep.id}>
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Report Type Selector */}
+              <div className="space-y-1.5">
+                <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                  Select Report Type
+                </label>
+                <div className="grid grid-cols-5 gap-2">
+                  {(["IOPA", "OPG", "CBCT", "Blood Report", "Other"] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setReportType(t)}
+                      className={`rounded-xl py-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs ${
+                        reportType === t
+                          ? "bg-blue-600 text-white border-blue-700 shadow-sm"
+                          : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-slate-300"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* File Upload Area */}
+              <div className="space-y-1.5">
+                <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                  Attach Diagnostic Files (Optional)
+                </label>
+                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all">
+                  <Upload className="size-6 text-blue-600 mb-2" />
+                  <span className="font-bold text-slate-800 text-xs">Click to browse or drag and drop investigation files</span>
+                  <span className="text-[11px] text-slate-500 font-medium mt-0.5">Attach multiple digital X-rays, RVG scans, photos, or PDF lab reports</span>
+                  <input
+                    type="file"
+                    multiple
+                    accept="image/*,application/pdf"
+                    onChange={handleFileUpload}
+                    className="hidden"
+                  />
+                </label>
+
+                {/* Uploaded Files Previews */}
+                {uploadedFiles.length > 0 && (
+                  <div className="mt-3 grid grid-cols-4 gap-2.5">
+                    {uploadedFiles.map((file, idx) => (
+                      <div key={idx} className="relative rounded-xl border border-slate-200 overflow-hidden group shadow-2xs bg-white">
+                        {file.url.startsWith("data:image") ? (
+                          <img src={file.url} alt={file.name} className="h-20 w-full object-cover" />
+                        ) : (
+                          <div className="h-20 w-full bg-slate-50 flex flex-col items-center justify-center p-2 text-center">
+                            <FileText className="size-6 text-blue-600 mb-1" />
+                            <span className="text-[10px] font-bold text-slate-700 truncate w-full">{file.name}</span>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setUploadedFiles(uploadedFiles.filter((_, i) => i !== idx))}
+                          className="absolute top-1 right-1 rounded-full bg-rose-600 text-white p-1 shadow-md hover:bg-rose-700 cursor-pointer transition-colors"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
 
-              <div className="w-full sm:w-64">
-                <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                  Change Patient
+              {/* Notes Box */}
+              <div className="space-y-1.5">
+                <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
+                  Diagnostic Findings & Radiographic Notes
                 </label>
-                <select
-                  value={selectedPatientId}
-                  onChange={(e) => {
-                    setSelectedPatientId(e.target.value);
-                    setActivePatientId(e.target.value);
-                    if (typeof window !== "undefined") {
-                      localStorage.setItem("clinic_active_patient_id", e.target.value);
-                    }
-                  }}
-                  className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs"
-                >
-                  <option value="">-- Choose Patient --</option>
-                  {patients.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.registrationId})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Report Type Selector */}
-            <div className="space-y-1.5">
-              <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                Select Report Type
-              </label>
-              <div className="grid grid-cols-5 gap-2">
-                {(["IOPA", "OPG", "CBCT", "Blood Report", "Other"] as const).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setReportType(t)}
-                    className={`rounded-xl py-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs ${
-                      reportType === t
-                        ? "bg-blue-600 text-white border-blue-700 shadow-sm"
-                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-slate-300"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* File Upload Area */}
-            <div className="space-y-1.5">
-              <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                Attach Diagnostic Files (Optional)
-              </label>
-              <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all">
-                <Upload className="size-6 text-blue-600 mb-2" />
-                <span className="font-bold text-slate-800 text-xs">Click to browse or drag and drop investigation files</span>
-                <span className="text-[11px] text-slate-500 font-medium mt-0.5">Attach multiple digital X-rays, RVG scans, photos, or PDF lab reports</span>
-                <input
-                  type="file"
-                  multiple
-                  accept="image/*,application/pdf"
-                  onChange={handleFileUpload}
-                  className="hidden"
+                <textarea
+                  rows={3}
+                  placeholder="Radiographic findings, bone levels, periapical radiolucency, blood count values..."
+                  value={reportNotes}
+                  onChange={(e) => setReportNotes(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none"
                 />
-              </label>
-
-              {/* Uploaded Files Previews */}
-              {uploadedFiles.length > 0 && (
-                <div className="mt-3 grid grid-cols-4 gap-2.5">
-                  {uploadedFiles.map((file, idx) => (
-                    <div key={idx} className="relative rounded-xl border border-slate-200 overflow-hidden group shadow-2xs bg-white">
-                      {file.url.startsWith("data:image") ? (
-                        <img src={file.url} alt={file.name} className="h-20 w-full object-cover" />
-                      ) : (
-                        <div className="h-20 w-full bg-slate-50 flex flex-col items-center justify-center p-2 text-center">
-                          <FileText className="size-6 text-blue-600 mb-1" />
-                          <span className="text-[10px] font-bold text-slate-700 truncate w-full">{file.name}</span>
-                        </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setUploadedFiles(uploadedFiles.filter((_, i) => i !== idx))}
-                        className="absolute top-1 right-1 rounded-full bg-rose-600 text-white p-1 shadow-md hover:bg-rose-700 cursor-pointer transition-colors"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Notes Box */}
-            <div className="space-y-1.5">
-              <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                Diagnostic Findings & Radiographic Notes
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Radiographic findings, bone levels, periapical radiolucency, blood count values..."
-                value={reportNotes}
-                onChange={(e) => setReportNotes(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none"
-              />
+              </div>
             </div>
 
             {/* Action Buttons */}
@@ -618,21 +727,31 @@ export function ReportsPage() {
                 >
                   Cancel
                 </button>
-                <button
-                  type="button"
-                  onClick={() => handleSaveReport(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
-                >
-                  <Save className="size-3.5" />
-                  Save Report
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSaveReport(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
-                >
-                  Save & Prescription →
-                </button>
+                
+                {!isHistoricalReadOnly ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveReport(false)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                    >
+                      <Save className="size-3.5" />
+                      Save Report
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveReport(true)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                    >
+                      Save & Prescription →
+                    </button>
+                  </>
+                ) : (
+                  <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                    <FolderOpen className="size-4" />
+                    Report Locked (Historical Archive)
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -668,6 +787,9 @@ export function ReportsPage() {
                     <div>
                       <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Dr. Ghule Patient"}</strong></p>
                       <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "2026-09-0001"}</span></p>
+                      {viewingReport.episodeId && (
+                        <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewingReport.episodeId}</span></p>
+                      )}
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">Date:</span> {viewingReport.date}</p>
