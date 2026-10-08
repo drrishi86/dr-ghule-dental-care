@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Pill,
   Plus,
@@ -501,7 +501,7 @@ export function PrescriptionsPage() {
 
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
-    return getActiveEpisodeId();
+    return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
   });
 
   const [items, setItems] = useState<PrescriptionItem[]>([]);
@@ -555,7 +555,7 @@ export function PrescriptionsPage() {
     setActivePatientId(rx.patientId);
     
     setCurrentEpisodeId(rx.episodeId || null);
-    setActiveEpisodeId(rx.episodeId || null);
+    if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(rx.episodeId || null);
 
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", rx.patientId);
@@ -601,10 +601,10 @@ export function PrescriptionsPage() {
                        
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
-        setActiveEpisodeId(activeEp.id);
+        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
       } else {
         setCurrentEpisodeId(null);
-        setActiveEpisodeId(null);
+        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
       }
 
       const existingTodayId = (typeof getSameDayRecordId === "function")
@@ -636,12 +636,12 @@ export function PrescriptionsPage() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         const cloudRxs = await syncPrescriptionsFromCloud().catch(() => []);
-        const cloudEps = await syncEpisodesFromCloud().catch(() => []); 
+        const cloudEps = typeof syncEpisodesFromCloud === "function" ? await syncEpisodesFromCloud().catch(() => []) : []; 
         const settingsRes = await supabase.from("clinic_settings").select("*").catch(() => ({ data: null }));
         
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setPrescriptions(cloudRxs || []);
-        setEpisodes(cloudEps || []);
+        setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
         
         if (settingsRes?.data) {
           settingsRes.data.forEach((row: any) => {
@@ -691,7 +691,7 @@ export function PrescriptionsPage() {
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
-        setCurrentEpisodeId(getActiveEpisodeId());
+        if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_prescription");
       if (autoOpen === "true") {
@@ -711,12 +711,12 @@ export function PrescriptionsPage() {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
       }
-      setCurrentEpisodeId(getActiveEpisodeId());
+      if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
       openNewPrescription(lockedId || "", prescriptions);
     };
     
     const handlePatientChange = () => {
-      setCurrentEpisodeId(getActiveEpisodeId());
+      if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
     };
     
     window.addEventListener("clinic_trigger_prescription_modal", handleTrigger);
@@ -727,7 +727,6 @@ export function PrescriptionsPage() {
     };
   }, [prescriptions]);
 
-  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
   const activePatientWeight = activePatient
     ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
     : "";
@@ -946,7 +945,7 @@ export function PrescriptionsPage() {
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
     const newRx: any = {
       id: rxId,
-      episodeId: currentEpisodeId || undefined, // Attaching Episode ID securely
+      episodeId: currentEpisodeId || undefined, 
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
@@ -1047,7 +1046,6 @@ export function PrescriptionsPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE HEADER - SUBTITLE REMOVED */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -1070,7 +1068,7 @@ export function PrescriptionsPage() {
           </button>
         </div>
       </div>
-      {/* 2. GLOBAL SEARCH BAR */}
+
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
@@ -1086,7 +1084,7 @@ export function PrescriptionsPage() {
           </button>
         )}
       </div>
-      {/* 3. PRESCRIPTIONS LEDGER TABLE */}
+
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1132,7 +1130,7 @@ export function PrescriptionsPage() {
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                             {(pat?.name || rx.patientName || "P").charAt(0).toUpperCase()}
                           </div>
                           <div>
@@ -1175,6 +1173,7 @@ export function PrescriptionsPage() {
           </table>
         </div>
       </div>
+
       {/* 4. CREATE / EDIT PRESCRIPTION MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
@@ -1249,10 +1248,10 @@ export function PrescriptionsPage() {
                                          patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
                         if(activeEp) {
                            setCurrentEpisodeId(activeEp.id);
-                           setActiveEpisodeId(activeEp.id);
+                           if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
                         } else {
                            setCurrentEpisodeId(null);
-                           setActiveEpisodeId(null);
+                           if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
                         }
                       }}
                       className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
@@ -1274,14 +1273,14 @@ export function PrescriptionsPage() {
                         value={currentEpisodeId || ""}
                         onChange={(e) => {
                           setCurrentEpisodeId(e.target.value);
-                          setActiveEpisodeId(e.target.value);
+                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
                         }}
                         className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
                       >
                         <option value="">-- Legacy / Global File --</option>
                         {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
                           <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "").substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
                           </option>
                         ))}
                       </select>
