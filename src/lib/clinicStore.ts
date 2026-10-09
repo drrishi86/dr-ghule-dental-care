@@ -796,6 +796,37 @@ export function saveLocalEpisodes(episodes: EpisodeRecord[]): void {
   localStorage.setItem(KEYS.EPISODES, JSON.stringify(deduped));
 }
 
+export async function syncEpisodesFromCloud(): Promise<EpisodeRecord[]> {
+  try {
+    const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "episodes").maybeSingle();
+    if (!error && data?.value && Array.isArray(data.value)) {
+      const deduped = dedupeById(data.value);
+      saveLocalEpisodes(deduped);
+      return deduped;
+    }
+  } catch (e) {
+    console.warn("Cloud episodes sync offline");
+  }
+  return getLocalEpisodes();
+}
+
+export async function upsertEpisodeToCloud(episode: EpisodeRecord): Promise<void> {
+  const current = getLocalEpisodes();
+  const idx = current.findIndex((e) => e.id === episode.id);
+  if (idx >= 0) current[idx] = episode;
+  else current.unshift(episode);
+  saveLocalEpisodes(current);
+  try {
+    await supabase.from("clinic_settings").upsert({
+      key: "episodes",
+      value: current,
+      updated_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.error("Failed to sync episodes to cloud:", e);
+  }
+}
+
 export function runEpisodeMigration(): void {
   if (typeof window === "undefined") return;
   if (localStorage.getItem("clinic_episodes_migrated")) return;
@@ -965,9 +996,6 @@ export function saveLocalPatients(patients: Patient[]): void {
   localStorage.setItem("clinic_patients", JSON.stringify(deduped));
 }
 
-// ---------------------------------------------------------
-// REFINED CLOUD SYNC LOGIC (Fixes data-wiping issue)
-// ---------------------------------------------------------
 export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
     const localPatients = getLocalPatients();
@@ -989,7 +1017,6 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
           outstandingBalance: Number(d.outstanding_balance ?? localP.outstandingBalance ?? 0),
           totalPaid: Number(d.total_paid ?? localP.totalPaid ?? 0),
           createdAt: d.created_at || localP.createdAt,
-          
           referredBy: d.referred_by || localP.referredBy || "Self",
           doctorName: d.doctor_name || localP.doctorName || "",
           isComplimentary: d.is_complimentary ?? localP.isComplimentary ?? false,
@@ -1041,18 +1068,18 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
     };
     const { error } = await supabase.from("patients").upsert(payload);
     if (error && (error.code === 'PGRST204' || error?.message?.includes("column"))) {
-         await supabase.from("patients").upsert({
-           id: patient.id,
-           registration_id: patient.registrationId,
-           name: patient.name,
-           age: patient.age,
-           gender: patient.gender,
-           mobile: patient.mobile,
-           address: patient.address || "",
-           medical_history: patient.medicalHistory || "",
-           outstanding_balance: patient.outstandingBalance || 0,
-           total_paid: patient.totalPaid || 0,
-         });
+      await supabase.from("patients").upsert({
+        id: patient.id,
+        registration_id: patient.registrationId,
+        name: patient.name,
+        age: patient.age,
+        gender: patient.gender,
+        mobile: patient.mobile,
+        address: patient.address || "",
+        medical_history: patient.medicalHistory || "",
+        outstanding_balance: patient.outstandingBalance || 0,
+        total_paid: patient.totalPaid || 0,
+      });
     }
   } catch (e) {
     console.error("Cloud upsert patient failed:", e);
@@ -1080,191 +1107,6 @@ export function saveLocalAppointments(appts: AppointmentRecord[]): void {
   const deduped = dedupeById(appts);
   localStorage.setItem(KEYS.APPOINTMENTS, JSON.stringify(deduped));
   localStorage.setItem("clinic_appointments", JSON.stringify(deduped));
-}
-
-export function getLocalBills(): BillRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.BILLS) || localStorage.getItem("clinic_bills");
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalBills(bills: BillRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(bills);
-  localStorage.setItem(KEYS.BILLS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_bills", JSON.stringify(deduped));
-}
-
-export function getLocalReceipts(): ReceiptRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.RECEIPTS) || localStorage.getItem("clinic_receipts");
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalReceipts(receipts: ReceiptRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(receipts);
-  localStorage.setItem(KEYS.RECEIPTS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_receipts", JSON.stringify(deduped));
-}
-
-export function getLocalClinicalRecords(): ClinicalRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.CLINICAL_RECORDS) || localStorage.getItem("clinic_clinical_records");
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalClinicalRecords(records: ClinicalRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(records);
-  localStorage.setItem(KEYS.CLINICAL_RECORDS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_clinical_records", JSON.stringify(deduped));
-}
-
-export function getLocalReports(): ReportRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.REPORTS) || localStorage.getItem("clinic_reports");
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalReports(reports: ReportRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(reports);
-  localStorage.setItem(KEYS.REPORTS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_reports", JSON.stringify(deduped));
-}
-
-export function getLocalPrescriptions(): PrescriptionRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.PRESCRIPTIONS) || localStorage.getItem("clinic_prescriptions");
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalPrescriptions(prescriptions: PrescriptionRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(prescriptions);
-  localStorage.setItem(KEYS.PRESCRIPTIONS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_prescriptions", JSON.stringify(deduped));
-}
-
-export function getLocalTreatmentPlans(): TreatmentPlanRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.TREATMENTS) || localStorage.getItem("clinic_treatment_plans");
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalTreatmentPlans(plans: TreatmentPlanRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(plans);
-  localStorage.setItem(KEYS.TREATMENTS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_treatment_plans", JSON.stringify(deduped));
-}
-
-export function getLocalWorkdone(): WorkdoneItem[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.WORKDONE) || localStorage.getItem("clinic_workdone");
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalWorkdone(items: WorkdoneItem[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(items);
-  localStorage.setItem(KEYS.WORKDONE, JSON.stringify(deduped));
-  localStorage.setItem("clinic_workdone", JSON.stringify(deduped));
-}
-
-export function getLocalExpenses(): ExpenseRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.EXPENSES) || localStorage.getItem("clinic_expenses");
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(expenses);
-  localStorage.setItem(KEYS.EXPENSES, JSON.stringify(deduped));
-  localStorage.setItem("clinic_expenses", JSON.stringify(deduped));
-}
-
-export function getLocalLabOrders(): LabOrderRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.LAB_ORDERS);
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalLabOrders(orders: LabOrderRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(orders);
-  localStorage.setItem(KEYS.LAB_ORDERS, JSON.stringify(deduped));
-}
-
-export function getLocalConsents(): ConsentRecord[] {
-  if (typeof window === "undefined") return [];
-  const raw = localStorage.getItem(KEYS.CONSENTS);
-  return raw ? dedupeById(JSON.parse(raw)) : [];
-}
-
-export function saveLocalConsents(consents: ConsentRecord[]): void {
-  if (typeof window === "undefined") return;
-  const deduped = dedupeById(consents);
-  localStorage.setItem(KEYS.CONSENTS, JSON.stringify(deduped));
-}
-
-export function exportAllClinicData(): string {
-  if (typeof window === "undefined") return "{}";
-  const dump = {
-    patients: getLocalPatients(),
-    episodes: getLocalEpisodes(),
-    appointments: getLocalAppointments(),
-    bills: getLocalBills(),
-    receipts: getLocalReceipts(),
-    clinicalRecords: getLocalClinicalRecords(),
-    reports: getLocalReports(),
-    prescriptions: getLocalPrescriptions(),
-    treatmentPlans: getLocalTreatmentPlans(),
-    workdone: getLocalWorkdone(),
-    expenses: getLocalExpenses(),
-    labOrders: getLocalLabOrders(),
-    consents: getLocalConsents(),
-    letterhead: getClinicLetterheadConfig(),
-    whatsappTemplates: getLocalWhatsAppTemplates(),
-    exportedAt: new Date().toISOString(),
-  };
-  return JSON.stringify(dump, null, 2);
-}
-
-export function restoreAllClinicData(jsonString: string): boolean {
-  try {
-    const data = JSON.parse(jsonString);
-    if (data.patients && Array.isArray(data.patients)) saveLocalPatients(data.patients);
-    if (data.episodes && Array.isArray(data.episodes)) saveLocalEpisodes(data.episodes);
-    if (data.appointments && Array.isArray(data.appointments)) saveLocalAppointments(data.appointments);
-    if (data.bills && Array.isArray(data.bills)) saveLocalBills(data.bills);
-    if (data.receipts && Array.isArray(data.receipts)) saveLocalReceipts(data.receipts);
-    if (data.clinicalRecords && Array.isArray(data.clinicalRecords)) saveLocalClinicalRecords(data.clinicalRecords);
-    if (data.reports && Array.isArray(data.reports)) saveLocalReports(data.reports);
-    if (data.prescriptions && Array.isArray(data.prescriptions)) saveLocalPrescriptions(data.prescriptions);
-    if (data.treatmentPlans && Array.isArray(data.treatmentPlans)) saveLocalTreatmentPlans(data.treatmentPlans);
-    if (data.workdone && Array.isArray(data.workdone)) saveLocalWorkdone(data.workdone);
-    if (data.expenses && Array.isArray(data.expenses)) saveLocalExpenses(data.expenses);
-    if (data.labOrders && Array.isArray(data.labOrders)) saveLocalLabOrders(data.labOrders);
-    if (data.consents && Array.isArray(data.consents)) saveLocalConsents(data.consents);
-    if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
-    if (data.whatsappTemplates) saveLocalWhatsAppTemplates(data.whatsappTemplates);
-    return true;
-  } catch (e) {
-    console.error("Restore failed:", e);
-    return false;
-  }
-}
-
-// ---------------- LIVE SUPABASE CLOUD SYNC BRIDGES ----------------
-export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
-  exportAllClinicData();
-}
-
-export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYear?: string): void {
-  exportAllClinicData();
 }
 
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
@@ -1313,6 +1155,19 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
   } catch (e) {
     console.error("Cloud upsert appointment failed:", e);
   }
+}
+
+export function getLocalBills(): BillRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.BILLS) || localStorage.getItem("clinic_bills");
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalBills(bills: BillRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(bills);
+  localStorage.setItem(KEYS.BILLS, JSON.stringify(deduped));
+  localStorage.setItem("clinic_bills", JSON.stringify(deduped));
 }
 
 export async function syncBillsFromCloud(): Promise<BillRecord[]> {
@@ -1379,6 +1234,19 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
   }
 }
 
+export function getLocalReceipts(): ReceiptRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.RECEIPTS) || localStorage.getItem("clinic_receipts");
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalReceipts(receipts: ReceiptRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(receipts);
+  localStorage.setItem(KEYS.RECEIPTS, JSON.stringify(deduped));
+  localStorage.setItem("clinic_receipts", JSON.stringify(deduped));
+}
+
 export async function syncReceiptsFromCloud(): Promise<ReceiptRecord[]> {
   try {
     const { data, error } = await supabase.from("receipts").select("*").order("created_at", { ascending: false });
@@ -1443,11 +1311,26 @@ export async function deleteReceiptFromCloud(receiptId: string): Promise<void> {
   }
 }
 
+export function getLocalClinicalRecords(): ClinicalRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.CLINICAL_RECORDS) || localStorage.getItem("clinic_clinical_records");
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalClinicalRecords(records: ClinicalRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(records);
+  localStorage.setItem(KEYS.CLINICAL_RECORDS, JSON.stringify(deduped));
+  localStorage.setItem("clinic_clinical_records", JSON.stringify(deduped));
+}
+
 export async function syncClinicalRecordsFromCloud(): Promise<ClinicalRecord[]> {
   try {
     const { data, error } = await supabase.from("clinical_records").select("*").order("created_at", { ascending: false });
     if (!error && data) {
       const formatted: ClinicalRecord[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d..map((d: any) => ({
         id: d.id,
         patientId: d.patient_id || "",
         date: d.date || "",
@@ -1528,6 +1411,19 @@ export async function deleteClinicalRecordFromCloud(recordId: string): Promise<v
   }
 }
 
+export function getLocalReports(): ReportRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.REPORTS) || localStorage.getItem("clinic_reports");
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalReports(reports: ReportRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(reports);
+  localStorage.setItem(KEYS.REPORTS, JSON.stringify(deduped));
+  localStorage.setItem("clinic_reports", JSON.stringify(deduped));
+}
+
 export async function syncReportsFromCloud(): Promise<ReportRecord[]> {
   try {
     const { data, error } = await supabase.from("reports").select("*").order("created_at", { ascending: false });
@@ -1581,6 +1477,19 @@ export async function deleteReportFromCloud(reportId: string): Promise<void> {
   } catch (e) {
     console.error("Cloud delete report failed:", e);
   }
+}
+
+export function getLocalPrescriptions(): PrescriptionRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.PRESCRIPTIONS) || localStorage.getItem("clinic_prescriptions");
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalPrescriptions(prescriptions: PrescriptionRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(prescriptions);
+  localStorage.setItem(KEYS.PRESCRIPTIONS, JSON.stringify(deduped));
+  localStorage.setItem("clinic_prescriptions", JSON.stringify(deduped));
 }
 
 export async function syncPrescriptionsFromCloud(): Promise<PrescriptionRecord[]> {
@@ -1638,6 +1547,19 @@ export async function deletePrescriptionFromCloud(rxId: string): Promise<void> {
   } catch (e) {
     console.error("Cloud delete prescription failed:", e);
   }
+}
+
+export function getLocalTreatmentPlans(): TreatmentPlanRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.TREATMENTS) || localStorage.getItem("clinic_treatment_plans");
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalTreatmentPlans(plans: TreatmentPlanRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(plans);
+  localStorage.setItem(KEYS.TREATMENTS, JSON.stringify(deduped));
+  localStorage.setItem("clinic_treatment_plans", JSON.stringify(deduped));
 }
 
 export async function syncTreatmentPlansFromCloud(): Promise<TreatmentPlanRecord[]> {
@@ -1703,6 +1625,19 @@ export async function deleteTreatmentPlanFromCloud(planId: string): Promise<void
   } catch (e) {
     console.error("Cloud delete treatment plan failed:", e);
   }
+}
+
+export function getLocalWorkdone(): WorkdoneItem[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.WORKDONE) || localStorage.getItem("clinic_workdone");
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalWorkdone(items: WorkdoneItem[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(items);
+  localStorage.setItem(KEYS.WORKDONE, JSON.stringify(deduped));
+  localStorage.setItem("clinic_workdone", JSON.stringify(deduped));
 }
 
 export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
@@ -1772,6 +1707,31 @@ export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
   }
 }
 
+export function getLocalExpenses(): ExpenseRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.EXPENSES) || localStorage.getItem("clinic_expenses");
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(expenses);
+  localStorage.setItem(KEYS.EXPENSES, JSON.stringify(deduped));
+  localStorage.setItem("clinic_expenses", JSON.stringify(deduped));
+}
+
+export function getLocalLabOrders(): LabOrderRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.LAB_ORDERS);
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalLabOrders(orders: LabOrderRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(orders);
+  localStorage.setItem(KEYS.LAB_ORDERS, JSON.stringify(deduped));
+}
+
 export async function syncLabOrdersFromCloud(): Promise<LabOrderRecord[]> {
   try {
     const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "lab_orders").maybeSingle();
@@ -1815,6 +1775,18 @@ export async function deleteLabOrderFromCloud(orderId: string): Promise<void> {
   } catch (e) {
     console.error("Failed to sync lab order deletion to cloud:", e);
   }
+}
+
+export function getLocalConsents(): ConsentRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.CONSENTS);
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalConsents(consents: ConsentRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(consents);
+  localStorage.setItem(KEYS.CONSENTS, JSON.stringify(deduped));
 }
 
 export async function syncConsentsFromCloud(): Promise<ConsentRecord[]> {
@@ -1904,4 +1876,12 @@ export async function sendHeadlessWhatsApp(phone: string, message: string): Prom
     console.error("WhatsApp dispatch error:", err);
     return false;
   }
+}
+
+export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: string): void {
+  exportAllClinicData();
+}
+
+export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYear?: string): void {
+  exportAllClinicData();
 }
