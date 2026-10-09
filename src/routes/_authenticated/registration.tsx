@@ -5,7 +5,6 @@ import {
   UserPlus,
   Search,
   Printer,
-  Share2,
   X,
   DollarSign,
   Receipt,
@@ -49,6 +48,7 @@ import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
@@ -156,7 +156,7 @@ export function RegistrationPage() {
 
   // AUTO-OPEN LISTENER FOR DASHBOARD BUTTON FLAG
   useEffect(() => {
-    if (!loading && typeof window !== "undefined") {
+    if (!loading && typeof window === "undefined") {
       const autoOpenReg = localStorage.getItem("clinic_auto_open_registration");
       if (autoOpenReg === "true") {
         localStorage.removeItem("clinic_auto_open_registration");
@@ -244,6 +244,36 @@ export function RegistrationPage() {
     setEpIopaCount(0);
     setEpIsComplimentary(false);
     setIsNewEpisodeModalOpen(true);
+  };
+
+  // 1-CLICK WHATSAPP REGISTRATION WELCOME DISPATCHER
+  const handleSendRegistrationWelcomeWhatsApp = (patient: any) => {
+    const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
+    const regDate = patient.createdAt
+      ? new Date(patient.createdAt).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
+      : new Date().toLocaleDateString("en-IN");
+
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${patient.name}*,\nWelcome to our dental clinic family! Your permanent clinical profile is successfully registered. ✅\n\n👤 *Patient Name:* ${patient.name}\n🆔 *Registration ID:* ${patient.registrationId}\n📅 *Registration Date:* ${regDate}\n\n📍 *Clinic Address:*\nShop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n\n🗺️ *Google Maps Directions:*\nhttps://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n\n📞 *Helpline / Appointments:* +91 90678 01333\n_We look forward to taking excellent care of your smile!_`;
+
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
+  // 1-CLICK WHATSAPP REFERRAL GRATITUDE DISPATCHER
+  const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
+    const targetEntity = refType === "Doctor" && refDoctorName ? `Dr. ${refDoctorName}` : (refDoctorName || "Colleague / Patient");
+
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${targetEntity}*,\nThank you for referring *${patientName}* to our clinic for dental care. 🙏\n\nWe deeply value your trust and confidence in our practice. We will ensure they receive the highest standard of microdentistry, gentle care, and treatment.\n\nWith warm regards,\n*Dr. Hrishikesh Ghule (M.D.S)*\n*Dr. Ashwini Shep Ghule (B.D.S)*\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+
+    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   // RETURNING CASE: ATOMIC BILLING, EPISODE GENERATION & WORKFLOW ROUTING
@@ -504,7 +534,7 @@ export function RegistrationPage() {
       weight: cleanWeight,
       gender,
       referredBy,
-      doctorName: referredBy === "Doctor" ? doctorName : undefined,
+      doctorName: referredBy === "Doctor" ? doctorName : (referredBy === "Patient" || referredBy === "Friend" ? doctorName : undefined),
       address,
       createdAt: editingPatient ? editingPatient.createdAt : new Date().toISOString(),
       consultationFee: consultFee,
@@ -570,6 +600,19 @@ export function RegistrationPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsRegisterModalOpen(false);
     
+    // AUTOMATED POST-REGISTRATION WHATSAPP DISPATCH PROMPT
+    if (!editingPatient) {
+      if (confirm(`Patient "${patientRecord.name}" registered successfully!\n\nWould you like to send their Registration Confirmation & Clinic Google Maps location to ${patientRecord.mobile} via WhatsApp?`)) {
+        handleSendRegistrationWelcomeWhatsApp(patientRecord);
+      }
+
+      if ((referredBy === "Doctor" || referredBy === "Patient" || referredBy === "Friend") && doctorName.trim()) {
+        if (confirm(`Would you like to send a Thank-You gratitude message to the referrer (${doctorName.trim()}) on WhatsApp?`)) {
+          handleSendReferralGratitudeWhatsApp(patientRecord.name, referredBy, doctorName.trim());
+        }
+      }
+    }
+
     if (initialReceipt) {
       setActiveReceiptForPrint(initialReceipt);
     }
@@ -866,7 +909,8 @@ export function RegistrationPage() {
                           onView={() => setViewingPatientProfile(p)}
                           onEdit={() => openEditPatient(p)}
                           onPrint={() => handleShareReceipt(p)}
-                          onShare={() => handleShareReceipt(p)}
+                          onShare={() => handleSendRegistrationWelcomeWhatsApp(p)}
+                          shareTitle="Send Registration Welcome via WhatsApp"
                           onDelete={() => handleDeletePatient(p.id)}
                           canDelete={isDentist}
                           deleteDisabledTooltip="Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist."
@@ -990,7 +1034,7 @@ export function RegistrationPage() {
                   </span>
                   <span className="font-semibold text-slate-800 text-[11px]">
                     {(viewingPatientProfile as any).referredBy || "Self"}
-                    {(viewingPatientProfile as any).doctorName ? ` (Dr. ${(viewingPatientProfile as any).doctorName})` : ""}
+                    {(viewingPatientProfile as any).doctorName ? ` (${(viewingPatientProfile as any).doctorName})` : ""}
                   </span>
                 </div>
               </div>
@@ -1073,26 +1117,36 @@ export function RegistrationPage() {
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
-              {isDentist && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    const idToDelete = viewingPatientProfile.id;
-                    const patName = viewingPatientProfile.name;
-                    if (
-                      confirm(
-                        `Are you sure you want to permanently delete patient "${patName}" and their full clinical profile? This cannot be undone.`
-                      )
-                    ) {
-                      handleDeletePatient(idToDelete);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition cursor-pointer"
+                  onClick={() => handleSendRegistrationWelcomeWhatsApp(viewingPatientProfile)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition cursor-pointer shadow-2xs"
                 >
-                  <Trash2 className="size-3.5" />
-                  <span>Delete Profile</span>
+                  <WhatsAppIcon className="size-3.5" />
+                  <span>Send Welcome Message</span>
                 </button>
-              )}
+                {isDentist && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const idToDelete = viewingPatientProfile.id;
+                      const patName = viewingPatientProfile.name;
+                      if (
+                        confirm(
+                          `Are you sure you want to permanently delete patient "${patName}" and their full clinical profile? This cannot be undone.`
+                        )
+                      ) {
+                        handleDeletePatient(idToDelete);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold border border-rose-200 transition cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>Delete Profile</span>
+                  </button>
+                )}
+              </div>
               <div className="flex items-center gap-2 ml-auto">
                 <button
                   type="button"
@@ -1410,11 +1464,11 @@ export function RegistrationPage() {
                     </button>
                   ))}
                 </div>
-                {referredBy === "Doctor" && (
+                {(referredBy === "Doctor" || referredBy === "Patient" || referredBy === "Friend") && (
                   <div className="mt-2.5">
                     <input
                       type="text"
-                      placeholder="Doctor's Name"
+                      placeholder={referredBy === "Doctor" ? "Referring Doctor's Name" : "Referring Patient / Friend's Name"}
                       value={doctorName}
                       onChange={(e) => setDoctorName(e.target.value)}
                       className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary font-semibold"
@@ -1612,7 +1666,7 @@ export function RegistrationPage() {
               <p><span className="text-slate-400">Mobile:</span> <strong className="font-mono text-slate-900">{viewingPatient.mobile}</strong></p>
               <p><span className="text-slate-400">Age / Gender:</span> <strong>{viewingPatient.age} yrs · {viewingPatient.gender}</strong></p>
               <p><span className="text-slate-400">Address:</span> <span>{viewingPatient.address || "N/A"}</span></p>
-              <p><span className="text-slate-400">Referred By:</span> <span>{(viewingPatient as any).referredBy} {(viewingPatient as any).doctorName ? `(Dr. ${(viewingPatient as any).doctorName})` : ""}</span></p>
+              <p><span className="text-slate-400">Referred By:</span> <span>{(viewingPatient as any).referredBy} {(viewingPatient as any).doctorName ? `(${(viewingPatient as any).doctorName})` : ""}</span></p>
               {(viewingPatient as any).followUpDate && (
                 <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-2.5 text-indigo-800">
                   <p className="font-bold flex items-center gap-1.5">
