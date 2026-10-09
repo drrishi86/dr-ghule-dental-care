@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import {
   MASTER_PROCEDURES, MASTER_CONDITIONS, getClinicLetterheadConfig, setClinicLetterheadConfig,
-  LetterheadConfig, WhatsAppTemplateKey, WhatsAppTemplateConfig, DEFAULT_WHATSAPP_TEMPLATES,
+  LetterheadConfig, WhatsAppTemplateConfig, DEFAULT_WHATSAPP_TEMPLATES,
   getLocalWhatsAppTemplates, saveLocalWhatsAppTemplates, syncWhatsAppTemplatesFromCloud,
   upsertWhatsAppTemplatesToCloud, renderWhatsAppTemplate
 } from "@/lib/clinicStore";
@@ -362,12 +362,21 @@ export function MasterEntriesPage() {
   const [pinSuccess, setPinSuccess] = useState(false);
 
   // 8. MASTER WHATSAPP TEMPLATES STATE
-  const [whatsappTemplates, setWhatsappTemplates] = useState<Record<WhatsAppTemplateKey, WhatsAppTemplateConfig>>(() => {
+  const [whatsappTemplates, setWhatsappTemplates] = useState<Record<string, WhatsAppTemplateConfig>>(() => {
     return getLocalWhatsAppTemplates();
   });
-  const [editingWaKey, setEditingWaKey] = useState<WhatsAppTemplateKey>("registration_welcome");
+  const [editingWaKey, setEditingWaKey] = useState<string>("registration_welcome");
   const [waCategoryFilter, setWaCategoryFilter] = useState<"All" | "Registration" | "Appointment" | "Post-Op" | "Billing">("All");
   const [waSaveSuccess, setWaSaveSuccess] = useState(false);
+  
+  // Custom Template Creation State
+  const [isCreateWaModalOpen, setIsCreateWaModalOpen] = useState(false);
+  const [newWaKey, setNewWaKey] = useState("");
+  const [newWaTitle, setNewWaTitle] = useState("");
+  const [newWaCategory, setNewWaCategory] = useState<"Registration" | "Appointment" | "Post-Op" | "Billing">("Post-Op");
+  const [newWaDesc, setNewWaDesc] = useState("");
+  const [newVariableInput, setNewVariableInput] = useState("");
+
   const [previewValues, setPreviewValues] = useState<Record<string, string>>({
     patientName: "Hrishi Ghule", registrationId: "2026-09-5781", regDate: "09-Oct-2026",
     clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
@@ -423,7 +432,13 @@ export function MasterEntriesPage() {
     async function loadCloudSettings() {
       try {
         const cloudWa = await syncWhatsAppTemplatesFromCloud();
-        if (cloudWa) setWhatsappTemplates(cloudWa);
+        if (cloudWa) {
+          setWhatsappTemplates(cloudWa);
+          // Set first available key as editing key if current doesn't exist
+          if (!cloudWa[editingWaKey]) {
+            setEditingWaKey(Object.keys(cloudWa)[0] || "registration_welcome");
+          }
+        }
 
         const { data, error } = await supabase.from("clinic_settings").select("*");
         if (!error && data) {
@@ -490,7 +505,8 @@ export function MasterEntriesPage() {
   };
 
   // WhatsApp Templates Handlers
-  const currentWaTemplate = whatsappTemplates[editingWaKey] || DEFAULT_WHATSAPP_TEMPLATES[editingWaKey];
+  const currentWaTemplate = whatsappTemplates[editingWaKey] || DEFAULT_WHATSAPP_TEMPLATES["registration_welcome"];
+  const isDefaultTemplate = Object.keys(DEFAULT_WHATSAPP_TEMPLATES).includes(editingWaKey);
 
   const handleUpdateCurrentWaTemplateText = (newText: string) => {
     const updated = {
@@ -503,10 +519,74 @@ export function MasterEntriesPage() {
     setWhatsappTemplates(updated);
   };
 
+  const handleAddVariable = () => {
+    const v = newVariableInput.trim().replace(/[^a-zA-Z0-9]/g, "");
+    if (!v) return;
+    if (currentWaTemplate.variables.includes(v)) {
+      setNewVariableInput("");
+      return;
+    }
+    const updated = {
+      ...whatsappTemplates,
+      [editingWaKey]: {
+        ...currentWaTemplate,
+        variables: [...currentWaTemplate.variables, v],
+      },
+    };
+    setWhatsappTemplates(updated);
+    setNewVariableInput("");
+  };
+
   const handleInsertWaVariable = (varName: string) => {
     const tag = `{{${varName}}}`;
     const newText = (currentWaTemplate.template || "") + tag;
     handleUpdateCurrentWaTemplateText(newText);
+  };
+
+  const handleCreateWaTemplate = async () => {
+    if (!newWaKey.trim() || !newWaTitle.trim()) {
+      alert("Template Key and Title are required.");
+      return;
+    }
+    const safeKey = newWaKey.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+    if (whatsappTemplates[safeKey]) {
+      alert("A template with this key already exists. Please choose a unique key.");
+      return;
+    }
+    const newTemplate: WhatsAppTemplateConfig = {
+      key: safeKey,
+      title: newWaTitle.trim(),
+      category: newWaCategory,
+      description: newWaDesc.trim(),
+      variables: ["patientName", "clinicAddress", "phone"],
+      template: `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *{{patientName}}*,\n\n[Enter your message here...]\n\n📍 {{clinicAddress}}\n📞 Helpline: {{phone}}`
+    };
+    const updated = { ...whatsappTemplates, [safeKey]: newTemplate };
+    setWhatsappTemplates(updated);
+    setEditingWaKey(safeKey);
+    setIsCreateWaModalOpen(false);
+    setNewWaKey("");
+    setNewWaTitle("");
+    setNewWaDesc("");
+    
+    // Auto-save to cloud on creation
+    await upsertWhatsAppTemplatesToCloud(updated);
+  };
+
+  const handleDeleteWaTemplate = async (key: string) => {
+    if (isDefaultTemplate) {
+      alert("Cannot delete standard factory templates. You can reset or edit them instead.");
+      return;
+    }
+    if (confirm(`Are you sure you want to delete the custom template "${whatsappTemplates[key]?.title}"?`)) {
+      const updated = { ...whatsappTemplates };
+      delete updated[key];
+      setWhatsappTemplates(updated);
+      setEditingWaKey(Object.keys(updated)[0] || "registration_welcome");
+      
+      // Auto-save deletion to cloud
+      await upsertWhatsAppTemplatesToCloud(updated);
+    }
   };
 
   const handleSaveWaTemplates = async () => {
@@ -526,10 +606,11 @@ export function MasterEntriesPage() {
   };
 
   const handleResetAllWaTemplates = async () => {
-    if (confirm("Reset ALL 10 WhatsApp templates to original clinic defaults?")) {
-      setWhatsappTemplates(DEFAULT_WHATSAPP_TEMPLATES);
-      await upsertWhatsAppTemplatesToCloud(DEFAULT_WHATSAPP_TEMPLATES);
-      alert("All WhatsApp templates successfully reset to factory defaults.");
+    if (confirm("Reset ALL templates to original clinic defaults? Note: Custom templates will be preserved.")) {
+      const merged = { ...whatsappTemplates, ...DEFAULT_WHATSAPP_TEMPLATES };
+      setWhatsappTemplates(merged);
+      await upsertWhatsAppTemplatesToCloud(merged);
+      alert("Standard WhatsApp templates successfully reset to factory defaults.");
     }
   };
 
@@ -891,10 +972,10 @@ export function MasterEntriesPage() {
     durations: "3A. DURATION Dropdown Options", timings: "3B. TIMING Dropdown Options",
   };
 
-  const allWaTemplateKeys = Object.keys(DEFAULT_WHATSAPP_TEMPLATES) as WhatsAppTemplateKey[];
+  const allWaTemplateKeys = Object.keys(whatsappTemplates);
   const filteredWaKeys = allWaTemplateKeys.filter((k) => {
     if (waCategoryFilter === "All") return true;
-    return DEFAULT_WHATSAPP_TEMPLATES[k].category === waCategoryFilter;
+    return whatsappTemplates[k]?.category === waCategoryFilter;
   });
 
   return (
@@ -965,7 +1046,7 @@ export function MasterEntriesPage() {
           }`}
         >
           <WhatsAppIcon className="size-3.5" />
-          <span>WhatsApp Templates (10)</span>
+          <span>WhatsApp Templates ({allWaTemplateKeys.length})</span>
         </button>
 
         <button
@@ -1046,10 +1127,18 @@ export function MasterEntriesPage() {
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
+                  onClick={() => setIsCreateWaModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-white text-emerald-700 border border-emerald-300 rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition hover:bg-emerald-50"
+                >
+                  <Plus className="size-3.5" />
+                  <span>New Template</span>
+                </button>
+                <button
+                  type="button"
                   onClick={handleResetAllWaTemplates}
                   className="px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 rounded-xl font-bold text-xs cursor-pointer shadow-2xs transition"
                 >
-                  Reset All to Factory Defaults
+                  Reset Defaults
                 </button>
                 <button
                   type="button"
@@ -1094,7 +1183,8 @@ export function MasterEntriesPage() {
               {/* Left Column: Template Cards List (4 cols) */}
               <div className="lg:col-span-4 space-y-2 max-h-[620px] overflow-y-auto pr-1">
                 {filteredWaKeys.map((key) => {
-                  const item = whatsappTemplates[key] || DEFAULT_WHATSAPP_TEMPLATES[key];
+                  const item = whatsappTemplates[key];
+                  if (!item) return null;
                   const isSelected = editingWaKey === key;
                   return (
                     <div
@@ -1124,77 +1214,194 @@ export function MasterEntriesPage() {
 
               {/* Right Column: Active Template Editor & Live Preview (8 cols) */}
               <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-slate-50/40 p-4.5 space-y-4 shadow-2xs">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-                  <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block mb-0.5">
-                      Editing: {currentWaTemplate.category} Module
-                    </span>
-                    <h3 className="text-base font-extrabold text-slate-900">
-                      {currentWaTemplate.title}
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleResetCurrentWaTemplate}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer shadow-2xs"
-                  >
-                    <RotateCcw className="size-3" />
-                    <span>Reset This Template</span>
-                  </button>
-                </div>
-
-                {/* Variable Tags Insertion Chips */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Click to Insert Variable Tag at End:
-                  </label>
-                  <div className="flex flex-wrap gap-1.5">
-                    {currentWaTemplate.variables.map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => handleInsertWaVariable(v)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100/70 hover:bg-emerald-200 text-emerald-900 font-mono text-[11px] font-bold transition cursor-pointer shadow-2xs border border-emerald-200"
-                        title={`Click to append {{${v}}} to template`}
-                      >
-                        <span>+</span>
-                        <span>{`{{${v}}}`}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Template Textarea */}
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
-                    WhatsApp Message Text Body:
-                  </label>
-                  <textarea
-                    rows={9}
-                    value={currentWaTemplate.template}
-                    onChange={(e) => handleUpdateCurrentWaTemplateText(e.target.value)}
-                    className="w-full rounded-2xl border border-slate-300 bg-white p-3.5 text-xs font-mono font-medium outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 shadow-inner resize-y text-slate-900 leading-relaxed"
-                    placeholder="Enter message template..."
-                  />
-                </div>
-
-                {/* Live Simulated Preview Bubble */}
-                <div className="space-y-2 pt-2 border-t border-slate-200">
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
-                      <Eye className="size-3.5 text-emerald-600" />
-                      Live WhatsApp Chat Bubble Preview
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-medium">Rendered with sample clinic data</span>
-                  </div>
-                  <div className="rounded-2xl border border-emerald-200 bg-[#EFEAE2] p-4 shadow-inner">
-                    <div className="max-w-md rounded-2xl bg-[#DCF8C6] p-3.5 text-slate-900 shadow-xs border border-emerald-300/40 text-[11px] whitespace-pre-wrap font-sans leading-relaxed">
-                      {renderWhatsAppTemplate(editingWaKey, previewValues)}
+                {currentWaTemplate ? (
+                  <>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block mb-0.5">
+                          Editing: {currentWaTemplate.category} Module
+                        </span>
+                        <h3 className="text-base font-extrabold text-slate-900">
+                          {currentWaTemplate.title}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {isDefaultTemplate ? (
+                          <button
+                            type="button"
+                            onClick={handleResetCurrentWaTemplate}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer shadow-2xs"
+                          >
+                            <RotateCcw className="size-3" />
+                            <span>Reset Default</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteWaTemplate(editingWaKey)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold cursor-pointer shadow-2xs"
+                          >
+                            <Trash2 className="size-3" />
+                            <span>Delete Template</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </div>
 
+                    {/* Variable Tags Insertion Chips */}
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                          Click to Insert Variable Tag at End:
+                        </label>
+                      </div>
+                      
+                      <div className="flex flex-wrap gap-1.5">
+                        {currentWaTemplate.variables.map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            onClick={() => handleInsertWaVariable(v)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100/70 hover:bg-emerald-200 text-emerald-900 font-mono text-[11px] font-bold transition cursor-pointer shadow-2xs border border-emerald-200"
+                            title={`Click to append {{${v}}} to template`}
+                          >
+                            <span>+</span>
+                            <span>{`{{${v}}}`}</span>
+                          </button>
+                        ))}
+                      </div>
+                      
+                      {/* Add Custom Variable Field */}
+                      <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200">
+                        <input 
+                          type="text" 
+                          value={newVariableInput} 
+                          onChange={(e) => setNewVariableInput(e.target.value)} 
+                          placeholder="New variable (e.g. followUpTime)..." 
+                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono outline-none focus:border-emerald-500 w-48 shadow-2xs" 
+                        />
+                        <button 
+                          type="button" 
+                          onClick={handleAddVariable} 
+                          className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer transition shadow-2xs"
+                        >
+                          Add Custom Tag
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Template Textarea */}
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                        WhatsApp Message Text Body:
+                      </label>
+                      <textarea
+                        rows={9}
+                        value={currentWaTemplate.template}
+                        onChange={(e) => handleUpdateCurrentWaTemplateText(e.target.value)}
+                        className="w-full rounded-2xl border border-slate-300 bg-white p-3.5 text-xs font-mono font-medium outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 shadow-inner resize-y text-slate-900 leading-relaxed"
+                        placeholder="Enter message template..."
+                      />
+                    </div>
+
+                    {/* Live Simulated Preview Bubble */}
+                    <div className="space-y-2 pt-2 border-t border-slate-200">
+                      <div className="flex items-center justify-between">
+                        <span className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
+                          <Eye className="size-3.5 text-emerald-600" />
+                          Live WhatsApp Chat Bubble Preview
+                        </span>
+                        <span className="text-[10px] text-slate-400 font-medium">Rendered with sample clinic data</span>
+                      </div>
+                      <div className="rounded-2xl border border-emerald-200 bg-[#EFEAE2] p-4 shadow-inner">
+                        <div className="max-w-md rounded-2xl bg-[#DCF8C6] p-3.5 text-slate-900 shadow-xs border border-emerald-300/40 text-[11px] whitespace-pre-wrap font-sans leading-relaxed">
+                          {renderWhatsAppTemplate(editingWaKey, previewValues)}
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-center py-12 text-slate-400">
+                    Select a template from the list to edit.
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* NEW TEMPLATE MODAL */}
+      {isCreateWaModalOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <Plus className="size-5 text-emerald-600" />
+                Create Custom Template
+              </h3>
+              <button onClick={() => setIsCreateWaModalOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                <X className="size-5" />
+              </button>
+            </div>
+            <div className="space-y-3.5 text-xs">
+              <div>
+                <label className="block font-bold mb-1 text-slate-700">Template Title *</label>
+                <input 
+                  type="text" 
+                  value={newWaTitle} 
+                  onChange={e => setNewWaTitle(e.target.value)} 
+                  placeholder="e.g. Scaling Care Instructions" 
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 font-semibold shadow-2xs" 
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1 text-slate-700">Unique Key (No spaces) *</label>
+                <input 
+                  type="text" 
+                  value={newWaKey} 
+                  onChange={e => setNewWaKey(e.target.value.replace(/\s+/g, '_').toLowerCase())} 
+                  placeholder="e.g. postop_scaling" 
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 font-mono font-bold shadow-2xs text-emerald-700" 
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1 text-slate-700">Category *</label>
+                <select 
+                  value={newWaCategory} 
+                  onChange={e => setNewWaCategory(e.target.value as any)} 
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 shadow-2xs font-semibold bg-slate-50"
+                >
+                  <option value="Post-Op">Post-Op</option>
+                  <option value="Registration">Registration</option>
+                  <option value="Appointment">Appointment</option>
+                  <option value="Billing">Billing</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1 text-slate-700">Short Description</label>
+                <input 
+                  type="text" 
+                  value={newWaDesc} 
+                  onChange={e => setNewWaDesc(e.target.value)} 
+                  placeholder="e.g. Sent after deep scaling" 
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 shadow-2xs" 
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+              <button 
+                onClick={() => setIsCreateWaModalOpen(false)} 
+                className="rounded-xl border border-slate-200 px-4 py-2.5 font-bold text-xs text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
+              >
+                Cancel
+              </button>
+              <button 
+                onClick={handleCreateWaTemplate} 
+                className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 font-bold text-xs text-white cursor-pointer shadow-sm"
+              >
+                Create Template
+              </button>
             </div>
           </div>
         </div>
@@ -2196,7 +2403,12 @@ export function MasterEntriesPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {procedures.map((p, idx) => {
-                  if (procSearch.trim() && !p.name.toLowerCase().includes(procSearch.trim().toLowerCase())) return null;
+                  if (
+                    procSearch.trim() &&
+                    !p.name.toLowerCase().includes(procSearch.trim().toLowerCase())
+                  ) {
+                    return null;
+                  }
                   const isEditing = editingProcIdx === idx;
                   return (
                     <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
