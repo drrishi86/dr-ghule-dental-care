@@ -30,6 +30,9 @@ export interface Patient {
   createdAt?: string;
 }
 
+// ---------------------------------------------------------
+// EPISODE OF CARE RECORD
+// ---------------------------------------------------------
 export interface EpisodeRecord {
   id: string;
   patientId: string;
@@ -154,7 +157,7 @@ export type PatientReport = ReportRecord;
 
 export interface PrescriptionItem {
   medicineName: string;
-  type: "Tablet" | "Capsule" | "Syrup" | "Mouthwash" | "Gel" | "Drops" | "Injection";
+  type: "Tablet" | "Capsule" | "Syrup" | "Mouthwash" | "Gel" | "Drops" | "Injection" | "ToothPaste" | "Paint";
   dosage: string;
   frequency: string;
   duration: string;
@@ -261,6 +264,28 @@ export interface MedicineItem {
   duration: string;
 }
 
+// ---------------------------------------------------------
+// EXTENDED DRUG FORMULARY WITH CLINICAL INDICATIONS & WEIGHT DOSING
+// ---------------------------------------------------------
+export interface MasterMedicineRecord {
+  id: string;
+  name: string;
+  type: string;
+  dosage: string;
+  strength?: string;
+  freq: string;
+  frequency?: string;
+  duration: string;
+  timing: string;
+  specificInstructions: string;
+  instructions?: string;
+  therapeuticCategory?: string;
+  indications?: string;
+  baseDosePerKg?: number;
+  suspensionConcentrationMg?: number;
+  customFields?: Record<string, string>;
+}
+
 export interface ConsentRecord {
   id: string;
   episodeId?: string;
@@ -352,6 +377,9 @@ export const MASTER_PROCEDURES: string[] = [
   "Local Drug Delivery / Periodontal Flap Surgery",
 ];
 
+// ---------------------------------------------------------
+// DYNAMIC WHATSAPP TEMPLATES ARCHITECTURE
+// ---------------------------------------------------------
 export type WhatsAppTemplateKey = string;
 
 export interface WhatsAppTemplateConfig {
@@ -1369,7 +1397,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     past_medical_history: record.pastMedicalHistory || [],
     medications: record.medications || "",
     physician_name: record.physicianName || "",
-    physician_contact: record.physicianContact || "",
+    physicianContact: record.physicianContact || "",
     pastDentalHistory: record.pastDentalHistory || "",
     extraoral_examination: record.extraoralExamination || "",
     dentition_type: record.dentitionType || "Adult",
@@ -1846,6 +1874,9 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   return existing ? existing.id : null;
 }
 
+// ---------------------------------------------------------------------------
+// DIRECT WHATSAPP LAUNCHER (Replaces old headless stubs safely)
+// ---------------------------------------------------------------------------
 export async function sendHeadlessWhatsApp(phone: string, message: string): Promise<boolean> {
   if (typeof window === "undefined") return false;
   try {
