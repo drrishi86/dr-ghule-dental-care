@@ -3,7 +3,6 @@ import {
   Eye,
   Edit,
   Printer,
-  Share2,
   Trash2,
   CalendarCheck,
   ChevronDown,
@@ -20,29 +19,45 @@ import {
 
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 
+// Dedicated Clean WhatsApp Icon SVG (Matches Lucide 14px standard)
+function WhatsAppIcon({ className = "size-3.5" }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="14"
+      height="14"
+      stroke="currentColor"
+      strokeWidth="2"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <path d="M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21" />
+      <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+    </svg>
+  );
+}
+
 export interface ActionSuiteProps {
   onView?: () => void;
   onEdit?: () => void;
   onPrint?: () => void;
   onShare?: () => void;
   onDelete?: () => void;
-
   showFollowUp?: boolean;
   onFollowUp?: () => void;
   followUpLabel?: string;
-
   showModulesDropdown?: boolean;
   patientName?: string;
   isDentist?: boolean;
   onNavigateModule?: (path: string) => void;
-
   viewTitle?: string;
   editTitle?: string;
   printTitle?: string;
   shareTitle?: string;
   deleteTitle?: string;
   deleteDescription?: string;
-
   canDelete?: boolean;
   deleteDisabledTooltip?: string;
 }
@@ -63,7 +78,7 @@ export function ActionSuiteButtons({
   viewTitle = "View Details",
   editTitle = "Edit Record",
   printTitle = "Print Record",
-  shareTitle = "Share via WhatsApp",
+  shareTitle = "Send via WhatsApp",
   deleteTitle = "Delete Record",
   deleteDescription = "Deleting this record is restricted to the clinic owner. Please enter administrator password:",
   canDelete = true,
@@ -113,7 +128,6 @@ export function ActionSuiteButtons({
               <span>Modules</span>
               <ChevronDown className="size-3" />
             </button>
-
             {dropdownOpen && (
               <>
                 <div
@@ -267,15 +281,15 @@ export function ActionSuiteButtons({
           </button>
         )}
 
-        {/* 6. Share Button (Emerald) */}
+        {/* 6. WhatsApp Button (Dedicated Emerald Icon) */}
         {onShare && (
           <button
             type="button"
             onClick={onShare}
             title={shareTitle}
-            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer"
+            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
           >
-            <Share2 className="size-3.5" />
+            <WhatsAppIcon className="size-3.5" />
           </button>
         )}
 
