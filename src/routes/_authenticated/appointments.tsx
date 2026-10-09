@@ -40,6 +40,7 @@ import {
   syncAppointmentsFromCloud,
   upsertAppointmentToCloud,
   upsertPatientToCloud,
+  renderWhatsAppTemplate // <-- NEW: Dynamic Template Renderer
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -134,12 +135,12 @@ export function AppointmentsPage() {
     const saved = localStorage.getItem(BLOCKED_DATES_STORAGE_KEY);
     return saved ? JSON.parse(saved) : [];
   });
-
+  
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] = useState(false);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [viewingAppointment, setViewingAppointment] = useState<AppointmentItem | null>(null);
-
+  
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [patientSearchTerm, setPatientSearchTerm] = useState("");
   const [bookDate, setBookDate] = useState(new Date().toISOString().split("T")[0]);
@@ -150,11 +151,11 @@ export function AppointmentsPage() {
   
   const [targetRescheduleApp, setTargetRescheduleApp] = useState<AppointmentItem | null>(null);
   const [rescheduleSearchTerm, setRescheduleSearchTerm] = useState("");
-
+  
   const [blockFromDate, setBlockFromDate] = useState(new Date().toISOString().split("T")[0]);
   const [blockToDate, setBlockToDate] = useState(new Date().toISOString().split("T")[0]);
   const [blockReason, setBlockReason] = useState("");
-
+  
   const [searchFilter, setSearchFilter] = useState("");
   const [recallFilter, setRecallFilter] = useState<"all" | "dueToday" | "upcoming" | "overdue">("all");
 
@@ -275,13 +276,26 @@ export function AppointmentsPage() {
     return wdConflict;
   };
 
+  // 1-CLICK DYNAMIC WHATSAPP APPOINTMENT CONFIRMATION DISPATCHER
   const handleSendWhatsAppConfirmation = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
-    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${app.patientName}*,\nYour dental appointment is confirmed! ✅\n\n📅 *Date:* ${app.date}\n⏰ *Time Slot:* ${app.timeSlot}\n👨‍⚕️ *Doctor:* ${app.assignedDoctor || "Dr. Hrishikesh Ghule (M.D.S) / Dr. Ashwini Ghule"}\n📝 *Purpose:* ${app.visitType || "Dental Consultation"}\n\n📍 *Clinic Address:*\nShop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n\n🗺️ *Google Maps Directions:*\nhttps://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n\n📞 *Clinic Helpline:* 9067801333\n_Please arrive 5 minutes prior to your scheduled time._`;
+    
+    const message = renderWhatsAppTemplate("appointment_confirmation", {
+      patientName: app.patientName || "Patient",
+      date: app.date || "—",
+      timeSlot: app.timeSlot || "—",
+      doctor: app.assignedDoctor || "Dr. Hrishikesh Ghule",
+      purpose: app.visitType || "Dental Consultation",
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
+      phone: "+91 90678 01333"
+    });
+
     const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -334,7 +348,7 @@ export function AppointmentsPage() {
     }
     const promises = newApps.map(app => upsertAppointmentToCloud(app));
     await Promise.all(promises);
-
+    
     if (confirm("Appointment booked successfully! Would you like to send an instant confirmation with Google Maps location to the patient via WhatsApp?")) {
       handleSendWhatsAppConfirmation(newApps[0]);
     }
@@ -390,7 +404,7 @@ export function AppointmentsPage() {
     await upsertAppointmentToCloud(updatedApp);
     const promises = extraApps.map(app => upsertAppointmentToCloud(app));
     await Promise.all(promises);
-
+    
     if (confirm("Appointment rescheduled! Would you like to send the updated confirmation via WhatsApp?")) {
       handleSendWhatsAppConfirmation(updatedApp);
     }
@@ -507,7 +521,6 @@ export function AppointmentsPage() {
     const hasUpcomingAppointment = (patientId: string) => {
       return appointments.some(a => String(a.patientId) === String(patientId) && (a.status === "Scheduled" || a.status === "Confirmed") && a.date >= todayStrIso);
     };
-
     appointments.forEach((a) => {
       if ((a.status === "Scheduled" || a.status === "Confirmed") && a.date < todayStrIso) {
         const pat = patients.find((p) => String(p.id) === String(a.patientId));
@@ -528,7 +541,6 @@ export function AppointmentsPage() {
         }
       }
     });
-
     try {
       const savedRxs = localStorage.getItem(PRESCRIPTIONS_STORAGE_KEY);
       if (savedRxs) {
@@ -561,7 +573,6 @@ export function AppointmentsPage() {
     } catch (e) {
       console.error(e);
     }
-
     try {
       const savedWd = localStorage.getItem(WORKDONE_STORAGE_KEY);
       if (savedWd) {
@@ -621,17 +632,28 @@ export function AppointmentsPage() {
     return harvestedRecalls;
   }, [recallFilter, dueTodayRecalls, upcomingWeekRecalls, overdueRecalls, harvestedRecalls]);
 
+  // 1-CLICK DYNAMIC WHATSAPP RECALL DISPATCHER
   const handleSendRecallWhatsApp = (r: AutomatedRecallRecord) => {
     const phone = (r.mobile || "").replace(/[^0-9]/g, "");
     const isOverdue = r.dueDate < todayStrIso;
-    const message = isOverdue
-      ? `*Dr. Ghule Dental Care & Root Canal Centre*\n*Gentle Follow-Up & Recall Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nWe noticed your scheduled dental review on *${r.dueDate}* was missed.\n📝 *Purpose:* ${r.purpose}\n\nRegular dental checkups ensure treatment longevity and oral hygiene. Please call us at +91 90678 01333 to reschedule.\n📍 Tathagat Chowk, Ambajogai.\n🗺️ Location: https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai`
-      : `*Dr. Ghule Dental Care & Root Canal Centre*\n*Dental Appointment & Review Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nThis is a reminder for your upcoming dental visit:\n📅 *Date:* ${r.dueDate}\n📝 *Purpose:* ${r.purpose}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai\n🗺️ Location: https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n📞 Helpline: +91 90678 01333`;
+    
+    // Modify purpose string slightly if missed
+    const purposeText = isOverdue ? `Missed: ${r.purpose}` : r.purpose;
+    
+    const message = renderWhatsAppTemplate("recall_reminder", {
+      patientName: r.patientName || "Patient",
+      registrationId: r.registrationId || "—",
+      date: r.dueDate || "—",
+      purpose: purposeText,
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai",
+      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
+      phone: "+91 90678 01333"
+    });
 
     const waUrl = phone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-
+    
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
