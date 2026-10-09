@@ -358,20 +358,11 @@ export const MASTER_PROCEDURES: string[] = [
 // ---------------------------------------------------------
 // DYNAMIC WHATSAPP TEMPLATES ARCHITECTURE
 // ---------------------------------------------------------
-export type WhatsAppTemplateKey =
-  | "registration_welcome"
-  | "referral_gratitude"
-  | "appointment_confirmation"
-  | "recall_reminder"
-  | "postop_extraction"
-  | "postop_endo"
-  | "postop_implant"
-  | "postop_general"
-  | "billing_settled"
-  | "billing_due";
+// Changed from strict union to dynamic string to allow infinite custom templates
+export type WhatsAppTemplateKey = string;
 
 export interface WhatsAppTemplateConfig {
-  key: WhatsAppTemplateKey;
+  key: string;
   title: string;
   category: "Registration" | "Appointment" | "Post-Op" | "Billing";
   description: string;
@@ -379,7 +370,7 @@ export interface WhatsAppTemplateConfig {
   template: string;
 }
 
-export const DEFAULT_WHATSAPP_TEMPLATES: Record<WhatsAppTemplateKey, WhatsAppTemplateConfig> = {
+export const DEFAULT_WHATSAPP_TEMPLATES: Record<string, WhatsAppTemplateConfig> = {
   registration_welcome: {
     key: "registration_welcome",
     title: "Patient Registration Welcome",
@@ -468,7 +459,7 @@ This is a reminder for your upcoming dental visit:
   },
   postop_extraction: {
     key: "postop_extraction",
-    title: "Post-Extraction Instructions (Marathi)",
+    title: "Extraction Care",
     category: "Post-Op",
     description: "Sent after tooth removal/surgical extraction",
     variables: ["patientName", "phone"],
@@ -497,7 +488,7 @@ This is a reminder for your upcoming dental visit:
   },
   postop_endo: {
     key: "postop_endo",
-    title: "Post-RCT Care Instructions (Marathi)",
+    title: "RCT / Endo Care",
     category: "Post-Op",
     description: "Sent after root canal therapy sitting",
     variables: ["patientName", "phone"],
@@ -523,7 +514,7 @@ This is a reminder for your upcoming dental visit:
   },
   postop_implant: {
     key: "postop_implant",
-    title: "Post-Implant Care Instructions (Marathi)",
+    title: "Implant Care",
     category: "Post-Op",
     description: "Sent after dental implant placement",
     variables: ["patientName", "phone"],
@@ -551,9 +542,9 @@ This is a reminder for your upcoming dental visit:
   },
   postop_general: {
     key: "postop_general",
-    title: "General Post-Treatment Instructions",
+    title: "General Dental",
     category: "Post-Op",
-    description: "Sent after restorations, cleanings, or examinations",
+    description: "Sent after examinations or minor procedures",
     variables: ["patientName", "clinicAddress", "phone"],
     template: `*Dr. Ghule Dental Care & Root Canal Centre*
 *Post-Treatment Dental Care Instructions*
@@ -565,6 +556,81 @@ Thank you for your visit today. Please follow these guidelines:
 2. Mild transient sensitivity to cold/pressure may occur for 24-48 hours; take advised medication if needed.
 3. Maintain clean oral hygiene with gentle brushing.
 4. Adhere to your scheduled follow-up for optimal clinical recovery.
+
+📍 {{clinicAddress}}
+📞 Helpline: {{phone}}`,
+  },
+  postop_sinus_lift: {
+    key: "postop_sinus_lift",
+    title: "Sinus Lift Care",
+    category: "Post-Op",
+    description: "Instructions following Sinus Lift Surgery",
+    variables: ["patientName", "clinicAddress", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*सायनस लिफ्ट सर्जरी नंतरची काळजी (Post-Sinus Lift Care)*
+
+प्रिय *{{patientName}}*,
+[ENTER YOUR MARATHI/ENGLISH INSTRUCTIONS HERE]
+
+📍 {{clinicAddress}}
+📞 Helpline: {{phone}}`,
+  },
+  postop_flap_surgery: {
+    key: "postop_flap_surgery",
+    title: "Flap Surgery Care",
+    category: "Post-Op",
+    description: "Instructions following Periodontal Flap Surgery",
+    variables: ["patientName", "clinicAddress", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*हिरड्यांच्या शस्त्रक्रियेनंतरची काळजी (Post-Flap Surgery Care)*
+
+प्रिय *{{patientName}}*,
+[ENTER YOUR MARATHI/ENGLISH INSTRUCTIONS HERE]
+
+📍 {{clinicAddress}}
+📞 Helpline: {{phone}}`,
+  },
+  postop_denture: {
+    key: "postop_denture",
+    title: "Denture Care",
+    category: "Post-Op",
+    description: "Care and maintenance for new dentures",
+    variables: ["patientName", "clinicAddress", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*कवटी / डेंचरची काळजी (Denture Care Instructions)*
+
+प्रिय *{{patientName}}*,
+[ENTER YOUR MARATHI/ENGLISH INSTRUCTIONS HERE]
+
+📍 {{clinicAddress}}
+📞 Helpline: {{phone}}`,
+  },
+  postop_restoration: {
+    key: "postop_restoration",
+    title: "Restoration Care",
+    category: "Post-Op",
+    description: "Instructions after tooth filling / restoration",
+    variables: ["patientName", "clinicAddress", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*दात भरल्यानंतर घ्यावयाची काळजी (Post-Restoration Care)*
+
+प्रिय *{{patientName}}*,
+[ENTER YOUR MARATHI/ENGLISH INSTRUCTIONS HERE]
+
+📍 {{clinicAddress}}
+📞 Helpline: {{phone}}`,
+  },
+  postop_scaling: {
+    key: "postop_scaling",
+    title: "Scaling Care",
+    category: "Post-Op",
+    description: "Instructions after scaling and cleaning",
+    variables: ["patientName", "clinicAddress", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*दात स्वच्छ केल्यानंतर घ्यावयाची काळजी (Post-Scaling Care)*
+
+प्रिय *{{patientName}}*,
+[ENTER YOUR MARATHI/ENGLISH INSTRUCTIONS HERE]
 
 📍 {{clinicAddress}}
 📞 Helpline: {{phone}}`,
@@ -793,7 +859,7 @@ export function setClinicLetterheadConfig(config: LetterheadConfig): void {
 // ---------------------------------------------------------
 // WHATSAPP TEMPLATES GETTER, SETTER & FORMATTER
 // ---------------------------------------------------------
-export function getLocalWhatsAppTemplates(): Record<WhatsAppTemplateKey, WhatsAppTemplateConfig> {
+export function getLocalWhatsAppTemplates(): Record<string, WhatsAppTemplateConfig> {
   if (typeof window === "undefined") return DEFAULT_WHATSAPP_TEMPLATES;
   try {
     const raw = localStorage.getItem(KEYS.WHATSAPP_TEMPLATES);
@@ -805,12 +871,12 @@ export function getLocalWhatsAppTemplates(): Record<WhatsAppTemplateKey, WhatsAp
   return DEFAULT_WHATSAPP_TEMPLATES;
 }
 
-export function saveLocalWhatsAppTemplates(templates: Record<WhatsAppTemplateKey, WhatsAppTemplateConfig>): void {
+export function saveLocalWhatsAppTemplates(templates: Record<string, WhatsAppTemplateConfig>): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(KEYS.WHATSAPP_TEMPLATES, JSON.stringify(templates));
 }
 
-export async function syncWhatsAppTemplatesFromCloud(): Promise<Record<WhatsAppTemplateKey, WhatsAppTemplateConfig>> {
+export async function syncWhatsAppTemplatesFromCloud(): Promise<Record<string, WhatsAppTemplateConfig>> {
   try {
     const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "whatsapp_templates").maybeSingle();
     if (!error && data?.value && typeof data.value === "object") {
@@ -824,7 +890,7 @@ export async function syncWhatsAppTemplatesFromCloud(): Promise<Record<WhatsAppT
   return getLocalWhatsAppTemplates();
 }
 
-export async function upsertWhatsAppTemplatesToCloud(templates: Record<WhatsAppTemplateKey, WhatsAppTemplateConfig>): Promise<void> {
+export async function upsertWhatsAppTemplatesToCloud(templates: Record<string, WhatsAppTemplateConfig>): Promise<void> {
   saveLocalWhatsAppTemplates(templates);
   try {
     await supabase.from("clinic_settings").upsert({
@@ -837,7 +903,7 @@ export async function upsertWhatsAppTemplatesToCloud(templates: Record<WhatsAppT
   }
 }
 
-export function renderWhatsAppTemplate(key: WhatsAppTemplateKey, values: Record<string, string | number>): string {
+export function renderWhatsAppTemplate(key: string, values: Record<string, string | number>): string {
   const templates = getLocalWhatsAppTemplates();
   const config = templates[key] || DEFAULT_WHATSAPP_TEMPLATES[key];
   if (!config) return "";
