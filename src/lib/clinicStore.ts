@@ -30,9 +30,6 @@ export interface Patient {
   createdAt?: string;
 }
 
-// ---------------------------------------------------------
-// EPISODE OF CARE RECORD
-// ---------------------------------------------------------
 export interface EpisodeRecord {
   id: string;
   patientId: string;
@@ -355,9 +352,6 @@ export const MASTER_PROCEDURES: string[] = [
   "Local Drug Delivery / Periodontal Flap Surgery",
 ];
 
-// ---------------------------------------------------------
-// DYNAMIC WHATSAPP TEMPLATES ARCHITECTURE
-// ---------------------------------------------------------
 export type WhatsAppTemplateKey = string;
 
 export interface WhatsAppTemplateConfig {
@@ -886,9 +880,6 @@ export function setClinicLetterheadConfig(config: LetterheadConfig): void {
   localStorage.setItem(KEYS.LETTERHEAD, JSON.stringify(config));
 }
 
-// ---------------------------------------------------------
-// WHATSAPP TEMPLATES GETTER, SETTER & FORMATTER
-// ---------------------------------------------------------
 export function getLocalWhatsAppTemplates(): Record<string, WhatsAppTemplateConfig> {
   if (typeof window === "undefined") return DEFAULT_WHATSAPP_TEMPLATES;
   try {
@@ -1329,8 +1320,6 @@ export async function syncClinicalRecordsFromCloud(): Promise<ClinicalRecord[]> 
     const { data, error } = await supabase.from("clinical_records").select("*").order("created_at", { ascending: false });
     if (!error && data) {
       const formatted: ClinicalRecord[] = data.map((d: any) => ({
-        id: d.id,
-        patientId: d..map((d: any) => ({
         id: d.id,
         patientId: d.patient_id || "",
         date: d.date || "",
@@ -1857,9 +1846,6 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   return existing ? existing.id : null;
 }
 
-// ---------------------------------------------------------------------------
-// DIRECT WHATSAPP LAUNCHER (Replaces old headless stubs safely)
-// ---------------------------------------------------------------------------
 export async function sendHeadlessWhatsApp(phone: string, message: string): Promise<boolean> {
   if (typeof window === "undefined") return false;
   try {
@@ -1884,4 +1870,52 @@ export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: st
 
 export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYear?: string): void {
   exportAllClinicData();
+}
+
+export function exportAllClinicData(): string {
+  if (typeof window === "undefined") return "{}";
+  const dump = {
+    patients: getLocalPatients(),
+    episodes: getLocalEpisodes(),
+    appointments: getLocalAppointments(),
+    bills: getLocalBills(),
+    receipts: getLocalReceipts(),
+    clinicalRecords: getLocalClinicalRecords(),
+    reports: getLocalReports(),
+    prescriptions: getLocalPrescriptions(),
+    treatmentPlans: getLocalTreatmentPlans(),
+    workdone: getLocalWorkdone(),
+    expenses: getLocalExpenses(),
+    labOrders: getLocalLabOrders(),
+    consents: getLocalConsents(),
+    letterhead: getClinicLetterheadConfig(),
+    whatsappTemplates: getLocalWhatsAppTemplates(),
+    exportedAt: new Date().toISOString(),
+  };
+  return JSON.stringify(dump, null, 2);
+}
+
+export function restoreAllClinicData(jsonString: string): boolean {
+  try {
+    const data = JSON.parse(jsonString);
+    if (data.patients && Array.isArray(data.patients)) saveLocalPatients(data.patients);
+    if (data.episodes && Array.isArray(data.episodes)) saveLocalEpisodes(data.episodes);
+    if (data.appointments && Array.isArray(data.appointments)) saveLocalAppointments(data.appointments);
+    if (data.bills && Array.isArray(data.bills)) saveLocalBills(data.bills);
+    if (data.receipts && Array.isArray(data.receipts)) saveLocalReceipts(data.receipts);
+    if (data.clinicalRecords && Array.isArray(data.clinicalRecords)) saveLocalClinicalRecords(data.clinicalRecords);
+    if (data.reports && Array.isArray(data.reports)) saveLocalReports(data.reports);
+    if (data.prescriptions && Array.isArray(data.prescriptions)) saveLocalPrescriptions(data.prescriptions);
+    if (data.treatmentPlans && Array.isArray(data.treatmentPlans)) saveLocalTreatmentPlans(data.treatmentPlans);
+    if (data.workdone && Array.isArray(data.workdone)) saveLocalWorkdone(data.workdone);
+    if (data.expenses && Array.isArray(data.expenses)) saveLocalExpenses(data.expenses);
+    if (data.labOrders && Array.isArray(data.labOrders)) saveLocalLabOrders(data.labOrders);
+    if (data.consents && Array.isArray(data.consents)) saveLocalConsents(data.consents);
+    if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
+    if (data.whatsappTemplates) saveLocalWhatsAppTemplates(data.whatsappTemplates);
+    return true;
+  } catch (e) {
+    console.error("Restore failed:", e);
+    return false;
+  }
 }
