@@ -114,7 +114,7 @@ export function RegistrationPage() {
   const [age, setAge] = useState<number | "">("");
   const [weight, setWeight] = useState<number | "">("");
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
-  const [referredBy, setReferredBy] = useState<"Self" | "Friend" | "Patient" | "Google" | "Doctor">("Self");
+  const [referredBy, setReferredBy] = useState<"Self" | "Friend" | "Patient" | "Google" | "Doctor">("Doctor");
   const [doctorName, setDoctorName] = useState("");
   const [address, setAddress] = useState("");
   const [isComplimentary, setIsComplimentary] = useState(false);
@@ -269,7 +269,7 @@ export function RegistrationPage() {
   };
 
   const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
-    const targetEntity = refType === "Doctor" && refDoctorName ? `Dr. ${refDoctorName}` : (refDoctorName || "Colleague / Patient");
+    const targetEntity = refType === "Doctor" ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`) : (refDoctorName || "Colleague / Friend");
 
     const message = renderWhatsAppTemplate("referral_gratitude", {
       referrerName: targetEntity,
@@ -522,6 +522,12 @@ export function RegistrationPage() {
     const patId = editingPatient ? editingPatient.id : `pat_${Date.now()}`;
     const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
     
+    // Auto-detect referral if doctorName is typed
+    let finalReferredBy = referredBy;
+    if (doctorName.trim() && (referredBy === "Self" || referredBy === "Google")) {
+      finalReferredBy = "Doctor";
+    }
+
     const patientRecord: any = {
       id: patId,
       registrationId: nextRegId,
@@ -531,8 +537,8 @@ export function RegistrationPage() {
       age: String(age || "0"),
       weight: cleanWeight,
       gender,
-      referredBy,
-      doctorName: referredBy === "Doctor" ? doctorName : (referredBy === "Patient" || referredBy === "Friend" ? doctorName : undefined),
+      referredBy: finalReferredBy,
+      doctorName: doctorName.trim() ? doctorName.trim() : undefined,
       address,
       createdAt: editingPatient ? editingPatient.createdAt : new Date().toISOString(),
       consultationFee: consultFee,
@@ -597,17 +603,8 @@ export function RegistrationPage() {
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsRegisterModalOpen(false);
-    
-    // Clean Welcome prompt without double-popup clash
-    if (!editingPatient) {
-      if (confirm(`Patient "${patientRecord.name}" registered successfully!\n\nWould you like to send their Registration Confirmation & Clinic Google Maps location to ${patientRecord.mobile} via WhatsApp?`)) {
-        handleSendRegistrationWelcomeWhatsApp(patientRecord);
-      }
-    }
 
-    if (initialReceipt) {
-      setActiveReceiptForPrint(initialReceipt);
-    }
+    // If clinical examination was clicked, route smoothly
     if (proceedToClinical) {
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
@@ -777,7 +774,7 @@ export function RegistrationPage() {
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
-                <th className="px-4 py-3.5 min-w-[200px]">Patient Profile & Contact</th>
+                <th className="px-4 py-3.5 min-w-[220px]">Patient Profile & Contact</th>
                 <th className="px-4 py-3.5 min-w-[170px]">Admission & Schedule</th>
                 <th className="px-4 py-3.5 min-w-[150px]">Financial Ledger</th>
                 <th className="px-4 py-3.5 min-w-[110px]">Balance Status</th>
@@ -811,7 +808,9 @@ export function RegistrationPage() {
                   const totalPaidNum = Number((p as any).totalPaid || 0);
                   const outstandingNum = Number((p as any).outstandingBalance || 0);
                   
-                  const hasReferrer = (p as any).doctorName && (p as any).referredBy && (p as any).referredBy !== "Self" && (p as any).referredBy !== "Google";
+                  // Check if patient has any referrer
+                  const rawDocName = (p as any).doctorName || "";
+                  const hasReferrer = Boolean(rawDocName.trim());
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
@@ -842,11 +841,11 @@ export function RegistrationPage() {
                           {hasReferrer && (
                             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                               <span className="text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-100 rounded px-1.5 py-0.5 font-bold">
-                                Ref: {(p as any).referredBy === "Doctor" ? "Dr. " : ""}{(p as any).doctorName}
+                                Ref: {(p as any).referredBy === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
                               </span>
                               <button
                                 type="button"
-                                onClick={() => handleSendReferralGratitudeWhatsApp(p.name, (p as any).referredBy, (p as any).doctorName)}
+                                onClick={() => handleSendReferralGratitudeWhatsApp(p.name, (p as any).referredBy, rawDocName)}
                                 className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-1.5 py-0.5 cursor-pointer shadow-2xs transition"
                                 title="Forward Thank-You Gratitude via WhatsApp"
                               >
@@ -911,24 +910,34 @@ export function RegistrationPage() {
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <ActionSuiteButtons
-                          showModulesDropdown={true}
-                          patientName={p.name}
-                          isDentist={isDentist}
-                          onNavigateModule={(path) => navigateToPatientModule(p, path)}
-                          showFollowUp={true}
-                          followUpLabel="Schedule Follow Up"
-                          onFollowUp={() => openFollowUp(p)}
-                          onView={() => setViewingPatientProfile(p)}
-                          onEdit={() => openEditPatient(p)}
-                          onPrint={() => handleShareReceipt(p)}
-                          onShare={() => handleSendRegistrationWelcomeWhatsApp(p)}
-                          shareTitle="Send Registration Welcome via WhatsApp"
-                          onDelete={() => handleDeletePatient(p.id)}
-                          canDelete={isDentist}
-                          deleteDisabledTooltip="Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist."
-                          deleteDescription={`Deleting patient ${p.name} (${p.registrationId}) is restricted to the clinic owner. Please enter administrator password:`}
-                        />
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleSendRegistrationWelcomeWhatsApp(p)}
+                            title="Send Patient Welcome via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs transition"
+                          >
+                            <WhatsAppIcon className="size-3.5" />
+                          </button>
+                          <ActionSuiteButtons
+                            showModulesDropdown={true}
+                            patientName={p.name}
+                            isDentist={isDentist}
+                            onNavigateModule={(path) => navigateToPatientModule(p, path)}
+                            showFollowUp={true}
+                            followUpLabel="Schedule Follow Up"
+                            onFollowUp={() => openFollowUp(p)}
+                            onView={() => setViewingPatientProfile(p)}
+                            onEdit={() => openEditPatient(p)}
+                            onPrint={() => handleShareReceipt(p)}
+                            onShare={() => handleSendRegistrationWelcomeWhatsApp(p)}
+                            shareTitle="Send Registration Welcome via WhatsApp"
+                            onDelete={() => handleDeletePatient(p.id)}
+                            canDelete={isDentist}
+                            deleteDisabledTooltip="Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist."
+                            deleteDescription={`Deleting patient ${p.name} (${p.registrationId}) is restricted to the clinic owner. Please enter administrator password:`}
+                          />
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1045,16 +1054,17 @@ export function RegistrationPage() {
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
                     Referred By
                   </span>
-                  <div className="flex items-center gap-1.5 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-slate-800 text-[11px]">
-                      {(viewingPatientProfile as any).referredBy || "Self"}
-                      {(viewingPatientProfile as any).doctorName ? ` (${(viewingPatientProfile as any).doctorName})` : ""}
+                      {(viewingPatientProfile as any).doctorName 
+                        ? `${(viewingPatientProfile as any).referredBy || "Doctor"}: ${(viewingPatientProfile as any).doctorName}` 
+                        : ((viewingPatientProfile as any).referredBy || "Self")}
                     </span>
                     {(viewingPatientProfile as any).doctorName && (
                       <button
                         type="button"
                         onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.name, (viewingPatientProfile as any).referredBy, (viewingPatientProfile as any).doctorName)}
-                        className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-1.5 py-0.5 cursor-pointer shadow-2xs transition"
+                        className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
                         title="Forward Thank-You Gratitude via WhatsApp"
                       >
                         <WhatsAppIcon className="size-2.5" />
@@ -1470,36 +1480,49 @@ export function RegistrationPage() {
                   />
                 </div>
               </div>
-              <div>
-                <label className="block font-bold mb-1.5">Referred By</label>
+
+              {/* REFERRED BY SECTION WITH AUTOMATIC TEXT INPUT */}
+              <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-2">
+                <label className="block font-bold text-slate-800">Referred By</label>
                 <div className="grid grid-cols-5 gap-1.5">
                   {(["Self", "Friend", "Patient", "Google", "Doctor"] as const).map((opt) => (
                     <button
                       key={opt}
                       type="button"
-                      onClick={() => setReferredBy(opt)}
+                      onClick={() => {
+                        setReferredBy(opt);
+                        if (opt === "Self" || opt === "Google") {
+                          setDoctorName("");
+                        }
+                      }}
                       className={`rounded-xl py-2 text-center text-xs font-bold border transition cursor-pointer shadow-2xs ${
                         referredBy === opt
                           ? "bg-primary text-primary-foreground border-primary"
-                          : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
+                          : "border-border bg-white text-slate-600 hover:bg-slate-50"
                       }`}
                     >
                       {opt}
                     </button>
                   ))}
                 </div>
+                
+                {/* Always display name field if not strictly Self or Google */}
                 {(referredBy === "Doctor" || referredBy === "Patient" || referredBy === "Friend") && (
-                  <div className="mt-2.5">
+                  <div className="pt-1.5">
+                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                      {referredBy === "Doctor" ? "Referring Doctor's Name *" : "Referring Person's Name *"}
+                    </label>
                     <input
                       type="text"
-                      placeholder={referredBy === "Doctor" ? "Referring Doctor's Name" : "Referring Patient / Friend's Name"}
+                      placeholder={referredBy === "Doctor" ? "e.g. Dr. Thorat, Dr. Joshi" : "e.g. Ashwini Ghule, Ramesh Patil"}
                       value={doctorName}
                       onChange={(e) => setDoctorName(e.target.value)}
-                      className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-primary font-semibold"
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs outline-none focus:border-primary font-bold text-slate-900 shadow-2xs"
                     />
                   </div>
                 )}
               </div>
+
               <div>
                 <label className="block font-bold mb-1">Address</label>
                 <input
@@ -1510,6 +1533,7 @@ export function RegistrationPage() {
                   className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-xs outline-none focus:border-primary font-medium"
                 />
               </div>
+
               <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider">
@@ -1573,6 +1597,7 @@ export function RegistrationPage() {
                 )}
               </div>
             </div>
+
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border">
               <button
                 type="button"
