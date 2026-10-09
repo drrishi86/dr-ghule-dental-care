@@ -318,47 +318,9 @@ export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfig = {
   emblemInitials: "DG",
 };
 
-export const MASTER_CONDITIONS: string[] = [
-  "Dental Caries / Cavity",
-  "Pulpitis (Irreversible / Reversible)",
-  "Periapical Abscess / Periodontitis",
-  "Gingivitis / Bleeding Gums",
-  "Generalised Periodontitis",
-  "Impacted Third Molar (Wisdom Tooth)",
-  "Grossly Caries / Non-Restorable Tooth",
-  "Tooth Fracture / Trauma",
-  "Attrition / Abrasion / Erosion",
-  "Dentin Hypersensitivity",
-  "Malocclusion / Crowding",
-  "Partially Edentulous Arch",
-  "Completely Edentulous Arch",
-  "Oral Submucous Fibrosis (OSMF)",
-  "Aphthous Ulcer / Stomatitis",
-];
-
-export const MASTER_PROCEDURES: string[] = [
-  "Diagnostic Consultation & Digital X-Ray (IOPA)",
-  "Full Mouth Ultrasonic Scaling & Polishing",
-  "Composite Light-Cure Restoration (Tooth Colored Filling)",
-  "Glass Ionomer Cement (GIC) Restoration",
-  "Root Canal Treatment (Single Sitting / Multi-Sitting)",
-  "Re-Root Canal Treatment",
-  "Post and Core Build-up",
-  "Porcelain Fused to Metal (PFM) Crown",
-  "Zirconia All-Ceramic CAD/CAM Crown",
-  "Routine Dental Extraction",
-  "Surgical Extraction / Impaction Removal",
-  "Fixed Partial Denture (Dental Bridge)",
-  "Complete Denture / Removable Partial Denture",
-  "Dental Implant Placement & Prosthesis",
-  "In-Office Teeth Whitening / Bleaching",
-  "Local Drug Delivery / Periodontal Flap Surgery",
-];
-
 // ---------------------------------------------------------
 // DYNAMIC WHATSAPP TEMPLATES ARCHITECTURE
 // ---------------------------------------------------------
-// Changed from strict union to dynamic string to allow infinite custom templates
 export type WhatsAppTemplateKey = string;
 
 export interface WhatsAppTemplateConfig {
@@ -966,6 +928,112 @@ export function saveLocalPatients(patients: Patient[]): void {
   localStorage.setItem("clinic_patients", JSON.stringify(deduped));
 }
 
+// ---------------------------------------------------------
+// REFINED CLOUD SYNC LOGIC (Fixes data-wiping issue)
+// ---------------------------------------------------------
+export async function syncPatientsFromCloud(): Promise<Patient[]> {
+  try {
+    const localPatients = getLocalPatients();
+    const localMap = new Map(localPatients.map(p => [p.id, p]));
+
+    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });
+    if (!error && data) {
+      const formatted: Patient[] = data.map((d: any) => {
+        const localP = localMap.get(d.id) || {} as Partial<Patient>;
+        return {
+          id: d.id,
+          registrationId: d.registration_id || localP.registrationId || "",
+          name: d.name || localP.name || "",
+          age: String(d.age || localP.age || ""),
+          gender: d.gender || localP.gender || "",
+          mobile: d.mobile || localP.mobile || "",
+          address: d.address || localP.address || "",
+          medicalHistory: d.medical_history || localP.medicalHistory || "",
+          outstandingBalance: Number(d.outstanding_balance ?? localP.outstandingBalance ?? 0),
+          totalPaid: Number(d.total_paid ?? localP.totalPaid ?? 0),
+          createdAt: d.created_at || localP.createdAt,
+          
+          // Map explicitly from DB if present, else preserve local data fallback
+          referredBy: d.referred_by || localP.referredBy || "Self",
+          doctorName: d.doctor_name || localP.doctorName || "",
+          isComplimentary: d.is_complimentary ?? localP.isComplimentary ?? false,
+          consultationFee: d.consultation_fee ?? localP.consultationFee ?? 200,
+          iopaCount: d.iopa_count ?? localP.iopaCount ?? 0,
+          iopaCharges: d.iopa_charges ?? localP.iopaCharges ?? 0,
+          treatmentCharges: d.treatment_charges ?? localP.treatmentCharges ?? 0,
+          totalCharges: d.total_charges ?? localP.totalCharges ?? 0,
+          dob: d.dob || localP.dob || "",
+        };
+      });
+      const deduped = dedupeById(formatted);
+      saveLocalPatients(deduped);
+      return deduped;
+    }
+  } catch (e) {
+    console.warn("Cloud sync offline");
+  }
+  return getLocalPatients();
+}
+
+export async function upsertPatientToCloud(patient: Patient): Promise<void> {
+  const current = getLocalPatients();
+  const idx = current.findIndex((p) => p.id === patient.id);
+  if (idx >= 0) current[idx] = patient;
+  else current.unshift(patient);
+  saveLocalPatients(current);
+  try {
+    const payload: any = {
+      id: patient.id,
+      registration_id: patient.registrationId,
+      name: patient.name,
+      age: patient.age,
+      gender: patient.gender,
+      mobile: patient.mobile,
+      address: patient.address || "",
+      medical_history: patient.medicalHistory || "",
+      outstanding_balance: patient.outstandingBalance || 0,
+      total_paid: patient.totalPaid || 0,
+      referred_by: patient.referredBy || "Self",
+      doctor_name: patient.doctorName || "",
+      is_complimentary: patient.isComplimentary || false,
+      consultation_fee: patient.consultationFee || 0,
+      iopa_count: patient.iopaCount || 0,
+      iopa_charges: patient.iopaCharges || 0,
+      treatment_charges: patient.treatmentCharges || 0,
+      total_charges: patient.totalCharges || 0,
+      dob: patient.dob || null,
+    };
+    const { error } = await supabase.from("patients").upsert(payload);
+    // If Supabase complains about columns (code PGRST204), fallback to minimal payload
+    if (error && (error.code === 'PGRST204' || error?.message?.includes("column"))) {
+         await supabase.from("patients").upsert({
+           id: patient.id,
+           registration_id: patient.registrationId,
+           name: patient.name,
+           age: patient.age,
+           gender: patient.gender,
+           mobile: patient.mobile,
+           address: patient.address || "",
+           medical_history: patient.medicalHistory || "",
+           outstanding_balance: patient.outstandingBalance || 0,
+           total_paid: patient.totalPaid || 0,
+         });
+    }
+  } catch (e) {
+    console.error("Cloud upsert patient failed:", e);
+  }
+}
+
+export async function deletePatientFromCloud(patientId: string): Promise<void> {
+  const current = getLocalPatients().filter((p) => p.id !== patientId);
+  saveLocalPatients(current);
+  try {
+    await supabase.from("patients").delete().eq("id", patientId);
+  } catch (e) {
+    console.error("Cloud delete patient failed:", e);
+  }
+}
+
 export function getLocalAppointments(): AppointmentRecord[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.APPOINTMENTS) || localStorage.getItem("clinic_appointments");
@@ -1162,98 +1230,6 @@ export function exportPatientsToCSV(patientsList?: Patient[], financialYear?: st
 
 export function exportExpensesToCSV(expensesList?: ExpenseRecord[], financialYear?: string): void {
   exportAllClinicData();
-}
-
-export async function syncEpisodesFromCloud(): Promise<EpisodeRecord[]> {
-  try {
-    const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "episodes").maybeSingle();
-    if (!error && data?.value && Array.isArray(data.value)) {
-      const deduped = dedupeById(data.value);
-      saveLocalEpisodes(deduped);
-      return deduped;
-    }
-  } catch (e) {
-    console.warn("Cloud episodes sync offline");
-  }
-  return getLocalEpisodes();
-}
-
-export async function upsertEpisodeToCloud(episode: EpisodeRecord): Promise<void> {
-  const current = getLocalEpisodes();
-  const idx = current.findIndex((e) => e.id === episode.id);
-  if (idx >= 0) current[idx] = episode;
-  else current.unshift(episode);
-  saveLocalEpisodes(current);
-  try {
-    await supabase.from("clinic_settings").upsert({
-      key: "episodes",
-      value: current,
-      updated_at: new Date().toISOString(),
-    });
-  } catch (e) {
-    console.error("Failed to sync episodes to cloud:", e);
-  }
-}
-
-export async function syncPatientsFromCloud(): Promise<Patient[]> {
-  try {
-    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });
-    if (!error && data) {
-      const formatted: Patient[] = data.map((d: any) => ({
-        id: d.id,
-        registrationId: d.registration_id || "",
-        name: d.name || "",
-        age: String(d.age || ""),
-        gender: d.gender || "",
-        mobile: d.mobile || "",
-        address: d.address || "",
-        medicalHistory: d.medical_history || "",
-        outstandingBalance: Number(d.outstanding_balance || 0),
-        totalPaid: Number(d.total_paid || 0),
-        createdAt: d.created_at,
-      }));
-      const deduped = dedupeById(formatted);
-      saveLocalPatients(deduped);
-      return deduped;
-    }
-  } catch (e) {
-    console.warn("Cloud sync offline");
-  }
-  return getLocalPatients();
-}
-
-export async function upsertPatientToCloud(patient: Patient): Promise<void> {
-  const current = getLocalPatients();
-  const idx = current.findIndex((p) => p.id === patient.id);
-  if (idx >= 0) current[idx] = patient;
-  else current.unshift(patient);
-  saveLocalPatients(current);
-  try {
-    await supabase.from("patients").upsert({
-      id: patient.id,
-      registration_id: patient.registrationId,
-      name: patient.name,
-      age: patient.age,
-      gender: patient.gender,
-      mobile: patient.mobile,
-      address: patient.address || "",
-      medical_history: patient.medicalHistory || "",
-      outstanding_balance: patient.outstandingBalance || 0,
-      total_paid: patient.totalPaid || 0,
-    });
-  } catch (e) {
-    console.error("Cloud upsert patient failed:", e);
-  }
-}
-
-export async function deletePatientFromCloud(patientId: string): Promise<void> {
-  const current = getLocalPatients().filter((p) => p.id !== patientId);
-  saveLocalPatients(current);
-  try {
-    await supabase.from("patients").delete().eq("id", patientId);
-  } catch (e) {
-    console.error("Cloud delete patient failed:", e);
-  }
 }
 
 export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> {
