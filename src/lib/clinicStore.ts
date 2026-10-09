@@ -355,6 +355,276 @@ export const MASTER_PROCEDURES: string[] = [
   "Local Drug Delivery / Periodontal Flap Surgery",
 ];
 
+// ---------------------------------------------------------
+// DYNAMIC WHATSAPP TEMPLATES ARCHITECTURE
+// ---------------------------------------------------------
+export type WhatsAppTemplateKey =
+  | "registration_welcome"
+  | "referral_gratitude"
+  | "appointment_confirmation"
+  | "recall_reminder"
+  | "postop_extraction"
+  | "postop_endo"
+  | "postop_implant"
+  | "postop_general"
+  | "billing_settled"
+  | "billing_due";
+
+export interface WhatsAppTemplateConfig {
+  key: WhatsAppTemplateKey;
+  title: string;
+  category: "Registration" | "Appointment" | "Post-Op" | "Billing";
+  description: string;
+  variables: string[];
+  template: string;
+}
+
+export const DEFAULT_WHATSAPP_TEMPLATES: Record<WhatsAppTemplateKey, WhatsAppTemplateConfig> = {
+  registration_welcome: {
+    key: "registration_welcome",
+    title: "Patient Registration Welcome",
+    category: "Registration",
+    description: "Sent right after saving a new patient profile",
+    variables: ["patientName", "registrationId", "regDate", "clinicAddress", "mapsUrl", "phone"],
+    template: `*Dr. Ghule Dental Care & Root Canal Centre*
+
+Dear *{{patientName}}*,
+Welcome to our dental clinic family! Your permanent clinical profile is successfully registered. ✅
+
+👤 *Patient Name:* {{patientName}}
+🆔 *Registration ID:* {{registrationId}}
+📅 *Registration Date:* {{regDate}}
+
+📍 *Clinic Address:*
+{{clinicAddress}}
+
+🗺️ *Google Maps Directions:*
+{{mapsUrl}}
+
+📞 *Helpline / Appointments:* {{phone}}
+_We look forward to taking excellent care of your smile!_`,
+  },
+  referral_gratitude: {
+    key: "referral_gratitude",
+    title: "Referral Thank-You Note",
+    category: "Registration",
+    description: "Sent to referring doctor or patient",
+    variables: ["referrerName", "patientName", "phone"],
+    template: `*Dr. Ghule Dental Care & Root Canal Centre*
+
+Dear *{{referrerName}}*,
+Thank you for referring *{{patientName}}* to our clinic for dental care. 🙏
+
+We deeply value your trust and confidence in our practice. We will ensure they receive the highest standard of microdentistry, gentle care, and treatment.
+
+With warm regards,
+*Dr. Hrishikesh Ghule (M.D.S)*
+*Dr. Ashwini Shep Ghule (B.D.S)*
+📍 Tathagat Chowk, Ambajogai
+📞 Helpline: {{phone}}`,
+  },
+  appointment_confirmation: {
+    key: "appointment_confirmation",
+    title: "Appointment Booking Confirmation",
+    category: "Appointment",
+    description: "Sent on booking or rescheduling with Google Maps location",
+    variables: ["patientName", "date", "timeSlot", "doctor", "purpose", "clinicAddress", "mapsUrl", "phone"],
+    template: `*Dr. Ghule Dental Care & Root Canal Centre*
+
+Dear *{{patientName}}*,
+Your dental consultation appointment is confirmed! ✅
+
+📅 *Date:* {{date}}
+⏰ *Time Slot:* {{timeSlot}}
+👨‍⚕️ *Doctor:* {{doctor}}
+📝 *Purpose:* {{purpose}}
+
+📍 *Clinic Address:*
+{{clinicAddress}}
+
+🗺️ *Google Maps Directions:*
+{{mapsUrl}}
+
+📞 *Clinic Helpline:* {{phone}}
+_Please arrive 5 minutes prior to your scheduled time._`,
+  },
+  recall_reminder: {
+    key: "recall_reminder",
+    title: "Recall & Follow-Up Reminder",
+    category: "Appointment",
+    description: "Sent from Recall Hub surveillance",
+    variables: ["patientName", "registrationId", "date", "purpose", "clinicAddress", "mapsUrl", "phone"],
+    template: `*Dr. Ghule Dental Care & Root Canal Centre*
+*Dental Appointment & Review Reminder*
+
+Dear *{{patientName}}* (Reg: {{registrationId}}),
+This is a reminder for your upcoming dental visit:
+📅 *Date:* {{date}}
+📝 *Purpose:* {{purpose}}
+
+📍 *Address:* {{clinicAddress}}
+🗺️ *Location:* {{mapsUrl}}
+📞 *Helpline:* {{phone}}`,
+  },
+  postop_extraction: {
+    key: "postop_extraction",
+    title: "Post-Extraction Instructions (Marathi)",
+    category: "Post-Op",
+    description: "Sent after tooth removal/surgical extraction",
+    variables: ["patientName", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*दात काढल्यानंतर घ्यावयाची काळजी (Post-Extraction Instructions)*
+
+प्रिय *{{patientName}}*,
+दात काढल्यानंतर खालील सूचनांचे काटेकोरपणे पालन करा:
+
+✅ *काय करावे (DO's):*
+1. दातात धरलेला कापसाचा बोळा *४५ मिनिटे ते १ तास* घट्ट दाबून धरा आणि नंतर हळूच काढून टाका.
+2. थुंकी किंवा लाळ गिळून घ्या, थुंकू नका.
+3. बर्फाचा खडू गालावरून बाहेरून लावावा (१० मिनिटे लावून ५ मिनिटे विश्रांती).
+4. डॉक्टरांनी दिलेली औषधे वेळेवर आणि जेवणानंतरच घ्या.
+5. २४ तासांनंतर कोमट पाण्यात थोडे मीठ टाकून दिवसातून ३-४ वेळा गुळण्या करा.
+
+❌ *काय करू नये (DON'Ts):*
+1. तोंडातील रक्ताची थुंकी पुन्हा पुन्हा थुंकू नका.
+2. स्ट्रॉने (Straw) पाणी किंवा रस पिऊ नका.
+3. गरम, तिखट किंवा कडक अन्नपदार्थ खाऊ नका. थंड व मऊ अन्न (उदा. आईस्क्रीम, ताक, खिचडी) खा.
+4. बोटाने किंवा जिभेने जखमेला हात लावू नका.
+5. तंबाखू, गुटखा, धूम्रपान पूर्णपणे टाळा.
+
+📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
+📞 मदतीसाठी संपर्क: {{phone}}`,
+  },
+  postop_endo: {
+    key: "postop_endo",
+    title: "Post-RCT Care Instructions (Marathi)",
+    category: "Post-Op",
+    description: "Sent after root canal therapy sitting",
+    variables: ["patientName", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*रूट कॅनाल उपचारांनंतर घ्यावयाची काळजी (Post-RCT Instructions)*
+
+प्रिय *{{patientName}}*,
+आपल्या दात वाचवण्याच्या रूट कॅनाल उपचारांनंतर खालील काळजी घ्या:
+
+✅ *काय करावे (DO's):*
+1. भूल (Numbness) उतरल्याशिवाय त्या बाजूने जेवू नका (साधारण २-३ तास).
+2. उपचाराच्या बाजूने मऊ अन्न खा.
+3. औषधे डॉक्टरांच्या सल्ल्यानुसार न चुकता वेळेवर घ्या.
+4. उपचार चालू असलेल्या दातात तात्पुरते सिमेंट भरलेले असते, त्यामुळे पुढील सिटिंग वेळेवर पूर्ण करा.
+5. उपचार पूर्ण झाल्यावर दातावर कॅप (Crown) बसवून घेणे दात तुटू नये म्हणून आवश्यक आहे.
+
+❌ *काय करू नये (DON'Ts):*
+1. त्या दातात लगेच सुपारी, कडक फळे, हाडे किंवा चिक्की चावू नका.
+2. टूथपिक किंवा पिनाने तात्पुरत्या सिमेंटला टोचू नका.
+
+📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
+📞 आपत्कालीन संपर्क: {{phone}}`,
+  },
+  postop_implant: {
+    key: "postop_implant",
+    title: "Post-Implant Care Instructions (Marathi)",
+    category: "Post-Op",
+    description: "Sent after dental implant placement",
+    variables: ["patientName", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*डेंटल इम्प्लांट / शस्त्रक्रियेनंतर घ्यावयाची काळजी (Post-Implant Care)*
+
+प्रिय *{{patientName}}*,
+आपल्या डेंटल इम्प्लांट यशस्वीतेसाठी खालील सूचनांचे पालन करा:
+
+✅ *काय करावे (DO's):*
+1. शस्त्रक्रियेच्या जागी गालावरून बाहेरून बर्फ लावा.
+2. पहिले ३-५ दिवस थंड आणि पूर्णपणे मऊ अन्न खा (Soft / Liquid Diet).
+3. डॉक्टरांनी दिलेले माऊथवॉश (Chlorhexidine) २४ तासांनंतर हलकेच गुळण्या करण्यासाठी वापरा.
+4. सर्व अँटीबायोटिक्स व वेदनाशामक औषधे वेळेवर पूर्ण करा.
+5. टाके (Sutures) काढण्यासाठी दिलेल्या दिवशी न विसरता या.
+
+❌ *काय करू नये (DON'Ts):*
+1. शस्त्रक्रियेच्या भागाला जिभेने किंवा बोटाने अजिबात स्पर्श करू नका.
+2. पहिले ४८ तास जोराने थुंकू किंवा नाक शिंकारू नका.
+3. गरम पेये (चहा/कॉफी) पिऊ नका.
+4. किमान २ आठवडे धुम्रपान/तंबाखू सेवन पूर्ण बंद ठेवा.
+
+📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
+📞 २४x७ हेल्पलाइन: {{phone}}`,
+  },
+  postop_general: {
+    key: "postop_general",
+    title: "General Post-Treatment Instructions",
+    category: "Post-Op",
+    description: "Sent after restorations, cleanings, or examinations",
+    variables: ["patientName", "clinicAddress", "phone"],
+    template: `*Dr. Ghule Dental Care & Root Canal Centre*
+*Post-Treatment Dental Care Instructions*
+
+Dear *{{patientName}}*,
+Thank you for your visit today. Please follow these guidelines:
+
+1. If local anesthesia was given, do not chew hard foods until sensation returns fully.
+2. Mild transient sensitivity to cold/pressure may occur for 24-48 hours; take advised medication if needed.
+3. Maintain clean oral hygiene with gentle brushing.
+4. Adhere to your scheduled follow-up for optimal clinical recovery.
+
+📍 {{clinicAddress}}
+📞 Helpline: {{phone}}`,
+  },
+  billing_settled: {
+    key: "billing_settled",
+    title: "Digital Receipt (Fully Settled)",
+    category: "Billing",
+    description: "Sent when outstanding balance is zero",
+    variables: ["patientName", "registrationId", "billNo", "date", "consultationFee", "iopaFee", "itemsList", "totalAmount", "paidAmount", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*DIGITAL PAYMENT RECEIPT & INVOICE*
+
+👤 *Patient:* {{patientName}}
+🆔 *Reg No:* {{registrationId}}
+🧾 *Receipt / Bill No:* {{billNo}}
+📅 *Date:* {{date}}
+
+*SERVICES & TREATMENT:*
+• Consultation: ₹{{consultationFee}}
+{{iopaFee}}
+{{itemsList}}------------------------
+*Total Bill:* ₹{{totalAmount}}
+*Amount Settled:* ₹{{paidAmount}} ✅ (Fully Settled)
+*Balance Due:* ₹0
+------------------------
+
+Thank you for choosing Dr. Ghule Dental Care!
+📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
+📞 Helpline: {{phone}}`,
+  },
+  billing_due: {
+    key: "billing_due",
+    title: "Invoice & Balance Due Notice with UPI Link",
+    category: "Billing",
+    description: "Sent when balance is due with 1-tap UPI link",
+    variables: ["patientName", "registrationId", "billNo", "date", "totalAmount", "paidAmount", "balanceDue", "upiLink", "upiId", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*TREATMENT BILL & PAYMENT INTIMATION*
+
+👤 *Patient:* {{patientName}}
+🆔 *Reg No:* {{registrationId}}
+🧾 *Invoice No:* {{billNo}}
+📅 *Date:* {{date}}
+
+*FINANCIAL SUMMARY:*
+• Total Charges: ₹{{totalAmount}}
+• Amount Received: ₹{{paidAmount}}
+• *Pending Balance Due: ₹{{balanceDue}}*
+
+📲 *Pay Balance via UPI (GPay/PhonePe/Paytm):*
+{{upiLink}}
+
+Or transfer to Clinic UPI ID: *{{upiId}}*
+
+📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
+📞 Helpline: {{phone}}`,
+  },
+};
+
 const KEYS = {
   SESSION: "clinic_session",
   ACTIVE_PATIENT: "clinic_active_patient_id",
@@ -372,7 +642,8 @@ const KEYS = {
   WORKDONE: "clinic_workdone_data",
   EXPENSES: "clinic_expenses_data",
   LAB_ORDERS: "clinic_lab_orders_data",
-  CONSENTS: "clinic_consents_data", 
+  CONSENTS: "clinic_consents_data",
+  WHATSAPP_TEMPLATES: "clinic_whatsapp_templates_data",
 };
 
 function dedupeById<T extends { id?: string }>(items: T[]): T[] {
@@ -434,7 +705,6 @@ export function setActivePatientId(patientId: string | null): void {
   }
 }
 
-// ---------------- EPISODES STORE LOGIC ----------------
 export function getActiveEpisodeId(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem(KEYS.ACTIVE_EPISODE) || null;
@@ -502,10 +772,8 @@ export function runEpisodeMigration(): void {
   migrateData(getLocalConsents, saveLocalConsents);
   if (newEpisodesAdded) saveLocalEpisodes(episodes);
   localStorage.setItem("clinic_episodes_migrated", "true");
-  console.log("ClinicDesk: Legacy data safely migrated to Episodic Architecture.");
 }
 
-// ------------------------------------------------------
 export function getClinicLetterheadConfig(): LetterheadConfig {
   if (typeof window === "undefined") return DEFAULT_LETTERHEAD_CONFIG;
   const raw = localStorage.getItem(KEYS.LETTERHEAD);
@@ -520,6 +788,65 @@ export function getClinicLetterheadConfig(): LetterheadConfig {
 export function setClinicLetterheadConfig(config: LetterheadConfig): void {
   if (typeof window === "undefined") return;
   localStorage.setItem(KEYS.LETTERHEAD, JSON.stringify(config));
+}
+
+// ---------------------------------------------------------
+// WHATSAPP TEMPLATES GETTER, SETTER & FORMATTER
+// ---------------------------------------------------------
+export function getLocalWhatsAppTemplates(): Record<WhatsAppTemplateKey, WhatsAppTemplateConfig> {
+  if (typeof window === "undefined") return DEFAULT_WHATSAPP_TEMPLATES;
+  try {
+    const raw = localStorage.getItem(KEYS.WHATSAPP_TEMPLATES);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { ...DEFAULT_WHATSAPP_TEMPLATES, ...parsed };
+    }
+  } catch {}
+  return DEFAULT_WHATSAPP_TEMPLATES;
+}
+
+export function saveLocalWhatsAppTemplates(templates: Record<WhatsAppTemplateKey, WhatsAppTemplateConfig>): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(KEYS.WHATSAPP_TEMPLATES, JSON.stringify(templates));
+}
+
+export async function syncWhatsAppTemplatesFromCloud(): Promise<Record<WhatsAppTemplateKey, WhatsAppTemplateConfig>> {
+  try {
+    const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "whatsapp_templates").maybeSingle();
+    if (!error && data?.value && typeof data.value === "object") {
+      const merged = { ...DEFAULT_WHATSAPP_TEMPLATES, ...data.value };
+      saveLocalWhatsAppTemplates(merged);
+      return merged;
+    }
+  } catch (e) {
+    console.warn("Cloud whatsapp templates sync offline");
+  }
+  return getLocalWhatsAppTemplates();
+}
+
+export async function upsertWhatsAppTemplatesToCloud(templates: Record<WhatsAppTemplateKey, WhatsAppTemplateConfig>): Promise<void> {
+  saveLocalWhatsAppTemplates(templates);
+  try {
+    await supabase.from("clinic_settings").upsert({
+      key: "whatsapp_templates",
+      value: templates,
+      updated_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.error("Failed to sync whatsapp templates to cloud:", e);
+  }
+}
+
+export function renderWhatsAppTemplate(key: WhatsAppTemplateKey, values: Record<string, string | number>): string {
+  const templates = getLocalWhatsAppTemplates();
+  const config = templates[key] || DEFAULT_WHATSAPP_TEMPLATES[key];
+  if (!config) return "";
+  let rendered = config.template;
+  Object.keys(values).forEach((varKey) => {
+    const val = String(values[varKey] ?? "");
+    rendered = rendered.split(`{{${varKey}}}`).join(val);
+  });
+  return rendered;
 }
 
 export function generateRegistrationId(): string {
@@ -731,6 +1058,7 @@ export function exportAllClinicData(): string {
     labOrders: getLocalLabOrders(),
     consents: getLocalConsents(),
     letterhead: getClinicLetterheadConfig(),
+    whatsappTemplates: getLocalWhatsAppTemplates(),
     exportedAt: new Date().toISOString(),
   };
   return JSON.stringify(dump, null, 2);
@@ -753,6 +1081,7 @@ export function restoreAllClinicData(jsonString: string): boolean {
     if (data.labOrders && Array.isArray(data.labOrders)) saveLocalLabOrders(data.labOrders);
     if (data.consents && Array.isArray(data.consents)) saveLocalConsents(data.consents);
     if (data.letterhead) setClinicLetterheadConfig(data.letterhead);
+    if (data.whatsappTemplates) saveLocalWhatsAppTemplates(data.whatsappTemplates);
     return true;
   } catch (e) {
     console.error("Restore failed:", e);
