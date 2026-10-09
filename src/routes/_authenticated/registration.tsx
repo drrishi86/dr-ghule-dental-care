@@ -42,7 +42,7 @@ import {
   saveLocalEpisodes,
   upsertEpisodeToCloud,
   syncEpisodesFromCloud,
-  renderWhatsAppTemplate // <-- NEW: Dynamic Template Renderer
+  renderWhatsAppTemplate
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -92,15 +92,12 @@ export function RegistrationPage() {
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   
-  // Dedicated Complete Patient Profile Modal State
   const [viewingPatientProfile, setViewingPatientProfile] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
   
-  // Centralized Follow-Up Modal State
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
 
-  // Episode of Care Modal State & Dedicated Initial Billing State
   const [isNewEpisodeModalOpen, setIsNewEpisodeModalOpen] = useState(false);
   const [newEpisodeComplaint, setNewEpisodeComplaint] = useState("");
   const [newEpisodePatient, setNewEpisodePatient] = useState<Patient | null>(null);
@@ -154,9 +151,8 @@ export function RegistrationPage() {
     fetchClinicData();
   }, []);
 
-  // AUTO-OPEN LISTENER FOR DASHBOARD BUTTON FLAG
   useEffect(() => {
-    if (!loading && typeof window === "undefined") {
+    if (!loading && typeof window !== "undefined") {
       const autoOpenReg = localStorage.getItem("clinic_auto_open_registration");
       if (autoOpenReg === "true") {
         localStorage.removeItem("clinic_auto_open_registration");
@@ -246,7 +242,6 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  // 1-CLICK DYNAMIC WHATSAPP REGISTRATION WELCOME DISPATCHER
   const handleSendRegistrationWelcomeWhatsApp = (patient: any) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
     const regDate = patient.createdAt
@@ -257,7 +252,6 @@ export function RegistrationPage() {
         })
       : new Date().toLocaleDateString("en-IN");
 
-    // Dynamic generation from Master Template
     const message = renderWhatsAppTemplate("registration_welcome", {
       patientName: patient.name || "Patient",
       registrationId: patient.registrationId || "—",
@@ -274,11 +268,9 @@ export function RegistrationPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  // 1-CLICK DYNAMIC WHATSAPP REFERRAL GRATITUDE DISPATCHER
   const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
     const targetEntity = refType === "Doctor" && refDoctorName ? `Dr. ${refDoctorName}` : (refDoctorName || "Colleague / Patient");
 
-    // Dynamic generation from Master Template
     const message = renderWhatsAppTemplate("referral_gratitude", {
       referrerName: targetEntity,
       patientName: patientName,
@@ -289,7 +281,6 @@ export function RegistrationPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  // RETURNING CASE: ATOMIC BILLING, EPISODE GENERATION & WORKFLOW ROUTING
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
     if (!newEpisodeComplaint.trim()) { alert("Please enter a chief complaint or case name."); return; }
@@ -302,7 +293,6 @@ export function RegistrationPage() {
     const initialEpisodePaid = (!epIsComplimentary && epCollectConsultationNow) ? initialEpisodeCharges : 0;
     const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
 
-    // 1. Close previously active episodes
     const updatedEpisodes = episodes.map(e => {
       if (e.patientId === newEpisodePatient.id && e.status === "Active") {
         const closedEp = { ...e, status: "Closed" as const };
@@ -326,7 +316,6 @@ export function RegistrationPage() {
     saveLocalEpisodes(updatedEpisodes);
     await upsertEpisodeToCloud(newEp);
 
-    // 2. Generate Receipt if payment was collected
     let newReceiptObj: any = null;
     if (initialEpisodePaid > 0) {
       const receiptNo = generateReceiptNo();
@@ -347,7 +336,6 @@ export function RegistrationPage() {
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
     }
 
-    // 3. Create Episode-Scoped Bill Record
     try {
       const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
@@ -377,7 +365,6 @@ export function RegistrationPage() {
       console.error("Error creating returning case bill:", e);
     }
 
-    // 4. Update Patient Cumulative Balances
     const prevTotalCharges = Number((newEpisodePatient as any).totalCharges) || 0;
     const prevTotalPaid = Number((newEpisodePatient as any).totalPaid) || 0;
     const updatedPatientRecord: any = {
@@ -391,7 +378,6 @@ export function RegistrationPage() {
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
 
-    // 5. Establish Active Context
     setActivePatientId(newEpisodePatient.id);
     setActiveEpisodeId(newEp.id);
     localStorage.setItem("clinic_active_patient_id", newEpisodePatient.id);
@@ -399,7 +385,6 @@ export function RegistrationPage() {
 
     setIsNewEpisodeModalOpen(false);
 
-    // 6. Direct jump into Clinical Examination Workflow
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
@@ -613,16 +598,10 @@ export function RegistrationPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsRegisterModalOpen(false);
     
-    // AUTOMATED POST-REGISTRATION WHATSAPP DISPATCH PROMPT
+    // Clean Welcome prompt without double-popup clash
     if (!editingPatient) {
       if (confirm(`Patient "${patientRecord.name}" registered successfully!\n\nWould you like to send their Registration Confirmation & Clinic Google Maps location to ${patientRecord.mobile} via WhatsApp?`)) {
         handleSendRegistrationWelcomeWhatsApp(patientRecord);
-      }
-
-      if ((referredBy === "Doctor" || referredBy === "Patient" || referredBy === "Friend") && doctorName.trim()) {
-        if (confirm(`Would you like to send a Thank-You gratitude message to the referrer (${doctorName.trim()}) on WhatsApp?`)) {
-          handleSendReferralGratitudeWhatsApp(patientRecord.name, referredBy, doctorName.trim());
-        }
       }
     }
 
@@ -831,6 +810,9 @@ export function RegistrationPage() {
                   const totalChargesNum = Number((p as any).totalCharges || 200);
                   const totalPaidNum = Number((p as any).totalPaid || 0);
                   const outstandingNum = Number((p as any).outstandingBalance || 0);
+                  
+                  const hasReferrer = (p as any).doctorName && (p as any).referredBy && (p as any).referredBy !== "Self" && (p as any).referredBy !== "Google";
+
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
@@ -853,6 +835,24 @@ export function RegistrationPage() {
                             <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 mt-0.5 font-semibold">
                               <Phone className="size-3 text-slate-400" />
                               {p.mobile}
+                            </div>
+                          )}
+                          
+                          {/* Dedicated Referral Indicator & 1-Click WhatsApp Button in Directory */}
+                          {hasReferrer && (
+                            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-100 rounded px-1.5 py-0.5 font-bold">
+                                Ref: {(p as any).referredBy === "Doctor" ? "Dr. " : ""}{(p as any).doctorName}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleSendReferralGratitudeWhatsApp(p.name, (p as any).referredBy, (p as any).doctorName)}
+                                className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-1.5 py-0.5 cursor-pointer shadow-2xs transition"
+                                title="Forward Thank-You Gratitude via WhatsApp"
+                              >
+                                <WhatsAppIcon className="size-2.5" />
+                                <span>Send Gratitude</span>
+                              </button>
                             </div>
                           )}
                         </div>
@@ -1045,10 +1045,23 @@ export function RegistrationPage() {
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
                     Referred By
                   </span>
-                  <span className="font-semibold text-slate-800 text-[11px]">
-                    {(viewingPatientProfile as any).referredBy || "Self"}
-                    {(viewingPatientProfile as any).doctorName ? ` (${(viewingPatientProfile as any).doctorName})` : ""}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-semibold text-slate-800 text-[11px]">
+                      {(viewingPatientProfile as any).referredBy || "Self"}
+                      {(viewingPatientProfile as any).doctorName ? ` (${(viewingPatientProfile as any).doctorName})` : ""}
+                    </span>
+                    {(viewingPatientProfile as any).doctorName && (
+                      <button
+                        type="button"
+                        onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.name, (viewingPatientProfile as any).referredBy, (viewingPatientProfile as any).doctorName)}
+                        className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-1.5 py-0.5 cursor-pointer shadow-2xs transition"
+                        title="Forward Thank-You Gratitude via WhatsApp"
+                      >
+                        <WhatsAppIcon className="size-2.5" />
+                        <span>Send Gratitude</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
               
@@ -1257,7 +1270,6 @@ export function RegistrationPage() {
 
                 {!epIsComplimentary ? (
                   <div className="grid grid-cols-2 gap-2.5">
-                    {/* 1. Consultation Fee */}
                     <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
@@ -1283,7 +1295,6 @@ export function RegistrationPage() {
                       </div>
                     </div>
 
-                    {/* 2. Initial IOPA X-Rays */}
                     <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
