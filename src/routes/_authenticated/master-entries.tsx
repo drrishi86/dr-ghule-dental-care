@@ -1,43 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, useRef } from "react";
 import {
-  Database,
-  Plus,
-  Trash2,
-  Edit2,
-  Save,
-  X,
-  CheckCircle2,
-  DollarSign,
-  Pill,
-  Activity,
-  HeartPulse,
-  Printer,
-  Sparkles,
-  Columns,
-  Check,
-  Search,
-  Settings2,
-  ArrowDownAZ,
-  ShieldCheck,
-  Lock,
-  Wrench,
-  Layers,
-  Scissors,
-  CheckCircle,
-  Truck,
-  Palette,
-  Phone,
+  Database, Plus, Trash2, Edit2, Save, X, CheckCircle2, DollarSign,
+  Pill, Activity, HeartPulse, Printer, Sparkles, Columns, Check, Search,
+  Settings2, ArrowDownAZ, ShieldCheck, Lock, Wrench, Layers, Scissors,
+  CheckCircle, Truck, Palette, Phone, Eye, RotateCcw
 } from "lucide-react";
 import {
-  MASTER_PROCEDURES,
-  MASTER_CONDITIONS,
-  getClinicLetterheadConfig,
-  setClinicLetterheadConfig,
-  LetterheadConfig,
+  MASTER_PROCEDURES, MASTER_CONDITIONS, getClinicLetterheadConfig, setClinicLetterheadConfig,
+  LetterheadConfig, WhatsAppTemplateKey, WhatsAppTemplateConfig, DEFAULT_WHATSAPP_TEMPLATES,
+  getLocalWhatsAppTemplates, saveLocalWhatsAppTemplates, syncWhatsAppTemplatesFromCloud,
+  upsertWhatsAppTemplatesToCloud, renderWhatsAppTemplate
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 export const Route = createFileRoute("/_authenticated/master-entries")({
   component: MasterEntriesPage,
@@ -68,535 +45,99 @@ const DENTAL_LABS_MASTER_KEY = "clinic_dental_labs_master";
 const PROSTHESIS_TYPES_MASTER_KEY = "clinic_prosthesis_types_master";
 const SHADE_GUIDE_MASTER_KEY = "clinic_shade_guide_master";
 
-export interface DynamicColumn {
-  id: string;
-  label: string;
-}
-export interface DentalLabMasterItem {
-  id: string;
-  name: string;
-  contactPerson?: string;
-  phone?: string;
-  turnaroundDays: number;
-}
-export interface ImplantSystemMasterItem {
-  id: string;
-  companyName: string;
-  implantSystem: string;
-  implantType?: string;
-  sizes: string;
-  abutmentTypes: string;
-  prosthesisTypes?: string; // Kept as optional to prevent old data breakage
-  notes?: string;
-  customFields?: Record<string, string>;
-}
-export interface BoneGraftMasterItem {
-  id: string;
-  brand: string;
-  type: string;
-  details: string;
-  customFields?: Record<string, string>;
-}
-export interface MembraneMasterItem {
-  id: string;
-  brand: string;
-  type: string;
-  details: string;
-  customFields?: Record<string, string>;
-}
-export interface SutureMasterItem {
-  id: string;
-  company: string;
-  name: string;
-  type: string;
-  size: string;
-  needleProfile?: string;
-  customFields?: Record<string, string>;
-}
-export interface FormularyColumnConfig {
-  id: string;
-  label: string;
-  showInRxReference: boolean;
-}
-export interface FormularyDropdownsConfig {
-  types: string[];
-  frequencies: string[];
-  durations: string[];
-  timings: string[];
-}
-export interface MasterMedicineRecord {
-  id: string;
-  name: string;
-  type: string;
-  dosage: string;
-  strength?: string;
-  freq: string;
-  frequency?: string;
-  duration: string;
-  timing: string;
-  specificInstructions: string;
-  instructions?: string;
-  customFields?: Record<string, string>;
-}
+export interface DynamicColumn { id: string; label: string; }
+export interface DentalLabMasterItem { id: string; name: string; contactPerson?: string; phone?: string; turnaroundDays: number; }
+export interface ImplantSystemMasterItem { id: string; companyName: string; implantSystem: string; implantType?: string; sizes: string; abutmentTypes: string; prosthesisTypes?: string; notes?: string; customFields?: Record<string, string>; }
+export interface BoneGraftMasterItem { id: string; brand: string; type: string; details: string; customFields?: Record<string, string>; }
+export interface MembraneMasterItem { id: string; brand: string; type: string; details: string; customFields?: Record<string, string>; }
+export interface SutureMasterItem { id: string; company: string; name: string; type: string; size: string; needleProfile?: string; customFields?: Record<string, string>; }
+export interface FormularyColumnConfig { id: string; label: string; showInRxReference: boolean; }
+export interface FormularyDropdownsConfig { types: string[]; frequencies: string[]; durations: string[]; timings: string[]; }
+export interface MasterMedicineRecord { id: string; name: string; type: string; dosage: string; strength?: string; freq: string; frequency?: string; duration: string; timing: string; specificInstructions: string; instructions?: string; customFields?: Record<string, string>; }
 
-export const DEFAULT_BONE_GRAFT_TYPES = [
-  "Xenograft (Bovine)",
-  "Allograft (DFDBA / FDBA)",
-  "Synthetic (Alloplast - Bioactive Glass)",
-  "Synthetic (Beta-TCP / HA)",
-  "Autograft Bone Scraping / Block",
-];
-export const DEFAULT_MEMBRANE_TYPES = [
-  "Resorbable Porcine Collagen",
-  "Resorbable Bovine Collagen",
-  "Non-Resorbable (dPTFE)",
-  "Non-Resorbable (ePTFE)",
-  "Titanium-Reinforced PTFE",
-  "Titanium Mesh",
-  "Pericardium Membrane",
-];
-export const DEFAULT_SUTURE_TYPES = [
-  "Braided Synthetic Absorbable (Vicryl / PGA)",
-  "Monofilament Synthetic Absorbable (Monocryl)",
-  "Monofilament Non-Absorbable (Prolene / Polypropylene)",
-  "PTFE Non-Absorbable (Cytoplast)",
-  "Natural Non-Absorbable (Black Braided Silk)",
-];
+export const DEFAULT_BONE_GRAFT_TYPES = ["Xenograft (Bovine)", "Allograft (DFDBA / FDBA)", "Synthetic (Alloplast - Bioactive Glass)", "Synthetic (Beta-TCP / HA)", "Autograft Bone Scraping / Block"];
+export const DEFAULT_MEMBRANE_TYPES = ["Resorbable Porcine Collagen", "Resorbable Bovine Collagen", "Non-Resorbable (dPTFE)", "Non-Resorbable (ePTFE)", "Titanium-Reinforced PTFE", "Titanium Mesh", "Pericardium Membrane"];
+export const DEFAULT_SUTURE_TYPES = ["Braided Synthetic Absorbable (Vicryl / PGA)", "Monofilament Synthetic Absorbable (Monocryl)", "Monofilament Non-Absorbable (Prolene / Polypropylene)", "PTFE Non-Absorbable (Cytoplast)", "Natural Non-Absorbable (Black Braided Silk)"];
 export const DEFAULT_DENTAL_LABS: DentalLabMasterItem[] = [
   { id: "lab_1", name: "DentCare Dental Lab", contactPerson: "Customer Care", phone: "0484-2790000", turnaroundDays: 5 },
   { id: "lab_2", name: "Katana CAD/CAM Milling Centre", contactPerson: "Lab Dispatch", phone: "9822011223", turnaroundDays: 4 },
   { id: "lab_3", name: "Illusion Dental Laboratory", contactPerson: "Coordinator", phone: "022-41122334", turnaroundDays: 5 },
   { id: "lab_4", name: "Local Prosthetics Lab", contactPerson: "Technician", phone: "9422001122", turnaroundDays: 3 },
 ];
-export const DEFAULT_PROSTHESIS_TYPES: string[] = [
-  "Zirconia Monolithic Crown (Multi-Layer)",
-  "Zirconia Ultra-Translucent Anterior Crown",
-  "DMLS PFM Crown (Cobalt-Chrome)",
-  "E-max Ceramic Veneer / Laminate",
-  "E-max Ceramic Inlay / Onlay",
-  "Implant Screw-Retained Crown with Ti-Base",
-  "Implant Custom Titanium Abutment + Crown",
-  "Cast Partial Denture (Bego / Wironit)",
-  "Lucitone Complete Denture",
-  "Clear Aligners Stage Setup",
-];
-export const DEFAULT_IMPLANT_PROSTHESIS = [
-  "Screw-Retained Zirconia Crown",
-  "Cement-Retained Zirconia Crown",
-  "Screw-Retained PFM Crown",
-  "Cement-Retained PFM Crown",
-  "Implant Supported Overdenture (Ball/Locator)",
-  "Hybrid Denture (Milled Bar/All-on-X)",
-  "MUA Supported Full Arch Prosthesis",
-  "Custom Titanium Abutment + Crown",
-  "Ti-Base Supported Crown",
-  "Temporary PMMA Crown",
-  "Cast Partial Denture over Implants"
-];
-export const DEFAULT_SHADE_GUIDE: string[] = [
-  "A1", "A2", "A3", "A3.5", "A4",
-  "B1", "B2", "B3", "B4",
-  "C1", "C2", "C3", "C4",
-  "D2", "D3", "D4",
-  "Bleach BL1", "Bleach BL2", "Bleach BL3", "Bleach BL4",
-  "3D Master 1M1", "3D Master 2M2", "3D Master 3M2", "3D Master 4M2"
-];
+export const DEFAULT_PROSTHESIS_TYPES: string[] = ["Zirconia Monolithic Crown (Multi-Layer)", "Zirconia Ultra-Translucent Anterior Crown", "DMLS PFM Crown (Cobalt-Chrome)", "E-max Ceramic Veneer / Laminate", "E-max Ceramic Inlay / Onlay", "Implant Screw-Retained Crown with Ti-Base", "Implant Custom Titanium Abutment + Crown", "Cast Partial Denture (Bego / Wironit)", "Lucitone Complete Denture", "Clear Aligners Stage Setup"];
+export const DEFAULT_IMPLANT_PROSTHESIS = ["Screw-Retained Zirconia Crown", "Cement-Retained Zirconia Crown", "Screw-Retained PFM Crown", "Cement-Retained PFM Crown", "Implant Supported Overdenture (Ball/Locator)", "Hybrid Denture (Milled Bar/All-on-X)", "MUA Supported Full Arch Prosthesis", "Custom Titanium Abutment + Crown", "Ti-Base Supported Crown", "Temporary PMMA Crown", "Cast Partial Denture over Implants"];
+export const DEFAULT_SHADE_GUIDE: string[] = ["A1", "A2", "A3", "A3.5", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D2", "D3", "D4", "Bleach BL1", "Bleach BL2", "Bleach BL3", "Bleach BL4", "3D Master 1M1", "3D Master 2M2", "3D Master 3M2", "3D Master 4M2"];
 export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
-  {
-    id: "imp_1",
-    companyName: "Bredent",
-    implantSystem: "blueSKY",
-    implantType: "Subcrestal Internal Torq-Tite",
-    sizes: "Ø 3.5, 4.0, 4.5, 5.5 mm | Length: 8, 10, 12, 14 mm",
-    abutmentTypes: "Straight, 15°/25° Angled, Multi-Unit (MUA), Ti-Base, Elegance",
-    notes: "Platform switching, Osseo Connect surface",
-  },
-  {
-    id: "imp_2",
-    companyName: "Bredent",
-    implantSystem: "copaSKY",
-    implantType: "Ultrashort / Low Bone Height",
-    sizes: "Ø 4.0, 5.2 mm | Length: 5.2, 6.0, 8.0 mm",
-    abutmentTypes: "Straight, Angled, Multi-Unit (MUA), copaSKY Elegance",
-    notes: "Ideal for resorbed posterior ridges",
-  },
-  {
-    id: "imp_3",
-    companyName: "Osstem",
-    implantSystem: "TS III SA",
-    implantType: "Tapered Internal 11° Morse Taper",
-    sizes: "Ø 3.5, 4.0, 4.5, 5.0 mm | Length: 8.5, 10, 11.5, 13 mm",
-    abutmentTypes: "Transfer, Dual, Angled, Multi-Unit, FreeForm Custom",
-    notes: "SA surface / 11° Morse taper connection",
-  },
-  {
-    id: "imp_4",
-    companyName: "Straumann",
-    implantSystem: "BLX",
-    implantType: "Fully Tapered Bone Level",
-    sizes: "Ø 3.5, 3.75, 4.0, 4.5 mm | Length: 8, 10, 12, 14 mm",
-    abutmentTypes: "Variobase, TorcTite, Multi-Unit, Novaloc",
-    notes: "Roxolid SLActive high-performance implant alloy",
-  },
+  { id: "imp_1", companyName: "Bredent", implantSystem: "blueSKY", implantType: "Subcrestal Internal Torq-Tite", sizes: "Ø 3.5, 4.0, 4.5, 5.5 mm | Length: 8, 10, 12, 14 mm", abutmentTypes: "Straight, 15°/25° Angled, Multi-Unit (MUA), Ti-Base, Elegance", notes: "Platform switching, Osseo Connect surface" },
+  { id: "imp_2", companyName: "Bredent", implantSystem: "copaSKY", implantType: "Ultrashort / Low Bone Height", sizes: "Ø 4.0, 5.2 mm | Length: 5.2, 6.0, 8.0 mm", abutmentTypes: "Straight, Angled, Multi-Unit (MUA), copaSKY Elegance", notes: "Ideal for resorbed posterior ridges" },
+  { id: "imp_3", companyName: "Osstem", implantSystem: "TS III SA", implantType: "Tapered Internal 11° Morse Taper", sizes: "Ø 3.5, 4.0, 4.5, 5.0 mm | Length: 8.5, 10, 11.5, 13 mm", abutmentTypes: "Transfer, Dual, Angled, Multi-Unit, FreeForm Custom", notes: "SA surface / 11° Morse taper connection" },
+  { id: "imp_4", companyName: "Straumann", implantSystem: "BLX", implantType: "Fully Tapered Bone Level", sizes: "Ø 3.5, 3.75, 4.0, 4.5 mm | Length: 8, 10, 12, 14 mm", abutmentTypes: "Variobase, TorcTite, Multi-Unit, Novaloc", notes: "Roxolid SLActive high-performance implant alloy" },
 ];
 export const DEFAULT_BONE_GRAFTS: BoneGraftMasterItem[] = [
-  {
-    id: "bg_1",
-    brand: "Geistlich Bio-Oss",
-    type: "Xenograft (Bovine)",
-    details: "Small granules (0.25 - 1 mm), 0.5g / 1.0g / 2.0g vial",
-  },
-  {
-    id: "bg_2",
-    brand: "NovaBone Dental Putty",
-    type: "Synthetic (Alloplast - Bioactive Glass)",
-    details: "Osteostimulative putty in cartridge, 0.5cc / 1.0cc syringe",
-  },
-  {
-    id: "bg_3",
-    brand: "Osseograft (DMBM)",
-    type: "Demineralized Bone Matrix (Xenograft)",
-    details: "Gamma-irradiated, osteoconductive bone mineral granules",
-  },
+  { id: "bg_1", brand: "Geistlich Bio-Oss", type: "Xenograft (Bovine)", details: "Small granules (0.25 - 1 mm), 0.5g / 1.0g / 2.0g vial" },
+  { id: "bg_2", brand: "NovaBone Dental Putty", type: "Synthetic (Alloplast - Bioactive Glass)", details: "Osteostimulative putty in cartridge, 0.5cc / 1.0cc syringe" },
+  { id: "bg_3", brand: "Osseograft (DMBM)", type: "Demineralized Bone Matrix (Xenograft)", details: "Gamma-irradiated, osteoconductive bone mineral granules" },
 ];
 export const DEFAULT_MEMBRANES: MembraneMasterItem[] = [
-  {
-    id: "mem_1",
-    brand: "Geistlich Bio-Gide",
-    type: "Resorbable Porcine Collagen",
-    details: "Bilayer membrane, 13x25mm & 25x25mm (Degrades in 16–24 weeks)",
-  },
-  {
-    id: "mem_2",
-    brand: "Healiguide",
-    type: "Resorbable Bovine Collagen",
-    details: "High purity type-I collagen, 15x20mm & 20x30mm, GBR certified",
-  },
-  {
-    id: "mem_3",
-    brand: "Cytoplast TXT-200",
-    type: "Non-Resorbable (dPTFE)",
-    details: "Impermeable to bacteria, open-healing extraction preservation",
-  },
+  { id: "mem_1", brand: "Geistlich Bio-Gide", type: "Resorbable Porcine Collagen", details: "Bilayer membrane, 13x25mm & 25x25mm (Degrades in 16–24 weeks)" },
+  { id: "mem_2", brand: "Healiguide", type: "Resorbable Bovine Collagen", details: "High purity type-I collagen, 15x20mm & 20x30mm, GBR certified" },
+  { id: "mem_3", brand: "Cytoplast TXT-200", type: "Non-Resorbable (dPTFE)", details: "Impermeable to bacteria, open-healing extraction preservation" },
 ];
 export const DEFAULT_SUTURES: SutureMasterItem[] = [
-  {
-    id: "sut_1",
-    company: "Ethicon",
-    name: "Vicryl (Polyglactin 910)",
-    type: "Braided Synthetic Absorbable (Vicryl / PGA)",
-    size: "3-0 / 4-0",
-    needleProfile: "3/8 Circle Reverse Cutting 19mm",
-  },
-  {
-    id: "sut_2",
-    company: "Ethicon",
-    name: "Prolene",
-    type: "Monofilament Non-Absorbable (Prolene / Polypropylene)",
-    size: "5-0 / 6-0",
-    needleProfile: "3/8 Circle Round Bodied / Cutting 16mm",
-  },
-  {
-    id: "sut_3",
-    company: "Lotus / Centennial",
-    name: "Black Braided Silk",
-    type: "Natural Non-Absorbable (Black Braided Silk)",
-    size: "3-0",
-    needleProfile: "1/2 Circle Reverse Cutting 20mm",
-  },
-  {
-    id: "sut_4",
-    company: "Cytoplast",
-    name: "PTFE Suture",
-    type: "PTFE Non-Absorbable (Cytoplast)",
-    size: "4-0 / 5-0",
-    needleProfile: "3/8 Circle Precision Reverse Cutting 13mm",
-  },
+  { id: "sut_1", company: "Ethicon", name: "Vicryl (Polyglactin 910)", type: "Braided Synthetic Absorbable (Vicryl / PGA)", size: "3-0 / 4-0", needleProfile: "3/8 Circle Reverse Cutting 19mm" },
+  { id: "sut_2", company: "Ethicon", name: "Prolene", type: "Monofilament Non-Absorbable (Prolene / Polypropylene)", size: "5-0 / 6-0", needleProfile: "3/8 Circle Round Bodied / Cutting 16mm" },
+  { id: "sut_3", company: "Lotus / Centennial", name: "Black Braided Silk", type: "Natural Non-Absorbable (Black Braided Silk)", size: "3-0", needleProfile: "1/2 Circle Reverse Cutting 20mm" },
+  { id: "sut_4", company: "Cytoplast", name: "PTFE Suture", type: "PTFE Non-Absorbable (Cytoplast)", size: "4-0 / 5-0", needleProfile: "3/8 Circle Precision Reverse Cutting 13mm" },
 ];
-
 export const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
   types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection"],
   frequencies: ["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "SOS", "Stat"],
   durations: ["3 days", "5 days", "7 days", "10 days", "14 days", "As needed (SOS)"],
   timings: ["After Food", "Before Food"],
 };
-
 const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [
   { id: "drugInteractions", label: "Drug Interactions", showInRxReference: true },
   { id: "dosagePerKg", label: "Dosage - per Kg of Weight", showInRxReference: true },
   { id: "dosageByAge", label: "Dosage as per Age", showInRxReference: true },
 ];
-
 interface TwoDoctorsLetterheadConfig extends LetterheadConfig {
-  doctor1Name?: string;
-  doctor1Qualifications?: string;
-  doctor1RegNo?: string;
-  doctor2Name?: string;
-  doctor2Qualifications?: string;
-  doctor2RegNo?: string;
+  doctor1Name?: string; doctor1Qualifications?: string; doctor1RegNo?: string;
+  doctor2Name?: string; doctor2Qualifications?: string; doctor2RegNo?: string;
 }
-
 const DEFAULT_TWO_DOCTORS_CONFIG: TwoDoctorsLetterheadConfig = {
-  clinicName: "Dr. Ghule Dental Care & Root Canal Centre",
-  tagline: "Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants",
-  doctorName: "Dr. Hrishikesh Ghule (M.D.S) · Dr. Ashwini Shep Ghule (B.D.S)",
-  qualifications: "Consultant Dental Surgeons",
-  regNumber: "Reg. No: A-16133 / A-35976",
-  phone: "+91 90678 01333",
-  email: "drghuledentalcare@gmail.com",
-  address: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai",
-  timings: "10:00 AM - 07:00 PM (Sunday Closed)",
-  doctor1Name: "Dr. Hrishikesh Ghule",
-  doctor1Qualifications: "M.D.S. (Root Canal Specialist & Implantologist)",
-  doctor1RegNo: "Reg. No: MSDC-A-16133",
-  doctor2Name: "Dr. Ashwini Shep Ghule",
-  doctor2Qualifications: "B.D.S. (Chief Dental Surgeon)",
-  doctor2RegNo: "Reg. No: MSDC-A-35976",
+  clinicName: "Dr. Ghule Dental Care & Root Canal Centre", tagline: "Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants",
+  doctorName: "Dr. Hrishikesh Ghule (M.D.S) · Dr. Ashwini Shep Ghule (B.D.S)", qualifications: "Consultant Dental Surgeons",
+  regNumber: "Reg. No: A-16133 / A-35976", phone: "+91 90678 01333", email: "drghuledentalcare@gmail.com",
+  address: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai", timings: "10:00 AM - 07:00 PM (Sunday Closed)",
+  doctor1Name: "Dr. Hrishikesh Ghule", doctor1Qualifications: "M.D.S. (Root Canal Specialist & Implantologist)", doctor1RegNo: "Reg. No: MSDC-A-16133",
+  doctor2Name: "Dr. Ashwini Shep Ghule", doctor2Qualifications: "B.D.S. (Chief Dental Surgeon)", doctor2RegNo: "Reg. No: MSDC-A-35976",
 };
-
 const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
-  {
-    id: "m1",
-    name: "Amoxicillin",
-    type: "Capsule",
-    dosage: "500 mg",
-    strength: "500 mg",
-    freq: "1-1-1",
-    frequency: "1-1-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Swallow whole with water",
-    instructions: "Swallow whole with water",
-    customFields: {
-      drugInteractions: "Penicillin allergy, Allopurinol, Oral anticoagulants",
-      dosagePerKg: "20–40 mg/kg/day divided every 8 hours",
-      dosageByAge: "Adult: 500mg TID | Child (<12 yrs): 250mg TID",
-    },
-  },
-  {
-    id: "m2",
-    name: "Augmentin (Amoxicillin + Clavulanate)",
-    type: "Tablet",
-    dosage: "625 mg",
-    strength: "625 mg",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Complete full antibiotic course",
-    instructions: "Complete full antibiotic course",
-    customFields: {
-      drugInteractions: "Avoid with Methotrexate, Warfarin, or Penicillin allergy",
-      dosagePerKg: "25–45 mg/kg/day in 2 divided doses",
-      dosageByAge: "Adult (>12 yrs): 625mg BD | Child: Pediatric suspension as per weight",
-    },
-  },
-  {
-    id: "m3",
-    name: "Metronidazole (Flagyl)",
-    type: "Tablet",
-    dosage: "400 mg",
-    strength: "400 mg",
-    freq: "1-1-1",
-    frequency: "1-1-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Avoid alcohol completely during treatment",
-    instructions: "Avoid alcohol completely during treatment",
-    customFields: {
-      drugInteractions: "Strict Alcohol contraindication (Disulfiram reaction), Warfarin, Lithium",
-      dosagePerKg: "15–30 mg/kg/day in 3 divided doses",
-      dosageByAge: "Adult: 400mg TID | Child: 200mg TID",
-    },
-  },
-  {
-    id: "m4",
-    name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)",
-    type: "Tablet",
-    dosage: "100mg + 325mg + 15mg",
-    strength: "100mg + 325mg + 15mg",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Take strictly after meals to avoid gastric irritation",
-    instructions: "Take strictly after meals to avoid gastric irritation",
-    customFields: {
-      drugInteractions: "Avoid in Peptic Ulcer, Asthma, Renal impairment, Anticoagulants",
-      dosagePerKg: "Not recommended for young children (Adult formulation)",
-      dosageByAge: "Adults (>18 yrs): 1 Tab twice daily",
-    },
-  },
-  {
-    id: "m5",
-    name: "Combiflam (Ibuprofen + Paracetamol)",
-    type: "Tablet",
-    dosage: "400mg + 325mg",
-    strength: "400mg + 325mg",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Take after food with a full glass of water",
-    instructions: "Take after food with a full glass of water",
-    customFields: {
-      drugInteractions: "Avoid with other NSAIDs, Aspirin, Anticoagulants, Peptic ulcer",
-      dosagePerKg: "Ibuprofen component: 5–10 mg/kg/dose every 6–8 hrs",
-      dosageByAge: "Adult (>12 yrs): 1 Tab BD/TID | Child: Use pediatric suspension",
-    },
-  },
-  {
-    id: "m6",
-    name: "Ketorol DT",
-    type: "Tablet",
-    dosage: "10 mg",
-    strength: "10 mg",
-    freq: "0-0-1",
-    frequency: "0-0-1",
-    duration: "As needed (SOS)",
-    timing: "After Food",
-    specificInstructions: "Dispersible in half glass of water, SOS for severe pain only",
-    instructions: "Dispersible in half glass of water, SOS for severe pain only",
-    customFields: {
-      drugInteractions: "Other NSAIDs, Aspirin, Anticoagulants, Renal disease, Asthma",
-      dosagePerKg: "0.5 mg/kg (Max 10mg per dose)",
-      dosageByAge: "Adults (>16 yrs): 10mg SOS (Max 40mg/day for <= 5 days)",
-    },
-  },
-  {
-    id: "m7",
-    name: "Pan-D (Pantoprazole + Domperidone)",
-    type: "Capsule",
-    dosage: "40 mg",
-    strength: "40 mg",
-    freq: "1-0-0",
-    frequency: "1-0-0",
-    duration: "5 days",
-    timing: "Before Food",
-    specificInstructions: "Take 30 minutes before breakfast",
-    instructions: "Take 30 minutes before breakfast",
-    customFields: {
-      drugInteractions: "Ketoconazole, Atazanavir, Clopidogrel",
-      dosagePerKg: "Adult fixed dose",
-      dosageByAge: "Adults (>12 yrs): 1 Cap empty stomach morning",
-    },
-  },
-  {
-    id: "m8",
-    name: "Omee (Omeprazole)",
-    type: "Capsule",
-    dosage: "20 mg",
-    strength: "20 mg",
-    freq: "1-0-0",
-    frequency: "1-0-0",
-    duration: "5 days",
-    timing: "Before Food",
-    specificInstructions: "Take 30 minutes before morning meal",
-    instructions: "Take 30 minutes before morning meal",
-    customFields: {
-      drugInteractions: "Clopidogrel, Diazepam, Phenytoin, Warfarin",
-      dosagePerKg: "0.7–1 mg/kg/day once daily",
-      dosageByAge: "Adult: 20mg OD empty stomach",
-    },
-  },
-  {
-    id: "m9",
-    name: "Chlorhexidine 0.2% Mouthwash",
-    type: "Mouthwash",
-    dosage: "10 ml",
-    strength: "10 ml",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "7 days",
-    timing: "After Food",
-    specificInstructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after",
-    instructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after",
-    customFields: {
-      drugInteractions: "Wait 30 mins after SLS toothpaste before rinsing",
-      dosagePerKg: "Topical oral rinse (Do not swallow)",
-      dosageByAge: "Adults & Children (>6 yrs): 10ml rinse BD",
-    },
-  },
-  {
-    id: "m10",
-    name: "Hexigel (Chlorhexidine Gluconate)",
-    type: "Gel",
-    dosage: "1%",
-    strength: "1%",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "7 days",
-    timing: "After Food",
-    specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins",
-    instructions: "Apply topically over gums after brushing; do not rinse for 30 mins",
-    customFields: {
-      drugInteractions: "Avoid immediate use with anionic toothpaste",
-      dosagePerKg: "Topical application",
-      dosageByAge: "All ages: Pea-sized amount applied gently on gums BD",
-    },
-  },
-  {
-    id: "m11",
-    name: "Candid Mouth Paint (Clotrimazole)",
-    type: "Paint",
-    dosage: "1%",
-    strength: "1%",
-    freq: "1-1-1",
-    frequency: "1-1-1",
-    duration: "7 days",
-    timing: "After Food",
-    specificInstructions: "Apply over affected oral mucosa 3 times daily",
-    instructions: "Apply over affected oral mucosa 3 times daily",
-    customFields: {
-      drugInteractions: "Minimal systemic absorption",
-      dosagePerKg: "Topical mucosal application",
-      dosageByAge: "Adults & Children: Apply 2–3 times daily",
-    },
-  },
-  {
-    id: "m12",
-    name: "Dolo 650 (Paracetamol)",
-    type: "Tablet",
-    dosage: "650 mg",
-    strength: "650 mg",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "3 days",
-    timing: "After Food",
-    specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)",
-    instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)",
-    customFields: {
-      drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin",
-      dosagePerKg: "10–15 mg/kg/dose every 6–8 hours (Max 60 mg/kg/day)",
-      dosageByAge: "Adult (>12 yrs): 500–650mg BD/TID | Child: Pediatric syrup 15mg/kg",
-    },
-  },
+  { id: "m1", name: "Amoxicillin", type: "Capsule", dosage: "500 mg", strength: "500 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Swallow whole with water", instructions: "Swallow whole with water", customFields: { drugInteractions: "Penicillin allergy, Allopurinol, Oral anticoagulants", dosagePerKg: "20–40 mg/kg/day divided every 8 hours", dosageByAge: "Adult: 500mg TID | Child (<12 yrs): 250mg TID" } },
+  { id: "m2", name: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet", dosage: "625 mg", strength: "625 mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Complete full antibiotic course", instructions: "Complete full antibiotic course", customFields: { drugInteractions: "Avoid with Methotrexate, Warfarin, or Penicillin allergy", dosagePerKg: "25–45 mg/kg/day in 2 divided doses", dosageByAge: "Adult (>12 yrs): 625mg BD | Child: Pediatric suspension as per weight" } },
+  { id: "m3", name: "Metronidazole (Flagyl)", type: "Tablet", dosage: "400 mg", strength: "400 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol completely during treatment", instructions: "Avoid alcohol completely during treatment", customFields: { drugInteractions: "Strict Alcohol contraindication (Disulfiram reaction), Warfarin, Lithium", dosagePerKg: "15–30 mg/kg/day in 3 divided doses", dosageByAge: "Adult: 400mg TID | Child: 200mg TID" } },
+  { id: "m4", name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet", dosage: "100mg + 325mg + 15mg", strength: "100mg + 325mg + 15mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take strictly after meals to avoid gastric irritation", instructions: "Take strictly after meals to avoid gastric irritation", customFields: { drugInteractions: "Avoid in Peptic Ulcer, Asthma, Renal impairment, Anticoagulants", dosagePerKg: "Not recommended for young children", dosageByAge: "Adults (>18 yrs): 1 Tab twice daily" } },
+  { id: "m5", name: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet", dosage: "400mg + 325mg", strength: "400mg + 325mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take after food with a full glass of water", instructions: "Take after food with a full glass of water", customFields: { drugInteractions: "Avoid with other NSAIDs, Aspirin, Anticoagulants, Peptic ulcer", dosagePerKg: "Ibuprofen component: 5–10 mg/kg/dose every 6–8 hrs", dosageByAge: "Adult (>12 yrs): 1 Tab BD/TID | Child: Use pediatric suspension" } },
+  { id: "m6", name: "Ketorol DT", type: "Tablet", dosage: "10 mg", strength: "10 mg", freq: "0-0-1", frequency: "0-0-1", duration: "As needed (SOS)", timing: "After Food", specificInstructions: "Dispersible in half glass of water, SOS for severe pain only", instructions: "Dispersible in half glass of water, SOS for severe pain only", customFields: { drugInteractions: "Other NSAIDs, Aspirin, Anticoagulants, Renal disease, Asthma", dosagePerKg: "0.5 mg/kg (Max 10mg per dose)", dosageByAge: "Adults (>16 yrs): 10mg SOS (Max 40mg/day for <= 5 days)" } },
+  { id: "m7", name: "Pan-D (Pantoprazole + Domperidone)", type: "Capsule", dosage: "40 mg", strength: "40 mg", freq: "1-0-0", frequency: "1-0-0", duration: "5 days", timing: "Before Food", specificInstructions: "Take 30 minutes before breakfast", instructions: "Take 30 minutes before breakfast", customFields: { drugInteractions: "Ketoconazole, Atazanavir, Clopidogrel", dosagePerKg: "Adult fixed dose", dosageByAge: "Adults (>12 yrs): 1 Cap empty stomach morning" } },
+  { id: "m8", name: "Omee (Omeprazole)", type: "Capsule", dosage: "20 mg", strength: "20 mg", freq: "1-0-0", frequency: "1-0-0", duration: "5 days", timing: "Before Food", specificInstructions: "Take 30 minutes before morning meal", instructions: "Take 30 minutes before morning meal", customFields: { drugInteractions: "Clopidogrel, Diazepam, Phenytoin, Warfarin", dosagePerKg: "0.7–1 mg/kg/day once daily", dosageByAge: "Adult: 20mg OD empty stomach" } },
+  { id: "m9", name: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash", dosage: "10 ml", strength: "10 ml", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after", instructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after", customFields: { drugInteractions: "Wait 30 mins after SLS toothpaste before rinsing", dosagePerKg: "Topical oral rinse (Do not swallow)", dosageByAge: "Adults & Children (>6 yrs): 10ml rinse BD" } },
+  { id: "m10", name: "Hexigel (Chlorhexidine Gluconate)", type: "Gel", dosage: "1%", strength: "1%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins", instructions: "Apply topically over gums after brushing; do not rinse for 30 mins", customFields: { drugInteractions: "Avoid immediate use with anionic toothpaste", dosagePerKg: "Topical application", dosageByAge: "All ages: Pea-sized amount applied gently on gums BD" } },
+  { id: "m11", name: "Candid Mouth Paint (Clotrimazole)", type: "Paint", dosage: "1%", strength: "1%", freq: "1-1-1", frequency: "1-1-1", duration: "7 days", timing: "After Food", specificInstructions: "Apply over affected oral mucosa 3 times daily", instructions: "Apply over affected oral mucosa 3 times daily", customFields: { drugInteractions: "Minimal systemic absorption", dosagePerKg: "Topical mucosal application", dosageByAge: "Adults & Children: Apply 2–3 times daily" } },
+  { id: "m12", name: "Dolo 650 (Paracetamol)", type: "Tablet", dosage: "650 mg", strength: "650 mg", freq: "1-0-1", frequency: "1-0-1", duration: "3 days", timing: "After Food", specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", customFields: { drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin", dosagePerKg: "10–15 mg/kg/dose every 6–8 hours (Max 60 mg/kg/day)", dosageByAge: "Adult (>12 yrs): 500–650mg BD/TID | Child: Pediatric syrup 15mg/kg" } },
 ];
-const DEFAULT_MEDICAL_CONDITIONS_SEED = [
-  "Diabetes", "Hypertension", "Hypotension", "Angiography", "Angioplasty",
-  "CABG", "Allergy", "Anti-platelet Therapy", "Pregnancy", "Thyroid",
-  "Anaemia", "Asthma", "Arthritis", "Epilepsy", "Hepatitis", "Carcinoma",
-  "TB", "Leprosy", "Kidney Ailment", "Lung Ailment", "Liver Ailment",
-  "Migraine", "HIV", "Dengue", "Myocardial Infarction",
-];
+const DEFAULT_MEDICAL_CONDITIONS_SEED = ["Diabetes", "Hypertension", "Hypotension", "Angiography", "Angioplasty", "CABG", "Allergy", "Anti-platelet Therapy", "Pregnancy", "Thyroid", "Anaemia", "Asthma", "Arthritis", "Epilepsy", "Hepatitis", "Carcinoma", "TB", "Leprosy", "Kidney Ailment", "Lung Ailment", "Liver Ailment", "Migraine", "HIV", "Dengue", "Myocardial Infarction"];
 
-function sortProceduresAlphabetically(
-  list: { name: string; defaultCost: number; cost: number }[]
-) {
-  return [...list].sort((a, b) =>
-    (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
-  );
+function sortProceduresAlphabetically(list: { name: string; defaultCost: number; cost: number }[]) {
+  return [...list].sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" }));
 }
+
 function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
-  return [...list].sort((a, b) =>
-    (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
-  );
+  return [...list].sort((a, b) => (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" }));
 }
 
 export function MasterEntriesPage() {
-  const [activeTab, setActiveTab] = useState<
-    "dentalLabs" | "implantLibrary" | "letterhead" | "procedures" | "medicines" | "conditions" | "medical" | "security"
-  >("dentalLabs");
+  const [activeTab, setActiveTab] = useState<"dentalLabs" | "implantLibrary" | "letterhead" | "whatsappTemplates" | "procedures" | "medicines" | "conditions" | "medical" | "security">("dentalLabs");
 
   // DENTAL LABS MASTER STATE
   const [dentalLabs, setDentalLabs] = useState<DentalLabMasterItem[]>(() => {
@@ -608,12 +149,14 @@ export function MasterEntriesPage() {
   const [newLabContact, setNewLabContact] = useState("");
   const [newLabPhone, setNewLabPhone] = useState("");
   const [newLabDays, setNewLabDays] = useState(4);
+
   const [prosthesisTypes, setProsthesisTypes] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_PROSTHESIS_TYPES;
     const saved = localStorage.getItem(PROSTHESIS_TYPES_MASTER_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_PROSTHESIS_TYPES;
   });
   const [newProsthesisName, setNewProsthesisName] = useState("");
+
   const [shadeGuide, setShadeGuide] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_SHADE_GUIDE;
     const saved = localStorage.getItem(SHADE_GUIDE_MASTER_KEY);
@@ -625,8 +168,7 @@ export function MasterEntriesPage() {
   const [letterhead, setLetterhead] = useState<TwoDoctorsLetterheadConfig>(() => {
     const base = getClinicLetterheadConfig();
     return {
-      ...DEFAULT_TWO_DOCTORS_CONFIG,
-      ...base,
+      ...DEFAULT_TWO_DOCTORS_CONFIG, ...base,
       doctor1Name: (base as any).doctor1Name || DEFAULT_TWO_DOCTORS_CONFIG.doctor1Name,
       doctor1Qualifications: (base as any).doctor1Qualifications || DEFAULT_TWO_DOCTORS_CONFIG.doctor1Qualifications,
       doctor1RegNo: (base as any).doctor1RegNo || DEFAULT_TWO_DOCTORS_CONFIG.doctor1RegNo,
@@ -640,11 +182,7 @@ export function MasterEntriesPage() {
 
   // 2. PROCEDURES & COSTS STATE
   const [procedures, setProcedures] = useState<{ name: string; defaultCost: number; cost: number }[]>(() => {
-    if (typeof window === "undefined") {
-      return sortProceduresAlphabetically(
-        MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000, cost: 1000 }))
-      );
-    }
+    if (typeof window === "undefined") return sortProceduresAlphabetically(MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000, cost: 1000 })));
     const saved = localStorage.getItem(PROCEDURES_KEY);
     if (saved) {
       try {
@@ -653,21 +191,13 @@ export function MasterEntriesPage() {
           return sortProceduresAlphabetically(
             parsed.map((item: any) => {
               const c = typeof item === "string" ? 1000 : Number(item.cost ?? item.defaultCost ?? 1000);
-              return {
-                name: typeof item === "string" ? item : item.name,
-                defaultCost: c,
-                cost: c,
-              };
+              return { name: typeof item === "string" ? item : item.name, defaultCost: c, cost: c };
             })
           );
         }
-      } catch {
-        // fallback
-      }
+      } catch {}
     }
-    return sortProceduresAlphabetically(
-      MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000, cost: 1000 }))
-    );
+    return sortProceduresAlphabetically(MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000, cost: 1000 })));
   });
   const [newProcName, setNewProcName] = useState("");
   const [newProcCost, setNewProcCost] = useState<number>(1000);
@@ -682,15 +212,12 @@ export function MasterEntriesPage() {
     const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_IMPLANT_SYSTEMS;
   });
-  
-  // NEW: 5TH LIBRARY - IMPLANT PROSTHESIS OPTIONS
   const [implantProsthesisOptions, setImplantProsthesisOptions] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_IMPLANT_PROSTHESIS;
     const saved = localStorage.getItem(IMPLANT_PROSTHESIS_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_IMPLANT_PROSTHESIS;
   });
   const [newImpProsthesis, setNewImpProsthesis] = useState("");
-
   const [boneGrafts, setBoneGrafts] = useState<BoneGraftMasterItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_BONE_GRAFTS;
     const saved = localStorage.getItem(BONE_GRAFT_LIBRARY_KEY);
@@ -726,22 +253,6 @@ export function MasterEntriesPage() {
     const saved = localStorage.getItem(IMPLANT_EXTRA_COLS_KEY);
     return saved ? JSON.parse(saved) : [];
   });
-  const [bgExtraCols, setBgExtraCols] = useState<DynamicColumn[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(BONE_GRAFT_EXTRA_COLS_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-  const [memExtraCols, setMemExtraCols] = useState<DynamicColumn[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(MEMBRANE_EXTRA_COLS_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-  const [sutureExtraCols, setSutureExtraCols] = useState<DynamicColumn[]>(() => {
-    if (typeof window === "undefined") return [];
-    const saved = localStorage.getItem(SUTURE_EXTRA_COLS_KEY);
-    return saved ? JSON.parse(saved) : [];
-  });
-
   const [impCompany, setImpCompany] = useState("");
   const [impSystem, setImpSystem] = useState("");
   const [impType, setImpType] = useState("");
@@ -750,24 +261,19 @@ export function MasterEntriesPage() {
   const [impNotes, setImpNotes] = useState("");
   const [impCustomFields, setImpCustomFields] = useState<Record<string, string>>({});
   const [editingImpId, setEditingImpId] = useState<string | null>(null);
-
   const [bgBrand, setBgBrand] = useState("");
   const [bgType, setBgType] = useState(DEFAULT_BONE_GRAFT_TYPES[0]);
   const [bgDetails, setBgDetails] = useState("");
-
   const [memBrand, setMemBrand] = useState("");
   const [memType, setMemType] = useState(DEFAULT_MEMBRANE_TYPES[0]);
   const [memDetails, setMemDetails] = useState("");
-
   const [sutCompany, setSutCompany] = useState("");
   const [sutName, setSutName] = useState("");
   const [sutType, setSutType] = useState(DEFAULT_SUTURE_TYPES[0]);
   const [sutSize, setSutSize] = useState("3-0");
   const [sutNeedle, setSutNeedle] = useState("3/8 Circle Reverse Cutting 19mm");
-
   const [activeTypeManager, setActiveTypeManager] = useState<"bg" | "mem" | "sut" | null>(null);
   const [newTypeOptionText, setNewTypeOptionText] = useState("");
-
   const [newImpColName, setNewImpColName] = useState("");
   const [showImpColModal, setShowImpColModal] = useState(false);
 
@@ -807,13 +313,10 @@ export function MasterEntriesPage() {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {
-        // fallback
-      }
+      } catch {}
     }
     return DEFAULT_FORMULARY_COLUMNS;
   });
-
   const [formularyDropdowns, setFormularyDropdowns] = useState<FormularyDropdownsConfig>(() => {
     if (typeof window === "undefined") return DEFAULT_FORMULARY_DROPDOWNS;
     const saved = localStorage.getItem(FORMULARY_DROPDOWNS_KEY);
@@ -826,19 +329,14 @@ export function MasterEntriesPage() {
           durations: Array.isArray(parsed.durations) && parsed.durations.length > 0 ? parsed.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
           timings: Array.isArray(parsed.timings) && parsed.timings.length > 0 ? parsed.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
         };
-      } catch {
-        // fallback
-      }
+      } catch {}
     }
     return DEFAULT_FORMULARY_DROPDOWNS;
   });
-  const [activeDropdownManager, setActiveDropdownManager] = useState<
-    null | "types" | "frequencies" | "durations" | "timings"
-  >(null);
+  const [activeDropdownManager, setActiveDropdownManager] = useState<null | "types" | "frequencies" | "durations" | "timings">(null);
   const [newDropdownOptionText, setNewDropdownOptionText] = useState("");
   const [editingDropdownIdx, setEditingDropdownIdx] = useState<number | null>(null);
   const [editingDropdownText, setEditingDropdownText] = useState("");
-
   const [isColumnManagerOpen, setIsColumnManagerOpen] = useState(false);
   const [newColLabel, setNewColLabel] = useState("");
   const [newColShowInRx, setNewColShowInRx] = useState(true);
@@ -854,7 +352,6 @@ export function MasterEntriesPage() {
   const [newPwdInput, setNewPwdInput] = useState("");
   const [confirmPwdInput, setConfirmPwdInput] = useState("");
   const [pwdSuccess, setPwdSuccess] = useState(false);
-
   const [actualStaffPin, setActualStaffPin] = useState(() => {
     if (typeof window === "undefined") return "CLINIC123";
     return localStorage.getItem(STAFF_PIN_KEY) || "CLINIC123";
@@ -864,30 +361,36 @@ export function MasterEntriesPage() {
   const [confirmPinInput, setConfirmPinInput] = useState("");
   const [pinSuccess, setPinSuccess] = useState(false);
 
+  // 8. MASTER WHATSAPP TEMPLATES STATE
+  const [whatsappTemplates, setWhatsappTemplates] = useState<Record<WhatsAppTemplateKey, WhatsAppTemplateConfig>>(() => {
+    return getLocalWhatsAppTemplates();
+  });
+  const [editingWaKey, setEditingWaKey] = useState<WhatsAppTemplateKey>("registration_welcome");
+  const [waCategoryFilter, setWaCategoryFilter] = useState<"All" | "Registration" | "Appointment" | "Post-Op" | "Billing">("All");
+  const [waSaveSuccess, setWaSaveSuccess] = useState(false);
+  const [previewValues, setPreviewValues] = useState<Record<string, string>>({
+    patientName: "Hrishi Ghule", registrationId: "2026-09-5781", regDate: "09-Oct-2026",
+    clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+    mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai", phone: "+91 90678 01333",
+    referrerName: "Dr. Thorat", date: "12-Oct-2026", timeSlot: "10:30 AM", doctor: "Dr. Hrishikesh Ghule (M.D.S)",
+    purpose: "Root Canal Treatment (#16)", billNo: "BILL-2026-0042", consultationFee: "200",
+    iopaFee: "• IOPA Radiographs: ₹200\n", itemsList: "  • RCT Molar: ₹2000\n", totalAmount: "2400",
+    paidAmount: "1500", balanceDue: "900", upiLink: "upi://pay?pa=9067801333@upi&pn=Dr%20Ghule%20Dental%20Care&am=900&cu=INR", upiId: "9067801333@upi"
+  });
+
   const normalizeMedicineRecord = (raw: any, idx: number): MasterMedicineRecord => {
     const dosageVal = raw.dosage || raw.strength || "Standard";
     const freqVal = raw.freq || raw.frequency || "1-0-1";
     const specInst = raw.specificInstructions ?? raw.instructions ?? "";
     const timingVal = raw.timing || "After Food";
-
     const custom: Record<string, string> = { ...(raw.customFields || {}) };
     if (raw.drugInteractions && !custom.drugInteractions) custom.drugInteractions = raw.drugInteractions;
     if (raw.dosagePerKg && !custom.dosagePerKg) custom.dosagePerKg = raw.dosagePerKg;
     if (raw.dosageByAge && !custom.dosageByAge) custom.dosageByAge = raw.dosageByAge;
-
     return {
-      id: raw.id || `med_${Date.now()}_${idx}`,
-      name: raw.name || "",
-      type: raw.type || "Tablet",
-      dosage: dosageVal,
-      strength: dosageVal,
-      freq: freqVal,
-      frequency: freqVal,
-      duration: raw.duration || "5 days",
-      timing: timingVal,
-      specificInstructions: specInst,
-      instructions: specInst,
-      customFields: custom,
+      id: raw.id || `med_${Date.now()}_${idx}`, name: raw.name || "", type: raw.type || "Tablet",
+      dosage: dosageVal, strength: dosageVal, freq: freqVal, frequency: freqVal, duration: raw.duration || "5 days",
+      timing: timingVal, specificInstructions: specInst, instructions: specInst, customFields: custom,
     };
   };
 
@@ -900,13 +403,10 @@ export function MasterEntriesPage() {
         if (Array.isArray(parsed) && parsed.length > 0) {
           return sortMedicinesAlphabetically(parsed.map((m, i) => normalizeMedicineRecord(m, i)));
         }
-      } catch {
-        // fallback
-      }
+      } catch {}
     }
     return sortMedicinesAlphabetically(DEFAULT_MEDICINES);
   });
-
   const [editingMedIndex, setEditingMedIndex] = useState<number | null>(null);
   const [medName, setMedName] = useState("");
   const [medType, setMedType] = useState("Tablet");
@@ -917,112 +417,46 @@ export function MasterEntriesPage() {
   const [medSpecificInstructions, setMedSpecificInstructions] = useState("");
   const [medCustomFields, setMedCustomFields] = useState<Record<string, string>>({});
   const [medSearch, setMedSearch] = useState("");
-
   const medFormRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     async function loadCloudSettings() {
       try {
+        const cloudWa = await syncWhatsAppTemplatesFromCloud();
+        if (cloudWa) setWhatsappTemplates(cloudWa);
+
         const { data, error } = await supabase.from("clinic_settings").select("*");
         if (!error && data) {
           data.forEach((row: any) => {
-            if (row.key === "dental_labs" && Array.isArray(row.value)) {
-              setDentalLabs(row.value);
-              localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "prosthesis_types" && Array.isArray(row.value)) {
-              setProsthesisTypes(row.value);
-              localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "shade_guide" && Array.isArray(row.value)) {
-              setShadeGuide(row.value);
-              localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(row.value));
-            }
+            if (row.key === "dental_labs" && Array.isArray(row.value)) { setDentalLabs(row.value); localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(row.value)); }
+            if (row.key === "prosthesis_types" && Array.isArray(row.value)) { setProsthesisTypes(row.value); localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(row.value)); }
+            if (row.key === "shade_guide" && Array.isArray(row.value)) { setShadeGuide(row.value); localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(row.value)); }
             if (row.key === "letterhead" && row.value) {
               const val = row.value;
               setLetterhead((prev) => ({
-                ...prev,
-                ...val,
-                doctor1Name: val.doctor1Name || prev.doctor1Name,
-                doctor1Qualifications: val.doctor1Qualifications || prev.doctor1Qualifications,
-                doctor1RegNo: val.doctor1RegNo || prev.doctor1RegNo,
-                doctor2Name: val.doctor2Name || prev.doctor2Name,
-                doctor2Qualifications: val.doctor2Qualifications || prev.doctor2Qualifications,
-                doctor2RegNo: val.doctor2RegNo || prev.doctor2RegNo,
+                ...prev, ...val,
+                doctor1Name: val.doctor1Name || prev.doctor1Name, doctor1Qualifications: val.doctor1Qualifications || prev.doctor1Qualifications,
+                doctor1RegNo: val.doctor1RegNo || prev.doctor1RegNo, doctor2Name: val.doctor2Name || prev.doctor2Name,
+                doctor2Qualifications: val.doctor2Qualifications || prev.doctor2Qualifications, doctor2RegNo: val.doctor2RegNo || prev.doctor2RegNo,
                 timings: val.timings || "10:00 AM - 07:00 PM (Sunday Closed)",
               }));
               setClinicLetterheadConfig(val);
             }
             if (row.key === "procedures" && Array.isArray(row.value)) {
-              const normalized = sortProceduresAlphabetically(
-                row.value.map((item: any) => {
-                  const c = typeof item === "string" ? 1000 : Number(item.cost ?? item.defaultCost ?? 1000);
-                  return {
-                    name: typeof item === "string" ? item : item.name,
-                    defaultCost: c,
-                    cost: c,
-                  };
-                })
-              );
-              setProcedures(normalized);
-              localStorage.setItem(PROCEDURES_KEY, JSON.stringify(normalized));
+              const normalized = sortProceduresAlphabetically(row.value.map((item: any) => { const c = typeof item === "string" ? 1000 : Number(item.cost ?? item.defaultCost ?? 1000); return { name: typeof item === "string" ? item : item.name, defaultCost: c, cost: c }; }));
+              setProcedures(normalized); localStorage.setItem(PROCEDURES_KEY, JSON.stringify(normalized));
             }
-            if (row.key === "implant_library" && Array.isArray(row.value)) {
-              setImplantSystems(row.value);
-              localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "implant_prosthesis_options" && Array.isArray(row.value)) {
-              setImplantProsthesisOptions(row.value);
-              localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "bone_graft_library" && Array.isArray(row.value)) {
-              setBoneGrafts(row.value);
-              localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "membrane_library" && Array.isArray(row.value)) {
-              setMembranes(row.value);
-              localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "suture_library" && Array.isArray(row.value)) {
-              setSutures(row.value);
-              localStorage.setItem(SUTURE_LIBRARY_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "bg_types" && Array.isArray(row.value)) {
-              setBoneGraftTypes(row.value);
-              localStorage.setItem(BONE_GRAFT_TYPES_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "mem_types" && Array.isArray(row.value)) {
-              setMembraneTypes(row.value);
-              localStorage.setItem(MEMBRANE_TYPES_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "suture_types" && Array.isArray(row.value)) {
-              setSutureTypes(row.value);
-              localStorage.setItem(SUTURE_TYPES_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "implant_extra_cols" && Array.isArray(row.value)) {
-              setImplantExtraCols(row.value);
-              localStorage.setItem(IMPLANT_EXTRA_COLS_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "bg_extra_cols" && Array.isArray(row.value)) {
-              setBgExtraCols(row.value);
-              localStorage.setItem(BONE_GRAFT_EXTRA_COLS_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "mem_extra_cols" && Array.isArray(row.value)) {
-              setMemExtraCols(row.value);
-              localStorage.setItem(MEMBRANE_EXTRA_COLS_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "conditions" && Array.isArray(row.value)) {
-              setConditions(row.value);
-              localStorage.setItem(CONDITIONS_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "medical" && Array.isArray(row.value)) {
-              setMedicalConditions(row.value);
-              localStorage.setItem(MEDICAL_KEY, JSON.stringify(row.value));
-            }
-            if (row.key === "formulary_columns" && Array.isArray(row.value)) {
-              setFormularyColumns(row.value);
-              localStorage.setItem(FORMULARY_COLUMNS_KEY, JSON.stringify(row.value));
-            }
+            if (row.key === "implant_library" && Array.isArray(row.value)) { setImplantSystems(row.value); localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(row.value)); }
+            if (row.key === "implant_prosthesis_options" && Array.isArray(row.value)) { setImplantProsthesisOptions(row.value); localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(row.value)); }
+            if (row.key === "bone_graft_library" && Array.isArray(row.value)) { setBoneGrafts(row.value); localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(row.value)); }
+            if (row.key === "membrane_library" && Array.isArray(row.value)) { setMembranes(row.value); localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(row.value)); }
+            if (row.key === "suture_library" && Array.isArray(row.value)) { setSutures(row.value); localStorage.setItem(SUTURE_LIBRARY_KEY, JSON.stringify(row.value)); }
+            if (row.key === "bg_types" && Array.isArray(row.value)) { setBoneGraftTypes(row.value); localStorage.setItem(BONE_GRAFT_TYPES_KEY, JSON.stringify(row.value)); }
+            if (row.key === "mem_types" && Array.isArray(row.value)) { setMembraneTypes(row.value); localStorage.setItem(MEMBRANE_TYPES_KEY, JSON.stringify(row.value)); }
+            if (row.key === "suture_types" && Array.isArray(row.value)) { setSutureTypes(row.value); localStorage.setItem(SUTURE_TYPES_KEY, JSON.stringify(row.value)); }
+            if (row.key === "conditions" && Array.isArray(row.value)) { setConditions(row.value); localStorage.setItem(CONDITIONS_KEY, JSON.stringify(row.value)); }
+            if (row.key === "medical" && Array.isArray(row.value)) { setMedicalConditions(row.value); localStorage.setItem(MEDICAL_KEY, JSON.stringify(row.value)); }
+            if (row.key === "formulary_columns" && Array.isArray(row.value)) { setFormularyColumns(row.value); localStorage.setItem(FORMULARY_COLUMNS_KEY, JSON.stringify(row.value)); }
             if (row.key === "formulary_dropdowns" && row.value && typeof row.value === "object") {
               const mergedDropdowns: FormularyDropdownsConfig = {
                 types: Array.isArray(row.value.types) && row.value.types.length > 0 ? row.value.types : DEFAULT_FORMULARY_DROPDOWNS.types,
@@ -1030,25 +464,14 @@ export function MasterEntriesPage() {
                 durations: Array.isArray(row.value.durations) && row.value.durations.length > 0 ? row.value.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
                 timings: Array.isArray(row.value.timings) && row.value.timings.length > 0 ? row.value.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
               };
-              setFormularyDropdowns(mergedDropdowns);
-              localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(mergedDropdowns));
+              setFormularyDropdowns(mergedDropdowns); localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(mergedDropdowns));
             }
             if (row.key === "medicines" && Array.isArray(row.value)) {
-              const normalizedMeds = sortMedicinesAlphabetically(
-                row.value.map((m: any, i: number) => normalizeMedicineRecord(m, i))
-              );
-              setMedicines(normalizedMeds);
-              localStorage.setItem(MEDICINES_KEY, JSON.stringify(normalizedMeds));
-              localStorage.setItem(MEDICINES_DATA_KEY, JSON.stringify(normalizedMeds));
+              const normalizedMeds = sortMedicinesAlphabetically(row.value.map((m: any, i: number) => normalizeMedicineRecord(m, i)));
+              setMedicines(normalizedMeds); localStorage.setItem(MEDICINES_KEY, JSON.stringify(normalizedMeds)); localStorage.setItem(MEDICINES_DATA_KEY, JSON.stringify(normalizedMeds));
             }
-            if (row.key === "admin_password" && typeof row.value === "string") {
-              setActualAdminPassword(row.value);
-              localStorage.setItem(ADMIN_PASSWORD_KEY, row.value);
-            }
-            if (row.key === "staff_pin" && typeof row.value === "string") {
-              setActualStaffPin(row.value);
-              localStorage.setItem(STAFF_PIN_KEY, row.value);
-            }
+            if (row.key === "admin_password" && typeof row.value === "string") { setActualAdminPassword(row.value); localStorage.setItem(ADMIN_PASSWORD_KEY, row.value); }
+            if (row.key === "staff_pin" && typeof row.value === "string") { setActualStaffPin(row.value); localStorage.setItem(STAFF_PIN_KEY, row.value); }
           });
         }
       } catch (e) {
@@ -1060,116 +483,120 @@ export function MasterEntriesPage() {
 
   const syncSettingToCloud = async (key: string, value: any) => {
     try {
-      await supabase.from("clinic_settings").upsert({
-        key,
-        value,
-        updated_at: new Date().toISOString(),
-      });
+      await supabase.from("clinic_settings").upsert({ key, value, updated_at: new Date().toISOString() });
     } catch (e) {
       console.error(`Failed to push ${key} to cloud:`, e);
+    }
+  };
+
+  // WhatsApp Templates Handlers
+  const currentWaTemplate = whatsappTemplates[editingWaKey] || DEFAULT_WHATSAPP_TEMPLATES[editingWaKey];
+
+  const handleUpdateCurrentWaTemplateText = (newText: string) => {
+    const updated = {
+      ...whatsappTemplates,
+      [editingWaKey]: {
+        ...currentWaTemplate,
+        template: newText,
+      },
+    };
+    setWhatsappTemplates(updated);
+  };
+
+  const handleInsertWaVariable = (varName: string) => {
+    const tag = `{{${varName}}}`;
+    const newText = (currentWaTemplate.template || "") + tag;
+    handleUpdateCurrentWaTemplateText(newText);
+  };
+
+  const handleSaveWaTemplates = async () => {
+    await upsertWhatsAppTemplatesToCloud(whatsappTemplates);
+    setWaSaveSuccess(true);
+    setTimeout(() => setWaSaveSuccess(false), 3000);
+  };
+
+  const handleResetCurrentWaTemplate = () => {
+    if (confirm(`Reset "${currentWaTemplate.title}" to standard clinic default?`)) {
+      const updated = {
+        ...whatsappTemplates,
+        [editingWaKey]: DEFAULT_WHATSAPP_TEMPLATES[editingWaKey],
+      };
+      setWhatsappTemplates(updated);
+    }
+  };
+
+  const handleResetAllWaTemplates = async () => {
+    if (confirm("Reset ALL 10 WhatsApp templates to original clinic defaults?")) {
+      setWhatsappTemplates(DEFAULT_WHATSAPP_TEMPLATES);
+      await upsertWhatsAppTemplatesToCloud(DEFAULT_WHATSAPP_TEMPLATES);
+      alert("All WhatsApp templates successfully reset to factory defaults.");
     }
   };
 
   // Lab Partner Handlers
   const handleAddDentalLab = async () => {
     if (!newLabName.trim()) return;
-    const item: DentalLabMasterItem = {
-      id: `lab_${Date.now()}`,
-      name: newLabName.trim(),
-      contactPerson: newLabContact.trim() || undefined,
-      phone: newLabPhone.trim() || undefined,
-      turnaroundDays: Number(newLabDays) || 4,
-    };
+    const item: DentalLabMasterItem = { id: `lab_${Date.now()}`, name: newLabName.trim(), contactPerson: newLabContact.trim() || undefined, phone: newLabPhone.trim() || undefined, turnaroundDays: Number(newLabDays) || 4 };
     const updated = [...dentalLabs, item];
-    setDentalLabs(updated);
-    localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("dental_labs", updated);
-    setNewLabName("");
-    setNewLabContact("");
-    setNewLabPhone("");
-    setNewLabDays(4);
+    setDentalLabs(updated); localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated)); await syncSettingToCloud("dental_labs", updated);
+    setNewLabName(""); setNewLabContact(""); setNewLabPhone(""); setNewLabDays(4);
   };
 
   const handleDeleteDentalLab = async (id: string) => {
     if (!confirm("Delete this dental laboratory partner from master list?")) return;
     const updated = dentalLabs.filter((l) => l.id !== id);
-    setDentalLabs(updated);
-    localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("dental_labs", updated);
+    setDentalLabs(updated); localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated)); await syncSettingToCloud("dental_labs", updated);
   };
 
-  // Prosthesis Type Handlers (General / Labs)
   const handleAddProsthesisType = async () => {
     if (!newProsthesisName.trim()) return;
     const val = newProsthesisName.trim();
     if (prosthesisTypes.includes(val)) return;
     const updated = [...prosthesisTypes, val];
-    setProsthesisTypes(updated);
-    localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("prosthesis_types", updated);
+    setProsthesisTypes(updated); localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(updated)); await syncSettingToCloud("prosthesis_types", updated);
     setNewProsthesisName("");
   };
 
   const handleDeleteProsthesisType = async (val: string) => {
     const updated = prosthesisTypes.filter((p) => p !== val);
-    setProsthesisTypes(updated);
-    localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("prosthesis_types", updated);
+    setProsthesisTypes(updated); localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(updated)); await syncSettingToCloud("prosthesis_types", updated);
   };
 
-  // Shade Guide Handlers
   const handleAddShade = async () => {
     if (!newShadeName.trim()) return;
     const val = newShadeName.trim();
     if (shadeGuide.includes(val)) return;
     const updated = [...shadeGuide, val];
-    setShadeGuide(updated);
-    localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("shade_guide", updated);
+    setShadeGuide(updated); localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(updated)); await syncSettingToCloud("shade_guide", updated);
     setNewShadeName("");
   };
 
   const handleDeleteShade = async (val: string) => {
     const updated = shadeGuide.filter((s) => s !== val);
-    setShadeGuide(updated);
-    localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("shade_guide", updated);
+    setShadeGuide(updated); localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(updated)); await syncSettingToCloud("shade_guide", updated);
   };
 
-  // Procedures Handlers
   const saveProceduresList = async (updated: { name: string; defaultCost: number; cost: number }[]) => {
     const sorted = sortProceduresAlphabetically(updated);
-    setProcedures(sorted);
-    localStorage.setItem(PROCEDURES_KEY, JSON.stringify(sorted));
-    await syncSettingToCloud("procedures", sorted);
+    setProcedures(sorted); localStorage.setItem(PROCEDURES_KEY, JSON.stringify(sorted)); await syncSettingToCloud("procedures", sorted);
   };
 
   const handleAddProcedure = async () => {
     if (!newProcName.trim()) return;
     const costVal = Number(newProcCost) || 0;
-    const updated = [
-      ...procedures,
-      { name: newProcName.trim(), defaultCost: costVal, cost: costVal },
-    ];
-    await saveProceduresList(updated);
-    setNewProcName("");
-    setNewProcCost(1000);
+    const updated = [...procedures, { name: newProcName.trim(), defaultCost: costVal, cost: costVal }];
+    await saveProceduresList(updated); setNewProcName(""); setNewProcCost(1000);
   };
 
   const handleStartEditProc = (idx: number) => {
-    setEditingProcIdx(idx);
-    setEditProcName(procedures[idx].name);
-    setEditProcCost(procedures[idx].defaultCost);
+    setEditingProcIdx(idx); setEditProcName(procedures[idx].name); setEditProcCost(procedures[idx].defaultCost);
   };
 
   const handleSaveEditProc = async (idx: number) => {
     if (!editProcName.trim()) return;
     const costVal = Number(editProcCost) || 0;
-    const updated = procedures.map((p, i) =>
-      i === idx ? { name: editProcName.trim(), defaultCost: costVal, cost: costVal } : p
-    );
-    setEditingProcIdx(null);
-    await saveProceduresList(updated);
+    const updated = procedures.map((p, i) => i === idx ? { name: editProcName.trim(), defaultCost: costVal, cost: costVal } : p);
+    setEditingProcIdx(null); await saveProceduresList(updated);
   };
 
   const handleDeleteProcedure = async (idx: number) => {
@@ -1177,231 +604,106 @@ export function MasterEntriesPage() {
     await saveProceduresList(updated);
   };
 
-  // Security Handlers
   const handleUpdatePassword = async () => {
-    if (currentPwdInput !== actualAdminPassword) {
-      alert("Current Master Password is incorrect.");
-      return;
-    }
-    if (newPwdInput.length < 4) {
-      alert("New password must be at least 4 characters long.");
-      return;
-    }
-    if (newPwdInput !== confirmPwdInput) {
-      alert("New passwords do not match.");
-      return;
-    }
-    setActualAdminPassword(newPwdInput);
-    localStorage.setItem(ADMIN_PASSWORD_KEY, newPwdInput);
-    await syncSettingToCloud("admin_password", newPwdInput);
-    setPwdSuccess(true);
-    setCurrentPwdInput("");
-    setNewPwdInput("");
-    setConfirmPwdInput("");
-    setTimeout(() => setPwdSuccess(false), 3000);
+    if (currentPwdInput !== actualAdminPassword) { alert("Current Master Password is incorrect."); return; }
+    if (newPwdInput.length < 4) { alert("New password must be at least 4 characters long."); return; }
+    if (newPwdInput !== confirmPwdInput) { alert("New passwords do not match."); return; }
+    setActualAdminPassword(newPwdInput); localStorage.setItem(ADMIN_PASSWORD_KEY, newPwdInput); await syncSettingToCloud("admin_password", newPwdInput);
+    setPwdSuccess(true); setCurrentPwdInput(""); setNewPwdInput(""); setConfirmPwdInput(""); setTimeout(() => setPwdSuccess(false), 3000);
   };
 
   const handleUpdateStaffPin = async () => {
-    if (adminAuthForPinInput !== actualAdminPassword) {
-      alert("Admin Master Password is required to authorize changing the Staff PIN.");
-      return;
-    }
-    if (newPinInput.length < 4) {
-      alert("New PIN must be at least 4 characters long.");
-      return;
-    }
-    if (newPinInput !== confirmPinInput) {
-      alert("New PINs do not match.");
-      return;
-    }
-    setActualStaffPin(newPinInput);
-    localStorage.setItem(STAFF_PIN_KEY, newPinInput);
-    await syncSettingToCloud("staff_pin", newPinInput);
-    setPinSuccess(true);
-    setAdminAuthForPinInput("");
-    setNewPinInput("");
-    setConfirmPinInput("");
-    setTimeout(() => setPinSuccess(false), 3000);
+    if (adminAuthForPinInput !== actualAdminPassword) { alert("Admin Master Password is required to authorize changing the Staff PIN."); return; }
+    if (newPinInput.length < 4) { alert("New PIN must be at least 4 characters long."); return; }
+    if (newPinInput !== confirmPinInput) { alert("New PINs do not match."); return; }
+    setActualStaffPin(newPinInput); localStorage.setItem(STAFF_PIN_KEY, newPinInput); await syncSettingToCloud("staff_pin", newPinInput);
+    setPinSuccess(true); setAdminAuthForPinInput(""); setNewPinInput(""); setConfirmPinInput(""); setTimeout(() => setPinSuccess(false), 3000);
   };
 
-  // Letterhead Handlers
   const handleSaveLetterhead = async () => {
     const mergedDocName = `${letterhead.doctor1Name || "Dr. Hrishikesh Ghule"} · ${letterhead.doctor2Name || "Dr. Ashwini Shep Ghule"}`;
     const mergedRegNo = `${letterhead.doctor1RegNo || "A-16133"} / ${letterhead.doctor2RegNo || "A-35976"}`.replace(/Reg\. No:\s*/g, "Reg. No: ");
-
-    const updatedConfig: TwoDoctorsLetterheadConfig = {
-      ...letterhead,
-      doctorName: mergedDocName,
-      regNumber: mergedRegNo,
-    };
-
-    setLetterhead(updatedConfig);
-    setClinicLetterheadConfig(updatedConfig);
-    await syncSettingToCloud("letterhead", updatedConfig);
-    setLetterheadSaved(true);
-    setTimeout(() => setLetterheadSaved(false), 3000);
+    const updatedConfig: TwoDoctorsLetterheadConfig = { ...letterhead, doctorName: mergedDocName, regNumber: mergedRegNo };
+    setLetterhead(updatedConfig); setClinicLetterheadConfig(updatedConfig); await syncSettingToCloud("letterhead", updatedConfig);
+    setLetterheadSaved(true); setTimeout(() => setLetterheadSaved(false), 3000);
   };
 
   const handleResetLetterhead = async () => {
     if (confirm("Reset letterhead settings to factory defaults?")) {
-      setLetterhead(DEFAULT_TWO_DOCTORS_CONFIG);
-      setClinicLetterheadConfig(DEFAULT_TWO_DOCTORS_CONFIG);
-      await syncSettingToCloud("letterhead", DEFAULT_TWO_DOCTORS_CONFIG);
+      setLetterhead(DEFAULT_TWO_DOCTORS_CONFIG); setClinicLetterheadConfig(DEFAULT_TWO_DOCTORS_CONFIG); await syncSettingToCloud("letterhead", DEFAULT_TWO_DOCTORS_CONFIG);
     }
   };
 
-  // Implant Library Handlers
   const handleSaveImplantSystem = async () => {
-    if (!impCompany.trim() || !impSystem.trim()) {
-      alert("Please enter both Implant Company and Implant System name.");
-      return;
-    }
+    if (!impCompany.trim() || !impSystem.trim()) { alert("Please enter both Implant Company and Implant System name."); return; }
     const item: ImplantSystemMasterItem = {
-      id: editingImpId || `imp_${Date.now()}`,
-      companyName: impCompany.trim(),
-      implantSystem: impSystem.trim(),
-      implantType: impType.trim(),
-      sizes: impSizes.trim(),
-      abutmentTypes: impAbutments.trim(),
-      notes: impNotes.trim(),
-      customFields: { ...impCustomFields },
+      id: editingImpId || `imp_${Date.now()}`, companyName: impCompany.trim(), implantSystem: impSystem.trim(), implantType: impType.trim(),
+      sizes: impSizes.trim(), abutmentTypes: impAbutments.trim(), notes: impNotes.trim(), customFields: { ...impCustomFields },
     };
     let updated: ImplantSystemMasterItem[];
-    if (editingImpId) {
-      updated = implantSystems.map((m) => (m.id === editingImpId ? item : m));
-    } else {
-      updated = [...implantSystems, item];
-    }
-    setImplantSystems(updated);
-    localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("implant_library", updated);
-
-    setImpCompany("");
-    setImpSystem("");
-    setImpType("");
-    setImpSizes("");
-    setImpAbutments("");
-    setImpNotes("");
-    setImpCustomFields({});
-    setEditingImpId(null);
+    if (editingImpId) { updated = implantSystems.map((m) => (m.id === editingImpId ? item : m)); } else { updated = [...implantSystems, item]; }
+    setImplantSystems(updated); localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(updated)); await syncSettingToCloud("implant_library", updated);
+    setImpCompany(""); setImpSystem(""); setImpType(""); setImpSizes(""); setImpAbutments(""); setImpNotes(""); setImpCustomFields({}); setEditingImpId(null);
   };
 
   const handleDeleteImplantSystem = async (id: string) => {
     if (!confirm("Delete this implant system from library?")) return;
     const updated = implantSystems.filter((m) => m.id !== id);
-    setImplantSystems(updated);
-    localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("implant_library", updated);
+    setImplantSystems(updated); localStorage.setItem(IMPLANT_LIBRARY_KEY, JSON.stringify(updated)); await syncSettingToCloud("implant_library", updated);
   };
 
-  const handleAddImplantExtraCol = async () => {
-    if (!newImpColName.trim()) return;
-    const colId = `col_${Date.now()}`;
-    const updated = [...implantExtraCols, { id: colId, label: newImpColName.trim() }];
-    setImplantExtraCols(updated);
-    localStorage.setItem(IMPLANT_EXTRA_COLS_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("implant_extra_cols", updated);
-    setNewImpColName("");
-    setShowImpColModal(false);
-  };
-
-  const handleDeleteImplantExtraCol = async (colId: string) => {
-    if (!confirm("Delete this parameter column from the Implant library?")) return;
-    const updated = implantExtraCols.filter((c) => c.id !== colId);
-    setImplantExtraCols(updated);
-    localStorage.setItem(IMPLANT_EXTRA_COLS_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("implant_extra_cols", updated);
-  };
-
-  // Implant Prosthesis Options Handlers
   const handleAddImpProsthesis = async () => {
     if (!newImpProsthesis.trim()) return;
     const val = newImpProsthesis.trim();
     if (implantProsthesisOptions.includes(val)) return;
     const updated = [...implantProsthesisOptions, val];
-    setImplantProsthesisOptions(updated);
-    localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("implant_prosthesis_options", updated);
+    setImplantProsthesisOptions(updated); localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(updated)); await syncSettingToCloud("implant_prosthesis_options", updated);
     setNewImpProsthesis("");
   };
 
   const handleDeleteImpProsthesis = async (val: string) => {
     if (!confirm(`Delete "${val}" from Prosthesis Options?`)) return;
     const updated = implantProsthesisOptions.filter((p) => p !== val);
-    setImplantProsthesisOptions(updated);
-    localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("implant_prosthesis_options", updated);
+    setImplantProsthesisOptions(updated); localStorage.setItem(IMPLANT_PROSTHESIS_KEY, JSON.stringify(updated)); await syncSettingToCloud("implant_prosthesis_options", updated);
   };
 
   const handleAddBoneGraft = async () => {
     if (!bgBrand.trim()) return;
-    const item: BoneGraftMasterItem = {
-      id: `bg_${Date.now()}`,
-      brand: bgBrand.trim(),
-      type: bgType.trim(),
-      details: bgDetails.trim(),
-    };
+    const item: BoneGraftMasterItem = { id: `bg_${Date.now()}`, brand: bgBrand.trim(), type: bgType.trim(), details: bgDetails.trim() };
     const updated = [...boneGrafts, item];
-    setBoneGrafts(updated);
-    localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("bone_graft_library", updated);
-    setBgBrand("");
-    setBgDetails("");
+    setBoneGrafts(updated); localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(updated)); await syncSettingToCloud("bone_graft_library", updated);
+    setBgBrand(""); setBgDetails("");
   };
 
   const handleDeleteBoneGraft = async (id: string) => {
     const updated = boneGrafts.filter((m) => m.id !== id);
-    setBoneGrafts(updated);
-    localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("bone_graft_library", updated);
+    setBoneGrafts(updated); localStorage.setItem(BONE_GRAFT_LIBRARY_KEY, JSON.stringify(updated)); await syncSettingToCloud("bone_graft_library", updated);
   };
 
   const handleAddMembrane = async () => {
     if (!memBrand.trim()) return;
-    const item: MembraneMasterItem = {
-      id: `mem_${Date.now()}`,
-      brand: memBrand.trim(),
-      type: memType.trim(),
-      details: memDetails.trim(),
-    };
+    const item: MembraneMasterItem = { id: `mem_${Date.now()}`, brand: memBrand.trim(), type: memType.trim(), details: memDetails.trim() };
     const updated = [...membranes, item];
-    setMembranes(updated);
-    localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("membrane_library", updated);
-    setMemBrand("");
-    setMemDetails("");
+    setMembranes(updated); localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(updated)); await syncSettingToCloud("membrane_library", updated);
+    setMemBrand(""); setMemDetails("");
   };
 
   const handleDeleteMembrane = async (id: string) => {
     const updated = membranes.filter((m) => m.id !== id);
-    setMembranes(updated);
-    localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("membrane_library", updated);
+    setMembranes(updated); localStorage.setItem(MEMBRANE_LIBRARY_KEY, JSON.stringify(updated)); await syncSettingToCloud("membrane_library", updated);
   };
 
   const handleAddSuture = async () => {
     if (!sutName.trim()) return;
-    const item: SutureMasterItem = {
-      id: `sut_${Date.now()}`,
-      company: sutCompany.trim() || "Standard",
-      name: sutName.trim(),
-      type: sutType,
-      size: sutSize.trim(),
-      needleProfile: sutNeedle.trim(),
-    };
+    const item: SutureMasterItem = { id: `sut_${Date.now()}`, company: sutCompany.trim() || "Standard", name: sutName.trim(), type: sutType, size: sutSize.trim(), needleProfile: sutNeedle.trim() };
     const updated = [...sutures, item];
-    setSutures(updated);
-    localStorage.setItem(SUTURE_LIBRARY_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("suture_library", updated);
-    setSutName("");
-    setSutCompany("");
+    setSutures(updated); localStorage.setItem(SUTURE_LIBRARY_KEY, JSON.stringify(updated)); await syncSettingToCloud("suture_library", updated);
+    setSutName(""); setSutCompany("");
   };
 
   const handleDeleteSuture = async (id: string) => {
     const updated = sutures.filter((s) => s.id !== id);
-    setSutures(updated);
-    localStorage.setItem(SUTURE_LIBRARY_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("suture_library", updated);
+    setSutures(updated); localStorage.setItem(SUTURE_LIBRARY_KEY, JSON.stringify(updated)); await syncSettingToCloud("suture_library", updated);
   };
 
   const handleAddTypeOption = async (category: "bg" | "mem" | "sut") => {
@@ -1409,22 +711,13 @@ export function MasterEntriesPage() {
     if (!text) return;
     if (category === "bg") {
       const updated = Array.from(new Set([...boneGraftTypes, text]));
-      setBoneGraftTypes(updated);
-      localStorage.setItem(BONE_GRAFT_TYPES_KEY, JSON.stringify(updated));
-      await syncSettingToCloud("bg_types", updated);
-      setBgType(text);
+      setBoneGraftTypes(updated); localStorage.setItem(BONE_GRAFT_TYPES_KEY, JSON.stringify(updated)); await syncSettingToCloud("bg_types", updated); setBgType(text);
     } else if (category === "mem") {
       const updated = Array.from(new Set([...membraneTypes, text]));
-      setMembraneTypes(updated);
-      localStorage.setItem(MEMBRANE_TYPES_KEY, JSON.stringify(updated));
-      await syncSettingToCloud("mem_types", updated);
-      setMemType(text);
+      setMembraneTypes(updated); localStorage.setItem(MEMBRANE_TYPES_KEY, JSON.stringify(updated)); await syncSettingToCloud("mem_types", updated); setMemType(text);
     } else {
       const updated = Array.from(new Set([...sutureTypes, text]));
-      setSutureTypes(updated);
-      localStorage.setItem(SUTURE_TYPES_KEY, JSON.stringify(updated));
-      await syncSettingToCloud("suture_types", updated);
-      setSutType(text);
+      setSutureTypes(updated); localStorage.setItem(SUTURE_TYPES_KEY, JSON.stringify(updated)); await syncSettingToCloud("suture_types", updated); setSutType(text);
     }
     setNewTypeOptionText("");
   };
@@ -1433,41 +726,30 @@ export function MasterEntriesPage() {
     if (!confirm(`Delete "${optToRemove}" from dropdown options?`)) return;
     if (category === "bg") {
       const updated = boneGraftTypes.filter((t) => t !== optToRemove);
-      setBoneGraftTypes(updated);
-      localStorage.setItem(BONE_GRAFT_TYPES_KEY, JSON.stringify(updated));
-      await syncSettingToCloud("bg_types", updated);
+      setBoneGraftTypes(updated); localStorage.setItem(BONE_GRAFT_TYPES_KEY, JSON.stringify(updated)); await syncSettingToCloud("bg_types", updated);
     } else if (category === "mem") {
       const updated = membraneTypes.filter((t) => t !== optToRemove);
-      setMembraneTypes(updated);
-      localStorage.setItem(MEMBRANE_TYPES_KEY, JSON.stringify(updated));
-      await syncSettingToCloud("mem_types", updated);
+      setMembraneTypes(updated); localStorage.setItem(MEMBRANE_TYPES_KEY, JSON.stringify(updated)); await syncSettingToCloud("mem_types", updated);
     } else {
       const updated = sutureTypes.filter((t) => t !== optToRemove);
-      setSutureTypes(updated);
-      localStorage.setItem(SUTURE_TYPES_KEY, JSON.stringify(updated));
-      await syncSettingToCloud("suture_types", updated);
+      setSutureTypes(updated); localStorage.setItem(SUTURE_TYPES_KEY, JSON.stringify(updated)); await syncSettingToCloud("suture_types", updated);
     }
   };
 
-  // Conditions Handlers
   const saveConditionsList = async (updated: string[]) => {
-    setConditions(updated);
-    localStorage.setItem(CONDITIONS_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("conditions", updated);
+    setConditions(updated); localStorage.setItem(CONDITIONS_KEY, JSON.stringify(updated)); await syncSettingToCloud("conditions", updated);
   };
 
   const handleAddCondition = async () => {
     if (!newCondition.trim()) return;
     const updated = [...conditions, newCondition.trim()];
-    await saveConditionsList(updated);
-    setNewCondition("");
+    await saveConditionsList(updated); setNewCondition("");
   };
 
   const handleSaveEditCondition = async (idx: number) => {
     if (!editConditionVal.trim()) return;
     const updated = conditions.map((c, i) => (i === idx ? editConditionVal.trim() : c));
-    setEditingConditionIdx(null);
-    await saveConditionsList(updated);
+    setEditingConditionIdx(null); await saveConditionsList(updated);
   };
 
   const handleDeleteCondition = async (idx: number) => {
@@ -1475,25 +757,20 @@ export function MasterEntriesPage() {
     await saveConditionsList(updated);
   };
 
-  // Medical History Handlers
   const saveMedicalList = async (updated: string[]) => {
-    setMedicalConditions(updated);
-    localStorage.setItem(MEDICAL_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("medical", updated);
+    setMedicalConditions(updated); localStorage.setItem(MEDICAL_KEY, JSON.stringify(updated)); await syncSettingToCloud("medical", updated);
   };
 
   const handleAddMedical = async () => {
     if (!newMedical.trim()) return;
     const updated = [...medicalConditions, newMedical.trim()];
-    await saveMedicalList(updated);
-    setNewMedical("");
+    await saveMedicalList(updated); setNewMedical("");
   };
 
   const handleSaveEditMedical = async (idx: number) => {
     if (!editMedicalVal.trim()) return;
     const updated = medicalConditions.map((m, i) => (i === idx ? editMedicalVal.trim() : m));
-    setEditingMedicalIdx(null);
-    await saveMedicalList(updated);
+    setEditingMedicalIdx(null); await saveMedicalList(updated);
   };
 
   const handleDeleteMedical = async (idx: number) => {
@@ -1501,87 +778,44 @@ export function MasterEntriesPage() {
     await saveMedicalList(updated);
   };
 
-  // Formulary Dropdown Options Handlers
   const saveFormularyDropdowns = async (updated: FormularyDropdownsConfig) => {
-    setFormularyDropdowns(updated);
-    localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(updated));
-    await syncSettingToCloud("formulary_dropdowns", updated);
+    setFormularyDropdowns(updated); localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(updated)); await syncSettingToCloud("formulary_dropdowns", updated);
   };
 
   const handleAddDropdownOption = async (category: keyof FormularyDropdownsConfig) => {
     const val = newDropdownOptionText.trim();
     if (!val) return;
     const currentList = formularyDropdowns[category] || [];
-    if (currentList.includes(val)) {
-      alert("This option already exists in the dropdown.");
-      return;
-    }
-    const updated: FormularyDropdownsConfig = {
-      ...formularyDropdowns,
-      [category]: [...currentList, val],
-    };
+    if (currentList.includes(val)) { alert("This option already exists in the dropdown."); return; }
+    const updated: FormularyDropdownsConfig = { ...formularyDropdowns, [category]: [...currentList, val] };
     await saveFormularyDropdowns(updated);
-    if (category === "types") setMedType(val);
-    if (category === "frequencies") setMedFreq(val);
-    if (category === "durations") setMedDuration(val);
-    if (category === "timings") setMedTiming(val);
+    if (category === "types") setMedType(val); if (category === "frequencies") setMedFreq(val); if (category === "durations") setMedDuration(val); if (category === "timings") setMedTiming(val);
     setNewDropdownOptionText("");
   };
 
-  const handleSaveEditDropdownOption = async (
-    category: keyof FormularyDropdownsConfig,
-    idx: number
-  ) => {
+  const handleSaveEditDropdownOption = async (category: keyof FormularyDropdownsConfig, idx: number) => {
     const val = editingDropdownText.trim();
     if (!val) return;
     const oldVal = formularyDropdowns[category][idx];
     const updatedList = formularyDropdowns[category].map((item, i) => (i === idx ? val : item));
-
-    const updated: FormularyDropdownsConfig = {
-      ...formularyDropdowns,
-      [category]: updatedList,
-    };
-
-    setEditingDropdownIdx(null);
-    setEditingDropdownText("");
-    await saveFormularyDropdowns(updated);
-
-    if (category === "types" && medType === oldVal) setMedType(val);
-    if (category === "frequencies" && medFreq === oldVal) setMedFreq(val);
-    if (category === "durations" && medDuration === oldVal) setMedDuration(val);
-    if (category === "timings" && medTiming === oldVal) setMedTiming(val);
+    const updated: FormularyDropdownsConfig = { ...formularyDropdowns, [category]: updatedList };
+    setEditingDropdownIdx(null); setEditingDropdownText(""); await saveFormularyDropdowns(updated);
+    if (category === "types" && medType === oldVal) setMedType(val); if (category === "frequencies" && medFreq === oldVal) setMedFreq(val); if (category === "durations" && medDuration === oldVal) setMedDuration(val); if (category === "timings" && medTiming === oldVal) setMedTiming(val);
   };
 
-  const handleDeleteDropdownOption = async (
-    category: keyof FormularyDropdownsConfig,
-    idx: number
-  ) => {
+  const handleDeleteDropdownOption = async (category: keyof FormularyDropdownsConfig, idx: number) => {
     const currentList = formularyDropdowns[category];
-    if (currentList.length <= 1) {
-      alert("At least one dropdown option must remain.");
-      return;
-    }
+    if (currentList.length <= 1) { alert("At least one dropdown option must remain."); return; }
     const optToRemove = currentList[idx];
     if (!confirm(`Delete "${optToRemove}" from dropdown options?`)) return;
-
     const updatedList = currentList.filter((_, i) => i !== idx);
-    const updated: FormularyDropdownsConfig = {
-      ...formularyDropdowns,
-      [category]: updatedList,
-    };
+    const updated: FormularyDropdownsConfig = { ...formularyDropdowns, [category]: updatedList };
     await saveFormularyDropdowns(updated);
-
-    if (category === "types" && medType === optToRemove) setMedType(updatedList[0] || "Tablet");
-    if (category === "frequencies" && medFreq === optToRemove) setMedFreq(updatedList[0] || "1-0-1");
-    if (category === "durations" && medDuration === optToRemove) setMedDuration(updatedList[0] || "5 days");
-    if (category === "timings" && medTiming === optToRemove) setMedTiming(updatedList[0] || "After Food");
+    if (category === "types" && medType === optToRemove) setMedType(updatedList[0] || "Tablet"); if (category === "frequencies" && medFreq === optToRemove) setMedFreq(updatedList[0] || "1-0-1"); if (category === "durations" && medDuration === optToRemove) setMedDuration(updatedList[0] || "5 days"); if (category === "timings" && medTiming === optToRemove) setMedTiming(updatedList[0] || "After Food");
   };
 
-  // Dynamic Formulary Columns Handlers
   const saveFormularyColumns = async (updatedCols: FormularyColumnConfig[]) => {
-    setFormularyColumns(updatedCols);
-    localStorage.setItem(FORMULARY_COLUMNS_KEY, JSON.stringify(updatedCols));
-    await syncSettingToCloud("formulary_columns", updatedCols);
+    setFormularyColumns(updatedCols); localStorage.setItem(FORMULARY_COLUMNS_KEY, JSON.stringify(updatedCols)); await syncSettingToCloud("formulary_columns", updatedCols);
   };
 
   const handleAddFormularyColumn = async () => {
@@ -1589,25 +823,17 @@ export function MasterEntriesPage() {
     if (!label) return;
     const id = `col_${label.toLowerCase().replace(/[^a-z0-9]/g, "_")}_${Date.now().toString().slice(-4)}`;
     const updated = [...formularyColumns, { id, label, showInRxReference: newColShowInRx }];
-    await saveFormularyColumns(updated);
-    setNewColLabel("");
-    setNewColShowInRx(true);
+    await saveFormularyColumns(updated); setNewColLabel(""); setNewColShowInRx(true);
   };
 
   const handleSaveRenameColumn = async (colId: string) => {
     if (!editingColLabel.trim()) return;
-    const updated = formularyColumns.map((c) =>
-      c.id === colId ? { ...c, label: editingColLabel.trim() } : c
-    );
-    setEditingColId(null);
-    setEditingColLabel("");
-    await saveFormularyColumns(updated);
+    const updated = formularyColumns.map((c) => c.id === colId ? { ...c, label: editingColLabel.trim() } : c);
+    setEditingColId(null); setEditingColLabel(""); await saveFormularyColumns(updated);
   };
 
   const handleToggleColumnShowInRx = async (colId: string) => {
-    const updated = formularyColumns.map((c) =>
-      c.id === colId ? { ...c, showInRxReference: !c.showInRxReference } : c
-    );
+    const updated = formularyColumns.map((c) => c.id === colId ? { ...c, showInRxReference: !c.showInRxReference } : c);
     await saveFormularyColumns(updated);
   };
 
@@ -1618,73 +844,38 @@ export function MasterEntriesPage() {
     await saveFormularyColumns(updated);
   };
 
-  // Drug Formulary Medicines Handlers
   const resetMedicineForm = () => {
-    setEditingMedIndex(null);
-    setMedName("");
-    setMedType(formularyDropdowns.types[0] || "Tablet");
-    setMedDosage("");
-    setMedFreq(formularyDropdowns.frequencies[0] || "1-0-1");
-    setMedDuration(formularyDropdowns.durations[1] || formularyDropdowns.durations[0] || "5 days");
-    setMedTiming(formularyDropdowns.timings[0] || "After Food");
-    setMedSpecificInstructions("");
-    setMedCustomFields({});
-    setActiveDropdownManager(null);
+    setEditingMedIndex(null); setMedName(""); setMedType(formularyDropdowns.types[0] || "Tablet"); setMedDosage("");
+    setMedFreq(formularyDropdowns.frequencies[0] || "1-0-1"); setMedDuration(formularyDropdowns.durations[1] || formularyDropdowns.durations[0] || "5 days");
+    setMedTiming(formularyDropdowns.timings[0] || "After Food"); setMedSpecificInstructions(""); setMedCustomFields({}); setActiveDropdownManager(null);
   };
 
   const saveMedicinesToStoreAndCloud = async (updated: MasterMedicineRecord[]) => {
     const sorted = sortMedicinesAlphabetically(updated);
-    setMedicines(sorted);
-    localStorage.setItem(MEDICINES_KEY, JSON.stringify(sorted));
-    localStorage.setItem(MEDICINES_DATA_KEY, JSON.stringify(sorted));
+    setMedicines(sorted); localStorage.setItem(MEDICINES_KEY, JSON.stringify(sorted)); localStorage.setItem(MEDICINES_DATA_KEY, JSON.stringify(sorted));
     await syncSettingToCloud("medicines", sorted);
   };
 
   const handleSaveMedicine = async () => {
-    if (!medName.trim()) {
-      alert("Please enter the Medicine Name.");
-      return;
-    }
+    if (!medName.trim()) { alert("Please enter the Medicine Name."); return; }
     const cleanDosage = medDosage.trim() || "Standard";
     const cleanInst = medSpecificInstructions.trim();
     const record: MasterMedicineRecord = {
       id: editingMedIndex !== null ? medicines[editingMedIndex].id : `med_${Date.now()}`,
-      name: medName.trim(),
-      type: medType,
-      dosage: cleanDosage,
-      strength: cleanDosage,
-      freq: medFreq,
-      frequency: medFreq,
-      duration: medDuration,
-      timing: medTiming,
-      specificInstructions: cleanInst,
-      instructions: cleanInst,
-      customFields: { ...medCustomFields },
+      name: medName.trim(), type: medType, dosage: cleanDosage, strength: cleanDosage, freq: medFreq, frequency: medFreq,
+      duration: medDuration, timing: medTiming, specificInstructions: cleanInst, instructions: cleanInst, customFields: { ...medCustomFields },
     };
-
     let updated: MasterMedicineRecord[];
-    if (editingMedIndex !== null) {
-      updated = medicines.map((m, idx) => (idx === editingMedIndex ? record : m));
-    } else {
-      updated = [record, ...medicines];
-    }
-
+    if (editingMedIndex !== null) { updated = medicines.map((m, idx) => (idx === editingMedIndex ? record : m)); } else { updated = [record, ...medicines]; }
     await saveMedicinesToStoreAndCloud(updated);
     resetMedicineForm();
   };
 
   const handleStartEditMedicine = (idx: number) => {
     const m = medicines[idx];
-    setEditingMedIndex(idx);
-    setMedName(m.name || "");
-    setMedType(m.type || "Tablet");
-    setMedDosage(m.dosage || m.strength || "");
-    setMedFreq(m.freq || m.frequency || "1-0-1");
-    setMedDuration(m.duration || "5 days");
-    setMedTiming(m.timing || "After Food");
-    setMedSpecificInstructions(m.specificInstructions ?? m.instructions ?? "");
-    setMedCustomFields({ ...(m.customFields || {}) });
-
+    setEditingMedIndex(idx); setMedName(m.name || ""); setMedType(m.type || "Tablet"); setMedDosage(m.dosage || m.strength || "");
+    setMedFreq(m.freq || m.frequency || "1-0-1"); setMedDuration(m.duration || "5 days"); setMedTiming(m.timing || "After Food");
+    setMedSpecificInstructions(m.specificInstructions ?? m.instructions ?? ""); setMedCustomFields({ ...(m.customFields || {}) });
     medFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -1696,11 +887,15 @@ export function MasterEntriesPage() {
   };
 
   const dropdownCategoryTitles: Record<keyof FormularyDropdownsConfig, string> = {
-    types: "1. TYPE Dropdown Options",
-    frequencies: "2. FREQUENCY Dropdown Options",
-    durations: "3A. DURATION Dropdown Options",
-    timings: "3B. TIMING Dropdown Options",
+    types: "1. TYPE Dropdown Options", frequencies: "2. FREQUENCY Dropdown Options",
+    durations: "3A. DURATION Dropdown Options", timings: "3B. TIMING Dropdown Options",
   };
+
+  const allWaTemplateKeys = Object.keys(DEFAULT_WHATSAPP_TEMPLATES) as WhatsAppTemplateKey[];
+  const filteredWaKeys = allWaTemplateKeys.filter((k) => {
+    if (waCategoryFilter === "All") return true;
+    return DEFAULT_WHATSAPP_TEMPLATES[k].category === waCategoryFilter;
+  });
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -1759,6 +954,20 @@ export function MasterEntriesPage() {
           <Printer className="size-3.5" />
           <span>Letterhead & Print Header</span>
         </button>
+
+        {/* Dedicated WhatsApp Templates Tab */}
+        <button
+          onClick={() => setActiveTab("whatsappTemplates")}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
+            activeTab === "whatsappTemplates"
+              ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs ring-2 ring-emerald-500/30"
+              : "bg-emerald-50 border border-emerald-200 text-emerald-800 hover:bg-emerald-100"
+          }`}
+        >
+          <WhatsAppIcon className="size-3.5" />
+          <span>WhatsApp Templates (10)</span>
+        </button>
+
         <button
           onClick={() => setActiveTab("procedures")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1815,6 +1024,181 @@ export function MasterEntriesPage() {
           <span>Security & Access</span>
         </button>
       </div>
+
+      {/* NEW TAB: MASTER WHATSAPP TEMPLATES STUDIO */}
+      {activeTab === "whatsappTemplates" && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200 shadow-2xs">
+                  <WhatsAppIcon className="size-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-extrabold text-slate-900">
+                    Master WhatsApp Clinical Dispatcher Templates
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Customize the pre-drafted text, Marathi translation, and dynamic parameters for all 1-click outgoing messages.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={handleResetAllWaTemplates}
+                  className="px-3.5 py-2 border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 rounded-xl font-bold text-xs cursor-pointer shadow-2xs transition"
+                >
+                  Reset All to Factory Defaults
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveWaTemplates}
+                  className="inline-flex items-center gap-1.5 px-5 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-bold text-xs shadow-md shadow-emerald-500/20 cursor-pointer transition hover:-translate-y-0.5"
+                >
+                  <Save className="size-3.5" />
+                  <span>Save All Templates</span>
+                </button>
+              </div>
+            </div>
+
+            {waSaveSuccess && (
+              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-emerald-700 font-bold text-xs flex items-center gap-2 shadow-2xs animate-in fade-in">
+                <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
+                <span>WhatsApp templates successfully saved to cloud and synced across all devices!</span>
+              </div>
+            )}
+
+            {/* Category Filter Buttons */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Category:</span>
+              {(["All", "Registration", "Appointment", "Post-Op", "Billing"] as const).map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setWaCategoryFilter(cat)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    waCategoryFilter === cat
+                      ? "bg-emerald-600 text-white shadow-2xs"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {/* Two-Column Editor Layout: Left Template List / Right Live Editor & Preview */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2">
+              
+              {/* Left Column: Template Cards List (4 cols) */}
+              <div className="lg:col-span-4 space-y-2 max-h-[620px] overflow-y-auto pr-1">
+                {filteredWaKeys.map((key) => {
+                  const item = whatsappTemplates[key] || DEFAULT_WHATSAPP_TEMPLATES[key];
+                  const isSelected = editingWaKey === key;
+                  return (
+                    <div
+                      key={key}
+                      onClick={() => setEditingWaKey(key)}
+                      className={`p-3.5 rounded-2xl border transition-all cursor-pointer ${
+                        isSelected
+                          ? "bg-emerald-50/80 border-emerald-400 shadow-xs ring-1 ring-emerald-300"
+                          : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/70"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className={`font-bold text-xs ${isSelected ? "text-emerald-950 font-extrabold" : "text-slate-900"}`}>
+                          {item.title}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-white text-slate-600 border border-slate-200 shadow-2xs">
+                          {item.category}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-500 line-clamp-1">
+                        {item.description}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Right Column: Active Template Editor & Live Preview (8 cols) */}
+              <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-slate-50/40 p-4.5 space-y-4 shadow-2xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block mb-0.5">
+                      Editing: {currentWaTemplate.category} Module
+                    </span>
+                    <h3 className="text-base font-extrabold text-slate-900">
+                      {currentWaTemplate.title}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetCurrentWaTemplate}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-xs font-bold cursor-pointer shadow-2xs"
+                  >
+                    <RotateCcw className="size-3" />
+                    <span>Reset This Template</span>
+                  </button>
+                </div>
+
+                {/* Variable Tags Insertion Chips */}
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                    Click to Insert Variable Tag at End:
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {currentWaTemplate.variables.map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => handleInsertWaVariable(v)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100/70 hover:bg-emerald-200 text-emerald-900 font-mono text-[11px] font-bold transition cursor-pointer shadow-2xs border border-emerald-200"
+                        title={`Click to append {{${v}}} to template`}
+                      >
+                        <span>+</span>
+                        <span>{`{{${v}}}`}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Template Textarea */}
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                    WhatsApp Message Text Body:
+                  </label>
+                  <textarea
+                    rows={9}
+                    value={currentWaTemplate.template}
+                    onChange={(e) => handleUpdateCurrentWaTemplateText(e.target.value)}
+                    className="w-full rounded-2xl border border-slate-300 bg-white p-3.5 text-xs font-mono font-medium outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 shadow-inner resize-y text-slate-900 leading-relaxed"
+                    placeholder="Enter message template..."
+                  />
+                </div>
+
+                {/* Live Simulated Preview Bubble */}
+                <div className="space-y-2 pt-2 border-t border-slate-200">
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
+                      <Eye className="size-3.5 text-emerald-600" />
+                      Live WhatsApp Chat Bubble Preview
+                    </span>
+                    <span className="text-[10px] text-slate-400 font-medium">Rendered with sample clinic data</span>
+                  </div>
+                  <div className="rounded-2xl border border-emerald-200 bg-[#EFEAE2] p-4 shadow-inner">
+                    <div className="max-w-md rounded-2xl bg-[#DCF8C6] p-3.5 text-slate-900 shadow-xs border border-emerald-300/40 text-[11px] whitespace-pre-wrap font-sans leading-relaxed">
+                      {renderWhatsAppTemplate(editingWaKey, previewValues)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* TAB: DENTAL LABS & SHADES MASTER */}
       {activeTab === "dentalLabs" && (
@@ -1880,7 +1264,6 @@ export function MasterEntriesPage() {
                   </div>
                 </div>
               </div>
-
               {/* Labs Table */}
               <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                 <table className="w-full text-left text-xs">
@@ -1917,7 +1300,6 @@ export function MasterEntriesPage() {
                 </table>
               </div>
             </div>
-
             {/* 2. SHADE GUIDE MASTER */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1966,7 +1348,6 @@ export function MasterEntriesPage() {
               </div>
             </div>
           </div>
-
           {/* 3. PROSTHESIS TYPES DIRECTORY */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -2043,8 +1424,6 @@ export function MasterEntriesPage() {
                 </span>
               </div>
             </div>
-
-            {/* Glassmorphic Parameter Modal Panel */}
             {showImpColModal && (
               <div className="rounded-2xl border border-sky-200 bg-sky-50/70 backdrop-blur-md p-4.5 space-y-3 shadow-sm">
                 <div className="flex items-center justify-between">
@@ -2073,7 +1452,6 @@ export function MasterEntriesPage() {
                 </div>
               </div>
             )}
-
             <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4.5 space-y-4 shadow-2xs">
               <span className="font-extrabold text-xs text-slate-900 block">
                 {editingImpId ? "Edit Implant System Entry" : "+ Register New Implant System"}
@@ -2174,7 +1552,6 @@ export function MasterEntriesPage() {
                 </button>
               </div>
             </div>
-
             <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
@@ -2242,10 +1619,8 @@ export function MasterEntriesPage() {
               </div>
             </div>
           </div>
-
           {/* Additional Libraries Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            
             {/* 2. IMPLANT PROSTHESIS OPTIONS */}
             <div className="rounded-2xl border border-orange-200 bg-white p-4.5 shadow-xs space-y-3.5 hover:border-orange-300 transition-colors">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -2287,7 +1662,6 @@ export function MasterEntriesPage() {
                 ))}
               </div>
             </div>
-
             {/* 3. BONE GRAFT LIBRARY */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-xs space-y-3.5 hover:border-slate-300 transition-colors">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -2377,7 +1751,6 @@ export function MasterEntriesPage() {
                 ))}
               </div>
             </div>
-
             {/* 4. BARRIER MEMBRANE LIBRARY */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-xs space-y-3.5 hover:border-slate-300 transition-colors">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -2467,7 +1840,6 @@ export function MasterEntriesPage() {
                 ))}
               </div>
             </div>
-
             {/* 5. SUTURE MATERIALS LIBRARY */}
             <div className="rounded-2xl border border-slate-200 bg-white p-4.5 shadow-xs space-y-3.5 hover:border-slate-300 transition-colors">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -2575,7 +1947,6 @@ export function MasterEntriesPage() {
                 ))}
               </div>
             </div>
-
           </div>
         </div>
       )}
@@ -2825,12 +2196,7 @@ export function MasterEntriesPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
                 {procedures.map((p, idx) => {
-                  if (
-                    procSearch.trim() &&
-                    !p.name.toLowerCase().includes(procSearch.trim().toLowerCase())
-                  ) {
-                    return null;
-                  }
+                  if (procSearch.trim() && !p.name.toLowerCase().includes(procSearch.trim().toLowerCase())) return null;
                   const isEditing = editingProcIdx === idx;
                   return (
                     <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
@@ -2935,7 +2301,6 @@ export function MasterEntriesPage() {
                 {isColumnManagerOpen ? "Hide Column Manager" : "+ Add / Edit Columns"}
               </button>
             </div>
-
             {isColumnManagerOpen && (
               <div className="rounded-2xl border border-slate-200 bg-white p-4.5 space-y-3.5 shadow-xs">
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pb-3.5 border-b border-slate-100">
@@ -3131,7 +2496,6 @@ export function MasterEntriesPage() {
                   <Settings2 className="size-3" />
                   3B. Timing
                 </button>
-
                 {editingMedIndex !== null && (
                   <button
                     type="button"
@@ -3209,9 +2573,7 @@ export function MasterEntriesPage() {
                             />
                             <button
                               type="button"
-                              onClick={() =>
-                                handleSaveEditDropdownOption(activeDropdownManager, optIdx)
-                              }
+                              onClick={() => handleSaveEditDropdownOption(activeDropdownManager, optIdx)}
                               className="text-emerald-600 hover:text-emerald-700 cursor-pointer"
                             >
                               <Check className="size-3.5" />
@@ -3239,9 +2601,7 @@ export function MasterEntriesPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
-                                handleDeleteDropdownOption(activeDropdownManager, optIdx)
-                              }
+                              onClick={() => handleDeleteDropdownOption(activeDropdownManager, optIdx)}
                               className="text-rose-600 hover:text-rose-700 cursor-pointer"
                             >
                               <Trash2 className="size-3" />
@@ -3346,6 +2706,7 @@ export function MasterEntriesPage() {
                 </div>
               </div>
             </div>
+
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                 Specific Instructions
