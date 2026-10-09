@@ -50,7 +50,6 @@ import {
   syncEpisodesFromCloud
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
-import { generateAndSharePDF } from "@/lib/pdfShare";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/complete-report")({
@@ -78,7 +77,7 @@ interface PrintSectionsConfig {
 
 export function CompleteReportPage() {
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
-  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); // Phase 4 Episode State
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [clinicalRecords, setClinicalRecords] = useState<ClinicalRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -150,9 +149,7 @@ export function CompleteReportPage() {
     if (typeof window === "undefined") return null;
     return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
   });
-
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
-  const [isSharingPdf, setIsSharingPdf] = useState(false);
   
   const [printConfig, setPrintConfig] = useState<PrintSectionsConfig>({
     demographics: true,
@@ -164,7 +161,6 @@ export function CompleteReportPage() {
     billing: true,
   });
 
-  // Sync all clinical modules from Supabase cloud on mount
   useEffect(() => {
     async function loadCloudDossierData() {
       try {
@@ -207,7 +203,6 @@ export function CompleteReportPage() {
     loadCloudDossierData();
   }, []);
 
-  // Listen for direct module jump from Registration ("View Complete Dossier")
   useEffect(() => {
     const handleTrigger = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -245,24 +240,23 @@ export function CompleteReportPage() {
     setPatients(updated);
   };
 
-  const handleSharePatientPDF = async (patient: Patient) => {
-    setViewingPatient(patient);
-    setSelectedPatientId(patient.id);
-    setActivePatientId(patient.id);
-    setIsSharingPdf(true);
-    setTimeout(async () => {
-      try {
-        const cleanName = `Dossier-${patient.name.replace(/\s+/g, "-")}-${patient.registrationId}`;
-        await generateAndSharePDF(
-          "printable-dossier",
-          cleanName,
-          patient.mobile,
-          `Patient Dossier - ${patient.name}`
-        );
-      } finally {
-        setIsSharingPdf(false);
-      }
-    }, 250);
+  // Direct WhatsApp Dossier Dispatcher (No dead PDF file wrapper)
+  const handleSharePatientWhatsApp = (patient: Patient) => {
+    const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
+    const patExams = clinicalRecords.filter((r) => String(r.patientId) === String(patient.id));
+    const latestExam = patExams[0];
+    const patBills = bills.filter((b) => String(b.patientId) === String(patient.id));
+    const totalCharges = patBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), Number((patient as any).totalCharges || 0));
+    const totalPaid = patBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), Number(patient.totalPaid || 0));
+    const balanceDue = Number(patient.outstandingBalance ?? Math.max(0, totalCharges - totalPaid));
+
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*CONSOLIDATED PATIENT CLINICAL DOSSIER*\n\n👤 *Patient:* ${patient.name}\n🆔 *Registration ID:* ${patient.registrationId}\n📱 *Mobile:* ${patient.mobile || "—"}\n🩺 *Age / Gender:* ${patient.age || "—"} yrs · ${patient.gender}\n\n*CLINICAL SUMMARY:*\n${latestExam?.chiefComplaint ? `• Chief Complaint: ${latestExam.chiefComplaint}\n` : ""}${latestExam?.diagnosis && latestExam.diagnosis.length > 0 ? `• Diagnosis: ${latestExam.diagnosis.join(", ")}\n` : ""}• Total Clinical Encounters: ${patExams.length}\n• Financial Status: Total ₹${totalCharges} | Paid ₹${totalPaid} | *Due: ₹${balanceDue}*\n\n📍 Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const filteredPatients = patients.filter((p) => {
@@ -277,7 +271,6 @@ export function CompleteReportPage() {
 
   const targetPatient = viewingPatient || activePatient;
   
-  // Auto-sync active episode when viewingPatient changes
   useEffect(() => {
     if (targetPatient) {
       const patEps = episodes.filter(e => String(e.patientId) === String(targetPatient.id));
@@ -289,11 +282,10 @@ export function CompleteReportPage() {
     }
   }, [targetPatient]);
 
-  // EPISODE-FILTERED DATA LOGIC
   const filterByEpisode = (list: any[]) => {
     if (!targetPatient) return [];
     const patientItems = list.filter((r) => r && String(r.patientId || r.patient_id) === String(targetPatient.id));
-    if (!currentEpisodeId) return patientItems; // Global / Legacy fallback
+    if (!currentEpisodeId) return patientItems;
     return patientItems.filter((r) => r.episodeId === currentEpisodeId || (r as any).episode_id === currentEpisodeId);
   };
 
@@ -446,11 +438,11 @@ export function CompleteReportPage() {
                             setViewingPatient(p);
                             setTimeout(() => window.print(), 300);
                           }}
-                          onShare={() => handleSharePatientPDF(p)}
+                          onShare={() => handleSharePatientWhatsApp(p)}
                           onDelete={() => handleDeletePatient(p.id)}
                           viewTitle="View Complete Dossier"
                           printTitle="Print Complete Dossier"
-                          shareTitle="Generate & Share Real PDF via WhatsApp"
+                          shareTitle="Share Dossier via WhatsApp"
                           deleteTitle="Delete Patient Dossier"
                           deleteDescription={`Deleting patient dossier for ${p.name} (${p.registrationId}) is restricted to the clinic owner. Please enter administrator password:`}
                         />
@@ -469,7 +461,7 @@ export function CompleteReportPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 print:p-0 print:bg-transparent print:static print:inset-auto">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-5 text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
             
-            {/* Modal Header Toolbar (Hidden in Print) */}
+            {/* Modal Header Toolbar */}
             <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -487,21 +479,11 @@ export function CompleteReportPage() {
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
-                  disabled={isSharingPdf}
-                  onClick={() => handleSharePatientPDF(viewingPatient)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+                  onClick={() => handleSharePatientWhatsApp(viewingPatient)}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer"
                 >
-                  {isSharingPdf ? (
-                    <>
-                      <Loader2 className="size-3.5 animate-spin" />
-                      Generating PDF...
-                    </>
-                  ) : (
-                    <>
-                      <Share2 className="size-3.5" />
-                      Share PDF (WhatsApp)
-                    </>
-                  )}
+                  <Share2 className="size-3.5" />
+                  <span>Share via WhatsApp</span>
                 </button>
                 <button
                   type="button"
@@ -520,7 +502,7 @@ export function CompleteReportPage() {
               </div>
             </div>
 
-            {/* Episode Selector Bar (Hidden in Print) */}
+            {/* Episode Selector Bar */}
             <div className="print:hidden rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
               <div className="flex items-center gap-2">
                 <Clock className="size-4 text-amber-700 shrink-0" />
@@ -545,7 +527,7 @@ export function CompleteReportPage() {
               </div>
             </div>
 
-            {/* Section-Wise Print Controls (Hidden in Print) */}
+            {/* Section-Wise Print Controls */}
             <div className="print:hidden rounded-2xl border border-border bg-slate-50/80 p-3.5 space-y-2 select-none shadow-2xs">
               <span className="font-extrabold text-slate-800 flex items-center gap-1.5 text-[11px] uppercase tracking-wider">
                 <SlidersHorizontal className="size-3.5 text-primary" />
@@ -586,10 +568,7 @@ export function CompleteReportPage() {
               id="printable-dossier"
               className="rounded-2xl border border-border/80 bg-background p-6 space-y-6 shadow-xs [text-decoration:none] print:border-none print:p-2 print:shadow-none"
             >
-              {/* Central Letterhead */}
               <ClinicLetterhead />
-
-              {/* Episode Banner inside Print View if filtered */}
               {currentEpisodeId && (
                 <div className="bg-slate-100 border border-slate-300 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 flex justify-between items-center">
                   <span>Case / Episode Filter: {episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}</span>
@@ -851,7 +830,6 @@ export function CompleteReportPage() {
                     </div>
                   )}
 
-                  {/* All Accumulated Receipts Table */}
                   {targetReceipts.length > 0 && (
                     <div className="pt-2">
                       <span className="font-bold text-[11px] block mb-1.5 uppercase text-slate-500 tracking-wider">
@@ -886,7 +864,6 @@ export function CompleteReportPage() {
                 </div>
               )}
 
-              {/* Clean Signature Line */}
               <div className="pt-6 flex justify-between items-end text-xs border-t border-slate-100">
                 <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care Practice Manager</p>
                 <div className="text-right">
@@ -896,25 +873,15 @@ export function CompleteReportPage() {
               </div>
             </div>
 
-            {/* Modal Bottom Actions (Hidden in Print) */}
+            {/* Modal Bottom Actions */}
             <div className="print:hidden flex justify-between items-center pt-3 border-t border-slate-200">
               <button
                 type="button"
-                disabled={isSharingPdf}
-                onClick={() => handleSharePatientPDF(viewingPatient)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+                onClick={() => handleSharePatientWhatsApp(viewingPatient)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 transition cursor-pointer"
               >
-                {isSharingPdf ? (
-                  <>
-                    <Loader2 className="size-3.5 animate-spin" />
-                    Generating PDF...
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="size-3.5" />
-                    Share PDF (WhatsApp)
-                  </>
-                )}
+                <Share2 className="size-3.5" />
+                <span>Share via WhatsApp</span>
               </button>
               <div className="flex gap-2.5">
                 <button

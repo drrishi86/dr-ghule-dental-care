@@ -42,7 +42,6 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
-
 // ------------------------------------------------------------------
 // 1. ROUTE DEFINITION & ERROR BOUNDARY SAFETY
 // ------------------------------------------------------------------
@@ -2063,7 +2062,6 @@ function BillingClientOnly() {
                   <Share2 className="size-3.5" />
                   <span>Share via WhatsApp (with UPI)</span>
                 </button>
-                
               </div>
               <div className="flex items-center gap-2">
                 <button
