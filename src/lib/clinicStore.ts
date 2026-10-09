@@ -318,6 +318,43 @@ export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfig = {
   emblemInitials: "DG",
 };
 
+export const MASTER_CONDITIONS: string[] = [
+  "Dental Caries / Cavity",
+  "Pulpitis (Irreversible / Reversible)",
+  "Periapical Abscess / Periodontitis",
+  "Gingivitis / Bleeding Gums",
+  "Generalised Periodontitis",
+  "Impacted Third Molar (Wisdom Tooth)",
+  "Grossly Caries / Non-Restorable Tooth",
+  "Tooth Fracture / Trauma",
+  "Attrition / Abrasion / Erosion",
+  "Dentin Hypersensitivity",
+  "Malocclusion / Crowding",
+  "Partially Edentulous Arch",
+  "Completely Edentulous Arch",
+  "Oral Submucous Fibrosis (OSMF)",
+  "Aphthous Ulcer / Stomatitis",
+];
+
+export const MASTER_PROCEDURES: string[] = [
+  "Diagnostic Consultation & Digital X-Ray (IOPA)",
+  "Full Mouth Ultrasonic Scaling & Polishing",
+  "Composite Light-Cure Restoration (Tooth Colored Filling)",
+  "Glass Ionomer Cement (GIC) Restoration",
+  "Root Canal Treatment (Single Sitting / Multi-Sitting)",
+  "Re-Root Canal Treatment",
+  "Post and Core Build-up",
+  "Porcelain Fused to Metal (PFM) Crown",
+  "Zirconia All-Ceramic CAD/CAM Crown",
+  "Routine Dental Extraction",
+  "Surgical Extraction / Impaction Removal",
+  "Fixed Partial Denture (Dental Bridge)",
+  "Complete Denture / Removable Partial Denture",
+  "Dental Implant Placement & Prosthesis",
+  "In-Office Teeth Whitening / Bleaching",
+  "Local Drug Delivery / Periodontal Flap Surgery",
+];
+
 // ---------------------------------------------------------
 // DYNAMIC WHATSAPP TEMPLATES ARCHITECTURE
 // ---------------------------------------------------------
@@ -953,7 +990,6 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
           totalPaid: Number(d.total_paid ?? localP.totalPaid ?? 0),
           createdAt: d.created_at || localP.createdAt,
           
-          // Map explicitly from DB if present, else preserve local data fallback
           referredBy: d.referred_by || localP.referredBy || "Self",
           doctorName: d.doctor_name || localP.doctorName || "",
           isComplimentary: d.is_complimentary ?? localP.isComplimentary ?? false,
@@ -1004,7 +1040,6 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
       dob: patient.dob || null,
     };
     const { error } = await supabase.from("patients").upsert(payload);
-    // If Supabase complains about columns (code PGRST204), fallback to minimal payload
     if (error && (error.code === 'PGRST204' || error?.message?.includes("column"))) {
          await supabase.from("patients").upsert({
            id: patient.id,
