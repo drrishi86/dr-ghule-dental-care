@@ -22,7 +22,9 @@ import {
   Share2,
   Loader2,
   CalendarCheck,
-  FolderOpen
+  FolderOpen,
+  Activity,
+  Calculator
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -38,7 +40,6 @@ import {
   getSameDayRecordId,
   sendHeadlessWhatsApp,
   getCurrentUserSession,
-  // Phase 3 Episode Imports
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
@@ -87,6 +88,10 @@ export interface MedicineMasterItem {
   timing?: string;
   specificInstructions?: string;
   instructions?: string;
+  therapeuticCategory?: string;
+  baseDosePerKg?: string;
+  maximumDose?: string;
+  drugInteractions?: string;
   customFields?: Record<string, string>;
 }
 
@@ -133,235 +138,27 @@ const PRESCRIPTION_KITS: { id: string; name: string; items: PrescriptionItem[] }
 ];
 
 const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
-  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection"],
+  types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste"],
   frequencies: ["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "SOS", "Stat"],
-  durations: ["3 days", "5 days", "7 days", "10 days", "14 days", "As needed (SOS)"],
-  timings: ["After Food", "Before Food"],
+  durations: ["3 days", "5 days", "7 days", "10 days", "14 days", "As needed (SOS)", "1 Month"],
+  timings: ["After Food", "Before Food", "Anytime"],
 };
 
-const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [
-  { id: "drugInteractions", label: "Drug Interactions", showInRxReference: true },
-  { id: "dosagePerKg", label: "Dosage - per Kg of Weight", showInRxReference: true },
-  { id: "dosageByAge", label: "Dosage as per Age", showInRxReference: true },
-];
+const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [];
 
 const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
-  {
-    id: "m1",
-    name: "Amoxicillin",
-    type: "Capsule",
-    dosage: "500 mg",
-    strength: "500 mg",
-    freq: "1-1-1",
-    frequency: "1-1-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Swallow whole with water",
-    instructions: "Swallow whole with water",
-    customFields: {
-      drugInteractions: "Penicillin allergy, Allopurinol, Oral anticoagulants",
-      dosagePerKg: "20–40 mg/kg/day divided every 8 hours",
-      dosageByAge: "Adult: 500mg TID | Child (<12 yrs): 250mg TID",
-    },
-  },
-  {
-    id: "m2",
-    name: "Augmentin (Amoxicillin + Clavulanate)",
-    type: "Tablet",
-    dosage: "625 mg",
-    strength: "625 mg",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Complete full antibiotic course",
-    instructions: "Complete full antibiotic course",
-    customFields: {
-      drugInteractions: "Avoid with Methotrexate, Warfarin, or Penicillin allergy",
-      dosagePerKg: "25–45 mg/kg/day in 2 divided doses",
-      dosageByAge: "Adult (>12 yrs): 625mg BD | Child: Pediatric suspension as per weight",
-    },
-  },
-  {
-    id: "m11",
-    name: "Candid Mouth Paint (Clotrimazole)",
-    type: "Paint",
-    dosage: "1%",
-    strength: "1%",
-    freq: "1-1-1",
-    frequency: "1-1-1",
-    duration: "7 days",
-    timing: "After Food",
-    specificInstructions: "Apply over affected oral mucosa 3 times daily",
-    instructions: "Apply over affected oral mucosa 3 times daily",
-    customFields: {
-      drugInteractions: "Minimal systemic absorption",
-      dosagePerKg: "Topical mucosal application",
-      dosageByAge: "Adults & Children: Apply 2–3 times daily",
-    },
-  },
-  {
-    id: "m9",
-    name: "Chlorhexidine 0.2% Mouthwash",
-    type: "Mouthwash",
-    dosage: "10 ml",
-    strength: "10 ml",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "7 days",
-    timing: "After Food",
-    specificInstructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after",
-    instructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after",
-    customFields: {
-      drugInteractions: "Wait 30 mins after SLS toothpaste before rinsing",
-      dosagePerKg: "Topical oral rinse (Do not swallow)",
-      dosageByAge: "Adults & Children (>6 yrs): 10ml rinse BD",
-    },
-  },
-  {
-    id: "m5",
-    name: "Combiflam (Ibuprofen + Paracetamol)",
-    type: "Tablet",
-    dosage: "400mg + 325mg",
-    strength: "400mg + 325mg",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Take after food with a full glass of water",
-    instructions: "Take after food with a full glass of water",
-    customFields: {
-      drugInteractions: "Avoid with other NSAIDs, Aspirin, Anticoagulants, Peptic ulcer",
-      dosagePerKg: "Ibuprofen component: 5–10 mg/kg/dose every 6–8 hrs",
-      dosageByAge: "Adult (>12 yrs): 1 Tab BD/TID | Child: Use pediatric suspension",
-    },
-  },
-  {
-    id: "m12",
-    name: "Dolo 650 (Paracetamol)",
-    type: "Tablet",
-    dosage: "650 mg",
-    strength: "650 mg",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "3 days",
-    timing: "After Food",
-    specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)",
-    instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)",
-    customFields: {
-      drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin",
-      dosagePerKg: "10–15 mg/kg/dose every 6–8 hours (Max 60 mg/kg/day)",
-      dosageByAge: "Adult (>12 yrs): 500–650mg BD/TID | Child: Pediatric syrup 15mg/kg",
-    },
-  },
-  {
-    id: "m10",
-    name: "Hexigel (Chlorhexidine Gluconate)",
-    type: "Gel",
-    dosage: "1%",
-    strength: "1%",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "7 days",
-    timing: "After Food",
-    specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins",
-    instructions: "Apply topically over gums after brushing; do not rinse for 30 mins",
-    customFields: {
-      drugInteractions: "Avoid immediate use with anionic toothpaste",
-      dosagePerKg: "Topical application",
-      dosageByAge: "All ages: Pea-sized amount applied gently on gums BD",
-    },
-  },
-  {
-    id: "m6",
-    name: "Ketorol DT",
-    type: "Tablet",
-    dosage: "10 mg",
-    strength: "10 mg",
-    freq: "0-0-1",
-    frequency: "0-0-1",
-    duration: "As needed (SOS)",
-    timing: "After Food",
-    specificInstructions: "Dispersible in half glass of water, SOS for severe pain only",
-    instructions: "Dispersible in half glass of water, SOS for severe pain only",
-    customFields: {
-      drugInteractions: "Other NSAIDs, Aspirin, Anticoagulants, Renal disease, Asthma",
-      dosagePerKg: "0.5 mg/kg (Max 10mg per dose)",
-      dosageByAge: "Adults (>16 yrs): 10mg SOS (Max 40mg/day for <= 5 days)",
-    },
-  },
-  {
-    id: "m3",
-    name: "Metronidazole (Flagyl)",
-    type: "Tablet",
-    dosage: "400 mg",
-    strength: "400 mg",
-    freq: "1-1-1",
-    frequency: "1-1-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Avoid alcohol completely during treatment",
-    instructions: "Avoid alcohol completely during treatment",
-    customFields: {
-      drugInteractions: "Strict Alcohol contraindication (Disulfiram reaction), Warfarin, Lithium",
-      dosagePerKg: "15–30 mg/kg/day in 3 divided doses",
-      dosageByAge: "Adult: 400mg TID | Child: 200mg TID",
-    },
-  },
-  {
-    id: "m8",
-    name: "Omee (Omeprazole)",
-    type: "Capsule",
-    dosage: "20 mg",
-    strength: "20 mg",
-    freq: "1-0-0",
-    frequency: "1-0-0",
-    duration: "5 days",
-    timing: "Before Food",
-    specificInstructions: "Take 30 minutes before morning meal",
-    instructions: "Take 30 minutes before morning meal",
-    customFields: {
-      drugInteractions: "Clopidogrel, Diazepam, Phenytoin, Warfarin",
-      dosagePerKg: "0.7–1 mg/kg/day once daily",
-      dosageByAge: "Adult: 20mg OD empty stomach",
-    },
-  },
-  {
-    id: "m7",
-    name: "Pan-D (Pantoprazole + Domperidone)",
-    type: "Capsule",
-    dosage: "40 mg",
-    strength: "40 mg",
-    freq: "1-0-0",
-    frequency: "1-0-0",
-    duration: "5 days",
-    timing: "Before Food",
-    specificInstructions: "Take 30 minutes before breakfast",
-    instructions: "Take 30 minutes before breakfast",
-    customFields: {
-      drugInteractions: "Ketoconazole, Atazanavir, Clopidogrel",
-      dosagePerKg: "Adult fixed dose",
-      dosageByAge: "Adults (>12 yrs): 1 Cap empty stomach morning",
-    },
-  },
-  {
-    id: "m4",
-    name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)",
-    type: "Tablet",
-    dosage: "100mg + 325mg + 15mg",
-    strength: "100mg + 325mg + 15mg",
-    freq: "1-0-1",
-    frequency: "1-0-1",
-    duration: "5 days",
-    timing: "After Food",
-    specificInstructions: "Take strictly after meals to avoid gastric irritation",
-    instructions: "Take strictly after meals to avoid gastric irritation",
-    customFields: {
-      drugInteractions: "Avoid in Peptic Ulcer, Asthma, Renal impairment, Anticoagulants",
-      dosagePerKg: "Not recommended for young children (Adult formulation)",
-      dosageByAge: "Adults (>18 yrs): 1 Tab twice daily",
-    },
-  },
+  { id: "m1", name: "Amoxicillin", type: "Capsule", dosage: "500 mg", strength: "500 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Swallow whole with water", instructions: "Swallow whole with water", therapeuticCategory: "Antibiotic", drugInteractions: "Penicillin allergy, Allopurinol, Oral anticoagulants", baseDosePerKg: "20–40 mg/kg/day divided every 8 hours", maximumDose: "Max 3g/day" },
+  { id: "m2", name: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet", dosage: "625 mg", strength: "625 mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Complete full antibiotic course", instructions: "Complete full antibiotic course", therapeuticCategory: "Antibiotic", drugInteractions: "Avoid with Methotrexate, Warfarin, or Penicillin allergy", baseDosePerKg: "25–45 mg/kg/day in 2 divided doses", maximumDose: "Max 4g/day" },
+  { id: "m3", name: "Metronidazole (Flagyl)", type: "Tablet", dosage: "400 mg", strength: "400 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol completely during treatment", instructions: "Avoid alcohol completely during treatment", therapeuticCategory: "Antibiotic", drugInteractions: "Strict Alcohol contraindication (Disulfiram reaction), Warfarin, Lithium", baseDosePerKg: "15–30 mg/kg/day in 3 divided doses", maximumDose: "Max 4g/day" },
+  { id: "m4", name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet", dosage: "100mg + 325mg + 15mg", strength: "100mg + 325mg + 15mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take strictly after meals to avoid gastric irritation", instructions: "Take strictly after meals to avoid gastric irritation", therapeuticCategory: "Analgesic & Anti-inflammatory", drugInteractions: "Avoid in Peptic Ulcer, Asthma, Renal impairment, Anticoagulants", baseDosePerKg: "Not recommended for young children", maximumDose: "Max 2 tablets/day" },
+  { id: "m5", name: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet", dosage: "400mg + 325mg", strength: "400mg + 325mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take after food with a full glass of water", instructions: "Take after food with a full glass of water", therapeuticCategory: "Analgesic", drugInteractions: "Avoid with other NSAIDs, Aspirin, Anticoagulants, Peptic ulcer", baseDosePerKg: "Ibuprofen: 5–10 mg/kg/dose every 6–8 hrs", maximumDose: "Max 3200mg Ibuprofen/day" },
+  { id: "m6", name: "Sensodent-K", type: "ToothPaste", dosage: "Pea-sized amount", strength: "5% w/w", freq: "1-0-1", frequency: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Apply gently with soft brush, do not rinse vigorously", instructions: "Apply gently with soft brush, do not rinse vigorously", therapeuticCategory: "Desensitizing Toothpaste", drugInteractions: "None", baseDosePerKg: "Topical application only", maximumDose: "N/A" },
+  { id: "m7", name: "Thermoseal RA", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Standard", freq: "1-0-1", frequency: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Massage onto sensitive areas and leave for 2 mins before brushing", instructions: "Massage onto sensitive areas", therapeuticCategory: "Desensitizing Toothpaste", drugInteractions: "None", baseDosePerKg: "Topical application only", maximumDose: "N/A" },
+  { id: "m8", name: "Styptovit-E", type: "Tablet", dosage: "Standard", strength: "Standard", freq: "1-1-1", frequency: "1-1-1", duration: "3 days", timing: "After Food", specificInstructions: "Take for persistent oozing or capillary bleeding", instructions: "Take for bleeding", therapeuticCategory: "Hemostatic Agent", drugInteractions: "Caution with anticoagulant therapy", baseDosePerKg: "Adult fixed dose", maximumDose: "Max 3 tablets/day" },
+  { id: "m9", name: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash", dosage: "10 ml", strength: "10 ml", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after", instructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after", therapeuticCategory: "Antimicrobial Mouthwash", drugInteractions: "Wait 30 mins after SLS toothpaste before rinsing", baseDosePerKg: "Topical oral rinse (Do not swallow)", maximumDose: "N/A" },
+  { id: "m10", name: "Hexigel (Chlorhexidine Gluconate)", type: "Gel", dosage: "1%", strength: "1%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins", instructions: "Apply topically over gums after brushing; do not rinse for 30 mins", therapeuticCategory: "Gum Astringent / Antiseptic Gel", drugInteractions: "Avoid immediate use with anionic toothpaste", baseDosePerKg: "Topical application", maximumDose: "N/A" },
+  { id: "m11", name: "Tannic Acid / Pyx Paint", type: "Paint", dosage: "3-4 drops", strength: "5%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Massage gently over bleeding gums with fingertip, leave for 15 mins", instructions: "Massage over bleeding gums", therapeuticCategory: "Gum Astringent Paint", drugInteractions: "None reported", baseDosePerKg: "Topical application", maximumDose: "N/A" },
+  { id: "m12", name: "Dolo 650 (Paracetamol)", type: "Tablet", dosage: "650 mg", strength: "650 mg", freq: "1-0-1", frequency: "1-0-1", duration: "3 days", timing: "After Food", specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", therapeuticCategory: "Analgesic & Antipyretic", drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin", baseDosePerKg: "10–15 mg/kg/dose every 6–8 hours", maximumDose: "Max 4g/day" },
 ];
 
 const MEDICINES_KEY = "clinic_medicines_master";
@@ -389,9 +186,6 @@ function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
     specInst = "";
   }
   const custom: Record<string, string> = { ...(raw.customFields || {}) };
-  if (raw.drugInteractions && !custom.drugInteractions) custom.drugInteractions = raw.drugInteractions;
-  if (raw.dosagePerKg && !custom.dosagePerKg) custom.dosagePerKg = raw.dosagePerKg;
-  if (raw.dosageByAge && !custom.dosageByAge) custom.dosageByAge = raw.dosageByAge;
   return {
     id: raw.id || `med_${idx}_${Date.now()}`,
     name: raw.name || "",
@@ -404,6 +198,10 @@ function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
     timing: timingVal,
     specificInstructions: specInst,
     instructions: specInst,
+    therapeuticCategory: raw.therapeuticCategory || "",
+    baseDosePerKg: raw.baseDosePerKg || "",
+    maximumDose: raw.maximumDose || "",
+    drugInteractions: raw.drugInteractions || "",
     customFields: custom,
   };
 }
@@ -733,95 +531,35 @@ export function PrescriptionsPage() {
     ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
     : "";
 
-  const saveFormularyDropdowns = async (updated: FormularyDropdownsConfig) => {
-    setFormularyDropdowns(updated);
-    localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(updated));
-    try {
-      await supabase.from("clinic_settings").upsert({
-        key: "formulary_dropdowns",
-        value: updated,
-        updated_at: new Date().toISOString(),
-      });
-    } catch (e) {
-      console.error("Failed to sync formulary dropdowns:", e);
-    }
-  };
-
-  const handleAddDropdownOption = async (category: keyof FormularyDropdownsConfig) => {
-    const val = newDropdownOptionText.trim();
-    if (!val) return;
-    const currentList = formularyDropdowns[category] || [];
-    if (currentList.includes(val)) {
-      alert("This option already exists.");
+  const handleAutoCalculateDose = (baseDoseString: string, weightKg: string | number) => {
+    const wt = Number(weightKg);
+    if (!wt || isNaN(wt)) {
+      alert("Please ensure patient has a valid weight registered to auto-calculate dosing.");
       return;
     }
-    const updated: FormularyDropdownsConfig = {
-      ...formularyDropdowns,
-      [category]: [...currentList, val],
-    };
-    await saveFormularyDropdowns(updated);
-    if (category === "types") setMedType(val);
-    if (category === "frequencies") setMedFrequency(val);
-    if (category === "durations") setMedDuration(val);
-    if (category === "timings") setMedTiming(val);
-    setNewDropdownOptionText("");
-  };
-
-  const handleSaveEditDropdownOption = async (
-    category: keyof FormularyDropdownsConfig,
-    idx: number
-  ) => {
-    const val = editingDropdownText.trim();
-    if (!val) return;
-    const oldVal = formularyDropdowns[category][idx];
-    const updatedList = formularyDropdowns[category].map((item, i) => (i === idx ? val : item));
-    const updated: FormularyDropdownsConfig = {
-      ...formularyDropdowns,
-      [category]: updatedList,
-    };
-    setEditingDropdownIdx(null);
-    setEditingDropdownText("");
-    await saveFormularyDropdowns(updated);
-    if (category === "types" && medType === oldVal) setMedType(val);
-    if (category === "frequencies" && medFrequency === oldVal) setMedFrequency(val);
-    if (category === "durations" && medDuration === oldVal) setMedDuration(val);
-    if (category === "timings" && medTiming === oldVal) setMedTiming(val);
-  };
-
-  const handleDeleteDropdownOption = async (
-    category: keyof FormularyDropdownsConfig,
-    idx: number
-  ) => {
-    const currentList = formularyDropdowns[category];
-    if (currentList.length <= 1) {
-      alert("At least one dropdown option must remain.");
+    
+    const match = baseDoseString.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*mg\/kg/i) || baseDoseString.match(/(\d+(?:\.\d+)?)\s*mg\/kg/i);
+    if (!match) {
+      alert("Cannot parse numeric dose per kg from standard instructions.");
       return;
     }
-    const optToRemove = currentList[idx];
-    if (!confirm(`Delete "${optToRemove}" from dropdown options?`)) return;
-    const updatedList = currentList.filter((_, i) => i !== idx);
-    const updated: FormularyDropdownsConfig = {
-      ...formularyDropdowns,
-      [category]: updatedList,
-    };
-    await saveFormularyDropdowns(updated);
-    if (category === "types" && medType === optToRemove) setMedType(updatedList[0] || "Tablet");
-    if (category === "frequencies" && medFrequency === optToRemove) setMedFrequency(updatedList[0] || "1-0-1");
-    if (category === "durations" && medDuration === optToRemove) setMedDuration(updatedList[0] || "5 days");
-    if (category === "timings" && medTiming === optToRemove) setMedTiming(updatedList[0] || "After Food");
-  };
-
-  const handleSelectMed = (med: MedicineMasterItem) => {
-    setSelectedMed(med);
-    setMedSearch(med.name);
-    setIsMedDropdownOpen(false);
-    setMedType(med.type || "Tablet");
-    setMedDosage(med.dosage || med.strength || "");
-    setMedFrequency(med.freq || med.frequency || "1-0-1");
-    setMedDuration(med.duration || "5 days");
-    setMedTiming(med.timing || "After Food");
-    setMedInstructions(med.specificInstructions ?? med.instructions ?? "");
-    setMedCustomFields({ ...(med.customFields || {}) });
+    
+    let targetMgPerKg = 0;
+    if (match[2]) {
+      targetMgPerKg = (Number(match[1]) + Number(match[2])) / 2; // Use average if range is given
+    } else {
+      targetMgPerKg = Number(match[1]);
+    }
+    
+    const totalDailyDose = Math.round(targetMgPerKg * wt);
+    
+    let dosesPerDay = 2; // Assume BD fallback
+    if (medFrequency.includes("1-1-1") || medFrequency.includes("TID")) dosesPerDay = 3;
+    if (medFrequency.includes("1-1-1-1") || medFrequency.includes("QID")) dosesPerDay = 4;
+    if (medFrequency.includes("1-0-0") || medFrequency.includes("OD")) dosesPerDay = 1;
+    
+    const singleDose = Math.round(totalDailyDose / dosesPerDay);
+    setMedDosage(`${singleDose} mg`);
   };
 
   const handleSaveCurrentMedToMasterFormulary = async () => {
@@ -842,6 +580,10 @@ export function PrescriptionsPage() {
       timing: medTiming,
       specificInstructions: medInstructions.trim(),
       instructions: medInstructions.trim(),
+      therapeuticCategory: selectedMed?.therapeuticCategory || "",
+      baseDosePerKg: selectedMed?.baseDosePerKg || "",
+      maximumDose: selectedMed?.maximumDose || "",
+      drugInteractions: selectedMed?.drugInteractions || "",
       customFields: { ...medCustomFields },
     };
     const existingIdx = medicinesMaster.findIndex(
@@ -1011,10 +753,12 @@ export function PrescriptionsPage() {
     window.print();
   };
 
+  // Upgraded Search Engine: Queries both Medicine Name and Therapeutic Category
   const filteredMedicines = sortMedicinesAlphabetically(
-    medicinesMaster.filter((m) =>
-      m.name.toLowerCase().includes(medSearch.toLowerCase())
-    )
+    medicinesMaster.filter((m) => {
+      const target = `${m.name} ${m.therapeuticCategory || ""}`.toLowerCase();
+      return target.includes(medSearch.toLowerCase());
+    })
   );
   const visibleReferenceColumns = formularyColumns.filter((col) => col.showInRxReference);
   
@@ -1339,118 +1083,6 @@ export function PrescriptionsPage() {
                   )}
                 </div>
 
-                {/* Inline Dropdown Options Manager Card */}
-                {activeDropdownManager && (
-                  <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 space-y-2.5 shadow-xs">
-                    <div className="flex items-center justify-between border-b border-blue-200 pb-2">
-                      <span className="font-bold text-xs text-blue-900 flex items-center gap-1.5">
-                        <Settings2 className="size-3.5" />
-                        Manage {dropdownCategoryTitles[activeDropdownManager]}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setActiveDropdownManager(null)}
-                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        <X className="size-4" />
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        placeholder={`Add new option to ${activeDropdownManager}...`}
-                        value={newDropdownOptionText}
-                        onChange={(e) => setNewDropdownOptionText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            handleAddDropdownOption(activeDropdownManager);
-                          }
-                        }}
-                        className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-500 font-medium"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddDropdownOption(activeDropdownManager)}
-                        className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-4 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 cursor-pointer"
-                      >
-                        <Plus className="size-3.5" />
-                        Add Option
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {formularyDropdowns[activeDropdownManager].map((opt, optIdx) => {
-                        const isEditingOpt = editingDropdownIdx === optIdx;
-                        return (
-                          <span
-                            key={optIdx}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold shadow-2xs text-slate-800"
-                          >
-                            {isEditingOpt ? (
-                              <>
-                                <input
-                                  type="text"
-                                  value={editingDropdownText}
-                                  onChange={(e) => setEditingDropdownText(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                      e.preventDefault();
-                                      handleSaveEditDropdownOption(activeDropdownManager, optIdx);
-                                    }
-                                  }}
-                                  className="w-28 rounded border border-blue-500 bg-white px-1.5 py-0.5 text-xs outline-none font-bold"
-                                  autoFocus
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleSaveEditDropdownOption(activeDropdownManager, optIdx)
-                                  }
-                                  className="text-emerald-600 font-bold cursor-pointer"
-                                >
-                                  ✓
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingDropdownIdx(null)}
-                                  className="text-slate-400 font-bold cursor-pointer"
-                                >
-                                  ×
-                                </button>
-                              </>
-                            ) : (
-                              <>
-                                <span>{opt}</span>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingDropdownIdx(optIdx);
-                                    setEditingDropdownText(opt);
-                                  }}
-                                  title="Edit Option"
-                                  className="text-amber-600 hover:text-amber-700 ml-1 cursor-pointer font-bold"
-                                >
-                                  ✎
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleDeleteDropdownOption(activeDropdownManager, optIdx)
-                                  }
-                                  title="Delete Option"
-                                  className="text-rose-600 hover:text-rose-700 cursor-pointer font-extrabold"
-                                >
-                                  ×
-                                </button>
-                              </>
-                            )}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="space-y-1 md:col-span-2">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
@@ -1460,7 +1092,7 @@ export function PrescriptionsPage() {
                       <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       <input
                         type="text"
-                        placeholder="Type medicine name (e.g. Amoxicillin, Augmentin)..."
+                        placeholder="Search by Medicine Name or Clinical Purpose (e.g. Astringent)..."
                         value={medSearch}
                         onFocus={() => setIsMedDropdownOpen(true)}
                         onChange={(e) => {
@@ -1489,7 +1121,7 @@ export function PrescriptionsPage() {
                     {isMedDropdownOpen && (
                       <div className="absolute z-30 max-h-48 w-[92%] max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 space-y-1 mt-1 shadow-xl">
                         <div className="flex items-center justify-between px-2 py-1 text-[10px] text-slate-500 font-bold border-b border-slate-100">
-                          <span>Formulary Directory (Sorted A–Z):</span>
+                          <span>Formulary Directory:</span>
                           <button
                             type="button"
                             onClick={() => setIsMedDropdownOpen(false)}
@@ -1532,17 +1164,6 @@ export function PrescriptionsPage() {
                         <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider">
                           Type
                         </label>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setActiveDropdownManager(
-                              activeDropdownManager === "types" ? null : "types"
-                            )
-                          }
-                          className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
-                        >
-                          + Edit
-                        </button>
                       </div>
                       <select
                         value={medType}
@@ -1580,17 +1201,6 @@ export function PrescriptionsPage() {
                       <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
                         Freq *
                       </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveDropdownManager(
-                            activeDropdownManager === "frequencies" ? null : "frequencies"
-                          )
-                        }
-                        className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
-                      >
-                        + Edit
-                      </button>
                     </div>
                     <select
                       value={medFrequency}
@@ -1612,17 +1222,6 @@ export function PrescriptionsPage() {
                       <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
                         Duration *
                       </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveDropdownManager(
-                            activeDropdownManager === "durations" ? null : "durations"
-                          )
-                        }
-                        className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
-                      >
-                        + Edit
-                      </button>
                     </div>
                     <select
                       value={medDuration}
@@ -1644,17 +1243,6 @@ export function PrescriptionsPage() {
                       <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
                         Timing *
                       </label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveDropdownManager(
-                            activeDropdownManager === "timings" ? null : "timings"
-                          )
-                        }
-                        className="text-[10px] font-extrabold text-blue-600 hover:underline cursor-pointer"
-                      >
-                        + Edit
-                      </button>
                     </div>
                     <select
                       value={medTiming}
@@ -1685,39 +1273,44 @@ export function PrescriptionsPage() {
                   </div>
                 </div>
 
-                {visibleReferenceColumns.length > 0 && (
-                  <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 space-y-2.5 shadow-2xs">
-                    <div className="flex items-center justify-between">
+                {/* NEW: Inline Clinical Reference Card (Hidden from Print) */}
+                {selectedMed && (
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 shadow-inner space-y-2 mt-2">
+                    <div className="flex items-center justify-between border-b border-indigo-100 pb-1">
                       <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-                        <Info className="size-3.5 text-indigo-600" />
-                        Clinical Reference & Dosage Guide (Synced · Editable · Not Printed on Rx Slip)
+                        <Activity className="size-3 text-indigo-600" />
+                        Clinical Reference & Dosage Guide (Doctor Only - Not Printed)
                       </span>
-                      {masterSavedFeedback && (
-                        <span className="text-[10px] font-bold text-emerald-600 flex items-center gap-1 bg-white px-2 py-0.5 rounded-md border border-emerald-200">
-                          ✓ Saved to Master Formulary!
-                        </span>
-                      )}
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      {visibleReferenceColumns.map((col) => (
-                        <div key={col.id}>
-                          <label className="block text-[10px] font-bold text-slate-700 mb-1">
-                            {col.label}
-                          </label>
-                          <input
-                            type="text"
-                            placeholder={`No ${col.label} noted...`}
-                            value={medCustomFields[col.id] || ""}
-                            onChange={(e) =>
-                              setMedCustomFields({
-                                ...medCustomFields,
-                                [col.id]: e.target.value,
-                              })
-                            }
-                            className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-600 font-medium shadow-2xs transition-all"
-                          />
-                        </div>
-                      ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-[11px] font-medium text-slate-700">
+                      <div>
+                        <strong className="block text-indigo-900 mb-0.5">Therapeutic Class:</strong>
+                        <span>{selectedMed.therapeuticCategory || "—"}</span>
+                      </div>
+                      <div>
+                        <strong className="block text-indigo-900 mb-0.5">Drug Interactions:</strong>
+                        <span className={selectedMed.drugInteractions ? "text-rose-600 font-bold" : ""}>
+                          {selectedMed.drugInteractions || "—"}
+                        </span>
+                      </div>
+                      <div>
+                        <strong className="block text-indigo-900 mb-0.5">Max Dose:</strong>
+                        <span>{selectedMed.maximumDose || "—"}</span>
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <strong className="block text-indigo-900">Base Dose / Kg:</strong>
+                        <span>{selectedMed.baseDosePerKg || "—"}</span>
+                        {selectedMed.baseDosePerKg && activePatientWeight && (
+                           <button
+                             type="button"
+                             onClick={() => handleAutoCalculateDose(selectedMed.baseDosePerKg!, activePatientWeight)}
+                             className="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded px-2 py-1 text-[9px] font-bold mt-1 w-fit shadow-2xs cursor-pointer"
+                           >
+                             <Calculator className="size-3" />
+                             Auto-Calculate (for {activePatientWeight}kg)
+                           </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -1728,7 +1321,7 @@ export function PrescriptionsPage() {
                     onClick={handleSaveCurrentMedToMasterFormulary}
                     disabled={!selectedMed && !medSearch.trim()}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white hover:bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 transition cursor-pointer shadow-2xs disabled:opacity-40"
-                    title="Save current Dosage, Frequency, Instructions, and Reference fields permanently to Drug Formulary"
+                    title="Save current details to Master Formulary"
                   >
                     <Save className="size-3.5" />
                     Save Edits to Master Formulary
