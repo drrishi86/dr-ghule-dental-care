@@ -1479,7 +1479,9 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   return existing ? existing.id : null;
 }
 
-// Direct WhatsApp Launcher
+// ---------------------------------------------------------------------------
+// DIRECT WHATSAPP LAUNCHER (Replaces old headless stubs safely)
+// ---------------------------------------------------------------------------
 export async function sendHeadlessWhatsApp(phone: string, message: string): Promise<boolean> {
   if (typeof window === "undefined") return false;
   try {
