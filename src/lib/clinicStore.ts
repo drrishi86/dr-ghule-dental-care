@@ -256,16 +256,8 @@ export interface LabOrderRecord {
   notes?: string;
 }
 
-export interface MedicineItem {
-  id: string;
-  name: string;
-  dosage: string;
-  frequency: string;
-  duration: string;
-}
-
 // ---------------------------------------------------------
-// EXTENDED DRUG FORMULARY WITH CLINICAL INDICATIONS & WEIGHT DOSING
+// DRUG FORMULARY & CLINICAL MASTER RECORD
 // ---------------------------------------------------------
 export interface MasterMedicineRecord {
   id: string;
@@ -279,10 +271,11 @@ export interface MasterMedicineRecord {
   timing: string;
   specificInstructions: string;
   instructions?: string;
-  therapeuticCategory?: string;
-  indications?: string;
-  baseDosePerKg?: number;
+  therapeuticCategory?: string; // Used for "Helper Search" in Rx slip
+  baseDosePerKg?: number;       // For automatic weight calculation
   suspensionConcentrationMg?: number;
+  maximumDose?: string;         // Clinical Reference: Max permitted dose
+  drugInteractions?: string;    // Clinical Reference: Drug interactions
   customFields?: Record<string, string>;
 }
 
@@ -1397,7 +1390,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
     past_medical_history: record.pastMedicalHistory || [],
     medications: record.medications || "",
     physician_name: record.physicianName || "",
-    physicianContact: record.physicianContact || "",
+    physician_contact: record.physicianContact || "",
     pastDentalHistory: record.pastDentalHistory || "",
     extraoral_examination: record.extraoralExamination || "",
     dentition_type: record.dentitionType || "Adult",
@@ -1874,9 +1867,6 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   return existing ? existing.id : null;
 }
 
-// ---------------------------------------------------------------------------
-// DIRECT WHATSAPP LAUNCHER (Replaces old headless stubs safely)
-// ---------------------------------------------------------------------------
 export async function sendHeadlessWhatsApp(phone: string, message: string): Promise<boolean> {
   if (typeof window === "undefined") return false;
   try {
