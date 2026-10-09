@@ -32,11 +32,11 @@ import {
   TreatmentPlanRecord,
   getCurrentUserSession,
   syncPatientsFromCloud,
-  // Phase 4: Episode Imports
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
-  syncEpisodesFromCloud
+  syncEpisodesFromCloud,
+  renderWhatsAppTemplate // <-- NEW: Dynamic Template Renderer
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -783,7 +783,7 @@ function BillingClientOnly() {
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
   // ------------------------------------------------------------------
-  // 1-CLICK DISPATCHER: DIRECT WHATSAPP LAUNCH WITH UPI PAYMENT LINK
+  // 1-CLICK DISPATCHER: DYNAMIC WHATSAPP LAUNCH WITH UPI PAYMENT LINK
   // ------------------------------------------------------------------
   const sendInvoiceWhatsApp = (bill: BillRecord) => {
     if (!bill) return;
@@ -795,15 +795,39 @@ function BillingClientOnly() {
     const isSettled = dueAmount <= 0;
 
     const itemsList = Array.isArray(bill.items) && bill.items.length > 0
-      ? bill.items.filter(Boolean).map((it: any) => `  • ${it.treatmentName || it.treatment}: ₹${it.cost || it.charges}`).join("\n")
+      ? bill.items.filter(Boolean).map((it: any) => `  • ${it.treatmentName || it.treatment}: ₹${it.cost || it.charges}`).join("\n") + "\n"
       : "";
+
+    const iopaString = bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : "";
 
     let message = "";
     if (isSettled) {
-      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*DIGITAL PAYMENT RECEIPT & INVOICE*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Receipt / Bill No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*SERVICES & TREATMENT:*\n• Consultation: ₹${bill.consultationFee ?? 200}\n${bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : ""}${itemsList ? `${itemsList}\n` : ""}------------------------\n*Total Bill:* ₹${bill.totalAmount}\n*Amount Settled:* ₹${bill.paidAmount} ✅ (Fully Settled)\n*Balance Due:* ₹0\n------------------------\n\nThank you for choosing Dr. Ghule Dental Care!\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 Helpline: +91 90678 01333`;
+      message = renderWhatsAppTemplate("billing_settled", {
+        patientName: pat?.name || bill.patientName || "Patient",
+        registrationId: pat?.registrationId || bill.registrationId || "—",
+        billNo: bill.billNo || (bill as any).bill_no || "—",
+        date: bill.date || "—",
+        consultationFee: bill.consultationFee ?? 200,
+        iopaFee: iopaString,
+        itemsList: itemsList,
+        totalAmount: bill.totalAmount || 0,
+        paidAmount: bill.paidAmount || 0,
+        phone: "+91 90678 01333"
+      });
     } else {
       const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR`;
-      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*TREATMENT BILL & PAYMENT INTIMATION*\n\n👤 *Patient:* ${pat?.name || bill.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || bill.registrationId || "—"}\n🧾 *Invoice No:* ${bill.billNo || (bill as any).bill_no}\n📅 *Date:* ${bill.date}\n\n*FINANCIAL SUMMARY:*\n• Total Charges: ₹${bill.totalAmount}\n• Amount Received: ₹${bill.paidAmount}\n• *Pending Balance Due: ₹${dueAmount}*\n\n📲 *Pay Balance via UPI (GPay/PhonePe/Paytm):*\n${upiLink}\n\nOr transfer to Clinic UPI ID: *${CLINIC_UPI_ID}*\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 Helpline: +91 90678 01333`;
+      message = renderWhatsAppTemplate("billing_due", {
+        patientName: pat?.name || bill.patientName || "Patient",
+        registrationId: pat?.registrationId || bill.registrationId || "—",
+        billNo: bill.billNo || (bill as any).bill_no || "—",
+        date: bill.date || "—",
+        totalAmount: bill.totalAmount || 0,
+        paidAmount: bill.paidAmount || 0,
+        balanceDue: dueAmount,
+        upiLink: upiLink,
+        upiId: CLINIC_UPI_ID,
+        phone: "+91 90678 01333"
+      });
     }
 
     const waUrl = cleanPhone.length === 10
