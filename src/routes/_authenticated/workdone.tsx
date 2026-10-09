@@ -61,7 +61,8 @@ import {
   getActiveEpisodeId,
   setActiveEpisodeId,
   syncEpisodesFromCloud,
-  upsertEpisodeToCloud
+  upsertEpisodeToCloud,
+  renderWhatsAppTemplate // <-- NEW: Dynamic Template Renderer
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -278,7 +279,6 @@ function WorkdoneClientOnly() {
       return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch { return []; }
   });
-
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   
   const [globalAppointments, setGlobalAppointments] = useState<AppointmentRecord[]>([]);
@@ -350,17 +350,16 @@ function WorkdoneClientOnly() {
     if (typeof window === "undefined") return "";
     return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
   });
-
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
   });
-
+  
   const [workLogRows, setWorkLogRows] = useState<WorkLogEntry[]>([]);
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
   const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
   const [selectedPostOpCategory, setSelectedPostOpCategory] = useState<"endo" | "extraction" | "implant" | "general">("extraction");
-
+  
   const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
   const activePatient = safePts.find((p) => String(p?.id) === String(selectedPatientId));
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
@@ -570,7 +569,6 @@ function WorkdoneClientOnly() {
         return r;
       })
     );
-
     // Auto-select category for post-op WhatsApp dispatcher
     if (protocol.name.toLowerCase().includes("rct") || protocol.endo) {
       setSelectedPostOpCategory("endo");
@@ -591,7 +589,6 @@ function WorkdoneClientOnly() {
     
     setOpenEndoRowId(null);
     setOpenImplantRowId(null);
-
     // Detect procedure category
     const procLower = (rec.procedureDone || "").toLowerCase();
     if (procLower.includes("rct") || procLower.includes("root canal") || procLower.includes("obt")) {
@@ -603,7 +600,6 @@ function WorkdoneClientOnly() {
     } else {
       setSelectedPostOpCategory("general");
     }
-
     setWorkLogRows([
       {
         id: `wrow_${Date.now()}`,
@@ -677,6 +673,7 @@ function WorkdoneClientOnly() {
         if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
       }
     }
+    
     setEditingRecordId(null);
     setOpenEndoRowId(null);
     setOpenImplantRowId(null);
@@ -731,7 +728,7 @@ function WorkdoneClientOnly() {
   };
 
   // ----------------------------------------------------
-  // 1-CLICK POST-OP WHATSAPP CARE INSTRUCTIONS DISPATCHER
+  // 1-CLICK DYNAMIC POST-OP WHATSAPP CARE INSTRUCTIONS DISPATCHER
   // ----------------------------------------------------
   const handleSendPostOpWhatsApp = (category: "endo" | "extraction" | "implant" | "general") => {
     if (!activePatient) {
@@ -740,22 +737,22 @@ function WorkdoneClientOnly() {
     }
     const cleanPhone = (activePatient.mobile || "").replace(/\D/g, "");
     const patName = activePatient.name || "Patient";
+    
+    let templateKey: "postop_endo" | "postop_extraction" | "postop_implant" | "postop_general" = "postop_general";
+    if (category === "extraction") templateKey = "postop_extraction";
+    else if (category === "endo") templateKey = "postop_endo";
+    else if (category === "implant") templateKey = "postop_implant";
 
-    let message = "";
-
-    if (category === "extraction") {
-      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*दात काढल्यानंतर घ्यावयाची काळजी (Post-Extraction Instructions)*\n\nप्रिय *${patName}*,\nदात काढल्यानंतर खालील सूचनांचे काटेकोरपणे पालन करा:\n\n✅ *काय करावे (DO's):*\n1. दातात धरलेला कापसाचा बोळा *४५ मिनिटे ते १ तास* घट्ट दाबून धरा आणि नंतर हळूच काढून टाका.\n2. थुंकी किंवा लाळ गिळून घ्या, थुंकू नका.\n3. बर्फाचा खडू गालावरून बाहेरून लावावा (१० मिनिटे लावून ५ मिनिटे विश्रांती).\n4. डॉक्टरांनी दिलेली औषधे वेळेवर आणि जेवणानंतरच घ्या.\n5. २४ तासांनंतर कोमट पाण्यात थोडे मीठ टाकून दिवसातून ३-४ वेळा गुळण्या करा.\n\n❌ *काय करू नये (DON'Ts):*\n1. तोंडातील रक्ताची थुंकी पुन्हा पुन्हा थुंकू नका.\n2. स्ट्रॉने (Straw) पाणी किंवा रस पिऊ नका.\n3. गरम, तिखट किंवा कडक अन्नपदार्थ खाऊ नका. थंड व मऊ अन्न (उदा. आईस्क्रीम, ताक, खिचडी) खा.\n4. बोटाने किंवा जिभेने जखमेला हात लावू नका.\n5. तंबाखू, गुटखा, धूम्रपान पूर्णपणे टाळा.\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 मदतीसाठी संपर्क: +91 90678 01333`;
-    } else if (category === "endo") {
-      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*रूट कॅनाल उपचारांनंतर घ्यावयाची काळजी (Post-RCT Instructions)*\n\nप्रिय *${patName}*,\nआपल्या दात वाचवण्याच्या रूट कॅनाल उपचारांनंतर खालील काळजी घ्या:\n\n✅ *काय करावे (DO's):*\n1. भूल (Numbness) उतरल्याशिवाय त्या बाजूने जेवू नका (साधारण २-३ तास).\n2. उपचाराच्या बाजूने मऊ अन्न खा.\n3. औषधे डॉक्टरांच्या सल्ल्यानुसार न चुकता वेळेवर घ्या.\n4. उपचार चालू असलेल्या दातात तात्पुरते सिमेंट भरलेले असते, त्यामुळे पुढील सिटिंग वेळेवर पूर्ण करा.\n5. उपचार पूर्ण झाल्यावर दातावर कॅप (Crown) बसवून घेणे दात तुटू नये म्हणून आवश्यक आहे.\n\n❌ *काय करू नये (DON'Ts):*\n1. त्या दातात लगेच सुपारी, कडक फळे, हाडे किंवा चिक्की चावू नका.\n2. टूथपिक किंवा पिनाने तात्पुरत्या सिमेंटला टोचू नका.\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 आपत्कालीन संपर्क: +91 90678 01333`;
-    } else if (category === "implant") {
-      message = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*डेंटल इम्प्लांट / शस्त्रक्रियेनंतर घ्यावयाची काळजी (Post-Implant Care)*\n\nप्रिय *${patName}*,\nआपल्या डेंटल इम्प्लांट यशस्वीतेसाठी खालील सूचनांचे पालन करा:\n\n✅ *काय करावे (DO's):*\n1. शस्त्रक्रियेच्या जागी गालावरून बाहेरून बर्फ लावा.\n2. पहिले ३-५ दिवस थंड आणि पूर्णपणे मऊ अन्न खा (Soft / Liquid Diet).\n3. डॉक्टरांनी दिलेले माऊथवॉश (Chlorhexidine) २४ तासांनंतर हलकेच गुळण्या करण्यासाठी वापरा.\n4. सर्व अँटीबायोटिक्स व वेदनाशामक औषधे वेळेवर पूर्ण करा.\n5. टाके (Sutures) काढण्यासाठी दिलेल्या दिवशी न विसरता या.\n\n❌ *काय करू नये (DON'Ts):*\n1. शस्त्रक्रियेच्या भागाला जिभेने किंवा बोटाने अजिबात स्पर्श करू नका.\n2. पहिले ४८ तास जोराने थुंकू किंवा नाक शिंकारू नका.\n3. गरम पेये (चहा/कॉफी) पिऊ नका.\n4. किमान २ आठवडे धुम्रपान/तंबाखू सेवन पूर्ण बंद ठेवा.\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 २४x७ हेल्पलाइन: +91 90678 01333`;
-    } else {
-      message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Post-Treatment Dental Care Instructions*\n\nDear *${patName}*,\nThank you for your visit today. Please follow these guidelines:\n\n1. If local anesthesia was given, do not chew hard foods until sensation returns fully.\n2. Mild transient sensitivity to cold/pressure may occur for 24-48 hours; take advised medication if needed.\n3. Maintain clean oral hygiene with gentle brushing.\n4. Adhere to your scheduled follow-up for optimal clinical recovery.\n\n📍 Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 Helpline: +91 90678 01333`;
-    }
+    const message = renderWhatsAppTemplate(templateKey, {
+      patientName: patName,
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      phone: "+91 90678 01333"
+    });
 
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -972,6 +969,7 @@ function WorkdoneClientOnly() {
         return;
       }
     }
+    
     const promises = labOrderRows.map(row => {
       let compiledNotes = row.labNotes || "";
       if (row.isBridge) {
@@ -984,6 +982,7 @@ function WorkdoneClientOnly() {
       const isEditing = editingLabOrderId && labOrderRows.length === 1 && row._tempId === editingLabOrderId;
       const idToUse = isEditing ? editingLabOrderId : `lab_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
       const existingSlipNo = isEditing ? labOrders.find(o => o.id === editingLabOrderId)?.slipNo : null;
+      
       return upsertLabOrderToCloud({
         id: idToUse,
         slipNo: existingSlipNo || generateLabSlipNo(),
@@ -1060,6 +1059,7 @@ function WorkdoneClientOnly() {
         return;
       }
       const rowsToSave = validRows.length > 0 ? validRows : workLogRows;
+      
       const appointmentPromises = rowsToSave.map((row) => {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
           const apptId = `appt_wd_${Date.now()}_${Math.random().toString(36).substring(2,6)}`;
@@ -1078,6 +1078,7 @@ function WorkdoneClientOnly() {
         return Promise.resolve();
       });
       await Promise.all(appointmentPromises);
+      
       const combinedProcedures = rowsToSave
         .map((r) => {
           let desc = r.procedureDone;
@@ -1948,6 +1949,7 @@ function WorkdoneClientOnly() {
                 </button>
               </div>
             </div>
+            
             <div className="p-5 space-y-4 overflow-y-auto font-sans text-xs bg-slate-50/30">
               <div className="p-3.5 bg-gradient-to-r from-indigo-50/50 to-white border border-indigo-100 rounded-xl flex justify-between items-center shadow-2xs">
                  <div>
@@ -1961,6 +1963,7 @@ function WorkdoneClientOnly() {
                    {activePatient?.name?.charAt(0).toUpperCase() || "?"}
                  </div>
               </div>
+              
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                  <span className="font-extrabold text-slate-700 uppercase tracking-wider text-[11px]">
                    Restorations ({labOrderRows.length})
@@ -1984,6 +1987,7 @@ function WorkdoneClientOnly() {
                    </button>
                  </div>
               </div>
+
               <div className="space-y-3">
                 {labOrderRows.map((row, idx) => {
                   const customShades = shadeListMaster.filter(s => !VITA_CLASSIC.includes(s) && !VITA_3D_MASTER.includes(s));
@@ -2015,6 +2019,7 @@ function WorkdoneClientOnly() {
                           </button>
                         )}
                       </div>
+                      
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div className="space-y-2.5 col-span-1">
                           <div>
@@ -2080,6 +2085,7 @@ function WorkdoneClientOnly() {
                             </div>
                           </div>
                         </div>
+
                         <div className="space-y-2.5 col-span-1 md:col-span-2">
                           <div className="grid grid-cols-2 gap-3">
                             <div>
@@ -2151,6 +2157,7 @@ function WorkdoneClientOnly() {
                               </div>
                             </div>
                           </div>
+
                           <div className="grid grid-cols-3 gap-3">
                             <div>
                               <div className="flex items-center justify-between mb-1">
@@ -2208,6 +2215,7 @@ function WorkdoneClientOnly() {
                             </div>
                           </div>
                         </div>
+
                         <div className="space-y-2.5 col-span-1">
                           <div>
                             <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">Instructions & Notes</label>
@@ -2250,6 +2258,7 @@ function WorkdoneClientOnly() {
                 })}
               </div>
             </div>
+            
             {/* Footer Actions */}
             <div className="flex justify-end gap-2.5 bg-slate-50 px-5 py-4 border-t border-slate-200 shrink-0">
               <button
@@ -2509,6 +2518,7 @@ function WorkdoneClientOnly() {
                 </button>
               </div>
             </div>
+            
             <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2 min-h-[420px]">
               <canvas
                 ref={canvasRef}
@@ -2779,6 +2789,7 @@ function WorkdoneClientOnly() {
                           row.endo?.irrigation ||
                           row.endo?.obturation
                         );
+
                         const isImplantOpen = openImplantRowId === row.id;
                         const impList = row.implants || [];
                         const hasImplantData = impList.some(
@@ -2794,6 +2805,7 @@ function WorkdoneClientOnly() {
                             imp.sutureMaterial ||
                             imp.otherNotes
                         );
+
                         return (
                           <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
                             <td className="p-2.5 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
@@ -2873,6 +2885,8 @@ function WorkdoneClientOnly() {
                                   <ChevronDown className={`size-3 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
                                 </button>
                               </div>
+
+                              {/* ENDO DROPDOWN */}
                               {isEndoOpen && (
                                 <div className="absolute right-0 top-full z-50 mt-1.5 w-96 rounded-2xl border border-purple-200 bg-white p-4.5 shadow-2xl space-y-3.5 text-left">
                                   <div className="flex items-center justify-between border-b border-purple-100 pb-2">
@@ -2888,6 +2902,7 @@ function WorkdoneClientOnly() {
                                       <X className="size-4" />
                                     </button>
                                   </div>
+
                                   <div className="space-y-2.5 text-xs">
                                     <div>
                                       <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
@@ -2958,6 +2973,7 @@ function WorkdoneClientOnly() {
                                       />
                                     </div>
                                   </div>
+
                                   <div className="flex justify-end pt-1">
                                     <button
                                       type="button"
@@ -2969,6 +2985,8 @@ function WorkdoneClientOnly() {
                                   </div>
                                 </div>
                               )}
+
+                              {/* IMPLANT DROPDOWN */}
                               {isImplantOpen && (
                                 <div className="absolute right-0 top-full z-50 mt-1.5 w-[600px] max-h-[85vh] overflow-y-auto rounded-2xl border border-sky-200 bg-white p-4.5 shadow-2xl space-y-4 text-left">
                                   <div className="flex items-center justify-between border-b border-sky-100 pb-2.5">
@@ -2995,6 +3013,7 @@ function WorkdoneClientOnly() {
                                       </button>
                                     </div>
                                   </div>
+
                                   <div className="space-y-4">
                                     {impList.map((impSub, subIdx) => {
                                       const allCompanies = Array.from(new Set(implantLibraries.map(l => l.companyName).filter(Boolean)));
@@ -3007,6 +3026,7 @@ function WorkdoneClientOnly() {
                                       const bgList = boneGrafts.map(g => g.brand || g.name || g).filter(Boolean);
                                       const memList = membranes.map(m => m.brand || m.name || m).filter(Boolean);
                                       const sutList = sutures.map(s => s.name || s).filter(Boolean);
+
                                       return (
                                       <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-3 shadow-2xs">
                                         <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
@@ -3024,6 +3044,7 @@ function WorkdoneClientOnly() {
                                             </button>
                                           )}
                                         </div>
+
                                         <div className="rounded-xl bg-white p-2 border border-slate-200 shadow-2xs flex items-center gap-2">
                                           <span className="text-[10px] font-extrabold uppercase text-slate-700 shrink-0">
                                             Tooth/Site #:
@@ -3055,8 +3076,8 @@ function WorkdoneClientOnly() {
                                                 className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
                                               >
                                                 + New
-                              </button>
-                            </div>
+                                              </button>
+                                            </div>
                                             <select
                                               value={impSub.companyName || ""}
                                               onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
@@ -3092,6 +3113,7 @@ function WorkdoneClientOnly() {
                                             </select>
                                           </div>
                                         </div>
+
                                         <div className="grid grid-cols-2 gap-2.5">
                                           <div>
                                             <div className="flex items-center justify-between mb-0.5">
@@ -3187,6 +3209,7 @@ function WorkdoneClientOnly() {
                                             </select>
                                           </div>
                                         </div>
+
                                         <div className="grid grid-cols-2 gap-2.5">
                                           <div>
                                             <div className="flex items-center justify-between mb-0.5">
@@ -3229,6 +3252,7 @@ function WorkdoneClientOnly() {
                                             </select>
                                           </div>
                                         </div>
+
                                         <div>
                                           <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
                                             Surgical Notes / Torque
@@ -3314,7 +3338,7 @@ function WorkdoneClientOnly() {
                         <Sparkles className="size-3.5 text-amber-600 animate-pulse" />
                       </span>
                       <span className="text-xs text-amber-800 font-medium">
-                        Dispatch pre-drafted Marathi/English dos & don&apos;ts directly to the patient&apos;s WhatsApp with 1 click.
+                        Dispatch pre-drafted dos & don&apos;ts directly to the patient&apos;s WhatsApp with 1 click.
                       </span>
                     </div>
                   </div>
@@ -3531,6 +3555,7 @@ function WorkdoneClientOnly() {
                 })()}
               </div>
             </div>
+
           </div>
         </div>
       )}
@@ -3618,6 +3643,7 @@ function WorkdoneClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
+            
             <div id="printable-workdone-log" className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4 shadow-xs print:shadow-none print:border-none">
               <div className="text-center pb-3 border-b border-slate-100">
                 <h1 className="font-extrabold text-base sm:text-lg">डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर</h1>
@@ -3641,6 +3667,7 @@ function WorkdoneClientOnly() {
                   <p className="font-extrabold text-sm text-slate-900">{viewingRecord.date || "—"}</p>
                 </div>
               </div>
+
               {viewingRecord.toothNo && (
                  <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 flex items-center gap-2">
                    <Grid className="size-4 text-blue-600" />
@@ -3648,10 +3675,12 @@ function WorkdoneClientOnly() {
                    <span className="font-mono font-extrabold text-blue-700">#{viewingRecord.toothNo}</span>
                  </div>
               )}
+
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
                 <p className="text-[10px] font-bold text-slate-500 uppercase mb-1.5 border-b border-slate-100 pb-1">Procedure Description</p>
                 <p className="font-medium text-sm leading-relaxed text-slate-800">{viewingRecord.procedureDone || "—"}</p>
               </div>
+
               <div className="flex justify-between items-center pt-3 border-t border-slate-100">
                 <div>
                   <p className="text-[10px] font-bold text-slate-500 uppercase">Next Scheduled Appointment</p>
@@ -3674,6 +3703,7 @@ function WorkdoneClientOnly() {
                  <p className="text-xs font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
+
             <div className="print:hidden flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setViewingRecord(null)}
