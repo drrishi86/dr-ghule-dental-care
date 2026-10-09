@@ -36,13 +36,13 @@ import {
   syncPatientsFromCloud,
   upsertPatientToCloud,
   deletePatientFromCloud,
-  // Phase 2: Episode of Care Imports
   EpisodeRecord,
   setActiveEpisodeId,
   getLocalEpisodes,
   saveLocalEpisodes,
   upsertEpisodeToCloud,
-  syncEpisodesFromCloud
+  syncEpisodesFromCloud,
+  renderWhatsAppTemplate // <-- NEW: Dynamic Template Renderer
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -246,7 +246,7 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  // 1-CLICK WHATSAPP REGISTRATION WELCOME DISPATCHER
+  // 1-CLICK DYNAMIC WHATSAPP REGISTRATION WELCOME DISPATCHER
   const handleSendRegistrationWelcomeWhatsApp = (patient: any) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
     const regDate = patient.createdAt
@@ -257,7 +257,15 @@ export function RegistrationPage() {
         })
       : new Date().toLocaleDateString("en-IN");
 
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${patient.name}*,\nWelcome to our dental clinic family! Your permanent clinical profile is successfully registered. ✅\n\n👤 *Patient Name:* ${patient.name}\n🆔 *Registration ID:* ${patient.registrationId}\n📅 *Registration Date:* ${regDate}\n\n📍 *Clinic Address:*\nShop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n\n🗺️ *Google Maps Directions:*\nhttps://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n\n📞 *Helpline / Appointments:* +91 90678 01333\n_We look forward to taking excellent care of your smile!_`;
+    // Dynamic generation from Master Template
+    const message = renderWhatsAppTemplate("registration_welcome", {
+      patientName: patient.name || "Patient",
+      registrationId: patient.registrationId || "—",
+      regDate: regDate,
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
+      phone: "+91 90678 01333"
+    });
 
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
@@ -266,11 +274,16 @@ export function RegistrationPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  // 1-CLICK WHATSAPP REFERRAL GRATITUDE DISPATCHER
+  // 1-CLICK DYNAMIC WHATSAPP REFERRAL GRATITUDE DISPATCHER
   const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
     const targetEntity = refType === "Doctor" && refDoctorName ? `Dr. ${refDoctorName}` : (refDoctorName || "Colleague / Patient");
 
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${targetEntity}*,\nThank you for referring *${patientName}* to our clinic for dental care. 🙏\n\nWe deeply value your trust and confidence in our practice. We will ensure they receive the highest standard of microdentistry, gentle care, and treatment.\n\nWith warm regards,\n*Dr. Hrishikesh Ghule (M.D.S)*\n*Dr. Ashwini Shep Ghule (B.D.S)*\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    // Dynamic generation from Master Template
+    const message = renderWhatsAppTemplate("referral_gratitude", {
+      referrerName: targetEntity,
+      patientName: patientName,
+      phone: "+91 90678 01333"
+    });
 
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
