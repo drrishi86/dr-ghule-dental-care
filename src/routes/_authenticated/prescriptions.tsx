@@ -639,6 +639,19 @@ export function PrescriptionsPage() {
     resetMedBuilder();
   };
 
+  const handleSelectMed = (med: MedicineMasterItem) => {
+    setSelectedMed(med);
+    setMedSearch(med.name);
+    setIsMedDropdownOpen(false);
+    setMedType(med.type || "Tablet");
+    setMedDosage(med.dosage || med.strength || "");
+    setMedFrequency(med.freq || med.frequency || "1-0-1");
+    setMedDuration(med.duration || "5 days");
+    setMedTiming(med.timing || "After Food");
+    setMedInstructions(med.specificInstructions ?? med.instructions ?? "");
+    setMedCustomFields({ ...(med.customFields || {}) });
+  };
+
   const handleEditAddedItem = (idx: number) => {
     const it = items[idx];
     setEditingItemIdx(idx);
@@ -753,6 +766,84 @@ export function PrescriptionsPage() {
     window.print();
   };
 
+  const saveFormularyDropdowns = async (updated: FormularyDropdownsConfig) => {
+    setFormularyDropdowns(updated);
+    localStorage.setItem(FORMULARY_DROPDOWNS_KEY, JSON.stringify(updated));
+    try {
+      await supabase.from("clinic_settings").upsert({
+        key: "formulary_dropdowns",
+        value: updated,
+        updated_at: new Date().toISOString(),
+      });
+    } catch (e) {
+      console.error("Failed to sync formulary dropdowns:", e);
+    }
+  };
+
+  const handleAddDropdownOption = async (category: keyof FormularyDropdownsConfig) => {
+    const val = newDropdownOptionText.trim();
+    if (!val) return;
+    const currentList = formularyDropdowns[category] || [];
+    if (currentList.includes(val)) {
+      alert("This option already exists.");
+      return;
+    }
+    const updated: FormularyDropdownsConfig = {
+      ...formularyDropdowns,
+      [category]: [...currentList, val],
+    };
+    await saveFormularyDropdowns(updated);
+    if (category === "types") setMedType(val);
+    if (category === "frequencies") setMedFrequency(val);
+    if (category === "durations") setMedDuration(val);
+    if (category === "timings") setMedTiming(val);
+    setNewDropdownOptionText("");
+  };
+
+  const handleSaveEditDropdownOption = async (
+    category: keyof FormularyDropdownsConfig,
+    idx: number
+  ) => {
+    const val = editingDropdownText.trim();
+    if (!val) return;
+    const oldVal = formularyDropdowns[category][idx];
+    const updatedList = formularyDropdowns[category].map((item, i) => (i === idx ? val : item));
+    const updated: FormularyDropdownsConfig = {
+      ...formularyDropdowns,
+      [category]: updatedList,
+    };
+    setEditingDropdownIdx(null);
+    setEditingDropdownText("");
+    await saveFormularyDropdowns(updated);
+    if (category === "types" && medType === oldVal) setMedType(val);
+    if (category === "frequencies" && medFrequency === oldVal) setMedFrequency(val);
+    if (category === "durations" && medDuration === oldVal) setMedDuration(val);
+    if (category === "timings" && medTiming === oldVal) setMedTiming(val);
+  };
+
+  const handleDeleteDropdownOption = async (
+    category: keyof FormularyDropdownsConfig,
+    idx: number
+  ) => {
+    const currentList = formularyDropdowns[category];
+    if (currentList.length <= 1) {
+      alert("At least one dropdown option must remain.");
+      return;
+    }
+    const optToRemove = currentList[idx];
+    if (!confirm(`Delete "${optToRemove}" from dropdown options?`)) return;
+    const updatedList = currentList.filter((_, i) => i !== idx);
+    const updated: FormularyDropdownsConfig = {
+      ...formularyDropdowns,
+      [category]: updatedList,
+    };
+    await saveFormularyDropdowns(updated);
+    if (category === "types" && medType === optToRemove) setMedType(updatedList[0] || "Tablet");
+    if (category === "frequencies" && medFrequency === optToRemove) setMedFrequency(updatedList[0] || "1-0-1");
+    if (category === "durations" && medDuration === optToRemove) setMedDuration(updatedList[0] || "5 days");
+    if (category === "timings" && medTiming === optToRemove) setMedTiming(updatedList[0] || "After Food");
+  };
+
   // Upgraded Search Engine: Queries both Medicine Name and Therapeutic Category
   const filteredMedicines = sortMedicinesAlphabetically(
     medicinesMaster.filter((m) => {
@@ -760,6 +851,7 @@ export function PrescriptionsPage() {
       return target.includes(medSearch.toLowerCase());
     })
   );
+  
   const visibleReferenceColumns = formularyColumns.filter((col) => col.showInRxReference);
   
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
@@ -1084,7 +1176,7 @@ export function PrescriptionsPage() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <div className="space-y-1 md:col-span-2">
+                  <div className="space-y-1 md:col-span-2 relative">
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
                       1. Search / Select Medicine (A–Z) *
                     </label>
@@ -1095,6 +1187,7 @@ export function PrescriptionsPage() {
                         placeholder="Search by Medicine Name or Clinical Purpose (e.g. Astringent)..."
                         value={medSearch}
                         onFocus={() => setIsMedDropdownOpen(true)}
+                        onBlur={() => setTimeout(() => setIsMedDropdownOpen(false), 200)}
                         onChange={(e) => {
                           const val = e.target.value;
                           setMedSearch(val);
@@ -1119,12 +1212,15 @@ export function PrescriptionsPage() {
                       </button>
                     </div>
                     {isMedDropdownOpen && (
-                      <div className="absolute z-30 max-h-48 w-[92%] max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 space-y-1 mt-1 shadow-xl">
-                        <div className="flex items-center justify-between px-2 py-1 text-[10px] text-slate-500 font-bold border-b border-slate-100">
+                      <div className="absolute top-full left-0 z-[100] max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 space-y-1 mt-1 shadow-2xl">
+                        <div className="flex items-center justify-between px-2 py-1.5 text-[10px] text-slate-500 font-bold border-b border-slate-100">
                           <span>Formulary Directory:</span>
                           <button
                             type="button"
-                            onClick={() => setIsMedDropdownOpen(false)}
+                            onMouseDown={(e) => {
+                              e.preventDefault();
+                              setIsMedDropdownOpen(false);
+                            }}
                             className="hover:text-slate-900 cursor-pointer font-extrabold"
                           >
                             ✕
@@ -1138,8 +1234,11 @@ export function PrescriptionsPage() {
                           filteredMedicines.map((m) => (
                             <div
                               key={m.id}
-                              onClick={() => handleSelectMed(m)}
-                              className="p-2 hover:bg-blue-50 rounded-lg cursor-pointer flex items-center justify-between transition-colors"
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                handleSelectMed(m);
+                              }}
+                              className="p-2.5 hover:bg-blue-50 rounded-lg cursor-pointer flex items-center justify-between transition-colors border border-transparent hover:border-blue-100"
                             >
                               <div>
                                 <span className="font-bold text-slate-900">{m.name}</span>
