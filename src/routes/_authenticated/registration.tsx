@@ -114,8 +114,11 @@ export function RegistrationPage() {
   const [age, setAge] = useState<number | "">("");
   const [weight, setWeight] = useState<number | "">("");
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
-  const [referredBy, setReferredBy] = useState<"Self" | "Friend" | "Patient" | "Google" | "Doctor">("Doctor");
+  
+  // Referral State
+  const [referredBy, setReferredBy] = useState<string>("Self");
   const [doctorName, setDoctorName] = useState("");
+  
   const [address, setAddress] = useState("");
   const [isComplimentary, setIsComplimentary] = useState(false);
   const [consultationFee, setConsultationFee] = useState(200);
@@ -269,7 +272,9 @@ export function RegistrationPage() {
   };
 
   const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
-    const targetEntity = refType === "Doctor" ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`) : (refDoctorName || "Colleague / Friend");
+    const targetEntity = refType === "Doctor" 
+      ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
+      : (refDoctorName || "Friend / Colleague");
 
     const message = renderWhatsAppTemplate("referral_gratitude", {
       referrerName: targetEntity,
@@ -277,6 +282,7 @@ export function RegistrationPage() {
       phone: "+91 90678 01333"
     });
 
+    // Opens WhatsApp contact selector for fast forwarding
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -513,7 +519,6 @@ export function RegistrationPage() {
     const treatCharges = isComplimentary ? 0 : treatmentCharges;
     const totalCharges = consultFee + iopaTotal + treatCharges;
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
-    let initialReceipt = null;
     
     if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
@@ -522,10 +527,11 @@ export function RegistrationPage() {
     const patId = editingPatient ? editingPatient.id : `pat_${Date.now()}`;
     const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
     
-    // Auto-detect referral if doctorName is typed
+    // Clean Referral Logic
+    const cleanDocName = doctorName.trim();
     let finalReferredBy = referredBy;
-    if (doctorName.trim() && (referredBy === "Self" || referredBy === "Google")) {
-      finalReferredBy = "Doctor";
+    if (cleanDocName && (referredBy === "Self" || referredBy === "Google")) {
+      finalReferredBy = "Friend";
     }
 
     const patientRecord: any = {
@@ -538,7 +544,7 @@ export function RegistrationPage() {
       weight: cleanWeight,
       gender,
       referredBy: finalReferredBy,
-      doctorName: doctorName.trim() ? doctorName.trim() : undefined,
+      doctorName: cleanDocName || undefined,
       address,
       createdAt: editingPatient ? editingPatient.createdAt : new Date().toISOString(),
       consultationFee: consultFee,
@@ -570,7 +576,7 @@ export function RegistrationPage() {
     }
     
     if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
-      initialReceipt = createPaymentReceipt(patientRecord, consultFee, "Cash");
+      createPaymentReceipt(patientRecord, consultFee, "Cash");
     }
 
     await upsertPatientToCloud(patientRecord);
@@ -604,7 +610,6 @@ export function RegistrationPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsRegisterModalOpen(false);
 
-    // If clinical examination was clicked, route smoothly
     if (proceedToClinical) {
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
@@ -767,14 +772,14 @@ export function RegistrationPage() {
         )}
       </div>
 
-      {/* 3. REORGANIZED & STREAMLINED PATIENT DIRECTORY LEDGER */}
+      {/* 3. REORGANIZED PATIENT DIRECTORY LEDGER */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
-                <th className="px-4 py-3.5 min-w-[220px]">Patient Profile & Contact</th>
+                <th className="px-4 py-3.5 min-w-[240px]">Patient Profile & Contact</th>
                 <th className="px-4 py-3.5 min-w-[170px]">Admission & Schedule</th>
                 <th className="px-4 py-3.5 min-w-[150px]">Financial Ledger</th>
                 <th className="px-4 py-3.5 min-w-[110px]">Balance Status</th>
@@ -808,9 +813,9 @@ export function RegistrationPage() {
                   const totalPaidNum = Number((p as any).totalPaid || 0);
                   const outstandingNum = Number((p as any).outstandingBalance || 0);
                   
-                  // Check if patient has any referrer
                   const rawDocName = (p as any).doctorName || "";
                   const hasReferrer = Boolean(rawDocName.trim());
+                  const refRole = (p as any).referredBy || "Referrer";
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
@@ -818,38 +823,40 @@ export function RegistrationPage() {
                         {index + 1}
                       </td>
                       <td className="px-4 py-3.5">
-                        <div>
+                        <div className="space-y-1">
                           <button
                             type="button"
                             onClick={() => setViewingPatientProfile(p)}
-                            title="Click to view full Patient Profile"
-                            className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-sm leading-tight hover:underline"
+                            title="Click to view full Patient Profile Dossier"
+                            className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-sm leading-tight hover:underline block"
                           >
                             {p.name}
                           </button>
-                          <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                          
+                          <div className="text-[11px] text-slate-500 font-medium">
                             {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
                           </div>
+                          
                           {p.mobile && (
-                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 mt-0.5 font-semibold">
+                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
                               <Phone className="size-3 text-slate-400" />
                               {p.mobile}
                             </div>
                           )}
                           
-                          {/* Dedicated Referral Indicator & 1-Click WhatsApp Button in Directory */}
+                          {/* DEDICATED REFERRAL BADGE & WHATSAPP GRATITUDE BUTTON */}
                           {hasReferrer && (
-                            <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-100 rounded px-1.5 py-0.5 font-bold">
-                                Ref: {(p as any).referredBy === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
+                            <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
+                                Ref: {refRole === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
                               </span>
                               <button
                                 type="button"
-                                onClick={() => handleSendReferralGratitudeWhatsApp(p.name, (p as any).referredBy, rawDocName)}
-                                className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-1.5 py-0.5 cursor-pointer shadow-2xs transition"
-                                title="Forward Thank-You Gratitude via WhatsApp"
+                                onClick={() => handleSendReferralGratitudeWhatsApp(p.name, refRole, rawDocName)}
+                                className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-md px-2 py-0.5 cursor-pointer shadow-2xs transition hover:scale-102"
+                                title={`Forward Thank-You Gratitude to ${rawDocName} via WhatsApp`}
                               >
-                                <WhatsAppIcon className="size-2.5" />
+                                <WhatsAppIcon className="size-3" />
                                 <span>Send Gratitude</span>
                               </button>
                             </div>
@@ -911,14 +918,16 @@ export function RegistrationPage() {
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
+                          {/* Direct Patient Welcome WhatsApp Button */}
                           <button
                             type="button"
                             onClick={() => handleSendRegistrationWelcomeWhatsApp(p)}
-                            title="Send Patient Welcome via WhatsApp"
+                            title="Send Welcome & Registration confirmation to patient via WhatsApp"
                             className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs transition"
                           >
                             <WhatsAppIcon className="size-3.5" />
                           </button>
+                          
                           <ActionSuiteButtons
                             showModulesDropdown={true}
                             patientName={p.name}
@@ -960,7 +969,7 @@ export function RegistrationPage() {
         }}
       />
 
-      {/* 4. DEDICATED COMPLETE PATIENT PROFILE MODAL */}
+      {/* 4. DEDICATED COMPLETE PATIENT PROFILE DOSSIER */}
       {viewingPatientProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans">
@@ -1057,14 +1066,14 @@ export function RegistrationPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-slate-800 text-[11px]">
                       {(viewingPatientProfile as any).doctorName 
-                        ? `${(viewingPatientProfile as any).referredBy || "Doctor"}: ${(viewingPatientProfile as any).doctorName}` 
+                        ? `${(viewingPatientProfile as any).referredBy || "Referred"}: ${(viewingPatientProfile as any).doctorName}` 
                         : ((viewingPatientProfile as any).referredBy || "Self")}
                     </span>
                     {(viewingPatientProfile as any).doctorName && (
                       <button
                         type="button"
                         onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.name, (viewingPatientProfile as any).referredBy, (viewingPatientProfile as any).doctorName)}
-                        className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
+                        className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
                         title="Forward Thank-You Gratitude via WhatsApp"
                       >
                         <WhatsAppIcon className="size-2.5" />
@@ -1209,7 +1218,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 8. RETURNING CASE / NEW EPISODE MODAL WITH INTEGRATED INITIAL CHARGES */}
+      {/* 8. RETURNING CASE / NEW EPISODE MODAL */}
       {isNewEpisodeModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
@@ -1261,7 +1270,6 @@ export function RegistrationPage() {
                 />
               </div>
 
-              {/* INTEGRATED RETURNING CASE ADMISSIONS & CHARGES CARD */}
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider">
@@ -1481,46 +1489,62 @@ export function RegistrationPage() {
                 </div>
               </div>
 
-              {/* REFERRED BY SECTION WITH AUTOMATIC TEXT INPUT */}
-              <div className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3 space-y-2">
-                <label className="block font-bold text-slate-800">Referred By</label>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {(["Self", "Friend", "Patient", "Google", "Doctor"] as const).map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      onClick={() => {
-                        setReferredBy(opt);
-                        if (opt === "Self" || opt === "Google") {
+              {/* REFINED ROCK-SOLID REFERRAL SECTION */}
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <label className="font-extrabold text-indigo-950 uppercase text-[10px] tracking-wider">
+                    Referral Information
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                      Source / Referral Type
+                    </label>
+                    <select
+                      value={referredBy}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setReferredBy(val);
+                        if (val === "Self" || val === "Google") {
                           setDoctorName("");
                         }
                       }}
-                      className={`rounded-xl py-2 text-center text-xs font-bold border transition cursor-pointer shadow-2xs ${
-                        referredBy === opt
-                          ? "bg-primary text-primary-foreground border-primary"
-                          : "border-border bg-white text-slate-600 hover:bg-slate-50"
-                      }`}
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-primary shadow-2xs cursor-pointer"
                     >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-                
-                {/* Always display name field if not strictly Self or Google */}
-                {(referredBy === "Doctor" || referredBy === "Patient" || referredBy === "Friend") && (
-                  <div className="pt-1.5">
-                    <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                      {referredBy === "Doctor" ? "Referring Doctor's Name *" : "Referring Person's Name *"}
+                      <option value="Self">Self (Direct Walk-in)</option>
+                      <option value="Doctor">Doctor Referral</option>
+                      <option value="Patient">Existing Patient</option>
+                      <option value="Friend">Friend / Relative</option>
+                      <option value="Google">Google / Online Search</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                      {referredBy === "Doctor" 
+                        ? "Doctor's Name *" 
+                        : referredBy === "Self" || referredBy === "Google"
+                        ? "Name (Disabled)"
+                        : "Referrer Name *"}
                     </label>
                     <input
                       type="text"
-                      placeholder={referredBy === "Doctor" ? "e.g. Dr. Thorat, Dr. Joshi" : "e.g. Ashwini Ghule, Ramesh Patil"}
+                      disabled={referredBy === "Self" || referredBy === "Google"}
+                      placeholder={
+                        referredBy === "Doctor" 
+                          ? "e.g. Thorat / Deshmukh" 
+                          : referredBy === "Self" || referredBy === "Google"
+                          ? "Not required for Self/Online"
+                          : "e.g. Mayur Ghule"
+                      }
                       value={doctorName}
                       onChange={(e) => setDoctorName(e.target.value)}
-                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs outline-none focus:border-primary font-bold text-slate-900 shadow-2xs"
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-primary shadow-2xs disabled:bg-slate-100 disabled:text-slate-400"
                     />
                   </div>
-                )}
+                </div>
               </div>
 
               <div>
