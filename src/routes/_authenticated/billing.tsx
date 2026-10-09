@@ -41,7 +41,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
-import { SharePDFButton } from "@/components/SharePDFButton";
+
 
 // ------------------------------------------------------------------
 // 1. ROUTE DEFINITION & ERROR BOUNDARY SAFETY
@@ -2063,13 +2063,7 @@ function BillingClientOnly() {
                   <Share2 className="size-3.5" />
                   <span>Share via WhatsApp (with UPI)</span>
                 </button>
-                <SharePDFButton
-                  elementId="printable-invoice"
-                  fileName={`Invoice-${viewingBill.billNo || (viewingBill as any).bill_no || "Bill"}`}
-                  patientMobile={Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(viewingBill.patientId))?.mobile : ""}
-                  buttonText="Share Bill PDF"
-                  shareTitle={`Invoice ${viewingBill.billNo || (viewingBill as any).bill_no || "Bill"}`}
-                />
+                
               </div>
               <div className="flex items-center gap-2">
                 <button
