@@ -21,7 +21,6 @@ import {
   Sparkles,
   UserCheck,
   Bell,
-  Share2,
   CheckCircle,
   Stethoscope,
   Hourglass,
@@ -43,6 +42,7 @@ import {
   upsertPatientToCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   component: AppointmentsPage,
@@ -59,7 +59,7 @@ export interface AppointmentItem {
   patientId: string;
   patientName: string;
   registrationId: string;
-  date: string; // YYYY-MM-DD
+  date: string;
   timeSlot: string;
   visitType: string;
   notes?: string;
@@ -135,13 +135,11 @@ export function AppointmentsPage() {
     return saved ? JSON.parse(saved) : [];
   });
 
-  // Modal Controls
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] = useState(false);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [viewingAppointment, setViewingAppointment] = useState<AppointmentItem | null>(null);
 
-  // Booking & Rescheduling Form State
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [patientSearchTerm, setPatientSearchTerm] = useState("");
   const [bookDate, setBookDate] = useState(new Date().toISOString().split("T")[0]);
@@ -153,12 +151,10 @@ export function AppointmentsPage() {
   const [targetRescheduleApp, setTargetRescheduleApp] = useState<AppointmentItem | null>(null);
   const [rescheduleSearchTerm, setRescheduleSearchTerm] = useState("");
 
-  // Block Dates Form State
   const [blockFromDate, setBlockFromDate] = useState(new Date().toISOString().split("T")[0]);
   const [blockToDate, setBlockToDate] = useState(new Date().toISOString().split("T")[0]);
   const [blockReason, setBlockReason] = useState("");
 
-  // Search filter
   const [searchFilter, setSearchFilter] = useState("");
   const [recallFilter, setRecallFilter] = useState<"all" | "dueToday" | "upcoming" | "overdue">("all");
 
@@ -279,7 +275,6 @@ export function AppointmentsPage() {
     return wdConflict;
   };
 
-  // Direct WhatsApp Appointment Confirmation Launcher
   const handleSendWhatsAppConfirmation = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
@@ -626,7 +621,6 @@ export function AppointmentsPage() {
     return harvestedRecalls;
   }, [recallFilter, dueTodayRecalls, upcomingWeekRecalls, overdueRecalls, harvestedRecalls]);
 
-  // Direct WhatsApp Recall Launcher (No headless stub)
   const handleSendRecallWhatsApp = (r: AutomatedRecallRecord) => {
     const phone = (r.mobile || "").replace(/[^0-9]/g, "");
     const isOverdue = r.dueDate < todayStrIso;
@@ -914,7 +908,7 @@ export function AppointmentsPage() {
                                   title="Send WhatsApp Confirmation & Google Maps Link"
                                   className="rounded-lg p-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs transition-all"
                                 >
-                                  <Share2 className="size-3.5" />
+                                  <WhatsAppIcon className="size-3.5" />
                                 </button>
                                 <button
                                   type="button"
@@ -1243,7 +1237,7 @@ export function AppointmentsPage() {
                               title="Send Recall via WhatsApp"
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
                             >
-                              <Share2 className="size-3" />
+                              <WhatsAppIcon className="size-3" />
                               <span>WhatsApp Recall</span>
                             </button>
                             <button
@@ -1912,7 +1906,7 @@ export function AppointmentsPage() {
                 title="Send WhatsApp Confirmation"
                 className="rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 font-bold hover:bg-emerald-100 cursor-pointer flex items-center gap-1 shadow-2xs"
               >
-                <Share2 className="size-3" /> WhatsApp
+                <WhatsAppIcon className="size-3" /> WhatsApp
               </button>
               <div className="flex items-center gap-1.5">
                 <button

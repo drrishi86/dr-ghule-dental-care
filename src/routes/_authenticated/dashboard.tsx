@@ -4,7 +4,6 @@ import {
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
-  Share2,
   CheckCircle,
   FileText,
   Stethoscope,
@@ -44,6 +43,7 @@ import {
   exportAllClinicData,
   getLocalExpenses,
 } from "@/lib/clinicStore";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardView,
@@ -54,7 +54,6 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December"
 ];
 const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const LAB_ORDERS_KEY = "clinic_lab_orders_data";
@@ -419,7 +418,6 @@ export function DashboardView() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  // 1-CLICK APPOINTMENT CONFIRMATION DISPATCHER WITH GOOGLE MAPS
   const handleShareAppointmentConfirmationWhatsApp = (appt: AppointmentRecord) => {
     const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
     const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "");
@@ -565,7 +563,6 @@ export function DashboardView() {
           </h1>
         </div>
         
-        {/* Vertical Action Buttons Layout */}
         <div className="flex flex-col gap-2 w-full sm:w-auto">
           <button
             type="button"
@@ -789,14 +786,14 @@ export function DashboardView() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                          {/* 1-Click WhatsApp Confirmation Button */}
+                          {/* WhatsApp Confirmation Button */}
                           <button
                             type="button"
                             onClick={() => handleShareAppointmentConfirmationWhatsApp(appt)}
                             title="Send WhatsApp Confirmation & Google Maps Link"
                             className="p-1.5 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg cursor-pointer transition-colors shadow-2xs"
                           >
-                            <Share2 className="size-3.5" />
+                            <WhatsAppIcon className="size-3.5" />
                           </button>
                           {!localCheckInTime && (
                             <button
@@ -1153,7 +1150,9 @@ export function DashboardView() {
                                 {item.date}
                               </span>
                               <div className="flex items-center gap-1.5">
-                                <button type="button" onClick={() => handleShareFollowUpWhatsApp(item)} className="p-1.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer transition-colors" title="WhatsApp Reminder"><Share2 className="size-3" /></button>
+                                <button type="button" onClick={() => handleShareFollowUpWhatsApp(item)} className="p-1.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer transition-colors" title="WhatsApp Reminder">
+                                  <WhatsAppIcon className="size-3" />
+                                </button>
                                 <button type="button" onClick={() => handleOpenPatientFromFollowUp(item)} className="p-1.5 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer transition-colors" title="Open File"><Stethoscope className="size-3" /></button>
                                 <button type="button" onClick={() => handleToggleFollowUpVisited(item as any)} className={`p-1.5 rounded-md cursor-pointer transition-colors ${isVisited ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`} title={isVisited ? "Mark Unattended" : "Mark Visited"}><CheckCircle className="size-3" /></button>
                               </div>

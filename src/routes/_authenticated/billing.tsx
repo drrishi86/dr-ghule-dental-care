@@ -7,7 +7,6 @@ import {
   Trash2,
   Edit,
   Printer,
-  Share2,
   X,
   Lock,
   ArrowLeft,
@@ -41,6 +40,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
 // ------------------------------------------------------------------
 // 1. ROUTE DEFINITION & ERROR BOUNDARY SAFETY
@@ -1313,7 +1313,7 @@ function BillingClientOnly() {
                             title="Share Invoice & UPI Payment Link via WhatsApp"
                             className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
                           >
-                            <Share2 className="size-3.5" />
+                            <WhatsAppIcon className="size-3.5" />
                           </button>
                           <button
                             type="button"
@@ -1811,7 +1811,7 @@ function BillingClientOnly() {
                           onClick={() => handleSaveBill("whatsapp")}
                           className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
                         >
-                          <Share2 className="size-3.5" />
+                          <WhatsAppIcon className="size-3.5" />
                           <span>Save & Share via WA (with UPI)</span>
                         </button>
                         <button
@@ -2059,7 +2059,7 @@ function BillingClientOnly() {
                   onClick={() => sendInvoiceWhatsApp(viewingBill)}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
                 >
-                  <Share2 className="size-3.5" />
+                  <WhatsAppIcon className="size-3.5" />
                   <span>Share via WhatsApp (with UPI)</span>
                 </button>
               </div>
