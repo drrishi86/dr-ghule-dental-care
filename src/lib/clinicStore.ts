@@ -1458,23 +1458,14 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
 // ---------------------------------------------------------------------------
 // 🚀 HEADLESS WHATSAPP API INTEGRATION POINT
 // ---------------------------------------------------------------------------
-export async function sendHeadlessWhatsApp(phone: string, message: string): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-  try {
-    const cleanPhone = phone.replace(/[^0-9]/g, "");
-    if (!cleanPhone || cleanPhone.length < 10) {
-      alert("Invalid or missing mobile number for WhatsApp.");
-      return false;
-    }
-    
-    // Simulating the headless API request
-    console.log(`[Headless API] Sending WhatsApp to ${cleanPhone}:\n${message}`);
-    await new Promise(resolve => setTimeout(resolve, 800)); 
-    
-    return true;
-  } catch (err) {
-    console.error("Headless WhatsApp error:", err);
-    alert("Failed to send WhatsApp message via Background API.");
-    return false;
-  }
+export function getSameDayRecordId<T extends { id: string; patientId: string; date?: string; createdAt?: string }>(
+  records: T[],
+  patientId: string
+): string | null {
+  if (!patientId) return null;
+  const todayStr = new Date().toLocaleDateString("en-IN");
+  const existing = records.find(
+    (r) => String(r.patientId) === String(patientId) && (r.date === todayStr || r.createdAt?.startsWith(new Date().toISOString().slice(0, 10)))
+  );
+  return existing ? existing.id : null;
 }

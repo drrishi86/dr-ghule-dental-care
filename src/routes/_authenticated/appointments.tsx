@@ -41,7 +41,6 @@ import {
   syncAppointmentsFromCloud,
   upsertAppointmentToCloud,
   upsertPatientToCloud,
-  sendHeadlessWhatsApp,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 
@@ -130,7 +129,6 @@ export function AppointmentsPage() {
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [blockedDates, setBlockedDates] = useState<BlockedDateRange[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(BLOCKED_DATES_STORAGE_KEY);
@@ -281,7 +279,7 @@ export function AppointmentsPage() {
     return wdConflict;
   };
 
-  // WhatsApp Appointment Confirmation Dispatcher
+  // Direct WhatsApp Appointment Confirmation Launcher
   const handleSendWhatsAppConfirmation = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
@@ -628,19 +626,19 @@ export function AppointmentsPage() {
     return harvestedRecalls;
   }, [recallFilter, dueTodayRecalls, upcomingWeekRecalls, overdueRecalls, harvestedRecalls]);
 
-  const handleSendRecallWhatsApp = async (r: AutomatedRecallRecord) => {
-    setIsSendingWa(r.id);
+  // Direct WhatsApp Recall Launcher (No headless stub)
+  const handleSendRecallWhatsApp = (r: AutomatedRecallRecord) => {
     const phone = (r.mobile || "").replace(/[^0-9]/g, "");
     const isOverdue = r.dueDate < todayStrIso;
     const message = isOverdue
       ? `*Dr. Ghule Dental Care & Root Canal Centre*\n*Gentle Follow-Up & Recall Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nWe noticed your scheduled dental review on *${r.dueDate}* was missed.\n📝 *Purpose:* ${r.purpose}\n\nRegular dental checkups ensure treatment longevity and oral hygiene. Please call us at +91 90678 01333 to reschedule.\n📍 Tathagat Chowk, Ambajogai.\n🗺️ Location: https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai`
       : `*Dr. Ghule Dental Care & Root Canal Centre*\n*Dental Appointment & Review Reminder*\n\nDear *${r.patientName}* (Reg: ${r.registrationId}),\nThis is a reminder for your upcoming dental visit:\n📅 *Date:* ${r.dueDate}\n📝 *Purpose:* ${r.purpose}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai\n🗺️ Location: https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n📞 Helpline: +91 90678 01333`;
-    const success = await sendHeadlessWhatsApp(phone, message);
-    setIsSendingWa(null);
-    
-    if (success) {
-      alert(`WhatsApp reminder successfully sent in the background to ${r.patientName}!`);
-    }
+
+    const waUrl = phone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleToggleRecallStatus = async (r: AutomatedRecallRecord) => {
@@ -1241,13 +1239,12 @@ export function AppointmentsPage() {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              disabled={isSendingWa === r.id}
                               onClick={() => handleSendRecallWhatsApp(r)}
-                              title="Send Recall via Headless WhatsApp API"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer disabled:opacity-50"
+                              title="Send Recall via WhatsApp"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
                             >
-                              {isSendingWa === r.id ? <Loader2 className="size-3 animate-spin" /> : <Share2 className="size-3" />}
-                              <span>{isSendingWa === r.id ? "Sending..." : "WhatsApp Recall"}</span>
+                              <Share2 className="size-3" />
+                              <span>WhatsApp Recall</span>
                             </button>
                             <button
                               type="button"
@@ -1932,7 +1929,7 @@ export function AppointmentsPage() {
                 <button
                   type="button"
                   onClick={() => setViewingAppointment(null)}
-                  className="rounded-xl border border-border px-3 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
+                  className="rounded-xl border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Close
                 </button>
