@@ -264,7 +264,8 @@ export function RegistrationPage() {
     setEpConsultationFee(200);
     setEpCollectConsultationNow(true);
     setEpIopaCount(0);
-    setEpTreatmentCharges(0);
+    // PRE-FILL SYNCED TREATMENT CHARGES FROM PATIENT PROFILE
+    setEpTreatmentCharges(p ? (Number((p as any).treatmentCharges) || 0) : 0);
     
     // Reset Waivers
     setEpWaiveConsultation(false);
@@ -273,7 +274,6 @@ export function RegistrationPage() {
     
     setIsNewEpisodeModalOpen(true);
   };
-
   const handleSendRegistrationWelcomeWhatsApp = (patient: any) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
     const regDate = patient.createdAt
@@ -1275,6 +1275,7 @@ export function RegistrationPage() {
                   onChange={(e) => {
                     const pat = patients.find((p) => String(p.id) === e.target.value);
                     setNewEpisodePatient(pat || null);
+                    setEpTreatmentCharges(pat ? (Number((pat as any).treatmentCharges) || 0) : 0);
                   }}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 outline-none focus:border-emerald-500 font-semibold cursor-pointer shadow-2xs"
                 >
@@ -1692,8 +1693,16 @@ export function RegistrationPage() {
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
                       <span className={`font-mono font-extrabold ${waiveTreatment ? 'line-through text-slate-400' : 'text-emerald-600'}`}>₹{treatmentCharges}</span>
                     </div>
-                    <div className="mt-2.5 text-[9px] text-slate-400">
-                      Synced from Tx Plan
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="Amt"
+                        value={treatmentCharges}
+                        onChange={(e) => setTreatmentCharges(Math.max(0, Number(e.target.value) || 0))}
+                        disabled={waiveTreatment}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-primary"
+                      />
                     </div>
                     <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
                       <input
@@ -1708,7 +1717,6 @@ export function RegistrationPage() {
                 </div>
               </div>
             </div>
-
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border">
               <button
                 type="button"
