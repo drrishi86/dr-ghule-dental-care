@@ -40,7 +40,7 @@ import {
   syncAppointmentsFromCloud,
   upsertAppointmentToCloud,
   upsertPatientToCloud,
-  renderWhatsAppTemplate // <-- NEW: Dynamic Template Renderer
+  renderWhatsAppTemplate,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -117,7 +117,7 @@ export const DOCTOR_OPTIONS = [
   "Consultant - Prosthodontist",
   "Consultant - Pedodontist",
   "Consultant - Periodontist",
-  "Consultant - Oral Medicine"
+  "Consultant - Oral Medicine",
 ];
 
 export function AppointmentsPage() {
@@ -230,7 +230,7 @@ export function AppointmentsPage() {
   }, []);
 
   const activePatient: Patient | undefined = patients.find((p) => String(p.id) === String(selectedPatientId));
-
+  
   const isDateBlocked = (dateStr: string) => {
     return blockedDates.some((b) => dateStr >= b.fromDate && dateStr <= b.toDate);
   };
@@ -256,7 +256,7 @@ export function AppointmentsPage() {
 
   const toggleTimeSlot = (slot: string) => {
     setBookTimeSlots((prev) => 
-      prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot].sort((a,b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b))
+      prev.includes(slot) ? prev.filter((s) => s !== slot) : [...prev, slot].sort((a, b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b))
     );
   };
 
@@ -276,7 +276,6 @@ export function AppointmentsPage() {
     return wdConflict;
   };
 
-  // 1-CLICK DYNAMIC WHATSAPP APPOINTMENT CONFIRMATION DISPATCHER
   const handleSendWhatsAppConfirmation = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
@@ -291,7 +290,6 @@ export function AppointmentsPage() {
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
-
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
@@ -319,7 +317,7 @@ export function AppointmentsPage() {
     }
     const isOverlap = bookTimeSlots.some((slot) => checkSlotOverlap(bookDate, slot, bookDoctor));
     if (isOverlap) {
-      alert(`Overlap Error: One or more selected slots on ${bookDate} are already occupied for ${bookDoctor} (via Appointments or Scheduled Workdone sitting). Please select different time slots or assign another doctor.`);
+      alert(`Overlap Error: One or more selected slots on ${bookDate} are already occupied for ${bookDoctor}. Please select different time slots or assign another doctor.`);
       return;
     }
     const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
@@ -346,7 +344,7 @@ export function AppointmentsPage() {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
-    const promises = newApps.map(app => upsertAppointmentToCloud(app));
+    const promises = newApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
     
     if (confirm("Appointment booked successfully! Would you like to send an instant confirmation with Google Maps location to the patient via WhatsApp?")) {
@@ -376,7 +374,7 @@ export function AppointmentsPage() {
       alert(`Overlap Error: One or more selected slots on ${bookDate} are already booked for ${bookDoctor}. Please select different time slots or change the assigned doctor.`);
       return;
     }
-    const sortedSlots = [...bookTimeSlots].sort((a,b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b));
+    const sortedSlots = [...bookTimeSlots].sort((a, b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b));
     
     const updatedApp: any = {
       ...targetRescheduleApp,
@@ -390,9 +388,9 @@ export function AppointmentsPage() {
     const extraApps = sortedSlots.slice(1).map((slot, index) => ({
       ...updatedApp,
       id: `app_${Date.now()}_resch_${index}`,
-      timeSlot: slot
+      timeSlot: slot,
     }));
-    let finalApps = appointments.map(a => a.id === updatedApp.id ? updatedApp : a);
+    let finalApps = appointments.map((a) => (a.id === updatedApp.id ? updatedApp : a));
     finalApps = [...finalApps, ...extraApps];
     
     setAppointments(finalApps);
@@ -402,7 +400,7 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
     await upsertAppointmentToCloud(updatedApp);
-    const promises = extraApps.map(app => upsertAppointmentToCloud(app));
+    const promises = extraApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
     
     if (confirm("Appointment rescheduled! Would you like to send the updated confirmation via WhatsApp?")) {
@@ -440,6 +438,22 @@ export function AppointmentsPage() {
     setAppointments((updatedApps as any) || []);
   };
 
+  // NEW: Complete Delete Function with Cloud Synchronization
+  const handleDeleteAppointment = async (id: string) => {
+    if (!confirm("Are you sure you want to permanently remove this appointment from the calendar?")) return;
+    try {
+      await supabase.from("appointments").delete().eq("id", id);
+      const updated = appointments.filter((a) => a.id !== id);
+      setAppointments(updated);
+      setViewingAppointment(null);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("clinic_appointments_changed"));
+      }
+    } catch (e) {
+      console.error("Failed to delete appointment:", e);
+      alert("Could not remove appointment from database.");
+    }
+  };
   const getWeekDates = (baseDateStr: string) => {
     const base = new Date(baseDateStr);
     const day = base.getDay();
@@ -512,14 +526,13 @@ export function AppointmentsPage() {
   const morningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("AM") && !s.startsWith("12:"));
   const afternoonSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && (s.startsWith("12:") || parseInt(s) <= 3));
   const eveningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && parseInt(s) >= 4 && parseInt(s) <= 8);
-
   const todayStrIso = new Date().toISOString().split("T")[0];
 
   const harvestedRecalls: AutomatedRecallRecord[] = useMemo(() => {
     const list: AutomatedRecallRecord[] = [];
     const seen = new Set<string>();
     const hasUpcomingAppointment = (patientId: string) => {
-      return appointments.some(a => String(a.patientId) === String(patientId) && (a.status === "Scheduled" || a.status === "Confirmed") && a.date >= todayStrIso);
+      return appointments.some((a) => String(a.patientId) === String(patientId) && (a.status === "Scheduled" || a.status === "Confirmed") && a.date >= todayStrIso);
     };
     appointments.forEach((a) => {
       if ((a.status === "Scheduled" || a.status === "Confirmed") && a.date < todayStrIso) {
@@ -632,12 +645,9 @@ export function AppointmentsPage() {
     return harvestedRecalls;
   }, [recallFilter, dueTodayRecalls, upcomingWeekRecalls, overdueRecalls, harvestedRecalls]);
 
-  // 1-CLICK DYNAMIC WHATSAPP RECALL DISPATCHER
   const handleSendRecallWhatsApp = (r: AutomatedRecallRecord) => {
     const phone = (r.mobile || "").replace(/[^0-9]/g, "");
     const isOverdue = r.dueDate < todayStrIso;
-    
-    // Modify purpose string slightly if missed
     const purposeText = isOverdue ? `Missed: ${r.purpose}` : r.purpose;
     
     const message = renderWhatsAppTemplate("recall_reminder", {
@@ -649,7 +659,6 @@ export function AppointmentsPage() {
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
-
     const waUrl = phone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
@@ -662,12 +671,12 @@ export function AppointmentsPage() {
     const appTarget = appointments.find((a) => a.id === r.id);
     if (appTarget) {
       const updated: any = { ...appTarget, status: newStatus };
-      const updatedApps = appointments.map(a => a.id === r.id ? updated : a);
+      const updatedApps = appointments.map((a) => (a.id === r.id ? updated : a));
       setAppointments(updatedApps);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
       }
-      upsertAppointmentToCloud(updated).catch(e => console.error(e));
+      upsertAppointmentToCloud(updated).catch((e) => console.error(e));
     }
   };
 
@@ -686,7 +695,7 @@ export function AppointmentsPage() {
         ))}
       </datalist>
 
-      {/* 1. TOP HEADER - VERTICAL BUTTON SEQUENCE */}
+      {/* 1. TOP HEADER */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -698,7 +707,6 @@ export function AppointmentsPage() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
-
         <div className="flex flex-col gap-2 w-full sm:w-auto">
           <button
             type="button"
@@ -893,7 +901,6 @@ export function AppointmentsPage() {
                   </span>
                 )}
               </div>
-
               <div className="divide-y divide-slate-100 max-h-[65vh] overflow-y-auto pr-1 space-y-0.5">
                 {TIME_SLOTS_30MIN.map((slot) => {
                   const appsForSlot = filteredAppointments.filter(
@@ -906,7 +913,7 @@ export function AppointmentsPage() {
                       </span>
                       {appsForSlot.length > 0 ? (
                         <div className="flex-1 flex flex-col gap-2">
-                          {appsForSlot.map(app => (
+                          {appsForSlot.map((app) => (
                             <div key={app.id} className="flex-1 flex items-center justify-between bg-gradient-to-r from-sky-50/80 via-indigo-50/40 to-white border border-sky-200/80 rounded-2xl p-3 shadow-2xs hover:shadow-xs transition-all">
                               <div>
                                 <div className="flex items-center gap-2">
@@ -922,7 +929,6 @@ export function AppointmentsPage() {
                                   Reg: {app.registrationId} · <span className="font-semibold text-indigo-700">{app.visitType}</span>
                                 </p>
                               </div>
-
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
@@ -950,11 +956,11 @@ export function AppointmentsPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleCancelAppointment(app.id)}
-                                  title="Cancel Appointment"
+                                  onClick={() => handleDeleteAppointment(app.id)}
+                                  title="Delete Appointment"
                                   className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer shadow-2xs transition-all"
                                 >
-                                  <Ban className="size-3.5" />
+                                  <Trash2 className="size-3.5" />
                                 </button>
                               </div>
                             </div>
@@ -988,11 +994,10 @@ export function AppointmentsPage() {
                     Weekly Operatory Schedule ({currentWeekDates[0]} to {currentWeekDates[6]})
                   </h2>
                   <p className="text-[11px] text-slate-500 mt-0.5">
-                    Click any card to inspect, reschedule, or reserve appointments.
+                    Click any card to inspect, reschedule, or remove appointments.
                   </p>
                 </div>
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-7 gap-3">
                 {currentWeekDates.map((dateStr, i) => {
                   const d = new Date(dateStr);
@@ -1029,7 +1034,6 @@ export function AppointmentsPage() {
                           {dayNum}
                         </span>
                       </div>
-
                       {blocked ? (
                         <div className="flex-1 flex flex-col items-center justify-center p-3 text-center text-rose-700 text-xs font-bold space-y-1">
                           <Ban className="size-4" />
@@ -1314,7 +1318,6 @@ export function AppointmentsPage() {
                 <X className="size-4" />
               </button>
             </div>
-
             <div className="space-y-1.5">
               <label className="block font-bold text-foreground">
                 Patient Name & Unique Registration ID *
@@ -1381,7 +1384,6 @@ export function AppointmentsPage() {
                 </div>
               )}
             </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block font-bold mb-1">Appointment Date *</label>
@@ -1416,7 +1418,6 @@ export function AppointmentsPage() {
                 </select>
               </div>
             </div>
-
             <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
               <div className="flex items-center justify-between border-b border-border pb-2 mb-1">
                 <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
@@ -1429,7 +1430,6 @@ export function AppointmentsPage() {
                   </span>
                 )}
               </div>
-
               {isDateBlocked(bookDate) ? (
                 <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700 font-bold flex items-center gap-2 text-xs my-2">
                   <Ban className="size-4" /> This date is currently blocked. Scheduling is disabled.
@@ -1466,7 +1466,6 @@ export function AppointmentsPage() {
                       })}
                     </div>
                   </div>
-
                   <div className="space-y-1 pt-1">
                     <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                       <Sunset className="size-3 text-orange-500" /> Afternoon:
@@ -1497,7 +1496,6 @@ export function AppointmentsPage() {
                       })}
                     </div>
                   </div>
-
                   <div className="space-y-1 pt-1">
                     <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                       <Moon className="size-3 text-indigo-500" /> Evening:
@@ -1531,7 +1529,6 @@ export function AppointmentsPage() {
                 </>
               )}
             </div>
-
             <div>
               <label className="block font-bold mb-1">Clinical Notes / Additional Details</label>
               <input
@@ -1542,7 +1539,6 @@ export function AppointmentsPage() {
                 className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary"
               />
             </div>
-
             <div className="flex justify-end gap-2 pt-3 border-t border-border">
               <button
                 type="button"
@@ -1591,7 +1587,6 @@ export function AppointmentsPage() {
                 <X className="size-4" />
               </button>
             </div>
-
             {!targetRescheduleApp ? (
               <div className="space-y-3">
                 <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2">
@@ -1645,7 +1640,6 @@ export function AppointmentsPage() {
                     Change
                   </button>
                 </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block font-bold mb-1">New Appointment Date *</label>
@@ -1680,7 +1674,6 @@ export function AppointmentsPage() {
                     </select>
                   </div>
                 </div>
-
                 <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
                   <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-1">
                     <label className="font-bold text-foreground flex items-center gap-1.5 text-xs">
@@ -1693,7 +1686,6 @@ export function AppointmentsPage() {
                       </span>
                     )}
                   </div>
-
                   {isDateBlocked(bookDate) ? (
                     <div className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-rose-700 font-bold flex items-center gap-2 text-xs my-2">
                       <Ban className="size-4" /> This date is currently blocked. Scheduling is disabled.
@@ -1730,7 +1722,6 @@ export function AppointmentsPage() {
                           })}
                         </div>
                       </div>
-
                       <div className="space-y-1 pt-1">
                         <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                           <Sunset className="size-3 text-orange-500" /> Afternoon:
@@ -1761,7 +1752,6 @@ export function AppointmentsPage() {
                           })}
                         </div>
                       </div>
-
                       <div className="space-y-1 pt-1">
                         <span className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
                           <Moon className="size-3 text-indigo-500" /> Evening:
@@ -1795,7 +1785,6 @@ export function AppointmentsPage() {
                     </>
                   )}
                 </div>
-
                 <div>
                   <label className="block font-bold mb-1">Reason for Rescheduling / Notes</label>
                   <input
@@ -1806,7 +1795,6 @@ export function AppointmentsPage() {
                     className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-amber-500"
                   />
                 </div>
-
                 <div className="flex justify-end gap-2 pt-3 border-t border-border">
                   <button
                     type="button"
@@ -1899,7 +1887,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* VIEW APPOINTMENT MODAL */}
+      {/* VIEW APPOINTMENT DETAILS MODAL (WITH REMOVE/DELETE BUTTON) */}
       {viewingAppointment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-lg border border-border space-y-3 text-xs">
@@ -1921,35 +1909,47 @@ export function AppointmentsPage() {
                 <p><span className="text-muted-foreground">Notes:</span> <span>{viewingAppointment.notes}</span></p>
               )}
             </div>
-            <div className="flex justify-between pt-2 border-t border-border items-center mt-2">
+            
+            {/* Action Bar with WhatsApp, Reschedule, Delete, and Close Buttons */}
+            <div className="flex flex-col gap-2 pt-2 border-t border-border mt-2">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => handleSendWhatsAppConfirmation(viewingAppointment)}
+                  title="Send WhatsApp Confirmation"
+                  className="rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 font-bold hover:bg-emerald-100 cursor-pointer flex items-center gap-1 shadow-2xs"
+                >
+                  <WhatsAppIcon className="size-3" /> WhatsApp
+                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = viewingAppointment;
+                      setViewingAppointment(null);
+                      openRescheduleModal(target);
+                    }}
+                    className="rounded-xl bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 font-bold hover:bg-amber-100 cursor-pointer flex items-center gap-1"
+                  >
+                    <RefreshCw className="size-3" /> Reschedule
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteAppointment(viewingAppointment.id)}
+                    className="rounded-xl bg-rose-50 text-rose-700 border border-rose-200 px-3 py-1.5 font-bold hover:bg-rose-100 cursor-pointer flex items-center gap-1"
+                    title="Remove appointment permanently"
+                  >
+                    <Trash2 className="size-3" /> Remove
+                  </button>
+                </div>
+              </div>
               <button
                 type="button"
-                onClick={() => handleSendWhatsAppConfirmation(viewingAppointment)}
-                title="Send WhatsApp Confirmation"
-                className="rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 font-bold hover:bg-emerald-100 cursor-pointer flex items-center gap-1 shadow-2xs"
+                onClick={() => setViewingAppointment(null)}
+                className="w-full rounded-xl border border-border py-1.5 text-center text-muted-foreground hover:bg-muted font-semibold cursor-pointer"
               >
-                <WhatsAppIcon className="size-3" /> WhatsApp
+                Close
               </button>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = viewingAppointment;
-                    setViewingAppointment(null);
-                    openRescheduleModal(target);
-                  }}
-                  className="rounded-xl bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 font-bold hover:bg-amber-100 cursor-pointer flex items-center gap-1"
-                >
-                  <RefreshCw className="size-3" /> Reschedule
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewingAppointment(null)}
-                  className="rounded-xl border border-border px-4 py-1.5 text-muted-foreground hover:bg-muted cursor-pointer"
-                >
-                  Close
-                </button>
-              </div>
             </div>
           </div>
         </div>
