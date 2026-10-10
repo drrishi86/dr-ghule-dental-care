@@ -92,6 +92,9 @@ export interface MedicineMasterItem {
   baseDosePerKg?: string;
   maximumDose?: string;
   drugInteractions?: string;
+  calcDosePerKg?: number;
+  calcContentMg?: number;
+  calcVolumeMl?: number;
   customFields?: Record<string, string>;
 }
 
@@ -159,6 +162,7 @@ const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
   { id: "m10", name: "Hexigel (Chlorhexidine Gluconate)", type: "Gel", dosage: "1%", strength: "1%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins", instructions: "Apply topically over gums after brushing; do not rinse for 30 mins", therapeuticCategory: "Gum Astringent / Antiseptic Gel", drugInteractions: "Avoid immediate use with anionic toothpaste", baseDosePerKg: "Topical application", maximumDose: "N/A" },
   { id: "m11", name: "Tannic Acid / Pyx Paint", type: "Paint", dosage: "3-4 drops", strength: "5%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Massage gently over bleeding gums with fingertip, leave for 15 mins", instructions: "Massage over bleeding gums", therapeuticCategory: "Gum Astringent Paint", drugInteractions: "None reported", baseDosePerKg: "Topical application", maximumDose: "N/A" },
   { id: "m12", name: "Dolo 650 (Paracetamol)", type: "Tablet", dosage: "650 mg", strength: "650 mg", freq: "1-0-1", frequency: "1-0-1", duration: "3 days", timing: "After Food", specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", therapeuticCategory: "Analgesic & Antipyretic", drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin", baseDosePerKg: "10–15 mg/kg/dose every 6–8 hours", maximumDose: "Max 4g/day" },
+  { id: "m13", name: "Clavam Forte Dry Syrup", type: "Syrup", dosage: "400mg/5ml", strength: "400mg/5ml", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Shake well before use", instructions: "Shake well before use", therapeuticCategory: "Antibiotic (Pediatric)", drugInteractions: "None", baseDosePerKg: "25 mg/kg/day divided TID", maximumDose: "Max 2g/day", calcDosePerKg: 25, calcContentMg: 400, calcVolumeMl: 5 },
 ];
 
 const MEDICINES_KEY = "clinic_medicines_master";
@@ -202,6 +206,9 @@ function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
     baseDosePerKg: raw.baseDosePerKg || "",
     maximumDose: raw.maximumDose || "",
     drugInteractions: raw.drugInteractions || "",
+    calcDosePerKg: raw.calcDosePerKg ? Number(raw.calcDosePerKg) : undefined,
+    calcContentMg: raw.calcContentMg ? Number(raw.calcContentMg) : undefined,
+    calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : undefined,
     customFields: custom,
   };
 }
@@ -531,33 +538,28 @@ export function PrescriptionsPage() {
     ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
     : "";
 
-  const handleAutoCalculateDose = (baseDoseString: string, weightKg: string | number) => {
+  const handleAutoCalculateDoseLegacy = (baseDoseString: string, weightKg: string | number) => {
     const wt = Number(weightKg);
     if (!wt || isNaN(wt)) {
       alert("Please ensure patient has a valid weight registered to auto-calculate dosing.");
       return;
     }
-    
     const match = baseDoseString.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*mg\/kg/i) || baseDoseString.match(/(\d+(?:\.\d+)?)\s*mg\/kg/i);
     if (!match) {
       alert("Cannot parse numeric dose per kg from standard instructions.");
       return;
     }
-    
     let targetMgPerKg = 0;
     if (match[2]) {
-      targetMgPerKg = (Number(match[1]) + Number(match[2])) / 2; // Use average if range is given
+      targetMgPerKg = (Number(match[1]) + Number(match[2])) / 2;
     } else {
       targetMgPerKg = Number(match[1]);
     }
-    
     const totalDailyDose = Math.round(targetMgPerKg * wt);
-    
-    let dosesPerDay = 2; // Assume BD fallback
+    let dosesPerDay = 2;
     if (medFrequency.includes("1-1-1") || medFrequency.includes("TID")) dosesPerDay = 3;
     if (medFrequency.includes("1-1-1-1") || medFrequency.includes("QID")) dosesPerDay = 4;
-    if (medFrequency.includes("1-0-0") || medFrequency.includes("OD")) dosesPerDay = 1;
-    
+    if (medFrequency.includes("1-0-0") || medFrequency.includes("OD") || medFrequency.includes("0-0-1")) dosesPerDay = 1;
     const singleDose = Math.round(totalDailyDose / dosesPerDay);
     setMedDosage(`${singleDose} mg`);
   };
@@ -584,6 +586,9 @@ export function PrescriptionsPage() {
       baseDosePerKg: selectedMed?.baseDosePerKg || "",
       maximumDose: selectedMed?.maximumDose || "",
       drugInteractions: selectedMed?.drugInteractions || "",
+      calcDosePerKg: selectedMed?.calcDosePerKg,
+      calcContentMg: selectedMed?.calcContentMg,
+      calcVolumeMl: selectedMed?.calcVolumeMl,
       customFields: { ...medCustomFields },
     };
     const existingIdx = medicinesMaster.findIndex(
@@ -1374,17 +1379,21 @@ export function PrescriptionsPage() {
 
                 {/* NEW: Inline Clinical Reference Card (Hidden from Print) */}
                 {selectedMed && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 shadow-inner space-y-2 mt-2">
-                    <div className="flex items-center justify-between border-b border-indigo-100 pb-1">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-                        <Activity className="size-3 text-indigo-600" />
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-inner space-y-3 mt-3">
+                    <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                        <Activity className="size-4 text-indigo-600" />
                         Clinical Reference & Dosage Guide (Doctor Only - Not Printed)
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-[11px] font-medium text-slate-700">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-medium text-slate-700">
                       <div>
                         <strong className="block text-indigo-900 mb-0.5">Therapeutic Class:</strong>
                         <span>{selectedMed.therapeuticCategory || "—"}</span>
+                      </div>
+                      <div>
+                        <strong className="block text-indigo-900 mb-0.5">Max Dose:</strong>
+                        <span>{selectedMed.maximumDose || "—"}</span>
                       </div>
                       <div>
                         <strong className="block text-indigo-900 mb-0.5">Drug Interactions:</strong>
@@ -1392,25 +1401,79 @@ export function PrescriptionsPage() {
                           {selectedMed.drugInteractions || "—"}
                         </span>
                       </div>
-                      <div>
-                        <strong className="block text-indigo-900 mb-0.5">Max Dose:</strong>
-                        <span>{selectedMed.maximumDose || "—"}</span>
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <strong className="block text-indigo-900">Base Dose / Kg:</strong>
-                        <span>{selectedMed.baseDosePerKg || "—"}</span>
-                        {selectedMed.baseDosePerKg && activePatientWeight && (
-                           <button
-                             type="button"
-                             onClick={() => handleAutoCalculateDose(selectedMed.baseDosePerKg!, activePatientWeight)}
-                             className="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded px-2 py-1 text-[9px] font-bold mt-1 w-fit shadow-2xs cursor-pointer"
-                           >
-                             <Calculator className="size-3" />
-                             Auto-Calculate (for {activePatientWeight}kg)
-                           </button>
-                        )}
-                      </div>
                     </div>
+
+                    {/* Pediatric Dose Helper */}
+                    {activePatientWeight && selectedMed.calcDosePerKg && selectedMed.calcContentMg && selectedMed.calcVolumeMl && (
+                      <div className="mt-3 p-3.5 bg-white rounded-xl border border-indigo-100 shadow-2xs relative overflow-hidden">
+                        <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
+                        <h4 className="font-extrabold text-[11px] text-emerald-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                          <Calculator className="size-3.5" />
+                          Pediatric Liquid Auto-Calculator
+                        </h4>
+                        {(() => {
+                          const wt = Number(activePatientWeight);
+                          const baseDose = selectedMed.calcDosePerKg!;
+                          const contentMg = selectedMed.calcContentMg!;
+                          const volMl = selectedMed.calcVolumeMl!;
+                          
+                          let dosesPerDay = 2; // Default BD
+                          if (medFrequency.includes("1-1-1") || medFrequency.toLowerCase().includes("tid")) dosesPerDay = 3;
+                          if (medFrequency.includes("1-1-1-1") || medFrequency.toLowerCase().includes("qid")) dosesPerDay = 4;
+                          if (medFrequency === "1-0-0" || medFrequency === "0-0-1" || medFrequency === "0-1-0" || medFrequency.toLowerCase().includes("od")) dosesPerDay = 1;
+
+                          const dailyDoseMg = wt * baseDose;
+                          const singleDoseMg = dailyDoseMg / dosesPerDay;
+                          const calculatedVolume = (singleDoseMg / contentMg) * volMl;
+                          const safeVolume = calculatedVolume > 0 ? calculatedVolume.toFixed(1) : "0.0";
+
+                          return (
+                            <div className="space-y-2.5">
+                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                                <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
+                                  <span className="block text-slate-500 mb-0.5">Weight / Base Dose</span>
+                                  <strong className="text-slate-800">{wt} kg × {baseDose} mg/kg</strong>
+                                </div>
+                                <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
+                                  <span className="block text-slate-500 mb-0.5">Target Single Dose ({dosesPerDay}x/day)</span>
+                                  <strong className="text-indigo-700">{singleDoseMg.toFixed(0)} mg</strong>
+                                </div>
+                                <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
+                                  <span className="block text-slate-500 mb-0.5">Formulation</span>
+                                  <strong className="text-slate-800">{contentMg} mg / {volMl} ml</strong>
+                                </div>
+                                <div className="bg-emerald-50 p-2 rounded-lg border border-emerald-100">
+                                  <span className="block text-emerald-600 mb-0.5 font-bold">Calculated Volume</span>
+                                  <strong className="text-emerald-800 text-sm">{safeVolume} ml</strong>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setMedDosage(`${safeVolume} ml`)}
+                                className="mt-1 inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-4 py-2 text-[11px] font-bold shadow-sm cursor-pointer transition-all active:scale-95"
+                              >
+                                <Check className="size-3.5" />
+                                Apply {safeVolume} ml to Dosage
+                              </button>
+                            </div>
+                          );
+                        })()}
+                      </div>
+                    )}
+                    
+                    {/* Legacy Text-based Auto-Calculate Fallback (for non-liquid or older entries) */}
+                    {activePatientWeight && selectedMed.baseDosePerKg && (!selectedMed.calcDosePerKg || !selectedMed.calcContentMg) && (
+                      <div className="mt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleAutoCalculateDoseLegacy(selectedMed.baseDosePerKg!, activePatientWeight)}
+                          className="inline-flex items-center gap-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded px-2.5 py-1.5 text-[10px] font-bold shadow-2xs cursor-pointer"
+                        >
+                          <Calculator className="size-3" />
+                          Auto-Calculate Dose (Legacy parser)
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
 
