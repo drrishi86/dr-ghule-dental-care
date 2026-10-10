@@ -23,7 +23,8 @@ import {
   HeartPulse,
   Weight,
   UserCheck,
-  FolderPlus
+  FolderPlus,
+  FileText,
 } from "lucide-react";
 import {
   Patient,
@@ -42,7 +43,7 @@ import {
   saveLocalEpisodes,
   upsertEpisodeToCloud,
   syncEpisodesFromCloud,
-  renderWhatsAppTemplate
+  renderWhatsAppTemplate,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -58,6 +59,7 @@ const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
+const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 
 export function RegistrationPage() {
   const navigate = useNavigate();
@@ -136,6 +138,26 @@ export function RegistrationPage() {
   const [waiveConsultation, setWaiveConsultation] = useState(false);
   const [waiveIopa, setWaiveIopa] = useState(false);
   const [waiveTreatment, setWaiveTreatment] = useState(false);
+
+  // Helper to fetch latest treatment plan charges for a patient
+  const fetchPatientTreatmentPlanCost = (patientId: string): number => {
+    try {
+      const savedPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
+      if (savedPlans) {
+        const plans = JSON.parse(savedPlans);
+        if (Array.isArray(plans)) {
+          const patientPlans = plans.filter((p: any) => String(p.patientId) === String(patientId));
+          if (patientPlans.length > 0) {
+            patientPlans.sort((a: any, b: any) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+            const latest = patientPlans[0];
+            return Number(latest.patientPreferredFinalCost ?? latest.finalTreatmentCost ?? 0);
+          }
+        }
+      }
+    } catch {}
+    const pat = patients.find((p) => String(p.id) === String(patientId));
+    return Number((pat as any)?.treatmentCharges || 0);
+  };
 
   useEffect(() => {
     async function fetchClinicData() {
@@ -243,7 +265,10 @@ export function RegistrationPage() {
     setConsultationFee((p as any).consultationFee ?? 200);
     setCollectConsultationNow(false);
     setIopaCount((p as any).iopaCount || 0);
-    setTreatmentCharges((p as any).treatmentCharges || 0);
+    
+    // Auto-fetch synced cost from Treatment Plan
+    const syncedTxCost = fetchPatientTreatmentPlanCost(p.id);
+    setTreatmentCharges(syncedTxCost);
     
     // Load Waivers
     setWaiveConsultation((p as any).waiveConsultation || false);
@@ -264,8 +289,10 @@ export function RegistrationPage() {
     setEpConsultationFee(200);
     setEpCollectConsultationNow(true);
     setEpIopaCount(0);
-    // PRE-FILL SYNCED TREATMENT CHARGES FROM PATIENT PROFILE
-    setEpTreatmentCharges(p ? (Number((p as any).treatmentCharges) || 0) : 0);
+    
+    // Auto-fetch synced cost from Treatment Plan for returning patient
+    const syncedTxCost = p ? fetchPatientTreatmentPlanCost(p.id) : 0;
+    setEpTreatmentCharges(syncedTxCost);
     
     // Reset Waivers
     setEpWaiveConsultation(false);
@@ -274,6 +301,7 @@ export function RegistrationPage() {
     
     setIsNewEpisodeModalOpen(true);
   };
+
   const handleSendRegistrationWelcomeWhatsApp = (patient: any) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
     const regDate = patient.createdAt
@@ -297,6 +325,16 @@ export function RegistrationPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
+  const handleSendEpisodeAdmissionWhatsApp = (patient: Patient, receiptAmount: number) => {
+    const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${patient.name}* (Reg ID: ${patient.registrationId}),\nYour clinical admission has been processed successfully! ✅\n\n📅 Date: ${new Date().toLocaleDateString("en-IN")}\n💰 Admission Amount Collected: ₹${receiptAmount}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n🗺️ https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n📞 Helpline: +91 90678 01333`;
+    
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
   const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
     const targetEntity = refType === "Doctor" 
       ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
@@ -313,9 +351,7 @@ export function RegistrationPage() {
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
     
-    // If complaint is empty, default to Routine Visit
     const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
-    
     const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
     
     // Calculate charges factoring in individual waivers
@@ -400,6 +436,7 @@ export function RegistrationPage() {
     const prevTotalPaid = Number((newEpisodePatient as any).totalPaid) || 0;
     const updatedPatientRecord: any = {
       ...newEpisodePatient,
+      treatmentCharges: treatCharge,
       totalCharges: prevTotalCharges + initialEpisodeCharges,
       totalPaid: prevTotalPaid + initialEpisodePaid,
       outstandingBalance: Math.max(0, (prevTotalCharges + initialEpisodeCharges) - (prevTotalPaid + initialEpisodePaid)),
@@ -413,6 +450,12 @@ export function RegistrationPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsNewEpisodeModalOpen(false);
     
+    if (initialEpisodePaid > 0) {
+      if (confirm(`Episode opened and ₹${initialEpisodePaid} logged. Send WhatsApp receipt to patient?`)) {
+        handleSendEpisodeAdmissionWhatsApp(newEpisodePatient, initialEpisodePaid);
+      }
+    }
+
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
@@ -524,7 +567,7 @@ export function RegistrationPage() {
     return newReceipt;
   };
 
-  const handleSavePatient = async (proceedToClinical: boolean = false) => {
+  const handleSavePatient = async (targetRoute: "exam" | "treatment_plan" | "none" = "none") => {
     if (!firstName.trim() || !lastName.trim()) {
       alert("Please enter both First Name and Last Name.");
       return;
@@ -540,7 +583,6 @@ export function RegistrationPage() {
     
     const nextRegId = editingPatient ? editingPatient.registrationId : generateRegistrationId();
     
-    // Calculate charges factoring in individual waivers
     const consultFee = waiveConsultation ? 0 : consultationFee;
     const iopaTotal = waiveIopa ? 0 : iopaCount * 200;
     const treatCharges = waiveTreatment ? 0 : treatmentCharges;
@@ -639,11 +681,17 @@ export function RegistrationPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsRegisterModalOpen(false);
     
-    if (proceedToClinical) {
+    if (targetRoute === "exam") {
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_trigger_exam_modal"));
+      }, 50);
+    } else if (targetRoute === "treatment_plan") {
+      localStorage.setItem("clinic_auto_open_treatment_plan", "true");
+      navigate({ to: "/treatment-plan" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
       }, 50);
     }
   };
@@ -784,7 +832,7 @@ export function RegistrationPage() {
         </div>
       </div>
 
-      {/* 2. ELEVATED GLOBAL SEARCH BAR */}
+      {/* 2. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
@@ -801,7 +849,7 @@ export function RegistrationPage() {
         )}
       </div>
 
-      {/* 3. REORGANIZED PATIENT DIRECTORY LEDGER */}
+      {/* 3. PATIENT DIRECTORY TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -873,7 +921,6 @@ export function RegistrationPage() {
                             </div>
                           )}
                           
-                          {/* DEDICATED REFERRAL BADGE & WHATSAPP GRATITUDE BUTTON */}
                           {hasReferrer && (
                             <div className="pt-1 flex items-center gap-1.5 flex-wrap">
                               <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
@@ -943,7 +990,6 @@ export function RegistrationPage() {
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          {/* Direct Patient Welcome WhatsApp Button */}
                           <button
                             type="button"
                             onClick={() => handleSendRegistrationWelcomeWhatsApp(p)}
@@ -982,7 +1028,7 @@ export function RegistrationPage() {
         </div>
       </div>
 
-      {/* Centralized Follow-Up Modal */}
+      {/* Follow-Up Modal */}
       <FollowUpModal
         isOpen={isFollowUpModalOpen}
         onClose={() => setIsFollowUpModalOpen(false)}
@@ -994,7 +1040,7 @@ export function RegistrationPage() {
         }}
       />
 
-      {/* 4. DEDICATED COMPLETE PATIENT PROFILE DOSSIER */}
+      {/* 4. PATIENT PROFILE DOSSIER */}
       {viewingPatientProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans">
@@ -1143,7 +1189,7 @@ export function RegistrationPage() {
                 })()}
               </div>
 
-              {/* PHASE 2: EPISODES OF CARE HUB */}
+              {/* EPISODES OF CARE HUB */}
               <div className="pt-3 border-t border-slate-100">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
@@ -1183,7 +1229,6 @@ export function RegistrationPage() {
                   })()}
                 </div>
               </div>
-
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
@@ -1244,7 +1289,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 8. RETURNING CASE / NEW EPISODE MODAL */}
+      {/* 5. RETURNING CASE / NEW EPISODE MODAL */}
       {isNewEpisodeModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-2xl rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
@@ -1255,7 +1300,7 @@ export function RegistrationPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900">Returning Case / New Episode</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Admit returning patient & collect fees</p>
+                  <p className="text-[11px] text-slate-500 font-medium">Admit returning patient & configure admission charges</p>
                 </div>
               </div>
               <button
@@ -1275,7 +1320,12 @@ export function RegistrationPage() {
                   onChange={(e) => {
                     const pat = patients.find((p) => String(p.id) === e.target.value);
                     setNewEpisodePatient(pat || null);
-                    setEpTreatmentCharges(pat ? (Number((pat as any).treatmentCharges) || 0) : 0);
+                    if (pat) {
+                      const syncedTx = fetchPatientTreatmentPlanCost(pat.id);
+                      setEpTreatmentCharges(syncedTx);
+                    } else {
+                      setEpTreatmentCharges(0);
+                    }
                   }}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 outline-none focus:border-emerald-500 font-semibold cursor-pointer shadow-2xs"
                 >
@@ -1285,21 +1335,35 @@ export function RegistrationPage() {
                   ))}
                 </select>
               </div>
+
+              {/* REFINEMENT 1: LIVE OUTSTANDING DUE PREVIEW */}
+              {newEpisodePatient && (
+                <div className="flex items-center justify-between p-2.5 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-900">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <AlertCircle className="size-4 text-amber-600 shrink-0" />
+                    <span>Previous Outstanding Due:</span>
+                  </div>
+                  <span className="font-mono font-extrabold text-sm text-rose-700">
+                    ₹{(Number((newEpisodePatient as any).outstandingBalance) || 0).toLocaleString("en-IN")}
+                  </span>
+                </div>
+              )}
+
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Chief Complaint / Case Name (Optional)</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Pain in lower right molar, Bleeding gums, Broken restoration..."
+                  placeholder="e.g. Pain in lower right molar, Bleeding gums, Broken restoration... (Defaults to 'Routine Visit / Follow-up')"
                   value={newEpisodeComplaint}
                   onChange={(e) => setNewEpisodeComplaint(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800 shadow-2xs"
                 />
               </div>
 
-              {/* INDEPENDENT WAIVER CHARGES UI */}
+              {/* UNIFIED HEADER & INDEPENDENT WAIVERS */}
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3 shadow-2xs">
                 <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider block mb-1">
-                  Reception Admission Charges
+                  Reception Admission & Clinic Charges
                 </span>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1368,7 +1432,7 @@ export function RegistrationPage() {
                     </label>
                   </div>
 
-                  {/* Treatment Charges */}
+                  {/* Treatment Charges - Synced */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
@@ -1385,7 +1449,10 @@ export function RegistrationPage() {
                         className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
                       />
                     </div>
-                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
+                    <div className="text-[9px] text-emerald-700 mt-1 italic">
+                      Synced from Treatment Plan
+                    </div>
+                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-1 border-t border-slate-100 pt-1.5">
                       <input
                         type="checkbox"
                         checked={epWaiveTreatment}
@@ -1397,18 +1464,28 @@ export function RegistrationPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 font-mono text-xs mt-3">
-                  <span className="text-slate-600 font-sans font-medium">Opening Case Total:</span>
-                  <strong className="text-slate-900 text-sm">
-                    ₹{(epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0)) + 
-                      (epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200) + 
-                      (epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0))}
-                  </strong>
+                {/* REFINEMENT 3: LIVE TOTAL BREAKDOWN */}
+                <div className="flex flex-col sm:flex-row items-center justify-between pt-2.5 border-t border-emerald-200/80 gap-2 text-xs">
+                  <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600">
+                    <span>Consult: ₹{epWaiveConsultation ? 0 : epConsultationFee}</span>
+                    <span>+</span>
+                    <span>IOPA: ₹{epWaiveIopa ? 0 : epIopaCount * 200}</span>
+                    <span>+</span>
+                    <span>Tx: ₹{epWaiveTreatment ? 0 : epTreatmentCharges}</span>
+                  </div>
+                  <div className="rounded-xl bg-white px-3 py-1.5 border border-emerald-300 shadow-2xs">
+                    <span className="text-slate-600 font-sans font-bold text-[11px] mr-1.5">Total Admission Folio:</span>
+                    <strong className="text-emerald-700 font-mono text-sm font-extrabold">
+                      ₹{(epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0)) + 
+                        (epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200) + 
+                        (epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0))}
+                    </strong>
+                  </div>
                 </div>
               </div>
 
               <p className="text-[10px] text-slate-500 pt-0.5 leading-relaxed">
-                Starting this episode locks previous episode files into Time Machine read-only mode and opens a fresh billing folio linked to this new case.
+                Starting this episode sets up a clean operational folio linked to this visit and preserves previous charts safely in history.
               </p>
             </div>
             
@@ -1433,7 +1510,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 5. NEW / EDIT REGISTRATION MODAL */}
+      {/* 6. NEW / EDIT REGISTRATION MODAL */}
       {isRegisterModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4">
@@ -1556,7 +1633,7 @@ export function RegistrationPage() {
                 </div>
               </div>
 
-              {/* REFINED ROCK-SOLID REFERRAL SECTION */}
+              {/* REFERRAL SECTION */}
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <label className="font-extrabold text-indigo-950 uppercase text-[10px] tracking-wider">
@@ -1623,10 +1700,10 @@ export function RegistrationPage() {
                 />
               </div>
 
-              {/* NEW INDEPENDENT CHARGES SECTION FOR REGISTRATION */}
+              {/* UNIFIED HEADER & INDEPENDENT WAIVERS */}
               <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3 shadow-inner">
                 <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider block mb-1">
-                  Clinic Charges (Registration)
+                  Reception Admission & Clinic Charges
                 </span>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -1687,7 +1764,7 @@ export function RegistrationPage() {
                     </label>
                   </div>
 
-                  {/* Treatment Charges */}
+                  {/* Treatment Charges - Synced */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${waiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
@@ -1704,7 +1781,10 @@ export function RegistrationPage() {
                         className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-primary"
                       />
                     </div>
-                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
+                    <div className="text-[9px] text-emerald-700 mt-1 italic">
+                      Synced from Treatment Plan
+                    </div>
+                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-1 border-t border-slate-100 pt-1.5">
                       <input
                         type="checkbox"
                         checked={waiveTreatment}
@@ -1717,7 +1797,9 @@ export function RegistrationPage() {
                 </div>
               </div>
             </div>
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border">
+
+            {/* DUAL CLINICAL ROUTING BUTTONS */}
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border flex-wrap">
               <button
                 type="button"
                 onClick={() => setIsRegisterModalOpen(false)}
@@ -1727,26 +1809,36 @@ export function RegistrationPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleSavePatient(false)}
+                onClick={() => handleSavePatient("none")}
                 className="rounded-xl bg-secondary px-4 py-2.5 font-bold text-secondary-foreground hover:opacity-90 cursor-pointer shadow-2xs"
               >
                 Save Patient Only
               </button>
               {isDentist && (
-                <button
-                  type="button"
-                  onClick={() => handleSavePatient(true)}
-                  className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer"
-                >
-                  Save & Proceed to Clinical Examination →
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleSavePatient("treatment_plan")}
+                    className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 font-bold text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
+                  >
+                    <FileText className="size-3.5" />
+                    <span>Proceed to Treatment Plan →</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSavePatient("exam")}
+                    className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer"
+                  >
+                    Proceed to Clinical Exam →
+                  </button>
+                </>
               )}
             </div>
           </div>
         </div>
       )}
 
-      {/* 6. PRINTABLE RECEIPT MODAL */}
+      {/* 7. PRINTABLE RECEIPT MODAL */}
       {activeReceiptForPrint && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4">
@@ -1813,7 +1905,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 7. VIEW PATIENT DETAILS MODAL */}
+      {/* 8. VIEW PATIENT DETAILS MODAL */}
       {viewingPatient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs">
