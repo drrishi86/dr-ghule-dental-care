@@ -35,7 +35,8 @@ import {
   Loader2,
   FolderOpen,
   AlertTriangle,
-  RefreshCw
+  RefreshCw,
+  FlaskConical,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -158,6 +159,19 @@ const IMPLANT_CHECKLIST_TEMPLATE_KEY = "clinic_implant_checklist_template";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
+
+// REFINEMENT 1: CHIEF COMPLAINT QUICK-PILLS PRESETS
+const CHIEF_COMPLAINT_PILLS = [
+  { label: "Night Pain", text: "Severe throbbing pain keeping awake at night" },
+  { label: "Cold Sensitivity", text: "Sharp sensitivity on cold drinks / ice" },
+  { label: "Pain on Chewing", text: "Sharp pain on biting and mastication" },
+  { label: "Food Lodgement", text: "Food lodgement between teeth causing discomfort" },
+  { label: "Bleeding Gums", text: "Bleeding from gums while brushing" },
+  { label: "Broken Tooth", text: "Chipped / fractured tooth cusp" },
+  { label: "Dislodged Cap", text: "Crown / bridge dislodged and loose" },
+  { label: "Swelling / Pus", text: "Localized gingival swelling with pus discharge" },
+  { label: "Teeth Cleaning", text: "Routine scaling and stain removal desired" },
+];
 
 export interface ImplantChecklistItem {
   id: string;
@@ -448,7 +462,6 @@ function ClinicalRecordsClientOnly() {
     }
   };
 
-  // --- SAFEGUARDED LOAD EXISTING EXAM FUNCTION ---
   const loadExistingRecordIntoForm = (rec: ClinicalRecord) => {
     try {
       setEditingRecordId(rec.id);
@@ -508,7 +521,6 @@ function ClinicalRecordsClientOnly() {
     }
   };
 
-  // --- SAFEGUARDED OPEN NEW EXAM FUNCTION ---
   const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
     try {
       const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
@@ -610,7 +622,7 @@ function ClinicalRecordsClientOnly() {
           const checklistRes = await supabase.from("clinic_settings").select("*").eq("key", "implant_checklist_template").maybeSingle();
           if (checklistRes?.data?.value && Array.isArray(checklistRes.data.value)) {
             setImplantChecklist(checklistRes.data.value);
-            localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
+            localStorage.setItem(IMPLPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
           }
         } catch {
           // Fallback
@@ -886,7 +898,8 @@ function ClinicalRecordsClientOnly() {
     }
   };
 
-  const handleSaveClinicalRecord = async (proceedToNext: boolean = false) => {
+  // REFINEMENT 4: MULTI-DESTINATION SAVE HANDLER
+  const handleSaveClinicalRecord = async (targetDestination: "none" | "reports" | "treatment_plan" = "none") => {
     if (!selectedPatientId) {
       alert("Please select or search a registered patient first.");
       return;
@@ -998,11 +1011,17 @@ function ClinicalRecordsClientOnly() {
     
     upsertClinicalRecordToCloud(newRecord).catch(e => console.error("Cloud sync failed", e));
     
-    if (proceedToNext) {
+    if (targetDestination === "reports") {
       localStorage.setItem("clinic_auto_open_report", "true");
       navigate({ to: "/reports" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_trigger_report_modal"));
+      }, 50);
+    } else if (targetDestination === "treatment_plan") {
+      localStorage.setItem("clinic_auto_open_treatment_plan", "true");
+      navigate({ to: "/treatment-plan" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
       }, 50);
     }
   };
@@ -1026,14 +1045,13 @@ function ClinicalRecordsClientOnly() {
       (r.date || "").includes(safeSearchTerm)
     );
   });
-
   const renderToothCircle = (t: number, isDeciduous: boolean = false) => {
     const isSel = odontogramData[t.toString()]?.selected;
     const isTender = odontogramData[t.toString()]?.tender;
     const isActive = activeTooth === t;
     const baseColorClass = isDeciduous
-      ? "bg-purple-50 text-purple-900 border-purple-300 hover:border-purple-600 dark:bg-purple-950/30 dark:text-purple-200 dark:border-purple-800"
-      : "bg-sky-50 text-sky-900 border-sky-300 hover:border-sky-600 dark:bg-sky-950/30 dark:text-sky-200 dark:border-sky-800";
+      ? "bg-purple-50 text-purple-900 border-purple-300 hover:border-purple-600"
+      : "bg-sky-50 text-sky-900 border-sky-300 hover:border-sky-600";
     return (
       <button
         key={t}
@@ -1073,6 +1091,46 @@ function ClinicalRecordsClientOnly() {
 
   const activeEp = episodes.find(e => e.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
+
+  // REFINEMENT 3: MEDICAL PRECAUTIONS DETECTOR
+  const activeMedicalAlerts = useMemo(() => {
+    const alerts: { category: string; alert: string; color: string }[] = [];
+    selectedMedicalHistory.forEach((cond) => {
+      const lower = cond.toLowerCase();
+      if (lower.includes("anti-platelet") || lower.includes("aspirin") || lower.includes("clopidogrel") || lower.includes("warfarin") || lower.includes("dengue")) {
+        alerts.push({
+          category: "Bleeding Risk",
+          alert: `${cond}: Verify local hemostasis (Gelfoam/Sutures); check recent bleeding profile before surgery.`,
+          color: "bg-red-50 text-red-900 border-red-200",
+        });
+      } else if (lower.includes("pregnancy")) {
+        alerts.push({
+          category: "Pregnancy Protocol",
+          alert: "Pregnancy: Use lead apron + thyroid shield for urgent X-rays only. Avoid Category C/D drugs (NSAIDs in 3rd trimester).",
+          color: "bg-purple-50 text-purple-900 border-purple-200",
+        });
+      } else if (lower.includes("hypertension") || lower.includes("myocardial") || lower.includes("angioplasty") || lower.includes("cabg")) {
+        alerts.push({
+          category: "Cardiovascular",
+          alert: `${cond}: Use minimal Adrenaline in LA (1:200,000 max 2 carpules); record pre-op Blood Pressure.`,
+          color: "bg-rose-50 text-rose-900 border-rose-200",
+        });
+      } else if (lower.includes("diabetes")) {
+        alerts.push({
+          category: "Endocrine Alert",
+          alert: "Diabetes: Impaired wound healing & infection risk. Morning appointments preferred; ensure patient has had meals.",
+          color: "bg-amber-50 text-amber-900 border-amber-200",
+        });
+      } else if (lower.includes("allergy")) {
+        alerts.push({
+          category: "Drug Allergy Alert",
+          alert: "Allergy History: Strictly confirm specific drug allergies (e.g., Penicillin, Sulfa, NSAIDs) prior to prescribing.",
+          color: "bg-orange-50 text-orange-900 border-orange-200",
+        });
+      }
+    });
+    return alerts;
+  }, [selectedMedicalHistory]);
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -1256,7 +1314,7 @@ function ClinicalRecordsClientOnly() {
 
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
-          <div className="w-full max-w-7xl h-[90vh] max-h-[90vh] rounded-2xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
+          <div className="w-full max-w-7xl h-[92vh] max-h-[92vh] rounded-3xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
             
             {isHistoricalReadOnly && (
               <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner shrink-0">
@@ -1302,6 +1360,26 @@ function ClinicalRecordsClientOnly() {
                 </button>
               </div>
             </div>
+
+            {/* REFINEMENT 3: MEDICAL PRECAUTIONS BANNER */}
+            {activeMedicalAlerts.length > 0 && (
+              <div className="bg-rose-50/90 border-b border-rose-200 px-4 py-2.5 flex items-center gap-3 overflow-x-auto shrink-0 shadow-inner">
+                <div className="flex items-center gap-1.5 text-rose-800 font-extrabold shrink-0 text-[11px] uppercase tracking-wider">
+                  <ShieldAlert className="size-4 text-rose-600 animate-pulse" />
+                  <span>Clinical Precautions:</span>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {activeMedicalAlerts.map((al, idx) => (
+                    <span
+                      key={idx}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-bold shadow-2xs ${al.color}`}
+                    >
+                      <strong>{al.category}:</strong> {al.alert}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-border bg-white flex items-center gap-1.5 overflow-x-auto shrink-0 shadow-2xs">
               <button
@@ -1471,12 +1549,36 @@ function ClinicalRecordsClientOnly() {
                             <Mic className="size-3.5" />
                           </button>
                         </div>
+
+                        {/* REFINEMENT 1: 1-CLICK QUICK-PILLS BAR */}
+                        <div className="mb-2">
+                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
+                            Quick-Add Common Symptoms:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {CHIEF_COMPLAINT_PILLS.map((pill) => (
+                              <button
+                                key={pill.label}
+                                type="button"
+                                onClick={() => {
+                                  setChiefComplaint((prev) =>
+                                    prev ? `${prev}, ${pill.text}` : pill.text
+                                  );
+                                }}
+                                className="px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-[10px] font-bold transition shadow-2xs cursor-pointer"
+                              >
+                                + {pill.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
                         <textarea
                           required
                           placeholder="e.g. Pain in lower right back tooth since 3 days, unable to chew..."
                           value={chiefComplaint}
                           onChange={(e) => setChiefComplaint(e.target.value)}
-                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none"
+                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs"
                         />
                       </div>
                     </div>
@@ -1501,7 +1603,7 @@ function ClinicalRecordsClientOnly() {
                           placeholder="Onset, duration, intensity, radiating pain, triggers, night pain..."
                           value={historyOfPresentIllness}
                           onChange={(e) => setHistoryOfPresentIllness(e.target.value)}
-                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none"
+                          className="w-full min-h-[125px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs"
                         />
                       </div>
                     </div>
@@ -1706,7 +1808,7 @@ function ClinicalRecordsClientOnly() {
                           Intraoral Examination — Hard Tissue Odontogram & Arch Status
                         </h3>
                         <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                          Select teeth for condition tagging OR set full arch edentulous status for implants/dentures. Both can be combined if needed.
+                          Select teeth for condition tagging OR set full arch edentulous status for implants/dentures.
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2.5">
@@ -2049,16 +2151,16 @@ function ClinicalRecordsClientOnly() {
               
               {examActiveTab === "implant" && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border-2 border-sky-300 dark:border-sky-800 bg-sky-50/20 dark:bg-sky-950/20 p-5 shadow-sm">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 dark:border-sky-800 pb-3 gap-2 mb-4">
+                  <div className="rounded-2xl border-2 border-sky-300 bg-sky-50/20 p-5 shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 pb-3 gap-2 mb-4">
                       <div>
-                        <h3 className="font-extrabold text-sm text-sky-900 dark:text-sky-200 flex items-center gap-2">
+                        <h3 className="font-extrabold text-sm text-sky-900 flex items-center gap-2">
                           <span className="p-1.5 rounded-xl bg-sky-600 text-white shadow-2xs">
                             <Wrench className="size-4" />
                           </span>
                           Implant Pre-requisite Checklist & Clinical Parameter Assessment
                         </h3>
-                        <p className="text-[11px] text-sky-700 dark:text-sky-300 mt-1 font-medium">
+                        <p className="text-[11px] text-sky-700 mt-1 font-medium">
                           Comprehensive diagnostic evaluation: Extra-Oral Aesthetics, Intra-Oral Space, Soft Tissue Biotype, and Hard Tissue Bone Architecture.
                         </p>
                       </div>
@@ -2089,7 +2191,7 @@ function ClinicalRecordsClientOnly() {
                         return (
                           <div
                             key={cat}
-                            className="rounded-2xl border border-sky-200/80 dark:border-sky-900 bg-white p-4 shadow-sm flex flex-col justify-between items-stretch"
+                            className="rounded-2xl border border-sky-200/80 bg-white p-4 shadow-sm flex flex-col justify-between items-stretch"
                           >
                             <div>
                               <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-2">
@@ -2109,7 +2211,7 @@ function ClinicalRecordsClientOnly() {
                                       key={item.id}
                                       className={`rounded-xl border p-3 space-y-2 transition-all ${
                                         item.checked
-                                          ? "bg-sky-50/70 border-sky-300 dark:bg-sky-950/40"
+                                          ? "bg-sky-50/70 border-sky-300"
                                           : "bg-slate-50 border-slate-200 hover:border-sky-200"
                                       }`}
                                     >
@@ -2146,7 +2248,7 @@ function ClinicalRecordsClientOnly() {
                                               </button>
                                             </div>
                                           ) : (
-                                            <span className={`text-[11px] font-bold leading-tight ${item.checked ? "text-sky-900 dark:text-sky-200" : "text-slate-700"}`}>
+                                            <span className={`text-[11px] font-bold leading-tight ${item.checked ? "text-sky-900" : "text-slate-700"}`}>
                                               {item.label}
                                             </span>
                                           )}
@@ -2231,7 +2333,7 @@ function ClinicalRecordsClientOnly() {
                           placeholder="Detailed periodontal findings..."
                           value={periodontalNotes}
                           onChange={(e) => setPeriodontalNotes(e.target.value)}
-                          className="w-full rounded-xl border border-border bg-slate-50 p-3 font-medium outline-none focus:border-amber-500 resize-none"
+                          className="w-full rounded-xl border border-border bg-slate-50 p-3 font-medium outline-none focus:border-amber-500 resize-none text-xs"
                         />
                       </div>
                       <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-center">
@@ -2244,7 +2346,7 @@ function ClinicalRecordsClientOnly() {
                           placeholder="Occlusal relationship and findings..."
                           value={occlusionNotes}
                           onChange={(e) => setOcclusionNotes(e.target.value)}
-                          className="w-full rounded-xl border border-border bg-slate-50 p-3 font-medium outline-none focus:border-amber-500 resize-none"
+                          className="w-full rounded-xl border border-border bg-slate-50 p-3 font-medium outline-none focus:border-amber-500 resize-none text-xs"
                         />
                       </div>
                     </div>
@@ -2635,6 +2737,7 @@ function ClinicalRecordsClientOnly() {
               )}
             </div>
 
+            {/* REFINEMENT 4: INTEGRATED DUAL-ROUTING ACTION BAR */}
             <div className="p-4 sm:px-6 border-t border-border bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] z-10">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Active Workspace:</span>
@@ -2655,16 +2758,24 @@ function ClinicalRecordsClientOnly() {
                   <>
                     <button
                       type="button"
-                      onClick={() => handleSaveClinicalRecord(false)}
+                      onClick={() => handleSaveClinicalRecord("none")}
                       className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-md transition-colors"
                     >
                       <Save className="size-4" />
-                      Save Record
+                      Save Record Only
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleSaveClinicalRecord(true)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:shadow-lg hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
+                      onClick={() => handleSaveClinicalRecord("treatment_plan")}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+                    >
+                      <FlaskConical className="size-4" />
+                      <span>Save & Proceed to Treatment Plan →</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveClinicalRecord("reports")}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 transition-all cursor-pointer"
                     >
                       Save & Proceed to Reports
                       <ArrowRight className="size-4 ml-1" />
