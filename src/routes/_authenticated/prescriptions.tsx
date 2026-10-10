@@ -235,6 +235,12 @@ const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
   { id: "m83", name: "Flagyl 200 Suspension", type: "Syrup", dosage: "Standard", strength: "Metronidazole 200 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol entirely during treatment and for 48 hours post-completion.", therapeuticCategory: "Antibiotic / Antiprotozoal (Pediatric)", baseDosePerKg: "7.5 to 15 mg/kg/dose every 8 hours", maximumDose: "30 to 40 mg/kg/day", drugInteractions: "Alcohol, lithium, warfarin", calcDosePerKg: 30, calcContentMg: 200, calcVolumeMl: 5, customFields: { sideEffects: "Metallic taste, nausea, dry mouth, headache" } },
 ];
 
+const MEDICINES_KEY = "clinic_medicines_master";
+const MEDICINES_STORAGE_KEY = "clinic_medicines_master_data";
+const FORMULARY_COLUMNS_KEY = "clinic_formulary_columns_master";
+const FORMULARY_DROPDOWNS_KEY = "clinic_formulary_dropdowns_master";
+const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
+
 function sortMedicinesAlphabetically(list: MedicineMasterItem[]): MedicineMasterItem[] {
   return [...list].sort((a, b) =>
     (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
@@ -389,6 +395,14 @@ export function PrescriptionsPage() {
   const [medTiming, setMedTiming] = useState<string>("After Food");
   const [medInstructions, setMedInstructions] = useState("");
   
+  const [medBaseDosePerKg, setMedBaseDosePerKg] = useState<string>("");
+  const [medMaximumDose, setMedMaximumDose] = useState<string>("");
+  const [medDrugInteractions, setMedDrugInteractions] = useState<string>("");
+  const [medSideEffects, setMedSideEffects] = useState<string>("");
+  const [medCalcDosePerKg, setMedCalcDosePerKg] = useState<string>("");
+  const [medCalcContentMg, setMedCalcContentMg] = useState<string>("");
+  const [medCalcVolumeMl, setMedCalcVolumeMl] = useState<string>("");
+
   const [medCustomFields, setMedCustomFields] = useState<Record<string, string>>({});
   const [editingItemIdx, setEditingItemIdx] = useState<number | null>(null);
   const [masterSavedFeedback, setMasterSavedFeedback] = useState(false);
@@ -404,6 +418,14 @@ export function PrescriptionsPage() {
     setMedTiming(formularyDropdowns.timings[0] || "After Food");
     setMedInstructions("");
     
+    setMedBaseDosePerKg("");
+    setMedMaximumDose("");
+    setMedDrugInteractions("");
+    setMedSideEffects("");
+    setMedCalcDosePerKg("");
+    setMedCalcContentMg("");
+    setMedCalcVolumeMl("");
+
     setMedCustomFields({});
     setEditingItemIdx(null);
     setActiveDropdownManager(null);
@@ -629,7 +651,7 @@ export function PrescriptionsPage() {
     let dosesPerDay = 2; // Assume BD fallback
     if (medFrequency.includes("1-1-1") || medFrequency.includes("TID")) dosesPerDay = 3;
     if (medFrequency.includes("1-1-1-1") || medFrequency.includes("QID")) dosesPerDay = 4;
-    if (medFrequency.includes("1-0-0") || medFrequency.includes("OD")) dosesPerDay = 1;
+    if (medFrequency.includes("1-0-0") || medFrequency.includes("OD") || medFrequency.includes("0-0-1")) dosesPerDay = 1;
     
     const singleDose = Math.round(totalDailyDose / dosesPerDay);
     setMedDosage(`${singleDose} mg`);
@@ -654,10 +676,13 @@ export function PrescriptionsPage() {
       specificInstructions: medInstructions.trim(),
       instructions: medInstructions.trim(),
       therapeuticCategory: selectedMed?.therapeuticCategory || "",
-      baseDosePerKg: selectedMed?.baseDosePerKg || "",
-      maximumDose: selectedMed?.maximumDose || "",
-      drugInteractions: selectedMed?.drugInteractions || "",
-      customFields: { ...medCustomFields },
+      baseDosePerKg: medBaseDosePerKg.trim(),
+      maximumDose: medMaximumDose.trim(),
+      drugInteractions: medDrugInteractions.trim(),
+      calcDosePerKg: medCalcDosePerKg ? Number(medCalcDosePerKg) : undefined,
+      calcContentMg: medCalcContentMg ? Number(medCalcContentMg) : undefined,
+      calcVolumeMl: medCalcVolumeMl ? Number(medCalcVolumeMl) : undefined,
+      customFields: { ...medCustomFields, sideEffects: medSideEffects.trim() },
     };
     const existingIdx = medicinesMaster.findIndex(
       (m) => m.id === selectedMed?.id || m.name.toLowerCase() === medNameClean.toLowerCase()
@@ -725,6 +750,15 @@ export function PrescriptionsPage() {
     setMedDuration(med.duration || "5 days");
     setMedTiming(med.timing || "After Food");
     setMedInstructions(med.specificInstructions ?? med.instructions ?? "");
+    
+    setMedBaseDosePerKg(med.baseDosePerKg || "");
+    setMedMaximumDose(med.maximumDose || "");
+    setMedDrugInteractions(med.drugInteractions || "");
+    setMedSideEffects(med.customFields?.sideEffects || "");
+    setMedCalcDosePerKg(med.calcDosePerKg ? String(med.calcDosePerKg) : "");
+    setMedCalcContentMg(med.calcContentMg ? String(med.calcContentMg) : "");
+    setMedCalcVolumeMl(med.calcVolumeMl ? String(med.calcVolumeMl) : "");
+
     setMedCustomFields({ ...(med.customFields || {}) });
   };
 
@@ -757,6 +791,16 @@ export function PrescriptionsPage() {
     } else {
       setMedTiming("After Food");
       setMedInstructions(rawInst.replace(/^After Food,?\s*/i, ""));
+    }
+    
+    if (matchedMaster) {
+      setMedBaseDosePerKg(matchedMaster.baseDosePerKg || "");
+      setMedMaximumDose(matchedMaster.maximumDose || "");
+      setMedDrugInteractions(matchedMaster.drugInteractions || "");
+      setMedSideEffects(matchedMaster.customFields?.sideEffects || "");
+      setMedCalcDosePerKg(matchedMaster.calcDosePerKg ? String(matchedMaster.calcDosePerKg) : "");
+      setMedCalcContentMg(matchedMaster.calcContentMg ? String(matchedMaster.calcContentMg) : "");
+      setMedCalcVolumeMl(matchedMaster.calcVolumeMl ? String(matchedMaster.calcVolumeMl) : "");
     }
     setMedCustomFields({ ...(matchedMaster?.customFields || {}) });
   };
@@ -1577,7 +1621,7 @@ export function PrescriptionsPage() {
                     )}
                     
                     {/* Legacy Text-based Auto-Calculate Fallback (for non-liquid or older entries) */}
-                    {activePatientWeight && selectedMed.baseDosePerKg && !selectedMed.calcDosePerKg && (
+                    {activePatientWeight && selectedMed.baseDosePerKg && !medCalcDosePerKg && (
                       <div className="mt-2">
                         <button
                           type="button"
@@ -1657,7 +1701,7 @@ export function PrescriptionsPage() {
                                   {item.medicineName}
                                 </div>
                                 {(item as any).strength && (
-                                  <span className="text-[10px] text-slate-500 font-normal mt-0.5">
+                                  <span className="text-[10px] text-slate-500 font-normal mt-0.5 leading-tight">
                                     {(item as any).strength}
                                   </span>
                                 )}
