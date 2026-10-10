@@ -300,7 +300,7 @@ export function AppointmentsPage() {
   const handleSendWhatsAppCancellationNotice = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${app.patientName}*,\nYour dental appointment scheduled for *${app.date}* at *${app.timeSlot}* has been cancelled / removed from our calendar.\n\nTo re-book at your convenience, please call or WhatsApp us at +91 90678 01333.\n\n📍 Varad Height, Tathagat Chowk, Ambajogai`;
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${app.patientName}*,\nYour dental appointment scheduled on *${app.date}* at *${app.timeSlot}* has been cancelled.\n\nTo reschedule, please reply here or call +91 90678 01333.\n\n📍 Varad Height, Tathagat Chowk, Ambajogai`;
     
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
@@ -318,6 +318,12 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
     await upsertAppointmentToCloud(updated);
+
+    if (newStatus === "Cancelled") {
+      if (confirm(`Status changed to Cancelled. Would you like to notify ${app.patientName} on WhatsApp?`)) {
+        handleSendWhatsAppCancellationNotice(app);
+      }
+    }
   };
 
   const handleConfirmAppointment = async () => {
@@ -451,7 +457,6 @@ export function AppointmentsPage() {
     setBlockedDates(blockedDates.filter((b) => b.id !== id));
   };
 
-  // MULTI-SLOT AWARE DELETION
   const handleDeleteAppointment = async (app: AppointmentItem) => {
     const siblingSlots = appointments.filter(
       (a) => a.patientId === app.patientId && a.date === app.date && a.id !== app.id && a.status !== "Cancelled"
@@ -461,13 +466,13 @@ export function AppointmentsPage() {
     if (siblingSlots.length > 0) {
       const allSlotsStr = [app.timeSlot, ...siblingSlots.map((s) => s.timeSlot)].join(", ");
       const deleteAll = confirm(
-        `This patient has multiple slots booked on ${app.date} (${allSlotsStr}).\n\nClick OK to cancel/remove the entire session, or Cancel to remove ONLY the ${app.timeSlot} slot.`
+        `This patient has multiple slots booked on ${app.date} (${allSlotsStr}).\n\nClick OK to remove the entire block/session, or Cancel to remove ONLY the ${app.timeSlot} slot.`
       );
       if (deleteAll) {
         idsToDelete = [app.id, ...siblingSlots.map((s) => s.id)];
       }
     } else {
-      if (!confirm(`Are you sure you want to remove ${app.patientName}'s appointment on ${app.date} (${app.timeSlot})?`)) {
+      if (!confirm(`Are you sure you want to permanently remove ${app.patientName}'s appointment on ${app.date} (${app.timeSlot})?`)) {
         return;
       }
     }
@@ -481,7 +486,7 @@ export function AppointmentsPage() {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
       }
 
-      if (confirm("Appointment removed. Would you like to notify the patient on WhatsApp?")) {
+      if (confirm("Appointment deleted. Would you like to send a cancellation notice on WhatsApp?")) {
         handleSendWhatsAppCancellationNotice(app);
       }
     } catch (e) {
@@ -976,6 +981,14 @@ export function AppointmentsPage() {
                                   className="rounded-lg p-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs transition-all"
                                 >
                                   <WhatsAppIcon className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSendWhatsAppCancellationNotice(app)}
+                                  title="Send WhatsApp Cancellation Notice"
+                                  className="rounded-lg p-1.5 text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer shadow-2xs transition-all"
+                                >
+                                  <WhatsAppIcon className="size-3.5 text-rose-600" />
                                 </button>
                                 <button
                                   type="button"
@@ -1979,36 +1992,45 @@ export function AppointmentsPage() {
             
             {/* Action Bar */}
             <div className="flex flex-col gap-2 pt-2 border-t border-border mt-2">
-              <div className="flex items-center justify-between">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => handleSendWhatsAppConfirmation(viewingAppointment)}
                   title="Send WhatsApp Confirmation"
-                  className="rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 font-bold hover:bg-emerald-100 cursor-pointer flex items-center gap-1 shadow-2xs"
+                  className="rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 font-bold hover:bg-emerald-100 cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
                 >
-                  <WhatsAppIcon className="size-3" /> WhatsApp
+                  <WhatsAppIcon className="size-3" /> Confirm WA
                 </button>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = viewingAppointment;
-                      setViewingAppointment(null);
-                      openRescheduleModal(target);
-                    }}
-                    className="rounded-xl bg-amber-50 text-amber-800 border border-amber-200 px-3 py-1.5 font-bold hover:bg-amber-100 cursor-pointer flex items-center gap-1"
-                  >
-                    <RefreshCw className="size-3" /> Reschedule
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteAppointment(viewingAppointment)}
-                    className="rounded-xl bg-rose-50 text-rose-700 border border-rose-200 px-3 py-1.5 font-bold hover:bg-rose-100 cursor-pointer flex items-center gap-1"
-                    title="Remove appointment permanently"
-                  >
-                    <Trash2 className="size-3" /> Remove
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => handleSendWhatsAppCancellationNotice(viewingAppointment)}
+                  title="Send WhatsApp Cancellation Notice"
+                  className="rounded-xl bg-rose-50 text-rose-800 border border-rose-200 px-3 py-1.5 font-bold hover:bg-rose-100 cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+                >
+                  <WhatsAppIcon className="size-3" /> Cancel WA
+                </button>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = viewingAppointment;
+                    setViewingAppointment(null);
+                    openRescheduleModal(target);
+                  }}
+                  className="flex-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 py-1.5 font-bold hover:bg-amber-100 cursor-pointer flex items-center justify-center gap-1"
+                >
+                  <RefreshCw className="size-3" /> Reschedule
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteAppointment(viewingAppointment)}
+                  className="flex-1 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 py-1.5 font-bold hover:bg-rose-100 cursor-pointer flex items-center justify-center gap-1"
+                  title="Remove appointment permanently"
+                >
+                  <Trash2 className="size-3" /> Remove
+                </button>
               </div>
               <button
                 type="button"
