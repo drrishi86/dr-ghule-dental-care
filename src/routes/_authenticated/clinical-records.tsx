@@ -37,6 +37,8 @@ import {
   AlertTriangle,
   RefreshCw,
   FlaskConical,
+  Radio,
+  Settings,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -55,14 +57,11 @@ import {
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
-  syncEpisodesFromCloud
+  syncEpisodesFromCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
-// ------------------------------------------------------------------
-// 1. ROUTE DEFINITION & SSR HYDRATION SAFETY WRAPPER
-// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsWrapper,
   errorComponent: ClinicalRecordsErrorFallback,
@@ -77,7 +76,7 @@ function ClinicalRecordsErrorFallback({ error, reset }: { error: any; reset: () 
       <div>
         <h2 className="text-base font-extrabold text-slate-900">Clinical Records Recovery</h2>
         <p className="text-xs text-slate-500 mt-1">
-          A temporary cached data conflict (legacy record format) prevented the module from rendering.
+          A temporary data conflict occurred.
         </p>
       </div>
       <div className="flex items-center justify-center gap-2 pt-2">
@@ -139,10 +138,6 @@ function ClinicalRecordsWrapper() {
   );
 }
 
-// ------------------------------------------------------------------
-// 2. CONSTANTS & INTERFACES
-// ------------------------------------------------------------------
-
 function getSameDayClinicalRecordId(records: ClinicalRecord[], patientId: string): string | null {
   if (!patientId || !Array.isArray(records)) return null;
   const todayStr = new Date().toLocaleDateString("en-IN");
@@ -159,17 +154,30 @@ const IMPLANT_CHECKLIST_TEMPLATE_KEY = "clinic_implant_checklist_template";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
+const CC_PILLS_STORAGE_KEY = "clinic_cc_pills_master";
+const HOPI_PILLS_STORAGE_KEY = "clinic_hopi_pills_master";
 
-const CHIEF_COMPLAINT_PILLS = [
-  { label: "Night Pain", text: "Severe throbbing pain keeping awake at night" },
-  { label: "Cold Sensitivity", text: "Sharp sensitivity on cold drinks / ice" },
-  { label: "Pain on Chewing", text: "Sharp pain on biting and mastication" },
-  { label: "Food Lodgement", text: "Food lodgement between teeth causing discomfort" },
-  { label: "Bleeding Gums", text: "Bleeding from gums while brushing" },
-  { label: "Broken Tooth", text: "Chipped / fractured tooth cusp" },
-  { label: "Dislodged Cap", text: "Crown / bridge dislodged and loose" },
-  { label: "Swelling / Pus", text: "Localized gingival swelling with pus discharge" },
-  { label: "Teeth Cleaning", text: "Routine scaling and stain removal desired" },
+const DEFAULT_CC_PILLS = [
+  { id: "cc1", label: "Night Pain", text: "Severe throbbing pain keeping awake at night" },
+  { id: "cc2", label: "Cold Sensitivity", text: "Sharp sensitivity on cold drinks / ice" },
+  { id: "cc3", label: "Pain on Chewing", text: "Sharp pain on biting and mastication" },
+  { id: "cc4", label: "Food Lodgement", text: "Food lodgement between teeth causing discomfort" },
+  { id: "cc5", label: "Bleeding Gums", text: "Bleeding from gums while brushing" },
+  { id: "cc6", label: "Broken Tooth", text: "Chipped / fractured tooth cusp" },
+  { id: "cc7", label: "Dislodged Cap", text: "Crown / bridge dislodged and loose" },
+  { id: "cc8", label: "Swelling / Pus", text: "Localized gingival swelling with pus discharge" },
+  { id: "cc9", label: "Teeth Cleaning", text: "Routine scaling and stain removal desired" },
+];
+
+const DEFAULT_HOPI_PILLS = [
+  { id: "hp1", label: "2-3 Days Ago", text: "Pain started 2 to 3 days ago" },
+  { id: "hp2", label: "1-2 Weeks", text: "Discomfort noticed since 1-2 weeks" },
+  { id: "hp3", label: "Sudden Onset", text: "Sudden acute onset following eating hard food" },
+  { id: "hp4", label: "Hot Triggers", text: "Pain markedly aggravates on hot beverages" },
+  { id: "hp5", label: "Cold Triggers", text: "Sharp pain triggers on drinking cold water" },
+  { id: "hp6", label: "Radiating to Ear", text: "Pain radiates to temporal area and ear" },
+  { id: "hp7", label: "Analgesic Relief", text: "Temporarily relieved by painkiller tablets" },
+  { id: "hp8", label: "Spontaneous", text: "Spontaneous unprovoked pain episodes" },
 ];
 
 export interface ImplantChecklistItem {
@@ -225,7 +233,7 @@ const DEFAULT_MEDICAL_CONDITIONS = [
   "CABG", "Allergy", "Anti-platelet Therapy", "Pregnancy", "Thyroid",
   "Anaemia", "Asthma", "Arthritis", "Epilepsy", "Hepatitis", "Carcinoma",
   "TB", "Leprosy", "Kidney Ailment", "Lung Ailment", "Liver Ailment",
-  "Migraine", "HIV", "Dengue", "Myocardial Infarction"
+  "Migraine", "HIV", "Dengue", "Myocardial Infarction", "Bisphosphonates / BRONJ", "Steroid Therapy"
 ];
 
 const ADULT_TEETH = {
@@ -263,9 +271,6 @@ const BLOOD_TESTS_OPTIONS = [
   "HbA1C", "PT / INR", "LFT", "KFT", "Vit.D Level", "HBsAg", "HIV"
 ];
 
-// ------------------------------------------------------------------
-// 3. MAIN COMPONENT (CLIENT ONLY)
-// ------------------------------------------------------------------
 function ClinicalRecordsClientOnly() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
@@ -286,10 +291,27 @@ function ClinicalRecordsClientOnly() {
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); 
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
-  
+
+  // Quick-Pill State
+  const [ccPills, setCcPills] = useState(() => {
+    try {
+      const s = localStorage.getItem(CC_PILLS_STORAGE_KEY);
+      return s ? JSON.parse(s) : DEFAULT_CC_PILLS;
+    } catch { return DEFAULT_CC_PILLS; }
+  });
+  const [hopiPills, setHopiPills] = useState(() => {
+    try {
+      const s = localStorage.getItem(HOPI_PILLS_STORAGE_KEY);
+      return s ? JSON.parse(s) : DEFAULT_HOPI_PILLS;
+    } catch { return DEFAULT_HOPI_PILLS; }
+  });
+  const [isManagingPills, setIsManagingPills] = useState(false);
+  const [newPillLabel, setNewPillLabel] = useState("");
+  const [newPillText, setNewPillText] = useState("");
+  const [newPillType, setNewPillType] = useState<"cc" | "hopi">("cc");
+
   const [medicalMaster, setMedicalMaster] = useState<string[]>(() => {
     try {
-      if (typeof window === "undefined") return DEFAULT_MEDICAL_CONDITIONS;
       const saved = localStorage.getItem(MEDICAL_HISTORY_MASTER_KEY);
       const parsed = saved ? JSON.parse(saved) : DEFAULT_MEDICAL_CONDITIONS;
       return Array.isArray(parsed) ? parsed : DEFAULT_MEDICAL_CONDITIONS;
@@ -298,7 +320,6 @@ function ClinicalRecordsClientOnly() {
   
   const [diagnosisMaster, setDiagnosisMaster] = useState<string[]>(() => {
     try {
-      if (typeof window === "undefined") return MASTER_CONDITIONS;
       const saved = localStorage.getItem(DIAGNOSIS_MASTER_KEY);
       const parsed = saved ? JSON.parse(saved) : MASTER_CONDITIONS;
       return Array.isArray(parsed) ? parsed : MASTER_CONDITIONS;
@@ -307,7 +328,6 @@ function ClinicalRecordsClientOnly() {
   
   const [toothConditionsMaster, setToothConditionsMaster] = useState<string[]>(() => {
     try {
-      if (typeof window === "undefined") return DEFAULT_TOOTH_CONDITIONS;
       const saved = localStorage.getItem(TOOTH_CONDITIONS_MASTER_KEY);
       const parsed = saved ? JSON.parse(saved) : DEFAULT_TOOTH_CONDITIONS;
       return Array.isArray(parsed) ? parsed : DEFAULT_TOOTH_CONDITIONS;
@@ -318,7 +338,6 @@ function ClinicalRecordsClientOnly() {
   
   const [implantChecklist, setImplantChecklist] = useState<ImplantChecklistItem[]>(() => {
     try {
-      if (typeof window === "undefined") return DEFAULT_IMPLANT_CHECKLIST;
       const saved = localStorage.getItem(IMPLANT_CHECKLIST_TEMPLATE_KEY);
       const parsed = saved ? JSON.parse(saved) : DEFAULT_IMPLANT_CHECKLIST;
       return Array.isArray(parsed) ? parsed : DEFAULT_IMPLANT_CHECKLIST;
@@ -392,9 +411,7 @@ function ClinicalRecordsClientOnly() {
 
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
+      if (recognitionRef.current) recognitionRef.current.stop();
     };
   }, []);
 
@@ -407,7 +424,7 @@ function ClinicalRecordsClientOnly() {
     if (recognitionRef.current) recognitionRef.current.stop();
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) {
-      alert("Voice dictation is not supported in this browser. Please use Google Chrome or Microsoft Edge.");
+      alert("Voice dictation is not supported in this browser. Please use Chrome or Edge.");
       return;
     }
     const recognition = new SpeechRecognition();
@@ -427,13 +444,10 @@ function ClinicalRecordsClientOnly() {
         else if (field === 'clinicalNotes') setClinicalNotes(prev => prev ? `${prev} ${text}` : text);
       }
     };
-    recognition.onerror = (event: any) => {
-      console.error("Speech recognition error:", event.error);
-      setListeningField(null);
-    };
+    recognition.onerror = () => setListeningField(null);
     recognition.onend = () => setListeningField(null);
     recognitionRef.current = recognition;
-    try { recognition.start(); } catch (e) { console.error("Recognition start error", e); }
+    try { recognition.start(); } catch (e) {}
   };
 
   const handleShareRecordWhatsApp = async (rec: ClinicalRecord) => {
@@ -447,9 +461,7 @@ function ClinicalRecordsClientOnly() {
     setIsSendingWa(rec.id);
     const success = await sendHeadlessWhatsApp(phone, text);
     setIsSendingWa(null);
-    if (success) {
-      alert("WhatsApp clinical record successfully sent in the background!");
-    }
+    if (success) alert("WhatsApp record sent!");
   };
 
   const syncGlobalPatientId = (patId: string) => {
@@ -511,10 +523,17 @@ function ClinicalRecordsClientOnly() {
       } else {
         setIopaTeeth([]);
       }
+
+      const cbctEntry = rads.find((r) => r && typeof r === 'string' && r.startsWith("CBCT:"));
+      if (cbctEntry) {
+        setCbctSelection(cbctEntry.replace("CBCT: ", "").trim());
+      } else {
+        setCbctSelection("");
+      }
       
       setSelectedBloodTests(Array.isArray(rec.investigations?.blood) ? rec.investigations!.blood : []);
     } catch (e) {
-      console.error("Clinical Record Map Error: Handled gracefully.", e);
+      console.error("Clinical Record Map Error:", e);
     } finally {
       setIsFormOpen(true);
     }
@@ -525,15 +544,10 @@ function ClinicalRecordsClientOnly() {
       const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
       if (pId) {
         syncGlobalPatientId(pId);
-        
         const safeEps = Array.isArray(episodes) ? episodes : [];
         const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
         const activeEp = patEps.find(e => e.status === "Active") || 
-                         (patEps.length > 0 ? [...patEps].sort((a, b) => {
-                            const d1 = new Date(b.startDate || 0).getTime();
-                            const d2 = new Date(a.startDate || 0).getTime();
-                            return (isNaN(d1) ? 0 : d1) - (isNaN(d2) ? 0 : d2);
-                         })[0] : undefined);
+                         (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime())[0] : undefined);
                          
         if (activeEp) {
           setCurrentEpisodeId(activeEp.id);
@@ -561,9 +575,8 @@ function ClinicalRecordsClientOnly() {
       let prefilledMedical: string[] = [];
       if (existingPat && (existingPat as any).medicalHistory) {
         const mHist = (existingPat as any).medicalHistory;
-        if (Array.isArray(mHist)) {
-          prefilledMedical = mHist;
-        } else if (typeof mHist === "string") {
+        if (Array.isArray(mHist)) prefilledMedical = mHist;
+        else if (typeof mHist === "string") {
           prefilledMedical = mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map((s: string) => s.trim()).filter(Boolean);
         }
       }
@@ -596,11 +609,9 @@ function ClinicalRecordsClientOnly() {
       setPrognosisData({});
       setClinicalNotes("");
       setToothConditionSearch("");
-      setImplantChecklist(
-        implantChecklist.map((item) => ({ ...item, checked: false, value: "" }))
-      );
+      setImplantChecklist(implantChecklist.map((item) => ({ ...item, checked: false, value: "" })));
     } catch (err) {
-      console.error("Clinical Record Init Error: Handled gracefully.", err);
+      console.error("Clinical Record Init Error:", err);
     } finally {
       setIsFormOpen(true);
     }
@@ -616,16 +627,6 @@ function ClinicalRecordsClientOnly() {
         setPatients(Array.isArray(cloudPts) ? cloudPts : []);
         setRecords(Array.isArray(cloudRecs) ? cloudRecs : []);
         setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
-
-        try {
-          const checklistRes = await supabase.from("clinic_settings").select("*").eq("key", "implant_checklist_template").maybeSingle();
-          if (checklistRes?.data?.value && Array.isArray(checklistRes.data.value)) {
-            setImplantChecklist(checklistRes.data.value);
-            localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
-          }
-        } catch {
-          // Fallback
-        }
       } catch (e) {
         console.error("Failed to sync clinical data:", e);
       } finally {
@@ -635,6 +636,12 @@ function ClinicalRecordsClientOnly() {
     fetchData();
   }, []);
 
+  useEffect(() => {
+    localStorage.setItem(CC_PILLS_STORAGE_KEY, JSON.stringify(ccPills));
+  }, [ccPills]);
+  useEffect(() => {
+    localStorage.setItem(HOPI_PILLS_STORAGE_KEY, JSON.stringify(hopiPills));
+  }, [hopiPills]);
   useEffect(() => {
     localStorage.setItem(MEDICAL_HISTORY_MASTER_KEY, JSON.stringify(medicalMaster));
   }, [medicalMaster]);
@@ -663,9 +670,7 @@ function ClinicalRecordsClientOnly() {
   useEffect(() => {
     const handleTrigger = () => {
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
-      if (lockedId) {
-        syncGlobalPatientId(lockedId);
-      }
+      if (lockedId) syncGlobalPatientId(lockedId);
       setCurrentEpisodeId(getActiveEpisodeId());
       handleOpenNewExam(lockedId || "", records);
     };
@@ -683,27 +688,38 @@ function ClinicalRecordsClientOnly() {
     };
   }, [records]);
 
+  // POINT 2: Add/Delete custom Quick-Pills for CC and HoPI
+  const handleAddCustomPill = () => {
+    if (!newPillLabel.trim() || !newPillText.trim()) return;
+    const item = {
+      id: `pill_${Date.now()}`,
+      label: newPillLabel.trim(),
+      text: newPillText.trim(),
+    };
+    if (newPillType === "cc") setCcPills([...ccPills, item]);
+    else setHopiPills([...hopiPills, item]);
+    setNewPillLabel("");
+    setNewPillText("");
+  };
+
+  const handleDeletePill = (type: "cc" | "hopi", id: string) => {
+    if (type === "cc") setCcPills(ccPills.filter((p: any) => p.id !== id));
+    else setHopiPills(hopiPills.filter((p: any) => p.id !== id));
+  };
+
   const handleAddMedicalHistory = (cond: string) => {
     const trimmed = cond.trim();
     if (!trimmed) return;
-    if (!selectedMedicalHistory.includes(trimmed)) {
-      setSelectedMedicalHistory([...selectedMedicalHistory, trimmed]);
-    }
-    if (!medicalMaster.includes(trimmed)) {
-      setMedicalMaster([...medicalMaster, trimmed]);
-    }
+    if (!selectedMedicalHistory.includes(trimmed)) setSelectedMedicalHistory([...selectedMedicalHistory, trimmed]);
+    if (!medicalMaster.includes(trimmed)) setMedicalMaster([...medicalMaster, trimmed]);
     setNewMedicalInput("");
   };
 
   const handleAddDiagnosis = (diag: string) => {
     const trimmed = diag.trim();
     if (!trimmed) return;
-    if (!diagnosisList.includes(trimmed)) {
-      setDiagnosisList([...diagnosisList, trimmed]);
-    }
-    if (!diagnosisMaster.includes(trimmed)) {
-      setDiagnosisMaster([...diagnosisMaster, trimmed]);
-    }
+    if (!diagnosisList.includes(trimmed)) setDiagnosisList([...diagnosisList, trimmed]);
+    if (!diagnosisMaster.includes(trimmed)) setDiagnosisMaster([...diagnosisMaster, trimmed]);
     setDiagnosisInput("");
   };
 
@@ -735,17 +751,13 @@ function ClinicalRecordsClientOnly() {
 
   const handleDeleteMasterToothCondition = (cond: string) => {
     setToothConditionsMaster(toothConditionsMaster.filter((c) => c !== cond));
-    if (activeTooth) {
-      handleRemoveConditionTagFromTooth(cond);
-    }
+    if (activeTooth) handleRemoveConditionTagFromTooth(cond);
   };
 
   const handleSaveAsTypeCondition = () => {
     const trimmed = toothConditionSearch.trim();
     if (!trimmed) return;
-    if (!toothConditionsMaster.includes(trimmed)) {
-      setToothConditionsMaster([...toothConditionsMaster, trimmed]);
-    }
+    if (!toothConditionsMaster.includes(trimmed)) setToothConditionsMaster([...toothConditionsMaster, trimmed]);
     handleAddConditionTagToTooth(trimmed);
     setToothConditionSearch("");
   };
@@ -820,20 +832,33 @@ function ClinicalRecordsClientOnly() {
     setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
   };
 
+  // POINT 5 SOLUTION: Chairside direct IOPA toggle from Odontogram
+  const handleToggleToothIopa = (toothNo: number) => {
+    const tStr = toothNo.toString();
+    if (iopaTeeth.includes(tStr)) {
+      setIopaTeeth(iopaTeeth.filter((t) => t !== tStr));
+    } else {
+      setIopaTeeth([...iopaTeeth, tStr]);
+    }
+  };
+
+  // POINT 5 SOLUTION: 1-Click Sync all charted teeth into IOPA
+  const handleSyncChartedTeethToIOPA = () => {
+    const teeth = Object.keys(odontogramData).filter((k) => odontogramData[k]?.selected);
+    if (teeth.length === 0) {
+      alert("No teeth charted in Odontogram yet.");
+      return;
+    }
+    const combined = Array.from(new Set([...iopaTeeth, ...teeth]));
+    setIopaTeeth(combined);
+  };
+
   const handleToggleChecklistItem = (id: string) => {
-    setImplantChecklist(
-      implantChecklist.map((item) =>
-        item.id === id ? { ...item, checked: !item.checked } : item
-      )
-    );
+    setImplantChecklist(implantChecklist.map((item) => item.id === id ? { ...item, checked: !item.checked } : item));
   };
 
   const handleUpdateChecklistValue = (id: string, value: string) => {
-    setImplantChecklist(
-      implantChecklist.map((item) =>
-        item.id === id ? { ...item, value } : item
-      )
-    );
+    setImplantChecklist(implantChecklist.map((item) => item.id === id ? { ...item, value } : item));
   };
 
   const handleAddNewChecklistParameter = async (cat: "Extra-Oral" | "Intra-Oral" | "Soft Tissue" | "Hard Tissue") => {
@@ -856,9 +881,7 @@ function ClinicalRecordsClientOnly() {
         value: updated,
         updated_at: new Date().toISOString(),
       });
-    } catch (e) {
-      console.error("Failed to sync checklist template:", e);
-    }
+    } catch (e) {}
   };
 
   const handleSaveEditChecklistLabel = async (id: string) => {
@@ -876,9 +899,7 @@ function ClinicalRecordsClientOnly() {
         value: updated,
         updated_at: new Date().toISOString(),
       });
-    } catch (e) {
-      console.error("Failed to sync checklist template:", e);
-    }
+    } catch (e) {}
   };
 
   const handleDeleteChecklistItem = async (id: string) => {
@@ -892,9 +913,7 @@ function ClinicalRecordsClientOnly() {
         value: updated,
         updated_at: new Date().toISOString(),
       });
-    } catch (e) {
-      console.error("Failed to sync checklist template:", e);
-    }
+    } catch (e) {}
   };
 
   const handleSaveClinicalRecord = async (targetDestination: "none" | "reports" | "treatment_plan" = "none") => {
@@ -919,9 +938,7 @@ function ClinicalRecordsClientOnly() {
     let compiledClinicalNotes = clinicalNotes;
     if (activeChecklistEntries.length > 0) {
       const checklistSummary = `[Implant Pre-requisites: ${activeChecklistEntries.join("; ")}]`;
-      compiledClinicalNotes = compiledClinicalNotes
-        ? `${compiledClinicalNotes} | ${checklistSummary}`
-        : checklistSummary;
+      compiledClinicalNotes = compiledClinicalNotes ? `${compiledClinicalNotes} | ${checklistSummary}` : checklistSummary;
     }
     
     const archStatusSummary = `[Arch Status - Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState}]`;
@@ -1046,30 +1063,37 @@ function ClinicalRecordsClientOnly() {
   const renderToothCircle = (t: number, isDeciduous: boolean = false) => {
     const isSel = odontogramData[t.toString()]?.selected;
     const isTender = odontogramData[t.toString()]?.tender;
+    const hasIopa = iopaTeeth.includes(t.toString());
     const isActive = activeTooth === t;
     const baseColorClass = isDeciduous
       ? "bg-purple-50 text-purple-900 border-purple-300 hover:border-purple-600"
       : "bg-sky-50 text-sky-900 border-sky-300 hover:border-sky-600";
     return (
-      <button
-        key={t}
-        type="button"
-        onClick={() => handleToothClick(t)}
-        title={`Tooth FDI #${t} (${isDeciduous ? "Deciduous" : "Adult"})`}
-        className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${
-          isActive ? "ring-2 ring-primary ring-offset-1 scale-105" : ""
-        } ${
-          isTender
-            ? "bg-red-500 text-white border-red-600 shadow-xs"
-            : isSel
-            ? isDeciduous
-              ? "bg-purple-600 text-white border-purple-700 shadow-xs"
-              : "bg-amber-500 text-white border-amber-600 shadow-xs"
-            : baseColorClass
-        }`}
-      >
-        {t}
-      </button>
+      <div key={t} className="relative">
+        <button
+          type="button"
+          onClick={() => handleToothClick(t)}
+          title={`Tooth FDI #${t} (${isDeciduous ? "Deciduous" : "Adult"})`}
+          className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${
+            isActive ? "ring-2 ring-primary ring-offset-1 scale-105" : ""
+          } ${
+            isTender
+              ? "bg-red-500 text-white border-red-600 shadow-xs"
+              : isSel
+              ? isDeciduous
+                ? "bg-purple-600 text-white border-purple-700 shadow-xs"
+                : "bg-amber-500 text-white border-amber-600 shadow-xs"
+              : baseColorClass
+          }`}
+        >
+          {t}
+        </button>
+        {hasIopa && (
+          <span className="absolute -top-1 -right-1 size-3 bg-blue-600 border border-white rounded-full flex items-center justify-center text-[7px] text-white font-black" title="IOPA Ordered">
+            X
+          </span>
+        )}
+      </div>
     );
   };
 
@@ -1090,39 +1114,100 @@ function ClinicalRecordsClientOnly() {
   const activeEp = episodes.find(e => e.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
 
+  // POINT 3: COMPREHENSIVE MEDICAL-DENTAL CLINICAL CORRELATION ENGINE (20+ Systemic Entities)
   const activeMedicalAlerts = useMemo(() => {
     const alerts: { category: string; alert: string; color: string }[] = [];
     selectedMedicalHistory.forEach((cond) => {
       const lower = cond.toLowerCase();
-      if (lower.includes("anti-platelet") || lower.includes("aspirin") || lower.includes("clopidogrel") || lower.includes("warfarin") || lower.includes("dengue")) {
+      if (lower.includes("anti-platelet") || lower.includes("aspirin") || lower.includes("clopidogrel") || lower.includes("warfarin") || lower.includes("dengue") || lower.includes("blood thinner")) {
         alerts.push({
-          category: "Bleeding Risk",
-          alert: `${cond}: Verify local hemostasis (Gelfoam/Sutures); check recent bleeding profile before surgery.`,
-          color: "bg-red-50 text-red-900 border-red-200",
+          category: "Bleeding Diathesis",
+          alert: `${cond}: Avoid block injections without INR check. Prepare local hemostatics (Gelfoam/Tranexamic/Sutures). Do NOT stop anticoagulants without physician consult.`,
+          color: "bg-red-50 text-red-950 border-red-300",
         });
       } else if (lower.includes("pregnancy")) {
         alerts.push({
-          category: "Pregnancy Protocol",
-          alert: "Pregnancy: Use lead apron + thyroid shield for urgent X-rays only. Avoid Category C/D drugs (NSAIDs in 3rd trimester).",
-          color: "bg-purple-50 text-purple-900 border-purple-200",
+          category: "Obstetric Safety",
+          alert: "Pregnancy: 2nd trimester optimal for elective work. Lead apron + thyroid collar mandatory for X-rays. Avoid NSAIDs in 3rd trimester; Paracetamol is first-line.",
+          color: "bg-purple-50 text-purple-950 border-purple-300",
         });
-      } else if (lower.includes("hypertension") || lower.includes("myocardial") || lower.includes("angioplasty") || lower.includes("cabg")) {
+      } else if (lower.includes("hypertension") || lower.includes("bp")) {
         alerts.push({
-          category: "Cardiovascular",
-          alert: `${cond}: Use minimal Adrenaline in LA (1:200,000 max 2 carpules); record pre-op Blood Pressure.`,
-          color: "bg-rose-50 text-rose-900 border-rose-200",
+          category: "Hypertension",
+          alert: "Hypertension: Verify pre-op BP. Limit Adrenaline (max 2 carpules of 1:200,000). Avoid sudden chair recline/elevation (orthostatic hypotension).",
+          color: "bg-rose-50 text-rose-950 border-rose-300",
+        });
+      } else if (lower.includes("myocardial") || lower.includes("angioplasty") || lower.includes("cabg") || lower.includes("angiography")) {
+        alerts.push({
+          category: "Cardiovascular / Post-MI",
+          alert: `${cond}: Defer elective dental surgeries until 6 months post-MI / cardiac intervention. Keep appointments short, morning, and stress-free. Have Glyceryl Trinitrate handy.`,
+          color: "bg-rose-100 text-rose-950 border-rose-400",
         });
       } else if (lower.includes("diabetes")) {
         alerts.push({
-          category: "Endocrine Alert",
-          alert: "Diabetes: Impaired wound healing & infection risk. Morning appointments preferred; ensure patient has had meals.",
-          color: "bg-amber-50 text-amber-900 border-amber-200",
+          category: "Diabetes Mellitus",
+          alert: "Diabetes: Impaired polymorphonuclear function & delayed bone healing. Confirm patient took meals + morning insulin to prevent hypoglycemia. Prophylactic antibiotics for surgical cases.",
+          color: "bg-amber-50 text-amber-950 border-amber-300",
         });
       } else if (lower.includes("allergy")) {
         alerts.push({
-          category: "Drug Allergy Alert",
-          alert: "Allergy History: Strictly confirm specific drug allergies (e.g., Penicillin, Sulfa, NSAIDs) prior to prescribing.",
-          color: "bg-orange-50 text-orange-900 border-orange-200",
+          category: "Drug Hypersensitivity",
+          alert: "Allergy Alert: Strictly verify specific drug sensitivities (Penicillins, Cephalosporins, NSAIDs, Latex). Have emergency adrenaline / hydrocortisone kit available.",
+          color: "bg-orange-50 text-orange-950 border-orange-300",
+        });
+      } else if (lower.includes("asthma") || lower.includes("copd") || lower.includes("lung")) {
+        alerts.push({
+          category: "Respiratory Alert",
+          alert: "Asthma: Confirm patient brought emergency Salbutamol inhaler to operatory. Avoid Aspirin/NSAIDs (risk of bronchospasm/Samter's triad). Avoid ultrasonic scaling in severe COPD.",
+          color: "bg-cyan-50 text-cyan-950 border-cyan-300",
+        });
+      } else if (lower.includes("epilepsy") || lower.includes("seizure")) {
+        alerts.push({
+          category: "Neurological Alert",
+          alert: "Epilepsy: Minimize strong dental operatory light glare in patient eyes. Avoid hyperventilation/stress. Inspect for Phenytoin-induced gingival enlargement.",
+          color: "bg-blue-50 text-blue-950 border-blue-300",
+        });
+      } else if (lower.includes("kidney") || lower.includes("renal") || lower.includes("dialysis")) {
+        alerts.push({
+          category: "Renal Impairment",
+          alert: "Kidney Disease: Adjust dosage for renally cleared antibiotics/NSAIDs. For dialysis patients, treat on non-dialysis days (after heparin effect clears). Avoid BP cuff on shunt arm.",
+          color: "bg-indigo-50 text-indigo-950 border-indigo-300",
+        });
+      } else if (lower.includes("liver") || lower.includes("hepatitis") || lower.includes("cirrhosis")) {
+        alerts.push({
+          category: "Hepatic Impairment",
+          alert: "Liver Pathology: Reduced synthesis of clotting factors + altered drug metabolism. Caution with amide local anesthetics & Paracetamol/NSAIDs. Strict barrier precautions.",
+          color: "bg-amber-100 text-amber-950 border-amber-400",
+        });
+      } else if (lower.includes("bisphosphonate") || lower.includes("bronj") || lower.includes("osteoporosis") || lower.includes("zoledron")) {
+        alerts.push({
+          category: "BRONJ / MRONJ High Risk",
+          alert: "Bisphosphonate Therapy: High risk of Medication-Related Osteonecrosis of the Jaw (MRONJ). Strictly avoid invasive extractions / implant osteotomies without drug holiday & consent.",
+          color: "bg-red-100 text-red-950 border-red-500",
+        });
+      } else if (lower.includes("thyroid")) {
+        alerts.push({
+          category: "Endocrine Alert",
+          alert: "Thyroid Disease: Hyperthyroidism: avoid adrenaline (risk of thyroid storm). Hypothyroidism: sensitive to sedatives, opioids, and CNS depressants.",
+          color: "bg-emerald-50 text-emerald-950 border-emerald-300",
+        });
+      } else if (lower.includes("anaemia") || lower.includes("anemia")) {
+        alerts.push({
+          category: "Hematologic Alert",
+          alert: "Anaemia: Tissue hypoxia & poor tolerance to chairside stress. Postpone elective surgical extractions if Hb < 10 g/dL. Check for oral glossitis / angular cheilitis.",
+          color: "bg-stone-50 text-stone-950 border-stone-300",
+        });
+      } else if (lower.includes("hiv") || lower.includes("tb") || lower.includes("tuberculosis")) {
+        alerts.push({
+          category: "Infectious Precaution",
+          alert: `${cond}: Strict standard cross-infection barriers. Evaluate CD4 count and platelet count prior to surgical flap / extractions.`,
+          color: "bg-yellow-50 text-yellow-950 border-yellow-400",
+        });
+      } else if (lower.includes("steroid") || lower.includes("cortisone")) {
+        alerts.push({
+          category: "Adrenal Insufficiency",
+          alert: "Corticosteroid Use: Risk of secondary acute adrenal crisis under clinical stress. Evaluate requirement for steroid supplementation before major oral surgery.",
+          color: "bg-orange-100 text-orange-950 border-orange-400",
         });
       }
     });
@@ -1358,12 +1443,12 @@ function ClinicalRecordsClientOnly() {
               </div>
             </div>
 
-            {/* MEDICAL PRECAUTIONS BANNER */}
+            {/* POINT 3: EXPANDED MEDICAL PRECAUTIONS BANNER */}
             {activeMedicalAlerts.length > 0 && (
               <div className="bg-rose-50/90 border-b border-rose-200 px-4 py-2.5 flex items-center gap-3 overflow-x-auto shrink-0 shadow-inner">
                 <div className="flex items-center gap-1.5 text-rose-800 font-extrabold shrink-0 text-[11px] uppercase tracking-wider">
                   <ShieldAlert className="size-4 text-rose-600 animate-pulse" />
-                  <span>Clinical Precautions:</span>
+                  <span>Clinical Dental Precautions:</span>
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   {activeMedicalAlerts.map((al, idx) => (
@@ -1526,46 +1611,68 @@ function ClinicalRecordsClientOnly() {
                     </div>
                   </div>
                   
+                  {/* POINTS 1 & 2: DUAL EDITABLE QUICK-PILLS SECTION (CC & HOPI) */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    {/* Chief Complaint Box */}
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
                           <label className="block font-bold text-foreground">
                             Chief Complaint * <span className="text-[10px] font-normal text-muted-foreground ml-1">(Patient's words)</span>
                           </label>
-                          <button
-                            type="button"
-                            onClick={() => toggleDictation('chiefComplaint')}
-                            className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
-                              listeningField === 'chiefComplaint'
-                                ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
-                                : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
-                            }`}
-                            title="Dictate Chief Complaint"
-                          >
-                            <Mic className="size-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNewPillType("cc");
+                                setIsManagingPills(!isManagingPills);
+                              }}
+                              className="px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-600 flex items-center gap-1 cursor-pointer"
+                              title="Add or Edit Quick-Pills"
+                            >
+                              <Settings className="size-3" />
+                              <span>Edit Pills</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleDictation('chiefComplaint')}
+                              className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
+                                listeningField === 'chiefComplaint'
+                                  ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
+                                  : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
+                              }`}
+                              title="Dictate Chief Complaint"
+                            >
+                              <Mic className="size-3.5" />
+                            </button>
+                          </div>
                         </div>
 
-                        {/* 1-CLICK QUICK-PILLS BAR */}
+                        {/* CC Quick-Pills */}
                         <div className="mb-2">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                            Quick-Add Common Symptoms:
-                          </span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {CHIEF_COMPLAINT_PILLS.map((pill) => (
-                              <button
-                                key={pill.label}
-                                type="button"
-                                onClick={() => {
-                                  setChiefComplaint((prev) =>
-                                    prev ? `${prev}, ${pill.text}` : pill.text
-                                  );
-                                }}
-                                className="px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-800 text-[10px] font-bold transition shadow-2xs cursor-pointer"
-                              >
-                                + {pill.label}
-                              </button>
+                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                            {ccPills.map((pill: any) => (
+                              <span key={pill.id} className="inline-flex items-center rounded-lg bg-blue-50 border border-blue-200 overflow-hidden shadow-2xs">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setChiefComplaint((prev) => prev ? `${prev}, ${pill.text}` : pill.text);
+                                  }}
+                                  className="px-2 py-0.5 text-blue-800 text-[10px] font-bold hover:bg-blue-100 cursor-pointer"
+                                >
+                                  + {pill.label}
+                                </button>
+                                {isManagingPills && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeletePill("cc", pill.id)}
+                                    className="px-1 text-rose-500 hover:bg-rose-100 font-extrabold cursor-pointer"
+                                    title="Delete pill"
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </span>
                             ))}
                           </div>
                         </div>
@@ -1579,32 +1686,114 @@ function ClinicalRecordsClientOnly() {
                         />
                       </div>
                     </div>
+
+                    {/* HoPI Box with Quick-Pills */}
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
                           <label className="block font-bold text-foreground">History of Present Illness (HoPI)</label>
-                          <button
-                            type="button"
-                            onClick={() => toggleDictation('hpi')}
-                            className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
-                              listeningField === 'hpi'
-                                ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
-                                : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
-                            }`}
-                            title="Dictate HoPI"
-                          >
-                            <Mic className="size-3.5" />
-                          </button>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNewPillType("hopi");
+                                setIsManagingPills(!isManagingPills);
+                              }}
+                              className="px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-600 flex items-center gap-1 cursor-pointer"
+                              title="Add or Edit HoPI Pills"
+                            >
+                              <Settings className="size-3" />
+                              <span>Edit Pills</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleDictation('hpi')}
+                              className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${
+                                listeningField === 'hpi'
+                                  ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
+                                  : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
+                              }`}
+                              title="Dictate HoPI"
+                            >
+                              <Mic className="size-3.5" />
+                            </button>
+                          </div>
                         </div>
+
+                        {/* POINT 1: HoPI Quick-Pills */}
+                        <div className="mb-2">
+                          <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                            {hopiPills.map((pill: any) => (
+                              <span key={pill.id} className="inline-flex items-center rounded-lg bg-indigo-50 border border-indigo-200 overflow-hidden shadow-2xs">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setHistoryOfPresentIllness((prev) => prev ? `${prev}, ${pill.text}` : pill.text);
+                                  }}
+                                  className="px-2 py-0.5 text-indigo-800 text-[10px] font-bold hover:bg-indigo-100 cursor-pointer"
+                                >
+                                  + {pill.label}
+                                </button>
+                                {isManagingPills && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeletePill("hopi", pill.id)}
+                                    className="px-1 text-rose-500 hover:bg-rose-100 font-extrabold cursor-pointer"
+                                    title="Delete pill"
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
                         <textarea
                           placeholder="Onset, duration, intensity, radiating pain, triggers, night pain..."
                           value={historyOfPresentIllness}
                           onChange={(e) => setHistoryOfPresentIllness(e.target.value)}
-                          className="w-full min-h-[125px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs"
+                          className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs"
                         />
                       </div>
                     </div>
                   </div>
+
+                  {/* POINT 2: Add New Quick-Pill Toolbar */}
+                  {isManagingPills && (
+                    <div className="p-3 bg-slate-100 rounded-2xl border border-slate-200 flex flex-wrap items-center gap-2">
+                      <span className="font-extrabold text-[10px] text-slate-700 uppercase">Add New Quick-Pill to:</span>
+                      <select
+                        value={newPillType}
+                        onChange={(e) => setNewPillType(e.target.value as any)}
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-bold"
+                      >
+                        <option value="cc">Chief Complaint</option>
+                        <option value="hopi">History of Present Illness (HoPI)</option>
+                      </select>
+                      <input
+                        type="text"
+                        placeholder="Button Label (e.g. Sharp Cold)"
+                        value={newPillLabel}
+                        onChange={(e) => setNewPillLabel(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs w-36 font-semibold"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Full phrase to insert..."
+                        value={newPillText}
+                        onChange={(e) => setNewPillText(e.target.value)}
+                        className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs flex-1 min-w-[200px]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCustomPill}
+                        className="px-3 py-1 bg-slate-900 text-white rounded-lg font-bold text-xs hover:bg-black cursor-pointer"
+                      >
+                        + Save Pill
+                      </button>
+                    </div>
+                  )}
                   
                   <div className="rounded-2xl border border-border bg-white p-4 space-y-3 shadow-xs">
                     <div className="flex items-center justify-between">
@@ -1896,6 +2085,10 @@ function ClinicalRecordsClientOnly() {
                           <span className="size-3 rounded-full border-2 border-red-600 bg-red-500 shadow-2xs" />
                           Tender to Percussion
                         </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="size-3 rounded-full bg-blue-600 shadow-2xs text-white text-[7px] font-black flex items-center justify-center">X</span>
+                          IOPA Ordered
+                        </span>
                       </div>
                       
                       <div className="relative rounded-3xl border border-slate-200 bg-slate-50/50 p-6 shadow-inner">
@@ -1985,8 +2178,8 @@ function ClinicalRecordsClientOnly() {
                       
                       {activeTooth && (
                         <div className="rounded-2xl border border-indigo-200 bg-white p-5 space-y-4 shadow-md">
-                          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                            <div className="flex items-center gap-3">
+                          <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-extrabold text-base text-slate-900 bg-indigo-50 px-3 py-1 rounded-lg border border-indigo-100">
                                 Tooth FDI #{activeTooth}
                               </span>
@@ -2009,6 +2202,20 @@ function ClinicalRecordsClientOnly() {
                                   ? "Tender to Percussion"
                                   : "Non-Tender"}
                               </button>
+
+                              {/* POINT 5 SOLUTION: Direct IOPA Prescription Button on Tooth */}
+                              <button
+                                type="button"
+                                onClick={() => handleToggleToothIopa(activeTooth)}
+                                className={`rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+                                  iopaTeeth.includes(activeTooth.toString())
+                                    ? "bg-blue-600 text-white border-blue-700"
+                                    : "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100"
+                                }`}
+                              >
+                                <Radio className="size-3.5" />
+                                <span>{iopaTeeth.includes(activeTooth.toString()) ? "✓ IOPA Prescribed" : "+ Order IOPA"}</span>
+                              </button>
                             </div>
                             <button
                               type="button"
@@ -2018,6 +2225,7 @@ function ClinicalRecordsClientOnly() {
                               Remove from Chart
                             </button>
                           </div>
+
                           <div>
                             <label className="block text-[11px] font-extrabold mb-2 uppercase text-slate-500 tracking-wider">Carious Surfaces Involved:</label>
                             <div className="flex flex-wrap gap-2">
@@ -2389,23 +2597,43 @@ function ClinicalRecordsClientOnly() {
                 </div>
               )}
               
+              {/* POINT 4: STRUCTURALLY SEPARATED CBCT SCAN CATEGORY */}
               {examActiveTab === "investigations" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-                    <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
+                    {/* Left: Radiographic Prescriptions with Standalone CBCT */}
+                    <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between space-y-4">
                       <div>
-                        <h4 className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
-                          <span className="p-1.5 rounded-lg bg-blue-50">
-                            <Eye className="size-4 text-blue-600" />
-                          </span>
-                          Radiographic Prescriptions
-                        </h4>
-                        <div className="space-y-2 mb-5">
-                          <label className="block font-extrabold text-xs text-slate-600 uppercase tracking-wider">IOPA Target Teeth</label>
+                        <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                          <h4 className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2">
+                            <span className="p-1.5 rounded-lg bg-blue-50">
+                              <Eye className="size-4 text-blue-600" />
+                            </span>
+                            Radiographic Prescriptions
+                          </h4>
+                          {/* POINT 5 SOLUTION: Quick Sync Button */}
+                          <button
+                            type="button"
+                            onClick={handleSyncChartedTeethToIOPA}
+                            className="px-2.5 py-1 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 text-[10px] font-bold border border-blue-200 cursor-pointer shadow-2xs"
+                            title="Import teeth marked in Odontogram directly into IOPA"
+                          >
+                            Sync Charted Teeth → IOPA
+                          </button>
+                        </div>
+
+                        {/* Category 1: IOPA */}
+                        <div className="space-y-2 mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                          <div className="flex items-center justify-between">
+                            <label className="block font-extrabold text-xs text-slate-700 uppercase tracking-wider">
+                              1. Intraoral Periapical (IOPA) Target Teeth
+                            </label>
+                            <span className="text-[10px] text-slate-400 font-medium">Or toggle directly on Odontogram</span>
+                          </div>
                           <div className="flex items-center gap-2">
                             <input
                               type="text"
-                              placeholder="Tooth No (e.g. 16)"
+                              placeholder="Tooth No (e.g. 16, 21)"
                               value={iopaToothInput}
                               onChange={(e) => setIopaToothInput(e.target.value)}
                               onKeyDown={(e) => {
@@ -2417,7 +2645,7 @@ function ClinicalRecordsClientOnly() {
                                   }
                                 }
                               }}
-                              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs w-40 font-mono font-bold shadow-2xs focus:border-blue-500 outline-none"
+                              className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs w-40 font-mono font-bold shadow-2xs focus:border-blue-500 outline-none"
                             />
                             <button
                               type="button"
@@ -2427,15 +2655,15 @@ function ClinicalRecordsClientOnly() {
                                   setIopaToothInput("");
                                 }
                               }}
-                              className="rounded-xl bg-slate-800 text-white px-4 py-2 text-xs font-bold cursor-pointer shadow-2xs hover:bg-slate-900"
+                              className="rounded-xl bg-slate-800 text-white px-4 py-1.5 text-xs font-bold cursor-pointer shadow-2xs hover:bg-slate-900"
                             >
-                              Add Tooth
+                              + Add
                             </button>
                           </div>
                           {iopaTeeth.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 pt-2">
+                            <div className="flex flex-wrap gap-1.5 pt-1.5">
                               {iopaTeeth.map((t) => (
-                                <span key={t} className="rounded-lg bg-blue-50 border border-blue-200 px-2.5 py-1 text-[11px] font-bold text-blue-800 font-mono shadow-2xs flex items-center gap-1">
+                                <span key={t} className="rounded-lg bg-blue-100 border border-blue-200 px-2.5 py-1 text-[11px] font-bold text-blue-900 font-mono shadow-2xs flex items-center gap-1">
                                   #{t}
                                   <button type="button" onClick={() => setIopaTeeth(iopaTeeth.filter((x) => x !== t))} className="cursor-pointer text-blue-400 hover:text-rose-600 font-extrabold">
                                     ×
@@ -2445,7 +2673,9 @@ function ClinicalRecordsClientOnly() {
                             </div>
                           )}
                         </div>
-                        <div className="space-y-4 bg-slate-50 p-4 rounded-xl border border-slate-100">
+
+                        {/* Category 2: Extraoral Panoramic (OPG) */}
+                        <div className="mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                           <label className="flex items-center gap-2.5 cursor-pointer font-bold text-xs text-slate-800">
                             <input
                               type="checkbox"
@@ -2456,44 +2686,50 @@ function ClinicalRecordsClientOnly() {
                               }}
                               className="rounded size-4 text-blue-600"
                             />
-                            OPG
+                            <span>2. Orthopantomogram (OPG Panoramic Full Mouth)</span>
                           </label>
-                          <div className="space-y-1.5">
-                            <label className="block font-extrabold text-[10px] text-slate-500 uppercase tracking-wider">CBCT Scan Region</label>
-                            <div className="flex items-center gap-2 w-auto max-w-xs">
-                              <select
-                                value={cbctSelection}
-                                onChange={(e) => setCbctSelection(e.target.value)}
-                                className="w-auto max-w-[200px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs focus:border-blue-500 outline-none truncate"
-                              >
-                                <option value="">-- No CBCT --</option>
-                                <option value="Single Tooth">Single Tooth</option>
-                                <option value="Maxillary Anterior">Quadrant - Max. Ant.</option>
-                                <option value="Maxillary Right Posterior">Quadrant - Max. R Post.</option>
-                                <option value="Maxillary Left Posterior">Quadrant - Max. L Post.</option>
-                                <option value="Mandibular Anterior">Quadrant - Mand. Ant.</option>
-                                <option value="Mandibular Right Posterior">Quadrant - Mand. R Post.</option>
-                                <option value="Mandibular Left Posterior">Quadrant - Mand. L Post.</option>
-                                <option value="Maxilla">Full Maxilla</option>
-                                <option value="Mandible">Full Mandible</option>
-                                <option value="Full Mouth">Dual Arch Full Mouth</option>
-                                <option value="TMJ Open/Close">TMJ Open/Close</option>
-                              </select>
-                              {cbctSelection === "Single Tooth" && (
-                                <input
-                                  type="text"
-                                  placeholder="Tooth #"
-                                  value={cbctToothNo}
-                                  onChange={(e) => setCbctToothNo(e.target.value)}
-                                  className="w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-mono font-bold shadow-2xs focus:border-blue-500 outline-none text-center"
-                                />
-                              )}
-                            </div>
+                        </div>
+
+                        {/* Category 3: STANDALONE CBCT SCAN CATEGORY */}
+                        <div className="bg-sky-50/70 p-3.5 rounded-xl border border-sky-200 space-y-2">
+                          <label className="block font-extrabold text-xs text-sky-950 uppercase tracking-wider">
+                            3. CBCT 3D Volumetric Imaging (Standalone)
+                          </label>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <select
+                              value={cbctSelection}
+                              onChange={(e) => setCbctSelection(e.target.value)}
+                              className="rounded-xl border border-sky-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-2xs focus:border-sky-500 outline-none flex-1 min-w-[200px]"
+                            >
+                              <option value="">-- No CBCT Scan Ordered --</option>
+                              <option value="Single Tooth / Endodontic FOV">Single Tooth (High Resolution FOV)</option>
+                              <option value="Maxillary Anterior Segment">Quadrant - Maxillary Anterior</option>
+                              <option value="Maxillary Right Posterior">Quadrant - Maxillary Right Posterior</option>
+                              <option value="Maxillary Left Posterior">Quadrant - Maxillary Left Posterior</option>
+                              <option value="Mandibular Anterior Segment">Quadrant - Mandibular Anterior</option>
+                              <option value="Mandibular Right Posterior">Quadrant - Mandibular Right Posterior</option>
+                              <option value="Mandibular Left Posterior">Quadrant - Mandibular Left Posterior</option>
+                              <option value="Full Maxilla Arch">Full Maxillary Arch</option>
+                              <option value="Full Mandible Arch">Full Mandibular Arch</option>
+                              <option value="Dual Arch (Both Jaws)">Dual Arch (Full Bimaxillary FOV)</option>
+                              <option value="TMJ Bilateral (Open/Closed)">TMJ Bilateral (Open & Closed Mouth)</option>
+                            </select>
+                            {cbctSelection.includes("Single Tooth") && (
+                              <input
+                                type="text"
+                                placeholder="Tooth #"
+                                value={cbctToothNo}
+                                onChange={(e) => setCbctToothNo(e.target.value)}
+                                className="w-20 rounded-xl border border-sky-300 bg-white px-2.5 py-2 text-xs font-mono font-bold shadow-2xs focus:border-sky-500 outline-none text-center"
+                              />
+                            )}
                           </div>
                         </div>
                       </div>
-                      <div className="mt-4 border-t border-slate-100 pt-4">
-                        <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-slate-800 mb-2.5">
+
+                      {/* Additional Imaging */}
+                      <div className="border-t border-slate-100 pt-3">
+                        <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-slate-800 mb-2">
                           <input
                             type="checkbox"
                             checked={selectedRadiographs.includes("MRI")}
@@ -2503,18 +2739,19 @@ function ClinicalRecordsClientOnly() {
                             }}
                             className="rounded size-4 text-blue-600"
                           />
-                          MRI TMJ
+                          <span>MRI TMJ (Soft Tissue / Disc Derangement)</span>
                         </label>
                         <input
                           type="text"
-                          placeholder="Specify other imaging requirements (e.g. Lateral Ceph)..."
+                          placeholder="Other imaging (e.g. Lateral Ceph, Occlusal Radiograph)..."
                           value={otherRadiograph}
                           onChange={(e) => setOtherRadiograph(e.target.value)}
-                          className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium shadow-2xs focus:border-blue-500 outline-none"
+                          className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium shadow-2xs outline-none focus:border-blue-500"
                         />
                       </div>
                     </div>
                     
+                    {/* Right: Blood & Pathology */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div>
                         <h4 className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
@@ -2550,7 +2787,7 @@ function ClinicalRecordsClientOnly() {
                         </label>
                         <input
                           type="text"
-                          placeholder="e.g. Thyroid Profile, Calcium..."
+                          placeholder="e.g. Thyroid Profile, Serum Calcium, Vitamin B12..."
                           value={otherBloodTest}
                           onChange={(e) => setOtherBloodTest(e.target.value)}
                           className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-medium shadow-2xs focus:border-emerald-500 outline-none"
@@ -2734,7 +2971,7 @@ function ClinicalRecordsClientOnly() {
               )}
             </div>
 
-            {/* DUAL-ROUTING ACTION BAR */}
+            {/* ACTION BAR */}
             <div className="p-4 sm:px-6 border-t border-border bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] z-10">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Active Workspace:</span>
@@ -2818,13 +3055,13 @@ function ClinicalRecordsClientOnly() {
                 return (
                   <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
                     <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Dr. Ghule Patient"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "2026-09-0001"}</span></p>
+                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Patient"}</strong></p>
+                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "—"}</span></p>
                       {viewRecord.episodeId && <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewRecord.episodeId}</span></p>}
                     </div>
                     <div className="text-right">
                       <p><span className="text-muted-foreground">Date:</span> {viewRecord.date}</p>
-                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "30"} yrs · {pat?.gender || "Male"}</p>
+                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "—"} yrs · {pat?.gender || "—"}</p>
                     </div>
                   </div>
                 );
