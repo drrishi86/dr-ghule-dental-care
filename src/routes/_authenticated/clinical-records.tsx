@@ -39,7 +39,6 @@ import {
   FlaskConical,
   Radio,
   Settings,
-  Sparkle,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -192,42 +191,37 @@ export interface ImplantChecklistItem {
 const DEFAULT_IMPLANT_CHECKLIST: ImplantChecklistItem[] = [
   { id: "eo_1", category: "Extra-Oral", label: "Facial Symmetry", checked: false, value: "" },
   { id: "eo_2", category: "Extra-Oral", label: "Lip Line", checked: false, value: "" },
-  { id: "eo_3", category: "Extra-Oral", label: "Smile Line - High / Low Smile Line", checked: false, value: "" },
+  { id: "eo_3", category: "Extra-Oral", label: "Smile Line - High (Gummy Smile) / Low Smile Line", checked: false, value: "" },
   { id: "eo_4", category: "Extra-Oral", label: "Lip Support", checked: false, value: "" },
   { id: "eo_5", category: "Extra-Oral", label: "Interincisal Mouth Opening (mm)", checked: false, value: "" },
-  { id: "eo_6", category: "Extra-Oral", label: "Parafunctional Habits (Bruxism / Clenching)", checked: false, value: "" },
+  { id: "eo_6", category: "Extra-Oral", label: "Parafunctional Habits (Bruxism / Clenching / Masseter Hypertrophy / Muscle Tenderness)", checked: false, value: "" },
   { id: "io_1", category: "Intra-Oral", label: "Interarch Prosthetic Space (Vertical Clearance)", checked: false, value: "" },
   { id: "io_2", category: "Intra-Oral", label: "Mesiodistal Space (Horizontal Clearance)", checked: false, value: "" },
   { id: "io_3", category: "Intra-Oral", label: "Oral Hygiene Status (Plaque Index)", checked: false, value: "" },
   { id: "io_4", category: "Intra-Oral", label: "Patient Compliance Evaluation", checked: false, value: "" },
-  { id: "io_5", category: "Intra-Oral", label: "Caries/Endo in Adjacent or Opposing Teeth", checked: false, value: "" },
+  { id: "io_5", category: "Intra-Oral", label: "Caries and Endodontic Pathology in Adjacent / Opposing Teeth", checked: false, value: "" },
   { id: "st_1", category: "Soft Tissue", label: "Keratinized Tissue Width (Attached Gingiva Band)", checked: false, value: "" },
   { id: "st_2", category: "Soft Tissue", label: "Gingival Biotype - Thin Scalloped / Thick Flat", checked: false, value: "" },
-  { id: "st_3", category: "Soft Tissue", label: "Interdental Papilla Height & Tissue Contour", checked: false, value: "" },
-  { id: "st_4", category: "Soft Tissue", label: "Frenum Attachments (High Muscle Pull)", checked: false, value: "" },
-  { id: "st_5", category: "Soft Tissue", label: "Mucosal Pathology / Stomatitis / Lichen Planus", checked: false, value: "" },
-  { id: "ht_1", category: "Hard Tissue", label: "Bone Quantity - Height & Ridge Width (CBCT)", checked: false, value: "" },
+  { id: "st_3", category: "Soft Tissue", label: "Interdental Papilla - Presence and Height of Interproximal Tissue", checked: false, value: "" },
+  { id: "st_4", category: "Soft Tissue", label: "Frenum Attachments (High Pull / Muscle Tension)", checked: false, value: "" },
+  { id: "st_5", category: "Soft Tissue", label: "Mucosal Pathology (Lesions, Stomatitis, Lichen Planus, Leukoplakia)", checked: false, value: "" },
+  { id: "ht_1", category: "Hard Tissue", label: "Bone Quantity - Height & Ridge Width (CBCT Measurement)", checked: false, value: "" },
   { id: "ht_2", category: "Hard Tissue", label: "Bone Quality - Misch Density (D1 / D2 / D3 / D4)", checked: false, value: "" },
-  { id: "ht_3", category: "Hard Tissue", label: "Vital Structures Safety Zone (IAN / Foramen / Sinus)", checked: false, value: "" },
-  { id: "ht_4", category: "Hard Tissue", label: "Skeletal Relationships - VDO & Ridge Morphology", checked: false, value: "" },
+  { id: "ht_3", category: "Hard Tissue", label: "Vital Structures Safety Zone (IAN / Mental Foramen / Maxillary Sinus / Nasal Cavity)", checked: false, value: "" },
+  { id: "ht_4", category: "Hard Tissue", label: "Skeletal Relationships - Vertical Dimension of Occlusion (VDO) & Ridge Morphology", checked: false, value: "" },
 ];
 
 const DEFAULT_TOOTH_CONDITIONS = [
   "Caries",
-  "Grossly Decayed",
   "Pulp Exposure",
   "Root Piece",
   "Attrition",
-  "Generalised Attrition",
+  "Mobility",
+  "Fractured Cusp",
   "Abrasion",
   "Erosion",
-  "Mobility",
-  "Grade II Mobility",
-  "Grade III Mobility",
-  "Generalised Periodontitis",
-  "Generalised Recession",
-  "Fractured Cusp",
   "Periapical Abscess",
+  "Grossly Caries",
   "Impacted",
   "Missing",
   "Restoration Present",
@@ -694,6 +688,7 @@ function ClinicalRecordsClientOnly() {
     };
   }, [records]);
 
+  // POINT 2: Add/Delete custom Quick-Pills for CC and HoPI
   const handleAddCustomPill = () => {
     if (!newPillLabel.trim() || !newPillText.trim()) return;
     const item = {
@@ -767,84 +762,20 @@ function ClinicalRecordsClientOnly() {
     setToothConditionSearch("");
   };
 
-  // MULTI-TOOTH RANDOM BATCH SELECTION & ACTION ENGINE
-  const handleSelectTeethBatch = (teethGroup: "upper" | "lower" | "anteriors" | "all" | "clear") => {
-    let updatedData = { ...odontogramData };
-    if (teethGroup === "clear") {
-      setOdontogramData({});
-      broadcastChartedTeeth({});
-      setActiveTooth(null);
-      return;
-    }
-
-    let targetTeeth: number[] = [];
-    if (teethGroup === "upper") {
-      targetTeeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2];
-    } else if (teethGroup === "lower") {
-      targetTeeth = [...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
-    } else if (teethGroup === "anteriors") {
-      targetTeeth = [13, 12, 11, 21, 22, 23, 43, 42, 41, 31, 32, 33];
-    } else if (teethGroup === "all") {
-      targetTeeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2, ...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
-    }
-
-    targetTeeth.forEach((t) => {
-      const k = t.toString();
-      if (!updatedData[k]) {
-        updatedData[k] = { selected: true, tender: false, cariousSurfaces: [], notes: "" };
-      } else {
-        updatedData[k] = { ...updatedData[k], selected: true };
-      }
-    });
-
-    setOdontogramData(updatedData);
-    broadcastChartedTeeth(updatedData);
-    if (targetTeeth.length > 0) setActiveTooth(targetTeeth[0]);
-  };
-
-  // Apply common condition to all currently selected random teeth
-  const handleBatchApplyCondition = (conditionTag: string) => {
-    const selectedKeys = Object.keys(odontogramData).filter((k) => odontogramData[k]?.selected);
-    if (selectedKeys.length === 0) {
-      alert("No teeth selected. Please click on any teeth on the arch first to select them.");
-      return;
-    }
-
-    let updatedData = { ...odontogramData };
-    selectedKeys.forEach((k) => {
-      const existingNotes = updatedData[k]?.notes || "";
-      const noteItems = existingNotes ? existingNotes.split(", ").map((s: string) => s.trim()) : [];
-      if (!noteItems.includes(conditionTag)) {
-        const newNotes = noteItems.length > 0 ? `${existingNotes}, ${conditionTag}` : conditionTag;
-        updatedData[k] = { ...updatedData[k], notes: newNotes };
-      }
-    });
-
-    setOdontogramData(updatedData);
-    broadcastChartedTeeth(updatedData);
-  };
-
-  // Order IOPA for all selected teeth at once
-  const handleBatchOrderIopa = () => {
-    const selectedKeys = Object.keys(odontogramData).filter((k) => odontogramData[k]?.selected);
-    if (selectedKeys.length === 0) {
-      alert("No teeth selected. Please click on teeth first.");
-      return;
-    }
-    const combined = Array.from(new Set([...iopaTeeth, ...selectedKeys]));
-    setIopaTeeth(combined);
-  };
-
   const handleToothClick = (toothNo: number) => {
     const key = toothNo.toString();
     const existing = odontogramData[key];
     let updatedData = { ...odontogramData };
     if (existing && existing.selected) {
-      delete updatedData[key];
-      setOdontogramData(updatedData);
-      broadcastChartedTeeth(updatedData);
-      const remainingKeys = Object.keys(updatedData).filter((k) => updatedData[k]?.selected);
-      setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
+      if (activeTooth === toothNo) {
+        delete updatedData[key];
+        setOdontogramData(updatedData);
+        broadcastChartedTeeth(updatedData);
+        const remainingKeys = Object.keys(updatedData);
+        setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
+      } else {
+        setActiveTooth(toothNo);
+      }
     } else {
       updatedData = {
         ...odontogramData,
@@ -897,10 +828,11 @@ function ClinicalRecordsClientOnly() {
     delete copy[key];
     setOdontogramData(copy);
     broadcastChartedTeeth(copy);
-    const remainingKeys = Object.keys(copy).filter((k) => copy[k]?.selected);
+    const remainingKeys = Object.keys(copy);
     setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
   };
 
+  // POINT 5 SOLUTION: Chairside direct IOPA toggle from Odontogram
   const handleToggleToothIopa = (toothNo: number) => {
     const tStr = toothNo.toString();
     if (iopaTeeth.includes(tStr)) {
@@ -910,6 +842,7 @@ function ClinicalRecordsClientOnly() {
     }
   };
 
+  // POINT 5 SOLUTION: 1-Click Sync all charted teeth into IOPA
   const handleSyncChartedTeethToIOPA = () => {
     const teeth = Object.keys(odontogramData).filter((k) => odontogramData[k]?.selected);
     if (teeth.length === 0) {
@@ -969,13 +902,9 @@ function ClinicalRecordsClientOnly() {
     } catch (e) {}
   };
 
-  // DOUBLE-CHECK SAFETY PROMPT ON DELETING IMPLANT PARAMETER
-  const handleDeleteChecklistItem = async (item: ImplantChecklistItem) => {
-    const confirmation = prompt(`SAFETY CHECK: Are you sure you want to permanently delete "${item.label}" from this checklist template?\n\nType YES to confirm:`);
-    if (confirmation !== "YES" && confirmation !== "yes") {
-      return;
-    }
-    const updated = implantChecklist.filter((i) => i.id !== item.id);
+  const handleDeleteChecklistItem = async (id: string) => {
+    if (!confirm("Remove this checklist parameter from template?")) return;
+    const updated = implantChecklist.filter((item) => item.id !== id);
     setImplantChecklist(updated);
     localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(updated));
     try {
@@ -1145,7 +1074,7 @@ function ClinicalRecordsClientOnly() {
           type="button"
           onClick={() => handleToothClick(t)}
           title={`Tooth FDI #${t} (${isDeciduous ? "Deciduous" : "Adult"})`}
-          className={`grid size-7.5 place-items-center rounded-full font-mono text-[10px] font-bold transition border-2 cursor-pointer ${
+          className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${
             isActive ? "ring-2 ring-primary ring-offset-1 scale-105" : ""
           } ${
             isTender
@@ -1185,57 +1114,100 @@ function ClinicalRecordsClientOnly() {
   const activeEp = episodes.find(e => e.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
 
+  // POINT 3: COMPREHENSIVE MEDICAL-DENTAL CLINICAL CORRELATION ENGINE (20+ Systemic Entities)
   const activeMedicalAlerts = useMemo(() => {
     const alerts: { category: string; alert: string; color: string }[] = [];
     selectedMedicalHistory.forEach((cond) => {
       const lower = cond.toLowerCase();
       if (lower.includes("anti-platelet") || lower.includes("aspirin") || lower.includes("clopidogrel") || lower.includes("warfarin") || lower.includes("dengue") || lower.includes("blood thinner")) {
         alerts.push({
-          category: "Bleeding Risk",
-          alert: `${cond}: Avoid block injections without INR check. Prepare local hemostatics (Gelfoam/Sutures).`,
+          category: "Bleeding Diathesis",
+          alert: `${cond}: Avoid block injections without INR check. Prepare local hemostatics (Gelfoam/Tranexamic/Sutures). Do NOT stop anticoagulants without physician consult.`,
           color: "bg-red-50 text-red-950 border-red-300",
         });
       } else if (lower.includes("pregnancy")) {
         alerts.push({
-          category: "Pregnancy Protocol",
-          alert: "Pregnancy: Use lead apron + thyroid collar for X-rays. Avoid NSAIDs in 3rd trimester.",
+          category: "Obstetric Safety",
+          alert: "Pregnancy: 2nd trimester optimal for elective work. Lead apron + thyroid collar mandatory for X-rays. Avoid NSAIDs in 3rd trimester; Paracetamol is first-line.",
           color: "bg-purple-50 text-purple-950 border-purple-300",
         });
       } else if (lower.includes("hypertension") || lower.includes("bp")) {
         alerts.push({
           category: "Hypertension",
-          alert: "Hypertension: Limit Adrenaline (max 2 carpules of 1:200,000). Avoid sudden chair recline/elevation.",
+          alert: "Hypertension: Verify pre-op BP. Limit Adrenaline (max 2 carpules of 1:200,000). Avoid sudden chair recline/elevation (orthostatic hypotension).",
           color: "bg-rose-50 text-rose-950 border-rose-300",
         });
       } else if (lower.includes("myocardial") || lower.includes("angioplasty") || lower.includes("cabg") || lower.includes("angiography")) {
         alerts.push({
-          category: "Cardiac Caution",
-          alert: `${cond}: Short, morning visits. Have Glyceryl Trinitrate available chairside.`,
+          category: "Cardiovascular / Post-MI",
+          alert: `${cond}: Defer elective dental surgeries until 6 months post-MI / cardiac intervention. Keep appointments short, morning, and stress-free. Have Glyceryl Trinitrate handy.`,
           color: "bg-rose-100 text-rose-950 border-rose-400",
         });
       } else if (lower.includes("diabetes")) {
         alerts.push({
-          category: "Diabetes Alert",
-          alert: "Diabetes: Impaired healing risk. Confirm patient took meals + morning insulin before surgical work.",
+          category: "Diabetes Mellitus",
+          alert: "Diabetes: Impaired polymorphonuclear function & delayed bone healing. Confirm patient took meals + morning insulin to prevent hypoglycemia. Prophylactic antibiotics for surgical cases.",
           color: "bg-amber-50 text-amber-950 border-amber-300",
         });
       } else if (lower.includes("allergy")) {
         alerts.push({
-          category: "Allergy Alert",
-          alert: "Allergy History: Strictly confirm specific drug sensitivities prior to prescribing.",
+          category: "Drug Hypersensitivity",
+          alert: "Allergy Alert: Strictly verify specific drug sensitivities (Penicillins, Cephalosporins, NSAIDs, Latex). Have emergency adrenaline / hydrocortisone kit available.",
           color: "bg-orange-50 text-orange-950 border-orange-300",
         });
       } else if (lower.includes("asthma") || lower.includes("copd") || lower.includes("lung")) {
         alerts.push({
-          category: "Respiratory",
-          alert: "Asthma: Confirm inhaler chairside. Avoid Aspirin/NSAIDs; avoid ultrasonic scaling in acute attacks.",
+          category: "Respiratory Alert",
+          alert: "Asthma: Confirm patient brought emergency Salbutamol inhaler to operatory. Avoid Aspirin/NSAIDs (risk of bronchospasm/Samter's triad). Avoid ultrasonic scaling in severe COPD.",
           color: "bg-cyan-50 text-cyan-950 border-cyan-300",
         });
-      } else if (lower.includes("bisphosphonate") || lower.includes("bronj") || lower.includes("osteoporosis")) {
+      } else if (lower.includes("epilepsy") || lower.includes("seizure")) {
         alerts.push({
-          category: "MRONJ High Risk",
-          alert: "Bisphosphonates: High risk of jaw necrosis. Avoid invasive extractions / osteotomies without physician clearance.",
+          category: "Neurological Alert",
+          alert: "Epilepsy: Minimize strong dental operatory light glare in patient eyes. Avoid hyperventilation/stress. Inspect for Phenytoin-induced gingival enlargement.",
+          color: "bg-blue-50 text-blue-950 border-blue-300",
+        });
+      } else if (lower.includes("kidney") || lower.includes("renal") || lower.includes("dialysis")) {
+        alerts.push({
+          category: "Renal Impairment",
+          alert: "Kidney Disease: Adjust dosage for renally cleared antibiotics/NSAIDs. For dialysis patients, treat on non-dialysis days (after heparin effect clears). Avoid BP cuff on shunt arm.",
+          color: "bg-indigo-50 text-indigo-950 border-indigo-300",
+        });
+      } else if (lower.includes("liver") || lower.includes("hepatitis") || lower.includes("cirrhosis")) {
+        alerts.push({
+          category: "Hepatic Impairment",
+          alert: "Liver Pathology: Reduced synthesis of clotting factors + altered drug metabolism. Caution with amide local anesthetics & Paracetamol/NSAIDs. Strict barrier precautions.",
+          color: "bg-amber-100 text-amber-950 border-amber-400",
+        });
+      } else if (lower.includes("bisphosphonate") || lower.includes("bronj") || lower.includes("osteoporosis") || lower.includes("zoledron")) {
+        alerts.push({
+          category: "BRONJ / MRONJ High Risk",
+          alert: "Bisphosphonate Therapy: High risk of Medication-Related Osteonecrosis of the Jaw (MRONJ). Strictly avoid invasive extractions / implant osteotomies without drug holiday & consent.",
           color: "bg-red-100 text-red-950 border-red-500",
+        });
+      } else if (lower.includes("thyroid")) {
+        alerts.push({
+          category: "Endocrine Alert",
+          alert: "Thyroid Disease: Hyperthyroidism: avoid adrenaline (risk of thyroid storm). Hypothyroidism: sensitive to sedatives, opioids, and CNS depressants.",
+          color: "bg-emerald-50 text-emerald-950 border-emerald-300",
+        });
+      } else if (lower.includes("anaemia") || lower.includes("anemia")) {
+        alerts.push({
+          category: "Hematologic Alert",
+          alert: "Anaemia: Tissue hypoxia & poor tolerance to chairside stress. Postpone elective surgical extractions if Hb < 10 g/dL. Check for oral glossitis / angular cheilitis.",
+          color: "bg-stone-50 text-stone-950 border-stone-300",
+        });
+      } else if (lower.includes("hiv") || lower.includes("tb") || lower.includes("tuberculosis")) {
+        alerts.push({
+          category: "Infectious Precaution",
+          alert: `${cond}: Strict standard cross-infection barriers. Evaluate CD4 count and platelet count prior to surgical flap / extractions.`,
+          color: "bg-yellow-50 text-yellow-950 border-yellow-400",
+        });
+      } else if (lower.includes("steroid") || lower.includes("cortisone")) {
+        alerts.push({
+          category: "Adrenal Insufficiency",
+          alert: "Corticosteroid Use: Risk of secondary acute adrenal crisis under clinical stress. Evaluate requirement for steroid supplementation before major oral surgery.",
+          color: "bg-orange-100 text-orange-950 border-orange-400",
         });
       }
     });
@@ -1243,34 +1215,35 @@ function ClinicalRecordsClientOnly() {
   }, [selectedMedicalHistory]);
 
   return (
-    <div className="space-y-5 font-sans text-xs">
-      {/* Top Banner */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-slate-200">
+    <div className="space-y-6 font-sans text-xs">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-1.5 border border-blue-100 shadow-2xs">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <Stethoscope className="size-3 text-blue-600" />
             Diagnostic Suite & FDI Tooth Charting
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
             <span>Clinical Records</span>
-            <Sparkles className="size-4 text-amber-500 animate-pulse" />
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
-        <button
-          type="button"
-          onClick={() => handleOpenNewExam()}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4 py-2 text-xs font-bold text-white shadow-xs cursor-pointer"
-        >
-          <Plus className="size-3.5" />
-          <span>+ New Clinical Examination</span>
-        </button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => handleOpenNewExam()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            <span>+ New Clinical Examination</span>
+          </button>
+        </div>
       </div>
 
-      <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs">
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search records by Patient Name, Registration ID, Chief Complaint, or Date..."
+          placeholder="Search clinical history by Patient Name, Registration ID, Chief Complaint, or Date..."
           value={ledgerSearch}
           onChange={(e) => setLedgerSearch(e.target.value)}
           className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -1282,30 +1255,29 @@ function ClinicalRecordsClientOnly() {
         )}
       </div>
 
-      {/* Main Ledger Table */}
-      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-xs">
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-3 py-3 w-12 text-center">#</th>
-                <th className="px-4 py-3 min-w-[130px]">Exam Date & Reg ID</th>
-                <th className="px-4 py-3 min-w-[200px]">Patient Profile</th>
-                <th className="px-4 py-3 min-w-[220px]">Chief Complaint & History</th>
-                <th className="px-4 py-3 min-w-[190px]">Diagnosis & Charted Teeth</th>
-                <th className="px-4 py-3 text-right min-w-[130px]">Actions</th>
+                <th className="px-3.5 py-3.5 w-12 text-center">#</th>
+                <th className="px-4 py-3.5 min-w-[130px]">Exam Date & Reg ID</th>
+                <th className="px-4 py-3.5 min-w-[200px]">Patient Profile</th>
+                <th className="px-4 py-3.5 min-w-[220px]">Chief Complaint & History</th>
+                <th className="px-4 py-3.5 min-w-[190px]">Diagnosis & Charted Teeth</th>
+                <th className="px-5 py-3.5 text-right min-w-[130px]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400 font-medium">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing clinical records from cloud...
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-slate-400 font-medium">
+                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                     No clinical examination records found. Click &quot;+ New Clinical Examination&quot; to begin.
                   </td>
                 </tr>
@@ -1317,46 +1289,100 @@ function ClinicalRecordsClientOnly() {
                     .map((k) => `#${k}`);
                   return (
                     <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3 py-3 text-center font-mono font-bold text-slate-400">{index + 1}</td>
-                      <td className="px-4 py-3 font-mono">
-                        <span className="font-bold text-slate-800 text-[11px] block">{rec.date}</span>
-                        <span className="inline-block bg-blue-50 text-blue-700 font-bold px-1.5 py-0.2 rounded border border-blue-100 text-[10px]">
-                          {pat?.registrationId || "—"}
-                        </span>
+                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                        {index + 1}
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-lg bg-blue-50 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200">
+                      <td className="px-4 py-3.5">
+                        <div className="space-y-0.5 font-mono">
+                          <span className="font-bold text-slate-800 text-[11px] block">
+                            {rec.date}
+                          </span>
+                          <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px]">
+                            {pat?.registrationId || "—"}
+                          </span>
+                          {rec.episodeId && (
+                             <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rec.episodeId}>
+                               {rec.episodeId}
+                             </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
                             {(pat?.name || "P").charAt(0).toUpperCase()}
                           </div>
                           <div>
-                            <div className="text-xs font-bold text-slate-900 leading-tight">{pat?.name || "Unknown Patient"}</div>
-                            <div className="text-[10px] text-slate-500">{pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}</div>
+                            <div className="text-sm font-bold text-slate-900 leading-tight">
+                              {pat?.name || "Unknown Patient"}
+                            </div>
+                            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                            </div>
+                            {pat?.mobile && (
+                              <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 mt-0.5 font-semibold">
+                                <Phone className="size-3 text-slate-400" />
+                                {pat.mobile}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900 text-xs line-clamp-1">{rec.chiefComplaint}</p>
-                        {rec.historyOfPresentIllness && <p className="text-[10px] text-slate-400 line-clamp-1 italic">HoPI: {rec.historyOfPresentIllness}</p>}
+                      <td className="px-4 py-3.5">
+                        <div className="space-y-1">
+                          <p className="font-semibold text-slate-900 text-xs line-clamp-2" title={rec.chiefComplaint}>
+                            {rec.chiefComplaint}
+                          </p>
+                          {rec.historyOfPresentIllness && (
+                            <p className="text-[10px] text-slate-400 line-clamp-1 italic" title={rec.historyOfPresentIllness}>
+                              HoPI: {rec.historyOfPresentIllness}
+                            </p>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3">
-                        {Array.isArray(rec.diagnosis) && rec.diagnosis.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {rec.diagnosis.slice(0, 2).map((d) => (
-                              <span key={d} className="rounded bg-emerald-50 text-emerald-800 border border-emerald-200 px-1.5 py-0.2 text-[10px] font-bold">{d}</span>
-                            ))}
-                          </div>
-                        ) : <span className="text-slate-400">—</span>}
+                      <td className="px-4 py-3.5">
+                        <div className="space-y-1">
+                          {Array.isArray(rec.diagnosis) && rec.diagnosis.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {rec.diagnosis.slice(0, 2).map((d) => (
+                                <span
+                                  key={d}
+                                  className="rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold"
+                                >
+                                  {d}
+                                </span>
+                              ))}
+                              {rec.diagnosis.length > 2 && (
+                                <span className="text-[10px] text-slate-400 font-bold self-center">
+                                  +{rec.diagnosis.length - 2}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                          {teethKeys.length > 0 && (
+                            <div className="text-[10px] font-mono text-indigo-700 font-bold flex items-center gap-1">
+                              <span>Teeth:</span>
+                              <span className="bg-indigo-50 px-1.5 py-0.2 rounded border border-indigo-100">
+                                {teethKeys.join(", ")}
+                              </span>
+                            </div>
+                          )}
+                        </div>
                       </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewRecord(rec)}
                           onEdit={() => loadExistingRecordIntoForm(rec)}
-                          onPrint={() => { setViewRecord(rec); setTimeout(() => window.print(), 200); }}
+                          onPrint={() => {
+                            setViewRecord(rec);
+                            setTimeout(() => window.print(), 200);
+                          }}
                           onShare={() => handleShareRecordWhatsApp(rec)}
                           isSharing={isSendingWa === rec.id}
                           onDelete={() => handleDeleteRecord(rec.id)}
-                          deleteDescription={`Deleting clinical record for ${pat?.name || "Patient"} is restricted to clinic owner.`}
+                          deleteDescription={`Deleting clinical examination for ${pat?.name || "Patient"} (${rec.date}) is restricted to the clinic owner. Please enter administrator password:`}
                         />
                       </td>
                     </tr>
@@ -1368,31 +1394,29 @@ function ClinicalRecordsClientOnly() {
         </div>
       </div>
 
-      {/* 6-TAB CLINICAL WORKSPACE MODAL */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl h-[92vh] max-h-[92vh] rounded-3xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
             
             {isHistoricalReadOnly && (
-              <div className="bg-amber-100 border-b border-amber-200 px-4 py-2 flex items-center justify-center gap-2 text-amber-900 shadow-inner shrink-0">
+              <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner shrink-0">
                 <Clock className="size-4 shrink-0" />
                 <span className="text-[11px] font-extrabold uppercase tracking-wider">
-                  Historical Record (Read-Only)
+                  Time Machine Mode: You are viewing a historical or closed episode. This record is locked (Read-Only) to prevent overwriting past data.
                 </span>
               </div>
             )}
 
-            {/* Modal Header */}
-            <div className="p-3.5 sm:p-4 border-b border-border bg-slate-50/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="size-8 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-2xs shrink-0">
-                  <Stethoscope className="size-4" />
+            <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs shrink-0">
+                  <Stethoscope className="size-5" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-extrabold text-foreground flex items-center gap-2 leading-tight">
+                  <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
                     <span>{editingRecordId ? "Edit Clinical Examination" : "New Patient Clinical Examination"}</span>
                   </h2>
-                  <p className="text-[10px] text-muted-foreground font-medium">
+                  <p className="text-[11px] text-muted-foreground font-medium">
                     Dr. Ghule Dental Care & Root Canal Centre · Sequential Diagnostic & Odontogram Suite
                   </p>
                 </div>
@@ -1404,62 +1428,67 @@ function ClinicalRecordsClientOnly() {
                     if (selectedPatientId) syncGlobalPatientId(selectedPatientId);
                     navigate({ to: "/registration" });
                   }}
-                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-white px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs"
+                  className="inline-flex items-center gap-1 rounded-xl border border-border bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer shadow-2xs"
                 >
-                  <ArrowLeft className="size-3" />
+                  <ArrowLeft className="size-3.5" />
                   Registration
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}
-                  className="text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-slate-100 cursor-pointer"
+                  className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer"
                 >
                   <X className="size-4" />
                 </button>
               </div>
             </div>
 
-            {/* Medical Precautions Banner */}
+            {/* POINT 3: EXPANDED MEDICAL PRECAUTIONS BANNER */}
             {activeMedicalAlerts.length > 0 && (
-              <div className="bg-rose-50 border-b border-rose-200 px-3.5 py-1.5 flex items-center gap-2 overflow-x-auto shrink-0 shadow-inner">
-                <ShieldAlert className="size-3.5 text-rose-600 shrink-0 animate-pulse" />
-                <span className="font-extrabold text-rose-800 text-[10px] uppercase tracking-wider shrink-0">Precautions:</span>
-                <div className="flex items-center gap-1.5 flex-wrap">
+              <div className="bg-rose-50/90 border-b border-rose-200 px-4 py-2.5 flex items-center gap-3 overflow-x-auto shrink-0 shadow-inner">
+                <div className="flex items-center gap-1.5 text-rose-800 font-extrabold shrink-0 text-[11px] uppercase tracking-wider">
+                  <ShieldAlert className="size-4 text-rose-600 animate-pulse" />
+                  <span>Clinical Dental Precautions:</span>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
                   {activeMedicalAlerts.map((al, idx) => (
                     <span
                       key={idx}
-                      className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold shadow-2xs ${al.color}`}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[11px] font-bold shadow-2xs ${al.color}`}
                     >
-                      <strong>{al.category}:</strong>&nbsp;{al.alert}
+                      <strong>{al.category}:</strong> {al.alert}
                     </span>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Tab Navigation Strip */}
-            <div className="px-3.5 py-1.5 border-b border-border bg-white flex items-center gap-1 overflow-x-auto shrink-0 shadow-2xs">
+            <div className="px-4 sm:px-5 pt-3 pb-2.5 border-b border-border bg-white flex items-center gap-1.5 overflow-x-auto shrink-0 shadow-2xs">
               <button
                 type="button"
                 onClick={() => setExamActiveTab("history")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
-                  examActiveTab === "history" ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "history"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <User className="size-3" />
+                <User className="size-3.5" />
                 <span>1. History & Vitals</span>
               </button>
               <button
                 type="button"
                 onClick={() => setExamActiveTab("odontogram")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
-                  examActiveTab === "odontogram" ? "bg-indigo-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "odontogram"
+                    ? "bg-indigo-600 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <Layers className="size-3" />
+                <Layers className="size-3.5" />
                 <span>2. FDI Odontogram</span>
                 {selectedTeethList.length > 0 && (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-white text-indigo-700">
+                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-white text-indigo-700">
                     {selectedTeethList.length}
                   </span>
                 )}
@@ -1467,57 +1496,62 @@ function ClinicalRecordsClientOnly() {
               <button
                 type="button"
                 onClick={() => setExamActiveTab("implant")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
-                  examActiveTab === "implant" ? "bg-sky-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "implant"
+                    ? "bg-sky-600 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <Wrench className="size-3" />
-                <span>3. Implant Checklist</span>
-                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-sky-100 text-sky-800">
+                <Wrench className="size-3.5" />
+                <span>3. Implant Pre-requisites</span>
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-sky-100 text-sky-800">
                   {implantChecklist.filter((i) => i.checked).length}
                 </span>
               </button>
               <button
                 type="button"
                 onClick={() => setExamActiveTab("perio")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
-                  examActiveTab === "perio" ? "bg-amber-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "perio"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <Activity className="size-3" />
+                <Activity className="size-3.5" />
                 <span>4. Perio & Ortho</span>
               </button>
               <button
                 type="button"
                 onClick={() => setExamActiveTab("investigations")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
-                  examActiveTab === "investigations" ? "bg-emerald-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "investigations"
+                    ? "bg-emerald-600 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <TestTube className="size-3" />
+                <TestTube className="size-3.5" />
                 <span>5. Investigations</span>
               </button>
               <button
                 type="button"
                 onClick={() => setExamActiveTab("diagnosis")}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer whitespace-nowrap ${
-                  examActiveTab === "diagnosis" ? "bg-purple-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-100"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "diagnosis"
+                    ? "bg-purple-600 text-white shadow-xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <FileText className="size-3" />
+                <FileText className="size-3.5" />
                 <span>6. Diagnosis & Prognosis</span>
                 {diagnosisList.length > 0 && (
-                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-white text-purple-700">
+                  <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-white text-purple-700">
                     {diagnosisList.length}
                   </span>
                 )}
               </button>
             </div>
 
-            {/* Scrollable Work Canvas */}
-            <div className={`flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
-              
-              {/* TAB 1: HISTORY & VITALS (UNCHANGED AS REQUESTED) */}
+            <div className={`flex-1 overflow-y-auto p-5 bg-slate-50/40 ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
               {examActiveTab === "history" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
@@ -1577,7 +1611,9 @@ function ClinicalRecordsClientOnly() {
                     </div>
                   </div>
                   
+                  {/* POINTS 1 & 2: DUAL EDITABLE QUICK-PILLS SECTION (CC & HOPI) */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    {/* Chief Complaint Box */}
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
@@ -1612,6 +1648,7 @@ function ClinicalRecordsClientOnly() {
                           </div>
                         </div>
 
+                        {/* CC Quick-Pills */}
                         <div className="mb-2">
                           <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                             {ccPills.map((pill: any) => (
@@ -1650,6 +1687,7 @@ function ClinicalRecordsClientOnly() {
                       </div>
                     </div>
 
+                    {/* HoPI Box with Quick-Pills */}
                     <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
                       <div>
                         <div className="flex items-center justify-between mb-1.5">
@@ -1682,6 +1720,7 @@ function ClinicalRecordsClientOnly() {
                           </div>
                         </div>
 
+                        {/* POINT 1: HoPI Quick-Pills */}
                         <div className="mb-2">
                           <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
                             {hopiPills.map((pill: any) => (
@@ -1720,6 +1759,7 @@ function ClinicalRecordsClientOnly() {
                     </div>
                   </div>
 
+                  {/* POINT 2: Add New Quick-Pill Toolbar */}
                   {isManagingPills && (
                     <div className="p-3 bg-slate-100 rounded-2xl border border-slate-200 flex flex-wrap items-center gap-2">
                       <span className="font-extrabold text-[10px] text-slate-700 uppercase">Add New Quick-Pill to:</span>
@@ -1941,416 +1981,549 @@ function ClinicalRecordsClientOnly() {
                   </div>
                 </div>
               )}
-              {/* TAB 2: FDI ODONTOGRAM WITH MULTI-TOOTH BATCH CONDITION ENGINE */}
+              
               {examActiveTab === "odontogram" && (
                 <div className="space-y-4">
-                  <div className="rounded-2xl border border-border bg-white p-4 sm:p-5 space-y-4 shadow-xs">
-                    
-                    {/* Arch Toolbar & Batch Selectors */}
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-3 gap-2.5 flex-wrap">
-                      <div className="flex items-center gap-2">
-                        <span className="p-1.5 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
-                          <Layers className="size-4" />
-                        </span>
-                        <div>
-                          <h3 className="font-extrabold text-sm text-slate-900">
-                            FDI Odontogram & Arch Status
-                          </h3>
-                          <p className="text-[10px] text-slate-500 font-medium">
-                            Click any teeth on the arch to select multiple teeth, then apply conditions together below.
-                          </p>
-                        </div>
+                  <div className="rounded-2xl border border-border bg-white p-5 space-y-4 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4 gap-3">
+                      <div>
+                        <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                          <span className="p-1.5 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
+                            <Layers className="size-4" />
+                          </span>
+                          Intraoral Examination — Hard Tissue Odontogram & Arch Status
+                        </h3>
+                        <p className="text-[11px] text-slate-500 mt-1 font-medium">
+                          Select teeth for condition tagging OR set full arch edentulous status for implants/dentures.
+                        </p>
                       </div>
-
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 p-1.5 rounded-xl">
+                          <input
+                            type="number"
+                            placeholder="Tooth #"
+                            value={manualToothInput}
+                            onChange={(e) => setManualToothInput(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                handleAddManualTooth();
+                              }
+                            }}
+                            className="w-16 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-indigo-500 shadow-2xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleAddManualTooth}
+                            className="rounded-lg bg-indigo-600 text-white px-3 py-1.5 text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-2xs"
+                          >
+                            + Add
+                          </button>
+                        </div>
                         <select
                           value={dentitionType}
                           onChange={(e) => setDentitionType(e.target.value as any)}
-                          className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold shadow-2xs text-slate-700 outline-none focus:border-indigo-500 cursor-pointer"
+                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold shadow-2xs text-slate-700 outline-none focus:border-indigo-500"
                         >
-                          <option value="Adult">Adult Dentition (Permanent)</option>
-                          <option value="Deciduous">Deciduous Dentition (Primary)</option>
-                          <option value="Mixed">Mixed Dentition</option>
+                          <option value="Adult">Adult Dentition Layout</option>
+                          <option value="Deciduous">Deciduous Dentition Layout</option>
+                          <option value="Mixed">Mixed Dentition Layout</option>
                         </select>
-                        <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-1 rounded-xl text-[10px] font-bold text-indigo-900">
-                          <span>Edentulous:</span>
-                          <label className="flex items-center gap-1 cursor-pointer">
-                            <input type="checkbox" checked={maxillaArchState === "Edentulous"} onChange={(e) => setMaxillaArchState(e.target.checked ? "Edentulous" : "Dentulous")} className="rounded size-3 text-indigo-600" /> Maxilla
+                        <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-2 rounded-xl shadow-2xs">
+                          <span className="text-[10px] font-extrabold text-indigo-900 uppercase tracking-wider">Edentulous Arch:</span>
+                          <label className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-800 cursor-pointer hover:text-indigo-900">
+                            <input
+                              type="checkbox"
+                              checked={maxillaArchState === "Edentulous"}
+                              onChange={(e) => setMaxillaArchState(e.target.checked ? "Edentulous" : "Dentulous")}
+                              className="rounded size-3.5 text-indigo-600"
+                            />
+                            Maxilla
                           </label>
-                          <span className="text-indigo-300">|</span>
-                          <label className="flex items-center gap-1 cursor-pointer">
-                            <input type="checkbox" checked={mandibleArchState === "Edentulous"} onChange={(e) => setMandibleArchState(e.target.checked ? "Edentulous" : "Dentulous")} className="rounded size-3 text-indigo-600" /> Mandible
+                          <span className="text-indigo-300 font-bold">|</span>
+                          <label className="flex items-center gap-1.5 text-[11px] font-bold text-indigo-800 cursor-pointer hover:text-indigo-900">
+                            <input
+                              type="checkbox"
+                              checked={mandibleArchState === "Edentulous"}
+                              onChange={(e) => setMandibleArchState(e.target.checked ? "Edentulous" : "Dentulous")}
+                              className="rounded size-3.5 text-indigo-600"
+                            />
+                            Mandible
                           </label>
                         </div>
                       </div>
                     </div>
-
-                    {/* Quick Group Selection Buttons */}
-                    <div className="flex items-center justify-between bg-slate-50 p-2 rounded-xl border border-slate-200 flex-wrap gap-2">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mr-1">Quick Select:</span>
-                        <button type="button" onClick={() => handleSelectTeethBatch("upper")} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 font-bold text-[10px] hover:bg-blue-50 cursor-pointer shadow-2xs">
-                          Upper Arch (18-28)
-                        </button>
-                        <button type="button" onClick={() => handleSelectTeethBatch("lower")} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 font-bold text-[10px] hover:bg-blue-50 cursor-pointer shadow-2xs">
-                          Lower Arch (48-38)
-                        </button>
-                        <button type="button" onClick={() => handleSelectTeethBatch("anteriors")} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-50 cursor-pointer shadow-2xs">
-                          Anteriors
-                        </button>
-                        <button type="button" onClick={() => handleSelectTeethBatch("all")} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] hover:bg-slate-100 cursor-pointer shadow-2xs">
-                          Select All (32 Teeth)
-                        </button>
-                      </div>
-
-                      {selectedTeethList.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleSelectTeethBatch("clear")}
-                          className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[10px] hover:bg-rose-100 cursor-pointer shadow-2xs"
-                        >
-                          Clear Selection ({selectedTeethList.length})
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Visual 4-Quadrant Odontogram Arch */}
-                    <div className="relative rounded-2xl border border-slate-200 bg-slate-50/50 p-4 sm:p-5 shadow-inner">
-                      <div className="absolute inset-x-4 top-1/2 h-px bg-slate-200 pointer-events-none -translate-y-1/2" />
-                      <div className="absolute inset-y-4 left-1/2 w-px bg-slate-200 pointer-events-none -translate-x-1/2" />
-                      
-                      {/* Maxillary Upper Arch */}
-                      <div className="grid grid-cols-2 gap-4 pb-3">
-                        <div className="flex flex-col items-end gap-1.5 pr-3">
-                          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-                            <div className="flex justify-end gap-1 flex-wrap">{ADULT_TEETH.q1.map((t) => renderToothCircle(t, false))}</div>
-                          )}
-                          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-                            <div className="flex justify-end gap-1 flex-wrap">{DECIDUOUS_TEETH.q5.map((t) => renderToothCircle(t, true))}</div>
-                          )}
-                        </div>
-                        <div className="flex flex-col items-start gap-1.5 pl-3">
-                          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-                            <div className="flex justify-start gap-1 flex-wrap">{ADULT_TEETH.q2.map((t) => renderToothCircle(t, false))}</div>
-                          )}
-                          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-                            <div className="flex justify-start gap-1 flex-wrap">{DECIDUOUS_TEETH.q6.map((t) => renderToothCircle(t, true))}</div>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Mandibular Lower Arch */}
-                      <div className="grid grid-cols-2 gap-4 pt-3">
-                        <div className="flex flex-col items-end gap-1.5 pr-3">
-                          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-                            <div className="flex justify-end gap-1 flex-wrap">{DECIDUOUS_TEETH.q8.map((t) => renderToothCircle(t, true))}</div>
-                          )}
-                          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-                            <div className="flex justify-end gap-1 flex-wrap">{ADULT_TEETH.q4.map((t) => renderToothCircle(t, false))}</div>
-                          )}
-                        </div>
-                        <div className="flex flex-col items-start gap-1.5 pl-3">
-                          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-                            <div className="flex justify-start gap-1 flex-wrap">{DECIDUOUS_TEETH.q7.map((t) => renderToothCircle(t, true))}</div>
-                          )}
-                          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-                            <div className="flex justify-start gap-1 flex-wrap">{ADULT_TEETH.q3.map((t) => renderToothCircle(t, false))}</div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* MULTI-TOOTH BATCH CONDITION ACTION BAR */}
-                    {selectedTeethList.length > 0 ? (
-                      <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/80 p-3.5 space-y-2.5 shadow-2xs">
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <span className="font-extrabold text-xs text-amber-950 flex items-center gap-1.5 uppercase tracking-wider">
-                            <Sparkle className="size-4 text-amber-600" />
-                            Multi-Tooth Batch Condition ({selectedTeethList.length} Selected Teeth: {selectedTeethList.map(t => `#${t}`).join(", ")}):
+                    
+                    <div className="space-y-4">
+                      {(maxillaArchState === "Edentulous" || mandibleArchState === "Edentulous") && (
+                        <div className="rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-indigo-900 text-xs font-semibold flex items-center gap-2 shadow-2xs">
+                          <ShieldAlert className="size-4 shrink-0 text-indigo-600" />
+                          <span>
+                            {maxillaArchState === "Edentulous" && mandibleArchState === "Edentulous"
+                              ? "Both Maxillary and Mandibular Arches are actively marked as Edentulous."
+                              : maxillaArchState === "Edentulous"
+                              ? "Maxillary Arch is marked Edentulous (Mandible remains dentulous)."
+                              : "Mandibular Arch is marked Edentulous (Maxilla remains dentulous)."}
                           </span>
-                          <button
-                            type="button"
-                            onClick={handleBatchOrderIopa}
-                            className="px-3 py-1 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 shadow-2xs flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Radio className="size-3.5" />
-                            <span>Order IOPA for All Selected Teeth</span>
-                          </button>
                         </div>
-
-                        <p className="text-[11px] text-amber-800 font-medium">
-                          Click any condition tag below to apply it to <strong>all {selectedTeethList.length} selected teeth simultaneously</strong>:
-                        </p>
-
-                        <div className="flex flex-wrap gap-1.5 items-center">
-                          {toothConditionsMaster.map((cond) => (
-                            <button
-                              key={cond}
-                              type="button"
-                              onClick={() => handleBatchApplyCondition(cond)}
-                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white hover:bg-amber-100 text-slate-800 border border-amber-200 shadow-2xs transition hover:scale-102 cursor-pointer"
-                            >
-                              + {cond}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-center p-3 rounded-xl border border-dashed border-slate-200 text-slate-400 font-medium">
-                        Click on multiple random teeth in the arch above to select them and apply conditions in bulk.
-                      </div>
-                    )}
-
-                    {/* Single Tooth Inspection & Surface Mapping */}
-                    {activeTooth && (
-                      <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3 shadow-2xs">
-                        <div className="flex flex-wrap items-center justify-between border-b border-indigo-100 pb-2 gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-extrabold text-sm text-indigo-950 bg-white px-3 py-1 rounded-xl border border-indigo-200 shadow-2xs">
-                              Tooth FDI #{activeTooth}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleUpdateToothField(
-                                  activeTooth,
-                                  "tender",
-                                  !odontogramData[activeTooth.toString()]?.tender
-                                )
-                              }
-                              className={`rounded-xl px-3.5 py-1 text-xs font-bold transition cursor-pointer shadow-2xs ${
-                                odontogramData[activeTooth.toString()]?.tender
-                                  ? "bg-red-500 text-white hover:bg-red-600"
-                                  : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
-                              }`}
-                            >
-                              {odontogramData[activeTooth.toString()]?.tender
-                                ? "Tender to Percussion"
-                                : "Non-Tender"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleToothIopa(activeTooth)}
-                              className={`rounded-xl px-3 py-1 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1.5 ${
-                                iopaTeeth.includes(activeTooth.toString())
-                                  ? "bg-blue-600 text-white border-blue-700"
-                                  : "bg-white text-blue-700 border border-blue-200 hover:bg-blue-50"
-                              }`}
-                            >
-                              <Radio className="size-3.5" />
-                              <span>{iopaTeeth.includes(activeTooth.toString()) ? "✓ IOPA Prescribed" : "+ Order IOPA"}</span>
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveToothFromChart(activeTooth)}
-                            className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
-                          >
-                            Deselect Tooth
-                          </button>
-                        </div>
-
-                        {/* Surfaces */}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Carious Surfaces:</span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {CARIOUS_SURFACES.map((surf) => {
-                              const isSelected = (odontogramData[activeTooth.toString()]?.cariousSurfaces || []).includes(surf);
-                              return (
-                                <button
-                                  key={surf}
-                                  type="button"
-                                  onClick={() => handleToggleSurface(activeTooth, surf)}
-                                  className={`rounded-lg px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer ${
-                                    isSelected
-                                      ? "bg-amber-500 text-white border-amber-600 shadow-xs"
-                                      : "border-slate-200 bg-white text-slate-600 hover:border-amber-400 hover:text-amber-700"
-                                  }`}
-                                >
-                                  {surf}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                        {/* Current Notes / Tags on this Tooth */}
-                        {activeToothNoteTags.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 items-center pt-1 border-t border-indigo-100">
-                            <span className="text-[10px] font-extrabold text-indigo-950 uppercase">Noted Conditions:</span>
-                            {activeToothNoteTags.map((tag: string) => (
-                              <span
-                                key={tag}
-                                className="inline-flex items-center gap-1 rounded-lg bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-900 shadow-2xs"
-                              >
-                                {tag}
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveConditionTagFromTooth(tag)}
-                                  className="text-indigo-400 hover:text-rose-600 font-bold ml-0.5 cursor-pointer"
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 3: CONCISE YET EDITABLE IMPLANT CHECKLIST (WITH DOUBLE-CHECK ON REMOVAL) */}
-              {examActiveTab === "implant" && (
-                <div className="rounded-2xl border-2 border-sky-300 bg-sky-50/20 p-4 space-y-3.5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 pb-2.5 gap-2">
-                    <div>
-                      <h3 className="font-extrabold text-sm text-sky-950 flex items-center gap-2">
-                        <span className="p-1.5 rounded-xl bg-sky-600 text-white shadow-2xs">
-                          <Wrench className="size-4" />
+                      )}
+                      
+                      <div className="flex items-center justify-center gap-5 text-[10px] text-slate-500 font-bold flex-wrap bg-slate-50 py-2 rounded-xl border border-slate-100">
+                        <span className="flex items-center gap-1.5">
+                          <span className="size-3 rounded-full border-2 border-sky-400 bg-sky-50 shadow-2xs" />
+                          Adult Dentition
                         </span>
-                        Implant Pre-requisite Checklist & Clinical Parameter Assessment
-                      </h3>
-                      <p className="text-[11px] text-sky-700 mt-0.5 font-medium">
-                        Concise diagnostic matrix: Extra-Oral Aesthetics, Intra-Oral Space, Soft Tissue Biotype, and Hard Tissue Bone.
-                      </p>
-                    </div>
-                    <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
-                      {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
-                    </span>
-                  </div>
+                        <span className="flex items-center gap-1.5">
+                          <span className="size-3 rounded-full border-2 border-purple-400 bg-purple-50 shadow-2xs" />
+                          Deciduous Dentition
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="size-3 rounded-full border-2 border-amber-600 bg-amber-500 shadow-2xs" />
+                          Selected Tooth
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="size-3 rounded-full border-2 border-red-600 bg-red-500 shadow-2xs" />
+                          Tender to Percussion
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="size-3 rounded-full bg-blue-600 shadow-2xs text-white text-[7px] font-black flex items-center justify-center">X</span>
+                          IOPA Ordered
+                        </span>
+                      </div>
+                      
+                      <div className="relative rounded-3xl border border-slate-200 bg-slate-50/50 p-6 shadow-inner">
+                        <div className="absolute inset-x-6 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
+                        <div className="absolute inset-y-6 left-1/2 w-px bg-slate-300 pointer-events-none -translate-x-1/2" />
+                        <div className="grid grid-cols-2 gap-4 pb-5">
+                          <div className="flex flex-col items-end gap-2 pr-5">
+                            {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                              <div className="flex justify-end gap-1.5 flex-wrap">
+                                {ADULT_TEETH.q1.map((t) => renderToothCircle(t, false))}
+                              </div>
+                            )}
+                            {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                              <div className="flex justify-end gap-1.5 flex-wrap">
+                                {DECIDUOUS_TEETH.q5.map((t) => renderToothCircle(t, true))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col items-start gap-2 pl-5">
+                            {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                              <div className="flex justify-start gap-1.5 flex-wrap">
+                                {ADULT_TEETH.q2.map((t) => renderToothCircle(t, false))}
+                              </div>
+                            )}
+                            {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                              <div className="flex justify-start gap-1.5 flex-wrap">
+                                {DECIDUOUS_TEETH.q6.map((t) => renderToothCircle(t, true))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 pt-5">
+                          <div className="flex flex-col items-end gap-2 pr-5">
+                            {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                              <div className="flex justify-end gap-1.5 flex-wrap">
+                                {DECIDUOUS_TEETH.q8.map((t) => renderToothCircle(t, true))}
+                              </div>
+                            )}
+                            {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                              <div className="flex justify-end gap-1.5 flex-wrap">
+                                {ADULT_TEETH.q4.map((t) => renderToothCircle(t, false))}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex flex-col items-start gap-2 pl-5">
+                            {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                              <div className="flex justify-start gap-1.5 flex-wrap">
+                                {DECIDUOUS_TEETH.q7.map((t) => renderToothCircle(t, true))}
+                              </div>
+                            )}
+                            {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                              <div className="flex justify-start gap-1.5 flex-wrap">
+                                {ADULT_TEETH.q3.map((t) => renderToothCircle(t, false))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      
+                      {selectedTeethList.length > 0 && (
+                        <div className="flex items-center gap-1.5 flex-wrap bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100 shadow-2xs">
+                          <span className="font-extrabold text-[10px] text-indigo-900 mr-2 uppercase tracking-wider">
+                            Selected Teeth ({selectedTeethList.length}):
+                          </span>
+                          {selectedTeethList.map((t) => {
+                            const isTender = odontogramData[t.toString()]?.tender;
+                            return (
+                              <button
+                                key={t}
+                                type="button"
+                                onClick={() => setActiveTooth(t)}
+                                className={`rounded-xl px-3 py-1.5 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+                                  activeTooth === t
+                                    ? isTender
+                                      ? "bg-red-500 text-white border-red-600"
+                                      : "bg-indigo-600 text-white border-indigo-700 shadow-md scale-105"
+                                    : "bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700"
+                                }`}
+                              >
+                                #{t}
+                                {isTender && <span className="size-2 rounded-full bg-white animate-pulse" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      
+                      {activeTooth && (
+                        <div className="rounded-2xl border border-indigo-200 bg-white p-5 space-y-4 shadow-md">
+                          <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-extrabold text-base text-slate-900 bg-indigo-50 px-3 py-1 rounded-lg border border-indigo-100">
+                                Tooth FDI #{activeTooth}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleUpdateToothField(
+                                    activeTooth,
+                                    "tender",
+                                    !odontogramData[activeTooth.toString()]?.tender
+                                  )
+                                }
+                                className={`rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
+                                  odontogramData[activeTooth.toString()]?.tender
+                                    ? "bg-red-500 text-white hover:bg-red-600"
+                                    : "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                                }`}
+                              >
+                                {odontogramData[activeTooth.toString()]?.tender
+                                  ? "Tender to Percussion"
+                                  : "Non-Tender"}
+                              </button>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-                    {(["Extra-Oral", "Intra-Oral", "Soft Tissue", "Hard Tissue"] as const).map((cat) => {
-                      const itemsInCat = implantChecklist.filter((item) => item.category === cat);
-                      return (
-                        <div
-                          key={cat}
-                          className="rounded-2xl border border-sky-200 bg-white p-3.5 shadow-2xs space-y-2"
-                        >
-                          <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-100 text-sky-900 uppercase tracking-wider">
-                              {cat} Matrix
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-bold">
-                              {itemsInCat.length} Parameters
-                            </span>
+                              {/* POINT 5 SOLUTION: Direct IOPA Prescription Button on Tooth */}
+                              <button
+                                type="button"
+                                onClick={() => handleToggleToothIopa(activeTooth)}
+                                className={`rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+                                  iopaTeeth.includes(activeTooth.toString())
+                                    ? "bg-blue-600 text-white border-blue-700"
+                                    : "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100"
+                                }`}
+                              >
+                                <Radio className="size-3.5" />
+                                <span>{iopaTeeth.includes(activeTooth.toString()) ? "✓ IOPA Prescribed" : "+ Order IOPA"}</span>
+                              </button>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveToothFromChart(activeTooth)}
+                              className="text-xs font-bold text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg transition cursor-pointer"
+                            >
+                              Remove from Chart
+                            </button>
                           </div>
 
-                          <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                            {itemsInCat.map((item) => {
-                              const isEditing = editingChecklistId === item.id;
-                              return (
-                                <div
-                                  key={item.id}
-                                  className="flex items-center justify-between gap-2 p-1.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-sky-200 transition-all"
-                                >
-                                  <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
-                                    <input
-                                      type="checkbox"
-                                      checked={item.checked}
-                                      onChange={() => handleToggleChecklistItem(item.id)}
-                                      className="rounded size-3.5 text-sky-600 shrink-0 cursor-pointer"
-                                    />
-                                    {isEditing ? (
-                                      <div className="flex items-center gap-1 flex-1">
-                                        <input
-                                          type="text"
-                                          value={editingChecklistLabel}
-                                          onChange={(e) => setEditingChecklistLabel(e.target.value)}
-                                          className="flex-1 rounded border border-sky-300 px-2 py-0.5 text-[11px] font-bold outline-none"
-                                          autoFocus
-                                        />
-                                        <button
-                                          type="button"
-                                          onClick={() => handleSaveEditChecklistLabel(item.id)}
-                                          className="p-1 rounded bg-emerald-600 text-white font-bold text-xs"
-                                        >
-                                          <Check className="size-3" />
-                                        </button>
-                                        <button
-                                          type="button"
-                                          onClick={() => setEditingChecklistId(null)}
-                                          className="p-1 rounded bg-slate-200 text-slate-600 text-xs"
-                                        >
-                                          <X className="size-3" />
-                                        </button>
-                                      </div>
-                                    ) : (
-                                      <span className="text-[11px] font-bold text-slate-800 truncate" title={item.label}>
-                                        {item.label}
-                                      </span>
-                                    )}
-                                  </label>
-
-                                  <input
-                                    type="text"
-                                    placeholder="Findings..."
-                                    value={item.value}
-                                    onChange={(e) => handleUpdateChecklistValue(item.id, e.target.value)}
-                                    className="w-32 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] outline-none focus:border-sky-500 shadow-2xs font-medium"
-                                  />
-
-                                  {!isEditing && (
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setEditingChecklistId(item.id);
-                                          setEditingChecklistLabel(item.label);
-                                        }}
-                                        title="Rename parameter"
-                                        className="text-slate-400 hover:text-amber-600 p-0.5 cursor-pointer"
-                                      >
-                                        <Edit2 className="size-3" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteChecklistItem(item)}
-                                        title="Delete parameter (with confirmation)"
-                                        className="text-slate-300 hover:text-rose-600 p-0.5 cursor-pointer font-black"
-                                      >
-                                        <Trash2 className="size-3" />
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
+                          <div>
+                            <label className="block text-[11px] font-extrabold mb-2 uppercase text-slate-500 tracking-wider">Carious Surfaces Involved:</label>
+                            <div className="flex flex-wrap gap-2">
+                              {CARIOUS_SURFACES.map((surf) => {
+                                const isSelected = (
+                                  odontogramData[activeTooth.toString()]?.cariousSurfaces || []
+                                ).includes(surf);
+                                return (
+                                  <button
+                                    key={surf}
+                                    type="button"
+                                    onClick={() => handleToggleSurface(activeTooth, surf)}
+                                    className={`rounded-xl px-3.5 py-1.5 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${
+                                      isSelected
+                                        ? "bg-amber-500 text-white border-amber-600 shadow-md"
+                                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-amber-400 hover:text-amber-700"
+                                    }`}
+                                  >
+                                    {surf}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
-
-                          {/* Add Custom Item Row */}
-                          <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                          <div className="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-100">
+                            <label className="block text-[11px] font-extrabold uppercase text-slate-500 tracking-wider">
+                              Tooth Condition & Clinical Notes:
+                            </label>
                             <input
                               type="text"
-                              placeholder={`+ Add custom ${cat} item...`}
-                              value={newChecklistLabels[cat] || ""}
-                              onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, [cat]: e.target.value })}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleAddNewChecklistParameter(cat);
-                                }
-                              }}
-                              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs outline-none focus:border-sky-500"
+                              placeholder="e.g. Deep occlusal caries, arrested, food impaction..."
+                              value={odontogramData[activeTooth.toString()]?.notes || ""}
+                              onChange={(e) =>
+                                handleUpdateToothField(activeTooth, "notes", e.target.value)
+                              }
+                              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 font-medium shadow-2xs"
                             />
-                            <button
-                              type="button"
-                              onClick={() => handleAddNewChecklistParameter(cat)}
-                              className="px-3 py-1 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-slate-900 cursor-pointer"
-                            >
-                              + Add
-                            </button>
+                            {activeToothNoteTags.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 items-center pt-1">
+                                <span className="text-[10px] font-extrabold uppercase text-slate-400 mr-2">
+                                  Applied Tags:
+                                </span>
+                                {activeToothNoteTags.map((tag: string) => (
+                                  <span
+                                    key={tag}
+                                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-100 border border-indigo-200 px-2.5 py-1 text-[10px] font-bold text-indigo-800 shadow-2xs"
+                                  >
+                                    {tag}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveConditionTagFromTooth(tag)}
+                                      title="Remove from tooth"
+                                      className="text-indigo-400 hover:text-rose-600 cursor-pointer font-bold ml-1"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2 pt-2 border-t border-slate-200">
+                              <div className="relative flex-1">
+                                <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                                <input
+                                  type="text"
+                                  placeholder="Search master condition directory or type custom..."
+                                  value={toothConditionSearch}
+                                  onChange={(e) => setToothConditionSearch(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      handleSaveAsTypeCondition();
+                                    }
+                                  }}
+                                  className="w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 py-2 text-xs outline-none focus:border-indigo-500 shadow-2xs font-medium"
+                                />
+                              </div>
+                              <button
+                                type="button"
+                                onClick={handleSaveAsTypeCondition}
+                                disabled={!toothConditionSearch.trim()}
+                                className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-900 disabled:opacity-50 cursor-pointer shadow-xs whitespace-nowrap transition-colors"
+                              >
+                                + Save to Directory
+                              </button>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 border border-slate-200 rounded-xl bg-white shadow-inner">
+                              {filteredToothConditions.map((tag) => {
+                                const isApplied = activeToothNoteTags.includes(tag);
+                                return (
+                                  <span
+                                    key={tag}
+                                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] transition shadow-2xs ${
+                                      isApplied
+                                        ? "bg-indigo-600 text-white border-indigo-700"
+                                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-indigo-300 hover:text-indigo-700"
+                                    }`}
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => handleAddConditionTagToTooth(tag)}
+                                      className="font-bold cursor-pointer"
+                                    >
+                                      {isApplied ? "✓" : "+"} {tag}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteMasterToothCondition(tag);
+                                      }}
+                                      title="Remove from options permanently"
+                                      className={`${isApplied ? "text-indigo-300 hover:text-white" : "text-slate-400 hover:text-rose-600"} cursor-pointer font-bold ml-1`}
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                );
+                              })}
+                            </div>
                           </div>
                         </div>
-                      );
-                    })}
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
-
-              {/* TAB 4: PERIO & ORTHO (UNCHANGED) */}
+              
+              {examActiveTab === "implant" && (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border-2 border-sky-300 bg-sky-50/20 p-5 shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 pb-3 gap-2 mb-4">
+                      <div>
+                        <h3 className="font-extrabold text-sm text-sky-900 flex items-center gap-2">
+                          <span className="p-1.5 rounded-xl bg-sky-600 text-white shadow-2xs">
+                            <Wrench className="size-4" />
+                          </span>
+                          Implant Pre-requisite Checklist & Clinical Parameter Assessment
+                        </h3>
+                        <p className="text-[11px] text-sky-700 mt-1 font-medium">
+                          Comprehensive diagnostic evaluation: Extra-Oral Aesthetics, Intra-Oral Space, Soft Tissue Biotype, and Hard Tissue Bone Architecture.
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
+                        {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                      {(["Extra-Oral", "Intra-Oral", "Soft Tissue", "Hard Tissue"] as const).map((cat) => {
+                        const itemsInCat = implantChecklist.filter((item) => item.category === cat);
+                        const isExtraOral = cat === "Extra-Oral";
+                        const isIntraOral = cat === "Intra-Oral";
+                        const isSoftTissue = cat === "Soft Tissue";
+                        const badgeColor = isExtraOral
+                          ? "bg-blue-100 text-blue-800 border-blue-200"
+                          : isIntraOral
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-200"
+                          : isSoftTissue
+                          ? "bg-purple-100 text-purple-800 border-purple-200"
+                          : "bg-amber-100 text-amber-800 border-amber-200";
+                        const subtitleText = isExtraOral
+                          ? "Facial aesthetics, lip support & smile line"
+                          : isIntraOral
+                          ? "Prosthetic space, clearance & hygiene"
+                          : isSoftTissue
+                          ? "Attached gingiva, biotype & papilla"
+                          : "CBCT bone density & anatomical safety";
+                        return (
+                          <div
+                            key={cat}
+                            className="rounded-2xl border border-sky-200/80 bg-white p-4 shadow-sm flex flex-col justify-between items-stretch"
+                          >
+                            <div>
+                              <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-2">
+                                <span className={`px-3 py-1 rounded-xl text-[10px] font-extrabold border uppercase tracking-wider ${badgeColor}`}>
+                                  {cat} Analysis
+                                </span>
+                                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                                  {itemsInCat.length} Parameters
+                                </span>
+                              </div>
+                              <p className="text-[10px] text-slate-400 font-medium mb-3 italic">{subtitleText}</p>
+                              <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                                {itemsInCat.map((item) => {
+                                  const isEditing = editingChecklistId === item.id;
+                                  return (
+                                    <div
+                                      key={item.id}
+                                      className={`rounded-xl border p-3 space-y-2 transition-all ${
+                                        item.checked
+                                          ? "bg-sky-50/70 border-sky-300"
+                                          : "bg-slate-50 border-slate-200 hover:border-sky-200"
+                                      }`}
+                                    >
+                                      <div className="flex items-start justify-between gap-2">
+                                        <label className="flex items-start gap-2.5 cursor-pointer flex-1">
+                                          <input
+                                            type="checkbox"
+                                            checked={item.checked}
+                                            onChange={() => handleToggleChecklistItem(item.id)}
+                                            className="rounded size-4 text-sky-600 mt-0.5 cursor-pointer"
+                                          />
+                                          {isEditing ? (
+                                            <div className="flex items-center gap-1.5 flex-1">
+                                              <input
+                                                type="text"
+                                                value={editingChecklistLabel}
+                                                onChange={(e) => setEditingChecklistLabel(e.target.value)}
+                                                className="flex-1 rounded-lg border border-sky-300 px-2.5 py-1 text-xs font-bold outline-none focus:border-sky-600 shadow-2xs"
+                                                autoFocus
+                                              />
+                                              <button
+                                                type="button"
+                                                onClick={() => handleSaveEditChecklistLabel(item.id)}
+                                                className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer shadow-2xs"
+                                              >
+                                                <Check className="size-3.5" />
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => setEditingChecklistId(null)}
+                                                className="p-1.5 rounded-lg bg-slate-200 text-slate-700 hover:bg-slate-300 cursor-pointer shadow-2xs"
+                                              >
+                                                <X className="size-3.5" />
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <span className={`text-[11px] font-bold leading-tight ${item.checked ? "text-sky-900" : "text-slate-700"}`}>
+                                              {item.label}
+                                            </span>
+                                          )}
+                                        </label>
+                                        {!isEditing && (
+                                          <div className="flex items-center gap-1 shrink-0">
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setEditingChecklistId(item.id);
+                                                setEditingChecklistLabel(item.label);
+                                              }}
+                                              title="Edit parameter name"
+                                              className="p-1.5 rounded-md text-slate-400 hover:text-amber-600 hover:bg-amber-50 cursor-pointer transition-colors"
+                                            >
+                                              <Edit2 className="size-3" />
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() => handleDeleteChecklistItem(item.id)}
+                                              title="Delete parameter"
+                                              className="p-1.5 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                                            >
+                                              <Trash2 className="size-3" />
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                      <input
+                                        type="text"
+                                        placeholder={`Findings for ${item.label.split("-")[0].trim()}...`}
+                                        value={item.value}
+                                        onChange={(e) => handleUpdateChecklistValue(item.id, e.target.value)}
+                                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] outline-none focus:border-sky-500 font-medium shadow-2xs"
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                            <div className="pt-3 border-t border-slate-100 flex items-center gap-2 mt-3">
+                              <input
+                                type="text"
+                                placeholder={`+ Add custom ${cat} parameter...`}
+                                value={newChecklistLabels[cat] || ""}
+                                onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, [cat]: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleAddNewChecklistParameter(cat);
+                                  }
+                                }}
+                                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium outline-none focus:border-sky-500 shadow-2xs"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleAddNewChecklistParameter(cat)}
+                                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs cursor-pointer shadow-2xs transition-colors"
+                              >
+                                + Add
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+              
               {examActiveTab === "perio" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -2423,11 +2596,12 @@ function ClinicalRecordsClientOnly() {
                   </div>
                 </div>
               )}
-
-              {/* TAB 5: INVESTIGATIONS (WITH SEPARATE CBCT & MRI TMJ - UNCHANGED) */}
+              
+              {/* POINT 4: STRUCTURALLY SEPARATED CBCT SCAN CATEGORY */}
               {examActiveTab === "investigations" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+                    {/* Left: Radiographic Prescriptions with Standalone CBCT */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between space-y-4">
                       <div>
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
@@ -2437,6 +2611,7 @@ function ClinicalRecordsClientOnly() {
                             </span>
                             Radiographic Prescriptions
                           </h4>
+                          {/* POINT 5 SOLUTION: Quick Sync Button */}
                           <button
                             type="button"
                             onClick={handleSyncChartedTeethToIOPA}
@@ -2446,7 +2621,8 @@ function ClinicalRecordsClientOnly() {
                             Sync Charted Teeth → IOPA
                           </button>
                         </div>
-                        {/* IOPA Target Teeth */}
+
+                        {/* Category 1: IOPA */}
                         <div className="space-y-2 mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                           <div className="flex items-center justify-between">
                             <label className="block font-extrabold text-xs text-slate-700 uppercase tracking-wider">
@@ -2497,7 +2673,8 @@ function ClinicalRecordsClientOnly() {
                             </div>
                           )}
                         </div>
-                        {/* OPG */}
+
+                        {/* Category 2: Extraoral Panoramic (OPG) */}
                         <div className="mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                           <label className="flex items-center gap-2.5 cursor-pointer font-bold text-xs text-slate-800">
                             <input
@@ -2512,7 +2689,8 @@ function ClinicalRecordsClientOnly() {
                             <span>2. Orthopantomogram (OPG Panoramic Full Mouth)</span>
                           </label>
                         </div>
-                        {/* CBCT Standalone */}
+
+                        {/* Category 3: STANDALONE CBCT SCAN CATEGORY */}
                         <div className="bg-sky-50/70 p-3.5 rounded-xl border border-sky-200 space-y-2">
                           <label className="block font-extrabold text-xs text-sky-950 uppercase tracking-wider">
                             3. CBCT 3D Volumetric Imaging (Standalone)
@@ -2548,7 +2726,8 @@ function ClinicalRecordsClientOnly() {
                           </div>
                         </div>
                       </div>
-                      {/* Preserved MRI TMJ */}
+
+                      {/* Additional Imaging */}
                       <div className="border-t border-slate-100 pt-3">
                         <label className="flex items-center gap-2 cursor-pointer font-bold text-xs text-slate-800 mb-2">
                           <input
@@ -2572,6 +2751,7 @@ function ClinicalRecordsClientOnly() {
                       </div>
                     </div>
                     
+                    {/* Right: Blood & Pathology */}
                     <div className="rounded-2xl border border-border bg-white p-5 shadow-xs flex flex-col justify-between">
                       <div>
                         <h4 className="font-extrabold text-sm text-foreground uppercase tracking-wider flex items-center gap-2 mb-4 border-b border-slate-100 pb-3">
@@ -2617,8 +2797,7 @@ function ClinicalRecordsClientOnly() {
                   </div>
                 </div>
               )}
-
-              {/* TAB 6: DIAGNOSIS & PROGNOSIS (UNCHANGED) */}
+              
               {examActiveTab === "diagnosis" && (
                 <div className="space-y-4 pt-1">
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
@@ -2792,7 +2971,7 @@ function ClinicalRecordsClientOnly() {
               )}
             </div>
 
-            {/* ACTION BAR FOOTER */}
+            {/* ACTION BAR */}
             <div className="p-4 sm:px-6 border-t border-border bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] z-10">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Active Workspace:</span>
@@ -2848,7 +3027,6 @@ function ClinicalRecordsClientOnly() {
         </div>
       )}
 
-      {/* VIEW RECORD MODAL */}
       {viewRecord && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
