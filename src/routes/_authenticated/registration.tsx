@@ -91,24 +91,28 @@ export function RegistrationPage() {
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
-  
   const [viewingPatientProfile, setViewingPatientProfile] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
   
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
-
+  
   const [isNewEpisodeModalOpen, setIsNewEpisodeModalOpen] = useState(false);
   const [newEpisodeComplaint, setNewEpisodeComplaint] = useState("");
   const [newEpisodePatient, setNewEpisodePatient] = useState<Patient | null>(null);
+  
+  // Episode Charges State
   const [epConsultationFee, setEpConsultationFee] = useState(200);
   const [epCollectConsultationNow, setEpCollectConsultationNow] = useState(true);
   const [epIopaCount, setEpIopaCount] = useState(0);
-  const [epTreatmentCharges, setEpTreatmentCharges] = useState(0); // Added for New Episode
-  const [epIsComplimentary, setEpIsComplimentary] = useState(false);
+  const [epTreatmentCharges, setEpTreatmentCharges] = useState(0);
+  
+  // Independent Waivers for Episode
+  const [epWaiveConsultation, setEpWaiveConsultation] = useState(false);
+  const [epWaiveIopa, setEpWaiveIopa] = useState(false);
+  const [epWaiveTreatment, setEpWaiveTreatment] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
-
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -117,15 +121,21 @@ export function RegistrationPage() {
   const [weight, setWeight] = useState<number | "">("");
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
   
+  // Referral State
   const [referredBy, setReferredBy] = useState<string>("Self");
   const [doctorName, setDoctorName] = useState("");
-  
   const [address, setAddress] = useState("");
-  const [isComplimentary, setIsComplimentary] = useState(false);
+  
+  // New Registration Charges State
   const [consultationFee, setConsultationFee] = useState(200);
   const [collectConsultationNow, setCollectConsultationNow] = useState(true);
   const [iopaCount, setIopaCount] = useState(0);
   const [treatmentCharges, setTreatmentCharges] = useState(0);
+
+  // Independent Waivers for Registration
+  const [waiveConsultation, setWaiveConsultation] = useState(false);
+  const [waiveIopa, setWaiveIopa] = useState(false);
+  const [waiveTreatment, setWaiveTreatment] = useState(false);
 
   useEffect(() => {
     async function fetchClinicData() {
@@ -200,11 +210,18 @@ export function RegistrationPage() {
     setReferredBy("Self");
     setDoctorName("");
     setAddress("");
-    setIsComplimentary(false);
+    
+    // Reset Charges
     setConsultationFee(200);
     setCollectConsultationNow(true);
     setIopaCount(0);
     setTreatmentCharges(0);
+    
+    // Reset Waivers
+    setWaiveConsultation(false);
+    setWaiveIopa(false);
+    setWaiveTreatment(false);
+    
     setIsRegisterModalOpen(true);
   };
 
@@ -222,11 +239,17 @@ export function RegistrationPage() {
     setReferredBy((p as any).referredBy || "Self");
     setDoctorName((p as any).doctorName || "");
     setAddress(p.address || "");
-    setIsComplimentary((p as any).isComplimentary || false);
+    
     setConsultationFee((p as any).consultationFee ?? 200);
     setCollectConsultationNow(false);
     setIopaCount((p as any).iopaCount || 0);
     setTreatmentCharges((p as any).treatmentCharges || 0);
+    
+    // Load Waivers
+    setWaiveConsultation((p as any).waiveConsultation || false);
+    setWaiveIopa((p as any).waiveIopa || false);
+    setWaiveTreatment((p as any).waiveTreatment || false);
+    
     setIsRegisterModalOpen(true);
   };
 
@@ -241,8 +264,13 @@ export function RegistrationPage() {
     setEpConsultationFee(200);
     setEpCollectConsultationNow(true);
     setEpIopaCount(0);
-    setEpTreatmentCharges(0); // Reset synced treatment charges
-    setEpIsComplimentary(false);
+    setEpTreatmentCharges(0);
+    
+    // Reset Waivers
+    setEpWaiveConsultation(false);
+    setEpWaiveIopa(false);
+    setEpWaiveTreatment(false);
+    
     setIsNewEpisodeModalOpen(true);
   };
 
@@ -285,18 +313,18 @@ export function RegistrationPage() {
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
     
-    // Fallback if complaint is left blank
-    const finalComplaint = newEpisodeComplaint.trim() || "Follow-up / Routine Review";
+    // If complaint is empty, default to Routine Visit
+    const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
     
     const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
     
-    // Complimentary waives Consult & IOPA, but NOT Treatment Charges
-    const consultCharge = epIsComplimentary ? 0 : Number(epConsultationFee) || 0;
-    const iopaCharge = epIsComplimentary ? 0 : (Number(epIopaCount) || 0) * 200;
-    const treatCharges = Number(epTreatmentCharges) || 0;
+    // Calculate charges factoring in individual waivers
+    const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
+    const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
+    const treatCharge = epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0);
     
-    const initialEpisodeCharges = consultCharge + iopaCharge + treatCharges;
-    const initialEpisodePaid = (!epIsComplimentary && epCollectConsultationNow) ? consultCharge : 0;
+    const initialEpisodeCharges = consultCharge + iopaCharge + treatCharge;
+    const initialEpisodePaid = (!epWaiveConsultation && epCollectConsultationNow) ? consultCharge : 0;
     const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
 
     const updatedEpisodes = episodes.map(e => {
@@ -354,7 +382,7 @@ export function RegistrationPage() {
         date: new Date().toLocaleDateString("en-IN"),
         consultationFee: consultCharge,
         iopaFee: iopaCharge,
-        treatmentsTotal: treatCharges,
+        treatmentsTotal: treatCharge,
         discount: 0,
         totalAmount: initialEpisodeCharges,
         paidAmount: initialEpisodePaid,
@@ -370,24 +398,21 @@ export function RegistrationPage() {
 
     const prevTotalCharges = Number((newEpisodePatient as any).totalCharges) || 0;
     const prevTotalPaid = Number((newEpisodePatient as any).totalPaid) || 0;
-
     const updatedPatientRecord: any = {
       ...newEpisodePatient,
       totalCharges: prevTotalCharges + initialEpisodeCharges,
       totalPaid: prevTotalPaid + initialEpisodePaid,
       outstandingBalance: Math.max(0, (prevTotalCharges + initialEpisodeCharges) - (prevTotalPaid + initialEpisodePaid)),
     };
-
     await upsertPatientToCloud(updatedPatientRecord);
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
-
     setActivePatientId(newEpisodePatient.id);
     setActiveEpisodeId(newEp.id);
     localStorage.setItem("clinic_active_patient_id", newEpisodePatient.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
-
     setIsNewEpisodeModalOpen(false);
+    
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
@@ -400,13 +425,11 @@ export function RegistrationPage() {
     const patientEps = episodes.filter((e) => e.patientId === patient.id);
     const activeEp = patientEps.find((e) => e.status === "Active") || 
                      patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-    
     if (activeEp) {
       setActiveEpisodeId(activeEp.id);
     } else {
       setActiveEpisodeId(null);
     }
-
     localStorage.setItem("clinic_active_patient_id", patient.id);
     localStorage.setItem("clinic_active_patient", patient.id);
     
@@ -462,16 +485,17 @@ export function RegistrationPage() {
     const updatedReceipts = [newReceipt, ...receipts];
     setReceipts(updatedReceipts);
     localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
-    
     try {
       const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
       const existingBillIdx = billsList.findIndex((b) => b.patientId === patient.id);
       const billNo = existingBillIdx >= 0 ? (billsList[existingBillIdx].billNo || generateBillNo()) : generateBillNo();
+      
       const allPatientReceipts = updatedReceipts.filter((r) => r.patientId === patient.id);
       const totalPaid = allPatientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
       const totalCharges = Number((patient as any).totalCharges) || 200;
       const outstanding = Math.max(0, totalCharges - totalPaid);
+      
       const updatedBill: any = {
         billNo,
         patientId: patient.id,
@@ -509,22 +533,22 @@ export function RegistrationPage() {
       alert("Mobile number must be exactly 10 digits.");
       return;
     }
-    if (!weight) {
-      alert("Please enter the patient's weight. This is required for accurate pediatric and systemic dosage calculations.");
+    if (!weight || weight === "") {
+      alert("Please enter the patient's weight (mandatory for safe clinical prescribing).");
       return;
     }
     
     const nextRegId = editingPatient ? editingPatient.registrationId : generateRegistrationId();
     
-    // Complimentary override: waive Consult & IOPA, leave Treatment Charges alone
-    const consultFee = isComplimentary ? 0 : consultationFee;
-    const iopaTotal = isComplimentary ? 0 : iopaCount * 200;
-    const treatCharges = Number(treatmentCharges) || 0; 
-    
+    // Calculate charges factoring in individual waivers
+    const consultFee = waiveConsultation ? 0 : consultationFee;
+    const iopaTotal = waiveIopa ? 0 : iopaCount * 200;
+    const treatCharges = waiveTreatment ? 0 : treatmentCharges;
     const totalCharges = consultFee + iopaTotal + treatCharges;
+    
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
     
-    if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
+    if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
     }
     
@@ -557,7 +581,9 @@ export function RegistrationPage() {
       totalCharges,
       totalPaid,
       outstandingBalance: Math.max(0, totalCharges - totalPaid),
-      isComplimentary,
+      waiveConsultation,
+      waiveIopa,
+      waiveTreatment
     };
     
     const updatedWeightsMap = { ...patientWeights };
@@ -578,14 +604,14 @@ export function RegistrationPage() {
       console.error("Failed to sync patient weight:", err);
     }
     
-    if (!editingPatient && !isComplimentary && collectConsultationNow && consultFee > 0) {
+    if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
       createPaymentReceipt(patientRecord, consultFee, "Cash");
     }
-
+    
     await upsertPatientToCloud(patientRecord);
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
-
+    
     if (!editingPatient) {
       const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
       const initialEp: EpisodeRecord = {
@@ -607,13 +633,12 @@ export function RegistrationPage() {
                         patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
        if(activeEp) setActiveEpisodeId(activeEp.id);
     }
-
+    
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
-
     setIsRegisterModalOpen(false);
-
+    
     if (proceedToClinical) {
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
@@ -733,7 +758,7 @@ export function RegistrationPage() {
             className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <FolderPlus className="size-3.5 shrink-0" />
-            <span>Returning Case / New Episode</span>
+            <span>Returning Case/New Episode</span>
           </button>
           <button
             type="button"
@@ -905,11 +930,7 @@ export function RegistrationPage() {
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
-                        {(p as any).isComplimentary ? (
-                          <span className="inline-block rounded-lg bg-blue-50 px-2.5 py-1 text-[10px] font-extrabold text-blue-700 border border-blue-200">
-                            Complimentary
-                          </span>
-                        ) : outstandingNum > 0 ? (
+                        {outstandingNum > 0 ? (
                           <span className="inline-block font-bold text-red-600 font-mono tabular-nums text-xs bg-red-50 px-2.5 py-1 rounded-lg border border-red-200">
                             Due: ₹{outstandingNum.toLocaleString("en-IN")}
                           </span>
@@ -1134,7 +1155,7 @@ export function RegistrationPage() {
                     onClick={() => openNewEpisodeModal(viewingPatientProfile)}
                     className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-bold border border-blue-200 transition cursor-pointer shadow-2xs"
                   >
-                    + Returning Case / New Episode
+                    + Returning Case/New Episode
                   </button>
                 </div>
                 
@@ -1162,6 +1183,7 @@ export function RegistrationPage() {
                   })()}
                 </div>
               </div>
+
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
@@ -1174,6 +1196,7 @@ export function RegistrationPage() {
                   <WhatsAppIcon className="size-3.5" />
                   <span>Send Welcome Message</span>
                 </button>
+
                 {isDentist && (
                   <button
                     type="button"
@@ -1224,7 +1247,7 @@ export function RegistrationPage() {
       {/* 8. RETURNING CASE / NEW EPISODE MODAL */}
       {isNewEpisodeModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-md rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
+          <div className="w-full max-w-2xl rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-3">
                 <div className="size-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs shrink-0">
@@ -1262,112 +1285,132 @@ export function RegistrationPage() {
                 </select>
               </div>
               <div>
-                <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1.5">
-                  Chief Complaint / Case Name
-                  <span className="text-[10px] text-slate-400 font-normal bg-slate-100 px-1.5 py-0.5 rounded">Optional</span>
-                </label>
+                <label className="block font-bold text-slate-700 mb-1">Chief Complaint / Case Name (Optional)</label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Pain in lower right molar, Bleeding gums... (Leave blank for 'Routine Review')"
+                  placeholder="e.g. Pain in lower right molar, Bleeding gums, Broken restoration..."
                   value={newEpisodeComplaint}
                   onChange={(e) => setNewEpisodeComplaint(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800 shadow-2xs"
                 />
               </div>
 
+              {/* INDEPENDENT WAIVER CHARGES UI */}
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3 shadow-2xs">
-                <div className="flex items-center justify-between border-b border-emerald-100 pb-2">
-                  <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider">
-                    Clinic Admission Charges
-                  </span>
-                  <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={epIsComplimentary}
-                      onChange={(e) => setEpIsComplimentary(e.target.checked)}
-                      className="rounded border-slate-300 size-3.5 text-emerald-600 accent-emerald-600"
-                    />
-                    Complimentary (Waive Consult & IOPA)
-                  </label>
-                </div>
+                <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider block mb-1">
+                  Reception Admission Charges
+                </span>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* Category 1: Consult */}
-                  <div className={`rounded-xl border p-2.5 shadow-2xs ${epIsComplimentary ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-200'}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-bold text-[11px] text-slate-800">1. Consult</span>
+                  {/* Consult */}
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
+                      <span className={`font-mono font-extrabold ${epWaiveConsultation ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epConsultationFee}</span>
                     </div>
-                    <input
-                      type="number"
-                      min={0}
-                      disabled={epIsComplimentary}
-                      value={epIsComplimentary ? 0 : epConsultationFee}
-                      onChange={(e) => setEpConsultationFee(Number(e.target.value) || 0)}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500 disabled:bg-slate-100"
-                    />
-                    {!epIsComplimentary && (
-                      <label className="flex items-center gap-1 mt-2 cursor-pointer text-[10px] font-bold text-slate-600 whitespace-nowrap">
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        value={epConsultationFee}
+                        onChange={(e) => setEpConsultationFee(Number(e.target.value) || 0)}
+                        disabled={epWaiveConsultation}
+                        className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                      />
+                      <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-slate-600">
                         <input
                           type="checkbox"
                           checked={epCollectConsultationNow}
                           onChange={(e) => setEpCollectConsultationNow(e.target.checked)}
+                          disabled={epWaiveConsultation}
                           className="rounded border-slate-300 text-emerald-600 accent-emerald-600"
                         />
                         Collect Now
                       </label>
-                    )}
-                  </div>
-                  
-                  {/* Category 2: IOPA */}
-                  <div className={`rounded-xl border p-2.5 shadow-2xs ${epIsComplimentary ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-200'}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-bold text-[11px] text-slate-800">2. IOPA</span>
                     </div>
-                    <div className="flex flex-col gap-1">
+                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
+                      <input
+                        type="checkbox"
+                        checked={epWaiveConsultation}
+                        onChange={(e) => setEpWaiveConsultation(e.target.checked)}
+                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
+                      />
+                      Waive
+                    </label>
+                  </div>
+
+                  {/* IOPA */}
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
+                      <span className={`font-mono font-extrabold ${epWaiveIopa ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epIopaCount * 200}</span>
+                    </div>
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
                         type="number"
                         min={0}
                         placeholder="Qty"
-                        disabled={epIsComplimentary}
-                        value={epIopaCount === 0 ? "" : epIopaCount}
+                        value={epIopaCount}
                         onChange={(e) => setEpIopaCount(Math.max(0, Number(e.target.value) || 0))}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500 disabled:bg-slate-100"
+                        disabled={epWaiveIopa}
+                        className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
                       />
-                      <span className="text-[10px] font-mono text-slate-500">= ₹{epIsComplimentary ? 0 : epIopaCount * 200}</span>
                     </div>
+                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
+                      <input
+                        type="checkbox"
+                        checked={epWaiveIopa}
+                        onChange={(e) => setEpWaiveIopa(e.target.checked)}
+                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
+                      />
+                      Waive
+                    </label>
                   </div>
 
-                  {/* Category 3: Treatment */}
-                  <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs relative overflow-hidden">
-                    <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
-                    <div className="flex items-center justify-between mb-2 pl-1.5">
-                      <span className="font-bold text-[11px] text-slate-800">3. Treatment</span>
+                  {/* Treatment Charges */}
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
+                      <span className={`font-mono font-extrabold ${epWaiveTreatment ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epTreatmentCharges}</span>
                     </div>
-                    <div className="pl-1.5">
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
                         type="number"
                         min={0}
-                        placeholder="₹ Amount"
-                        value={epTreatmentCharges === 0 ? "" : epTreatmentCharges}
-                        onChange={(e) => setEpTreatmentCharges(Number(e.target.value) || 0)}
-                        className="w-full rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs font-mono font-extrabold text-emerald-800 outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500"
+                        placeholder="Amt"
+                        value={epTreatmentCharges}
+                        onChange={(e) => setEpTreatmentCharges(Math.max(0, Number(e.target.value) || 0))}
+                        disabled={epWaiveTreatment}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
                       />
-                      <span className="block text-[9px] text-slate-400 mt-1 leading-tight">Can enter manually or sync later</span>
                     </div>
+                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
+                      <input
+                        type="checkbox"
+                        checked={epWaiveTreatment}
+                        onChange={(e) => setEpWaiveTreatment(e.target.checked)}
+                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
+                      />
+                      Waive
+                    </label>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 font-mono text-xs">
-                  <span className="text-slate-600 font-sans font-bold">Total Opening Bill:</span>
+                <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 font-mono text-xs mt-3">
+                  <span className="text-slate-600 font-sans font-medium">Opening Case Total:</span>
                   <strong className="text-slate-900 text-sm">
-                    ₹{(epIsComplimentary ? 0 : (Number(epConsultationFee) || 0) + ((Number(epIopaCount) || 0) * 200)) + (Number(epTreatmentCharges) || 0)}
+                    ₹{(epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0)) + 
+                      (epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200) + 
+                      (epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0))}
                   </strong>
                 </div>
               </div>
+
               <p className="text-[10px] text-slate-500 pt-0.5 leading-relaxed">
                 Starting this episode locks previous episode files into Time Machine read-only mode and opens a fresh billing folio linked to this new case.
               </p>
             </div>
+            
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
@@ -1392,7 +1435,7 @@ export function RegistrationPage() {
       {/* 5. NEW / EDIT REGISTRATION MODAL */}
       {isRegisterModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h2 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
                 <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
@@ -1434,7 +1477,6 @@ export function RegistrationPage() {
                   />
                 </div>
               </div>
-              
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1">Mobile Number *</label>
@@ -1460,7 +1502,6 @@ export function RegistrationPage() {
                   </select>
                 </div>
               </div>
-
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold mb-1">DOB</label>
@@ -1492,13 +1533,14 @@ export function RegistrationPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-emerald-700">Weight (kg) *</label>
+                  <label className="block font-bold mb-1 text-slate-800">Weight (kg) <span className="text-rose-600">*</span></label>
                   <input
                     type="number"
                     min={0}
                     max={300}
                     step="0.5"
-                    placeholder="e.g. 65"
+                    required
+                    placeholder="Mandatory field"
                     value={weight}
                     onChange={(e) => {
                       const raw = e.target.value;
@@ -1508,7 +1550,7 @@ export function RegistrationPage() {
                         setWeight(Number(raw) || "");
                       }
                     }}
-                    className="w-full rounded-xl border border-emerald-300 bg-emerald-50/30 px-3 py-2.5 outline-none focus:border-emerald-600 font-mono font-extrabold text-emerald-800 shadow-2xs placeholder:font-normal placeholder:text-emerald-300"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono font-bold ring-1 ring-inset ring-rose-500/20"
                   />
                 </div>
               </div>
@@ -1568,7 +1610,7 @@ export function RegistrationPage() {
                   </div>
                 </div>
               </div>
-
+              
               <div>
                 <label className="block font-bold mb-1">Address</label>
                 <input
@@ -1580,89 +1622,93 @@ export function RegistrationPage() {
                 />
               </div>
 
-              <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
-                  <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider">
-                    Clinic Admission Charges
-                  </span>
-                  <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={isComplimentary}
-                      onChange={(e) => setIsComplimentary(e.target.checked)}
-                      className="rounded border-slate-300 size-3.5 text-primary"
-                    />
-                    Complimentary (Waive Consult & IOPA)
-                  </label>
-                </div>
+              {/* NEW INDEPENDENT CHARGES SECTION FOR REGISTRATION */}
+              <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3 shadow-inner">
+                <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider block mb-1">
+                  Clinic Charges (Registration)
+                </span>
                 
-                <div className="grid grid-cols-3 gap-2.5 pt-1">
-                  {/* Category 1: Consult */}
-                  <div className={`rounded-xl border p-2.5 shadow-2xs ${isComplimentary ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-200'}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-bold text-[11px] text-slate-800">1. Consult</span>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {/* Consult */}
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
+                      <span className={`font-mono font-extrabold ${waiveConsultation ? 'line-through text-slate-400' : 'text-primary'}`}>₹{consultationFee}</span>
                     </div>
-                    <input
-                      type="number"
-                      min={0}
-                      disabled={isComplimentary}
-                      value={isComplimentary ? 0 : consultationFee}
-                      onChange={(e) => setConsultationFee(Number(e.target.value) || 0)}
-                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-primary disabled:bg-slate-100"
-                    />
-                    {!isComplimentary && (
-                      <label className="flex items-center gap-1 mt-2 cursor-pointer text-[10px] font-bold text-slate-600 whitespace-nowrap">
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                      <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-slate-600">
                         <input
                           type="checkbox"
                           checked={collectConsultationNow}
                           onChange={(e) => setCollectConsultationNow(e.target.checked)}
-                          className="rounded border-slate-300 text-primary"
+                          disabled={waiveConsultation}
+                          className="rounded border-slate-300 text-primary accent-primary"
                         />
                         Collect Now
                       </label>
-                    )}
-                  </div>
-                  
-                  {/* Category 2: IOPA */}
-                  <div className={`rounded-xl border p-2.5 shadow-2xs ${isComplimentary ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-200'}`}>
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-bold text-[11px] text-slate-800">2. IOPA</span>
                     </div>
-                    <div className="flex flex-col gap-1">
+                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
+                      <input
+                        type="checkbox"
+                        checked={waiveConsultation}
+                        onChange={(e) => setWaiveConsultation(e.target.checked)}
+                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
+                      />
+                      Waive
+                    </label>
+                  </div>
+
+                  {/* IOPA */}
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
+                      <span className={`font-mono font-extrabold ${waiveIopa ? 'line-through text-slate-400' : 'text-slate-900'}`}>₹{iopaCount * 200}</span>
+                    </div>
+                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
                         type="number"
                         min={0}
                         placeholder="Qty"
-                        disabled={isComplimentary}
-                        value={iopaCount === 0 ? "" : iopaCount}
+                        value={iopaCount}
                         onChange={(e) => setIopaCount(Math.max(0, Number(e.target.value) || 0))}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-primary disabled:bg-slate-100"
+                        disabled={waiveIopa}
+                        className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-primary"
                       />
-                      <span className="text-[10px] font-mono text-slate-500">= ₹{isComplimentary ? 0 : iopaCount * 200}</span>
                     </div>
+                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
+                      <input
+                        type="checkbox"
+                        checked={waiveIopa}
+                        onChange={(e) => setWaiveIopa(e.target.checked)}
+                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
+                      />
+                      Waive
+                    </label>
                   </div>
 
-                  {/* Category 3: Treatment */}
-                  <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs relative overflow-hidden">
-                    <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
-                    <div className="flex items-center justify-between mb-2 pl-1.5">
-                      <span className="font-bold text-[11px] text-slate-800">3. Treatment</span>
+                  {/* Treatment Charges */}
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${waiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
+                      <span className={`font-mono font-extrabold ${waiveTreatment ? 'line-through text-slate-400' : 'text-emerald-600'}`}>₹{treatmentCharges}</span>
                     </div>
-                    <div className="pl-1.5">
+                    <div className="mt-2.5 text-[9px] text-slate-400">
+                      Synced from Tx Plan
+                    </div>
+                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
                       <input
-                        type="number"
-                        min={0}
-                        placeholder="₹ Amount"
-                        value={treatmentCharges === 0 ? "" : treatmentCharges}
-                        onChange={(e) => setTreatmentCharges(Number(e.target.value) || 0)}
-                        className="w-full rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs font-mono font-extrabold text-emerald-800 outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500"
+                        type="checkbox"
+                        checked={waiveTreatment}
+                        onChange={(e) => setWaiveTreatment(e.target.checked)}
+                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
                       />
-                      <span className="block text-[9px] text-slate-400 mt-1 leading-tight">Can enter manually or sync later</span>
-                    </div>
+                      Waive
+                    </label>
                   </div>
                 </div>
               </div>
             </div>
+
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border">
               <button
                 type="button"
