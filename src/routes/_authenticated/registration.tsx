@@ -104,9 +104,11 @@ export function RegistrationPage() {
   const [epConsultationFee, setEpConsultationFee] = useState(200);
   const [epCollectConsultationNow, setEpCollectConsultationNow] = useState(true);
   const [epIopaCount, setEpIopaCount] = useState(0);
+  const [epTreatmentCharges, setEpTreatmentCharges] = useState(0); // Added for New Episode
   const [epIsComplimentary, setEpIsComplimentary] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState("");
+
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [mobile, setMobile] = useState("");
@@ -115,7 +117,6 @@ export function RegistrationPage() {
   const [weight, setWeight] = useState<number | "">("");
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
   
-  // Referral State
   const [referredBy, setReferredBy] = useState<string>("Self");
   const [doctorName, setDoctorName] = useState("");
   
@@ -137,7 +138,6 @@ export function RegistrationPage() {
         
         setPatients(cloudPatients || []);
         setEpisodes(cloudEpisodes || []);
-
         if (weightsRes?.data?.value && typeof weightsRes.data.value === "object") {
           setPatientWeights((prev) => {
             const merged = { ...prev, ...weightsRes.data.value };
@@ -241,6 +241,7 @@ export function RegistrationPage() {
     setEpConsultationFee(200);
     setEpCollectConsultationNow(true);
     setEpIopaCount(0);
+    setEpTreatmentCharges(0); // Reset synced treatment charges
     setEpIsComplimentary(false);
     setIsNewEpisodeModalOpen(true);
   };
@@ -254,7 +255,6 @@ export function RegistrationPage() {
           year: "numeric",
         })
       : new Date().toLocaleDateString("en-IN");
-
     const message = renderWhatsAppTemplate("registration_welcome", {
       patientName: patient.name || "Patient",
       registrationId: patient.registrationId || "—",
@@ -263,11 +263,9 @@ export function RegistrationPage() {
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
-
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -275,28 +273,30 @@ export function RegistrationPage() {
     const targetEntity = refType === "Doctor" 
       ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
       : (refDoctorName || "Friend / Colleague");
-
     const message = renderWhatsAppTemplate("referral_gratitude", {
       referrerName: targetEntity,
       patientName: patientName,
       phone: "+91 90678 01333"
     });
-
-    // Opens WhatsApp contact selector for fast forwarding
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
-    if (!newEpisodeComplaint.trim()) { alert("Please enter a chief complaint or case name."); return; }
-
+    
+    // Fallback if complaint is left blank
+    const finalComplaint = newEpisodeComplaint.trim() || "Follow-up / Routine Review";
+    
     const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
-
+    
+    // Complimentary waives Consult & IOPA, but NOT Treatment Charges
     const consultCharge = epIsComplimentary ? 0 : Number(epConsultationFee) || 0;
     const iopaCharge = epIsComplimentary ? 0 : (Number(epIopaCount) || 0) * 200;
-    const initialEpisodeCharges = consultCharge + iopaCharge;
-    const initialEpisodePaid = (!epIsComplimentary && epCollectConsultationNow) ? initialEpisodeCharges : 0;
+    const treatCharges = Number(epTreatmentCharges) || 0;
+    
+    const initialEpisodeCharges = consultCharge + iopaCharge + treatCharges;
+    const initialEpisodePaid = (!epIsComplimentary && epCollectConsultationNow) ? consultCharge : 0;
     const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
 
     const updatedEpisodes = episodes.map(e => {
@@ -313,7 +313,7 @@ export function RegistrationPage() {
       patientId: newEpisodePatient.id,
       patientName: newEpisodePatient.name,
       startDate: new Date().toISOString(),
-      chiefComplaint: newEpisodeComplaint.trim(),
+      chiefComplaint: finalComplaint,
       status: "Active"
     };
 
@@ -336,7 +336,6 @@ export function RegistrationPage() {
         modeOfPayment: "Cash" as const,
         episodeId: epId,
       };
-
       const updatedReceipts = [newReceiptObj, ...receipts];
       setReceipts(updatedReceipts);
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
@@ -346,7 +345,6 @@ export function RegistrationPage() {
       const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
       const billNo = generateBillNo();
-
       const newEpisodeBill: any = {
         billNo,
         episodeId: epId,
@@ -356,7 +354,7 @@ export function RegistrationPage() {
         date: new Date().toLocaleDateString("en-IN"),
         consultationFee: consultCharge,
         iopaFee: iopaCharge,
-        treatmentsTotal: 0,
+        treatmentsTotal: treatCharges,
         discount: 0,
         totalAmount: initialEpisodeCharges,
         paidAmount: initialEpisodePaid,
@@ -364,7 +362,6 @@ export function RegistrationPage() {
         status: initialEpisodeBalance === 0 && initialEpisodeCharges > 0 ? "Paid" : initialEpisodePaid > 0 ? "Partial" : initialEpisodeCharges === 0 ? "Paid" : "Unpaid",
         receipts: newReceiptObj ? [newReceiptObj] : [],
       };
-
       billsList = [newEpisodeBill, ...billsList];
       localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(billsList));
     } catch (e) {
@@ -373,6 +370,7 @@ export function RegistrationPage() {
 
     const prevTotalCharges = Number((newEpisodePatient as any).totalCharges) || 0;
     const prevTotalPaid = Number((newEpisodePatient as any).totalPaid) || 0;
+
     const updatedPatientRecord: any = {
       ...newEpisodePatient,
       totalCharges: prevTotalCharges + initialEpisodeCharges,
@@ -390,7 +388,6 @@ export function RegistrationPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
 
     setIsNewEpisodeModalOpen(false);
-
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
@@ -400,11 +397,10 @@ export function RegistrationPage() {
 
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
-
     const patientEps = episodes.filter((e) => e.patientId === patient.id);
     const activeEp = patientEps.find((e) => e.status === "Active") || 
                      patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-
+    
     if (activeEp) {
       setActiveEpisodeId(activeEp.id);
     } else {
@@ -466,6 +462,7 @@ export function RegistrationPage() {
     const updatedReceipts = [newReceipt, ...receipts];
     setReceipts(updatedReceipts);
     localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
+    
     try {
       const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
@@ -512,11 +509,18 @@ export function RegistrationPage() {
       alert("Mobile number must be exactly 10 digits.");
       return;
     }
+    if (!weight) {
+      alert("Please enter the patient's weight. This is required for accurate pediatric and systemic dosage calculations.");
+      return;
+    }
     
     const nextRegId = editingPatient ? editingPatient.registrationId : generateRegistrationId();
+    
+    // Complimentary override: waive Consult & IOPA, leave Treatment Charges alone
     const consultFee = isComplimentary ? 0 : consultationFee;
     const iopaTotal = isComplimentary ? 0 : iopaCount * 200;
-    const treatCharges = isComplimentary ? 0 : treatmentCharges;
+    const treatCharges = Number(treatmentCharges) || 0; 
+    
     const totalCharges = consultFee + iopaTotal + treatCharges;
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
     
@@ -527,7 +531,6 @@ export function RegistrationPage() {
     const patId = editingPatient ? editingPatient.id : `pat_${Date.now()}`;
     const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
     
-    // Clean Referral Logic
     const cleanDocName = doctorName.trim();
     let finalReferredBy = referredBy;
     if (cleanDocName && (referredBy === "Self" || referredBy === "Google")) {
@@ -608,6 +611,7 @@ export function RegistrationPage() {
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
+
     setIsRegisterModalOpen(false);
 
     if (proceedToClinical) {
@@ -729,7 +733,7 @@ export function RegistrationPage() {
             className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
             <FolderPlus className="size-3.5 shrink-0" />
-            <span>Returning Case/New Episode</span>
+            <span>Returning Case / New Episode</span>
           </button>
           <button
             type="button"
@@ -1130,7 +1134,7 @@ export function RegistrationPage() {
                     onClick={() => openNewEpisodeModal(viewingPatientProfile)}
                     className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 text-[10px] font-bold border border-blue-200 transition cursor-pointer shadow-2xs"
                   >
-                    + Returning Case/New Episode
+                    + Returning Case / New Episode
                   </button>
                 </div>
                 
@@ -1158,7 +1162,6 @@ export function RegistrationPage() {
                   })()}
                 </div>
               </div>
-
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
@@ -1258,12 +1261,14 @@ export function RegistrationPage() {
                   ))}
                 </select>
               </div>
-
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Chief Complaint / Case Name *</label>
+                <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                  Chief Complaint / Case Name
+                  <span className="text-[10px] text-slate-400 font-normal bg-slate-100 px-1.5 py-0.5 rounded">Optional</span>
+                </label>
                 <textarea
                   rows={2}
-                  placeholder="e.g. Pain in lower right molar, Bleeding gums, Broken restoration..."
+                  placeholder="e.g. Pain in lower right molar, Bleeding gums... (Leave blank for 'Routine Review')"
                   value={newEpisodeComplaint}
                   onChange={(e) => setNewEpisodeComplaint(e.target.value)}
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800 shadow-2xs"
@@ -1271,9 +1276,9 @@ export function RegistrationPage() {
               </div>
 
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3 shadow-2xs">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between border-b border-emerald-100 pb-2">
                   <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider">
-                    Reception Admission Charges
+                    Clinic Admission Charges
                   </span>
                   <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-slate-700">
                     <input
@@ -1282,71 +1287,87 @@ export function RegistrationPage() {
                       onChange={(e) => setEpIsComplimentary(e.target.checked)}
                       className="rounded border-slate-300 size-3.5 text-emerald-600 accent-emerald-600"
                     />
-                    Complimentary (Waived)
+                    Complimentary (Waive Consult & IOPA)
                   </label>
                 </div>
-
-                {!epIsComplimentary ? (
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
-                        <span className="font-mono font-extrabold text-emerald-700">₹{epConsultationFee}</span>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between gap-1.5">
-                        <input
-                          type="number"
-                          min={0}
-                          value={epConsultationFee}
-                          onChange={(e) => setEpConsultationFee(Number(e.target.value) || 0)}
-                          className="w-20 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold"
-                        />
-                        <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-slate-600 whitespace-nowrap">
-                          <input
-                            type="checkbox"
-                            checked={epCollectConsultationNow}
-                            onChange={(e) => setEpCollectConsultationNow(e.target.checked)}
-                            className="rounded border-slate-300 text-emerald-600 accent-emerald-600"
-                          />
-                          Collect Now
-                        </label>
-                      </div>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {/* Category 1: Consult */}
+                  <div className={`rounded-xl border p-2.5 shadow-2xs ${epIsComplimentary ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-200'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-bold text-[11px] text-slate-800">1. Consult</span>
                     </div>
-
-                    <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
-                        <span className="font-mono font-extrabold text-slate-900">₹{epIopaCount * 200}</span>
-                      </div>
+                    <input
+                      type="number"
+                      min={0}
+                      disabled={epIsComplimentary}
+                      value={epIsComplimentary ? 0 : epConsultationFee}
+                      onChange={(e) => setEpConsultationFee(Number(e.target.value) || 0)}
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500 disabled:bg-slate-100"
+                    />
+                    {!epIsComplimentary && (
+                      <label className="flex items-center gap-1 mt-2 cursor-pointer text-[10px] font-bold text-slate-600 whitespace-nowrap">
+                        <input
+                          type="checkbox"
+                          checked={epCollectConsultationNow}
+                          onChange={(e) => setEpCollectConsultationNow(e.target.checked)}
+                          className="rounded border-slate-300 text-emerald-600 accent-emerald-600"
+                        />
+                        Collect Now
+                      </label>
+                    )}
+                  </div>
+                  
+                  {/* Category 2: IOPA */}
+                  <div className={`rounded-xl border p-2.5 shadow-2xs ${epIsComplimentary ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-200'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-bold text-[11px] text-slate-800">2. IOPA</span>
+                    </div>
+                    <div className="flex flex-col gap-1">
                       <input
                         type="number"
                         min={0}
-                        placeholder="IOPA Count"
-                        value={epIopaCount}
+                        placeholder="Qty"
+                        disabled={epIsComplimentary}
+                        value={epIopaCount === 0 ? "" : epIopaCount}
                         onChange={(e) => setEpIopaCount(Math.max(0, Number(e.target.value) || 0))}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs mt-2 font-mono font-bold"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500 disabled:bg-slate-100"
                       />
+                      <span className="text-[10px] font-mono text-slate-500">= ₹{epIsComplimentary ? 0 : epIopaCount * 200}</span>
                     </div>
                   </div>
-                ) : (
-                  <p className="text-xs text-blue-700 font-semibold italic bg-blue-50 p-2 rounded-xl border border-blue-100">
-                    Charges waived under complimentary clinic policy. ₹0 invoice logged.
-                  </p>
-                )}
 
-                <div className="flex items-center justify-between pt-1 border-t border-emerald-100/80 font-mono text-xs">
-                  <span className="text-slate-600 font-sans font-medium">Opening Case Total:</span>
-                  <strong className="text-slate-900">
-                    ₹{epIsComplimentary ? 0 : (Number(epConsultationFee) || 0) + ((Number(epIopaCount) || 0) * 200)}
+                  {/* Category 3: Treatment */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
+                    <div className="flex items-center justify-between mb-2 pl-1.5">
+                      <span className="font-bold text-[11px] text-slate-800">3. Treatment</span>
+                    </div>
+                    <div className="pl-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="₹ Amount"
+                        value={epTreatmentCharges === 0 ? "" : epTreatmentCharges}
+                        onChange={(e) => setEpTreatmentCharges(Number(e.target.value) || 0)}
+                        className="w-full rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs font-mono font-extrabold text-emerald-800 outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500"
+                      />
+                      <span className="block text-[9px] text-slate-400 mt-1 leading-tight">Can enter manually or sync later</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-emerald-100/80 font-mono text-xs">
+                  <span className="text-slate-600 font-sans font-bold">Total Opening Bill:</span>
+                  <strong className="text-slate-900 text-sm">
+                    ₹{(epIsComplimentary ? 0 : (Number(epConsultationFee) || 0) + ((Number(epIopaCount) || 0) * 200)) + (Number(epTreatmentCharges) || 0)}
                   </strong>
                 </div>
               </div>
-
               <p className="text-[10px] text-slate-500 pt-0.5 leading-relaxed">
                 Starting this episode locks previous episode files into Time Machine read-only mode and opens a fresh billing folio linked to this new case.
               </p>
             </div>
-
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
@@ -1358,7 +1379,7 @@ export function RegistrationPage() {
               <button
                 type="button"
                 onClick={handleCreateEpisode}
-                disabled={!newEpisodePatient || !newEpisodeComplaint.trim()}
+                disabled={!newEpisodePatient}
                 className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50 disabled:grayscale"
               >
                 Start Episode
@@ -1387,6 +1408,7 @@ export function RegistrationPage() {
                 <X className="size-4" />
               </button>
             </div>
+            
             <div className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -1412,6 +1434,7 @@ export function RegistrationPage() {
                   />
                 </div>
               </div>
+              
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1">Mobile Number *</label>
@@ -1437,6 +1460,7 @@ export function RegistrationPage() {
                   </select>
                 </div>
               </div>
+
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold mb-1">DOB</label>
@@ -1468,7 +1492,7 @@ export function RegistrationPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1">Weight (kg)</label>
+                  <label className="block font-bold mb-1 text-emerald-700">Weight (kg) *</label>
                   <input
                     type="number"
                     min={0}
@@ -1484,7 +1508,7 @@ export function RegistrationPage() {
                         setWeight(Number(raw) || "");
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono font-bold"
+                    className="w-full rounded-xl border border-emerald-300 bg-emerald-50/30 px-3 py-2.5 outline-none focus:border-emerald-600 font-mono font-extrabold text-emerald-800 shadow-2xs placeholder:font-normal placeholder:text-emerald-300"
                   />
                 </div>
               </div>
@@ -1496,7 +1520,6 @@ export function RegistrationPage() {
                     Referral Information
                   </label>
                 </div>
-
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
@@ -1520,7 +1543,6 @@ export function RegistrationPage() {
                       <option value="Google">Google / Online Search</option>
                     </select>
                   </div>
-
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
                       {referredBy === "Doctor" 
@@ -1559,28 +1581,37 @@ export function RegistrationPage() {
               </div>
 
               <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
                   <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider">
-                    Clinic Charges
+                    Clinic Admission Charges
                   </span>
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-slate-700">
+                  <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-bold text-slate-700">
                     <input
                       type="checkbox"
                       checked={isComplimentary}
                       onChange={(e) => setIsComplimentary(e.target.checked)}
-                      className="rounded border-slate-300 size-4 text-primary"
+                      className="rounded border-slate-300 size-3.5 text-primary"
                     />
-                    Complimentary (Friend/Relative)
+                    Complimentary (Waive Consult & IOPA)
                   </label>
                 </div>
-                {!isComplimentary ? (
-                  <div className="grid grid-cols-3 gap-2.5 pt-1">
-                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px] text-slate-800">1. Consultation</span>
-                        <span className="font-extrabold text-primary font-mono">₹200</span>
-                      </div>
-                      <label className="flex items-center gap-1.5 mt-2.5 cursor-pointer text-[11px] font-semibold text-slate-600">
+                
+                <div className="grid grid-cols-3 gap-2.5 pt-1">
+                  {/* Category 1: Consult */}
+                  <div className={`rounded-xl border p-2.5 shadow-2xs ${isComplimentary ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-200'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-bold text-[11px] text-slate-800">1. Consult</span>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      disabled={isComplimentary}
+                      value={isComplimentary ? 0 : consultationFee}
+                      onChange={(e) => setConsultationFee(Number(e.target.value) || 0)}
+                      className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-primary disabled:bg-slate-100"
+                    />
+                    {!isComplimentary && (
+                      <label className="flex items-center gap-1 mt-2 cursor-pointer text-[10px] font-bold text-slate-600 whitespace-nowrap">
                         <input
                           type="checkbox"
                           checked={collectConsultationNow}
@@ -1589,39 +1620,49 @@ export function RegistrationPage() {
                         />
                         Collect Now
                       </label>
+                    )}
+                  </div>
+                  
+                  {/* Category 2: IOPA */}
+                  <div className={`rounded-xl border p-2.5 shadow-2xs ${isComplimentary ? 'bg-slate-50 border-slate-100 opacity-60' : 'bg-white border-slate-200'}`}>
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-bold text-[11px] text-slate-800">2. IOPA</span>
                     </div>
-                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
-                        <span className="font-extrabold text-slate-900 font-mono">₹{iopaCount * 200}</span>
-                      </div>
+                    <div className="flex flex-col gap-1">
                       <input
                         type="number"
                         min={0}
-                        value={iopaCount}
-                        onChange={(e) => setIopaCount(Number(e.target.value))}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs mt-2 font-mono font-bold"
-                        placeholder="IOPA Count"
+                        placeholder="Qty"
+                        disabled={isComplimentary}
+                        value={iopaCount === 0 ? "" : iopaCount}
+                        onChange={(e) => setIopaCount(Math.max(0, Number(e.target.value) || 0))}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-primary disabled:bg-slate-100"
                       />
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-2xs flex flex-col justify-between">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px] text-slate-800">3. Treatment</span>
-                        <span className="font-extrabold text-emerald-600 font-mono">₹{treatmentCharges}</span>
-                      </div>
-                      <p className="text-[10px] text-slate-400 mt-1">
-                        Synced from Treatment Plan.
-                      </p>
+                      <span className="text-[10px] font-mono text-slate-500">= ₹{isComplimentary ? 0 : iopaCount * 200}</span>
                     </div>
                   </div>
-                ) : (
-                  <p className="text-xs text-blue-700 font-semibold italic bg-blue-50 p-2.5 rounded-xl border border-blue-100">
-                    Charges waived under complimentary clinic policy.
-                  </p>
-                )}
+
+                  {/* Category 3: Treatment */}
+                  <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-2xs relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
+                    <div className="flex items-center justify-between mb-2 pl-1.5">
+                      <span className="font-bold text-[11px] text-slate-800">3. Treatment</span>
+                    </div>
+                    <div className="pl-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="₹ Amount"
+                        value={treatmentCharges === 0 ? "" : treatmentCharges}
+                        onChange={(e) => setTreatmentCharges(Number(e.target.value) || 0)}
+                        className="w-full rounded-lg border border-emerald-300 bg-emerald-50 px-2 py-1.5 text-xs font-mono font-extrabold text-emerald-800 outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-500"
+                      />
+                      <span className="block text-[9px] text-slate-400 mt-1 leading-tight">Can enter manually or sync later</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border">
               <button
                 type="button"
