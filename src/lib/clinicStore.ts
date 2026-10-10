@@ -271,11 +271,16 @@ export interface MasterMedicineRecord {
   timing: string;
   specificInstructions: string;
   instructions?: string;
-  therapeuticCategory?: string; // Used for "Helper Search" in Rx slip
-  baseDosePerKg?: number;       // For automatic weight calculation
-  suspensionConcentrationMg?: number;
-  maximumDose?: string;         // Clinical Reference: Max permitted dose
-  drugInteractions?: string;    // Clinical Reference: Drug interactions
+  therapeuticCategory?: string; 
+  baseDosePerKg?: string;       
+  maximumDose?: string;         
+  drugInteractions?: string;    
+  
+  // NEW PEDIATRIC SYRUP MATH FIELDS
+  calcDosePerKg?: number;       // e.g. 25
+  calcContentMg?: number;       // e.g. 125
+  calcVolumeMl?: number;        // e.g. 5
+  
   customFields?: Record<string, string>;
 }
 
@@ -1012,7 +1017,6 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
     const localPatients = getLocalPatients();
     const localMap = new Map(localPatients.map(p => [p.id, p]));
-
     const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });
     if (!error && data) {
       const formatted: Patient[] = data.map((d: any) => {
