@@ -297,6 +297,29 @@ export function AppointmentsPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
+  const handleSendWhatsAppCancellationNotice = (app: AppointmentItem) => {
+    const pat = patients.find((p) => String(p.id) === String(app.patientId));
+    const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${app.patientName}*,\nYour dental appointment scheduled for *${app.date}* at *${app.timeSlot}* has been cancelled / removed from our calendar.\n\nTo re-book at your convenience, please call or WhatsApp us at +91 90678 01333.\n\n📍 Varad Height, Tathagat Chowk, Ambajogai`;
+    
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const handleQuickStatusChange = async (app: AppointmentItem, newStatus: AppointmentItem["status"]) => {
+    const updated: AppointmentItem = { ...app, status: newStatus };
+    const updatedList = appointments.map((a) => (a.id === app.id ? updated : a));
+    setAppointments(updatedList);
+    setViewingAppointment(updated);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("clinic_appointments_changed"));
+    }
+    await upsertAppointmentToCloud(updated);
+  };
+
   const handleConfirmAppointment = async () => {
     if (!selectedPatientId) {
       alert("Error: Strictly Don't allow booking appointment without completing Patient registration process with us.");
@@ -428,26 +451,38 @@ export function AppointmentsPage() {
     setBlockedDates(blockedDates.filter((b) => b.id !== id));
   };
 
-  const handleCancelAppointment = async (id: string) => {
-    if (!confirm("Are you sure you want to cancel this appointment?")) return;
-    const target = appointments.find((a) => a.id === id);
-    if (!target) return;
-    const updated: any = { ...target, status: "Cancelled" as const };
-    await upsertAppointmentToCloud(updated);
-    const updatedApps = await syncAppointmentsFromCloud();
-    setAppointments((updatedApps as any) || []);
-  };
+  // MULTI-SLOT AWARE DELETION
+  const handleDeleteAppointment = async (app: AppointmentItem) => {
+    const siblingSlots = appointments.filter(
+      (a) => a.patientId === app.patientId && a.date === app.date && a.id !== app.id && a.status !== "Cancelled"
+    );
 
-  // NEW: Complete Delete Function with Cloud Synchronization
-  const handleDeleteAppointment = async (id: string) => {
-    if (!confirm("Are you sure you want to permanently remove this appointment from the calendar?")) return;
+    let idsToDelete = [app.id];
+    if (siblingSlots.length > 0) {
+      const allSlotsStr = [app.timeSlot, ...siblingSlots.map((s) => s.timeSlot)].join(", ");
+      const deleteAll = confirm(
+        `This patient has multiple slots booked on ${app.date} (${allSlotsStr}).\n\nClick OK to cancel/remove the entire session, or Cancel to remove ONLY the ${app.timeSlot} slot.`
+      );
+      if (deleteAll) {
+        idsToDelete = [app.id, ...siblingSlots.map((s) => s.id)];
+      }
+    } else {
+      if (!confirm(`Are you sure you want to remove ${app.patientName}'s appointment on ${app.date} (${app.timeSlot})?`)) {
+        return;
+      }
+    }
+
     try {
-      await supabase.from("appointments").delete().eq("id", id);
-      const updated = appointments.filter((a) => a.id !== id);
+      await supabase.from("appointments").delete().in("id", idsToDelete);
+      const updated = appointments.filter((a) => !idsToDelete.includes(a.id));
       setAppointments(updated);
       setViewingAppointment(null);
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
+      }
+
+      if (confirm("Appointment removed. Would you like to notify the patient on WhatsApp?")) {
+        handleSendWhatsAppCancellationNotice(app);
       }
     } catch (e) {
       console.error("Failed to delete appointment:", e);
@@ -918,7 +953,11 @@ export function AppointmentsPage() {
                               <div>
                                 <div className="flex items-center gap-2">
                                   <p className="font-bold text-slate-900 text-xs sm:text-sm">{app.patientName}</p>
-                                  <span className="rounded-md bg-emerald-100/70 text-emerald-800 border border-emerald-200 text-[9px] px-1.5 py-0.5 font-bold">
+                                  <span className={`rounded-md text-[9px] px-1.5 py-0.5 font-bold border ${
+                                    app.status === "Confirmed" ? "bg-emerald-100 text-emerald-800 border-emerald-200" :
+                                    app.status === "Completed" ? "bg-blue-100 text-blue-800 border-blue-200" :
+                                    "bg-amber-100 text-amber-800 border-amber-200"
+                                  }`}>
                                     {app.status}
                                   </span>
                                   <span className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[9px] px-1.5 py-0.5 font-bold">
@@ -956,7 +995,7 @@ export function AppointmentsPage() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteAppointment(app.id)}
+                                  onClick={() => handleDeleteAppointment(app)}
                                   title="Delete Appointment"
                                   className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 cursor-pointer shadow-2xs transition-all"
                                 >
@@ -1157,6 +1196,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
+      {/* RECALL HUB TAB */}
       {activeTab === "recallHub" && (
         <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="p-4 border-b border-slate-100 bg-slate-50/60 flex items-center justify-between">
@@ -1887,30 +1927,57 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* VIEW APPOINTMENT DETAILS MODAL (WITH REMOVE/DELETE BUTTON) */}
+      {/* VIEW APPOINTMENT DETAILS MODAL WITH QUICK STATUS TOGGLE & DELETE */}
       {viewingAppointment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-lg border border-border space-y-3 text-xs">
+          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-lg border border-border space-y-3.5 text-xs">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <h3 className="font-bold text-sm text-foreground">Appointment Details</h3>
               <button type="button" onClick={() => setViewingAppointment(null)} className="text-muted-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <p><span className="text-muted-foreground">Patient:</span> <strong className="text-[13px]">{viewingAppointment.patientName}</strong></p>
               <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{viewingAppointment.registrationId}</span></p>
               <p><span className="text-muted-foreground">Date:</span> <strong>{viewingAppointment.date}</strong></p>
               <p><span className="text-muted-foreground">Time Slot:</span> <span className="font-mono font-bold text-primary">{viewingAppointment.timeSlot}</span></p>
               <p><span className="text-muted-foreground">Purpose:</span> <span>{viewingAppointment.visitType}</span></p>
               <p><span className="text-muted-foreground">Assigned Doctor:</span> <span className="font-bold text-slate-800">{viewingAppointment.assignedDoctor || "Dr. Hrishikesh Ghule"}</span></p>
-              <p><span className="text-muted-foreground">Status:</span> <span className="font-semibold text-primary">{viewingAppointment.status}</span></p>
+              
+              {/* STATUS QUICK-TOGGLE */}
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-muted-foreground">Status:</span>
+                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                  {(["Scheduled", "Confirmed", "Completed", "Cancelled"] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => handleQuickStatusChange(viewingAppointment, st)}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer ${
+                        viewingAppointment.status === st
+                          ? st === "Completed"
+                            ? "bg-blue-600 text-white shadow-2xs"
+                            : st === "Confirmed"
+                            ? "bg-emerald-600 text-white shadow-2xs"
+                            : st === "Cancelled"
+                            ? "bg-rose-600 text-white shadow-2xs"
+                            : "bg-amber-600 text-white shadow-2xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {viewingAppointment.notes && (
                 <p><span className="text-muted-foreground">Notes:</span> <span>{viewingAppointment.notes}</span></p>
               )}
             </div>
             
-            {/* Action Bar with WhatsApp, Reschedule, Delete, and Close Buttons */}
+            {/* Action Bar */}
             <div className="flex flex-col gap-2 pt-2 border-t border-border mt-2">
               <div className="flex items-center justify-between">
                 <button
@@ -1935,7 +2002,7 @@ export function AppointmentsPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDeleteAppointment(viewingAppointment.id)}
+                    onClick={() => handleDeleteAppointment(viewingAppointment)}
                     className="rounded-xl bg-rose-50 text-rose-700 border border-rose-200 px-3 py-1.5 font-bold hover:bg-rose-100 cursor-pointer flex items-center gap-1"
                     title="Remove appointment permanently"
                   >
