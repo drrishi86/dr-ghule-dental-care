@@ -150,9 +150,9 @@ const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
 const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [];
 
 const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
-  { id: "m1", name: "Amoxicillin", type: "Capsule", dosage: "500 mg", strength: "500 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Swallow whole with water", instructions: "Swallow whole with water", therapeuticCategory: "Antibiotic", drugInteractions: "Penicillin allergy, Allopurinol, Oral anticoagulants", baseDosePerKg: "20–40 mg/kg/day divided every 8 hours", maximumDose: "Max 3g/day" },
-  { id: "m2", name: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet", dosage: "625 mg", strength: "625 mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Complete full antibiotic course", instructions: "Complete full antibiotic course", therapeuticCategory: "Antibiotic", drugInteractions: "Avoid with Methotrexate, Warfarin, or Penicillin allergy", baseDosePerKg: "25–45 mg/kg/day in 2 divided doses", maximumDose: "Max 4g/day" },
-  { id: "m3", name: "Metronidazole (Flagyl)", type: "Tablet", dosage: "400 mg", strength: "400 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol completely during treatment", instructions: "Avoid alcohol completely during treatment", therapeuticCategory: "Antibiotic", drugInteractions: "Strict Alcohol contraindication (Disulfiram reaction), Warfarin, Lithium", baseDosePerKg: "15–30 mg/kg/day in 3 divided doses", maximumDose: "Max 4g/day" },
+  { id: "m1", name: "Amoxicillin", type: "Capsule", dosage: "500 mg", strength: "500 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Swallow whole with water", instructions: "Swallow whole with water", therapeuticCategory: "Antibiotic", drugInteractions: "Penicillin allergy, Allopurinol, Oral anticoagulants", baseDosePerKg: "20–40 mg/kg/day divided every 8 hours", maximumDose: "Max 3g/day", calcDosePerKg: 25 },
+  { id: "m2", name: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet", dosage: "625 mg", strength: "625 mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Complete full antibiotic course", instructions: "Complete full antibiotic course", therapeuticCategory: "Antibiotic", drugInteractions: "Avoid with Methotrexate, Warfarin, or Penicillin allergy", baseDosePerKg: "25–45 mg/kg/day in 2 divided doses", maximumDose: "Max 4g/day", calcDosePerKg: 30 },
+  { id: "m3", name: "Metronidazole (Flagyl)", type: "Tablet", dosage: "400 mg", strength: "400 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol completely during treatment", instructions: "Avoid alcohol completely during treatment", therapeuticCategory: "Antibiotic", drugInteractions: "Strict Alcohol contraindication (Disulfiram reaction), Warfarin, Lithium", baseDosePerKg: "15–30 mg/kg/day in 3 divided doses", maximumDose: "Max 4g/day", calcDosePerKg: 20 },
   { id: "m4", name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet", dosage: "100mg + 325mg + 15mg", strength: "100mg + 325mg + 15mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take strictly after meals to avoid gastric irritation", instructions: "Take strictly after meals to avoid gastric irritation", therapeuticCategory: "Analgesic & Anti-inflammatory", drugInteractions: "Avoid in Peptic Ulcer, Asthma, Renal impairment, Anticoagulants", baseDosePerKg: "Not recommended for young children", maximumDose: "Max 2 tablets/day" },
   { id: "m5", name: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet", dosage: "400mg + 325mg", strength: "400mg + 325mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take after food with a full glass of water", instructions: "Take after food with a full glass of water", therapeuticCategory: "Analgesic", drugInteractions: "Avoid with other NSAIDs, Aspirin, Anticoagulants, Peptic ulcer", baseDosePerKg: "Ibuprofen: 5–10 mg/kg/dose every 6–8 hrs", maximumDose: "Max 3200mg Ibuprofen/day" },
   { id: "m6", name: "Sensodent-K", type: "ToothPaste", dosage: "Pea-sized amount", strength: "5% w/w", freq: "1-0-1", frequency: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Apply gently with soft brush, do not rinse vigorously", instructions: "Apply gently with soft brush, do not rinse vigorously", therapeuticCategory: "Desensitizing Toothpaste", drugInteractions: "None", baseDosePerKg: "Topical application only", maximumDose: "N/A" },
@@ -161,7 +161,7 @@ const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
   { id: "m9", name: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash", dosage: "10 ml", strength: "10 ml", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after", instructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after", therapeuticCategory: "Antimicrobial Mouthwash", drugInteractions: "Wait 30 mins after SLS toothpaste before rinsing", baseDosePerKg: "Topical oral rinse (Do not swallow)", maximumDose: "N/A" },
   { id: "m10", name: "Hexigel (Chlorhexidine Gluconate)", type: "Gel", dosage: "1%", strength: "1%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins", instructions: "Apply topically over gums after brushing; do not rinse for 30 mins", therapeuticCategory: "Gum Astringent / Antiseptic Gel", drugInteractions: "Avoid immediate use with anionic toothpaste", baseDosePerKg: "Topical application", maximumDose: "N/A" },
   { id: "m11", name: "Tannic Acid / Pyx Paint", type: "Paint", dosage: "3-4 drops", strength: "5%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Massage gently over bleeding gums with fingertip, leave for 15 mins", instructions: "Massage over bleeding gums", therapeuticCategory: "Gum Astringent Paint", drugInteractions: "None reported", baseDosePerKg: "Topical application", maximumDose: "N/A" },
-  { id: "m12", name: "Dolo 650 (Paracetamol)", type: "Tablet", dosage: "650 mg", strength: "650 mg", freq: "1-0-1", frequency: "1-0-1", duration: "3 days", timing: "After Food", specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", therapeuticCategory: "Analgesic & Antipyretic", drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin", baseDosePerKg: "10–15 mg/kg/dose every 6–8 hours", maximumDose: "Max 4g/day" },
+  { id: "m12", name: "Dolo 650 (Paracetamol)", type: "Tablet", dosage: "650 mg", strength: "650 mg", freq: "1-0-1", frequency: "1-0-1", duration: "3 days", timing: "After Food", specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", therapeuticCategory: "Analgesic & Antipyretic", drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin", baseDosePerKg: "10–15 mg/kg/dose every 6–8 hours", maximumDose: "Max 4g/day", calcDosePerKg: 15 },
   { id: "m13", name: "Clavam Forte Dry Syrup", type: "Syrup", dosage: "400mg/5ml", strength: "400mg/5ml", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Shake well before use", instructions: "Shake well before use", therapeuticCategory: "Antibiotic (Pediatric)", drugInteractions: "None", baseDosePerKg: "25 mg/kg/day divided TID", maximumDose: "Max 2g/day", calcDosePerKg: 25, calcContentMg: 400, calcVolumeMl: 5 },
 ];
 
@@ -1185,8 +1185,8 @@ export function PrescriptionsPage() {
                     <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
                       1. Search / Select Medicine (A–Z) *
                     </label>
-                    <div className="relative">
-                      <Search className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    <div className="relative flex items-center">
+                      <Search className="size-4 absolute left-3 text-slate-400 pointer-events-none" />
                       <input
                         type="text"
                         placeholder="Search by Medicine Name or Clinical Purpose (e.g. Astringent)..."
@@ -1206,12 +1206,21 @@ export function PrescriptionsPage() {
                             setSelectedMed(null);
                           }
                         }}
-                        className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-8 py-2.5 text-xs outline-none focus:border-blue-600 font-bold shadow-2xs text-slate-900 transition-all focus:ring-2 focus:ring-blue-100"
+                        className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-14 py-2.5 text-xs outline-none focus:border-blue-600 font-bold shadow-2xs text-slate-900 transition-all focus:ring-2 focus:ring-blue-100"
                       />
+                      {medSearch && (
+                        <button
+                          type="button"
+                          onClick={resetMedBuilder}
+                          className="absolute right-8 text-slate-400 hover:text-rose-600 cursor-pointer"
+                        >
+                          <X className="size-4" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setIsMedDropdownOpen(!isMedDropdownOpen)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                        className="absolute right-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
                       >
                         <ChevronDown className="size-4" />
                       </button>
@@ -1286,7 +1295,7 @@ export function PrescriptionsPage() {
                     </div>
                     <div>
                       <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-1">
-                        Dosage
+                        Dose Amount (mg / ml / Tab)
                       </label>
                       <input
                         type="text"
@@ -1379,17 +1388,21 @@ export function PrescriptionsPage() {
 
                 {/* NEW: Inline Clinical Reference Card (Hidden from Print) */}
                 {selectedMed && (
-                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-inner space-y-3 mt-3">
-                    <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-                        <Activity className="size-4 text-indigo-600" />
+                  <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 shadow-inner space-y-2 mt-2">
+                    <div className="flex items-center justify-between border-b border-indigo-100 pb-1">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
+                        <Activity className="size-3 text-indigo-600" />
                         Clinical Reference & Dosage Guide (Doctor Only - Not Printed)
                       </span>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-medium text-slate-700">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-[11px] font-medium text-slate-700">
                       <div>
                         <strong className="block text-indigo-900 mb-0.5">Therapeutic Class:</strong>
                         <span>{selectedMed.therapeuticCategory || "—"}</span>
+                      </div>
+                      <div>
+                        <strong className="block text-indigo-900 mb-0.5">Recommended Dose:</strong>
+                        <span>{selectedMed.baseDosePerKg ? selectedMed.baseDosePerKg : (selectedMed.calcDosePerKg ? `${selectedMed.calcDosePerKg} mg/kg/day` : "—")}</span>
                       </div>
                       <div>
                         <strong className="block text-indigo-900 mb-0.5">Max Dose:</strong>
@@ -1403,19 +1416,20 @@ export function PrescriptionsPage() {
                       </div>
                     </div>
 
-                    {/* Pediatric Dose Helper */}
-                    {activePatientWeight && selectedMed.calcDosePerKg && selectedMed.calcContentMg && selectedMed.calcVolumeMl && (
+                    {/* Weight-Based Dose Helper (Universal) */}
+                    {activePatientWeight && selectedMed.calcDosePerKg && (
                       <div className="mt-3 p-3.5 bg-white rounded-xl border border-indigo-100 shadow-2xs relative overflow-hidden">
                         <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
                         <h4 className="font-extrabold text-[11px] text-emerald-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <Calculator className="size-3.5" />
-                          Pediatric Liquid Auto-Calculator
+                          Weight-Based Auto-Calculator
                         </h4>
                         {(() => {
                           const wt = Number(activePatientWeight);
                           const baseDose = selectedMed.calcDosePerKg!;
-                          const contentMg = selectedMed.calcContentMg!;
-                          const volMl = selectedMed.calcVolumeMl!;
+                          const contentMg = selectedMed.calcContentMg;
+                          const volMl = selectedMed.calcVolumeMl;
+                          const isLiquid = !!(contentMg && volMl);
                           
                           let dosesPerDay = 2; // Default BD
                           if (medFrequency.includes("1-1-1") || medFrequency.toLowerCase().includes("tid")) dosesPerDay = 3;
@@ -1424,8 +1438,16 @@ export function PrescriptionsPage() {
 
                           const dailyDoseMg = wt * baseDose;
                           const singleDoseMg = dailyDoseMg / dosesPerDay;
-                          const calculatedVolume = (singleDoseMg / contentMg) * volMl;
-                          const safeVolume = calculatedVolume > 0 ? calculatedVolume.toFixed(1) : "0.0";
+                          
+                          let finalDisplay = `${singleDoseMg.toFixed(0)} mg`;
+                          let finalDosageValue = finalDisplay;
+
+                          if (isLiquid) {
+                            const calculatedVolume = (singleDoseMg / contentMg!) * volMl!;
+                            const safeVolume = calculatedVolume > 0 ? calculatedVolume.toFixed(1) : "0.0";
+                            finalDisplay = `${safeVolume} ml`;
+                            finalDosageValue = finalDisplay;
+                          }
 
                           return (
                             <div className="space-y-2.5">
@@ -1438,22 +1460,24 @@ export function PrescriptionsPage() {
                                   <span className="block text-slate-500 mb-0.5">Target Single Dose ({dosesPerDay}x/day)</span>
                                   <strong className="text-indigo-700">{singleDoseMg.toFixed(0)} mg</strong>
                                 </div>
-                                <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
-                                  <span className="block text-slate-500 mb-0.5">Formulation</span>
-                                  <strong className="text-slate-800">{contentMg} mg / {volMl} ml</strong>
-                                </div>
+                                {isLiquid && (
+                                  <div className="bg-slate-50 p-2 rounded-lg border border-slate-100">
+                                    <span className="block text-slate-500 mb-0.5">Formulation</span>
+                                    <strong className="text-slate-800">{contentMg} mg / {volMl} ml</strong>
+                                  </div>
+                                )}
                                 <div className="bg-emerald-50 p-2 rounded-lg border border-emerald-100">
-                                  <span className="block text-emerald-600 mb-0.5 font-bold">Calculated Volume</span>
-                                  <strong className="text-emerald-800 text-sm">{safeVolume} ml</strong>
+                                  <span className="block text-emerald-600 mb-0.5 font-bold">Calculated {isLiquid ? "Volume" : "Dose"}</span>
+                                  <strong className="text-emerald-800 text-sm">{finalDisplay}</strong>
                                 </div>
                               </div>
                               <button
                                 type="button"
-                                onClick={() => setMedDosage(`${safeVolume} ml`)}
+                                onClick={() => setMedDosage(finalDosageValue)}
                                 className="mt-1 inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-4 py-2 text-[11px] font-bold shadow-sm cursor-pointer transition-all active:scale-95"
                               >
                                 <Check className="size-3.5" />
-                                Apply {safeVolume} ml to Dosage
+                                Apply {finalDisplay} to Dose
                               </button>
                             </div>
                           );
@@ -1462,7 +1486,7 @@ export function PrescriptionsPage() {
                     )}
                     
                     {/* Legacy Text-based Auto-Calculate Fallback (for non-liquid or older entries) */}
-                    {activePatientWeight && selectedMed.baseDosePerKg && (!selectedMed.calcDosePerKg || !selectedMed.calcContentMg) && (
+                    {activePatientWeight && selectedMed.baseDosePerKg && !selectedMed.calcDosePerKg && (
                       <div className="mt-2">
                         <button
                           type="button"
@@ -1512,7 +1536,7 @@ export function PrescriptionsPage() {
                     <thead className="border-b border-slate-100 text-slate-500 uppercase text-[10px] font-bold">
                       <tr>
                         <th className="px-4 py-2.5 w-10 text-center">#</th>
-                        <th className="px-4 py-2.5">Medication & Dosage</th>
+                        <th className="px-4 py-2.5">Medication & Dose Amount</th>
                         <th className="px-4 py-2.5">Frequency</th>
                         <th className="px-4 py-2.5">Duration</th>
                         <th className="px-4 py-2.5">Instructions</th>
@@ -1751,7 +1775,7 @@ export function PrescriptionsPage() {
                       <th className="p-2 text-center w-8">#</th>
                       <th className="p-2 w-20">Type</th>
                       <th className="p-2">Medication</th>
-                      <th className="p-2 w-24">Dosage</th>
+                      <th className="p-2 w-24">Dose Amount</th>
                       <th className="p-2 w-20">Frequency</th>
                       <th className="p-2 w-20">Duration</th>
                       <th className="p-2">Instructions</th>
