@@ -43,7 +43,9 @@ import {
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
-  syncEpisodesFromCloud
+  syncEpisodesFromCloud,
+  DEFAULT_MASTER_MEDICINES,
+  MasterMedicineRecord
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -100,41 +102,41 @@ export interface MedicineMasterItem {
 // ---------------------------------------------------------
 // 1-CLICK PRESCRIPTION KITS DEFINITION
 // ---------------------------------------------------------
-const PRESCRIPTION_KITS: { id: string; name: string; items: PrescriptionItem[] }[] = [
+const PRESCRIPTION_KITS: { id: string; name: string; items: any[] }[] = [
   {
     id: "kit_extraction",
     name: "Extraction / Surgery",
     items: [
-      { medicineName: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet" as any, dosage: "625 mg", frequency: "1-0-1", duration: "5 days", instructions: "After Food, Complete full antibiotic course" },
-      { medicineName: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet" as any, dosage: "100mg + 325mg + 15mg", frequency: "1-0-1", duration: "5 days", instructions: "After Food" },
-      { medicineName: "Omee (Omeprazole)", type: "Capsule" as any, dosage: "20 mg", frequency: "1-0-0", duration: "5 days", instructions: "Before Food, Take 30 mins before morning meal" },
-      { medicineName: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash" as any, dosage: "10 ml", frequency: "1-0-1", duration: "7 days", instructions: "After Food, Start 24hrs after extraction. Do not spit vigorously." }
+      { medicineName: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet" as any, dosage: "625 mg", frequency: "1-0-1", timing: "After Food", duration: "5 days", instructions: "Complete full antibiotic course" },
+      { medicineName: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet" as any, dosage: "100mg + 325mg + 15mg", frequency: "1-0-1", timing: "After Food", duration: "5 days", instructions: "" },
+      { medicineName: "Omee (Omeprazole)", type: "Capsule" as any, dosage: "20 mg", frequency: "1-0-0", timing: "Before Food", duration: "5 days", instructions: "Take 30 mins before morning meal" },
+      { medicineName: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash" as any, dosage: "10 ml", frequency: "1-0-1", timing: "After Food", duration: "7 days", instructions: "Start 24hrs after extraction. Do not spit vigorously." }
     ]
   },
   {
     id: "kit_pulpitis",
     name: "Acute Pulpitis / Severe Pain",
     items: [
-      { medicineName: "Amoxicillin", type: "Capsule" as any, dosage: "500 mg", frequency: "1-1-1", duration: "5 days", instructions: "After Food, Swallow whole with water" },
-      { medicineName: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet" as any, dosage: "400mg + 325mg", frequency: "1-0-1", duration: "3 days", instructions: "After Food" },
-      { medicineName: "Pan-D (Pantoprazole + Domperidone)", type: "Capsule" as any, dosage: "40 mg", frequency: "1-0-0", duration: "5 days", instructions: "Before Food, Take 30 mins before breakfast" }
+      { medicineName: "Amoxicillin", type: "Capsule" as any, dosage: "500 mg", frequency: "1-1-1", timing: "After Food", duration: "5 days", instructions: "Swallow whole with water" },
+      { medicineName: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet" as any, dosage: "400mg + 325mg", frequency: "1-0-1", timing: "After Food", duration: "3 days", instructions: "" },
+      { medicineName: "Pan-D (Pantoprazole + Domperidone)", type: "Capsule" as any, dosage: "40 mg", frequency: "1-0-0", timing: "Before Food", duration: "5 days", instructions: "Take 30 mins before breakfast" }
     ]
   },
   {
     id: "kit_perio",
     name: "Gingivitis / Perio",
     items: [
-      { medicineName: "Metronidazole (Flagyl)", type: "Tablet" as any, dosage: "400 mg", frequency: "1-1-1", duration: "5 days", instructions: "After Food, Avoid alcohol completely" },
-      { medicineName: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash" as any, dosage: "10 ml", frequency: "1-0-1", duration: "14 days", instructions: "After Food, Rinse undiluted for 1 min twice daily" },
-      { medicineName: "Hexigel (Chlorhexidine Gluconate)", type: "Gel" as any, dosage: "1%", frequency: "1-0-1", duration: "14 days", instructions: "After Food, Apply topically over gums after brushing" }
+      { medicineName: "Metronidazole (Flagyl)", type: "Tablet" as any, dosage: "400 mg", frequency: "1-1-1", timing: "After Food", duration: "5 days", instructions: "Avoid alcohol completely" },
+      { medicineName: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash" as any, dosage: "10 ml", frequency: "1-0-1", timing: "After Food", duration: "14 days", instructions: "Rinse undiluted for 1 min twice daily" },
+      { medicineName: "Hexigel (Chlorhexidine Gluconate)", type: "Gel" as any, dosage: "1%", frequency: "1-0-1", timing: "After Food", duration: "14 days", instructions: "Apply topically over gums after brushing" }
     ]
   },
   {
     id: "kit_pedo",
     name: "Pediatric (Child) Infection",
     items: [
-      { medicineName: "Clavam Forte Dry Syrup", type: "Syrup" as any, dosage: "400mg/5ml", frequency: "1-1-1", duration: "5 days", instructions: "After Food, Shake well before use" },
-      { medicineName: "Meftagesic DS", type: "Syrup" as any, dosage: "100mg/5ml", frequency: "1-1-1", duration: "3 days", instructions: "After Food, SOS for pain or fever" }
+      { medicineName: "Clavam Forte Dry Syrup", type: "Syrup" as any, dosage: "400mg/5ml", frequency: "1-1-1", timing: "After Food", duration: "5 days", instructions: "Shake well before use" },
+      { medicineName: "Meftagesic DS", type: "Syrup" as any, dosage: "100mg/5ml", frequency: "1-1-1", timing: "After Food", duration: "3 days", instructions: "SOS for pain or fever" }
     ]
   }
 ];
@@ -147,93 +149,6 @@ const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
 };
 
 const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [];
-
-// Synchronized Master Library to mirror master-entries.tsx
-const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
-  { id: "m1", name: "Velclav 625", type: "Tablet", dosage: "625 mg", strength: "Amoxicillin 500 mg + Clavulanic Acid 125 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food at the start of a meal to minimize gastrointestinal upset.", therapeuticCategory: "Antibiotic", baseDosePerKg: "25 to 45 mg/kg/day (Amoxicillin component, divided doses)", maximumDose: "90 mg/kg/day (Amoxicillin component); Max adult: 2,000 mg/day", drugInteractions: "Oral anticoagulants, oral contraceptives, allopurinol", customFields: { sideEffects: "Diarrhea, nausea, skin rash, candidiasis" } },
-  { id: "m2", name: "Clavam 625", type: "Tablet", dosage: "625 mg", strength: "Amoxicillin 500 mg + Clavulanic Acid 125 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food at the start of a meal to minimize gastrointestinal upset.", therapeuticCategory: "Antibiotic", baseDosePerKg: "25 to 45 mg/kg/day (Amoxicillin component, divided doses)", maximumDose: "90 mg/kg/day (Amoxicillin component); Max adult: 2,000 mg/day", drugInteractions: "Oral anticoagulants, oral contraceptives, allopurinol", customFields: { sideEffects: "Diarrhea, nausea, skin rash, candidiasis" } },
-  { id: "m3", name: "Clavam XR", type: "Tablet", dosage: "1062.5 mg", strength: "Amoxicillin 1000 mg + Clavulanic Acid 62.5 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Swallow whole; do not chew, crush, or divide extended-release tablets.", therapeuticCategory: "Antibiotic", baseDosePerKg: "Not recommended for pediatric patients (< 18 years)", maximumDose: "Max adult: 2,000 mg of amoxicillin component per day", drugInteractions: "Oral anticoagulants, probenecid", customFields: { sideEffects: "Diarrhea, abdominal discomfort, vaginitis" } },
-  { id: "m4", name: "Clavam 1G", type: "Tablet", dosage: "1000 mg", strength: "Amoxicillin 875 mg + Clavulanic Acid 125 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food to reduce GI irritation; complete full course.", therapeuticCategory: "Antibiotic", baseDosePerKg: "25 to 45 mg/kg/day (Amoxicillin component)", maximumDose: "90 mg/kg/day (Amoxicillin component); Max adult: 2,000 mg/day", drugInteractions: "Oral anticoagulants, oral contraceptives", customFields: { sideEffects: "Diarrhea, nausea, skin rash, candidiasis" } },
-  { id: "m5", name: "Clavam Forte DT", type: "Tablet", dosage: "457 mg", strength: "Amoxicillin 400 mg + Clavulanic Acid 57 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Disperse completely in a teaspoon of water before administration.", therapeuticCategory: "Antibiotic", baseDosePerKg: "25 to 45 mg/kg/day (Amoxicillin component)", maximumDose: "90 mg/kg/day (Amoxicillin component)", drugInteractions: "Anticoagulants, oral contraceptives", customFields: { sideEffects: "Nausea, loose stools, hypersensitivity rash" } },
-  { id: "m6", name: "Clavam 375", type: "Tablet", dosage: "375 mg", strength: "Amoxicillin 250 mg + Clavulanic Acid 125 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food at the start of a meal.", therapeuticCategory: "Antibiotic", baseDosePerKg: "25 to 45 mg/kg/day (Amoxicillin component)", maximumDose: "90 mg/kg/day (Amoxicillin component); Max adult: 2,000 mg/day", drugInteractions: "Oral anticoagulants, oral contraceptives", customFields: { sideEffects: "Diarrhea, nausea, skin rash" } },
-  { id: "m7", name: "Clavam DT", type: "Tablet", dosage: "228.5 mg", strength: "Amoxicillin 200 mg + Clavulanic Acid 28.5 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Disperse completely in a teaspoon of water before administration.", therapeuticCategory: "Antibiotic", baseDosePerKg: "25 to 45 mg/kg/day (Amoxicillin component)", maximumDose: "90 mg/kg/day (Amoxicillin component)", drugInteractions: "Anticoagulants, oral contraceptives", customFields: { sideEffects: "Nausea, loose stools, hypersensitivity rash" } },
-  { id: "m8", name: "Amoxclav KT-DT", type: "Tablet", dosage: "Standard", strength: "Amoxicillin + Clavulanic Acid + Ketorolac", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take strictly after food to mitigate gastric irritation from the NSAID component.", therapeuticCategory: "Antibiotic + Analgesic", baseDosePerKg: "Based on antibiotic component (25-45 mg/kg/day)", maximumDose: "Max adult limits set by NSAID and antibiotic components", drugInteractions: "Other NSAIDs, anticoagulants, ACE inhibitors", customFields: { sideEffects: "Gastric irritation, nausea, dizziness, diarrhea" } },
-  { id: "m9", name: "Chymorol Forte", type: "Tablet", dosage: "Standard", strength: "Trypsin-Chymotrypsin (50,000 AU)", freq: "1-1-1", duration: "5 days", timing: "Before Food", specificInstructions: "Take on an empty stomach (at least 30 minutes before meals) for optimal enzyme absorption.", therapeuticCategory: "Proteolytic Anti-inflammatory Enzyme", baseDosePerKg: "Not typically used in small children", maximumDose: "Max adult: 3 to 4 tablets daily", drugInteractions: "Anticoagulants (may enhance bleeding tendencies)", customFields: { sideEffects: "Mild gastrointestinal upset, rare allergic manifestations" } },
-  { id: "m10", name: "Chymoral Plus", type: "Tablet", dosage: "Standard", strength: "Trypsin-Chymotrypsin + Diclofenac Potassium", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with or after food to prevent gastric upset.", therapeuticCategory: "Analgesic / Anti-inflammatory", baseDosePerKg: "Not recommended for pediatric use", maximumDose: "Max adult limits set by NSAID component", drugInteractions: "Anticoagulants, other NSAIDs", customFields: { sideEffects: "Gastric discomfort, nausea, dizziness" } },
-  { id: "m11", name: "Chymoral-AP", type: "Tablet", dosage: "Standard", strength: "Trypsin-Chymotrypsin + Aceclofenac + Paracetamol", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food. Swallow whole, do not crush.", therapeuticCategory: "Analgesic / Anti-inflammatory", baseDosePerKg: "Not recommended for pediatric use", maximumDose: "Max adult limits set by components", drugInteractions: "Anticoagulants, other NSAIDs", customFields: { sideEffects: "Gastric irritation, nausea, allergic reactions" } },
-  { id: "m12", name: "Tolyb", type: "Tablet", dosage: "150 mg", strength: "Tolperisone Hydrochloride 150 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take after meals to reduce potential hypotensive effects.", therapeuticCategory: "Skeletal Muscle Relaxant", baseDosePerKg: "Not recommended for routine pediatric use", maximumDose: "Max adult: 450 mg/day", drugInteractions: "Other muscle relaxants, antihypertensives", customFields: { sideEffects: "Weakness, muscle hypotonia, hypotension, dizziness" } },
-  { id: "m13", name: "Cefixzime 200", type: "Tablet", dosage: "200 mg", strength: "Cefixime 200 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Complete full course even if initial symptoms improve.", therapeuticCategory: "Antibiotic", baseDosePerKg: "8 mg/kg/day single dose or divided in two", maximumDose: "12 mg/kg/day; Max adult: 400 mg/day", drugInteractions: "Anticoagulants, carbamazepine", customFields: { sideEffects: "Diarrhea, abdominal pain, dyspepsia, nausea" } },
-  { id: "m14", name: "Cefig 200 CV", type: "Tablet", dosage: "325 mg", strength: "Cefixime 200 mg + Clavulanic Acid 125 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food to enhance absorption and reduce GI side effects.", therapeuticCategory: "Antibiotic", baseDosePerKg: "8 mg/kg/day (Cefixime component)", maximumDose: "Max adult: 400 mg Cefixime daily", drugInteractions: "Anticoagulants, carbamazepine", customFields: { sideEffects: "Diarrhea, nausea, abdominal discomfort" } },
-  { id: "m15", name: "Gum-P", type: "Paint", dosage: "Apply 2-3 times/day", strength: "Chlorhexidine Gluconate + Metronidazole", freq: "1-1-1", duration: "7 days", timing: "Anytime", specificInstructions: "Massage into spongy or bleeding gums; spit out excess and do not rinse immediately.", therapeuticCategory: "Antimicrobial / Anti-inflammatory", baseDosePerKg: "Topical application", maximumDose: "Local use only", drugInteractions: "Local interactions minimal", customFields: { sideEffects: "Temporary staining of teeth, mild local irritation" } },
-  { id: "m16", name: "Stolin", type: "Paint", dosage: "Apply 2-3 times/day", strength: "Tannic Acid + Iodine formulation", freq: "1-1-1", duration: "7 days", timing: "Anytime", specificInstructions: "Massage into bleeding or spongy gums; spit out excess and do not rinse immediately.", therapeuticCategory: "Astringent / Antiseptic", baseDosePerKg: "Topical application", maximumDose: "Local use only", drugInteractions: "Iodine sensitivity considerations", customFields: { sideEffects: "Temporary staining of teeth, mild local irritation" } },
-  { id: "m17", name: "Grab 20", type: "Tablet", dosage: "20 mg", strength: "Pantoprazole 20 mg", freq: "1-0-0", duration: "5 days", timing: "Before Food", specificInstructions: "Take 30–60 minutes before breakfast for optimal acid suppression.", therapeuticCategory: "Proton Pump Inhibitor (PPI)", baseDosePerKg: "1 mg/kg/day (older children/adolescents if indicated)", maximumDose: "Max adult: 40 mg to 80 mg/day", drugInteractions: "Ketoconazole, warfarin, methotrexate", customFields: { sideEffects: "Headache, diarrhea, flatulence, abdominal pain" } },
-  { id: "m18", name: "Pan 20", type: "Tablet", dosage: "20 mg", strength: "Pantoprazole 20 mg", freq: "1-0-0", duration: "5 days", timing: "Before Food", specificInstructions: "Take 30–60 minutes before breakfast for optimal acid suppression.", therapeuticCategory: "Proton Pump Inhibitor (PPI)", baseDosePerKg: "1 mg/kg/day (older children/adolescents if indicated)", maximumDose: "Max adult: 40 mg to 80 mg/day", drugInteractions: "Ketoconazole, warfarin, methotrexate", customFields: { sideEffects: "Headache, diarrhea, flatulence, abdominal pain" } },
-  { id: "m19", name: "Pan 40", type: "Tablet", dosage: "40 mg", strength: "Pantoprazole 40 mg", freq: "1-0-0", duration: "5 days", timing: "Before Food", specificInstructions: "Take 30–60 minutes before breakfast for optimal acid suppression.", therapeuticCategory: "Proton Pump Inhibitor (PPI)", baseDosePerKg: "1 mg/kg/day (older children/adolescents if indicated)", maximumDose: "Max adult: 40 mg to 80 mg/day", drugInteractions: "Ketoconazole, warfarin, methotrexate", customFields: { sideEffects: "Headache, diarrhea, flatulence, abdominal pain" } },
-  { id: "m20", name: "Pan-D", type: "Capsule", dosage: "40mg + 30mg", strength: "Pantoprazole 40 mg + Domperidone 30 mg", freq: "1-0-0", duration: "5 days", timing: "Before Food", specificInstructions: "Swallow whole; take prior to the first meal of the day.", therapeuticCategory: "PPI + Prokinetic", baseDosePerKg: "Not standard for young pediatric patients", maximumDose: "Max adult: 1 capsule daily", drugInteractions: "Ketoconazole, erythromycin, QT-prolonging drugs", customFields: { sideEffects: "Dry mouth, headache, diarrhea, hyperprolactinemia" } },
-  { id: "m21", name: "Grazole DSR", type: "Capsule", dosage: "40mg + 30mg", strength: "Pantoprazole 40 mg + Domperidone 30 mg (Sustained Release)", freq: "1-0-0", duration: "5 days", timing: "Before Food", specificInstructions: "Swallow whole; take prior to the first meal of the day.", therapeuticCategory: "PPI + Prokinetic", baseDosePerKg: "Not standard for young pediatric patients", maximumDose: "Max adult: 1 capsule daily", drugInteractions: "Ketoconazole, erythromycin, QT-prolonging drugs", customFields: { sideEffects: "Dry mouth, headache, diarrhea, hyperprolactinemia" } },
-  { id: "m22", name: "Zerodol-PG 200/75 SR", type: "Tablet", dosage: "275 mg", strength: "Aceclofenac 200 mg + Pregabalin 75 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Used for dental neuropathic pain; follow precise dosing intervals.", therapeuticCategory: "Analgesic / Neuropathic Pain Agent", baseDosePerKg: "Not indicated for pediatric practice", maximumDose: "Max adult: 1 tablet daily (SR formulation)", drugInteractions: "Opioids, CNS depressants, ACE inhibitors", customFields: { sideEffects: "Dizziness, somnolence, peripheral edema, dry mouth" } },
-  { id: "m23", name: "Zerodol TC", type: "Tablet", dosage: "Standard", strength: "Aceclofenac 100 mg + Paracetamol 325 mg + Trypsin-Chymotrypsin 150,000 AU", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Swallow whole with water; avoid breaking or crushing.", therapeuticCategory: "Analgesic / Anti-inflammatory / Enzyme", baseDosePerKg: "Not recommended for pediatric use", maximumDose: "Max adult: 200 mg aceclofenac daily limit", drugInteractions: "Anticoagulants, other NSAIDs", customFields: { sideEffects: "Gastric discomfort, allergic reactions, nausea" } },
-  { id: "m24", name: "Zerodol-MR", type: "Tablet", dosage: "Standard", strength: "Aceclofenac 100 mg + Paracetamol 325 mg + Chlorzoxazone 250 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "May cause drowsiness; avoid driving or operating heavy machinery.", therapeuticCategory: "Analgesic / Skeletal Muscle Relaxant", baseDosePerKg: "Not recommended for pediatric use", maximumDose: "Max adult: 3 tablets daily", drugInteractions: "CNS depressants, alcohol, sedatives", customFields: { sideEffects: "Drowsiness, dizziness, nausea, lightheadedness" } },
-  { id: "m25", name: "Zerodol-SP", type: "Tablet", dosage: "Standard", strength: "Aceclofenac 100 mg + Paracetamol 325 mg + Serratiopeptidase 15 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with or immediately after food to prevent gastric mucosal damage.", therapeuticCategory: "Analgesic / NSAID / Anti-inflammatory", baseDosePerKg: "Not recommended for pediatric use", maximumDose: "Max adult: 200 mg aceclofenac daily", drugInteractions: "Anticoagulants, antihypertensives, other NSAIDs", customFields: { sideEffects: "Gastric ulceration, heartburn, nausea, dizziness" } },
-  { id: "m26", name: "Zerodol-S", type: "Tablet", dosage: "115 mg", strength: "Aceclofenac 100 mg + Serratiopeptidase 15 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with or immediately after food to prevent gastric mucosal damage.", therapeuticCategory: "Analgesic / NSAID / Anti-inflammatory", baseDosePerKg: "Not recommended for pediatric use", maximumDose: "Max adult: 200 mg aceclofenac daily", drugInteractions: "Anticoagulants, antihypertensives, other NSAIDs", customFields: { sideEffects: "Gastric ulceration, heartburn, nausea, dizziness" } },
-  { id: "m27", name: "Zerodol-P", type: "Tablet", dosage: "425 mg", strength: "Aceclofenac 100 mg + Paracetamol 325 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with or immediately after food to prevent gastric mucosal damage.", therapeuticCategory: "Analgesic / NSAID / Antipyretic", baseDosePerKg: "Not recommended for pediatric use", maximumDose: "Max adult: 200 mg aceclofenac daily", drugInteractions: "Anticoagulants, antihypertensives, other NSAIDs", customFields: { sideEffects: "Gastric ulceration, heartburn, nausea, dizziness" } },
-  { id: "m28", name: "Zerodol", type: "Tablet", dosage: "100 mg", strength: "Aceclofenac 100 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with or immediately after food to prevent gastric mucosal damage.", therapeuticCategory: "Analgesic / NSAID", baseDosePerKg: "Not recommended for pediatric use", maximumDose: "Max adult: 200 mg/day", drugInteractions: "Anticoagulants, antihypertensives, other NSAIDs", customFields: { sideEffects: "Gastric ulceration, heartburn, nausea, dizziness" } },
-  { id: "m29", name: "Zerodol TH4", type: "Tablet", dosage: "104 mg", strength: "Aceclofenac 100 mg + Thiocolchicoside 4 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Short-term management only (max 5–7 days) for acute TMJ or masticatory muscle spasms.", therapeuticCategory: "Analgesic / Muscle Relaxant", baseDosePerKg: "Not recommended for children", maximumDose: "Max adult: 16 mg of thiocolchicoside daily", drugInteractions: "Skeletal muscle relaxants, anticoagulants", customFields: { sideEffects: "Diarrhea, stomach pain, drowsiness, skin reactions" } },
-  { id: "m30", name: "Zerodol TH8", type: "Tablet", dosage: "108 mg", strength: "Aceclofenac 100 mg + Thiocolchicoside 8 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Short-term management only (max 5–7 days) for acute TMJ or masticatory muscle spasms.", therapeuticCategory: "Analgesic / Muscle Relaxant", baseDosePerKg: "Not recommended for children", maximumDose: "Max adult: 16 mg of thiocolchicoside daily", drugInteractions: "Skeletal muscle relaxants, anticoagulants", customFields: { sideEffects: "Diarrhea, stomach pain, drowsiness, skin reactions" } },
-  { id: "m31", name: "Zerodol TH Max", type: "Tablet", dosage: "208 mg", strength: "Aceclofenac 200 mg + Thiocolchicoside 8 mg", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Short-term management only (max 5–7 days) for acute TMJ or masticatory muscle spasms.", therapeuticCategory: "Analgesic / Muscle Relaxant", baseDosePerKg: "Not recommended for children", maximumDose: "Max adult: 16 mg of thiocolchicoside daily", drugInteractions: "Skeletal muscle relaxants, anticoagulants", customFields: { sideEffects: "Diarrhea, stomach pain, drowsiness, skin reactions" } },
-  { id: "m32", name: "Brufen 400", type: "Tablet", dosage: "400 mg", strength: "Ibuprofen 400 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Always consume with food or milk to safeguard gastric lining.", therapeuticCategory: "Analgesic / NSAID / Antipyretic", baseDosePerKg: "5 to 10 mg/kg/dose (Ibuprofen component)", maximumDose: "40 mg/kg/day; Max adult: 2,400 mg/day", drugInteractions: "Aspirin, anticoagulants, antihypertensives", customFields: { sideEffects: "Gastric irritation, heartburn, dizziness, fluid retention" } },
-  { id: "m33", name: "Brufen 600", type: "Tablet", dosage: "600 mg", strength: "Ibuprofen 600 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Always consume with food or milk to safeguard gastric lining.", therapeuticCategory: "Analgesic / NSAID / Antipyretic", baseDosePerKg: "5 to 10 mg/kg/dose (Ibuprofen component)", maximumDose: "40 mg/kg/day; Max adult: 2,400 mg/day", drugInteractions: "Aspirin, anticoagulants, antihypertensives", customFields: { sideEffects: "Gastric irritation, heartburn, dizziness, fluid retention" } },
-  { id: "m34", name: "Combiflam", type: "Tablet", dosage: "Standard", strength: "Ibuprofen 400 mg + Paracetamol 325 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Always consume with food or milk to safeguard gastric lining.", therapeuticCategory: "Analgesic / NSAID / Antipyretic", baseDosePerKg: "5 to 10 mg/kg/dose (Ibuprofen component)", maximumDose: "Max adult: 2,400 mg ibuprofen daily", drugInteractions: "Aspirin, anticoagulants, antihypertensives", customFields: { sideEffects: "Gastric irritation, heartburn, dizziness, fluid retention" } },
-  { id: "m35", name: "Dolonex-DT 20mg", type: "Tablet", dosage: "20 mg", strength: "Piroxicam 20 mg", freq: "1-0-0", duration: "5 days", timing: "After Food", specificInstructions: "Dissolve in water; take with food. Long half-life allows single daily dosing.", therapeuticCategory: "Analgesic / NSAID", baseDosePerKg: "Restricted use in pediatrics", maximumDose: "Max adult: 20 mg/day", drugInteractions: "Oral anticoagulants, lithium, diuretics", customFields: { sideEffects: "Peptic ulceration, gastrointestinal bleeding, edema" } },
-  { id: "m36", name: "Levocet-M", type: "Tablet", dosage: "15 mg", strength: "Levocetirizine 5 mg + Montelukast 10 mg", freq: "0-0-1", duration: "5 days", timing: "Anytime", specificInstructions: "Administer at bedtime due to possible mild sedative effects.", therapeuticCategory: "Antihistamine / Antileukotriene", baseDosePerKg: "0.125 mg/kg/day (Levocetirizine component for pediatric brackets)", maximumDose: "Max adult: 1 tablet/day", drugInteractions: "Theophylline, ritonavir", customFields: { sideEffects: "Drowsiness, dry mouth, fatigue, headache" } },
-  { id: "m37", name: "Neurobion Forte", type: "Tablet", dosage: "Standard", strength: "Vitamin B-Complex (B1, B6, B12)", freq: "1-0-1", duration: "1 Month", timing: "After Food", specificInstructions: "Safe adjunct for neuralgias and post-extraction nerve healing; take with meals.", therapeuticCategory: "Nutritional Supplement / Neurotonic", baseDosePerKg: "Dependent on therapeutic requirement", maximumDose: "Max adult: 2 to 3 tablets daily", drugInteractions: "L-dopa", customFields: { sideEffects: "Rare; bright yellow discoloration of urine (riboflavin)" } },
-  { id: "m38", name: "Den-Tonic", type: "Gel", dosage: "Apply 3-4 times/day", strength: "Natural Extracts / Salicylate formulation", freq: "1-1-1", duration: "As needed (SOS)", timing: "Anytime", specificInstructions: "Gently massage onto painful eruption sites, ulcers, or post-orthodontic friction spots.", therapeuticCategory: "Analgesic / Soothing Gel", baseDosePerKg: "Local application", maximumDose: "Local application", drugInteractions: "Anticoagulants", customFields: { sideEffects: "Mild local irritation or burning sensation" } },
-  { id: "m39", name: "Lycopene Plus", type: "Capsule", dosage: "Standard", strength: "Lycopene + Multivitamins + Antioxidants", freq: "1-0-0", duration: "1 Month", timing: "After Food", specificInstructions: "Useful in management of oral submucous fibrosis (OSMF) and tissue healing.", therapeuticCategory: "Nutritional Supplement / Antioxidant", baseDosePerKg: "As per practitioner discretion", maximumDose: "Local nutritional daily limits", drugInteractions: "None significant", customFields: { sideEffects: "Mild gastric intolerance" } },
-  { id: "m40", name: "Multi-Fibro", type: "Capsule", dosage: "Standard", strength: "Antioxidants + Multivitamins", freq: "1-0-0", duration: "1 Month", timing: "After Food", specificInstructions: "Useful in management of oral submucous fibrosis (OSMF) and tissue healing.", therapeuticCategory: "Nutritional Supplement / Antioxidant", baseDosePerKg: "As per practitioner discretion", maximumDose: "Local nutritional daily limits", drugInteractions: "None significant", customFields: { sideEffects: "Mild gastric intolerance" } },
-  { id: "m41", name: "Toco-Fibro", type: "Capsule", dosage: "Standard", strength: "Tocopherol (Vitamin E) + Antioxidants", freq: "1-0-0", duration: "1 Month", timing: "After Food", specificInstructions: "Useful in management of oral submucous fibrosis (OSMF) and tissue healing.", therapeuticCategory: "Nutritional Supplement / Antioxidant", baseDosePerKg: "As per practitioner discretion", maximumDose: "Local nutritional daily limits", drugInteractions: "Anticoagulants (high doses)", customFields: { sideEffects: "Mild gastric intolerance" } },
-  { id: "m42", name: "Turbocort", type: "Paint", dosage: "Apply locally", strength: "Budesonide", freq: "SOS", duration: "As needed (SOS)", timing: "Anytime", specificInstructions: "Rinse mouth with water after application/inhalation to prevent candidiasis.", therapeuticCategory: "Corticosteroid / Anti-inflammatory", baseDosePerKg: "Topical local application", maximumDose: "Local application limits", drugInteractions: "CYP3A4 inhibitors", customFields: { sideEffects: "Oral candidiasis, hoarseness" } },
-  { id: "m43", name: "Perio Rexidine", type: "Mouthwash", dosage: "10 ml", strength: "Chlorhexidine Gluconate 0.2% w/v", freq: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Do not rinse with water immediately after spitting; avoid eating for 30 minutes.", therapeuticCategory: "Antiseptic / Antimicrobial", baseDosePerKg: "Topical oral application only", maximumDose: "Local use limits apply", drugInteractions: "Fluoride toothpastes (maintain 30-min gap)", customFields: { sideEffects: "Tooth staining, altered taste, calculus accumulation" } },
-  { id: "m44", name: "Perio Rexidine SRS", type: "Mouthwash", dosage: "10 ml", strength: "Chlorhexidine Gluconate 0.2% w/v (Special sustained release)", freq: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Do not rinse with water immediately after spitting; avoid eating for 30 minutes.", therapeuticCategory: "Antiseptic / Antimicrobial", baseDosePerKg: "Topical oral application only", maximumDose: "Local use limits apply", drugInteractions: "Fluoride toothpastes (maintain 30-min gap)", customFields: { sideEffects: "Tooth staining, altered taste, calculus accumulation" } },
-  { id: "m45", name: "Perishield", type: "Mouthwash", dosage: "10 ml", strength: "Chlorhexidine Gluconate + Fluoride", freq: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Swish around teeth for 1 minute; spit out and do not rinse.", therapeuticCategory: "Antiseptic / Cariostatic", baseDosePerKg: "Topical application", maximumDose: "Local use limits", drugInteractions: "None significant", customFields: { sideEffects: "Tooth staining, altered taste perception" } },
-  { id: "m46", name: "Betadine", type: "Mouthwash", dosage: "10 ml", strength: "Povidone-Iodine 2% w/v", freq: "1-1-1", duration: "5 days", timing: "Anytime", specificInstructions: "Do not swallow; useful for pre-procedural antiseptic rinses and socket disinfection. Dilute 1:1 with water.", therapeuticCategory: "Antiseptic / Disinfectant", baseDosePerKg: "Topical use only", maximumDose: "Local application", drugInteractions: "Lithium, mercurial antiseptics", customFields: { sideEffects: "Local irritation, rare iodine hypersensitivity" } },
-  { id: "m47", name: "Betadine 10%", type: "Paint", dosage: "Apply locally", strength: "Povidone-Iodine 10% w/v", freq: "SOS", duration: "As needed (SOS)", timing: "Anytime", specificInstructions: "Apply externally on mucosa or surgical sites as an antiseptic paint.", therapeuticCategory: "Antiseptic / Disinfectant", baseDosePerKg: "Topical use only", maximumDose: "Local application", drugInteractions: "Lithium, mercurial antiseptics", customFields: { sideEffects: "Local irritation, rare iodine hypersensitivity" } },
-  { id: "m48", name: "Rexidin M-Forte", type: "Gel", dosage: "Apply locally", strength: "Chlorhexidine Gluconate + Metronidazole", freq: "1-1-1", duration: "7 days", timing: "Anytime", specificInstructions: "Apply directly into periodontal pockets or affected gums using a clean applicator/finger.", therapeuticCategory: "Antimicrobial / Anti-inflammatory", baseDosePerKg: "Topical application", maximumDose: "Local use as required", drugInteractions: "Local interactions minimal", customFields: { sideEffects: "Localized metallic taste, dryness, irritation" } },
-  { id: "m49", name: "CureNext", type: "Gel", dosage: "Apply locally", strength: "Hyaluronic Acid", freq: "1-1-1", duration: "5 days", timing: "Anytime", specificInstructions: "Forms a protective matrix over aphthous ulcers and surgical sites.", therapeuticCategory: "Anti-inflammatory / Tissue Healing Agent", baseDosePerKg: "Topical mucosal application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Minimal local irritation" } },
-  { id: "m50", name: "Snowdent", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Potassium Nitrate + Sodium Monofluorophosphate", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Brush gently for 2 minutes; spit out foam and avoid rinsing excessively.", therapeuticCategory: "Desensitizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Rare localized contact hypersensitivity" } },
-  { id: "m51", name: "Senolin SF", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Potassium Nitrate + Fluoride", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Brush gently for 2 minutes; spit out foam and avoid rinsing excessively.", therapeuticCategory: "Desensitizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Rare localized contact hypersensitivity" } },
-  { id: "m52", name: "Sensoform", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Strontium Chloride", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Brush gently for 2 minutes; spit out foam and avoid rinsing excessively.", therapeuticCategory: "Desensitizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Rare localized contact hypersensitivity" } },
-  { id: "m53", name: "Sensodent K Plus", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Potassium Nitrate + Potassium Chloride", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Brush gently for 2 minutes; spit out foam and avoid rinsing excessively.", therapeuticCategory: "Desensitizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Rare localized contact hypersensitivity" } },
-  { id: "m54", name: "Cheerio", type: "Gel", dosage: "Apply locally", strength: "Lignocaine (Lidocaine) Hydrochloride 2% w/v", freq: "SOS", duration: "As needed (SOS)", timing: "Anytime", specificInstructions: "Apply with a clean cotton swab; avoid swallowing large amounts.", therapeuticCategory: "Topical Local Anesthetic", baseDosePerKg: "Use minimal sparing quantities in children", maximumDose: "Localized maximum safety limits", drugInteractions: "Other local anesthetics", customFields: { sideEffects: "Transient numbness, stinging at application site" } },
-  { id: "m55", name: "Dentogel", type: "Gel", dosage: "Apply locally", strength: "Lignocaine (Lidocaine) Hydrochloride 2% w/v", freq: "SOS", duration: "As needed (SOS)", timing: "Anytime", specificInstructions: "Apply with a clean cotton swab; avoid swallowing large amounts.", therapeuticCategory: "Topical Local Anesthetic", baseDosePerKg: "Use minimal sparing quantities in children", maximumDose: "Localized maximum safety limits", drugInteractions: "Other local anesthetics", customFields: { sideEffects: "Transient numbness, stinging at application site" } },
-  { id: "m56", name: "GC Tooth mousse", type: "Paste", dosage: "Apply locally", strength: "Casein Phosphopeptide-Amorphous Calcium Phosphate (CPP-ACP)", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Do not rinse or eat for 30 minutes post-application for maximum remineralization.", therapeuticCategory: "Remineralizing / Anticariogenic Agent", baseDosePerKg: "Topical application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Contraindicated in patients with milk protein allergies" } },
-  { id: "m57", name: "Kidodent", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Pediatric Fluoride formulation", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Use a pea-sized amount for young children under adult supervision.", therapeuticCategory: "Pediatric Cariostatic Agent", baseDosePerKg: "Topical use", maximumDose: "Local application", drugInteractions: "None", customFields: { sideEffects: "Fluorosis risk if excessively swallowed by toddlers" } },
-  { id: "m58", name: "Vantej", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Calcium Sodium Phosphosilicate (NovaMin)", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Binds to exposed dentin tubules; do not rinse excessively after brushing.", therapeuticCategory: "Desensitizing / Remineralizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "None significant" } },
-  { id: "m59", name: "Shy NM", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Potassium Nitrate + Sodium Fluoride", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Brush gently for 2 minutes; spit out foam and avoid rinsing excessively.", therapeuticCategory: "Desensitizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Rare localized contact hypersensitivity" } },
-  { id: "m60", name: "Senquel-F", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Potassium Nitrate + Sodium Fluoride", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Brush gently for 2 minutes; spit out foam and avoid rinsing excessively.", therapeuticCategory: "Desensitizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Rare localized contact hypersensitivity" } },
-  { id: "m61", name: "Braceness", type: "Mouthwash", dosage: "10 ml", strength: "Amine Fluoride / Fluoride formulation", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Swish and spit out; do not swallow.", therapeuticCategory: "Cariostatic / Anti-plaque Agent", baseDosePerKg: "Topical application", maximumDose: "Local application", drugInteractions: "None", customFields: { sideEffects: "Local mucosal irritation with high concentrations" } },
-  { id: "m62", name: "Amflor", type: "Mouthwash", dosage: "10 ml", strength: "Amine Fluoride", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Swish and spit out; do not swallow.", therapeuticCategory: "Cariostatic / Anti-plaque Agent", baseDosePerKg: "Topical application", maximumDose: "Local application", drugInteractions: "None", customFields: { sideEffects: "Local mucosal irritation with high concentrations" } },
-  { id: "m63", name: "Oralife", type: "Gel", dosage: "Apply locally", strength: "Protective film-forming polymers", freq: "SOS", duration: "As needed (SOS)", timing: "Anytime", specificInstructions: "Creates an isolation shield over mucosal ulcers to prevent mechanical food irritation.", therapeuticCategory: "Protective Barrier / Ulcer Shield", baseDosePerKg: "Topical application", maximumDose: "Local application", drugInteractions: "None", customFields: { sideEffects: "Mild localized tackiness" } },
-  { id: "m64", name: "Desmocare", type: "Gel", dosage: "Apply locally", strength: "Potassium Nitrate / Desensitizing gel", freq: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Apply directly to sensitive areas or use for daily brushing.", therapeuticCategory: "Desensitizing / Protective Agent", baseDosePerKg: "Topical application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Local irritation" } },
-  { id: "m65", name: "Freshclor +", type: "Mouthwash", dosage: "10 ml", strength: "Chlorine Dioxide formulation", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Effective for breath neutralization and plaque biofilm control.", therapeuticCategory: "Antiseptic / Anti-halitosis", baseDosePerKg: "Topical use only", maximumDose: "Local application", drugInteractions: "None", customFields: { sideEffects: "Rare local mucosal dryness" } },
-  { id: "m66", name: "Densive", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Potassium Nitrate + Sodium Monofluorophosphate", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Brush gently for 2 minutes; spit out foam and avoid rinsing excessively.", therapeuticCategory: "Desensitizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Rare localized contact hypersensitivity" } },
-  { id: "m67", name: "Clinsodent", type: "Powder", dosage: "1 Tablet/Scoop", strength: "Denture Cleansing Formulation", freq: "1-0-0", duration: "1 Month", timing: "Anytime", specificInstructions: "Soak removable dentures in solution; rinse thoroughly with water before re-insertion.", therapeuticCategory: "Denture Care Agent", baseDosePerKg: "Topical application (Not for direct oral ingestion)", maximumDose: "Local application", drugInteractions: "None", customFields: { sideEffects: "None (when used externally on appliances)" } },
-  { id: "m68", name: "Fixon", type: "Gel", dosage: "Small strips", strength: "Denture Adhesive Formulation", freq: "1-0-0", duration: "1 Month", timing: "Anytime", specificInstructions: "Clean denture thoroughly, apply small strips, press firmly into place.", therapeuticCategory: "Prosthodontic Adhesive", baseDosePerKg: "Topical application", maximumDose: "Local application", drugInteractions: "None", customFields: { sideEffects: "Rare local tissue irritation" } },
-  { id: "m69", name: "Ormist", type: "Spray", dosage: "Spray locally", strength: "Hyaluronic Acid / Protective oral spray", freq: "1-1-1", duration: "5 days", timing: "Anytime", specificInstructions: "Spray directly onto painful aphthous ulcers or irritated mucosal sites.", therapeuticCategory: "Anti-inflammatory / Mucosal Protectant", baseDosePerKg: "Topical mucosal application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Minimal local irritation" } },
-  { id: "m70", name: "Anabel", type: "Gel", dosage: "Apply locally", strength: "Choline Salicylate + Benzalkonium Chloride", freq: "1-1-1", duration: "5 days", timing: "Anytime", specificInstructions: "Massage gently onto the painful gum or ulcerated site; avoid eating immediately after.", therapeuticCategory: "Analgesic / Anti-inflammatory Gel", baseDosePerKg: "Not recommended for young children (Reye's syndrome risk)", maximumDose: "Limited local application", drugInteractions: "Anticoagulants, other NSAIDs", customFields: { sideEffects: "Local irritation, rare systemic salicylate absorption" } },
-  { id: "m71", name: "Dologel-CT", type: "Gel", dosage: "Apply locally", strength: "Lignocaine + Choline Salicylate / Herbal blend", freq: "1-1-1", duration: "5 days", timing: "Anytime", specificInstructions: "Apply locally to painful ulcers or inflamed gums.", therapeuticCategory: "Analgesic / Anesthetic Gel", baseDosePerKg: "Local application", maximumDose: "Local application", drugInteractions: "Anticoagulants", customFields: { sideEffects: "Local numbness, irritation" } },
-  { id: "m72", name: "Dologel", type: "Gel", dosage: "Apply locally", strength: "Natural extracts (Chamomilla, Rosa damascena, etc.)", freq: "1-1-1", duration: "5 days", timing: "Anytime", specificInstructions: "Safe for localized gum massage during teething or minor orthodontic discomfort.", therapeuticCategory: "Analgesic / Soothing Gel", baseDosePerKg: "Not applicable (herbal topical base)", maximumDose: "Local use as needed", drugInteractions: "None known", customFields: { sideEffects: "Mild hypersensitivity / localized allergic reactions" } },
-  { id: "m73", name: "Enafix", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Calcium Sucrose Phosphate 10%", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Delivers bioavailable calcium and phosphate to deeply repair micro-compromised enamel.", therapeuticCategory: "Remineralizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "None reported" } },
-  { id: "m74", name: "Enafix Progel", type: "Gel", dosage: "Apply locally", strength: "Calcium Sucrose Phosphate", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Apply using a soft brush or tray; do not rinse immediately.", therapeuticCategory: "Remineralizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "None reported" } },
-  { id: "m75", name: "Pediflor", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Pediatric Fluoride formulation", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Use a pea-sized amount for young children under adult supervision.", therapeuticCategory: "Pediatric Cariostatic Agent", baseDosePerKg: "Topical use", maximumDose: "Local application", drugInteractions: "None", customFields: { sideEffects: "Fluorosis risk if excessively swallowed by toddlers" } },
-  { id: "m76", name: "Shy-XT", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Potassium Nitrate + Fluoride", freq: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Brush gently for 2 minutes; spit out foam and avoid rinsing excessively.", therapeuticCategory: "Desensitizing Agent", baseDosePerKg: "Topical dental application", maximumDose: "Local application", drugInteractions: "None significant", customFields: { sideEffects: "Rare localized contact hypersensitivity" } },
-  { id: "m77", name: "Colgate Dental Floss", type: "Other", dosage: "As needed", strength: "Nylon / PTFE Interdental Filament", freq: "1-0-0", duration: "1 Month", timing: "Anytime", specificInstructions: "Gently slide between teeth using a sawing motion to clear interproximal plaque.", therapeuticCategory: "Mechanical Interdental Hygiene", baseDosePerKg: "Not applicable", maximumDose: "Not applicable", drugInteractions: "None", customFields: { sideEffects: "Mild gingival bleeding if snapped incorrectly" } },
-  { id: "m78", name: "Clavam Dry Syrup", type: "Syrup", dosage: "Standard", strength: "Amoxicillin 125 mg + Clavulanic Acid 31.25 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food at the start of a meal.", therapeuticCategory: "Antibiotic (Pediatric)", baseDosePerKg: "25 to 45 mg/kg/day divided TID", maximumDose: "Max 2g/day", drugInteractions: "Oral anticoagulants", calcDosePerKg: 25, calcContentMg: 125, calcVolumeMl: 5, customFields: { sideEffects: "Diarrhea, nausea, skin rash" } },
-  { id: "m79", name: "Clavam BID Dry Syrup", type: "Syrup", dosage: "Standard", strength: "Amoxicillin 200 mg + Clavulanic Acid 28.5 mg / 5 mL", freq: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food twice daily.", therapeuticCategory: "Antibiotic (Pediatric)", baseDosePerKg: "25 to 45 mg/kg/day divided BD", maximumDose: "Max 2g/day", drugInteractions: "Oral anticoagulants", calcDosePerKg: 30, calcContentMg: 200, calcVolumeMl: 5, customFields: { sideEffects: "Diarrhea, nausea, skin rash" } },
-  { id: "m80", name: "Clavam Forte Dry Syrup", type: "Syrup", dosage: "Standard", strength: "Amoxicillin 400 mg + Clavulanic Acid 57 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food.", therapeuticCategory: "Antibiotic (Pediatric)", baseDosePerKg: "25 to 45 mg/kg/day divided TID", maximumDose: "Max 2g/day", drugInteractions: "Oral anticoagulants", calcDosePerKg: 25, calcContentMg: 400, calcVolumeMl: 5, customFields: { sideEffects: "Diarrhea, nausea, skin rash" } },
-  { id: "m81", name: "Meftagesic DS", type: "Syrup", dosage: "Standard", strength: "Mefenamic Acid 100 mg + Paracetamol 325 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Discontinue immediately if diarrhea or skin rashes develop.", therapeuticCategory: "Analgesic / Anti-inflammatory (Pediatric)", baseDosePerKg: "5 mg/kg/dose (Mefenamic acid component)", maximumDose: "30 mg/kg/day (Mefenamic acid)", drugInteractions: "Anticoagulants, lithium, furosemide", calcDosePerKg: 15, calcContentMg: 100, calcVolumeMl: 5, customFields: { sideEffects: "Diarrhea, skin rash, abdominal pain, drowsiness" } },
-  { id: "m82", name: "Meftagesic-P Suspension", type: "Syrup", dosage: "Standard", strength: "Mefenamic Acid 50 mg + Paracetamol 125 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Discontinue immediately if diarrhea or skin rashes develop.", therapeuticCategory: "Analgesic / Anti-inflammatory (Pediatric)", baseDosePerKg: "5 mg/kg/dose (Mefenamic acid component)", maximumDose: "30 mg/kg/day (Mefenamic acid)", drugInteractions: "Anticoagulants, lithium, furosemide", calcDosePerKg: 15, calcContentMg: 50, calcVolumeMl: 5, customFields: { sideEffects: "Diarrhea, skin rash, abdominal pain, drowsiness" } },
-  { id: "m83", name: "Flagyl 200 Suspension", type: "Syrup", dosage: "Standard", strength: "Metronidazole 200 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol entirely during treatment and for 48 hours post-completion.", therapeuticCategory: "Antibiotic / Antiprotozoal (Pediatric)", baseDosePerKg: "7.5 to 15 mg/kg/dose every 8 hours", maximumDose: "30 to 40 mg/kg/day", drugInteractions: "Alcohol, lithium, warfarin", calcDosePerKg: 30, calcContentMg: 200, calcVolumeMl: 5, customFields: { sideEffects: "Metallic taste, nausea, dry mouth, headache" } },
-];
 
 const MEDICINES_KEY = "clinic_medicines_master";
 const MEDICINES_STORAGE_KEY = "clinic_medicines_master_data";
@@ -354,7 +269,7 @@ export function PrescriptionsPage() {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return sortMedicinesAlphabetically(parsed.map((m, i) => normalizeMasterMed(m, i)));
+          return sortMedicinesAlphabetically(parsed.map((m: any, i: number) => normalizeMasterMed(m, i)));
         }
       } catch {}
     }
@@ -380,7 +295,7 @@ export function PrescriptionsPage() {
     return getActiveEpisodeId();
   });
 
-  const [items, setItems] = useState<PrescriptionItem[]>([]);
+  const [items, setItems] = useState<any[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
   
   const [recallPeriodPreset, setRecallPeriodPreset] = useState<string>("1 week");
@@ -521,7 +436,7 @@ export function PrescriptionsPage() {
     setIsModalOpen(true);
   };
 
-  const handleApplyKit = (kitItems: PrescriptionItem[]) => {
+  const handleApplyKit = (kitItems: any[]) => {
     setItems((prev) => [...prev, ...kitItems]);
   };
 
@@ -649,9 +564,9 @@ export function PrescriptionsPage() {
     const totalDailyDose = Math.round(targetMgPerKg * wt);
     
     let dosesPerDay = 2; // Assume BD fallback
-    if (medFrequency.includes("1-1-1") || medFrequency.includes("TID")) dosesPerDay = 3;
-    if (medFrequency.includes("1-1-1-1") || medFrequency.includes("QID")) dosesPerDay = 4;
-    if (medFrequency.includes("1-0-0") || medFrequency.includes("OD") || medFrequency.includes("0-0-1")) dosesPerDay = 1;
+    if (medFrequency.includes("1-1-1") || medFrequency.toLowerCase().includes("tid")) dosesPerDay = 3;
+    if (medFrequency.includes("1-1-1-1") || medFrequency.toLowerCase().includes("qid")) dosesPerDay = 4;
+    if (medFrequency === "1-0-0" || medFrequency === "0-0-1" || medFrequency === "0-1-0" || medFrequency.toLowerCase().includes("od")) dosesPerDay = 1;
     
     const singleDose = Math.round(totalDailyDose / dosesPerDay);
     setMedDosage(`${singleDose} mg`);
@@ -717,19 +632,16 @@ export function PrescriptionsPage() {
       return;
     }
     const medName = selectedMed ? selectedMed.name : medSearch.trim();
-    const cleanInstructions = medInstructions.trim();
-    const combinedInstructions = cleanInstructions
-      ? `${medTiming}, ${cleanInstructions}`
-      : medTiming;
-      
+    
     const newItem: any = {
       medicineName: medName,
       type: (medType || "Tablet") as any,
       dosage: medDosage || "As directed",
       frequency: medFrequency,
+      timing: medTiming, 
       duration: medDuration,
-      instructions: combinedInstructions,
-      strength: selectedMed?.strength || "", // Stored silently to render on UI & Print
+      instructions: medInstructions.trim(),
+      strength: selectedMed?.strength || "", 
     };
     
     if (editingItemIdx !== null) {
@@ -777,20 +689,25 @@ export function PrescriptionsPage() {
     setMedFrequency(it.frequency || "1-0-1");
     setMedDuration(it.duration || "5 days");
     
-    const rawInst = it.instructions || "";
-    const matchedTiming = formularyDropdowns.timings.find((t) =>
-      rawInst.toLowerCase().startsWith(t.toLowerCase())
-    );
-    if (matchedTiming) {
-      setMedTiming(matchedTiming);
-      const regex = new RegExp(`^${matchedTiming},?\\s*`, "i");
-      setMedInstructions(rawInst.replace(regex, ""));
-    } else if (rawInst.startsWith("Before Food")) {
-      setMedTiming("Before Food");
-      setMedInstructions(rawInst.replace(/^Before Food,?\s*/i, ""));
+    if (it.timing) {
+      setMedTiming(it.timing);
+      setMedInstructions(it.instructions || "");
     } else {
-      setMedTiming("After Food");
-      setMedInstructions(rawInst.replace(/^After Food,?\s*/i, ""));
+      const rawInst = it.instructions || "";
+      const matchedTiming = formularyDropdowns.timings.find((t) =>
+        rawInst.toLowerCase().startsWith(t.toLowerCase())
+      );
+      if (matchedTiming) {
+        setMedTiming(matchedTiming);
+        const regex = new RegExp(`^${matchedTiming},?\\s*`, "i");
+        setMedInstructions(rawInst.replace(regex, ""));
+      } else if (rawInst.startsWith("Before Food")) {
+        setMedTiming("Before Food");
+        setMedInstructions(rawInst.replace(/^Before Food,?\s*/i, ""));
+      } else {
+        setMedTiming("After Food");
+        setMedInstructions(rawInst.replace(/^After Food,?\s*/i, ""));
+      }
     }
     
     if (matchedMaster) {
@@ -868,7 +785,7 @@ export function PrescriptionsPage() {
     const itemsList = (rx.items || [])
       .map(
         (m: any, idx) =>
-          `${idx + 1}. *${m.medicineName}* ${m.strength ? `\n   • Content: ${m.strength}` : ""}\n   • Dose: ${m.dosage || "Std"} | Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Duration: ${m.duration}\n   • Instructions: ${m.instructions}`
+          `${idx + 1}. *${m.medicineName}* ${m.strength ? `\n   • Content: ${m.strength}` : ""}\n   • Dose: ${m.dosage || "Std"} | Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Timing: ${m.timing || "As directed"} | Duration: ${m.duration}\n   • Instructions: ${m.instructions || "None"}`
       )
       .join("\n\n");
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${
@@ -1138,7 +1055,7 @@ export function PrescriptionsPage() {
       {/* 4. CREATE / EDIT PRESCRIPTION MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-4xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
+          <div className="w-full max-w-5xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
             
             {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
@@ -1248,29 +1165,6 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* 1-CLICK PRESCRIPTION KITS */}
-              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-2.5 shadow-xs">
-                <div className="flex items-center gap-1.5 border-b border-indigo-100 pb-2">
-                  <Sparkles className="size-4 text-indigo-600" />
-                  <span className="font-extrabold text-[11px] uppercase tracking-wider text-indigo-900">
-                    1-Click Prescription Kits
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {PRESCRIPTION_KITS.map(kit => (
-                     <button
-                       key={kit.id}
-                       type="button"
-                       onClick={() => handleApplyKit(kit.items)}
-                       className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white rounded-lg text-[10px] font-bold transition shadow-2xs cursor-pointer"
-                     >
-                       <Pill className="size-3" />
-                       {kit.name}
-                     </button>
-                  ))}
-                </div>
-              </div>
-
               {/* STREAMLINED MEDICATION BUILDER */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
@@ -1329,7 +1223,11 @@ export function PrescriptionsPage() {
                       {medSearch && (
                         <button
                           type="button"
-                          onClick={resetMedBuilder}
+                          onClick={() => {
+                            setSelectedMed(null);
+                            setMedSearch("");
+                          }}
+                          title="Clear Selection"
                           className="absolute right-8 text-slate-400 hover:text-rose-600 cursor-pointer"
                         >
                           <X className="size-4" />
@@ -1420,11 +1318,11 @@ export function PrescriptionsPage() {
                     </div>
                     <div>
                       <label className="block text-[10px] text-slate-600 font-bold uppercase tracking-wider mb-1">
-                        Dose Amount (mg / ml / Tab)
+                        Single Dose / Volume
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. 625 mg"
+                        placeholder="e.g. 1 Tab, 5 ml"
                         value={medDosage}
                         onChange={(e) => setMedDosage(e.target.value)}
                         className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-slate-900 transition-all"
@@ -1511,7 +1409,7 @@ export function PrescriptionsPage() {
                   </div>
                 </div>
 
-                {/* NEW: Inline Clinical Reference Card (Hidden from Print) */}
+                {/* Inline Clinical Reference Card (Hidden from Print) */}
                 {selectedMed && (
                   <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-inner space-y-3 mt-3">
                     <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
@@ -1529,7 +1427,7 @@ export function PrescriptionsPage() {
                         <strong className="block text-indigo-900 mb-0.5">Therapeutic Class:</strong>
                         <span>{selectedMed.therapeuticCategory || "—"}</span>
                       </div>
-                      <div>
+                      <div className="md:col-span-1">
                         <strong className="block text-indigo-900 mb-0.5">Recommended Dose:</strong>
                         <span>{selectedMed.baseDosePerKg ? selectedMed.baseDosePerKg : (selectedMed.calcDosePerKg ? `${selectedMed.calcDosePerKg} mg/kg/day` : "—")}</span>
                       </div>
@@ -1551,13 +1449,13 @@ export function PrescriptionsPage() {
                       )}
                     </div>
 
-                    {/* Weight-Based Dose Helper (Universal) */}
+                    {/* Universal Weight-Based Dose Helper */}
                     {activePatientWeight && selectedMed.calcDosePerKg && (
                       <div className="mt-3 p-3.5 bg-white rounded-xl border border-indigo-100 shadow-2xs relative overflow-hidden">
                         <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
                         <h4 className="font-extrabold text-[11px] text-emerald-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
                           <Calculator className="size-3.5" />
-                          Weight-Based Auto-Calculator
+                          Weight-Based Dose Calculator
                         </h4>
                         {(() => {
                           const wt = Number(activePatientWeight);
@@ -1621,7 +1519,7 @@ export function PrescriptionsPage() {
                     )}
                     
                     {/* Legacy Text-based Auto-Calculate Fallback (for non-liquid or older entries) */}
-                    {activePatientWeight && selectedMed.baseDosePerKg && !medCalcDosePerKg && (
+                    {activePatientWeight && selectedMed.baseDosePerKg && !selectedMed.calcDosePerKg && (
                       <div className="mt-2">
                         <button
                           type="button"
@@ -1662,7 +1560,7 @@ export function PrescriptionsPage() {
               <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
                 <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                   <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">
-                    Prescription Rx Items ({items.length})
+                    Prescription ({items.length})
                   </span>
                   <span className="text-[10px] text-slate-400 font-medium">Verified for print & WhatsApp sharing</span>
                 </div>
@@ -1671,8 +1569,10 @@ export function PrescriptionsPage() {
                     <thead className="border-b border-slate-100 text-slate-500 uppercase text-[10px] font-bold">
                       <tr>
                         <th className="px-4 py-2.5 w-10 text-center">#</th>
-                        <th className="px-4 py-2.5">Medication & Dose Amount</th>
+                        <th className="px-4 py-2.5">Medication & Content</th>
+                        <th className="px-4 py-2.5">Single Dose / Volume</th>
                         <th className="px-4 py-2.5">Frequency</th>
+                        <th className="px-4 py-2.5">Timing</th>
                         <th className="px-4 py-2.5">Duration</th>
                         <th className="px-4 py-2.5">Instructions</th>
                         <th className="px-4 py-2.5 text-right">Actions</th>
@@ -1681,7 +1581,7 @@ export function PrescriptionsPage() {
                     <tbody className="divide-y divide-slate-100 text-slate-700">
                       {items.length === 0 ? (
                         <tr>
-                          <td colSpan={6} className="px-4 py-8 text-center text-slate-400 font-medium">
+                          <td colSpan={8} className="px-4 py-8 text-center text-slate-400 font-medium">
                             No medications added yet. Use the medication builder above to add medicines.
                           </td>
                         </tr>
@@ -1707,12 +1607,11 @@ export function PrescriptionsPage() {
                                 )}
                               </div>
                             </td>
-                            <td className="px-4 py-3">
-                              <span className="font-mono font-extrabold text-blue-700 block">{item.frequency}</span>
-                              <span className="font-mono font-semibold text-slate-600 block mt-0.5 text-[10px]">{item.dosage || "—"}</span>
-                            </td>
+                            <td className="px-4 py-3 font-mono font-semibold">{item.dosage || "—"}</td>
+                            <td className="px-4 py-3 font-mono font-extrabold text-blue-700">{item.frequency}</td>
+                            <td className="px-4 py-3 font-semibold text-emerald-700">{(item as any).timing || "—"}</td>
                             <td className="px-4 py-3 font-semibold text-slate-700">{item.duration}</td>
-                            <td className="px-4 py-3 text-slate-600 font-medium">{item.instructions}</td>
+                            <td className="px-4 py-3 text-slate-600 font-medium">{item.instructions || "—"}</td>
                             <td className="px-4 py-3 text-right whitespace-nowrap">
                               <button
                                 type="button"
@@ -1739,56 +1638,47 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* General Advice & Recall */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <div>
+              {/* General Advice & Recall Layout */}
+              <div className="flex flex-col md:flex-row gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                <div className="flex-1">
                   <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">General / Special Advice</label>
                   <textarea
-                    rows={2}
+                    rows={3}
                     placeholder="e.g. Drink plenty of water, soft diet for 3 days, do not spit vigorously..."
                     value={specialInstructions}
                     onChange={(e) => setSpecialInstructions(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all"
+                    className="w-full h-full min-h-[80px] rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all"
                   />
                 </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="block font-bold text-slate-800 uppercase text-[10px] tracking-wider flex items-center gap-1.5">
-                      <CalendarCheck className="size-3.5 text-indigo-600" />
+                <div className="w-full md:w-56 space-y-3 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
+                  <div className="flex items-center gap-1.5">
+                    <CalendarCheck className="size-4 text-indigo-600" />
+                    <label className="font-bold text-slate-800 uppercase text-[10px] tracking-wider">
                       Recall Period
                     </label>
-                    <span className="text-[10px] font-bold text-indigo-700 font-mono">
-                      {specificRecallDate ? `Exact: ${specificRecallDate}` : recallPeriodPreset}
-                    </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <select
-                        value={recallPeriodPreset}
-                        onChange={(e) => {
-                          setRecallPeriodPreset(e.target.value);
-                          setSpecificRecallDate("");
-                        }}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
-                      >
-                        <option value="1 week">1 week</option>
-                        <option value="2 weeks">2 weeks</option>
-                        <option value="1 month">1 month</option>
-                        <option value="3 months">3 months</option>
-                        <option value="6 months">6 months</option>
-                        <option value="No strict recall">No strict recall</option>
-                      </select>
-                    </div>
-                    <div className="relative">
-                      <input
-                        type="date"
-                        min={new Date().toISOString().split("T")[0]}
-                        value={specificRecallDate}
-                        onChange={(e) => setSpecificRecallDate(e.target.value)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
-                      />
-                    </div>
-                  </div>
+                  <select
+                    value={recallPeriodPreset}
+                    onChange={(e) => {
+                      setRecallPeriodPreset(e.target.value);
+                      setSpecificRecallDate("");
+                    }}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+                  >
+                    <option value="1 week">1 week</option>
+                    <option value="2 weeks">2 weeks</option>
+                    <option value="1 month">1 month</option>
+                    <option value="3 months">3 months</option>
+                    <option value="6 months">6 months</option>
+                    <option value="No strict recall">No strict recall</option>
+                  </select>
+                  <input
+                    type="date"
+                    min={new Date().toISOString().split("T")[0]}
+                    value={specificRecallDate}
+                    onChange={(e) => setSpecificRecallDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+                  />
                 </div>
               </div>
             </div>
@@ -1922,8 +1812,9 @@ export function PrescriptionsPage() {
                       <th className="p-2 text-center w-8">#</th>
                       <th className="p-2 w-20">Type</th>
                       <th className="p-2">Medication</th>
-                      <th className="p-2 w-24">Dose Amount</th>
+                      <th className="p-2 w-24">Single Dose / Volume</th>
                       <th className="p-2 w-20">Frequency</th>
+                      <th className="p-2 w-20">Timing</th>
                       <th className="p-2 w-20">Duration</th>
                       <th className="p-2">Instructions</th>
                     </tr>
@@ -1943,8 +1834,9 @@ export function PrescriptionsPage() {
                         </td>
                         <td className="p-2 font-mono font-semibold">{it.dosage || "—"}</td>
                         <td className="p-2 font-mono font-bold text-primary">{it.frequency}</td>
+                        <td className="p-2 font-semibold text-emerald-700">{(it as any).timing || "—"}</td>
                         <td className="p-2 font-semibold text-foreground">{it.duration}</td>
-                        <td className="p-2 text-muted-foreground">{it.instructions}</td>
+                        <td className="p-2 text-muted-foreground">{it.instructions || "—"}</td>
                       </tr>
                     ))}
                   </tbody>
