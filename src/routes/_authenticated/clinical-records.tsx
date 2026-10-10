@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import React, { useState, useEffect, useRef, Component, ErrorInfo, ReactNode } from "react";
+import React, { useState, useEffect, useRef, useMemo, Component, ErrorInfo, ReactNode } from "react";
 import {
   Stethoscope,
   Plus,
@@ -160,7 +160,6 @@ const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
 
-// REFINEMENT 1: CHIEF COMPLAINT QUICK-PILLS PRESETS
 const CHIEF_COMPLAINT_PILLS = [
   { label: "Night Pain", text: "Severe throbbing pain keeping awake at night" },
   { label: "Cold Sensitivity", text: "Sharp sensitivity on cold drinks / ice" },
@@ -622,7 +621,7 @@ function ClinicalRecordsClientOnly() {
           const checklistRes = await supabase.from("clinic_settings").select("*").eq("key", "implant_checklist_template").maybeSingle();
           if (checklistRes?.data?.value && Array.isArray(checklistRes.data.value)) {
             setImplantChecklist(checklistRes.data.value);
-            localStorage.setItem(IMPLPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
+            localStorage.setItem(IMPLANT_CHECKLIST_TEMPLATE_KEY, JSON.stringify(checklistRes.data.value));
           }
         } catch {
           // Fallback
@@ -898,7 +897,6 @@ function ClinicalRecordsClientOnly() {
     }
   };
 
-  // REFINEMENT 4: MULTI-DESTINATION SAVE HANDLER
   const handleSaveClinicalRecord = async (targetDestination: "none" | "reports" | "treatment_plan" = "none") => {
     if (!selectedPatientId) {
       alert("Please select or search a registered patient first.");
@@ -1092,7 +1090,6 @@ function ClinicalRecordsClientOnly() {
   const activeEp = episodes.find(e => e.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
 
-  // REFINEMENT 3: MEDICAL PRECAUTIONS DETECTOR
   const activeMedicalAlerts = useMemo(() => {
     const alerts: { category: string; alert: string; color: string }[] = [];
     selectedMedicalHistory.forEach((cond) => {
@@ -1361,7 +1358,7 @@ function ClinicalRecordsClientOnly() {
               </div>
             </div>
 
-            {/* REFINEMENT 3: MEDICAL PRECAUTIONS BANNER */}
+            {/* MEDICAL PRECAUTIONS BANNER */}
             {activeMedicalAlerts.length > 0 && (
               <div className="bg-rose-50/90 border-b border-rose-200 px-4 py-2.5 flex items-center gap-3 overflow-x-auto shrink-0 shadow-inner">
                 <div className="flex items-center gap-1.5 text-rose-800 font-extrabold shrink-0 text-[11px] uppercase tracking-wider">
@@ -1550,7 +1547,7 @@ function ClinicalRecordsClientOnly() {
                           </button>
                         </div>
 
-                        {/* REFINEMENT 1: 1-CLICK QUICK-PILLS BAR */}
+                        {/* 1-CLICK QUICK-PILLS BAR */}
                         <div className="mb-2">
                           <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block mb-1">
                             Quick-Add Common Symptoms:
@@ -2737,7 +2734,7 @@ function ClinicalRecordsClientOnly() {
               )}
             </div>
 
-            {/* REFINEMENT 4: INTEGRATED DUAL-ROUTING ACTION BAR */}
+            {/* DUAL-ROUTING ACTION BAR */}
             <div className="p-4 sm:px-6 border-t border-border bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] z-10">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Active Workspace:</span>
