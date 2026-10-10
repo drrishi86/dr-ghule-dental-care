@@ -10,7 +10,8 @@ import {
   MASTER_PROCEDURES, MASTER_CONDITIONS, getClinicLetterheadConfig, setClinicLetterheadConfig,
   LetterheadConfig, WhatsAppTemplateConfig, DEFAULT_WHATSAPP_TEMPLATES,
   getLocalWhatsAppTemplates, saveLocalWhatsAppTemplates, syncWhatsAppTemplatesFromCloud,
-  upsertWhatsAppTemplatesToCloud, renderWhatsAppTemplate
+  upsertWhatsAppTemplatesToCloud, renderWhatsAppTemplate,
+  DEFAULT_MASTER_MEDICINES, MasterMedicineRecord
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -36,9 +37,6 @@ const BONE_GRAFT_TYPES_KEY = "clinic_bg_types_master";
 const MEMBRANE_TYPES_KEY = "clinic_mem_types_master";
 const SUTURE_TYPES_KEY = "clinic_suture_types_master";
 const IMPLANT_EXTRA_COLS_KEY = "clinic_implant_extra_cols_master";
-const BONE_GRAFT_EXTRA_COLS_KEY = "clinic_bg_extra_cols_master";
-const MEMBRANE_EXTRA_COLS_KEY = "clinic_mem_extra_cols_master";
-const SUTURE_EXTRA_COLS_KEY = "clinic_suture_extra_cols_master";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 const STAFF_PIN_KEY = "clinic_staff_pin";
 const DENTAL_LABS_MASTER_KEY = "clinic_dental_labs_master";
@@ -53,27 +51,6 @@ export interface MembraneMasterItem { id: string; brand: string; type: string; d
 export interface SutureMasterItem { id: string; company: string; name: string; type: string; size: string; needleProfile?: string; customFields?: Record<string, string>; }
 export interface FormularyColumnConfig { id: string; label: string; showInRxReference: boolean; }
 export interface FormularyDropdownsConfig { types: string[]; frequencies: string[]; durations: string[]; timings: string[]; }
-export interface MasterMedicineRecord { 
-  id: string; 
-  name: string; 
-  type: string; 
-  dosage: string; 
-  strength?: string; 
-  freq: string; 
-  frequency?: string; 
-  duration: string; 
-  timing: string; 
-  specificInstructions: string; 
-  instructions?: string; 
-  therapeuticCategory?: string;
-  baseDosePerKg?: string;
-  maximumDose?: string;
-  drugInteractions?: string;
-  calcDosePerKg?: number;
-  calcContentMg?: number;
-  calcVolumeMl?: number;
-  customFields?: Record<string, string>; 
-}
 
 export const DEFAULT_BONE_GRAFT_TYPES = ["Xenograft (Bovine)", "Allograft (DFDBA / FDBA)", "Synthetic (Alloplast - Bioactive Glass)", "Synthetic (Beta-TCP / HA)", "Autograft Bone Scraping / Block"];
 export const DEFAULT_MEMBRANE_TYPES = ["Resorbable Porcine Collagen", "Resorbable Bovine Collagen", "Non-Resorbable (dPTFE)", "Non-Resorbable (ePTFE)", "Titanium-Reinforced PTFE", "Titanium Mesh", "Pericardium Membrane"];
@@ -91,23 +68,7 @@ export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
   { id: "imp_1", companyName: "Bredent", implantSystem: "blueSKY", implantType: "Subcrestal Internal Torq-Tite", sizes: "Ø 3.5, 4.0, 4.5, 5.5 mm | Length: 8, 10, 12, 14 mm", abutmentTypes: "Straight, 15°/25° Angled, Multi-Unit (MUA), Ti-Base, Elegance", notes: "Platform switching, Osseo Connect surface" },
   { id: "imp_2", companyName: "Bredent", implantSystem: "copaSKY", implantType: "Ultrashort / Low Bone Height", sizes: "Ø 4.0, 5.2 mm | Length: 5.2, 6.0, 8.0 mm", abutmentTypes: "Straight, Angled, Multi-Unit (MUA), copaSKY Elegance", notes: "Ideal for resorbed posterior ridges" },
   { id: "imp_3", companyName: "Osstem", implantSystem: "TS III SA", implantType: "Tapered Internal 11° Morse Taper", sizes: "Ø 3.5, 4.0, 4.5, 5.0 mm | Length: 8.5, 10, 11.5, 13 mm", abutmentTypes: "Transfer, Dual, Angled, Multi-Unit, FreeForm Custom", notes: "SA surface / 11° Morse taper connection" },
-  { id: "imp_4", companyName: "Straumann", implantSystem: "BLX", implantType: "Fully Tapered Bone Level", sizes: "Ø 3.5, 3.75, 4.0, 4.5 mm | Length: 8, 10, 12, 14 mm", abutmentTypes: "Variobase, TorcTite, Multi-Unit, Novaloc", notes: "Roxolid SLActive high-performance implant alloy" },
-];
-export const DEFAULT_BONE_GRAFTS: BoneGraftMasterItem[] = [
-  { id: "bg_1", brand: "Geistlich Bio-Oss", type: "Xenograft (Bovine)", details: "Small granules (0.25 - 1 mm), 0.5g / 1.0g / 2.0g vial" },
-  { id: "bg_2", brand: "NovaBone Dental Putty", type: "Synthetic (Alloplast - Bioactive Glass)", details: "Osteostimulative putty in cartridge, 0.5cc / 1.0cc syringe" },
-  { id: "bg_3", brand: "Osseograft (DMBM)", type: "Demineralized Bone Matrix (Xenograft)", details: "Gamma-irradiated, osteoconductive bone mineral granules" },
-];
-export const DEFAULT_MEMBRANES: MembraneMasterItem[] = [
-  { id: "mem_1", brand: "Geistlich Bio-Gide", type: "Resorbable Porcine Collagen", details: "Bilayer membrane, 13x25mm & 25x25mm (Degrades in 16–24 weeks)" },
-  { id: "mem_2", brand: "Healiguide", type: "Resorbable Bovine Collagen", details: "High purity type-I collagen, 15x20mm & 20x30mm, GBR certified" },
-  { id: "mem_3", brand: "Cytoplast TXT-200", type: "Non-Resorbable (dPTFE)", details: "Impermeable to bacteria, open-healing extraction preservation" },
-];
-export const DEFAULT_SUTURES: SutureMasterItem[] = [
-  { id: "sut_1", company: "Ethicon", name: "Vicryl (Polyglactin 910)", type: "Braided Synthetic Absorbable (Vicryl / PGA)", size: "3-0 / 4-0", needleProfile: "3/8 Circle Reverse Cutting 19mm" },
-  { id: "sut_2", company: "Ethicon", name: "Prolene", type: "Monofilament Non-Absorbable (Prolene / Polypropylene)", size: "5-0 / 6-0", needleProfile: "3/8 Circle Round Bodied / Cutting 16mm" },
-  { id: "sut_3", company: "Lotus / Centennial", name: "Black Braided Silk", type: "Natural Non-Absorbable (Black Braided Silk)", size: "3-0", needleProfile: "1/2 Circle Reverse Cutting 20mm" },
-  { id: "sut_4", company: "Cytoplast", name: "PTFE Suture", type: "PTFE Non-Absorbable (Cytoplast)", size: "4-0 / 5-0", needleProfile: "3/8 Circle Precision Reverse Cutting 13mm" },
+  { id: "imp_4", companyName: "Straumann", BLX: "BLX", implantType: "Fully Tapered Bone Level", sizes: "Ø 3.5, 3.75, 4.0, 4.5 mm | Length: 8, 10, 12, 14 mm", abutmentTypes: "Variobase, TorcTite, Multi-Unit, Novaloc", notes: "Roxolid SLActive high-performance implant alloy" },
 ];
 export const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
   types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste"],
@@ -128,21 +89,7 @@ const DEFAULT_TWO_DOCTORS_CONFIG: TwoDoctorsLetterheadConfig = {
   doctor1Name: "Dr. Hrishikesh Ghule", doctor1Qualifications: "M.D.S. (Root Canal Specialist & Implantologist)", doctor1RegNo: "Reg. No: MSDC-A-16133",
   doctor2Name: "Dr. Ashwini Shep Ghule", doctor2Qualifications: "B.D.S. (Chief Dental Surgeon)", doctor2RegNo: "Reg. No: MSDC-A-35976",
 };
-const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
-  { id: "m1", name: "Amoxicillin", type: "Capsule", dosage: "500 mg", strength: "500 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Swallow whole with water", instructions: "Swallow whole with water", therapeuticCategory: "Antibiotic", drugInteractions: "Penicillin allergy, Allopurinol, Oral anticoagulants", baseDosePerKg: "20–40 mg/kg/day divided every 8 hours", maximumDose: "Max 3g/day" },
-  { id: "m2", name: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet", dosage: "625 mg", strength: "625 mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Complete full antibiotic course", instructions: "Complete full antibiotic course", therapeuticCategory: "Antibiotic", drugInteractions: "Avoid with Methotrexate, Warfarin, or Penicillin allergy", baseDosePerKg: "25–45 mg/kg/day in 2 divided doses", maximumDose: "Max 4g/day" },
-  { id: "m3", name: "Metronidazole (Flagyl)", type: "Tablet", dosage: "400 mg", strength: "400 mg", freq: "1-1-1", frequency: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol completely during treatment", instructions: "Avoid alcohol completely during treatment", therapeuticCategory: "Antibiotic", drugInteractions: "Strict Alcohol contraindication (Disulfiram reaction), Warfarin, Lithium", baseDosePerKg: "15–30 mg/kg/day in 3 divided doses", maximumDose: "Max 4g/day" },
-  { id: "m4", name: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet", dosage: "100mg + 325mg + 15mg", strength: "100mg + 325mg + 15mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take strictly after meals to avoid gastric irritation", instructions: "Take strictly after meals to avoid gastric irritation", therapeuticCategory: "Analgesic & Anti-inflammatory", drugInteractions: "Avoid in Peptic Ulcer, Asthma, Renal impairment, Anticoagulants", baseDosePerKg: "Not recommended for young children", maximumDose: "Max 2 tablets/day" },
-  { id: "m5", name: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet", dosage: "400mg + 325mg", strength: "400mg + 325mg", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Take after food with a full glass of water", instructions: "Take after food with a full glass of water", therapeuticCategory: "Analgesic", drugInteractions: "Avoid with other NSAIDs, Aspirin, Anticoagulants, Peptic ulcer", baseDosePerKg: "Ibuprofen: 5–10 mg/kg/dose every 6–8 hrs", maximumDose: "Max 3200mg Ibuprofen/day" },
-  { id: "m6", name: "Sensodent-K", type: "ToothPaste", dosage: "Pea-sized amount", strength: "5% w/w", freq: "1-0-1", frequency: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Apply gently with soft brush, do not rinse vigorously", instructions: "Apply gently with soft brush, do not rinse vigorously", therapeuticCategory: "Desensitizing Toothpaste", drugInteractions: "None", baseDosePerKg: "Topical application only", maximumDose: "N/A" },
-  { id: "m7", name: "Thermoseal RA", type: "ToothPaste", dosage: "Pea-sized amount", strength: "Standard", freq: "1-0-1", frequency: "1-0-1", duration: "1 Month", timing: "Anytime", specificInstructions: "Massage onto sensitive areas and leave for 2 mins before brushing", instructions: "Massage onto sensitive areas", therapeuticCategory: "Desensitizing Toothpaste", drugInteractions: "None", baseDosePerKg: "Topical application only", maximumDose: "N/A" },
-  { id: "m8", name: "Styptovit-E", type: "Tablet", dosage: "Standard", strength: "Standard", freq: "1-1-1", frequency: "1-1-1", duration: "3 days", timing: "After Food", specificInstructions: "Take for persistent oozing or capillary bleeding", instructions: "Take for bleeding", therapeuticCategory: "Hemostatic Agent", drugInteractions: "Caution with anticoagulant therapy", baseDosePerKg: "Adult fixed dose", maximumDose: "Max 3 tablets/day" },
-  { id: "m9", name: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash", dosage: "10 ml", strength: "10 ml", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after", instructions: "Rinse undiluted for 1 min twice daily; do not eat/drink for 30 mins after", therapeuticCategory: "Antimicrobial Mouthwash", drugInteractions: "Wait 30 mins after SLS toothpaste before rinsing", baseDosePerKg: "Topical oral rinse (Do not swallow)", maximumDose: "N/A" },
-  { id: "m10", name: "Hexigel (Chlorhexidine Gluconate)", type: "Gel", dosage: "1%", strength: "1%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins", instructions: "Apply topically over gums after brushing; do not rinse for 30 mins", therapeuticCategory: "Gum Astringent / Antiseptic Gel", drugInteractions: "Avoid immediate use with anionic toothpaste", baseDosePerKg: "Topical application", maximumDose: "N/A" },
-  { id: "m11", name: "Tannic Acid / Pyx Paint", type: "Paint", dosage: "3-4 drops", strength: "5%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Massage gently over bleeding gums with fingertip, leave for 15 mins", instructions: "Massage over bleeding gums", therapeuticCategory: "Gum Astringent Paint", drugInteractions: "None reported", baseDosePerKg: "Topical application", maximumDose: "N/A" },
-  { id: "m12", name: "Dolo 650 (Paracetamol)", type: "Tablet", dosage: "650 mg", strength: "650 mg", freq: "1-0-1", frequency: "1-0-1", duration: "3 days", timing: "After Food", specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", therapeuticCategory: "Analgesic & Antipyretic", drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin", baseDosePerKg: "10–15 mg/kg/dose every 6–8 hours", maximumDose: "Max 4g/day" },
-  { id: "m13", name: "Clavam Forte Dry Syrup", type: "Syrup", dosage: "400mg/5ml", strength: "400mg/5ml", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Shake well before use", instructions: "Shake well before use", therapeuticCategory: "Antibiotic (Pediatric)", drugInteractions: "None", baseDosePerKg: "25 mg/kg/day divided TID", maximumDose: "Max 2g/day", calcDosePerKg: 25, calcContentMg: 400, calcVolumeMl: 5 },
-];
+
 const DEFAULT_MEDICAL_CONDITIONS_SEED = ["Diabetes", "Hypertension", "Hypotension", "Angiography", "Angioplasty", "CABG", "Allergy", "Anti-platelet Therapy", "Pregnancy", "Thyroid", "Anaemia", "Asthma", "Arthritis", "Epilepsy", "Hepatitis", "Carcinoma", "TB", "Leprosy", "Kidney Ailment", "Lung Ailment", "Liver Ailment", "Migraine", "HIV", "Dengue", "Myocardial Infarction"];
 
 function sortProceduresAlphabetically(list: { name: string; defaultCost: number; cost: number }[]) {
@@ -155,6 +102,7 @@ function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
 
 export function MasterEntriesPage() {
   const [activeTab, setActiveTab] = useState<"dentalLabs" | "implantLibrary" | "letterhead" | "whatsappTemplates" | "procedures" | "medicines" | "conditions" | "medical" | "security">("medicines");
+
   // DENTAL LABS MASTER STATE
   const [dentalLabs, setDentalLabs] = useState<DentalLabMasterItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_DENTAL_LABS;
@@ -165,18 +113,21 @@ export function MasterEntriesPage() {
   const [newLabContact, setNewLabContact] = useState("");
   const [newLabPhone, setNewLabPhone] = useState("");
   const [newLabDays, setNewLabDays] = useState(4);
+
   const [prosthesisTypes, setProsthesisTypes] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_PROSTHESIS_TYPES;
     const saved = localStorage.getItem(PROSTHESIS_TYPES_MASTER_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_PROSTHESIS_TYPES;
   });
   const [newProsthesisName, setNewProsthesisName] = useState("");
+
   const [shadeGuide, setShadeGuide] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_SHADE_GUIDE;
     const saved = localStorage.getItem(SHADE_GUIDE_MASTER_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_SHADE_GUIDE;
   });
   const [newShadeName, setNewShadeName] = useState("");
+
   // 1. LETTERHEAD STATE
   const [letterhead, setLetterhead] = useState<TwoDoctorsLetterheadConfig>(() => {
     const base = getClinicLetterheadConfig();
@@ -192,6 +143,7 @@ export function MasterEntriesPage() {
     };
   });
   const [letterheadSaved, setLetterheadSaved] = useState(false);
+
   // 2. PROCEDURES & COSTS STATE
   const [procedures, setProcedures] = useState<{ name: string; defaultCost: number; cost: number }[]>(() => {
     if (typeof window === "undefined") return sortProceduresAlphabetically(MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000, cost: 1000 })));
@@ -217,6 +169,7 @@ export function MasterEntriesPage() {
   const [editingProcIdx, setEditingProcIdx] = useState<number | null>(null);
   const [editProcName, setEditProcName] = useState("");
   const [editProcCost, setEditProcCost] = useState<number>(0);
+
   // 3. DENTAL IMPLANT LIBRARY STATE
   const [implantSystems, setImplantSystems] = useState<ImplantSystemMasterItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_IMPLANT_SYSTEMS;
@@ -230,19 +183,19 @@ export function MasterEntriesPage() {
   });
   const [newImpProsthesis, setNewImpProsthesis] = useState("");
   const [boneGrafts, setBoneGrafts] = useState<BoneGraftMasterItem[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_BONE_GRAFTS;
+    if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(BONE_GRAFT_LIBRARY_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_BONE_GRAFTS;
+    return saved ? JSON.parse(saved) : [];
   });
   const [membranes, setMembranes] = useState<MembraneMasterItem[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_MEMBRANES;
+    if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(MEMBRANE_LIBRARY_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_MEMBRANES;
+    return saved ? JSON.parse(saved) : [];
   });
   const [sutures, setSutures] = useState<SutureMasterItem[]>(() => {
-    if (typeof window === "undefined") return DEFAULT_SUTURES;
+    if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(SUTURE_LIBRARY_KEY);
-    return saved ? JSON.parse(saved) : DEFAULT_SUTURES;
+    return saved ? JSON.parse(saved) : [];
   });
   const [boneGraftTypes, setBoneGraftTypes] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_BONE_GRAFT_TYPES;
@@ -287,6 +240,7 @@ export function MasterEntriesPage() {
   const [newTypeOptionText, setNewTypeOptionText] = useState("");
   const [newImpColName, setNewImpColName] = useState("");
   const [showImpColModal, setShowImpColModal] = useState(false);
+
   // 4. TOOTH CONDITIONS STATE
   const [conditions, setConditions] = useState<string[]>(() => {
     if (typeof window === "undefined") return MASTER_CONDITIONS;
@@ -296,6 +250,7 @@ export function MasterEntriesPage() {
   const [newCondition, setNewCondition] = useState("");
   const [editingConditionIdx, setEditingConditionIdx] = useState<number | null>(null);
   const [editConditionVal, setEditConditionVal] = useState("");
+
   // 5. MEDICAL HISTORY STATE
   const [medicalConditions, setMedicalConditions] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_MEDICAL_CONDITIONS_SEED;
@@ -313,6 +268,7 @@ export function MasterEntriesPage() {
   const [newMedical, setNewMedical] = useState("");
   const [editingMedicalIdx, setEditingMedicalIdx] = useState<number | null>(null);
   const [editMedicalVal, setEditMedicalVal] = useState("");
+
   // 6. DRUG FORMULARY STATE
   const [formularyColumns, setFormularyColumns] = useState<FormularyColumnConfig[]>(() => {
     if (typeof window === "undefined") return DEFAULT_FORMULARY_COLUMNS;
@@ -350,6 +306,7 @@ export function MasterEntriesPage() {
   const [newColShowInRx, setNewColShowInRx] = useState(true);
   const [editingColId, setEditingColId] = useState<string | null>(null);
   const [editingColLabel, setEditingColLabel] = useState("");
+
   // 7. SECURITY & ACCESS STATE
   const [actualAdminPassword, setActualAdminPassword] = useState(() => {
     if (typeof window === "undefined") return "ADMIN123";
@@ -367,6 +324,7 @@ export function MasterEntriesPage() {
   const [newPinInput, setNewPinInput] = useState("");
   const [confirmPinInput, setConfirmPinInput] = useState("");
   const [pinSuccess, setPinSuccess] = useState(false);
+
   // 8. MASTER WHATSAPP TEMPLATES STATE
   const [whatsappTemplates, setWhatsappTemplates] = useState<Record<string, WhatsAppTemplateConfig>>(() => {
     return getLocalWhatsAppTemplates();
@@ -417,17 +375,17 @@ export function MasterEntriesPage() {
   };
 
   const [medicines, setMedicines] = useState<MasterMedicineRecord[]>(() => {
-    if (typeof window === "undefined") return sortMedicinesAlphabetically(DEFAULT_MEDICINES);
+    if (typeof window === "undefined") return sortMedicinesAlphabetically(DEFAULT_MASTER_MEDICINES);
     const saved = localStorage.getItem(MEDICINES_KEY) || localStorage.getItem(MEDICINES_DATA_KEY);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return sortMedicinesAlphabetically(parsed.map((m, i) => normalizeMedicineRecord(m, i)));
+          return sortMedicinesAlphabetically(parsed.map((m: any, i: number) => normalizeMedicineRecord(m, i)));
         }
       } catch {}
     }
-    return sortMedicinesAlphabetically(DEFAULT_MEDICINES);
+    return sortMedicinesAlphabetically(DEFAULT_MASTER_MEDICINES);
   });
 
   const [editingMedIndex, setEditingMedIndex] = useState<number | null>(null);
@@ -442,6 +400,7 @@ export function MasterEntriesPage() {
   const [medBaseDosePerKg, setMedBaseDosePerKg] = useState("");
   const [medMaximumDose, setMedMaximumDose] = useState("");
   const [medDrugInteractions, setMedDrugInteractions] = useState("");
+  const [medSideEffects, setMedSideEffects] = useState("");
   
   const [medCalcDosePerKg, setMedCalcDosePerKg] = useState<string>("");
   const [medCalcContentMg, setMedCalcContentMg] = useState<string>("");
@@ -457,7 +416,6 @@ export function MasterEntriesPage() {
         const cloudWa = await syncWhatsAppTemplatesFromCloud();
         if (cloudWa) {
           setWhatsappTemplates(cloudWa);
-          // Set first available key as editing key if current doesn't exist
           if (!cloudWa[editingWaKey]) {
             setEditingWaKey(Object.keys(cloudWa)[0] || "registration_welcome");
           }
@@ -527,7 +485,6 @@ export function MasterEntriesPage() {
     }
   };
 
-  // WhatsApp Templates Handlers
   const currentWaTemplate = whatsappTemplates[editingWaKey] || DEFAULT_WHATSAPP_TEMPLATES["registration_welcome"];
   const isDefaultTemplate = Object.keys(DEFAULT_WHATSAPP_TEMPLATES).includes(editingWaKey);
 
@@ -591,8 +548,6 @@ export function MasterEntriesPage() {
     setNewWaKey("");
     setNewWaTitle("");
     setNewWaDesc("");
-    
-    // Auto-save to cloud on creation
     await upsertWhatsAppTemplatesToCloud(updated);
   };
 
@@ -606,8 +561,6 @@ export function MasterEntriesPage() {
       delete updated[key];
       setWhatsappTemplates(updated);
       setEditingWaKey(Object.keys(updated)[0] || "registration_welcome");
-      
-      // Auto-save deletion to cloud
       await upsertWhatsAppTemplatesToCloud(updated);
     }
   };
@@ -637,7 +590,6 @@ export function MasterEntriesPage() {
     }
   };
 
-  // Lab Partner Handlers
   const handleAddDentalLab = async () => {
     if (!newLabName.trim()) return;
     const item: DentalLabMasterItem = { id: `lab_${Date.now()}`, name: newLabName.trim(), contactPerson: newLabContact.trim() || undefined, phone: newLabPhone.trim() || undefined, turnaroundDays: Number(newLabDays) || 4 };
@@ -970,6 +922,7 @@ export function MasterEntriesPage() {
     setMedBaseDosePerKg("");
     setMedMaximumDose("");
     setMedDrugInteractions("");
+    setMedSideEffects("");
     setMedCalcDosePerKg("");
     setMedCalcContentMg("");
     setMedCalcVolumeMl("");
@@ -1006,7 +959,7 @@ export function MasterEntriesPage() {
       calcDosePerKg: medCalcDosePerKg !== "" ? Number(medCalcDosePerKg) : undefined,
       calcContentMg: medCalcContentMg !== "" ? Number(medCalcContentMg) : undefined,
       calcVolumeMl: medCalcVolumeMl !== "" ? Number(medCalcVolumeMl) : undefined,
-      customFields: { ...medCustomFields },
+      customFields: { ...medCustomFields, sideEffects: medSideEffects.trim() },
     };
     let updated: MasterMedicineRecord[];
     if (editingMedIndex !== null) { updated = medicines.map((m, idx) => (idx === editingMedIndex ? record : m)); } else { updated = [record, ...medicines]; }
@@ -1028,6 +981,7 @@ export function MasterEntriesPage() {
     setMedBaseDosePerKg(m.baseDosePerKg || "");
     setMedMaximumDose(m.maximumDose || "");
     setMedDrugInteractions(m.drugInteractions || "");
+    setMedSideEffects(m.customFields?.sideEffects || "");
     setMedCalcDosePerKg(m.calcDosePerKg ? String(m.calcDosePerKg) : "");
     setMedCalcContentMg(m.calcContentMg ? String(m.calcContentMg) : "");
     setMedCalcVolumeMl(m.calcVolumeMl ? String(m.calcVolumeMl) : "");
@@ -1074,7 +1028,6 @@ export function MasterEntriesPage() {
           </span>
         </div>
       </div>
-
       {/* 2. Elevated Sub-Module Tab Navigator */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <button
@@ -1110,7 +1063,6 @@ export function MasterEntriesPage() {
           <Printer className="size-3.5" />
           <span>Letterhead & Print Header</span>
         </button>
-
         {/* Dedicated WhatsApp Templates Tab */}
         <button
           onClick={() => setActiveTab("whatsappTemplates")}
@@ -1123,7 +1075,6 @@ export function MasterEntriesPage() {
           <WhatsAppIcon className="size-3.5" />
           <span>WhatsApp Templates ({allWaTemplateKeys.length})</span>
         </button>
-
         <button
           onClick={() => setActiveTab("procedures")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1180,7 +1131,6 @@ export function MasterEntriesPage() {
           <span>Security & Access</span>
         </button>
       </div>
-
       {/* NEW TAB: MASTER WHATSAPP TEMPLATES STUDIO */}
       {activeTab === "whatsappTemplates" && (
         <div className="space-y-6">
@@ -1225,14 +1175,12 @@ export function MasterEntriesPage() {
                 </button>
               </div>
             </div>
-
             {waSaveSuccess && (
               <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-emerald-700 font-bold text-xs flex items-center gap-2 shadow-2xs animate-in fade-in">
                 <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
                 <span>WhatsApp templates successfully saved to cloud and synced across all devices!</span>
               </div>
             )}
-
             {/* Category Filter Buttons */}
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-1">Category:</span>
@@ -1251,7 +1199,6 @@ export function MasterEntriesPage() {
                 </button>
               ))}
             </div>
-
             {/* Two-Column Editor Layout: Left Template List / Right Live Editor & Preview */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2">
               
@@ -1286,7 +1233,6 @@ export function MasterEntriesPage() {
                   );
                 })}
               </div>
-
               {/* Right Column: Active Template Editor & Live Preview (8 cols) */}
               <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-slate-50/40 p-4.5 space-y-4 shadow-2xs">
                 {currentWaTemplate ? (
@@ -1322,7 +1268,6 @@ export function MasterEntriesPage() {
                         )}
                       </div>
                     </div>
-
                     {/* Variable Tags Insertion Chips */}
                     <div>
                       <div className="flex items-center justify-between mb-1.5">
@@ -1364,7 +1309,6 @@ export function MasterEntriesPage() {
                         </button>
                       </div>
                     </div>
-
                     {/* Template Textarea */}
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
@@ -1378,7 +1322,6 @@ export function MasterEntriesPage() {
                         placeholder="Enter message template..."
                       />
                     </div>
-
                     {/* Live Simulated Preview Bubble */}
                     <div className="space-y-2 pt-2 border-t border-slate-200">
                       <div className="flex items-center justify-between">
@@ -1405,7 +1348,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* NEW TEMPLATE MODAL */}
       {isCreateWaModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
@@ -1481,7 +1423,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* TAB: DENTAL LABS & SHADES MASTER */}
       {activeTab === "dentalLabs" && (
         <div className="space-y-6">
@@ -1673,7 +1614,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* TAB 2: DENTAL IMPLANT LIBRARY */}
       {activeTab === "implantLibrary" && (
         <div className="space-y-6">
@@ -2561,7 +2501,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* TAB 5: DRUG FORMULARY MASTER */}
       {activeTab === "medicines" && (
         <div className="space-y-5" ref={medFormRef}>
@@ -2698,7 +2637,6 @@ export function MasterEntriesPage() {
               </div>
             )}
           </div>
-
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 hover:border-slate-300 transition-colors">
             <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3.5 gap-2">
               <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
@@ -2793,7 +2731,6 @@ export function MasterEntriesPage() {
                 )}
               </div>
             </div>
-
             {/* Glassmorphic Options Dropdown Manager */}
             {activeDropdownManager && (
               <div className="rounded-2xl border border-blue-200 bg-blue-50/60 backdrop-blur-md p-4 space-y-3.5 shadow-sm">
@@ -2899,7 +2836,6 @@ export function MasterEntriesPage() {
                 </div>
               </div>
             )}
-
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
               <div className="sm:col-span-2">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
@@ -2991,7 +2927,6 @@ export function MasterEntriesPage() {
                 </div>
               </div>
             </div>
-
             <div>
               <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                 Specific Instructions
@@ -3004,23 +2939,21 @@ export function MasterEntriesPage() {
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs font-medium text-slate-900"
               />
             </div>
-
             {/* Second Row: Clinical Reference & Dosage Guide (Never Printed on Patient Rx) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 mt-4 mb-4 relative">
-              <div className="md:col-span-2 lg:col-span-4 pb-2 border-b border-indigo-100/60 flex items-center justify-between">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5 p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 mt-4 mb-4 relative">
+              <div className="md:col-span-2 lg:col-span-5 pb-2 border-b border-indigo-100/60 flex items-center justify-between">
                 <span className="font-extrabold text-[11px] uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
                   <Activity className="size-3.5 text-indigo-600" />
                   Clinical Reference & Dosage Guide (Hidden from Patient Rx)
                 </span>
               </div>
-
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
                   Therapeutic Category *
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Desensitizing Toothpaste, Gum Astringent"
+                  placeholder="e.g. Desensitizing Toothpaste"
                   value={medTherapeuticCategory}
                   onChange={(e) => setMedTherapeuticCategory(e.target.value)}
                   className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
@@ -3040,7 +2973,7 @@ export function MasterEntriesPage() {
               </div>
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Maximum Dose Permitted
+                  Maximum Dose
                 </label>
                 <input
                   type="text"
@@ -3062,55 +2995,63 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
                 />
               </div>
-
-              {/* NEW MATH FIELDS FOR SYRUPS/LIQUIDS */}
-              <div className="md:col-span-2 lg:col-span-4 mt-2 p-3 bg-white rounded-xl border border-indigo-100 flex flex-col gap-2">
-                <div className="flex items-center gap-1.5 mb-1 text-indigo-700">
-                  <Calculator className="size-3.5" />
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider">
-                    Pediatric Auto-Calculator Variables (For accurate ml calculation)
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-bold text-slate-600 mb-1">Target Dose per Kg (mg)</label>
-                    <input 
-                      type="number" 
-                      placeholder="e.g. 25" 
-                      value={medCalcDosePerKg} 
-                      onChange={e => setMedCalcDosePerKg(e.target.value)} 
-                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
-                    />
-                  </div>
-                  {(medType === "Syrup" || medType === "Drops" || medType === "Injection") && (
-                    <>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 mb-1">Syrup / Drug Content (mg)</label>
-                        <input 
-                          type="number" 
-                          placeholder="e.g. 125" 
-                          value={medCalcContentMg} 
-                          onChange={e => setMedCalcContentMg(e.target.value)} 
-                          className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 mb-1">Base Volume (ml)</label>
-                        <input 
-                          type="number" 
-                          placeholder="e.g. 5" 
-                          value={medCalcVolumeMl} 
-                          onChange={e => setMedCalcVolumeMl(e.target.value)} 
-                          className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
+                  Side Effects
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Nausea, Dizziness"
+                  value={medSideEffects}
+                  onChange={(e) => setMedSideEffects(e.target.value)}
+                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
+                />
               </div>
 
+              {/* NEW MATH FIELDS FOR SYRUPS/LIQUIDS */}
+              {(medType === "Syrup" || medType === "Drops" || medType === "Injection") && (
+                <div className="md:col-span-2 lg:col-span-5 mt-2 p-3 bg-white rounded-xl border border-indigo-100 flex flex-col gap-2">
+                  <div className="flex items-center gap-1.5 mb-1 text-indigo-700">
+                    <Calculator className="size-3.5" />
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider">
+                      Pediatric Auto-Calculator Variables (For accurate ml calculation)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">Target Dose per Kg (mg)</label>
+                      <input 
+                        type="number" 
+                        placeholder="e.g. 25" 
+                        value={medCalcDosePerKg} 
+                        onChange={e => setMedCalcDosePerKg(e.target.value)} 
+                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">Syrup / Drug Content (mg)</label>
+                      <input 
+                        type="number" 
+                        placeholder="e.g. 125" 
+                        value={medCalcContentMg} 
+                        onChange={e => setMedCalcContentMg(e.target.value)} 
+                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-600 mb-1">Base Volume (ml)</label>
+                      <input 
+                        type="number" 
+                        placeholder="e.g. 5" 
+                        value={medCalcVolumeMl} 
+                        onChange={e => setMedCalcVolumeMl(e.target.value)} 
+                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-
             {formularyColumns.length > 0 && (
               <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 space-y-2.5 shadow-2xs">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -3136,7 +3077,6 @@ export function MasterEntriesPage() {
                 </div>
               </div>
             )}
-
             <div className="flex justify-end pt-1">
               <button
                 type="button"
@@ -3148,7 +3088,6 @@ export function MasterEntriesPage() {
               </button>
             </div>
           </div>
-
           <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
             <Search className="size-4 text-slate-400" />
             <input
@@ -3171,7 +3110,6 @@ export function MasterEntriesPage() {
               Sorted A–Z
             </span>
           </div>
-
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
@@ -3182,7 +3120,7 @@ export function MasterEntriesPage() {
                     <th className="px-4 py-3.5">Therapeutic Category</th>
                     <th className="px-4 py-3.5">Dosage / Freq / Duration</th>
                     <th className="px-4 py-3.5 min-w-[150px]">Timing & Instructions</th>
-                    <th className="px-4 py-3.5 min-w-[180px]">Clinical Ref (Dose/Kg, Interactions)</th>
+                    <th className="px-4 py-3.5 min-w-[180px]">Clinical Ref & Safety Alerts</th>
                     {formularyColumns.map((col) => (
                       <th key={col.id} className="px-4 py-3.5 text-indigo-700 min-w-[160px]">
                         {col.label}
@@ -3251,7 +3189,8 @@ export function MasterEntriesPage() {
                              <div><strong className="text-indigo-800">Per Kg:</strong> {m.baseDosePerKg}</div>
                           ) : null}
                           {m.maximumDose && <div><strong className="text-indigo-800">Max:</strong> {m.maximumDose}</div>}
-                          {m.drugInteractions && <div><strong className="text-rose-700">Warning:</strong> {m.drugInteractions}</div>}
+                          {m.drugInteractions && <div><strong className="text-rose-700">Interacts:</strong> {m.drugInteractions}</div>}
+                          {m.customFields?.sideEffects && <div><strong className="text-amber-700">Side Effects:</strong> {m.customFields.sideEffects}</div>}
                         </td>
                         {formularyColumns.map((col) => (
                           <td key={col.id} className="px-4 py-3.5 text-[11px] text-slate-600 font-medium">
@@ -3285,7 +3224,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* TAB 6: CONDITIONS */}
       {activeTab === "conditions" && (
         <div className="space-y-4">
@@ -3373,7 +3311,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* TAB 7: MEDICAL HISTORY */}
       {activeTab === "medical" && (
         <div className="space-y-4">
@@ -3461,7 +3398,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* TAB 8: SECURITY & ACCESS TAB */}
       {activeTab === "security" && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
