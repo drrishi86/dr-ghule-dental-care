@@ -97,6 +97,9 @@ export interface MedicineMasterItem {
   customFields?: Record<string, string>;
 }
 
+// ---------------------------------------------------------
+// 1-CLICK PRESCRIPTION KITS DEFINITION
+// ---------------------------------------------------------
 const PRESCRIPTION_KITS: { id: string; name: string; items: PrescriptionItem[] }[] = [
   {
     id: "kit_extraction",
@@ -145,6 +148,7 @@ const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
 
 const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [];
 
+// Synchronized Master Library to mirror master-entries.tsx
 const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
   { id: "m1", name: "Velclav 625", type: "Tablet", dosage: "625 mg", strength: "Amoxicillin 500 mg + Clavulanic Acid 125 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food at the start of a meal to minimize gastrointestinal upset.", therapeuticCategory: "Antibiotic", baseDosePerKg: "25 to 45 mg/kg/day (Amoxicillin component, divided doses)", maximumDose: "90 mg/kg/day (Amoxicillin component); Max adult: 2,000 mg/day", drugInteractions: "Oral anticoagulants, oral contraceptives, allopurinol", customFields: { sideEffects: "Diarrhea, nausea, skin rash, candidiasis" } },
   { id: "m2", name: "Clavam 625", type: "Tablet", dosage: "625 mg", strength: "Amoxicillin 500 mg + Clavulanic Acid 125 mg", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Take with food at the start of a meal to minimize gastrointestinal upset.", therapeuticCategory: "Antibiotic", baseDosePerKg: "25 to 45 mg/kg/day (Amoxicillin component, divided doses)", maximumDose: "90 mg/kg/day (Amoxicillin component); Max adult: 2,000 mg/day", drugInteractions: "Oral anticoagulants, oral contraceptives, allopurinol", customFields: { sideEffects: "Diarrhea, nausea, skin rash, candidiasis" } },
@@ -231,12 +235,6 @@ const DEFAULT_MASTER_MEDICINES: MedicineMasterItem[] = [
   { id: "m83", name: "Flagyl 200 Suspension", type: "Syrup", dosage: "Standard", strength: "Metronidazole 200 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol entirely during treatment and for 48 hours post-completion.", therapeuticCategory: "Antibiotic / Antiprotozoal (Pediatric)", baseDosePerKg: "7.5 to 15 mg/kg/dose every 8 hours", maximumDose: "30 to 40 mg/kg/day", drugInteractions: "Alcohol, lithium, warfarin", calcDosePerKg: 30, calcContentMg: 200, calcVolumeMl: 5, customFields: { sideEffects: "Metallic taste, nausea, dry mouth, headache" } },
 ];
 
-const MEDICINES_KEY = "clinic_medicines_master";
-const MEDICINES_STORAGE_KEY = "clinic_medicines_master_data";
-const FORMULARY_COLUMNS_KEY = "clinic_formulary_columns_master";
-const FORMULARY_DROPDOWNS_KEY = "clinic_formulary_dropdowns_master";
-const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
-
 function sortMedicinesAlphabetically(list: MedicineMasterItem[]): MedicineMasterItem[] {
   return [...list].sort((a, b) =>
     (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
@@ -261,7 +259,7 @@ function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
     name: raw.name || "",
     type: raw.type || "Tablet",
     dosage: dosageVal,
-    strength: dosageVal,
+    strength: raw.strength || dosageVal,
     freq: freqVal,
     frequency: freqVal,
     duration: raw.duration || "5 days",
@@ -391,14 +389,6 @@ export function PrescriptionsPage() {
   const [medTiming, setMedTiming] = useState<string>("After Food");
   const [medInstructions, setMedInstructions] = useState("");
   
-  const [medBaseDosePerKg, setMedBaseDosePerKg] = useState<string>("");
-  const [medMaximumDose, setMedMaximumDose] = useState<string>("");
-  const [medDrugInteractions, setMedDrugInteractions] = useState<string>("");
-  const [medSideEffects, setMedSideEffects] = useState<string>("");
-  const [medCalcDosePerKg, setMedCalcDosePerKg] = useState<string>("");
-  const [medCalcContentMg, setMedCalcContentMg] = useState<string>("");
-  const [medCalcVolumeMl, setMedCalcVolumeMl] = useState<string>("");
-
   const [medCustomFields, setMedCustomFields] = useState<Record<string, string>>({});
   const [editingItemIdx, setEditingItemIdx] = useState<number | null>(null);
   const [masterSavedFeedback, setMasterSavedFeedback] = useState(false);
@@ -414,14 +404,6 @@ export function PrescriptionsPage() {
     setMedTiming(formularyDropdowns.timings[0] || "After Food");
     setMedInstructions("");
     
-    setMedBaseDosePerKg("");
-    setMedMaximumDose("");
-    setMedDrugInteractions("");
-    setMedSideEffects("");
-    setMedCalcDosePerKg("");
-    setMedCalcContentMg("");
-    setMedCalcVolumeMl("");
-
     setMedCustomFields({});
     setEditingItemIdx(null);
     setActiveDropdownManager(null);
@@ -628,22 +610,27 @@ export function PrescriptionsPage() {
       alert("Please ensure patient has a valid weight registered to auto-calculate dosing.");
       return;
     }
+    
     const match = baseDoseString.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*mg\/kg/i) || baseDoseString.match(/(\d+(?:\.\d+)?)\s*mg\/kg/i);
     if (!match) {
       alert("Cannot parse numeric dose per kg from standard instructions.");
       return;
     }
+    
     let targetMgPerKg = 0;
     if (match[2]) {
       targetMgPerKg = (Number(match[1]) + Number(match[2])) / 2;
     } else {
       targetMgPerKg = Number(match[1]);
     }
+    
     const totalDailyDose = Math.round(targetMgPerKg * wt);
-    let dosesPerDay = 2;
+    
+    let dosesPerDay = 2; // Assume BD fallback
     if (medFrequency.includes("1-1-1") || medFrequency.includes("TID")) dosesPerDay = 3;
     if (medFrequency.includes("1-1-1-1") || medFrequency.includes("QID")) dosesPerDay = 4;
-    if (medFrequency.includes("1-0-0") || medFrequency.includes("OD") || medFrequency.includes("0-0-1")) dosesPerDay = 1;
+    if (medFrequency.includes("1-0-0") || medFrequency.includes("OD")) dosesPerDay = 1;
+    
     const singleDose = Math.round(totalDailyDose / dosesPerDay);
     setMedDosage(`${singleDose} mg`);
   };
@@ -659,7 +646,7 @@ export function PrescriptionsPage() {
       name: medNameClean,
       type: medType || "Tablet",
       dosage: medDosage || "Standard",
-      strength: medDosage || "Standard",
+      strength: selectedMed?.strength || medDosage || "Standard",
       freq: medFrequency || "1-0-1",
       frequency: medFrequency || "1-0-1",
       duration: medDuration || "5 days",
@@ -667,13 +654,10 @@ export function PrescriptionsPage() {
       specificInstructions: medInstructions.trim(),
       instructions: medInstructions.trim(),
       therapeuticCategory: selectedMed?.therapeuticCategory || "",
-      baseDosePerKg: medBaseDosePerKg.trim(),
-      maximumDose: medMaximumDose.trim(),
-      drugInteractions: medDrugInteractions.trim(),
-      calcDosePerKg: medCalcDosePerKg ? Number(medCalcDosePerKg) : undefined,
-      calcContentMg: medCalcContentMg ? Number(medCalcContentMg) : undefined,
-      calcVolumeMl: medCalcVolumeMl ? Number(medCalcVolumeMl) : undefined,
-      customFields: { ...medCustomFields, sideEffects: medSideEffects.trim() },
+      baseDosePerKg: selectedMed?.baseDosePerKg || "",
+      maximumDose: selectedMed?.maximumDose || "",
+      drugInteractions: selectedMed?.drugInteractions || "",
+      customFields: { ...medCustomFields },
     };
     const existingIdx = medicinesMaster.findIndex(
       (m) => m.id === selectedMed?.id || m.name.toLowerCase() === medNameClean.toLowerCase()
@@ -712,14 +696,17 @@ export function PrescriptionsPage() {
     const combinedInstructions = cleanInstructions
       ? `${medTiming}, ${cleanInstructions}`
       : medTiming;
-    const newItem: PrescriptionItem = {
+      
+    const newItem: any = {
       medicineName: medName,
       type: (medType || "Tablet") as any,
       dosage: medDosage || "As directed",
       frequency: medFrequency,
       duration: medDuration,
       instructions: combinedInstructions,
+      strength: selectedMed?.strength || "", // Stored silently to render on UI & Print
     };
+    
     if (editingItemIdx !== null) {
       setItems(items.map((it, idx) => (idx === editingItemIdx ? newItem : it)));
     } else {
@@ -738,30 +725,24 @@ export function PrescriptionsPage() {
     setMedDuration(med.duration || "5 days");
     setMedTiming(med.timing || "After Food");
     setMedInstructions(med.specificInstructions ?? med.instructions ?? "");
-    
-    setMedBaseDosePerKg(med.baseDosePerKg || "");
-    setMedMaximumDose(med.maximumDose || "");
-    setMedDrugInteractions(med.drugInteractions || "");
-    setMedSideEffects(med.customFields?.sideEffects || "");
-    setMedCalcDosePerKg(med.calcDosePerKg ? String(med.calcDosePerKg) : "");
-    setMedCalcContentMg(med.calcContentMg ? String(med.calcContentMg) : "");
-    setMedCalcVolumeMl(med.calcVolumeMl ? String(med.calcVolumeMl) : "");
-
     setMedCustomFields({ ...(med.customFields || {}) });
   };
 
   const handleEditAddedItem = (idx: number) => {
-    const it = items[idx];
+    const it: any = items[idx];
     setEditingItemIdx(idx);
+    
     const matchedMaster = medicinesMaster.find(
       (m) => m.name.toLowerCase() === it.medicineName.toLowerCase()
     );
+    
     setSelectedMed(matchedMaster || null);
     setMedSearch(it.medicineName);
     setMedType(it.type || matchedMaster?.type || "Tablet");
     setMedDosage(it.dosage === "As directed" ? "" : it.dosage);
     setMedFrequency(it.frequency || "1-0-1");
     setMedDuration(it.duration || "5 days");
+    
     const rawInst = it.instructions || "";
     const matchedTiming = formularyDropdowns.timings.find((t) =>
       rawInst.toLowerCase().startsWith(t.toLowerCase())
@@ -776,16 +757,6 @@ export function PrescriptionsPage() {
     } else {
       setMedTiming("After Food");
       setMedInstructions(rawInst.replace(/^After Food,?\s*/i, ""));
-    }
-    
-    if (matchedMaster) {
-      setMedBaseDosePerKg(matchedMaster.baseDosePerKg || "");
-      setMedMaximumDose(matchedMaster.maximumDose || "");
-      setMedDrugInteractions(matchedMaster.drugInteractions || "");
-      setMedSideEffects(matchedMaster.customFields?.sideEffects || "");
-      setMedCalcDosePerKg(matchedMaster.calcDosePerKg ? String(matchedMaster.calcDosePerKg) : "");
-      setMedCalcContentMg(matchedMaster.calcContentMg ? String(matchedMaster.calcContentMg) : "");
-      setMedCalcVolumeMl(matchedMaster.calcVolumeMl ? String(matchedMaster.calcVolumeMl) : "");
     }
     setMedCustomFields({ ...(matchedMaster?.customFields || {}) });
   };
@@ -852,8 +823,8 @@ export function PrescriptionsPage() {
     const phone = pat?.mobile || "";
     const itemsList = (rx.items || [])
       .map(
-        (m, idx) =>
-          `${idx + 1}. *${m.medicineName}* (${m.dosage || "Std"})\n   • Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Duration: ${m.duration}\n   • Instructions: ${m.instructions}`
+        (m: any, idx) =>
+          `${idx + 1}. *${m.medicineName}* ${m.strength ? `\n   • Content: ${m.strength}` : ""}\n   • Dose: ${m.dosage || "Std"} | Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Duration: ${m.duration}\n   • Instructions: ${m.instructions}`
       )
       .join("\n\n");
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${
@@ -955,7 +926,7 @@ export function PrescriptionsPage() {
   // Upgraded Search Engine: Queries both Medicine Name and Therapeutic Category
   const filteredMedicines = sortMedicinesAlphabetically(
     medicinesMaster.filter((m) => {
-      const target = `${m.name} ${m.therapeuticCategory || ""}`.toLowerCase();
+      const target = `${m.name} ${m.therapeuticCategory || ""} ${m.strength || ""}`.toLowerCase();
       return target.includes(medSearch.toLowerCase());
     })
   );
@@ -1357,17 +1328,24 @@ export function PrescriptionsPage() {
                               }}
                               className="p-2.5 hover:bg-blue-50 rounded-lg cursor-pointer flex items-center justify-between transition-colors border border-transparent hover:border-blue-100"
                             >
-                              <div>
+                              <div className="flex flex-col gap-0.5">
                                 <span className="font-bold text-slate-900">{m.name}</span>
-                                {(m.dosage || m.strength) && (
-                                  <span className="text-[10px] text-slate-500 font-mono ml-2 font-semibold">
-                                    ({m.dosage || m.strength})
+                                {m.strength && (
+                                  <span className="text-[10px] text-slate-500 font-medium max-w-sm truncate">
+                                    {m.strength}
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100">
-                                {m.type} · {m.freq || m.frequency || "1-0-1"}
-                              </span>
+                              <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+                                <span className="text-[10px] font-extrabold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 whitespace-nowrap">
+                                  {m.type} · {m.freq || m.frequency || "1-0-1"}
+                                </span>
+                                {m.dosage && m.dosage !== "Standard" && (
+                                  <span className="text-[9px] text-slate-500 font-mono font-bold bg-slate-100 px-1.5 py-0.5 rounded">
+                                    {m.dosage}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           ))
                         )}
@@ -1499,6 +1477,10 @@ export function PrescriptionsPage() {
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-xs font-medium text-slate-700">
+                      <div className="md:col-span-2">
+                        <strong className="block text-indigo-900 mb-0.5">Content / Strength:</strong>
+                        <span>{selectedMed.strength || "—"}</span>
+                      </div>
                       <div>
                         <strong className="block text-indigo-900 mb-0.5">Therapeutic Class:</strong>
                         <span>{selectedMed.therapeuticCategory || "—"}</span>
@@ -1511,7 +1493,7 @@ export function PrescriptionsPage() {
                         <strong className="block text-indigo-900 mb-0.5">Max Dose:</strong>
                         <span>{selectedMed.maximumDose || "—"}</span>
                       </div>
-                      <div>
+                      <div className="md:col-span-3">
                         <strong className="block text-indigo-900 mb-0.5">Drug Interactions:</strong>
                         <span className={selectedMed.drugInteractions ? "text-rose-600 font-bold" : ""}>
                           {selectedMed.drugInteractions || "—"}
@@ -1526,7 +1508,7 @@ export function PrescriptionsPage() {
                     </div>
 
                     {/* Weight-Based Dose Helper (Universal) */}
-                    {activePatientWeight && medCalcDosePerKg && (
+                    {activePatientWeight && selectedMed.calcDosePerKg && (
                       <div className="mt-3 p-3.5 bg-white rounded-xl border border-indigo-100 shadow-2xs relative overflow-hidden">
                         <div className="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
                         <h4 className="font-extrabold text-[11px] text-emerald-800 uppercase tracking-wider mb-2 flex items-center gap-1.5">
@@ -1535,9 +1517,9 @@ export function PrescriptionsPage() {
                         </h4>
                         {(() => {
                           const wt = Number(activePatientWeight);
-                          const baseDose = Number(medCalcDosePerKg);
-                          const contentMg = Number(medCalcContentMg);
-                          const volMl = Number(medCalcVolumeMl);
+                          const baseDose = selectedMed.calcDosePerKg!;
+                          const contentMg = selectedMed.calcContentMg;
+                          const volMl = selectedMed.calcVolumeMl;
                           const isLiquid = !!(contentMg && volMl && (medType === "Syrup" || medType === "Drops" || medType === "Injection"));
                           
                           let dosesPerDay = 2; // Default BD
@@ -1552,7 +1534,7 @@ export function PrescriptionsPage() {
                           let finalDosageValue = finalDisplay;
 
                           if (isLiquid) {
-                            const calculatedVolume = (singleDoseMg / contentMg) * volMl;
+                            const calculatedVolume = (singleDoseMg / contentMg!) * volMl!;
                             const safeVolume = calculatedVolume > 0 ? calculatedVolume.toFixed(1) : "0.0";
                             finalDisplay = `${safeVolume} ml`;
                             finalDosageValue = finalDisplay;
@@ -1595,7 +1577,7 @@ export function PrescriptionsPage() {
                     )}
                     
                     {/* Legacy Text-based Auto-Calculate Fallback (for non-liquid or older entries) */}
-                    {activePatientWeight && selectedMed.baseDosePerKg && !medCalcDosePerKg && (
+                    {activePatientWeight && selectedMed.baseDosePerKg && !selectedMed.calcDosePerKg && (
                       <div className="mt-2">
                         <button
                           type="button"
@@ -1669,10 +1651,22 @@ export function PrescriptionsPage() {
                           >
                             <td className="px-4 py-3 text-center font-bold text-slate-400">{idx + 1}</td>
                             <td className="px-4 py-3 font-bold text-slate-900">
-                              <span className="text-blue-600 mr-1.5 font-extrabold">{item.type}</span>
-                              {item.medicineName} {item.dosage ? <span className="font-mono text-slate-500 font-normal">({item.dosage})</span> : ""}
+                              <div className="flex flex-col">
+                                <div>
+                                  <span className="text-blue-600 mr-1.5 font-extrabold">{item.type}</span>
+                                  {item.medicineName}
+                                </div>
+                                {(item as any).strength && (
+                                  <span className="text-[10px] text-slate-500 font-normal mt-0.5">
+                                    {(item as any).strength}
+                                  </span>
+                                )}
+                              </div>
                             </td>
-                            <td className="px-4 py-3 font-mono font-extrabold text-blue-700">{item.frequency}</td>
+                            <td className="px-4 py-3">
+                              <span className="font-mono font-extrabold text-blue-700 block">{item.frequency}</span>
+                              <span className="font-mono font-semibold text-slate-600 block mt-0.5 text-[10px]">{item.dosage || "—"}</span>
+                            </td>
                             <td className="px-4 py-3 font-semibold text-slate-700">{item.duration}</td>
                             <td className="px-4 py-3 text-slate-600 font-medium">{item.instructions}</td>
                             <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -1895,7 +1889,14 @@ export function PrescriptionsPage() {
                       <tr key={idx}>
                         <td className="p-2 font-mono text-center text-muted-foreground">{idx + 1}</td>
                         <td className="p-2 font-bold text-blue-700">{it.type || "Tablet"}</td>
-                        <td className="p-2 font-bold text-foreground">{it.medicineName}</td>
+                        <td className="p-2 text-foreground">
+                          <div className="font-bold">{it.medicineName}</div>
+                          {(it as any).strength && (
+                            <div className="text-[10px] text-muted-foreground font-normal mt-0.5 leading-tight">
+                              {(it as any).strength}
+                            </div>
+                          )}
+                        </td>
                         <td className="p-2 font-mono font-semibold">{it.dosage || "—"}</td>
                         <td className="p-2 font-mono font-bold text-primary">{it.frequency}</td>
                         <td className="p-2 font-semibold text-foreground">{it.duration}</td>
