@@ -4,7 +4,7 @@ import {
   Database, Plus, Trash2, Edit2, Save, X, CheckCircle2, DollarSign,
   Pill, Activity, HeartPulse, Printer, Sparkles, Columns, Check, Search,
   Settings2, ArrowDownAZ, ShieldCheck, Lock, Wrench, Layers, Scissors,
-  Truck, Palette, Eye, RotateCcw, Tag
+  Truck, Palette, Eye, RotateCcw, Tag, Calculator
 } from "lucide-react";
 import {
   MASTER_PROCEDURES, MASTER_CONDITIONS, getClinicLetterheadConfig, setClinicLetterheadConfig,
@@ -69,6 +69,9 @@ export interface MasterMedicineRecord {
   baseDosePerKg?: string;
   maximumDose?: string;
   drugInteractions?: string;
+  calcDosePerKg?: number;
+  calcContentMg?: number;
+  calcVolumeMl?: number;
   customFields?: Record<string, string>; 
 }
 
@@ -138,6 +141,7 @@ const DEFAULT_MEDICINES: MasterMedicineRecord[] = [
   { id: "m10", name: "Hexigel (Chlorhexidine Gluconate)", type: "Gel", dosage: "1%", strength: "1%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "After Food", specificInstructions: "Apply topically over gums after brushing; do not rinse for 30 mins", instructions: "Apply topically over gums after brushing; do not rinse for 30 mins", therapeuticCategory: "Gum Astringent / Antiseptic Gel", drugInteractions: "Avoid immediate use with anionic toothpaste", baseDosePerKg: "Topical application", maximumDose: "N/A" },
   { id: "m11", name: "Tannic Acid / Pyx Paint", type: "Paint", dosage: "3-4 drops", strength: "5%", freq: "1-0-1", frequency: "1-0-1", duration: "7 days", timing: "Anytime", specificInstructions: "Massage gently over bleeding gums with fingertip, leave for 15 mins", instructions: "Massage over bleeding gums", therapeuticCategory: "Gum Astringent Paint", drugInteractions: "None reported", baseDosePerKg: "Topical application", maximumDose: "N/A" },
   { id: "m12", name: "Dolo 650 (Paracetamol)", type: "Tablet", dosage: "650 mg", strength: "650 mg", freq: "1-0-1", frequency: "1-0-1", duration: "3 days", timing: "After Food", specificInstructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", instructions: "SOS for pain or fever (Keep minimum 4–6 hours gap between doses)", therapeuticCategory: "Analgesic & Antipyretic", drugInteractions: "Caution in severe hepatic impairment, Chronic alcohol use, Warfarin", baseDosePerKg: "10–15 mg/kg/dose every 6–8 hours", maximumDose: "Max 4g/day" },
+  { id: "m13", name: "Clavam Forte Dry Syrup", type: "Syrup", dosage: "400mg/5ml", strength: "400mg/5ml", freq: "1-0-1", frequency: "1-0-1", duration: "5 days", timing: "After Food", specificInstructions: "Shake well before use", instructions: "Shake well before use", therapeuticCategory: "Antibiotic (Pediatric)", drugInteractions: "None", baseDosePerKg: "25 mg/kg/day divided TID", maximumDose: "Max 2g/day", calcDosePerKg: 25, calcContentMg: 400, calcVolumeMl: 5 },
 ];
 const DEFAULT_MEDICAL_CONDITIONS_SEED = ["Diabetes", "Hypertension", "Hypotension", "Angiography", "Angioplasty", "CABG", "Allergy", "Anti-platelet Therapy", "Pregnancy", "Thyroid", "Anaemia", "Asthma", "Arthritis", "Epilepsy", "Hepatitis", "Carcinoma", "TB", "Leprosy", "Kidney Ailment", "Lung Ailment", "Liver Ailment", "Migraine", "HIV", "Dengue", "Myocardial Infarction"];
 
@@ -151,7 +155,6 @@ function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
 
 export function MasterEntriesPage() {
   const [activeTab, setActiveTab] = useState<"dentalLabs" | "implantLibrary" | "letterhead" | "whatsappTemplates" | "procedures" | "medicines" | "conditions" | "medical" | "security">("medicines");
-
   // DENTAL LABS MASTER STATE
   const [dentalLabs, setDentalLabs] = useState<DentalLabMasterItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_DENTAL_LABS;
@@ -162,21 +165,18 @@ export function MasterEntriesPage() {
   const [newLabContact, setNewLabContact] = useState("");
   const [newLabPhone, setNewLabPhone] = useState("");
   const [newLabDays, setNewLabDays] = useState(4);
-
   const [prosthesisTypes, setProsthesisTypes] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_PROSTHESIS_TYPES;
     const saved = localStorage.getItem(PROSTHESIS_TYPES_MASTER_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_PROSTHESIS_TYPES;
   });
   const [newProsthesisName, setNewProsthesisName] = useState("");
-
   const [shadeGuide, setShadeGuide] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_SHADE_GUIDE;
     const saved = localStorage.getItem(SHADE_GUIDE_MASTER_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_SHADE_GUIDE;
   });
   const [newShadeName, setNewShadeName] = useState("");
-
   // 1. LETTERHEAD STATE
   const [letterhead, setLetterhead] = useState<TwoDoctorsLetterheadConfig>(() => {
     const base = getClinicLetterheadConfig();
@@ -192,7 +192,6 @@ export function MasterEntriesPage() {
     };
   });
   const [letterheadSaved, setLetterheadSaved] = useState(false);
-
   // 2. PROCEDURES & COSTS STATE
   const [procedures, setProcedures] = useState<{ name: string; defaultCost: number; cost: number }[]>(() => {
     if (typeof window === "undefined") return sortProceduresAlphabetically(MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000, cost: 1000 })));
@@ -218,7 +217,6 @@ export function MasterEntriesPage() {
   const [editingProcIdx, setEditingProcIdx] = useState<number | null>(null);
   const [editProcName, setEditProcName] = useState("");
   const [editProcCost, setEditProcCost] = useState<number>(0);
-
   // 3. DENTAL IMPLANT LIBRARY STATE
   const [implantSystems, setImplantSystems] = useState<ImplantSystemMasterItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_IMPLANT_SYSTEMS;
@@ -289,7 +287,6 @@ export function MasterEntriesPage() {
   const [newTypeOptionText, setNewTypeOptionText] = useState("");
   const [newImpColName, setNewImpColName] = useState("");
   const [showImpColModal, setShowImpColModal] = useState(false);
-
   // 4. TOOTH CONDITIONS STATE
   const [conditions, setConditions] = useState<string[]>(() => {
     if (typeof window === "undefined") return MASTER_CONDITIONS;
@@ -299,7 +296,6 @@ export function MasterEntriesPage() {
   const [newCondition, setNewCondition] = useState("");
   const [editingConditionIdx, setEditingConditionIdx] = useState<number | null>(null);
   const [editConditionVal, setEditConditionVal] = useState("");
-
   // 5. MEDICAL HISTORY STATE
   const [medicalConditions, setMedicalConditions] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_MEDICAL_CONDITIONS_SEED;
@@ -317,7 +313,6 @@ export function MasterEntriesPage() {
   const [newMedical, setNewMedical] = useState("");
   const [editingMedicalIdx, setEditingMedicalIdx] = useState<number | null>(null);
   const [editMedicalVal, setEditMedicalVal] = useState("");
-
   // 6. DRUG FORMULARY STATE
   const [formularyColumns, setFormularyColumns] = useState<FormularyColumnConfig[]>(() => {
     if (typeof window === "undefined") return DEFAULT_FORMULARY_COLUMNS;
@@ -355,7 +350,6 @@ export function MasterEntriesPage() {
   const [newColShowInRx, setNewColShowInRx] = useState(true);
   const [editingColId, setEditingColId] = useState<string | null>(null);
   const [editingColLabel, setEditingColLabel] = useState("");
-
   // 7. SECURITY & ACCESS STATE
   const [actualAdminPassword, setActualAdminPassword] = useState(() => {
     if (typeof window === "undefined") return "ADMIN123";
@@ -373,7 +367,6 @@ export function MasterEntriesPage() {
   const [newPinInput, setNewPinInput] = useState("");
   const [confirmPinInput, setConfirmPinInput] = useState("");
   const [pinSuccess, setPinSuccess] = useState(false);
-
   // 8. MASTER WHATSAPP TEMPLATES STATE
   const [whatsappTemplates, setWhatsappTemplates] = useState<Record<string, WhatsAppTemplateConfig>>(() => {
     return getLocalWhatsAppTemplates();
@@ -406,23 +399,19 @@ export function MasterEntriesPage() {
     const specInst = raw.specificInstructions ?? raw.instructions ?? "";
     const timingVal = raw.timing || "After Food";
     const custom: Record<string, string> = { ...(raw.customFields || {}) };
+    if (raw.drugInteractions && !custom.drugInteractions) custom.drugInteractions = raw.drugInteractions;
     
     return {
-      id: raw.id || `med_${Date.now()}_${idx}`, 
-      name: raw.name || "", 
-      type: raw.type || "Tablet",
-      dosage: dosageVal, 
-      strength: dosageVal, 
-      freq: freqVal, 
-      frequency: freqVal, 
-      duration: raw.duration || "5 days",
-      timing: timingVal, 
-      specificInstructions: specInst, 
-      instructions: specInst, 
+      id: raw.id || `med_${Date.now()}_${idx}`, name: raw.name || "", type: raw.type || "Tablet",
+      dosage: dosageVal, strength: dosageVal, freq: freqVal, frequency: freqVal, duration: raw.duration || "5 days",
+      timing: timingVal, specificInstructions: specInst, instructions: specInst, 
       therapeuticCategory: raw.therapeuticCategory || "",
-      baseDosePerKg: raw.baseDosePerKg || custom.dosagePerKg || "",
-      drugInteractions: raw.drugInteractions || custom.drugInteractions || "",
+      baseDosePerKg: raw.baseDosePerKg || "",
       maximumDose: raw.maximumDose || "",
+      drugInteractions: raw.drugInteractions || custom.drugInteractions || "",
+      calcDosePerKg: raw.calcDosePerKg ? Number(raw.calcDosePerKg) : undefined,
+      calcContentMg: raw.calcContentMg ? Number(raw.calcContentMg) : undefined,
+      calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : undefined,
       customFields: custom,
     };
   };
@@ -453,6 +442,11 @@ export function MasterEntriesPage() {
   const [medBaseDosePerKg, setMedBaseDosePerKg] = useState("");
   const [medMaximumDose, setMedMaximumDose] = useState("");
   const [medDrugInteractions, setMedDrugInteractions] = useState("");
+  
+  const [medCalcDosePerKg, setMedCalcDosePerKg] = useState<string>("");
+  const [medCalcContentMg, setMedCalcContentMg] = useState<string>("");
+  const [medCalcVolumeMl, setMedCalcVolumeMl] = useState<string>("");
+
   const [medCustomFields, setMedCustomFields] = useState<Record<string, string>>({});
   const [medSearch, setMedSearch] = useState("");
   const medFormRef = useRef<HTMLDivElement>(null);
@@ -976,6 +970,9 @@ export function MasterEntriesPage() {
     setMedBaseDosePerKg("");
     setMedMaximumDose("");
     setMedDrugInteractions("");
+    setMedCalcDosePerKg("");
+    setMedCalcContentMg("");
+    setMedCalcVolumeMl("");
     setMedCustomFields({}); 
     setActiveDropdownManager(null);
   };
@@ -1006,6 +1003,9 @@ export function MasterEntriesPage() {
       baseDosePerKg: medBaseDosePerKg.trim(),
       maximumDose: medMaximumDose.trim(),
       drugInteractions: medDrugInteractions.trim(),
+      calcDosePerKg: medCalcDosePerKg !== "" ? Number(medCalcDosePerKg) : undefined,
+      calcContentMg: medCalcContentMg !== "" ? Number(medCalcContentMg) : undefined,
+      calcVolumeMl: medCalcVolumeMl !== "" ? Number(medCalcVolumeMl) : undefined,
       customFields: { ...medCustomFields },
     };
     let updated: MasterMedicineRecord[];
@@ -1028,6 +1028,9 @@ export function MasterEntriesPage() {
     setMedBaseDosePerKg(m.baseDosePerKg || "");
     setMedMaximumDose(m.maximumDose || "");
     setMedDrugInteractions(m.drugInteractions || "");
+    setMedCalcDosePerKg(m.calcDosePerKg ? String(m.calcDosePerKg) : "");
+    setMedCalcContentMg(m.calcContentMg ? String(m.calcContentMg) : "");
+    setMedCalcVolumeMl(m.calcVolumeMl ? String(m.calcVolumeMl) : "");
     setMedCustomFields({ ...(m.customFields || {}) });
     medFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -2229,7 +2232,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* TAB 3: LETTERHEAD TAB */}
       {activeTab === "letterhead" && (
         <div className="space-y-5">
@@ -2403,7 +2405,6 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-
       {/* TAB 4: PROCEDURES TAB */}
       {activeTab === "procedures" && (
         <div className="space-y-4">
@@ -3005,13 +3006,14 @@ export function MasterEntriesPage() {
             </div>
 
             {/* Second Row: Clinical Reference & Dosage Guide (Never Printed on Patient Rx) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 mt-4 mb-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 mt-4 mb-4 relative">
               <div className="md:col-span-2 lg:col-span-4 pb-2 border-b border-indigo-100/60 flex items-center justify-between">
                 <span className="font-extrabold text-[11px] uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
                   <Activity className="size-3.5 text-indigo-600" />
                   Clinical Reference & Dosage Guide (Hidden from Patient Rx)
                 </span>
               </div>
+
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
                   Therapeutic Category *
@@ -3026,7 +3028,7 @@ export function MasterEntriesPage() {
               </div>
               <div>
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Dose Per Kg Body Weight
+                  Standard Dose Guideline
                 </label>
                 <input
                   type="text"
@@ -3060,6 +3062,53 @@ export function MasterEntriesPage() {
                   className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
                 />
               </div>
+
+              {/* NEW MATH FIELDS FOR SYRUPS/LIQUIDS */}
+              <div className="md:col-span-2 lg:col-span-4 mt-2 p-3 bg-white rounded-xl border border-indigo-100 flex flex-col gap-2">
+                <div className="flex items-center gap-1.5 mb-1 text-indigo-700">
+                  <Calculator className="size-3.5" />
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider">
+                    Pediatric Auto-Calculator Variables (For accurate ml calculation)
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-600 mb-1">Target Dose per Kg (mg)</label>
+                    <input 
+                      type="number" 
+                      placeholder="e.g. 25" 
+                      value={medCalcDosePerKg} 
+                      onChange={e => setMedCalcDosePerKg(e.target.value)} 
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
+                    />
+                  </div>
+                  {(medType === "Syrup" || medType === "Drops" || medType === "Injection") && (
+                    <>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-1">Syrup / Drug Content (mg)</label>
+                        <input 
+                          type="number" 
+                          placeholder="e.g. 125" 
+                          value={medCalcContentMg} 
+                          onChange={e => setMedCalcContentMg(e.target.value)} 
+                          className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 mb-1">Base Volume (ml)</label>
+                        <input 
+                          type="number" 
+                          placeholder="e.g. 5" 
+                          value={medCalcVolumeMl} 
+                          onChange={e => setMedCalcVolumeMl(e.target.value)} 
+                          className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+
             </div>
 
             {formularyColumns.length > 0 && (
@@ -3196,7 +3245,11 @@ export function MasterEntriesPage() {
                           )}
                         </td>
                         <td className="px-4 py-3.5 text-[10px] text-slate-600 font-medium space-y-1">
-                          {m.baseDosePerKg && <div><strong className="text-indigo-800">Per Kg:</strong> {m.baseDosePerKg}</div>}
+                          {m.calcDosePerKg ? (
+                             <div><strong className="text-indigo-800">Auto-Math:</strong> {m.calcDosePerKg} mg/kg</div>
+                          ) : m.baseDosePerKg ? (
+                             <div><strong className="text-indigo-800">Per Kg:</strong> {m.baseDosePerKg}</div>
+                          ) : null}
                           {m.maximumDose && <div><strong className="text-indigo-800">Max:</strong> {m.maximumDose}</div>}
                           {m.drugInteractions && <div><strong className="text-rose-700">Warning:</strong> {m.drugInteractions}</div>}
                         </td>
