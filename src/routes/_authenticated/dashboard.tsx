@@ -20,6 +20,9 @@ import {
   Database,
   Calculator,
   Plus,
+  ArrowRight,
+  Send,
+  ExternalLink,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -42,7 +45,7 @@ import {
   getCurrentUserSession,
   exportAllClinicData,
   getLocalExpenses,
-  renderWhatsAppTemplate // <-- NEW: Dynamic Template Renderer
+  renderWhatsAppTemplate,
 } from "@/lib/clinicStore";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
@@ -55,7 +58,6 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December"
 ];
 const DAY_HEADERS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const LAB_ORDERS_KEY = "clinic_lab_orders_data";
@@ -64,6 +66,9 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
+
+const CLINIC_UPI_ID = "9067801333@upi";
+const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   if (fallbackIso) {
@@ -411,12 +416,10 @@ export function DashboardView() {
     fetchDashboardData();
   };
 
-  // 1-CLICK DYNAMIC WHATSAPP RECALL DISPATCHER
   const handleShareFollowUpWhatsApp = (appt: AppointmentRecord) => {
     const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
     const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "");
     const isOverdue = isFollowUpMissed(appt);
-
     const purposeText = isOverdue ? `Missed: ${appt.notes || "Dental follow-up"}` : (appt.notes || "Dental follow-up");
     
     const message = renderWhatsAppTemplate("recall_reminder", {
@@ -428,7 +431,6 @@ export function DashboardView() {
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
-
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
@@ -436,11 +438,9 @@ export function DashboardView() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  // 1-CLICK DYNAMIC WHATSAPP APPOINTMENT CONFIRMATION DISPATCHER
   const handleShareAppointmentConfirmationWhatsApp = (appt: AppointmentRecord) => {
     const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
     const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "");
-
     const message = renderWhatsAppTemplate("appointment_confirmation", {
       patientName: appt.patientName || "Patient",
       date: appt.date || "—",
@@ -451,6 +451,36 @@ export function DashboardView() {
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
+  // 1-CLICK DYNAMIC WHATSAPP GENTLE DUE REMINDER DISPATCHER
+  const handleShareDueReminderWhatsApp = (pat: Patient) => {
+    const cleanPhone = (pat.mobile || "").replace(/\D/g, "");
+    const dueAmt = Number(pat.outstandingBalance || 0);
+    const regId = pat.registrationId || "—";
+    const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmt}&cu=INR&tn=${encodeURIComponent(`${regId}-DUE`)}`;
+
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*
+*PATIENT STATEMENT & PAYMENT REMINDER*
+---------------------------------------
+👤 *Dear ${pat.name}* (Reg ID: ${regId}),
+
+Greetings from Dr. Ghule Dental Care. This is a gentle reminder regarding the outstanding balance for your dental treatment:
+
+💵 *Pending Due Amount:* ₹${dueAmt.toLocaleString("en-IN")}
+✅ *Total Paid to Date:* ₹${Number(pat.totalPaid || 0).toLocaleString("en-IN")}
+---------------------------------------
+📲 *Pay Online via UPI / PhonePe / GPay:*
+${upiLink}
+(UPI ID: ${CLINIC_UPI_ID})
+
+For any receipt inquiries or appointments, please contact our helpline.
+📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
 
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
@@ -465,6 +495,15 @@ export function DashboardView() {
       localStorage.setItem("clinic_active_patient_id", appt.patientId);
     }
     navigate({ to: isReceptionist ? "/registration" : "/workdone" });
+  };
+
+  const handleOpenPatientLedger = (patId: string) => {
+    if (patId) {
+      setActivePatientId(patId);
+      localStorage.setItem("clinic_active_patient_id", patId);
+      localStorage.setItem("clinic_auto_open_billing", "true");
+    }
+    navigate({ to: "/billing" });
   };
 
   const handleCheckInPatient = async (appt: AppointmentRecord) => {
@@ -578,7 +617,6 @@ export function DashboardView() {
     } catch {}
     navigate({ to: "/appointments" });
   };
-
   return (
     <div className="space-y-4 font-sans max-w-full overflow-x-hidden">
       {/* 1. TOP EXECUTIVE HEADER */}
@@ -818,7 +856,6 @@ export function DashboardView() {
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                          {/* DYNAMIC WHATSAPP 1-CLICK DISPATCHER */}
                           <button
                             type="button"
                             onClick={() => handleShareAppointmentConfirmationWhatsApp(appt)}
@@ -1182,11 +1219,10 @@ export function DashboardView() {
                                 {item.date}
                               </span>
                               <div className="flex items-center gap-1.5">
-                                {/* DYNAMIC WHATSAPP 1-CLICK DISPATCHER */}
-                                <button type="button" onClick={() => handleShareFollowUpWhatsApp(item)} className="p-1.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer transition-colors" title="WhatsApp Reminder">
+                                <button type="button" onClick={() => handleShareFollowUpWhatsApp(item)} className="p-1.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer transition-colors shadow-2xs" title="WhatsApp Reminder">
                                   <WhatsAppIcon className="size-3" />
                                 </button>
-                                <button type="button" onClick={() => handleOpenPatientFromFollowUp(item)} className="p-1.5 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer transition-colors" title="Open File"><Stethoscope className="size-3" /></button>
+                                <button type="button" onClick={() => handleOpenPatientFromFollowUp(item)} className="p-1.5 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer transition-colors shadow-2xs" title="Open File"><Stethoscope className="size-3" /></button>
                                 <button type="button" onClick={() => handleToggleFollowUpVisited(item as any)} className={`p-1.5 rounded-md cursor-pointer transition-colors ${isVisited ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`} title={isVisited ? "Mark Unattended" : "Mark Visited"}><CheckCircle className="size-3" /></button>
                               </div>
                             </div>
@@ -1202,46 +1238,80 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* TAB 3: OUTSTANDING PATIENT DUES & OVERDUE COLLECTION LEDGER */}
+      {/* TAB 3: OUTSTANDING PATIENT DUES WITH 1-CLICK WHATSAPP DUE REMINDER */}
       {(activeDashboardTab === "dues" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden hover:border-amber-300 transition-colors">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
-            <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-              <AlertCircle className="size-4 text-amber-600" />
-              Pending Dues ({patientsWithDues.length})
-            </h2>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <AlertCircle className="size-4 text-amber-600" />
+                Pending Patient Dues ({patientsWithDues.length})
+              </h2>
+              <p className="text-[10px] text-slate-500 font-medium mt-0.5">
+                Send instant gentle payment reminders with your UPI link or jump to the billing ledger.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => navigate({ to: "/billing" })}
-              className="text-[10px] font-bold text-blue-600 hover:underline cursor-pointer"
+              className="text-[10px] font-bold text-blue-600 hover:underline cursor-pointer flex items-center gap-1"
             >
-              Billing Ledger →
+              <span>Billing Ledger</span>
+              <ArrowRight className="size-3" />
             </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-100 text-slate-500 font-semibold uppercase text-[9px] tracking-wider">
                 <tr>
-                  <th className="py-2 px-4">Patient</th>
-                  <th className="py-2 px-4 text-right">Total Paid (₹)</th>
-                  <th className="py-2 px-4 text-right font-bold text-amber-700">Due Amount (₹)</th>
+                  <th className="py-2.5 px-4">Patient Profile</th>
+                  <th className="py-2.5 px-4 text-right">Total Paid (₹)</th>
+                  <th className="py-2.5 px-4 text-right font-bold text-amber-700">Due Balance (₹)</th>
+                  <th className="py-2.5 px-4 text-right min-w-[140px]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 text-slate-700">
                 {patientsWithDues.length === 0 ? (
-                  <tr><td colSpan={3} className="py-6 text-center text-slate-400">All accounts settled!</td></tr>
+                  <tr><td colSpan={4} className="py-8 text-center text-slate-400 font-medium">All patient accounts are settled! Nil pending dues.</td></tr>
                 ) : (
-                  patientsWithDues.slice(0, 10).map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/50">
-                      <td className="py-2 px-4">
+                  patientsWithDues.slice(0, 15).map((p) => (
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-2.5 px-4">
                         <span className="font-bold text-slate-900 block">{p.name}</span>
-                        <span className="text-[9px] font-mono text-slate-400">{p.mobile || p.registrationId}</span>
+                        <span className="text-[9px] font-mono text-slate-400">
+                          {p.registrationId} {p.mobile ? `· 📞 ${p.mobile}` : ""}
+                        </span>
                       </td>
-                      <td className="py-2 px-4 font-mono font-medium text-right text-emerald-600">
+                      <td className="py-2.5 px-4 font-mono font-medium text-right text-emerald-600">
                         {Number(p.totalPaid || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="py-2 px-4 font-mono font-bold text-right text-amber-600">
-                        {Number(p.outstandingBalance || 0).toLocaleString("en-IN")}
+                      <td className="py-2.5 px-4 font-mono font-extrabold text-right text-rose-600">
+                        ₹{Number(p.outstandingBalance || 0).toLocaleString("en-IN")}
+                      </td>
+                      <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5 justify-end">
+                          {/* 1-CLICK GENTLE DUE REMINDER VIA WHATSAPP */}
+                          <button
+                            type="button"
+                            onClick={() => handleShareDueReminderWhatsApp(p)}
+                            title={`Send Gentle WhatsApp Payment Reminder with UPI link to ${p.name}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] border border-emerald-200 transition-colors shadow-2xs cursor-pointer"
+                          >
+                            <WhatsAppIcon className="size-3" />
+                            <span>Remind</span>
+                          </button>
+
+                          {/* DIRECT BILLING LEDGER SHORTCUT */}
+                          <button
+                            type="button"
+                            onClick={() => handleOpenPatientLedger(p.id)}
+                            title={`Open Master Bill for ${p.name}`}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] border border-blue-200 transition-colors shadow-2xs cursor-pointer"
+                          >
+                            <Receipt className="size-3" />
+                            <span>Bill</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
