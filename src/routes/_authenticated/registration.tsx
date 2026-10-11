@@ -29,6 +29,7 @@ import {
   Send,
   MessageCircle,
   ChevronRight,
+  Loader2,
 } from "lucide-react";
 import {
   Patient,
@@ -64,7 +65,6 @@ const BILLS_STORAGE_KEY = "clinic_bills_data";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
-
 const CLINIC_UPI_ID = "9067801333@upi";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
@@ -76,6 +76,10 @@ export function RegistrationPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Self-Registration Queue State
+  const [selfCheckins, setSelfCheckins] = useState<any[]>([]);
+  const [loadingCheckins, setLoadingCheckins] = useState(false);
   
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
@@ -96,7 +100,6 @@ export function RegistrationPage() {
       return [];
     }
   });
-
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
@@ -150,6 +153,60 @@ export function RegistrationPage() {
   // CENTRALIZED WHATSAPP HUB STATE
   const [whatsAppHubPatient, setWhatsAppHubPatient] = useState<Patient | null>(null);
 
+  const fetchSelfCheckins = async () => {
+    try {
+      setLoadingCheckins(true);
+      const { data, error } = await supabase
+        .from("patient_self_checkins")
+        .select("*")
+        .eq("status", "pending")
+        .order("created_at", { ascending: false });
+      if (!error && data) {
+        setSelfCheckins(data);
+      }
+    } catch (err) {
+      console.error("Failed to load self check-ins:", err);
+    } finally {
+      setLoadingCheckins(false);
+    }
+  };
+
+  const handleAdmitSelfCheckin = (sc: any) => {
+    setEditingPatient(null);
+    setFirstName(sc.first_name || "");
+    setLastName(sc.last_name || "");
+    setMobile(sc.mobile || "");
+    setDob(sc.dob || "");
+    setAge(sc.age || "");
+    setWeight(sc.weight || "");
+    setGender(sc.gender || "Male");
+    setAddress(sc.address || "");
+    setReferredBy(sc.referred_by || "Self");
+    setDoctorName(sc.doctor_name || "");
+
+    setConsultationFee(200);
+    setCollectConsultationNow(true);
+    setIopaCount(0);
+    setTreatmentCharges(0);
+    setWaiveConsultation(false);
+    setWaiveIopa(false);
+    setWaiveTreatment(false);
+
+    setIsRegisterModalOpen(true);
+
+    supabase
+      .from("patient_self_checkins")
+      .update({ status: "admitted" })
+      .eq("id", sc.id)
+      .then(() => fetchSelfCheckins());
+  };
+
+  const handleDismissSelfCheckin = async (id: string) => {
+    if (!confirm("हा चेक-इन रेकॉर्ड काढून टाकायचा आहे का?")) return;
+    await supabase.from("patient_self_checkins").delete().eq("id", id);
+    fetchSelfCheckins();
+  };
+
   const fetchPatientTreatmentPlanCost = (patientId: string): number => {
     try {
       const savedPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
@@ -194,6 +251,7 @@ export function RegistrationPage() {
       }
     }
     fetchClinicData();
+    fetchSelfCheckins();
   }, []);
 
   useEffect(() => {
@@ -306,7 +364,6 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  // WhatsApp Dispatch Actions
   const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
     const targetEntity = refType === "Doctor"
       ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
@@ -333,7 +390,7 @@ export function RegistrationPage() {
       patientName: patient.name || "Patient",
       registrationId: patient.registrationId || "—",
       regDate: regDate,
-      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
@@ -348,32 +405,26 @@ export function RegistrationPage() {
     const dueAmt = Number(patient.outstandingBalance || 0);
     const regId = patient.registrationId || "—";
     const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmt}&cu=INR&tn=${encodeURIComponent(`${regId}-DUE`)}`;
-
     let message = "";
     if (dueAmt > 0) {
       message = `*Dr. Ghule Dental Care & Root Canal Centre*
 *PATIENT STATEMENT & PAYMENT REMINDER*
 ---------------------------------------
 👤 *Dear ${patient.name}* (Reg ID: ${regId}),
-
 Greetings from Dr. Ghule Dental Care. This is a gentle note regarding the current balance for your dental care:
-
 💵 *Pending Due Amount:* ₹${dueAmt.toLocaleString("en-IN")}
 ✅ *Total Paid to Date:* ₹${Number(patient.totalPaid || 0).toLocaleString("en-IN")}
 ---------------------------------------
 📲 *Pay Online via UPI / PhonePe / GPay:*
 ${upiLink}
 (UPI ID: ${CLINIC_UPI_ID})
-
 📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
     } else {
       message = `*Dr. Ghule Dental Care & Root Canal Centre*
 *OFFICIAL ACCOUNT STATEMENT & CLEARANCE*
 ---------------------------------------
 👤 *Dear ${patient.name}* (Reg ID: ${regId}),
-
 Your clinical treatment account is fully settled with zero pending balance!
-
 💵 *Total Billed Charges:* ₹${Number(patient.totalCharges || 0).toLocaleString("en-IN")}
 ✅ *Total Cleared Paid:* ₹${Number(patient.totalPaid || 0).toLocaleString("en-IN")}
 🎉 *Outstanding Due:* ₹0 (Fully Cleared)
@@ -382,7 +433,6 @@ _Exempted from GST under Healthcare Services (SAC 999312)._
 Thank you for trusting Dr. Ghule Dental Care!
 📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
     }
-
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
@@ -399,13 +449,12 @@ Thank you for trusting Dr. Ghule Dental Care!
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
     const dateStr = (patient as any).followUpDate || "Scheduled Date";
     const purposeText = (patient as any).followUpNotes || "Follow-up evaluation & clinical review";
-
     const message = renderWhatsAppTemplate("recall_reminder", {
       patientName: patient.name || "Patient",
       registrationId: patient.registrationId || "—",
       date: dateStr,
       purpose: purposeText,
-      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
@@ -428,7 +477,6 @@ Thank you for trusting Dr. Ghule Dental Care!
     const initialEpisodeCharges = consultCharge + iopaCharge + treatCharge;
     const initialEpisodePaid = (!epWaiveConsultation && epCollectConsultationNow) ? consultCharge : 0;
     const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
-
     const updatedEpisodes = episodes.map(e => {
       if (e.patientId === newEpisodePatient.id && e.status === "Active") {
         const closedEp = { ...e, status: "Closed" as const };
@@ -437,7 +485,6 @@ Thank you for trusting Dr. Ghule Dental Care!
       }
       return e;
     });
-
     const newEp: EpisodeRecord = {
       id: epId,
       patientId: newEpisodePatient.id,
@@ -446,12 +493,10 @@ Thank you for trusting Dr. Ghule Dental Care!
       chiefComplaint: finalComplaint,
       status: "Active"
     };
-
     updatedEpisodes.unshift(newEp);
     setEpisodes(updatedEpisodes);
     saveLocalEpisodes(updatedEpisodes);
     await upsertEpisodeToCloud(newEp);
-
     let newReceiptObj: any = null;
     if (initialEpisodePaid > 0) {
       const receiptNo = generateReceiptNo();
@@ -460,7 +505,7 @@ Thank you for trusting Dr. Ghule Dental Care!
         patientId: newEpisodePatient.id,
         patientName: newEpisodePatient.name,
         registrationId: newEpisodePatient.registrationId,
-        date: new Date().toLocaleDateString("en-IN"),
+        date: new Date().toISOString().split("T")[0],
         isoDate: new Date().toISOString(),
         amount: initialEpisodePaid,
         modeOfPayment: "Cash" as const,
@@ -470,7 +515,6 @@ Thank you for trusting Dr. Ghule Dental Care!
       setReceipts(updatedReceipts);
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
     }
-
     try {
       const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
@@ -481,7 +525,7 @@ Thank you for trusting Dr. Ghule Dental Care!
         patientId: newEpisodePatient.id,
         patientName: newEpisodePatient.name,
         registrationId: newEpisodePatient.registrationId,
-        date: new Date().toLocaleDateString("en-IN"),
+        date: new Date().toISOString().split("T")[0],
         consultationFee: consultCharge,
         iopaFee: iopaCharge,
         treatmentsTotal: treatCharge,
@@ -497,7 +541,6 @@ Thank you for trusting Dr. Ghule Dental Care!
     } catch (e) {
       console.error("Error creating returning case bill:", e);
     }
-
     const prevTotalCharges = Number((newEpisodePatient as any).totalCharges) || 0;
     const prevTotalPaid = Number((newEpisodePatient as any).totalPaid) || 0;
     const updatedPatientRecord: any = {
@@ -580,7 +623,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       patientId: patient.id,
       patientName: patient.name,
       registrationId: patient.registrationId,
-      date: new Date().toLocaleDateString("en-IN"),
+      date: new Date().toISOString().split("T")[0],
       isoDate: new Date().toISOString(),
       amount,
       modeOfPayment: mode,
@@ -604,7 +647,7 @@ Thank you for trusting Dr. Ghule Dental Care!
         patientId: patient.id,
         patientName: patient.name,
         registrationId: patient.registrationId,
-        date: new Date().toLocaleDateString("en-IN"),
+        date: new Date().toISOString().split("T")[0],
         consultationFee: (patient as any).consultationFee || 200,
         iopaFee: (patient as any).iopaCharges || 0,
         treatmentsTotal: (patient as any).treatmentCharges || 0,
@@ -890,6 +933,86 @@ Thank you for trusting Dr. Ghule Dental Care!
         </div>
       </div>
 
+      {/* स्वयं-नोंदणी किओस्क रांग (SELF-REGISTRATION WAITING QUEUE) */}
+      {selfCheckins.length > 0 && (
+        <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-4 shadow-sm space-y-3 animate-in fade-in">
+          <div className="flex items-center justify-between border-b border-emerald-200/80 pb-2.5">
+            <div className="flex items-center gap-2">
+              <span className="size-3 rounded-full bg-emerald-600 animate-ping" />
+              <h2 className="text-xs sm:text-sm font-black text-emerald-950 flex items-center gap-1.5">
+                <span>प्रतीक्षा कक्षातून स्वयं-नोंदणी (Waiting Area Self-Checkins)</span>
+                <span className="bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full font-mono">
+                  {selfCheckins.length} नवीन
+                </span>
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={fetchSelfCheckins}
+              className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
+            >
+              रीफ्रेश करा ↻
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {selfCheckins.map((sc) => (
+              <div
+                key={sc.id}
+                className="bg-white rounded-xl border border-emerald-200 p-3.5 shadow-2xs hover:shadow-xs transition space-y-2.5 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-1">
+                    <div>
+                      <h3 className="font-extrabold text-sm text-slate-900">
+                        {sc.first_name} {sc.last_name}
+                      </h3>
+                      <p className="text-[11px] font-mono font-bold text-emerald-700 mt-0.5">
+                        📞 {sc.mobile}
+                      </p>
+                    </div>
+                    <span className="text-[10px] bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded-md">
+                      {sc.age} वर्षे · {sc.gender}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 space-y-1 text-[11px] text-slate-600 border-t border-slate-100 pt-2">
+                    <p className="line-clamp-1">
+                      <strong className="text-slate-800">त्रास:</strong> {sc.chief_complaint}
+                    </p>
+                    <p>
+                      <strong className="text-slate-800">वजन:</strong> {sc.weight} kg
+                      {sc.address && ` · ${sc.address}`}
+                    </p>
+                    <p className="text-[10px] text-indigo-700 font-semibold">
+                      रेफरन्स: {sc.referred_by} {sc.doctor_name ? `(${sc.doctor_name})` : ""}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => handleDismissSelfCheckin(sc.id)}
+                    className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
+                    title="रद्द करा"
+                  >
+                    ✕
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAdmitSelfCheckin(sc)}
+                    className="flex-1 py-1.5 px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <span>ॲडमिट करा (Admit Patient) →</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* 2. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
@@ -951,7 +1074,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   const rawDocName = (p as any).doctorName || "";
                   const hasReferrer = Boolean(rawDocName.trim());
                   const refRole = (p as any).referredBy || "Referrer";
-
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
@@ -979,7 +1101,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                             </div>
                           )}
                           
-                          {/* SEPARATE GRATITUDE SHORTCUT RESTORED UNDER PROFILE COLUMN */}
                           {hasReferrer && (
                             <div className="pt-1 flex items-center gap-1.5 flex-wrap">
                               <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
@@ -1049,7 +1170,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          {/* UNIFIED 1-CLICK WHATSAPP COMMUNICATIONS HUB BUTTON */}
                           <button
                             type="button"
                             onClick={() => setWhatsAppHubPatient(p)}
@@ -1088,10 +1208,7 @@ Thank you for trusting Dr. Ghule Dental Care!
         </div>
       </div>
 
-      {/* ============================================================== */}
-      {/* 4. CENTRALIZED PATIENT WHATSAPP COMMUNICATIONS HUB (DRAWER) */}
-      {/* ============================================================== */}
-      {/* Elevated z-[70] ensures it floats on top of the Profile Dossier (z-50) */}
+      {/* 4. CENTRALIZED PATIENT WHATSAPP COMMUNICATIONS HUB */}
       {whatsAppHubPatient && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans animate-in fade-in zoom-in-95">
@@ -1115,7 +1232,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <X className="size-4" />
               </button>
             </div>
-
             <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 flex items-center justify-between font-mono text-[11px]">
               <div>
                 <span className="text-slate-400 text-[10px] uppercase font-bold block">Mobile Helpline</span>
@@ -1128,9 +1244,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 </span>
               </div>
             </div>
-
             <div className="space-y-2.5">
-              {/* Option 1: Welcome Message */}
               <button
                 type="button"
                 onClick={() => sendHubWelcomeMessage(whatsAppHubPatient)}
@@ -1146,8 +1260,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 </div>
                 <ChevronRight className="size-4 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
               </button>
-
-              {/* Option 2: Financial Ledger / Due Reminder */}
               <button
                 type="button"
                 onClick={() => sendHubLedgerStatement(whatsAppHubPatient)}
@@ -1165,8 +1277,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 </div>
                 <ChevronRight className="size-4 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
               </button>
-
-              {/* Option 3: Doctor / Referrer Gratitude (If exists) */}
               {(whatsAppHubPatient as any).doctorName && (
                 <button
                   type="button"
@@ -1184,8 +1294,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   <ChevronRight className="size-4 text-indigo-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-transform" />
                 </button>
               )}
-
-              {/* Option 4: Recall / Follow-Up Reminder (If exists) */}
               {(whatsAppHubPatient as any).followUpDate && (
                 <button
                   type="button"
@@ -1204,7 +1312,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 </button>
               )}
             </div>
-
             <div className="pt-2 border-t border-slate-100 flex justify-end">
               <button
                 type="button"
@@ -1330,8 +1437,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                         ? `${(viewingPatientProfile as any).referredBy || "Referred"}: ${(viewingPatientProfile as any).doctorName}` 
                         : ((viewingPatientProfile as any).referredBy || "Self")}
                     </span>
-
-                    {/* RESTORED 1-CLICK DIRECT GRATITUDE BUTTON IN DOSSIER */}
                     {(viewingPatientProfile as any).doctorName && (
                       <button
                         type="button"
@@ -1421,7 +1526,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 </div>
               </div>
             </div>
-
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <button
@@ -1525,7 +1629,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   ))}
                 </select>
               </div>
-
               {newEpisodePatient && (
                 <div className="flex items-center justify-between p-2.5 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-900">
                   <div className="flex items-center gap-1.5 font-bold">
@@ -1537,7 +1640,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </span>
                 </div>
               )}
-
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Chief Complaint / Case Name (Optional)</label>
                 <textarea
@@ -1548,7 +1650,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800 shadow-2xs"
                 />
               </div>
-
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3 shadow-2xs">
                 <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider block mb-1">
                   Reception Admission & Clinic Charges
@@ -1590,7 +1691,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                       Waive
                     </label>
                   </div>
-
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
@@ -1617,7 +1717,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                       Waive
                     </label>
                   </div>
-
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
@@ -1648,7 +1747,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                     </label>
                   </div>
                 </div>
-
                 <div className="flex flex-col sm:flex-row items-center justify-between pt-2.5 border-t border-emerald-200/80 gap-2 text-xs">
                   <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600">
                     <span>Consult: ₹{epWaiveConsultation ? 0 : epConsultationFee}</span>
@@ -1917,7 +2015,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                       Waive
                     </label>
                   </div>
-
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
@@ -1944,7 +2041,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                       Waive
                     </label>
                   </div>
-
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${waiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
@@ -1977,7 +2073,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 </div>
               </div>
             </div>
-
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border flex-wrap">
               <button
                 type="button"
