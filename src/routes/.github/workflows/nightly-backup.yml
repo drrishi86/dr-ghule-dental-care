@@ -2,7 +2,6 @@ name: Automated Nightly Database Backup
 
 on:
   schedule:
-    # दररोज रात्री 18:30 UTC (भारतीय वेळेनुसार मध्यरात्री 12:00 AM IST)
     - cron: '30 18 * * *'
   workflow_dispatch:
 
@@ -10,68 +9,54 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Install Supabase Client
-        run: npm install @supabase/supabase-js
-
-      - name: Export Database Snapshot
+      - name: Verify Secrets
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          node --input-type=module -e "
-          import { createClient } from '@supabase/supabase-js';
-          import fs from 'fs';
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "ERROR: GitHub Secrets (VITE_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY) are missing!"
+            exit 1
+          fi
+          echo "Secrets are properly configured."
 
-          const supabaseUrl = process.env.SUPABASE_URL;
-          const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+      - name: Fetch and Export Tables via Supabase REST API
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          TIMESTAMP=$(date +%Y-%m-%d)
+          BACKUP_FILE="clinic_backup_${TIMESTAMP}.json"
 
-          if (!supabaseUrl || !supabaseKey) {
-            console.error('Missing Supabase credentials in GitHub Secrets!');
-            process.exit(1);
-          }
+          echo "Fetching patients table..."
+          PATIENTS=$(curl -s -X GET "${SUPABASE_URL}/rest/v1/patients?select=*" \
+            -H "apikey: ${SUPABASE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_KEY}")
 
-          const supabase = createClient(supabaseUrl, supabaseKey);
+          echo "Fetching self-checkins table..."
+          CHECKINS=$(curl -s -X GET "${SUPABASE_URL}/rest/v1/patient_self_checkins?select=*" \
+            -H "apikey: ${SUPABASE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_KEY}")
 
-          async function runBackup() {
-            const timestamp = new Date().toISOString().slice(0, 10);
-            const tables = ['patients', 'patient_self_checkins', 'clinic_settings'];
-            const fullBackup = {
-              clinic: 'Dr. Ghule Dental Care & Root Canal Centre',
-              backup_date: new Date().toISOString(),
-              tables: {}
-            };
+          echo "Fetching clinic_settings table..."
+          SETTINGS=$(curl -s -X GET "${SUPABASE_URL}/rest/v1/clinic_settings?select=*" \
+            -H "apikey: ${SUPABASE_KEY}" \
+            -H "Authorization: Bearer ${SUPABASE_KEY}")
 
-            for (const table of tables) {
-              try {
-                const { data, error } = await supabase.from(table).select('*');
-                if (!error) {
-                  fullBackup.tables[table] = data || [];
-                  console.log('Backed up ' + table + ': ' + (data ? data.length : 0) + ' records');
-                } else {
-                  console.warn('Notice for table ' + table + ':', error.message);
-                  fullBackup.tables[table] = [];
-                }
-              } catch (err) {
-                console.warn('Skipped table ' + table + ':', err.message);
-                fullBackup.tables[table] = [];
-              }
+          # Assemble clean JSON
+          cat <<EOF > $BACKUP_FILE
+          {
+            "clinic": "Dr. Ghule Dental Care & Root Canal Centre",
+            "backup_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
+            "tables": {
+              "patients": $PATIENTS,
+              "patient_self_checkins": $CHECKINS,
+              "clinic_settings": $SETTINGS
             }
-
-            const fileName = 'clinic_backup_' + timestamp + '.json';
-            fs.writeFileSync(fileName, JSON.stringify(fullBackup, null, 2));
-            console.log('Successfully written backup file: ' + fileName);
           }
+          EOF
 
-          runBackup();
-          "
+          echo "Backup file created successfully: $BACKUP_FILE"
 
       - name: Upload Backup to Secure GitHub Artifacts
         uses: actions/upload-artifact@v4
