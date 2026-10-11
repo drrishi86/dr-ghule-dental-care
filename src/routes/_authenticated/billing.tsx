@@ -295,7 +295,6 @@ function BillingClientOnly() {
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
   
-  // === MASTER BILL FORM STATE ===
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     try {
       return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
@@ -319,7 +318,7 @@ function BillingClientOnly() {
   const [splitDetails, setSplitDetails] = useState<SplitPaymentDetail>({ cash: 0, upi: 0, card: 0, bank: 0 });
   const [showUpiQr, setShowUpiQr] = useState(false);
 
-  // === 1-CLICK FAST-COLLECT DRAWER STATE ===
+  // 1-Click Fast Collect State
   const [fastCollectBill, setFastCollectBill] = useState<BillRecord | null>(null);
   const [fastCollectAmount, setFastCollectAmount] = useState<number | "">("");
   const [fastCollectMode, setFastCollectMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("UPI");
@@ -801,14 +800,12 @@ function BillingClientOnly() {
     ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
     : 0;
     
-  // STRICT OVERPAYMENT SAFETY: The maximum that can ever be collected right now
   const maxAllowablePayment = Math.max(0, totalAmount - historicalPaidTotal);
 
   const paymentTodayNum = Number(newPaymentAmount) || 0;
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
-  // Safe handler for entering today's payment with Overpayment Cap
   const handlePaymentAmountChange = (rawVal: string) => {
     if (rawVal === "") {
       setNewPaymentAmount("");
@@ -852,7 +849,6 @@ function BillingClientOnly() {
     const upiString = `upi://pay?pa=${CLINIC_UPI_ID}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(`${reg}-${billRef}`)}`;
     return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiString)}`;
   }, [paymentTodayNum, outstandingBalanceAfterToday, activePatient, editingBillNo]);
-  // 1-Click Fast Collect Drawer Opener
   const openFastCollectDrawer = (bill: BillRecord) => {
     const episodeReceipts = Array.isArray(receipts)
       ? receipts.filter(
@@ -878,7 +874,6 @@ function BillingClientOnly() {
     setFastCollectDate(new Date().toLocaleDateString("en-IN"));
   };
 
-  // Submit 1-Click Fast Collect with Overpayment Guarantee
   const handleFastCollectSubmit = async () => {
     if (!fastCollectBill || isSaving) return;
     const collectNum = Number(fastCollectAmount) || 0;
@@ -967,7 +962,6 @@ function BillingClientOnly() {
         status: newBalDue === 0 ? "Paid" : "Partial",
       }).eq("id", fastCollectBill.id);
 
-      // Update patient profile outstanding ledger
       const patBills = updatedBills.filter((b) => b.patientId === fastCollectBill.patientId);
       const totalAllBillsDue = patBills.reduce((s, b) => s + (Number(b.balanceDue) || 0), 0);
       const totalAllBillsPaid = patBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
@@ -1334,243 +1328,1046 @@ _Thank you for choosing Dr. Ghule Dental Care!_
     }
   };
 
+  const pendingCount = useMemo(() => {
+    return bills.filter((b) => Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0) > 0).length;
+  }, [bills]);
+
+  const settledCount = useMemo(() => {
+    return bills.filter((b) => Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0) === 0).length;
+  }, [bills]);
+
+  const todayCount = useMemo(() => {
+    const todayStr = new Date().toLocaleDateString("en-IN");
+    return bills.filter((b) => b.date === todayStr).length;
+  }, [bills]);
+
+  const safeFilteredBills = useMemo(() => {
+    const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
+    const todayStr = new Date().toLocaleDateString("en-IN");
+
+    return safeBills.filter((b) => {
+      if (!b) return false;
+      const pat = Array.isArray(patients)
+        ? patients.find((p) => p && String(p.id) === String(b.patientId))
+        : undefined;
+
+      const due = Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0);
+
+      if (statusFilter === "pending" && due <= 0) return false;
+      if (statusFilter === "settled" && due > 0) return false;
+      if (statusFilter === "today" && b.date !== todayStr) return false;
+
+      const term = String(searchTerm || "").toLowerCase().trim();
+      if (!term) return true;
+      const patName = String(pat?.name || b.patientName || "").toLowerCase();
+      const regId = String(pat?.registrationId || b.registrationId || "").toLowerCase();
+      const bNo = String(b.billNo || (b as any).bill_no || "").toLowerCase();
+      const bDate = String(b.date || "").toLowerCase();
+      const epId = String(b.episodeId || "").toLowerCase();
+      return (
+        patName.includes(term) ||
+        regId.includes(term) ||
+        bNo.includes(term) ||
+        bDate.includes(term) ||
+        epId.includes(term)
+      );
+    }).sort((a, b) => {
+      const timeA = new Date(String(a?.date || "").split("/").reverse().join("-")).getTime() || 0;
+      const timeB = new Date(String(b?.date || "").split("/").reverse().join("-")).getTime() || 0;
+      return timeB - timeA;
+    });
+  }, [bills, patients, searchTerm, statusFilter]);
+
+  const safePaymentDate =
+    typeof newPaymentDate === "string" && newPaymentDate.includes("/")
+      ? newPaymentDate.split("/").reverse().join("-")
+      : String(newPaymentDate || "");
+
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* Delete Bill Modal */}
-      {deleteBillNo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Authentication Required
-            </div>
-            <p className="text-muted-foreground">
-              Deleting a bill record is restricted to the clinic owner. Please enter password:
-            </p>
-            <input
-              type="password"
-              placeholder="Enter Owner Password..."
-              value={adminPassword}
-              onChange={(e) => {
-                setAdminPassword(e.target.value);
-                setPasswordError(false);
-              }}
-              className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-destructive tracking-widest font-mono"
-            />
-            {passwordError && <p className="font-semibold text-destructive">Incorrect password!</p>}
-            <div className="flex justify-end gap-2 pt-2">
+      {/* 1. TOP EXECUTIVE HEADER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
+            <Receipt className="size-3 text-blue-600" />
+            Financial Accounts & Master Ledger
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
+            <span>Billing & Revenue Tracker</span>
+            <Sparkles className="size-5 text-amber-500 animate-pulse" />
+          </h1>
+        </div>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => openGenerateBill()}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <Plus className="size-3.5" />
+            <span>+ Open Master Bill</span>
+          </button>
+        </div>
+      </div>
+      
+      {/* 2. QUICK ONE-CLICK STATUS CHIPS */}
+      <div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-none">
+        <button
+          type="button"
+          onClick={() => setStatusFilter("all")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+            statusFilter === "all"
+              ? "bg-slate-900 text-white border border-slate-900"
+              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+          }`}
+        >
+          <span>All Invoices</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "all" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"}`}>
+            {bills.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("pending")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+            statusFilter === "pending"
+              ? "bg-rose-600 text-white border border-rose-700"
+              : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
+          }`}
+        >
+          <span>Pending Dues</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "pending" ? "bg-white/20 text-white" : "bg-rose-100 text-rose-800"}`}>
+            {pendingCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("settled")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+            statusFilter === "settled"
+              ? "bg-emerald-600 text-white border border-emerald-700"
+              : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
+          }`}
+        >
+          <span>Fully Settled</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "settled" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"}`}>
+            {settledCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("today")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+            statusFilter === "today"
+              ? "bg-blue-600 text-white border border-blue-700"
+              : "bg-white text-blue-700 border border-blue-200 hover:bg-blue-50"
+          }`}
+        >
+          <span>Today&apos;s Invoices</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "today" ? "bg-white/20 text-white" : "bg-blue-100 text-blue-800"}`}>
+            {todayCount}
+          </span>
+        </button>
+      </div>
+
+      {/* 3. GLOBAL SEARCH BAR */}
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
+        <Search className="size-4 text-slate-400" />
+        <input
+          type="text"
+          placeholder="Search bills by Patient Name, Registration ID, Case ID, or Bill No (e.g. BILL-2026-0001)..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
+        />
+        {searchTerm && (
+          <button
+            type="button"
+            onClick={() => setSearchTerm("")}
+            className="text-slate-400 hover:text-slate-700 cursor-pointer"
+          >
+            <X className="size-4" />
+          </button>
+        )}
+      </div>
+
+      {/* 4. MASTER TABLE */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+              <tr>
+                <th className="px-4 py-3.5 w-24">Date</th>
+                <th className="px-4 py-3.5 w-36">Bill No</th>
+                <th className="px-5 py-3.5 min-w-[200px]">Patient Profile & Case</th>
+                <th className="px-4 py-3.5 min-w-[220px]">Episode Summary</th>
+                <th className="px-4 py-3.5 text-right w-28">Total Cost</th>
+                <th className="px-4 py-3.5 text-right w-28">Paid</th>
+                <th className="px-4 py-3.5 text-right w-28">Balance Due</th>
+                <th className="px-5 py-3.5 text-center w-24">Status</th>
+                <th className="px-5 py-3.5 text-right min-w-[170px]">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
+                    Syncing bills and financial ledgers from cloud...
+                  </td>
+                </tr>
+              ) : safeFilteredBills.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
+                    No matching invoices found.
+                  </td>
+                </tr>
+              ) : (
+                safeFilteredBills.map((bill, index) => {
+                  const pat = Array.isArray(patients)
+                    ? patients.find((p) => p && String(p.id) === String(bill.patientId))
+                    : undefined;
+                  const episodeReceipts = Array.isArray(receipts)
+                    ? receipts.filter(
+                        (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId) &&
+                        (r.billNo === bill.billNo || (r as any).bill_no === bill.billNo)
+                      )
+                    : [];
+                  const totalActuallyPaid =
+                    episodeReceipts.length > 0
+                      ? episodeReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
+                      : Number(bill.paidAmount || (bill as any).paid_amount || 0);
+                  const billTot = Number(bill.totalAmount || (bill as any).total_amount || 0);
+                  const currentBalance = Math.max(0, billTot - totalActuallyPaid);
+                  const isOverpaid = totalActuallyPaid > billTot;
+
+                  const episodeSummary = Array.isArray(bill.items) && bill.items.length > 0
+                    ? bill.items.map(i => `${i.treatmentName || i.treatment}${i.phase && i.phase !== "Full Package" ? ` (${i.phase})` : ""}`).join(", ")
+                    : "Consultation & Imaging";
+
+                  return (
+                    <tr
+                      key={bill.id || bill.billNo || (bill as any).bill_no || `bill_key_${index}`}
+                      className="hover:bg-slate-50/80 transition-colors"
+                    >
+                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{bill.date || "—"}</td>
+                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
+                        <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
+                          {bill.billNo || (bill as any).bill_no}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="font-extrabold text-slate-900">{pat?.name || bill.patientName || "Unknown Patient"}</div>
+                        <div className="text-[10px] font-mono text-slate-500 font-semibold mt-0.5">
+                          ID: {pat?.registrationId || bill.registrationId || "—"} · {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                        </div>
+                        {bill.episodeId && (
+                          <div className="text-[9px] font-mono text-slate-400 mt-1 truncate w-32" title={bill.episodeId}>
+                            {bill.episodeId}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-[10px] font-semibold text-slate-600 max-w-xs truncate" title={episodeSummary}>
+                        {episodeSummary}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-right font-semibold text-slate-800 tabular-nums">₹{billTot}</td>
+                      <td className="px-4 py-3.5 font-mono text-right font-bold text-emerald-700 tabular-nums">
+                        <span className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                          ₹{totalActuallyPaid}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-right font-bold tabular-nums">
+                        {currentBalance > 0 ? (
+                          <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-100">
+                            ₹{currentBalance}
+                          </span>
+                        ) : isOverpaid ? (
+                          <span className="bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md border border-amber-200 text-[9px]" title={`Excess credit buffer of ₹${totalActuallyPaid - billTot}`}>
+                            +₹{totalActuallyPaid - billTot} Buffer
+                          </span>
+                        ) : (
+                          <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md border border-slate-200">
+                            ₹0
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-center">
+                        {currentBalance > 0 ? (
+                          <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg font-bold">
+                            Pending
+                          </span>
+                        ) : (
+                          <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg font-bold flex items-center justify-center gap-1">
+                            <CheckCircle2 className="size-3" /> Paid
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          {currentBalance > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => openFastCollectDrawer(bill)}
+                              title={`Instant Collect ₹${currentBalance} without opening full master bill`}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-extrabold shadow-2xs transition flex items-center gap-1 cursor-pointer"
+                            >
+                              <HandCoins className="size-3" />
+                              <span>Collect ₹{currentBalance}</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingBill({
+                                ...bill,
+                                paidAmount: totalActuallyPaid,
+                                balanceDue: currentBalance,
+                                receipts: episodeReceipts.length > 0 ? episodeReceipts : bill.receipts,
+                              });
+                            }}
+                            title="View Bill & Receipts"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                          >
+                            <Eye className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => loadExistingBillIntoForm(bill)}
+                            title="Update Ledger / Add Payment"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+                          >
+                            <Edit className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewingBill({
+                                ...bill,
+                                paidAmount: totalActuallyPaid,
+                                balanceDue: currentBalance,
+                                receipts: episodeReceipts.length > 0 ? episodeReceipts : bill.receipts,
+                              });
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            title="Print Master Bill"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                          >
+                            <Printer className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => sendInvoiceWhatsApp(bill)}
+                            title="Share Invoice & UPI Payment Link via WhatsApp"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
+                          >
+                            <WhatsAppIcon className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
+                            title={
+                              isReceptionist
+                                ? "Deletion restricted to Dentist"
+                                : "Delete Bill (Owner Password Required)"
+                            }
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* 5. 1-CLICK FAST-COLLECT DRAWER MODAL */}
+      {fastCollectBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+                  <HandCoins className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">Fast Collect Dues</h3>
+                  <p className="text-[10px] text-slate-500 font-medium">Invoice: {fastCollectBill.billNo}</p>
+                </div>
+              </div>
               <button
-                onClick={() => setDeleteBillNo(null)}
-                className="rounded-xl border border-border px-3.5 py-1.5 text-xs text-muted-foreground cursor-pointer"
+                type="button"
+                onClick={() => setFastCollectBill(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-1">
+              <div className="flex justify-between font-bold">
+                <span className="text-slate-600">Patient:</span>
+                <span className="text-slate-900">{fastCollectBill.patientName}</span>
+              </div>
+              <div className="flex justify-between font-bold text-rose-700">
+                <span>Maximum Due:</span>
+                <span className="font-mono text-sm">₹{fastCollectBill.balanceDue}</span>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                  Amount to Collect (₹)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={fastCollectBill.balanceDue}
+                  value={fastCollectAmount}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    const maxAllowed = Number(fastCollectBill.balanceDue || 0);
+                    if (val > maxAllowed) {
+                      alert(`Overpayment Blocked: The maximum remaining due is ₹${maxAllowed}.`);
+                      setFastCollectAmount(maxAllowed);
+                    } else {
+                      setFastCollectAmount(val);
+                    }
+                  }}
+                  className="w-full px-3 py-2 bg-emerald-50/50 border-2 border-emerald-300 rounded-xl font-mono text-base font-black text-emerald-900 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                  Payment Mode
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["UPI", "Cash", "Card", "Bank Transfer"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setFastCollectMode(mode)}
+                      className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        fastCollectMode === mode
+                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {fastCollectMode === "UPI" && (
+                <div className="p-3 bg-white rounded-2xl border border-emerald-200 flex flex-col items-center justify-center space-y-1.5 shadow-2xs">
+                  <span className="text-[9px] font-black uppercase text-emerald-800">Scan to Settle Instantly</span>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(`upi://pay?pa=${CLINIC_UPI_ID}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${fastCollectAmount}&cu=INR&tn=${fastCollectBill.billNo}`)}`}
+                    alt="Fast Collect QR"
+                    className="size-32 object-contain"
+                  />
+                  <span className="text-[9px] font-mono text-slate-400">{CLINIC_UPI_ID}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setFastCollectBill(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Cancel
               </button>
               <button
-                onClick={handleConfirmDelete}
-                className="rounded-xl bg-destructive px-3.5 py-1.5 font-bold text-destructive-foreground hover:opacity-90 cursor-pointer"
+                type="button"
+                disabled={isSaving}
+                onClick={handleFastCollectSubmit}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
               >
-                Confirm Delete
+                {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />}
+                <span>Confirm & Issue Receipt</span>
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* View / Printable Comprehensive Bill Modal */}
-      {viewingBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <style>{`
-            @media print {
-              body * {
-                visibility: hidden !important;
-              }
-              #printable-invoice, #printable-invoice * {
-                visibility: visible !important;
-              }
-              #printable-invoice {
-                position: absolute !important;
-                left: 0 !important;
-                top: 0 !important;
-                width: 100% !important;
-                padding: ${printLayoutPreset === "a5_thermal" ? "8mm" : "15mm"} !important;
-                background: white !important;
-                color: black !important;
-                border: none !important;
-                box-shadow: none !important;
-              }
-            }
-          `}</style>
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 gap-2">
-              <div className="flex items-center gap-2">
-                <Receipt className="size-4 text-primary" />
-                <h3 className="text-sm font-bold text-foreground">
-                  Patient Consolidated Bill & Tax Invoice
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setPrintLayoutPreset("a4")}
-                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                      printLayoutPreset === "a4" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    A4 Full Page
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPrintLayoutPreset("a5_thermal")}
-                    className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                      printLayoutPreset === "a5_thermal" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    A5 / Thermal Slip
-                  </button>
+      {/* MASTER BILL GENERATOR & INSTALMENT CHECKOUT MODAL */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
+          <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
+            
+            {(() => {
+               const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+               const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
+               const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId);
+               
+               if (isHistoricalReadOnly) {
+                 return (
+                    <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner shrink-0">
+                      <Clock className="size-4 shrink-0" />
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider">
+                        Time Machine Mode: You are viewing a historical or closed episode. This bill is locked (Read-Only) to prevent overwriting past financials.
+                      </span>
+                    </div>
+                 );
+               }
+               return null;
+            })()}
+
+            <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                  <Receipt className="size-5" />
                 </div>
-                <button onClick={() => setViewingBill(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
-                  <X className="size-4" />
+                <div>
+                  <h2 className="text-base font-extrabold text-foreground">
+                    {editingBillNo ? `Master Ledger: ${editingBillNo}` : "Create New Master Ledger"}
+                  </h2>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                {editingBillNo && (
+                  <button
+                    onClick={handleStartFreshEpisode}
+                    title="Start a fresh billing episode with zero balance for new treatment plans."
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white rounded-xl text-xs font-black uppercase tracking-widest cursor-pointer transition-all shadow-xl shadow-orange-500/30 ring-2 ring-offset-2 ring-orange-500 animate-pulse"
+                  >
+                    <FolderPlus className="size-4" />
+                    + Start Fresh Bill Episode
+                  </button>
+                )}
+                <button
+                  onClick={closeBillModal}
+                  className="text-muted-foreground hover:text-foreground cursor-pointer p-1.5 rounded-lg hover:bg-slate-200"
+                >
+                  <X className="size-5" />
                 </button>
               </div>
             </div>
-            <div
-              id="printable-invoice"
-              className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${
-                printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"
-              }`}
-            >
-              <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
-              {(() => {
-                const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(viewingBill.patientId)) : undefined;
-                return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+            
+            <div className={`flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white ${
+              (() => {
+                const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+                const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
+                return activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
+              })()
+            }`}>
+              
+              <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                <div className="flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
+                    Selected Patient Profile
+                  </span>
+                  {activePatient ? (
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
+                      <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
+                        Reg: {activePatient.registrationId}
+                      </span>
+                      <span className="text-slate-600 font-semibold text-xs">
+                        · {activePatient.age} yrs · {activePatient.gender}
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="text-destructive font-bold">No patient locked in.</p>
+                  )}
+                </div>
+                <div className="w-full sm:w-72">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
+                      Change Patient
+                    </label>
+                    <select
+                      value={selectedPatientId}
+                      onChange={(e) => handlePatientSelectChange(e.target.value)}
+                      className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
+                    >
+                      <option value="">-- Choose Patient --</option>
+                      {Array.isArray(patients) &&
+                        patients.filter(Boolean).map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.registrationId})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  
+                  {selectedPatientId && (
+                    <div className="mt-2">
+                      <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
+                      <select
+                        value={currentEpisodeId || ""}
+                        onChange={(e) => {
+                          const val = e.target.value || null;
+                          setCurrentEpisodeId(val);
+                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(val);
+                          const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
+                          const existingBill = getActiveOrLatestBillForPatient(safeBills, selectedPatientId, val);
+                          if (existingBill) {
+                            loadExistingBillIntoForm(existingBill);
+                          } else {
+                            setEditingBillNo(null);
+                            setActiveBillId(null);
+                            populateBillFormForPatient(selectedPatientId, null, undefined, undefined, undefined, val);
+                          }
+                        }}
+                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                      >
+                        <option value="">-- Legacy / Global File --</option>
+                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
+                          <option key={ep.id} value={ep.id}>
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "").substring(0, 30)}... ({new Date(ep.startDate || 0).toLocaleDateString()})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+                <div className="space-y-4">
+                  <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-2">
+                    <span className="p-1 rounded bg-slate-100"><Stethoscope className="size-4" /></span>
+                    1. Billed Services & Multi-Sitting Milestones
+                  </h3>
+                  <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingBill.patientName || "Unknown"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingBill.registrationId || "—"}</span></p>
-                      {viewingBill.episodeId && (
-                        <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewingBill.episodeId}</span></p>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">Consultation Fee (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={consultationFee === 0 ? "" : consultationFee}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setConsultationFee(val === "" ? 0 : Number(val));
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">IOPA X-Ray Fee (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={iopaFee === 0 ? "" : iopaFee}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setIopaFee(val === "" ? 0 : Number(val));
+                        }}
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <label className="font-bold text-slate-700 text-[10px] uppercase">Treatments & Milestones</label>
+                      <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={handleSyncFromTreatmentPlan}
+                          className="text-[10px] text-emerald-600 font-bold hover:underline cursor-pointer flex items-center gap-1"
+                        >
+                          <RefreshCw className="size-3" /> Sync Latest Plan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleAddRow}
+                          className="text-[10px] text-blue-600 font-bold hover:underline cursor-pointer flex items-center gap-1"
+                        >
+                          <Plus className="size-3" /> Add Treatment
+                        </button>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      {treatmentRows.map((row, idx) => (
+                        <div key={row.id || `row_${idx}`} className="flex flex-col gap-1 p-2 rounded-xl bg-slate-50 border border-slate-200">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-slate-400 font-bold text-[10px] w-4">{idx + 1}.</span>
+                            <input
+                              type="text"
+                              placeholder="Treatment Description..."
+                              value={row.treatment}
+                              onChange={(e) => handleUpdateRow(row.id, "treatment", e.target.value)}
+                              className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="₹0"
+                              value={row.charges === 0 ? "" : row.charges}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                handleUpdateRow(row.id, "charges", val === "" ? 0 : Number(val));
+                              }}
+                              className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-right"
+                            />
+                            {treatmentRows.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveRow(row.id)}
+                                className="text-rose-400 hover:text-rose-600 p-1 cursor-pointer"
+                              >
+                                <X className="size-4" />
+                              </button>
+                            )}
+                          </div>
+                          
+                          <div className="flex items-center justify-between pl-6 pr-2">
+                            <span className="text-[9px] font-bold text-slate-400 uppercase">Phase / Milestone:</span>
+                            <select
+                              value={row.phase || "Full Package"}
+                              onChange={(e) => handleUpdateRow(row.id, "phase", e.target.value)}
+                              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 outline-none"
+                            >
+                              {MILESTONE_PHASES.map((ph) => (
+                                <option key={ph} value={ph}>
+                                  {ph}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  
+                  <div>
+                     <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">Concession / Discount (₹)</label>
+                     <input
+                        type="number"
+                        min={0}
+                        value={billDiscount === 0 ? "" : billDiscount}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setBillDiscount(val === "" ? 0 : Number(val));
+                        }}
+                        className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
+                     />
+                  </div>
+                  
+                  <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-200 mt-4 flex items-center justify-between shadow-inner">
+                    <span className="font-bold text-slate-700 uppercase tracking-wider text-xs">Total Bill Value:</span>
+                    <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">₹{totalAmount.toLocaleString("en-IN")}</span>
+                  </div>
+                </div>
+
+                <div className="space-y-4 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-center justify-between border-b border-emerald-200/60 pb-2 mb-3">
+                      <h3 className="font-extrabold text-sm text-emerald-800 uppercase tracking-wider flex items-center gap-2">
+                        <span className="p-1 rounded bg-emerald-100"><Wallet className="size-4" /></span>
+                        2. Checkout & Instant UPI QR
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={() => setShowUpiQr(!showUpiQr)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-bold border transition cursor-pointer shadow-2xs ${
+                          showUpiQr
+                            ? "bg-emerald-600 text-white border-emerald-700"
+                            : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                        }`}
+                      >
+                        <QrCode className="size-3.5" />
+                        <span>{showUpiQr ? "Hide QR" : "Show UPI QR"}</span>
+                      </button>
+                    </div>
+
+                    {showUpiQr && dynamicUpiQrUrl && (
+                      <div className="p-4 mb-3 rounded-2xl bg-white border-2 border-emerald-300 shadow-sm flex flex-col items-center justify-center text-center space-y-2 animate-in fade-in">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                          Scan to Pay via PhonePe / GPay / Paytm
+                        </span>
+                        <div className="size-44 bg-white p-2 rounded-xl border border-slate-200 shadow-inner flex items-center justify-center">
+                          <img
+                            src={dynamicUpiQrUrl}
+                            alt="Dynamic Clinic UPI QR"
+                            className="size-full object-contain"
+                          />
+                        </div>
+                        <div className="text-[11px] font-mono">
+                          <span className="font-bold text-slate-800">Amount: ₹{paymentTodayNum > 0 ? paymentTodayNum : outstandingBalanceAfterToday}</span>
+                          <span className="text-slate-400 block text-[9px]">VPA: {CLINIC_UPI_ID}</span>
+                        </div>
+                      </div>
+                    )}
+                    
+                    {historicalReceipts.length > 0 ? (
+                      <div className="mb-4">
+                        <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                          Payment Receipts for this Bill Episode ({editingBillNo || (currentEpisodeId ? `Case ${currentEpisodeId}` : "New Episode")})
+                        </span>
+                        <div className="max-h-32 overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xs text-[10px]">
+                          <table className="w-full text-left">
+                            <thead className="bg-slate-50 border-b border-slate-100 text-slate-500">
+                              <tr>
+                                <th className="px-2 py-1.5 font-semibold">Date</th>
+                                <th className="px-2 py-1.5 font-semibold">Receipt No</th>
+                                <th className="px-2 py-1.5 font-semibold">Mode</th>
+                                <th className="px-2 py-1.5 font-semibold text-right">Amount</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-50">
+                              {historicalReceipts.filter(Boolean).map((r, i) => (
+                                <tr key={r.id || `rec_${i}`}>
+                                  <td className="px-2 py-1.5 font-mono">{r.date || "—"}</td>
+                                  <td className="px-2 py-1.5 font-mono text-emerald-700 font-bold">{r.receiptNo || r.receipt_no}</td>
+                                  <td className="px-2 py-1.5 font-semibold text-slate-600">{r.modeOfPayment || r.mode_of_payment || "Cash"}</td>
+                                  <td className="px-2 py-1.5 font-mono font-bold text-right">₹{Number(r.amount || 0)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ) : (
+                       <p className="text-[10px] text-slate-400 italic mb-4">
+                         No prior payment receipts attached to this specific treatment encounter.
+                       </p>
+                    )}
+                    
+                    <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm space-y-3">
+                      <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-1.5 mb-2">
+                        <Plus className="size-3 text-emerald-600" /> Record New Payment Today
+                      </h4>
+                      
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                           <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
+                           <input
+                             type="date"
+                             value={safePaymentDate}
+                             onChange={(e) => {
+                               const d = String(e.target.value || "");
+                               if(d) setNewPaymentDate(d.split("-").reverse().join("/"));
+                             }}
+                             className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                           />
+                        </div>
+                        <div>
+                           <div className="flex items-center justify-between mb-1">
+                             <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
+                             <div className="flex items-center gap-2">
+                               <button
+                                 type="button"
+                                 onClick={() => {
+                                   if (!isSplitMode) {
+                                     setNewPaymentAmount(maxAllowablePayment);
+                                   }
+                                 }}
+                                 className="text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
+                               >
+                                 Pay Full
+                               </button>
+                               <button
+                                 type="button"
+                                 onClick={() => setIsSplitMode(!isSplitMode)}
+                                 className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                               >
+                                 Split Modes
+                               </button>
+                             </div>
+                           </div>
+                           <input
+                             type="number"
+                             min={0}
+                             max={maxAllowablePayment}
+                             disabled={isSplitMode}
+                             placeholder="₹0"
+                             value={newPaymentAmount === 0 ? "" : newPaymentAmount}
+                             onChange={(e) => handlePaymentAmountChange(e.target.value)}
+                             className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
+                           />
+                        </div>
+                      </div>
+                      
+                      {isSplitMode && (
+                        <div className="pt-2 mt-2 border-t border-emerald-100 space-y-2 animate-in fade-in">
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <div className="flex items-center justify-between mb-0.5">
+                                <label className="text-[9px] font-bold text-slate-500 uppercase">Cash ₹</label>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAutoBalanceSplit("cash")}
+                                  className="text-[8px] font-bold text-blue-600 hover:underline cursor-pointer"
+                                >
+                                  Auto-Fill
+                                </button>
+                              </div>
+                              <input
+                                type="number"
+                                min={0}
+                                max={maxAllowablePayment}
+                                value={splitDetails.cash === 0 ? "" : splitDetails.cash}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleUpdateSplitField("cash", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                              />
+                            </div>
+                            <div>
+                              <div className="flex items-center justify-between mb-0.5">
+                                <label className="text-[9px] font-bold text-slate-500 uppercase">UPI / QR ₹</label>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAutoBalanceSplit("upi")}
+                                  className="text-[8px] font-bold text-emerald-600 hover:underline cursor-pointer"
+                                >
+                                  Auto-Fill
+                                </button>
+                              </div>
+                              <input
+                                type="number"
+                                min={0}
+                                max={maxAllowablePayment}
+                                value={splitDetails.upi === 0 ? "" : splitDetails.upi}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleUpdateSplitField("upi", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9px] font-bold text-slate-500 block uppercase">Card ₹</label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={maxAllowablePayment}
+                                value={splitDetails.card === 0 ? "" : splitDetails.card}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleUpdateSplitField("card", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9px] font-bold text-slate-500 block uppercase">Bank ₹</label>
+                              <input
+                                type="number"
+                                min={0}
+                                max={maxAllowablePayment}
+                                value={splitDetails.bank === 0 ? "" : splitDetails.bank}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleUpdateSplitField("bank", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                              />
+                            </div>
+                          </div>
+                        </div>
                       )}
                     </div>
-                    <div className="text-right">
-                      <p><span className="text-muted-foreground">Bill No:</span> <strong className="font-mono font-bold text-primary">{viewingBill.billNo || (viewingBill as any).bill_no}</strong></p>
-                      <p><span className="text-muted-foreground">Date:</span> {viewingBill.date || "—"}</p>
-                    </div>
                   </div>
-                );
-              })()}
-              <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-slate-600 font-medium">Consultation Fee:</span>
-                  <span className="font-mono font-bold">₹{viewingBill.consultationFee ?? (viewingBill as any).consultation_fee ?? 200}</span>
-                </div>
-                {(viewingBill.iopaFee ?? (viewingBill as any).iopa_fee ?? 0) > 0 && (
-                  <div className="flex justify-between py-1 border-b border-border/40">
-                    <span className="text-slate-600 font-medium">IOPA Radiographs:</span>
-                    <span className="font-mono font-bold">₹{viewingBill.iopaFee ?? (viewingBill as any).iopa_fee}</span>
-                  </div>
-                )}
-                
-                {Array.isArray(viewingBill.items) && viewingBill.items.length > 0 && (
-                  <div className="pt-2 pb-1 border-b border-border/40">
-                    <span className="font-bold text-[10px] uppercase text-slate-500 mb-1 block">Treatments & Milestones</span>
-                    {viewingBill.items.filter(Boolean).map((it: any, i: number) => (
-                      <div key={i} className="flex justify-between py-0.5 text-[11px]">
-                        <span className="text-slate-700">
-                          · {it.treatmentName || it.treatment}
-                          {it.phase && it.phase !== "Full Package" ? (
-                            <span className="ml-1 text-[9px] font-mono bg-slate-100 text-slate-600 px-1 py-0.2 rounded border border-slate-200">
-                              {it.phase}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="font-mono">₹{it.cost || it.charges}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="flex justify-between py-1 border-b border-border/40">
-                  <span className="text-slate-600 font-medium">Treatments Total:</span>
-                  <span className="font-mono font-bold">₹{viewingBill.treatmentsTotal ?? (viewingBill as any).treatments_total ?? 0}</span>
-                </div>
-                {(viewingBill.discount ?? 0) > 0 && (
-                  <div className="flex justify-between py-1 border-b border-border/40 text-destructive font-medium">
-                    <span>Discount:</span>
-                    <span className="font-mono font-bold">-₹{viewingBill.discount}</span>
-                  </div>
-                )}
-                <div className="flex justify-between py-2 border-t border-b border-border font-bold text-sm">
-                  <span>Total Bill Amount:</span>
-                  <span className="font-mono font-extrabold text-slate-900">₹{viewingBill.totalAmount ?? (viewingBill as any).total_amount ?? 0}</span>
-                </div>
-                <div className="flex justify-between py-1 text-emerald-700 font-bold">
-                  <span>Total Amount Paid (Receipts):</span>
-                  <span className="font-mono font-extrabold">₹{viewingBill.paidAmount ?? (viewingBill as any).paid_amount ?? 0}</span>
-                </div>
-                <div className="flex justify-between py-1 text-destructive font-bold text-sm">
-                  <span>Outstanding Balance:</span>
-                  <span className="font-mono font-extrabold">₹{viewingBill.balanceDue ?? (viewingBill as any).outstanding_balance ?? 0}</span>
-                </div>
-              </div>
-              {Array.isArray(viewingBill.receipts) && viewingBill.receipts.length > 0 && (
-                <div className="pt-2">
-                  <span className="font-bold text-[11px] block mb-1.5 uppercase text-slate-500 tracking-wider">
-                    Payment Receipts for this Episode:
-                  </span>
-                  <div className="rounded-xl border border-border/60 overflow-hidden text-[10px]">
-                    <table className="w-full text-left">
-                      <thead className="bg-slate-50 text-slate-600 uppercase font-bold">
-                        <tr>
-                          <th className="p-2">Receipt No</th>
-                          <th className="p-2">Date</th>
-                          <th className="p-2">Mode</th>
-                          <th className="p-2 text-right">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/60">
-                        {viewingBill.receipts.filter(Boolean).map((rec: any, i: number) => (
-                          <tr key={i}>
-                            <td className="p-2 font-mono font-bold text-primary">{rec.receiptNo || rec.receipt_no}</td>
-                            <td className="p-2 font-mono">{rec.date || "—"}</td>
-                            <td className="p-2 font-semibold">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
-                            <td className="p-2 font-mono text-right font-bold text-emerald-700">₹{rec.amount}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  
+                  <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-xs font-mono space-y-1.5">
+                     <div className="flex justify-between text-slate-500 font-semibold">
+                       <span>Episode Bill Total:</span>
+                       <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
+                       <span>Previously Paid (This Bill):</span>
+                       <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between text-emerald-700 font-bold pt-1">
+                       <span>Paying Today:</span>
+                       <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
+                     </div>
+                     <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
+                       <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">Remaining Balance:</span>
+                       <span className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                         ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
+                       </span>
+                     </div>
                   </div>
                 </div>
-              )}
-              <div className="pt-4 text-right border-t border-slate-100">
-                <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
-                <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              <div className="flex items-center gap-2">
+
+            <div className="p-4 sm:p-5 border-t border-border bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (activePatient) setActivePatientId(activePatient.id);
+                  navigate({ to: "/workdone" });
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                <ArrowLeft className="size-3.5" />
+                Back to Workdone
+              </button>
+              
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
-                  onClick={() => sendInvoiceWhatsApp(viewingBill)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer"
+                  onClick={closeBillModal}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
                 >
-                  <WhatsAppIcon className="size-3.5" />
-                  <span>Share via WhatsApp (with UPI)</span>
+                  Cancel
                 </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setViewingBill(null)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
-                >
-                  <Printer className="size-3.5" />
-                  Print ({printLayoutPreset === "a5_thermal" ? "A5 Slip" : "A4 Page"})
-                </button>
+                
+                {(() => {
+                   const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+                   const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
+                   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId);
+                   
+                   if (!isHistoricalReadOnly) {
+                     return (
+                       <>
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => handleSaveBill("whatsapp")}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50"
+                        >
+                          <WhatsAppIcon className="size-3.5" />
+                          <span>Save & Share via WA (with UPI)</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => handleSaveBill("save")}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs disabled:opacity-50"
+                        >
+                          {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
+                          {isSaving ? "Saving..." : "Save Ledger"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSaving}
+                          onClick={() => handleSaveBill("print")}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer disabled:opacity-50"
+                        >
+                          {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : <Printer className="size-3.5" />}
+                          {isSaving ? "Processing..." : "Save & Print Bill"}
+                        </button>
+                       </>
+                     );
+                   }
+                   return (
+                     <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                       <FolderOpen className="size-4" />
+                       Record Locked (Historical Archive)
+                     </div>
+                   );
+                })()}
               </div>
             </div>
           </div>
