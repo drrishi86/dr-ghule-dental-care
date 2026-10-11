@@ -1046,11 +1046,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                             Settled
                           </span>
                         )}
-                      
-                            <CheckCircle className="size-3" />
-                            Settled
-                          </span>
-                        )}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
@@ -1096,7 +1091,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       {/* ============================================================== */}
       {/* 4. CENTRALIZED PATIENT WHATSAPP COMMUNICATIONS HUB (DRAWER) */}
       {/* ============================================================== */}
-      {/* Elevated z-[70] so that it always floats on top of the Profile Dossier (z-50) */}
+      {/* Elevated z-[70] ensures it floats on top of the Profile Dossier (z-50) */}
       {whatsAppHubPatient && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans animate-in fade-in zoom-in-95">
