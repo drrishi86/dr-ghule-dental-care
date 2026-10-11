@@ -2,7 +2,6 @@ name: Automated Nightly Database Backup
 
 on:
   schedule:
-    # दररोज रात्री 18:30 UTC ला चालेल (भारतीय वेळेनुसार मध्यरात्री 12:00 AM IST)
     - cron: '30 18 * * *'
   workflow_dispatch:
 
@@ -10,70 +9,57 @@ jobs:
   backup:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Install Supabase Client
-        run: npm install @supabase/supabase-js
-
-      - name: Export Database Snapshot
+      - name: Fetch and Export Database Snapshot
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          node --input-type=module -e "
-          import { createClient } from '@supabase/supabase-js';
-          import fs from 'fs';
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Missing SUPABASE_URL or SUPABASE_KEY in GitHub Secrets!"
+            exit 1
+          fi
 
-          const supabaseUrl = process.env.SUPABASE_URL;
-          const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+          python3 - << 'EOF'
+          import os
+          import json
+          import urllib.request
+          from datetime import datetime, timezone
 
-          if (!supabaseUrl || !supabaseKey) {
-            console.error('Missing Supabase credentials in GitHub Secrets!');
-            process.exit(1);
+          supabase_url = os.environ['SUPABASE_URL'].rstrip('/')
+          supabase_key = os.environ['SUPABASE_KEY']
+
+          tables = ['patients', 'patient_self_checkins', 'clinic_settings']
+          backup_data = {
+              "clinic": "Dr. Ghule Dental Care & Root Canal Centre",
+              "backup_date": datetime.now(timezone.utc).isoformat(),
+              "tables": {}
           }
 
-          const supabase = createClient(supabaseUrl, supabaseKey, {
-            auth: { persistSession: false, autoRefreshToken: false },
-          });
-
-          async function runBackup() {
-            const timestamp = new Date().toISOString().slice(0, 10);
-            const tables = ['patients', 'patient_self_checkins', 'clinic_settings'];
-            const fullBackup = {
-              clinic: 'Dr. Ghule Dental Care & Root Canal Centre',
-              backup_date: new Date().toISOString(),
-              tables: {}
-            };
-
-            for (const table of tables) {
-              try {
-                const { data, error } = await supabase.from(table).select('*');
-                if (!error) {
-                  fullBackup.tables[table] = data || [];
-                  console.log('Backed up ' + table + ': ' + (data ? data.length : 0) + ' records');
-                } else {
-                  console.warn('Notice for table ' + table + ':', error.message);
-                  fullBackup.tables[table] = [];
-                }
-              } catch (err) {
-                console.warn('Skipped table ' + table + ':', err.message);
-                fullBackup.tables[table] = [];
-              }
-            }
-
-            const fileName = 'clinic_backup_' + timestamp + '.json';
-            fs.writeFileSync(fileName, JSON.stringify(fullBackup, null, 2));
-            console.log('Successfully written backup file: ' + fileName);
+          headers = {
+              "apikey": supabase_key,
+              "Authorization": f"Bearer {supabase_key}",
+              "Content-Type": "application/json"
           }
 
-          runBackup();
-          "
+          for table in tables:
+              url = f"{supabase_url}/rest/v1/{table}?select=*"
+              req = urllib.request.Request(url, headers=headers)
+              try:
+                with urllib.request.urlopen(req) as response:
+                    data = json.loads(response.read().decode('utf-8'))
+                    backup_data["tables"][table] = data
+                    print(f"Backed up {table}: {len(data)} records")
+              except Exception as e:
+                print(f"Notice for table {table}: {e}")
+                backup_data["tables"][table] = []
+
+          timestamp = datetime.now().strftime('%Y-%m-%d')
+          filename = f"clinic_backup_{timestamp}.json"
+          with open(filename, 'w', encoding='utf-8') as f:
+              json.dump(backup_data, f, indent=2, ensure_ascii=False)
+
+          print(f"Backup created successfully: {filename}")
+          EOF
 
       - name: Upload Backup to Secure GitHub Artifacts
         uses: actions/upload-artifact@v4
