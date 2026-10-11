@@ -40,6 +40,7 @@ import {
   Patient,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
+import { LiveSessionSecurity } from "@/components/LiveSessionSecurity";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: ({ location }) => {
@@ -67,7 +68,6 @@ const playMedicalAlertChime = () => {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-
     // First Note: 587.33 Hz (D5) - Soft caution
     const osc1 = ctx.createOscillator();
     const gain1 = ctx.createGain();
@@ -79,7 +79,6 @@ const playMedicalAlertChime = () => {
     gain1.connect(ctx.destination);
     osc1.start();
     osc1.stop(ctx.currentTime + 0.35);
-
     // Second Note: 880 Hz (A5) - High alertness chime
     const osc2 = ctx.createOscillator();
     const gain2 = ctx.createGain();
@@ -113,7 +112,6 @@ export function AuthenticatedLayout() {
   // Patient alert banner auto-dismiss timer state
   const [showPatientBanner, setShowPatientBanner] = useState(false);
   const bannerTimerRef = useRef<NodeJS.Timeout | null>(null);
-
   const triggerPatientBanner = (hasAlerts: boolean) => {
     setShowPatientBanner(true);
     if (hasAlerts) {
@@ -122,33 +120,34 @@ export function AuthenticatedLayout() {
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     bannerTimerRef.current = setTimeout(() => {
       setShowPatientBanner(false);
-    }, 10000); // Set to 10 seconds display time
+    }, 10000); // 10 seconds display time
   };
 
   // Continuous Concise Day, Date and Time
   const [liveClock, setLiveClock] = useState(new Date());
-
   useEffect(() => {
     const timer = setInterval(() => setLiveClock(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
-  const conciseClock = liveClock.toLocaleDateString("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }) + " · " + liveClock.toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  const conciseClock =
+    liveClock.toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }) +
+    " · " +
+    liveClock.toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
 
   const [showExitBackupModal, setShowExitBackupModal] = useState(false);
   const [showRolePasswordModal, setShowRolePasswordModal] = useState(false);
   const [rolePassword, setRolePassword] = useState("");
   const [rolePasswordError, setRolePasswordError] = useState(false);
-
   const [isOnline, setIsOnline] = useState<boolean>(() =>
     typeof navigator !== "undefined" ? navigator.onLine : true
   );
@@ -170,9 +169,7 @@ export function AuthenticatedLayout() {
   // Aggregated Medical Conditions Parser for Active Patient
   const patientMedicalAlerts = useMemo(() => {
     if (!activePatient) return [];
-
     const rawList: string[] = [];
-
     const parseField = (val: any) => {
       if (!val) return;
       if (Array.isArray(val)) {
@@ -199,7 +196,6 @@ export function AuthenticatedLayout() {
     };
 
     parseField((activePatient as any).medicalHistory);
-
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -211,14 +207,12 @@ export function AuthenticatedLayout() {
             const dateB = b.date && b.date.includes("/") ? b.date.split("/").reverse().join("-") : b.date;
             return new Date(dateB).getTime() - new Date(dateA).getTime();
           });
-
           if (patientRecords.length > 0) {
             parseField(patientRecords[0].pastMedicalHistory);
           }
         }
       }
     } catch {}
-
     return Array.from(new Set(rawList.filter(Boolean)));
   }, [activePatient]);
 
@@ -228,13 +222,12 @@ export function AuthenticatedLayout() {
       if (currentPt) {
         const hasAlerts = Boolean(
           (currentPt as any).medicalHistory &&
-          String((currentPt as any).medicalHistory).trim() !== "" &&
-          String((currentPt as any).medicalHistory).trim() !== "[]"
+            String((currentPt as any).medicalHistory).trim() !== "" &&
+            String((currentPt as any).medicalHistory).trim() !== "[]"
         );
         triggerPatientBanner(hasAlerts);
       }
     };
-
     updateActivePatientFromStorage();
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     return () => {
@@ -268,7 +261,6 @@ export function AuthenticatedLayout() {
       checkSupabaseHeartbeat();
       window.dispatchEvent(new Event("clinic_network_online"));
     };
-
     const handleOffline = () => {
       setIsOnline(false);
       setIsCloudReachable(false);
@@ -276,10 +268,8 @@ export function AuthenticatedLayout() {
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
-
     checkSupabaseHeartbeat();
     const interval = setInterval(checkSupabaseHeartbeat, 30000);
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -298,7 +288,6 @@ export function AuthenticatedLayout() {
     if (typeof window !== "undefined") {
       const urlParams = new URLSearchParams(window.location.search);
       const roleParam = urlParams.get("role");
-
       if (roleParam === "receptionist") {
         const baseSession = getCurrentUserSession();
         if (baseSession?.role !== "receptionist") {
@@ -334,7 +323,6 @@ export function AuthenticatedLayout() {
         return prev;
       });
     };
-
     window.addEventListener("storage", syncSessionAcrossTabs);
     window.addEventListener("clinic_user_role_changed", syncSessionAcrossTabs);
     return () => {
@@ -398,7 +386,6 @@ export function AuthenticatedLayout() {
     };
     setCurrentUserSession(updated);
     setUser(updated);
-
     if (typeof window !== "undefined") {
       if (window.location.search.includes("role=")) {
         window.history.replaceState({}, "", window.location.pathname);
@@ -514,7 +501,6 @@ export function AuthenticatedLayout() {
             <p className="text-[10px] text-indigo-600 font-bold">Executive Dental Portal</p>
           </div>
         </div>
-
         <div className="flex items-center gap-2 shrink-0">
           <div
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border shadow-2xs ${
@@ -530,7 +516,6 @@ export function AuthenticatedLayout() {
             />
             <span className="hidden sm:inline-block">{isFullyConnected ? "Synced" : "Offline"}</span>
           </div>
-
           <span className="text-[10px] font-bold px-2 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-200/70 shadow-2xs">
             {user.role === "dentist" ? "Doctor" : "Reception"}
           </span>
@@ -545,7 +530,6 @@ export function AuthenticatedLayout() {
         onClick={() => setMobileMenuOpen(false)}
         aria-hidden="true"
       />
-
       <div
         className={`fixed inset-y-0 left-0 z-[60] w-72 max-w-[85vw] bg-white shadow-2xl ring-1 ring-slate-900/5 transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${
           mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
@@ -570,7 +554,6 @@ export function AuthenticatedLayout() {
               <X className="size-5" />
             </button>
           </div>
-
           <nav className="space-y-1">
             {visibleNavLinks.map((item) => {
               const active = currentPath === item.path;
@@ -593,8 +576,10 @@ export function AuthenticatedLayout() {
             })}
           </nav>
         </div>
-
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/50 mt-auto">
+          {/* Live Security Session Monitor on Mobile */}
+          <LiveSessionSecurity />
+
           {user.role === "dentist" && (
             <div className="flex items-center gap-2">
               <button
@@ -615,7 +600,6 @@ export function AuthenticatedLayout() {
               </label>
             </div>
           )}
-
           <div className="flex rounded-xl bg-slate-200/60 p-1 text-xs font-bold">
             <button
               type="button"
@@ -646,7 +630,6 @@ export function AuthenticatedLayout() {
               Receptionist Mode
             </button>
           </div>
-
           <button
             type="button"
             onClick={initiateLogout}
@@ -674,7 +657,6 @@ export function AuthenticatedLayout() {
               </p>
             </div>
           </div>
-
           <div
             className={`flex items-center justify-between px-3 py-1.5 rounded-xl border transition-all text-[11px] font-semibold ${
               isFullyConnected
@@ -706,7 +688,6 @@ export function AuthenticatedLayout() {
               <WifiOff className="size-3.5 text-amber-600 shrink-0 animate-pulse" />
             )}
           </div>
-
           <nav className="space-y-1">
             {visibleNavLinks.map((item) => {
               const active = currentPath === item.path;
@@ -736,6 +717,9 @@ export function AuthenticatedLayout() {
         </div>
 
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/40">
+          {/* Live Security Session Monitor on Desktop */}
+          <LiveSessionSecurity />
+
           {user.role === "dentist" && (
             <div className="flex items-center gap-1.5">
               <button
@@ -753,7 +737,6 @@ export function AuthenticatedLayout() {
               </label>
             </div>
           )}
-
           <div className="p-2 bg-white rounded-xl border border-slate-200/80 shadow-2xs flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="relative">
@@ -769,7 +752,6 @@ export function AuthenticatedLayout() {
                 </p>
               </div>
             </div>
-
             <button
               type="button"
               onClick={initiateLogout}
@@ -779,7 +761,6 @@ export function AuthenticatedLayout() {
               <LogOut className="size-4" />
             </button>
           </div>
-
           <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-medium">
             <button
               type="button"
@@ -810,7 +791,7 @@ export function AuthenticatedLayout() {
       {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-28 lg:pb-10 space-y-4">
         
-        {/* Centered Prominent Clinic Header - Hidden on Mobile, Flex on sm+ screens */}
+        {/* Centered Prominent Clinic Header */}
         <div className="hidden sm:flex flex-col items-center justify-center text-center gap-1.5 bg-white px-6 py-4 rounded-2xl border border-slate-200/90 shadow-xs">
           <h2 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight bg-gradient-to-r from-indigo-800 via-blue-800 to-purple-800 bg-clip-text text-transparent">
             Dr. Ghule Dental Care & Root Canal Centre
@@ -824,7 +805,7 @@ export function AuthenticatedLayout() {
           </div>
         </div>
 
-        {/* Global Patient Banner - Appears fit-to-width ONLY when patient is clicked/in-process and auto-dismisses after 10s */}
+        {/* Global Patient Banner */}
         {showPatientBanner && activePatient && (
           <div className="w-full rounded-xl border border-slate-200 bg-white/95 backdrop-blur-sm p-2.5 px-4 shadow-sm hover:border-slate-300 transition-all flex items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
             <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -839,8 +820,6 @@ export function AuthenticatedLayout() {
                 <span className="text-[10px] text-slate-400 font-medium shrink-0">
                   {activePatient.age ? `${activePatient.age} yrs` : ""} {activePatient.gender ? `· ${activePatient.gender}` : ""}
                 </span>
-
-                {/* Systemic Conditions Highlight */}
                 {patientMedicalAlerts.length > 0 && (
                   <span
                     title={`Medical Alert: ${patientMedicalAlerts.join(", ")}`}
@@ -852,7 +831,6 @@ export function AuthenticatedLayout() {
                 )}
               </div>
             </div>
-
             <button
               type="button"
               onClick={() => {
@@ -874,8 +852,8 @@ export function AuthenticatedLayout() {
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_15px_rgba(0,0,0,0.03)] safe-area-pb">
         <div className="flex items-center justify-around px-2 py-2">
           {visibleNavLinks
-            .filter(item => ["/dashboard", "/registration", user?.role === "dentist" ? "/workdone" : "/appointments", "/billing"].includes(item.path))
-            .map(item => {
+            .filter((item) => ["/dashboard", "/registration", user?.role === "dentist" ? "/workdone" : "/appointments", "/billing"].includes(item.path))
+            .map((item) => {
               const active = currentPath === item.path;
               const Icon = item.icon;
               return (
@@ -893,8 +871,8 @@ export function AuthenticatedLayout() {
                     {item.label === "Registration" ? "Patients" : item.label === "Appointments" ? "Schedule" : item.label}
                   </span>
                 </Link>
-              )
-          })}
+              );
+            })}
         </div>
       </nav>
 
@@ -911,16 +889,13 @@ export function AuthenticatedLayout() {
                 <p className="text-[11px] text-slate-500 font-medium">Protect today&apos;s clinical records and accounts</p>
               </div>
             </div>
-
             <p className="text-xs text-slate-600 leading-relaxed font-medium">
               Would you like to download today&apos;s full clinic snapshot backup (<code className="font-mono text-blue-700 font-bold">dr_ghule_clinic_backup_{new Date().toISOString().slice(0, 10)}.json</code>) before closing your session?
             </p>
-
             <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-2xl flex items-center gap-2.5 text-emerald-900 text-xs">
               <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
               <span>Recommended daily practice before closing the clinic computer.</span>
             </div>
-
             <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
@@ -932,7 +907,6 @@ export function AuthenticatedLayout() {
               >
                 Exit Without Backup
               </button>
-
               <button
                 type="button"
                 onClick={initiateLogout}
