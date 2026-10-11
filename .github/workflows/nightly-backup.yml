@@ -1,0 +1,62 @@
+name: Automated Nightly Database Backup
+
+on:
+  schedule:
+    # दररोज रात्री 18:30 UTC ला चालेल (भारतीय प्रमाणवेळेनुसार मध्यरात्री 12:00 AM IST)
+    - cron: '30 18 * * *'
+  workflow_dispatch: # मॅन्युअली रन करण्याचे बटण
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: Install Supabase Client
+        run: npm install @supabase/supabase-js
+
+      - name: Run Snapshot & Export Data
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node -e "
+          const { createClient } = require('@supabase/supabase-js');
+          const fs = require('fs');
+
+          const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+          async function backupDatabase() {
+            const timestamp = new Date().toISOString().slice(0, 10);
+            const tables = ['patients', 'patient_self_checkins', 'clinic_settings'];
+            const fullBackup = { backup_date: new Date().toISOString(), tables: {} };
+
+            for (const table of tables) {
+              const { data, error } = await supabase.from(table).select('*');
+              if (!error) {
+                fullBackup.tables[table] = data;
+              } else {
+                console.error('Error backing up table ' + table, error);
+              }
+            }
+
+            const fileName = 'clinic_backup_' + timestamp + '.json';
+            fs.writeFileSync(fileName, JSON.stringify(fullBackup, null, 2));
+            console.log('Backup successfully created: ' + fileName);
+          }
+
+          backupDatabase();
+          "
+
+      - name: Upload Backup to Secure GitHub Artifacts (30 Days Retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinic-nightly-backup-${{ github.sha }}
+          path: clinic_backup_*.json
+          retention-days: 30
