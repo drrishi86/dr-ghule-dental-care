@@ -21,6 +21,9 @@ import {
   CreditCard,
   Building2,
   ArrowRight,
+  HandCoins,
+  ReceiptText,
+  BadgeIndianRupee,
 } from "lucide-react";
 import {
   getLocalExpenses,
@@ -39,6 +42,8 @@ export interface ExpenseEntry extends ExpenseRecord {
   recipient?: string;
   status?: "Paid" | "Due";
   month?: string;
+  advanceDeducted?: number;
+  baseSalary?: number;
 }
 
 export interface StaffMember {
@@ -98,6 +103,17 @@ export function ExpensesView() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [viewingExpense, setViewingExpense] = useState<ExpenseEntry | null>(null);
+  const [viewingSalarySlip, setViewingSalarySlip] = useState<{
+    staff: StaffMember;
+    month: string;
+    year: string;
+    baseSalary: number;
+    advanceDeducted: number;
+    netPaid: number;
+    paymentDate: string;
+    paymentMode: string;
+    voucherId: string;
+  } | null>(null);
 
   // Form Fields
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
@@ -108,6 +124,7 @@ export function ExpensesView() {
   const [amount, setAmount] = useState("");
   const [status, setStatus] = useState<"Paid" | "Due">("Paid");
   const [salaryMonth, setSalaryMonth] = useState(MONTHS[new Date().getMonth()]);
+  const [advanceDeductedAmount, setAdvanceDeductedAmount] = useState(0);
 
   // Staff Modal State
   const [showAddStaffModal, setShowAddStaffModal] = useState(false);
@@ -152,6 +169,8 @@ export function ExpensesView() {
             amount: Number(e.amount || 0),
             status: (e.status as "Paid" | "Due") || "Paid",
             month: e.month,
+            advanceDeducted: Number(e.advance_deducted || 0),
+            baseSalary: Number(e.base_salary || 0),
           }));
           setExpenses(formatted);
           saveLocalExpenses(formatted as ExpenseRecord[]);
@@ -193,6 +212,7 @@ export function ExpensesView() {
   const categories = [
     "All",
     "Salary of staff",
+    "Salary Advance",
     "Lab bill",
     "Electricity bill",
     "Purchases",
@@ -211,7 +231,10 @@ export function ExpensesView() {
       (item.date || "").includes(searchQuery);
 
     if (activeTab === "payroll") {
-      return matchCat && matchSearch && item.category === "Salary of staff";
+      return (
+        matchSearch &&
+        (item.category === "Salary of staff" || item.category === "Salary Advance")
+      );
     }
 
     return matchCat && matchSearch;
@@ -225,21 +248,35 @@ export function ExpensesView() {
     .filter((e) => e.status !== "Due")
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-  const openNewExpenseModal = () => {
+  // Calculate pending advance taken by a staff member for a specific month
+  const getStaffAdvanceForMonth = (staffName: string, monthName: string) => {
+    return expenses
+      .filter(
+        (e) =>
+          e.category === "Salary Advance" &&
+          (e.recipient === staffName || e.description?.includes(staffName)) &&
+          (e.month === monthName || e.description?.toLowerCase().includes(monthName.toLowerCase()))
+      )
+      .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+  };
+
+  const openNewExpenseModal = (prefillCat?: string) => {
     setEditingExpenseId(null);
     setDate(new Date().toISOString().slice(0, 10));
     setTitle("");
-    setCategory("Purchases");
+    setCategory(prefillCat || "Purchases");
     setRecipient("");
     setPaymentMode("UPI");
     setAmount("");
     setStatus("Paid");
     setSalaryMonth(MONTHS[new Date().getMonth()]);
+    setAdvanceDeductedAmount(0);
     setShowAddModal(true);
   };
 
   const openEditExpense = (item: ExpenseEntry) => {
     setEditingExpenseId(item.id);
+    setDate(item.date || new Date().toISOString().slice(0, 10));
     setTitle(item.description);
     setCategory(item.category);
     setRecipient(item.recipient || "");
@@ -247,6 +284,7 @@ export function ExpensesView() {
     setAmount(item.amount ? String(item.amount) : "");
     setStatus(item.status || "Paid");
     setSalaryMonth(item.month || MONTHS[new Date().getMonth()]);
+    setAdvanceDeductedAmount(item.advanceDeducted || 0);
     setShowAddModal(true);
   };
 
@@ -257,11 +295,16 @@ export function ExpensesView() {
       return;
     }
 
-    const recDate = date ? new Date(date).toLocaleDateString("en-GB") : new Date().toLocaleDateString("en-GB");
+    const recDate = date
+      ? new Date(date).toLocaleDateString("en-GB")
+      : new Date().toLocaleDateString("en-GB");
     const numAmount = parseFloat(amount) || 0;
     const expRecipient = recipient || "Vendor / Staff";
 
     const recordId = editingExpenseId || `exp-${Date.now()}`;
+
+    const matchedStaff = staffList.find((s) => s.name === expRecipient);
+    const baseSal = category === "Salary of staff" ? (matchedStaff?.monthlySalary || numAmount) : undefined;
 
     const newRecord: ExpenseEntry = {
       id: recordId,
@@ -272,7 +315,9 @@ export function ExpensesView() {
       paymentMode,
       amount: numAmount,
       status,
-      month: category === "Salary of staff" ? salaryMonth : undefined,
+      month: (category === "Salary of staff" || category === "Salary Advance") ? salaryMonth : undefined,
+      advanceDeducted: category === "Salary of staff" ? advanceDeductedAmount : 0,
+      baseSalary: baseSal,
     };
 
     let updated: ExpenseEntry[];
@@ -296,7 +341,9 @@ export function ExpensesView() {
         payment_mode: paymentMode,
         amount: numAmount,
         status,
-        month: category === "Salary of staff" ? salaryMonth : null,
+        month: (category === "Salary of staff" || category === "Salary Advance") ? salaryMonth : null,
+        advance_deducted: newRecord.advanceDeducted,
+        base_salary: newRecord.baseSalary,
       });
     } catch (err) {
       console.error("Cloud expense upsert failed:", err);
@@ -322,7 +369,7 @@ export function ExpensesView() {
     const updated = [...staffList, newStaff];
     setStaffList(updated);
     localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
-    
+
     setNewStaffName("");
     setNewStaffRole("");
     setNewStaffSalary("");
@@ -389,17 +436,79 @@ export function ExpensesView() {
     setPasswordError("");
   };
 
+  // Launch salary payout with automatic advance deduction
   const recordSalaryForStaff = (staff: StaffMember, m: string) => {
+    const advanceTaken = getStaffAdvanceForMonth(staff.name, m);
+    const netSalaryPayable = Math.max(0, staff.monthlySalary - advanceTaken);
+
     setEditingExpenseId(null);
     setDate(new Date().toISOString().slice(0, 10));
-    setTitle(`Salary for ${m} - ${staff.name}`);
+    setTitle(`Monthly Salary for ${m} - ${staff.name}`);
     setCategory("Salary of staff");
     setRecipient(staff.name);
     setPaymentMode("Bank Transfer");
-    setAmount(String(staff.monthlySalary));
+    setAmount(String(netSalaryPayable));
     setStatus("Paid");
     setSalaryMonth(m);
+    setAdvanceDeductedAmount(advanceTaken);
     setShowAddModal(true);
+  };
+
+  // Record Mid-Month Advance Salary
+  const recordAdvanceForStaff = (staff: StaffMember, m: string) => {
+    setEditingExpenseId(null);
+    setDate(new Date().toISOString().slice(0, 10));
+    setTitle(`Mid-Month Salary Advance for ${m} - ${staff.name}`);
+    setCategory("Salary Advance");
+    setRecipient(staff.name);
+    setPaymentMode("Cash");
+    setAmount("2000");
+    setStatus("Paid");
+    setSalaryMonth(m);
+    setAdvanceDeductedAmount(0);
+    setShowAddModal(true);
+  };
+
+  // Open Detailed Salary Slip
+  const openSalarySlip = (staff: StaffMember, m: string, expRecord: ExpenseEntry) => {
+    const adv = expRecord.advanceDeducted || getStaffAdvanceForMonth(staff.name, m);
+    const base = expRecord.baseSalary || staff.monthlySalary;
+    setViewingSalarySlip({
+      staff,
+      month: m,
+      year: payrollYear,
+      baseSalary: base,
+      advanceDeducted: adv,
+      netPaid: Number(expRecord.amount || 0),
+      paymentDate: expRecord.date,
+      paymentMode: expRecord.paymentMode,
+      voucherId: expRecord.id,
+    });
+  };
+
+  const sendSalarySlipWhatsApp = (slip: NonNullable<typeof viewingSalarySlip>) => {
+    const phone = slip.staff.contactNumber || "";
+    const text = `*Dr. Ghule Dental Care & Root Canal Centre*
+*OFFICIAL SALARY PAYMENT SLIP*
+---------------------------------------
+👤 *Staff Name:* ${slip.staff.name}
+💼 *Role:* ${slip.staff.role}
+📅 *Month:* ${slip.month} ${slip.year}
+---------------------------------------
+💵 *Base Monthly Salary:* ₹${slip.baseSalary.toLocaleString("en-IN")}
+🔻 *Advance Deducted:* -₹${slip.advanceDeducted.toLocaleString("en-IN")}
+✅ *Net Disbursed Pay:* ₹${slip.netPaid.toLocaleString("en-IN")}
+💳 *Payment Mode:* ${slip.paymentMode}
+🧾 *Ref Voucher:* ${slip.voucherId}
+📅 *Disbursed Date:* ${slip.paymentDate}
+---------------------------------------
+*Dr. Hrishikesh Ghule / Dr. Ashwini Ghule*
+Tathagat Chowk, Ambajogai · +91 90678 01333`;
+
+    const waUrl = phone
+      ? `https://api.whatsapp.com/send?phone=91${phone.replace(/\D/g, "")}&text=${encodeURIComponent(text)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -427,14 +536,24 @@ export function ExpensesView() {
               <span>+ Add New Staff</span>
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={openNewExpenseModal}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-            >
-              <Plus className="size-3.5" />
-              <span>+ Record New Expense</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openNewExpenseModal("Salary Advance")}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100/80 px-3.5 py-2.5 text-xs font-bold text-amber-900 shadow-2xs transition-all cursor-pointer"
+              >
+                <HandCoins className="size-3.5 text-amber-700" />
+                <span>+ Staff Advance</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => openNewExpenseModal()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+              >
+                <Plus className="size-3.5" />
+                <span>+ Record New Expense</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -574,10 +693,15 @@ export function ExpensesView() {
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="font-extrabold text-slate-900">{item.description}</div>
-                        <div className="mt-1">
+                        <div className="mt-1 flex items-center gap-1.5">
                           <span className="rounded-md bg-indigo-50 border border-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-700">
                             {item.category}
                           </span>
+                          {item.advanceDeducted ? (
+                            <span className="rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">
+                              Advance Deducted: ₹{item.advanceDeducted}
+                            </span>
+                          ) : null}
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
@@ -658,28 +782,40 @@ export function ExpensesView() {
         </div>
       )}
 
-      {/* TAB 2: STAFF SALARY PAID MONTH-WISE MATRIX */}
+      {/* TAB 2: STAFF SALARY PAID MONTH-WISE MATRIX & SALARY SLIPS */}
       {activeTab === "payroll" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs gap-3">
             <div>
-              <h2 className="text-sm font-extrabold text-slate-900">
-                Staff Salary Month-Wise Distribution
+              <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <ReceiptText className="size-4 text-blue-600" />
+                Staff Salary Month-Wise Distribution & Slips
               </h2>
               <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Complete matrix for all 12 months (January to December) showing salary settlement and payment dates.
+                Manage monthly base salaries, deduct staff advances automatically, and generate salary slips for WhatsApp/Print.
               </p>
             </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-600">Year:</span>
-              <select
-                value={payrollYear}
-                onChange={(e) => setPayrollYear(e.target.value)}
-                className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold outline-none font-mono tabular-nums shadow-2xs"
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => openNewExpenseModal("Salary Advance")}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-xl text-xs font-bold border border-amber-200 shadow-2xs transition cursor-pointer"
               >
-                <option value="2026">2026</option>
-                <option value="2025">2025</option>
-              </select>
+                <HandCoins className="size-3.5" />
+                <span>+ Issue Staff Advance</span>
+              </button>
+              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl shadow-2xs">
+                <span className="text-xs font-bold text-slate-500">Year:</span>
+                <select
+                  value={payrollYear}
+                  onChange={(e) => setPayrollYear(e.target.value)}
+                  className="bg-transparent text-xs font-bold outline-none font-mono tabular-nums text-slate-900 cursor-pointer"
+                >
+                  <option value="2026">2026</option>
+                  <option value="2025">2025</option>
+                  <option value="2027">2027</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -688,11 +824,11 @@ export function ExpensesView() {
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
                   <tr>
-                    <th className="py-3.5 px-4 min-w-48 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">
-                      Staff Member
+                    <th className="py-3.5 px-4 min-w-56 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">
+                      Staff Member & Base Pay
                     </th>
                     {MONTHS.map((m) => (
-                      <th key={m} className="py-3.5 px-2 text-center min-w-28 border-r border-slate-200 last:border-r-0">
+                      <th key={m} className="py-3.5 px-2 text-center min-w-32 border-r border-slate-200 last:border-r-0">
                         {m.slice(0, 3)}
                       </th>
                     ))}
@@ -715,25 +851,56 @@ export function ExpensesView() {
                             (exp.month === m || exp.description?.toLowerCase().includes(m.toLowerCase()))
                         );
 
+                        const advanceTaken = getStaffAdvanceForMonth(staff.name, m);
+
                         return (
-                          <td key={m} className="py-2.5 px-2 text-center border-r border-slate-100 last:border-r-0">
+                          <td key={m} className="py-2.5 px-2 text-center border-r border-slate-100 last:border-r-0 align-top">
                             {paidEntry ? (
-                              <div className="inline-block p-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-center w-full shadow-2xs">
-                                <span className="block text-[11px] font-extrabold text-emerald-700 font-mono tabular-nums">
+                              <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-center w-full shadow-2xs space-y-1">
+                                <span className="block text-[11px] font-black text-emerald-800 font-mono tabular-nums">
                                   ₹{paidEntry.amount.toLocaleString("en-IN")}
                                 </span>
-                                <span className="block text-[9px] text-emerald-600 font-mono tabular-nums mt-0.5 font-medium">
-                                  Paid: {paidEntry.date}
+                                {paidEntry.advanceDeducted ? (
+                                  <span className="block text-[9px] text-amber-700 font-bold">
+                                    Adv Ded: -₹{paidEntry.advanceDeducted}
+                                  </span>
+                                ) : null}
+                                <span className="block text-[9px] text-emerald-600 font-mono tabular-nums">
+                                  {paidEntry.date}
                                 </span>
+                                <button
+                                  type="button"
+                                  onClick={() => openSalarySlip(staff, m, paidEntry)}
+                                  className="w-full mt-1 py-1 rounded bg-white hover:bg-emerald-100/80 text-[10px] font-bold text-emerald-800 border border-emerald-300 shadow-2xs transition cursor-pointer flex items-center justify-center gap-1"
+                                >
+                                  <FileText className="size-3" />
+                                  <span>Slip</span>
+                                </button>
                               </div>
                             ) : (
-                              <button
-                                type="button"
-                                onClick={() => recordSalaryForStaff(staff, m)}
-                                className="inline-block px-2.5 py-1 text-[10px] font-bold text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg border border-dashed border-slate-300 transition-all cursor-pointer"
-                              >
-                                + Record
-                              </button>
+                              <div className="space-y-1.5 p-1">
+                                {advanceTaken > 0 && (
+                                  <span className="block text-[9px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
+                                    Adv: ₹{advanceTaken}
+                                  </span>
+                                )}
+                                <div className="flex flex-col gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => recordSalaryForStaff(staff, m)}
+                                    className="px-2 py-1 text-[10px] font-bold text-slate-700 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg border border-slate-300 hover:border-emerald-300 transition cursor-pointer"
+                                  >
+                                    Pay {advanceTaken > 0 ? `₹${staff.monthlySalary - advanceTaken}` : `₹${staff.monthlySalary}`}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => recordAdvanceForStaff(staff, m)}
+                                    className="text-[9px] font-semibold text-slate-400 hover:text-amber-700 transition cursor-pointer"
+                                  >
+                                    + Advance
+                                  </button>
+                                </div>
+                              </div>
                             )}
                           </td>
                         );
@@ -822,6 +989,119 @@ export function ExpensesView() {
         </div>
       )}
 
+      {/* PRINTABLE SALARY SLIP MODAL */}
+      {viewingSalarySlip && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+                  <BadgeIndianRupee className="size-4" />
+                </div>
+                <h3 className="text-sm font-black text-slate-900">
+                  Monthly Salary Payment Slip
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingSalarySlip(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 p-5 space-y-4 bg-white shadow-inner">
+              <ClinicLetterhead compact={true} />
+
+              <div className="flex justify-between items-center text-[11px] border-b border-slate-100 pb-2">
+                <span className="font-mono tabular-nums font-bold text-blue-700">Slip No: {viewingSalarySlip.voucherId}</span>
+                <span className="text-slate-500 font-mono tabular-nums">Date: {viewingSalarySlip.paymentDate}</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
+                <div>
+                  <span className="text-slate-400 block text-[10px] font-bold uppercase">Employee Name</span>
+                  <strong className="text-slate-900 text-sm">{viewingSalarySlip.staff.name}</strong>
+                  <span className="text-slate-500 block text-[11px] mt-0.5">{viewingSalarySlip.staff.role}</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-slate-400 block text-[10px] font-bold uppercase">Salary Month</span>
+                  <strong className="text-blue-700 text-sm">{viewingSalarySlip.month} {viewingSalarySlip.year}</strong>
+                  <span className="text-slate-500 block text-[10px] mt-0.5">Mode: {viewingSalarySlip.paymentMode}</span>
+                </div>
+              </div>
+
+              {/* Breakdown */}
+              <div className="space-y-2 border-t border-slate-100 pt-2 text-xs">
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-600 font-medium">Gross Monthly Base Salary:</span>
+                  <span className="font-mono tabular-nums font-bold text-slate-900">
+                    ₹{viewingSalarySlip.baseSalary.toLocaleString("en-IN")}
+                  </span>
+                </div>
+                {viewingSalarySlip.advanceDeducted > 0 && (
+                  <div className="flex justify-between items-center text-amber-800">
+                    <span className="font-medium">Less: Mid-Month Advance Deduction:</span>
+                    <span className="font-mono tabular-nums font-bold text-amber-700">
+                      -₹{viewingSalarySlip.advanceDeducted.toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center border-t-2 border-slate-200 pt-2 text-sm">
+                  <span className="font-black text-slate-900">Net Disbursed Take-Home Pay:</span>
+                  <span className="font-mono tabular-nums font-black text-emerald-600 text-base">
+                    ₹{viewingSalarySlip.netPaid.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-4 flex justify-between items-end border-t border-slate-100">
+                <div>
+                  <p className="text-[10px] text-slate-400 font-medium">Employee Signature</p>
+                  <div className="h-6 w-24 border-b border-dashed border-slate-300 mt-1" />
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px] text-slate-400 font-medium">Authorized Signatory</p>
+                  <p className="text-[11px] font-bold text-slate-800 mt-1">
+                    Dr. Ghule Dental Care & Root Canal Centre
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => sendSalarySlipWhatsApp(viewingSalarySlip)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer"
+              >
+                <Share2 className="size-3.5" />
+                <span>Send via WhatsApp</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewingSalarySlip(null)}
+                  className="px-4 py-2 text-xs font-bold rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  Print Slip / PDF
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* PRINTABLE EXPENSE VOUCHER MODAL */}
       {viewingExpense && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
@@ -845,7 +1125,7 @@ export function ExpensesView() {
 
             <div className="rounded-xl border border-slate-200 p-4 space-y-3.5 bg-white shadow-inner">
               <ClinicLetterhead compact={true} />
-              
+
               <div className="flex justify-between items-center text-[11px] border-b border-slate-100 pb-2">
                 <span className="font-mono tabular-nums font-bold text-blue-700">Voucher: {viewingExpense.id}</span>
                 <span className="text-slate-500 font-mono tabular-nums">Date: {viewingExpense.date}</span>
@@ -1021,6 +1301,7 @@ export function ExpensesView() {
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-600 shadow-2xs"
                   >
                     <option value="Salary of staff">Salary of staff</option>
+                    <option value="Salary Advance">Salary Advance</option>
                     <option value="Lab bill">Lab bill</option>
                     <option value="Electricity bill">Electricity bill</option>
                     <option value="Purchases">Purchases</option>
@@ -1031,14 +1312,20 @@ export function ExpensesView() {
                 </div>
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Recipient / Staff / Vendor</label>
-                  {category === "Salary of staff" && staffList.length > 0 ? (
+                  {(category === "Salary of staff" || category === "Salary Advance") && staffList.length > 0 ? (
                     <select
                       value={recipient}
                       onChange={(e) => {
                         setRecipient(e.target.value);
                         const matched = staffList.find((s) => s.name === e.target.value);
                         if (matched && !amount) {
-                          setAmount(String(matched.monthlySalary));
+                          if (category === "Salary of staff") {
+                            const adv = getStaffAdvanceForMonth(matched.name, salaryMonth);
+                            setAdvanceDeductedAmount(adv);
+                            setAmount(String(Math.max(0, matched.monthlySalary - adv)));
+                          } else {
+                            setAmount("2000");
+                          }
                         }
                       }}
                       className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-600 shadow-2xs font-semibold"
@@ -1062,12 +1349,22 @@ export function ExpensesView() {
                 </div>
               </div>
 
-              {category === "Salary of staff" && (
+              {(category === "Salary of staff" || category === "Salary Advance") && (
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">For Month of</label>
                   <select
                     value={salaryMonth}
-                    onChange={(e) => setSalaryMonth(e.target.value)}
+                    onChange={(e) => {
+                      setSalaryMonth(e.target.value);
+                      if (category === "Salary of staff" && recipient) {
+                        const matched = staffList.find((s) => s.name === recipient);
+                        if (matched) {
+                          const adv = getStaffAdvanceForMonth(matched.name, e.target.value);
+                          setAdvanceDeductedAmount(adv);
+                          setAmount(String(Math.max(0, matched.monthlySalary - adv)));
+                        }
+                      }
+                    }}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-600 font-bold shadow-2xs"
                   >
                     {MONTHS.map((m) => (
@@ -1076,6 +1373,13 @@ export function ExpensesView() {
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+
+              {category === "Salary of staff" && advanceDeductedAmount > 0 && (
+                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex justify-between items-center text-xs">
+                  <span className="font-bold text-amber-800">Prior Advance Deducted:</span>
+                  <span className="font-mono font-bold text-amber-900">-₹{advanceDeductedAmount}</span>
                 </div>
               )}
 
