@@ -21,7 +21,13 @@ import {
   FolderPlus,
   CheckCircle2,
   Clock,
-  FolderOpen
+  FolderOpen,
+  QrCode,
+  Share2,
+  Check,
+  CreditCard,
+  Building2,
+  ChevronDown
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -36,15 +42,12 @@ import {
   getActiveEpisodeId,
   setActiveEpisodeId,
   syncEpisodesFromCloud,
-  renderWhatsAppTemplate // <-- NEW: Dynamic Template Renderer
+  renderWhatsAppTemplate
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 
-// ------------------------------------------------------------------
-// 1. ROUTE DEFINITION & ERROR BOUNDARY SAFETY
-// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPageWrapper,
   errorComponent: BillingRouteErrorFallback,
@@ -96,7 +99,6 @@ interface ErrorBoundaryState {
   hasError: boolean;
   error: Error | null;
 }
-
 class BillingErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   constructor(props: ErrorBoundaryProps) {
     super(props);
@@ -144,16 +146,24 @@ function BillingPageWrapper() {
   );
 }
 
-// ------------------------------------------------------------------
-// 2. CONSTANTS & SECURE ID GENERATORS
-// ------------------------------------------------------------------
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const BILLS_STORAGE_KEY = "clinic_bills_data";
 const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
-
 const CLINIC_UPI_ID = "9067801333@upi";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
+
+const MILESTONE_PHASES = [
+  "Full Package",
+  "Sitting 1: Access / Prep",
+  "Sitting 2: Cleaning / BMP",
+  "Sitting 3: Obturation / Core",
+  "Sitting 4: Crown Delivery",
+  "Stage 1: Surgical Placement",
+  "Stage 2: Prosthetic Loading",
+  "Phase 1: Scaling / Curettage",
+  "Direct / Immediate Work",
+];
 
 const getNextSafeBillNo = (allBills: any[]) => {
   const currentYear = new Date().getFullYear().toString();
@@ -191,17 +201,14 @@ function getActiveOrLatestBillForPatient(bills: BillRecord[], patientId: string,
   if (!patientId || !Array.isArray(bills)) return null;
   const patientBills = bills.filter((b) => b && String(b.patientId) === String(patientId));
   if (patientBills.length === 0) return null;
-
   if (episodeId) {
     const epBill = patientBills.find((b) => (b.episodeId || (b as any).episode_id) === episodeId);
     if (epBill) return epBill;
   }
-
   const activeUnsettled = patientBills.find(
     (b) => Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0) > 0
   );
   if (activeUnsettled) return activeUnsettled;
-
   patientBills.sort((a, b) => {
     const timeA = new Date(String(a?.date || "").split("/").reverse().join("-")).getTime() || 0;
     const timeB = new Date(String(b?.date || "").split("/").reverse().join("-")).getTime() || 0;
@@ -216,15 +223,14 @@ export interface SplitPaymentDetail {
   card: number;
   bank: number;
 }
+
 interface BillTreatmentRow {
   id: string;
   treatment: string;
+  phase?: string;
   charges: number;
 }
 
-// ------------------------------------------------------------------
-// 3. MAIN COMPONENT (CLIENT ONLY)
-// ------------------------------------------------------------------
 function BillingClientOnly() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
@@ -303,8 +309,11 @@ function BillingClientOnly() {
   const [historicalReceipts, setHistoricalReceipts] = useState<any[]>([]);
   const [newPaymentDate, setNewPaymentDate] = useState("");
   const [newPaymentAmount, setNewPaymentAmount] = useState<number | "">("");
+  
+  // Refinement 1 & 2: Split mode & Dynamic QR States
   const [isSplitMode, setIsSplitMode] = useState(false);
   const [splitDetails, setSplitDetails] = useState<SplitPaymentDetail>({ cash: 0, upi: 0, card: 0, bank: 0 });
+  const [showUpiQr, setShowUpiQr] = useState(false);
 
   useEffect(() => {
     setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
@@ -314,6 +323,7 @@ function BillingClientOnly() {
     setIsModalOpen(false);
     setNewPaymentAmount("");
     setIsSplitMode(false);
+    setShowUpiQr(false);
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
   };
 
@@ -378,6 +388,7 @@ function BillingClientOnly() {
     
     setNewPaymentAmount("");
     setIsSplitMode(false);
+    setShowUpiQr(false);
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
     setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
     
@@ -387,6 +398,7 @@ function BillingClientOnly() {
       rows = targetBill.items.filter(Boolean).map((it: any, idx: number) => ({
         id: it?.id || `brow_${Date.now()}_${idx}`,
         treatment: it?.treatmentName || it?.treatment || "Dental Procedure",
+        phase: it?.phase || "Full Package",
         charges: Number(it?.cost || it?.charges || 0),
       }));
     } else if (patPlans.length > 0) {
@@ -413,6 +425,7 @@ function BillingClientOnly() {
           return {
             id: `brow_${Date.now()}_${idx}`,
             treatment: `${procName}${tooth ? ` (#${tooth})` : ""}`,
+            phase: "Full Package",
             charges: Number(proc?.cost || proc?.charges || 0),
           };
         });
@@ -424,6 +437,7 @@ function BillingClientOnly() {
         {
           id: `brow_${Date.now()}_1`,
           treatment: "Dental Procedure",
+          phase: "Full Package",
           charges: targetBill ? 0 : (pat?.treatmentCharges || 0),
         },
       ];
@@ -455,11 +469,13 @@ function BillingClientOnly() {
     setHistoricalReceipts([]);
     setNewPaymentAmount("");
     setIsSplitMode(false);
+    setShowUpiQr(false);
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
     setTreatmentRows([
       {
         id: `brow_${Date.now()}_1`,
         treatment: "Dental Procedure",
+        phase: "Full Package",
         charges: 0,
       }
     ]);
@@ -497,6 +513,7 @@ function BillingClientOnly() {
       }).map((p, idx) => ({
         id: `brow_synced_${Date.now()}_${idx}`,
         treatment: `${p.procedure || p.procedureName || p.treatmentName || "Dental Procedure"}${p.toothNo || p.tooth ? ` (#${p.toothNo || p.tooth})` : ""}`,
+        phase: "Full Package",
         charges: Number(p.cost || p.charges || 0)
       }));
       
@@ -743,7 +760,7 @@ function BillingClientOnly() {
   const handleAddRow = () => {
     setTreatmentRows([
       ...treatmentRows,
-      { id: `brow_${Date.now()}_${treatmentRows.length + 1}`, treatment: "", charges: 0 },
+      { id: `brow_${Date.now()}_${treatmentRows.length + 1}`, treatment: "", phase: "Full Package", charges: 0 },
     ]);
   };
 
@@ -759,10 +776,22 @@ function BillingClientOnly() {
     );
   };
 
+  // Refinement 2: Dynamic Auto-Balancing Split Field Calculator
   const handleUpdateSplitField = (field: keyof SplitPaymentDetail, val: number) => {
     const updated = { ...splitDetails, [field]: val };
     setSplitDetails(updated);
     setNewPaymentAmount(updated.cash + updated.upi + updated.card + updated.bank);
+  };
+
+  const handleAutoBalanceSplit = (targetField: "upi" | "cash") => {
+    const maxDue = Math.max(0, totalAmount - historicalPaidTotal);
+    if (targetField === "upi") {
+      const remainingForUpi = Math.max(0, maxDue - splitDetails.cash);
+      handleUpdateSplitField("upi", remainingForUpi);
+    } else {
+      const remainingForCash = Math.max(0, maxDue - splitDetails.upi);
+      handleUpdateSplitField("cash", remainingForCash);
+    }
   };
 
   const treatmentsTotal = Array.isArray(treatmentRows)
@@ -782,9 +811,16 @@ function BillingClientOnly() {
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
-  // ------------------------------------------------------------------
-  // 1-CLICK DISPATCHER: DYNAMIC WHATSAPP LAUNCH WITH UPI PAYMENT LINK
-  // ------------------------------------------------------------------
+  // Refinement 1: Dynamic NPCI UPI QR URL generator
+  const dynamicUpiQrUrl = useMemo(() => {
+    const amountToPay = paymentTodayNum > 0 ? paymentTodayNum : outstandingBalanceAfterToday;
+    if (amountToPay <= 0) return "";
+    const reg = activePatient?.registrationId || "DENTAL";
+    const billRef = editingBillNo || "BILL";
+    const upiString = `upi://pay?pa=${CLINIC_UPI_ID}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(`${reg}-${billRef}`)}`;
+    return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiString)}`;
+  }, [paymentTodayNum, outstandingBalanceAfterToday, activePatient, editingBillNo]);
+  // Refinement 4: Structured WhatsApp Dental Treatment & Tax Exemption Receipt
   const sendInvoiceWhatsApp = (bill: BillRecord) => {
     if (!bill) return;
     const pat = Array.isArray(patients)
@@ -793,47 +829,61 @@ function BillingClientOnly() {
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
     const dueAmount = Number(bill.balanceDue ?? (bill as any).outstanding_balance ?? 0);
     const isSettled = dueAmount <= 0;
-
+    
     const itemsList = Array.isArray(bill.items) && bill.items.length > 0
-      ? bill.items.filter(Boolean).map((it: any) => `  • ${it.treatmentName || it.treatment}: ₹${it.cost || it.charges}`).join("\n") + "\n"
+      ? bill.items.filter(Boolean).map((it: any) => `  • ${it.treatmentName || it.treatment}${it.phase && it.phase !== "Full Package" ? ` [${it.phase}]` : ""}: ₹${it.cost || it.charges}`).join("\n") + "\n"
       : "";
-
     const iopaString = bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : "";
+
+    const dateStr = bill.date || new Date().toLocaleDateString("en-IN");
+    const billNum = bill.billNo || (bill as any).bill_no || "—";
+    const patName = pat?.name || bill.patientName || "Patient";
+    const regId = pat?.registrationId || bill.registrationId || "—";
 
     let message = "";
     if (isSettled) {
-      message = renderWhatsAppTemplate("billing_settled", {
-        patientName: pat?.name || bill.patientName || "Patient",
-        registrationId: pat?.registrationId || bill.registrationId || "—",
-        billNo: bill.billNo || (bill as any).bill_no || "—",
-        date: bill.date || "—",
-        consultationFee: bill.consultationFee ?? 200,
-        iopaFee: iopaString,
-        itemsList: itemsList,
-        totalAmount: bill.totalAmount || 0,
-        paidAmount: bill.paidAmount || 0,
-        phone: "+91 90678 01333"
-      });
+      message = `*Dr. Ghule Dental Care & Root Canal Centre*
+*OFFICIAL DENTAL TREATMENT RECEIPT*
+Date: ${dateStr} · Receipt/Bill: ${billNum}
+---------------------------------------
+👤 *Patient:* ${patName} (Reg ID: ${regId})
+
+*SERVICES RENDERED:*
+• Consultation & Oral Exam: ₹${bill.consultationFee ?? 200}
+${iopaString}${itemsList}---------------------------------------
+💵 *Total Billed Value:* ₹${bill.totalAmount || 0}
+✅ *Amount Paid (Settled):* ₹${bill.paidAmount || 0}
+🎉 *Balance Due:* ₹0 (Fully Settled)
+---------------------------------------
+_Exempted from GST under Healthcare Services (SAC 999312)._
+📍 Tathagat Chowk, Ambajogai
+📞 Helpline: +91 90678 01333`;
     } else {
-      const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR`;
-      message = renderWhatsAppTemplate("billing_due", {
-        patientName: pat?.name || bill.patientName || "Patient",
-        registrationId: pat?.registrationId || bill.registrationId || "—",
-        billNo: bill.billNo || (bill as any).bill_no || "—",
-        date: bill.date || "—",
-        totalAmount: bill.totalAmount || 0,
-        paidAmount: bill.paidAmount || 0,
-        balanceDue: dueAmount,
-        upiLink: upiLink,
-        upiId: CLINIC_UPI_ID,
-        phone: "+91 90678 01333"
-      });
+      const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR&tn=${encodeURIComponent(`${regId}-${billNum}`)}`;
+      message = `*Dr. Ghule Dental Care & Root Canal Centre*
+*TREATMENT BILL & PAYMENT INVOICE*
+Date: ${dateStr} · Bill No: ${billNum}
+---------------------------------------
+👤 *Patient:* ${patName} (Reg ID: ${regId})
+
+*TREATMENTS / VISITS:*
+• Consultation: ₹${bill.consultationFee ?? 200}
+${iopaString}${itemsList}---------------------------------------
+💵 *Total Treatment Cost:* ₹${bill.totalAmount || 0}
+💳 *Amount Received to Date:* ₹${bill.paidAmount || 0}
+⏳ *Outstanding Balance:* ₹${dueAmount}
+---------------------------------------
+📲 *Pay Instantly via UPI / GPay / PhonePe:*
+${upiLink}
+(UPI ID: ${CLINIC_UPI_ID})
+
+_Thank you for choosing Dr. Ghule Dental Care!_
+📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
     }
 
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -853,7 +903,6 @@ function BillingClientOnly() {
       const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(patId)) : undefined;
       if (patId && pat) {
         const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
-        
         const actualBillNo = editingBillNo || getNextSafeBillNo(safeBillsArray);
         
         let finalBillId = activeBillId;
@@ -913,10 +962,12 @@ function BillingClientOnly() {
           }
           setNewPaymentAmount("");
           setIsSplitMode(false);
+          setShowUpiQr(false);
           setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
         }
         setReceipts(updatedReceiptsList);
         try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList)); } catch {}
+        
         newlyAddedReceiptsToCloud.forEach((nr) => {
           supabase
             .from("receipts")
@@ -962,6 +1013,7 @@ function BillingClientOnly() {
           items: treatmentRows.map((vr) => ({
             id: vr.id,
             treatmentName: vr.treatment,
+            phase: vr.phase || "Full Package",
             cost: vr.charges,
             qty: 1,
           })),
@@ -1024,7 +1076,6 @@ function BillingClientOnly() {
         
         setActivePatientId(patId);
         closeBillModal();
-
         if (action === "whatsapp") {
           sendInvoiceWhatsApp(billRecord);
         } else if (action === "print") {
@@ -1235,8 +1286,9 @@ function BillingClientOnly() {
                   const billTot = Number(bill.totalAmount || (bill as any).total_amount || 0);
                   const currentBalance = Math.max(0, billTot - totalActuallyPaid);
                   const episodeSummary = Array.isArray(bill.items) && bill.items.length > 0
-                    ? bill.items.map(i => i.treatmentName || i.treatment).join(", ")
+                    ? bill.items.map(i => `${i.treatmentName || i.treatment}${i.phase && i.phase !== "Full Package" ? ` (${i.phase})` : ""}`).join(", ")
                     : "Consultation & Imaging";
+
                   return (
                     <tr
                       key={bill.id || bill.billNo || (bill as any).bill_no || `bill_key_${index}`}
@@ -1362,7 +1414,7 @@ function BillingClientOnly() {
         </div>
       </div>
 
-      {/* 4. MASTER BILL GENERATOR & INSTALMENT MODAL */}
+      {/* 4. MASTER BILL GENERATOR & INSTALMENT CHECKOUT MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
@@ -1467,7 +1519,6 @@ function BillingClientOnly() {
                     </select>
                   </div>
                   
-                  {/* Phase 4 Episode Context Selector */}
                   {selectedPatientId && (
                     <div className="mt-2">
                       <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
@@ -1504,11 +1555,11 @@ function BillingClientOnly() {
               {/* TWO-COLUMN GRID: Charges vs Payments */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
                 
-                {/* LEFT COLUMN: THE DENTIST'S CHARGES */}
+                {/* LEFT COLUMN: THE DENTIST'S CHARGES WITH SITTING MILESTONES */}
                 <div className="space-y-4">
                   <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-2">
                     <span className="p-1 rounded bg-slate-100"><Stethoscope className="size-4" /></span>
-                    1. Billed Services & Treatments
+                    1. Billed Services & Multi-Sitting Milestones
                   </h3>
                   <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                     <div>
@@ -1539,9 +1590,10 @@ function BillingClientOnly() {
                     </div>
                   </div>
                   
+                  {/* Refinement 3: Multi-Sitting Milestone Item Rows */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <label className="font-bold text-slate-700 text-[10px] uppercase">Treatments</label>
+                      <label className="font-bold text-slate-700 text-[10px] uppercase">Treatments & Milestones</label>
                       <div className="flex items-center gap-2.5">
                         <button
                           type="button"
@@ -1562,35 +1614,53 @@ function BillingClientOnly() {
                     
                     <div className="space-y-2">
                       {treatmentRows.map((row, idx) => (
-                        <div key={row.id || `row_${idx}`} className="flex items-center gap-2">
-                          <span className="font-mono text-slate-400 font-bold text-[10px] w-4">{idx + 1}.</span>
-                          <input
-                            type="text"
-                            placeholder="Treatment Description..."
-                            value={row.treatment}
-                            onChange={(e) => handleUpdateRow(row.id, "treatment", e.target.value)}
-                            className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
-                          />
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="₹0"
-                            value={row.charges === 0 ? "" : row.charges}
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              handleUpdateRow(row.id, "charges", val === "" ? 0 : Number(val));
-                            }}
-                            className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-right"
-                          />
-                          {treatmentRows.length > 1 && (
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveRow(row.id)}
-                              className="text-rose-400 hover:text-rose-600 p-1 cursor-pointer"
+                        <div key={row.id || `row_${idx}`} className="flex flex-col gap-1 p-2 rounded-xl bg-slate-50 border border-slate-200">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-slate-400 font-bold text-[10px] w-4">{idx + 1}.</span>
+                            <input
+                              type="text"
+                              placeholder="Treatment Description..."
+                              value={row.treatment}
+                              onChange={(e) => handleUpdateRow(row.id, "treatment", e.target.value)}
+                              className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs text-slate-900"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="₹0"
+                              value={row.charges === 0 ? "" : row.charges}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                handleUpdateRow(row.id, "charges", val === "" ? 0 : Number(val));
+                              }}
+                              className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-right"
+                            />
+                            {treatmentRows.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveRow(row.id)}
+                                className="text-rose-400 hover:text-rose-600 p-1 cursor-pointer"
+                              >
+                                <X className="size-4" />
+                              </button>
+                            )}
+                          </div>
+                          
+                          {/* Milestone Phase Selector */}
+                          <div className="flex items-center justify-between pl-6 pr-2">
+                            <span className="text-[9px] font-bold text-slate-400 uppercase">Phase / Milestone:</span>
+                            <select
+                              value={row.phase || "Full Package"}
+                              onChange={(e) => handleUpdateRow(row.id, "phase", e.target.value)}
+                              className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 outline-none"
                             >
-                              <X className="size-4" />
-                            </button>
-                          )}
+                              {MILESTONE_PHASES.map((ph) => (
+                                <option key={ph} value={ph}>
+                                  {ph}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1616,13 +1686,48 @@ function BillingClientOnly() {
                   </div>
                 </div>
 
-                {/* RIGHT COLUMN: CHECKOUT & RECEIPTS */}
+                {/* RIGHT COLUMN: CHECKOUT, BALANCED SPLIT MODES & DYNAMIC UPI QR */}
                 <div className="space-y-4 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
                   <div>
-                    <h3 className="font-extrabold text-sm text-emerald-800 uppercase tracking-wider border-b border-emerald-200/60 pb-2 flex items-center gap-2 mb-3">
-                      <span className="p-1 rounded bg-emerald-100"><Wallet className="size-4" /></span>
-                      2. Checkout & Receipts
-                    </h3>
+                    <div className="flex items-center justify-between border-b border-emerald-200/60 pb-2 mb-3">
+                      <h3 className="font-extrabold text-sm text-emerald-800 uppercase tracking-wider flex items-center gap-2">
+                        <span className="p-1 rounded bg-emerald-100"><Wallet className="size-4" /></span>
+                        2. Checkout & Instant UPI QR
+                      </h3>
+                      {/* Refinement 1: Dynamic On-Screen UPI QR Toggle */}
+                      <button
+                        type="button"
+                        onClick={() => setShowUpiQr(!showUpiQr)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-bold border transition cursor-pointer shadow-2xs ${
+                          showUpiQr
+                            ? "bg-emerald-600 text-white border-emerald-700"
+                            : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                        }`}
+                      >
+                        <QrCode className="size-3.5" />
+                        <span>{showUpiQr ? "Hide QR" : "Show UPI QR"}</span>
+                      </button>
+                    </div>
+
+                    {/* Dynamic QR Screen Display */}
+                    {showUpiQr && dynamicUpiQrUrl && (
+                      <div className="p-4 mb-3 rounded-2xl bg-white border-2 border-emerald-300 shadow-sm flex flex-col items-center justify-center text-center space-y-2 animate-in fade-in">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
+                          Scan to Pay via PhonePe / GPay / Paytm
+                        </span>
+                        <div className="size-44 bg-white p-2 rounded-xl border border-slate-200 shadow-inner flex items-center justify-center">
+                          <img
+                            src={dynamicUpiQrUrl}
+                            alt="Dynamic Clinic UPI QR"
+                            className="size-full object-contain"
+                          />
+                        </div>
+                        <div className="text-[11px] font-mono">
+                          <span className="font-bold text-slate-800">Amount: ₹{paymentTodayNum > 0 ? paymentTodayNum : outstandingBalanceAfterToday}</span>
+                          <span className="text-slate-400 block text-[9px]">VPA: {CLINIC_UPI_ID}</span>
+                        </div>
+                      </div>
+                    )}
                     
                     {historicalReceipts.length > 0 ? (
                       <div className="mb-4">
@@ -1715,59 +1820,80 @@ function BillingClientOnly() {
                         </div>
                       </div>
                       
+                      {/* Refinement 2: Multi-Procedure Split-Mode Checkout with 1-Click Auto Balancers */}
                       {isSplitMode && (
-                        <div className="pt-2 mt-2 border-t border-emerald-100 grid grid-cols-2 gap-2 animate-in fade-in">
-                          <div>
-                            <label className="text-[9px] font-bold text-slate-500 block uppercase">Cash ₹</label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={splitDetails.cash === 0 ? "" : splitDetails.cash}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                handleUpdateSplitField("cash", val === "" ? 0 : Number(val));
-                              }}
-                              className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[9px] font-bold text-slate-500 block uppercase">UPI / QR ₹</label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={splitDetails.upi === 0 ? "" : splitDetails.upi}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                handleUpdateSplitField("upi", val === "" ? 0 : Number(val));
-                              }}
-                              className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[9px] font-bold text-slate-500 block uppercase">Card ₹</label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={splitDetails.card === 0 ? "" : splitDetails.card}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                handleUpdateSplitField("card", val === "" ? 0 : Number(val));
-                              }}
-                              className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
-                            />
-                          </div>
-                          <div>
-                            <label className="text-[9px] font-bold text-slate-500 block uppercase">Bank ₹</label>
-                            <input
-                              type="number"
-                              min={0}
-                              value={splitDetails.bank === 0 ? "" : splitDetails.bank}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                handleUpdateSplitField("bank", val === "" ? 0 : Number(val));
-                              }}
-                              className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
-                            />
+                        <div className="pt-2 mt-2 border-t border-emerald-100 space-y-2 animate-in fade-in">
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <div className="flex items-center justify-between mb-0.5">
+                                <label className="text-[9px] font-bold text-slate-500 uppercase">Cash ₹</label>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAutoBalanceSplit("cash")}
+                                  className="text-[8px] font-bold text-blue-600 hover:underline cursor-pointer"
+                                >
+                                  Auto-Fill
+                                </button>
+                              </div>
+                              <input
+                                type="number"
+                                min={0}
+                                value={splitDetails.cash === 0 ? "" : splitDetails.cash}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleUpdateSplitField("cash", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                              />
+                            </div>
+                            <div>
+                              <div className="flex items-center justify-between mb-0.5">
+                                <label className="text-[9px] font-bold text-slate-500 uppercase">UPI / QR ₹</label>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAutoBalanceSplit("upi")}
+                                  className="text-[8px] font-bold text-emerald-600 hover:underline cursor-pointer"
+                                >
+                                  Auto-Fill
+                                </button>
+                              </div>
+                              <input
+                                type="number"
+                                min={0}
+                                value={splitDetails.upi === 0 ? "" : splitDetails.upi}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleUpdateSplitField("upi", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9px] font-bold text-slate-500 block uppercase">Card ₹</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={splitDetails.card === 0 ? "" : splitDetails.card}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleUpdateSplitField("card", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="text-[9px] font-bold text-slate-500 block uppercase">Bank ₹</label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={splitDetails.bank === 0 ? "" : splitDetails.bank}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  handleUpdateSplitField("bank", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
+                              />
+                            </div>
                           </div>
                         </div>
                       )}
@@ -2009,10 +2135,17 @@ function BillingClientOnly() {
                 
                 {Array.isArray(viewingBill.items) && viewingBill.items.length > 0 && (
                   <div className="pt-2 pb-1 border-b border-border/40">
-                    <span className="font-bold text-[10px] uppercase text-slate-500 mb-1 block">Treatments</span>
+                    <span className="font-bold text-[10px] uppercase text-slate-500 mb-1 block">Treatments & Milestones</span>
                     {viewingBill.items.filter(Boolean).map((it: any, i: number) => (
                       <div key={i} className="flex justify-between py-0.5 text-[11px]">
-                        <span className="text-slate-700">· {it.treatmentName || it.treatment}</span>
+                        <span className="text-slate-700">
+                          · {it.treatmentName || it.treatment}
+                          {it.phase && it.phase !== "Full Package" ? (
+                            <span className="ml-1 text-[9px] font-mono bg-slate-100 text-slate-600 px-1 py-0.2 rounded border border-slate-200">
+                              {it.phase}
+                            </span>
+                          ) : null}
+                        </span>
                         <span className="font-mono">₹{it.cost || it.charges}</span>
                       </div>
                     ))}
@@ -2041,7 +2174,6 @@ function BillingClientOnly() {
                   <span className="font-mono font-extrabold">₹{viewingBill.balanceDue ?? (viewingBill as any).outstanding_balance ?? 0}</span>
                 </div>
               </div>
-
               {Array.isArray(viewingBill.receipts) && viewingBill.receipts.length > 0 && (
                 <div className="pt-2">
                   <span className="font-bold text-[11px] block mb-1.5 uppercase text-slate-500 tracking-wider">
