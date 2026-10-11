@@ -23,6 +23,10 @@ import {
   Printer,
   ShieldCheck,
   Calculator,
+  ArrowUpRight,
+  Clock,
+  Target,
+  Zap,
 } from "lucide-react";
 import {
   Patient,
@@ -72,7 +76,6 @@ function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
   }
   if (!rawDate) return null;
   const trimmed = String(rawDate).trim();
-
   const dmyMatch = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
   if (dmyMatch) {
     const day = Number(dmyMatch[1]);
@@ -80,7 +83,6 @@ function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
     const year = Number(dmyMatch[3]);
     return new Date(year, month, day);
   }
-
   const ymdMatch = trimmed.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
   if (ymdMatch) {
     const year = Number(ymdMatch[1]);
@@ -88,7 +90,6 @@ function parseClinicDate(rawDate?: string, fallbackIso?: string): Date | null {
     const day = Number(ymdMatch[3]);
     return new Date(year, month, day);
   }
-
   const parsed = new Date(trimmed);
   return isNaN(parsed.getTime()) ? null : parsed;
 }
@@ -131,7 +132,6 @@ export function AnalysisPage() {
   const [activeSectionTab, setActiveSectionTab] = useState<
     "collection" | "fyComparison" | "clinical" | "dues" | "cashClose" | "all"
   >("collection");
-
   const [periodMode, setPeriodMode] = useState<"month" | "financialYear">("month");
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>(() =>
     new Date().toISOString().substring(0, 7)
@@ -142,12 +142,10 @@ export function AnalysisPage() {
   const [cashCloseDate, setCashCloseDate] = useState<string>(() =>
     new Date().toISOString().split("T")[0]
   );
-
   const [fyMatrixLayout, setFyMatrixLayout] = useState<"yearsAsRows" | "monthsAsRows">("yearsAsRows");
   const [fyComparisonSpan, setFyComparisonSpan] = useState<"5yrs" | "all">("5yrs");
 
   const [loading, setLoading] = useState(true);
-
   const [patients, setPatients] = useState<Patient[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -157,7 +155,6 @@ export function AnalysisPage() {
       return [];
     }
   });
-
   const [bills, setBills] = useState<BillRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -167,7 +164,6 @@ export function AnalysisPage() {
       return [];
     }
   });
-
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -177,7 +173,6 @@ export function AnalysisPage() {
       return [];
     }
   });
-
   const [expenses, setExpenses] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -187,7 +182,6 @@ export function AnalysisPage() {
       return [];
     }
   });
-
   const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -197,7 +191,6 @@ export function AnalysisPage() {
       return [];
     }
   });
-
   const [workdoneList, setWorkdoneList] = useState<WorkdoneItem[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -219,7 +212,6 @@ export function AnalysisPage() {
             syncTreatmentPlansFromCloud(),
             syncWorkdoneFromCloud(),
           ]);
-
         if (cloudPts) setPatients(cloudPts);
         if (cloudBills) setBills(cloudBills);
         if (cloudReceipts) setReceipts(cloudReceipts);
@@ -230,7 +222,6 @@ export function AnalysisPage() {
           .from("expenses")
           .select("*")
           .order("created_at", { ascending: false });
-
         if (cloudExpenses && cloudExpenses.length > 0) {
           setExpenses(cloudExpenses);
           localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(cloudExpenses));
@@ -249,7 +240,6 @@ export function AnalysisPage() {
     for (let yr = 2024; yr <= 2035; yr++) {
       yearsSet.add(`${yr}-${yr + 1}`);
     }
-
     patients.forEach((p) => {
       if (p.createdAt) {
         const d = new Date(p.createdAt);
@@ -259,7 +249,6 @@ export function AnalysisPage() {
         yearsSet.add(`${startYr}-${startYr + 1}`);
       }
     });
-
     expenses.forEach((e) => {
       if (e.date) {
         const d = parseClinicDate(e.date);
@@ -271,7 +260,6 @@ export function AnalysisPage() {
         }
       }
     });
-
     return Array.from(yearsSet).sort().reverse();
   }, [patients, expenses]);
 
@@ -279,14 +267,11 @@ export function AnalysisPage() {
     if (!dateStr || fy === "All") return true;
     const d = parseClinicDate(dateStr);
     if (!d || isNaN(d.getTime())) return true;
-
     const [startYearStr, endYearStr] = fy.split("-");
     const startYear = parseInt(startYearStr, 10);
     const endYear = parseInt(endYearStr, 10);
-
     const startDate = new Date(startYear, 3, 1);
     const endDate = new Date(endYear, 2, 31, 23, 59, 59);
-
     return d >= startDate && d <= endDate;
   };
 
@@ -322,7 +307,6 @@ export function AnalysisPage() {
     patients.forEach((p) => {
       const patId = String(p.id);
       const patBill = bills.find((b) => String(b.patientId) === patId);
-
       const isComp = Boolean((p as any).isComplimentary);
       const consultCharge = isComp
         ? 0
@@ -347,7 +331,6 @@ export function AnalysisPage() {
         const amt = Number(rec.amount) || 0;
         if (amt <= 0) return;
         receiptsSum += amt;
-
         const recDate = parseClinicDate(
           rec.date,
           rec.isoDate || rec.created_at || p.createdAt
@@ -406,9 +389,9 @@ export function AnalysisPage() {
   }, [patients, bills, receipts]);
 
   const fyComparisonYearsList = useMemo(() => {
-    const baseYears: string[] = [];
+    const baseYears: string[] = ["2024-2025", "2025-2026", "2026-2027"];
     const endYr = fyComparisonSpan === "5yrs" ? 2030 : 2035;
-    for (let yr = 2026; yr <= endYr; yr++) {
+    for (let yr = 2027; yr <= endYr; yr++) {
       baseYears.push(`${yr}-${yr + 1}`);
     }
     allocatedPaymentEvents.forEach((ev) => {
@@ -421,14 +404,12 @@ export function AnalysisPage() {
 
   const fyMonthlyComparisonMatrix = useMemo(() => {
     const matrix: Record<string, { months: Record<number, number>; fyTotal: number }> = {};
-
     fyComparisonYearsList.forEach((fy) => {
       matrix[fy] = {
         months: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0 },
         fyTotal: 0,
       };
     });
-
     allocatedPaymentEvents.forEach((ev) => {
       if (!matrix[ev.fyKey]) {
         matrix[ev.fyKey] = {
@@ -440,9 +421,48 @@ export function AnalysisPage() {
         (matrix[ev.fyKey].months[ev.monthNum] || 0) + ev.totalAmt;
       matrix[ev.fyKey].fyTotal += ev.totalAmt;
     });
-
     return matrix;
   }, [fyComparisonYearsList, allocatedPaymentEvents]);
+
+  // MULTI-YEAR THREE-PILLAR OVERLAY COMPARISON (FY 2024-25, FY 2025-26, FY 2026-27)
+  const threeYearOverlayMetrics = useMemo(() => {
+    const getFYRevenue = (fyStr: string) => fyMonthlyComparisonMatrix[fyStr]?.fyTotal || 0;
+    const rev24 = getFYRevenue("2024-2025");
+    const rev25 = getFYRevenue("2025-2026");
+    const rev26 = getFYRevenue("2026-2027");
+
+    const getQuarterTotal = (fyStr: string, qMonths: number[]) => {
+      const mData = fyMonthlyComparisonMatrix[fyStr]?.months || {};
+      return qMonths.reduce((sum, m) => sum + (mData[m] || 0), 0);
+    };
+
+    // Quarters: Q1 (Apr-Jun), Q2 (Jul-Sep), Q3 (Oct-Dec), Q4 (Jan-Mar)
+    const quarters = [
+      { name: "Q1 (Apr–Jun)", months: [4, 5, 6] },
+      { name: "Q2 (Jul–Sep)", months: [7, 8, 9] },
+      { name: "Q3 (Oct–Dec)", months: [10, 11, 12] },
+      { name: "Q4 (Jan–Mar)", months: [1, 2, 3] },
+    ];
+
+    const quarterMatrix = quarters.map((q) => ({
+      name: q.name,
+      fy24: getQuarterTotal("2024-2025", q.months),
+      fy25: getQuarterTotal("2025-2026", q.months),
+      fy26: getQuarterTotal("2026-2027", q.months),
+    }));
+
+    const yoyGrowth25 = rev24 > 0 ? Math.round(((rev25 - rev24) / rev24) * 100) : 0;
+    const yoyGrowth26 = rev25 > 0 ? Math.round(((rev26 - rev25) / rev25) * 100) : 0;
+
+    return {
+      rev24,
+      rev25,
+      rev26,
+      yoyGrowth25,
+      yoyGrowth26,
+      quarterMatrix,
+    };
+  }, [fyMonthlyComparisonMatrix]);
 
   const availableMonths = useMemo(() => {
     const mSet = new Set<string>();
@@ -461,7 +481,6 @@ export function AnalysisPage() {
       selectedFY === "All"
         ? allocatedPaymentEvents
         : allocatedPaymentEvents.filter((ev) => ev.fyKey === selectedFY);
-
     return filtered.reduce(
       (acc, ev) => {
         acc.consultation += ev.consultAmt;
@@ -478,7 +497,6 @@ export function AnalysisPage() {
     const filtered = allocatedPaymentEvents.filter(
       (ev) => ev.monthKey === selectedMonthKey
     );
-
     return filtered.reduce(
       (acc, ev) => {
         acc.consultation += ev.consultAmt;
@@ -492,14 +510,12 @@ export function AnalysisPage() {
   }, [allocatedPaymentEvents, selectedMonthKey]);
 
   const totalRevenueCollected = fyCollectionSplit.total;
-
   const totalClinicExpenses = useMemo(() => {
     return fyFilteredExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
   }, [fyFilteredExpenses]);
-
   const netClinicMargin = totalRevenueCollected - totalClinicExpenses;
 
-  // Day-End Cash-Close Calculations for `cashCloseDate`
+  // Day-End Cash-Close Calculations
   const dayEndStats = useMemo(() => {
     const matchedReceipts = receipts.filter((r) => {
       const rDate = parseClinicDate(r.date, r.isoDate || r.created_at);
@@ -507,7 +523,6 @@ export function AnalysisPage() {
       const iso = rDate.toISOString().split("T")[0];
       return iso === cashCloseDate;
     });
-
     const matchedExpenses = expenses.filter((e) => {
       const eDate = parseClinicDate(e.date, e.isoDate || e.created_at);
       if (!eDate) return false;
@@ -530,7 +545,7 @@ export function AnalysisPage() {
       else if (mode.includes("bank") || mode.includes("transfer")) bankTotal += amt;
       else if (mode.includes("card")) cardTotal += amt;
       else if (mode.includes("cheque")) chequeTotal += amt;
-      else cashTotal += amt; // Default to Cash
+      else cashTotal += amt;
     });
 
     let totalExpensesToday = 0;
@@ -554,151 +569,87 @@ export function AnalysisPage() {
     };
   }, [receipts, expenses, cashCloseDate]);
 
-  const monthlyBreakdown = useMemo(() => {
-    const map: Record<
+  // PROCEDURE PIPELINE VS. CONVERSION VELOCITY ANALYTICS
+  const procedurePipelineAnalytics = useMemo(() => {
+    const funnelMap: Record<
       string,
       {
-        total: number;
-        consultOnly: number;
-        treatment: number;
-        consultIncome: number;
-        iopaIncome: number;
-        treatmentIncome: number;
-        income: number;
+        advisedCount: number;
+        advisedVal: number;
+        completedCount: number;
+        completedVal: number;
       }
     > = {};
 
-    fyFilteredPatients.forEach((p) => {
-      const monthKey = p.registrationId
-        ? p.registrationId.substring(0, 7)
-        : new Date().toISOString().substring(0, 7);
-      if (!map[monthKey]) {
-        map[monthKey] = {
-          total: 0,
-          consultOnly: 0,
-          treatment: 0,
-          consultIncome: 0,
-          iopaIncome: 0,
-          treatmentIncome: 0,
-          income: 0,
-        };
-      }
-      map[monthKey].total += 1;
-      if (p.treatmentCharges && p.treatmentCharges > 0) {
-        map[monthKey].treatment += 1;
-      } else {
-        map[monthKey].consultOnly += 1;
-      }
-    });
+    let totalAdvisedCount = 0;
+    let totalAdvisedVal = 0;
+    let totalCompletedCount = 0;
+    let totalCompletedVal = 0;
 
-    const fyEvents =
-      selectedFY === "All"
-        ? allocatedPaymentEvents
-        : allocatedPaymentEvents.filter((ev) => ev.fyKey === selectedFY);
-
-    fyEvents.forEach((ev) => {
-      if (!map[ev.monthKey]) {
-        map[ev.monthKey] = {
-          total: 0,
-          consultOnly: 0,
-          treatment: 0,
-          consultIncome: 0,
-          iopaIncome: 0,
-          treatmentIncome: 0,
-          income: 0,
-        };
-      }
-      map[ev.monthKey].consultIncome += ev.consultAmt;
-      map[ev.monthKey].iopaIncome += ev.iopaAmt;
-      map[ev.monthKey].treatmentIncome += ev.treatmentAmt;
-      map[ev.monthKey].income += ev.totalAmt;
-    });
-
-    return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [fyFilteredPatients, allocatedPaymentEvents, selectedFY]);
-
-  const fyBreakdown = useMemo(() => {
-    const map: Record<
-      string,
-      {
-        total: number;
-        consultOnly: number;
-        treatment: number;
-        consultIncome: number;
-        iopaIncome: number;
-        treatmentIncome: number;
-        income: number;
-      }
-    > = {};
-
-    patients.forEach((p) => {
-      const regDate = parseClinicDate(p.createdAt, p.createdAt);
-      const fyKey = getFYKeyFromDate(regDate, p.registrationId);
-      if (!map[fyKey]) {
-        map[fyKey] = {
-          total: 0,
-          consultOnly: 0,
-          treatment: 0,
-          consultIncome: 0,
-          iopaIncome: 0,
-          treatmentIncome: 0,
-          income: 0,
-        };
-      }
-      map[fyKey].total += 1;
-      if (p.treatmentCharges && p.treatmentCharges > 0) {
-        map[fyKey].treatment += 1;
-      } else {
-        map[fyKey].consultOnly += 1;
-      }
-    });
-
-    allocatedPaymentEvents.forEach((ev) => {
-      if (!map[ev.fyKey]) {
-        map[ev.fyKey] = {
-          total: 0,
-          consultOnly: 0,
-          treatment: 0,
-          consultIncome: 0,
-          iopaIncome: 0,
-          treatmentIncome: 0,
-          income: 0,
-        };
-      }
-      map[ev.fyKey].consultIncome += ev.consultAmt;
-      map[ev.fyKey].iopaIncome += ev.iopaAmt;
-      map[ev.fyKey].treatmentIncome += ev.treatmentAmt;
-      map[ev.fyKey].income += ev.totalAmt;
-    });
-
-    return Object.entries(map).sort((a, b) => b[0].localeCompare(a[0]));
-  }, [patients, allocatedPaymentEvents]);
-
-  const procedureAnalytics = useMemo(() => {
-    const stats: Record<string, { count: number; totalRev: number }> = {};
+    // 1. Scan Treatment Plans (Advised Work)
     treatmentPlans.forEach((tp) => {
       const procs = tp.procedures || tp.items || [];
       procs.forEach((p: any) => {
-        const name = (p.procedure || p.procedureName || "").trim() || "General Procedure";
-        if (!stats[name]) {
-          stats[name] = { count: 0, totalRev: 0 };
+        const name = (p.procedure || p.procedureName || p.title || "").trim() || "General Procedure";
+        const cost = Number(p.cost || p.amount || 0);
+        if (!funnelMap[name]) {
+          funnelMap[name] = { advisedCount: 0, advisedVal: 0, completedCount: 0, completedVal: 0 };
         }
-        stats[name].count += 1;
-        stats[name].totalRev += Number(p.cost) || 0;
+        funnelMap[name].advisedCount += 1;
+        funnelMap[name].advisedVal += cost;
+        totalAdvisedCount += 1;
+        totalAdvisedVal += cost;
       });
     });
-    return Object.entries(stats)
-      .map(([name, data]) => ({ name, ...data }))
-      .sort((a, b) => b.totalRev - a.totalRev);
-  }, [treatmentPlans]);
+
+    // 2. Scan Workdone (Completed Procedures)
+    workdoneList.forEach((w) => {
+      const name = (w.procedure || (w as any).procedureName || "").trim() || "General Procedure";
+      const fee = Number(w.cost || w.charges || 0);
+      const isCompleted = w.status === "Completed" || !w.status;
+      if (isCompleted) {
+        if (!funnelMap[name]) {
+          funnelMap[name] = { advisedCount: 0, advisedVal: 0, completedCount: 0, completedVal: 0 };
+        }
+        funnelMap[name].completedCount += 1;
+        funnelMap[name].completedVal += fee;
+        totalCompletedCount += 1;
+        totalCompletedVal += fee;
+      }
+    });
+
+    const conversionRateCount =
+      totalAdvisedCount > 0 ? Math.round((totalCompletedCount / totalAdvisedCount) * 100) : 0;
+    const conversionRateVal =
+      totalAdvisedVal > 0 ? Math.round((totalCompletedVal / totalAdvisedVal) * 100) : 0;
+
+    const procedureBreakdown = Object.entries(funnelMap)
+      .map(([name, data]) => ({
+        name,
+        ...data,
+        velocityPercent:
+          data.advisedCount > 0
+            ? Math.round((data.completedCount / data.advisedCount) * 100)
+            : data.completedCount > 0
+            ? 100
+            : 0,
+      }))
+      .sort((a, b) => b.advisedVal - a.advisedVal);
+
+    return {
+      totalAdvisedCount,
+      totalAdvisedVal,
+      totalCompletedCount,
+      totalCompletedVal,
+      conversionRateCount,
+      conversionRateVal,
+      procedureBreakdown,
+    };
+  }, [treatmentPlans, workdoneList]);
 
   const balanceDuePatients = useMemo(() => {
     return fyFilteredPatients.filter((p) => (p.outstandingBalance || 0) > 0);
   }, [fyFilteredPatients]);
-
-  const treatmentPendingCases = useMemo(() => {
-    return workdoneList.filter((w) => w.status === "Pending");
-  }, [workdoneList]);
 
   const yearwisePatientStats = useMemo(() => {
     const stats: Record<string, { newPatients: number; recalls: number }> = {};
@@ -772,7 +723,6 @@ export function AnalysisPage() {
 
   const activeSplitStats =
     periodMode === "month" ? monthlyCollectionSplit : fyCollectionSplit;
-
   const getPercentage = (part: number, total: number) => {
     if (!total || total <= 0) return 0;
     return Math.round((part / total) * 100);
@@ -815,7 +765,6 @@ export function AnalysisPage() {
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
-
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs hover:border-slate-300 transition-colors">
             <Calendar className="size-3.5 text-blue-600" />
@@ -833,7 +782,6 @@ export function AnalysisPage() {
               <option value="All">All Time</option>
             </select>
           </div>
-
           <button
             type="button"
             onClick={handleExportPatientsCSV}
@@ -843,7 +791,6 @@ export function AnalysisPage() {
             <Download className="size-3.5" />
             <span>Export Patients ({selectedFY})</span>
           </button>
-
           <button
             type="button"
             onClick={handleExportExpensesCSV}
@@ -874,7 +821,6 @@ export function AnalysisPage() {
             Settled receipts & instalments (FY {selectedFY})
           </span>
         </div>
-
         <div className="bg-gradient-to-br from-rose-50/50 to-white p-4.5 rounded-2xl border border-rose-100 shadow-xs hover:border-rose-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -891,7 +837,6 @@ export function AnalysisPage() {
             Lab, materials, salaries & overheads (FY {selectedFY})
           </span>
         </div>
-
         <div className="bg-gradient-to-br from-blue-50/50 to-white p-4.5 rounded-2xl border border-blue-100 shadow-xs hover:border-blue-300 transition-all flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -912,7 +857,6 @@ export function AnalysisPage() {
             Net earnings after operating expenses
           </span>
         </div>
-
         <div
           onClick={() => setActiveSectionTab("dues")}
           className="bg-gradient-to-br from-amber-50/50 to-white p-4.5 rounded-2xl border border-amber-100 shadow-xs hover:border-amber-300 transition-all flex flex-col justify-between cursor-pointer group"
@@ -951,7 +895,6 @@ export function AnalysisPage() {
             <IndianRupee className="size-3.5" />
             <span>1. Collection & 3-Way Split</span>
           </button>
-
           <button
             type="button"
             onClick={() => setActiveSectionTab("fyComparison")}
@@ -962,9 +905,8 @@ export function AnalysisPage() {
             }`}
           >
             <BarChart3 className="size-3.5" />
-            <span>2. Multi-Year Monthly Comparison</span>
+            <span>2. Multi-Year Growth (FY 24–27)</span>
           </button>
-
           <button
             type="button"
             onClick={() => setActiveSectionTab("cashClose")}
@@ -977,7 +919,6 @@ export function AnalysisPage() {
             <Calculator className="size-3.5" />
             <span>3. Day-End Cash-Close & Reconciliation</span>
           </button>
-
           <button
             type="button"
             onClick={() => setActiveSectionTab("clinical")}
@@ -987,10 +928,9 @@ export function AnalysisPage() {
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             }`}
           >
-            <Stethoscope className="size-3.5" />
-            <span>4. Procedures & Growth</span>
+            <Target className="size-3.5" />
+            <span>4. Procedure Pipeline & Conversion</span>
           </button>
-
           <button
             type="button"
             onClick={() => setActiveSectionTab("dues")}
@@ -1004,7 +944,6 @@ export function AnalysisPage() {
             <span>5. Balance Due ({balanceDuePatients.length})</span>
           </button>
         </div>
-
         <button
           type="button"
           onClick={() => setActiveSectionTab("all")}
@@ -1039,7 +978,6 @@ export function AnalysisPage() {
                   </p>
                 </div>
               </div>
-
               <div className="flex flex-wrap items-center gap-2">
                 {periodMode === "month" && (
                   <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs">
@@ -1057,7 +995,6 @@ export function AnalysisPage() {
                     </select>
                   </div>
                 )}
-
                 <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-xs font-bold gap-1 shadow-2xs">
                   <button
                     type="button"
@@ -1099,7 +1036,6 @@ export function AnalysisPage() {
                   FY {selectedFY} Total: ₹{fyCollectionSplit.total.toLocaleString("en-IN")}
                 </span>
               </div>
-
               <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -1124,7 +1060,6 @@ export function AnalysisPage() {
                   FY {selectedFY}: ₹{fyCollectionSplit.consultation.toLocaleString("en-IN")}
                 </span>
               </div>
-
               <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -1149,7 +1084,6 @@ export function AnalysisPage() {
                   FY {selectedFY}: ₹{fyCollectionSplit.iopa.toLocaleString("en-IN")}
                 </span>
               </div>
-
               <div className="rounded-2xl border border-slate-200 bg-white p-4 flex flex-col justify-between space-y-2.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -1180,114 +1114,252 @@ export function AnalysisPage() {
       )}
 
       {/* =====================================================================================
-          TAB 2: MONTH-WISE COLLECTION COMPARISON ACROSS FINANCIAL YEARS (2026-2027 ONWARDS)
+          TAB 2: MULTI-YEAR COMPARATIVE GROWTH OVERLAY (FY 2024-25 TO FY 2026-27)
          ===================================================================================== */}
       {(activeSectionTab === "fyComparison" || activeSectionTab === "all") && (
-        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
-          <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-700 border border-indigo-100 shadow-2xs">
-                <BarChart3 className="size-4" />
-              </span>
+        <div className="space-y-5">
+          {/* REFINEMENT 5: 3-YEAR EXECUTIVE GROWTH OVERLAY CARD */}
+          <div className="rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/50 via-white to-blue-50/30 p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-100 pb-3">
               <div>
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  Month-wise Total Collection Comparison Across Financial Years (2026–2027 Onwards)
-                </h2>
-                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Side-by-side comparison of total amount collected in every month (April – March) across each Financial Year.
+                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600 bg-indigo-100/80 px-2.5 py-0.5 rounded-full inline-block mb-1">
+                  Macro Growth Intelligence
+                </span>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <span>3-Year Comparative Growth Overlay (FY 2024–25 to FY 2026–27)</span>
+                  <Sparkles className="size-4 text-indigo-500" />
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Annual revenue trajectory & quarterly velocity across three sequential financial cycles.
                 </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-200 font-mono font-bold text-xs flex items-center gap-1 shadow-2xs">
+                  <ArrowUpRight className="size-3.5" />
+                  <span>YoY Trend: {threeYearOverlayMetrics.yoyGrowth26 >= 0 ? `+${threeYearOverlayMetrics.yoyGrowth26}%` : `${threeYearOverlayMetrics.yoyGrowth26}%`}</span>
+                </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[11px] font-bold gap-1 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => setFyComparisonSpan("5yrs")}
-                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                    fyComparisonSpan === "5yrs"
-                      ? "bg-white text-indigo-700 shadow-2xs border border-slate-200"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  2026–2031 (5 Yrs)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFyComparisonSpan("all")}
-                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                    fyComparisonSpan === "all"
-                      ? "bg-white text-indigo-700 shadow-2xs border border-slate-200"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  All Years (to 2036)
-                </button>
+            {/* Annual 3-Pillar Comparison Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Baseline Year</span>
+                <span className="font-extrabold text-xs text-slate-700 mt-0.5">FY 2024–2025</span>
+                <p className="font-mono tabular-nums text-xl font-extrabold text-slate-900 mt-2">
+                  ₹{threeYearOverlayMetrics.rev24.toLocaleString("en-IN")}
+                </p>
+                <span className="text-[10px] text-slate-400 font-medium mt-1">Foundational Annual Volume</span>
               </div>
 
-              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[11px] font-bold gap-1 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => setFyMatrixLayout("yearsAsRows")}
-                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                    fyMatrixLayout === "yearsAsRows"
-                      ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Years as Rows
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFyMatrixLayout("monthsAsRows")}
-                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                    fyMatrixLayout === "monthsAsRows"
-                      ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
-                      : "text-slate-600 hover:text-slate-900"
-                  }`}
-                >
-                  Months as Rows
-                </button>
+              <div className="bg-white p-4 rounded-2xl border border-blue-200 shadow-2xs flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">Expansion Year</span>
+                  <span className="text-[10px] font-bold font-mono text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">
+                    {threeYearOverlayMetrics.yoyGrowth25 >= 0 ? `+${threeYearOverlayMetrics.yoyGrowth25}%` : `${threeYearOverlayMetrics.yoyGrowth25}%`}
+                  </span>
+                </div>
+                <span className="font-extrabold text-xs text-blue-900 mt-0.5">FY 2025–2026</span>
+                <p className="font-mono tabular-nums text-xl font-extrabold text-blue-700 mt-2">
+                  ₹{threeYearOverlayMetrics.rev25.toLocaleString("en-IN")}
+                </p>
+                <span className="text-[10px] text-slate-400 font-medium mt-1">Prior Financial Year Gross</span>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border-2 border-indigo-500 shadow-xs flex flex-col justify-between">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600">Current Year</span>
+                  <span className="text-[10px] font-extrabold font-mono text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-full border border-indigo-200">
+                    Active Run-Rate
+                  </span>
+                </div>
+                <span className="font-black text-xs text-indigo-950 mt-0.5">FY 2026–2027</span>
+                <p className="font-mono tabular-nums text-2xl font-black text-indigo-600 mt-2">
+                  ₹{threeYearOverlayMetrics.rev26.toLocaleString("en-IN")}
+                </p>
+                <span className="text-[10px] text-slate-400 font-medium mt-1">Executive Target Cycle</span>
+              </div>
+            </div>
+
+            {/* Quarterly Side-by-Side Breakdown Matrix */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs space-y-2">
+              <span className="font-extrabold text-[11px] text-slate-800 uppercase tracking-wider block">
+                Quarterly Trajectory Analysis (Q1 to Q4 Overlay)
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                {threeYearOverlayMetrics.quarterMatrix.map((q) => (
+                  <div key={q.name} className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+                    <span className="font-extrabold text-[11px] text-indigo-900 block border-b border-slate-200 pb-1">
+                      {q.name}
+                    </span>
+                    <div className="flex justify-between text-[10px] pt-0.5">
+                      <span className="text-slate-400 font-semibold">2024–25:</span>
+                      <span className="font-mono font-bold text-slate-700">₹{q.fy24.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-slate-400 font-semibold">2025–26:</span>
+                      <span className="font-mono font-bold text-blue-700">₹{q.fy25.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-[10px]">
+                      <span className="text-indigo-600 font-black">2026–27:</span>
+                      <span className="font-mono font-black text-indigo-700">₹{q.fy26.toLocaleString("en-IN")}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            {fyMatrixLayout === "yearsAsRows" ? (
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3.5 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Financial Year</th>
-                    {FY_MONTHS_ORDER.map((m) => (
-                      <th key={m.monthNum} className="px-3 py-3.5 text-right border-r border-slate-100 last:border-r-0">
-                        {m.short}
+          {/* Month-wise Detailed Comparison Matrix */}
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
+            <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="p-2.5 rounded-2xl bg-indigo-50 text-indigo-700 border border-indigo-100 shadow-2xs">
+                  <BarChart3 className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900">
+                    Month-wise Total Collection Comparison Across Financial Years
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Side-by-side comparison of total amount collected in every month (April – March) across each Financial Year.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[11px] font-bold gap-1 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setFyComparisonSpan("5yrs")}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      fyComparisonSpan === "5yrs"
+                        ? "bg-white text-indigo-700 shadow-2xs border border-slate-200"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    2024–2029 (5 Yrs)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFyComparisonSpan("all")}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      fyComparisonSpan === "all"
+                        ? "bg-white text-indigo-700 shadow-2xs border border-slate-200"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    All Years (to 2036)
+                  </button>
+                </div>
+                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1 text-[11px] font-bold gap-1 shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setFyMatrixLayout("yearsAsRows")}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      fyMatrixLayout === "yearsAsRows"
+                        ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Years as Rows
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFyMatrixLayout("monthsAsRows")}
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      fyMatrixLayout === "monthsAsRows"
+                        ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    Months as Rows
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              {fyMatrixLayout === "yearsAsRows" ? (
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3.5 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Financial Year</th>
+                      {FY_MONTHS_ORDER.map((m) => (
+                        <th key={m.monthNum} className="px-3 py-3.5 text-right border-r border-slate-100 last:border-r-0">
+                          {m.short}
+                        </th>
+                      ))}
+                      <th className="px-4 py-3.5 text-right text-emerald-700 bg-emerald-50/70 border-l border-emerald-100">
+                        FY Total (₹)
                       </th>
-                    ))}
-                    <th className="px-4 py-3.5 text-right text-emerald-700 bg-emerald-50/70 border-l border-emerald-100">
-                      FY Total (₹)
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {fyComparisonYearsList.map((fyKey) => {
-                    const rowData = fyMonthlyComparisonMatrix[fyKey];
-                    const isCurrentSelectedFY = fyKey === selectedFY;
-                    return (
-                      <tr
-                        key={fyKey}
-                        className={`hover:bg-slate-50/70 transition-colors ${
-                          isCurrentSelectedFY ? "bg-blue-50/30" : ""
-                        }`}
-                      >
-                        <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700 whitespace-nowrap sticky left-0 bg-white border-r border-slate-200 shadow-2xs">
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {fyComparisonYearsList.map((fyKey) => {
+                      const rowData = fyMonthlyComparisonMatrix[fyKey];
+                      const isCurrentSelectedFY = fyKey === selectedFY;
+                      return (
+                        <tr
+                          key={fyKey}
+                          className={`hover:bg-slate-50/70 transition-colors ${
+                            isCurrentSelectedFY ? "bg-blue-50/30" : ""
+                          }`}
+                        >
+                          <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700 whitespace-nowrap sticky left-0 bg-white border-r border-slate-200 shadow-2xs">
+                            FY {fyKey}
+                          </td>
+                          {FY_MONTHS_ORDER.map((m) => {
+                            const val = rowData?.months[m.monthNum] || 0;
+                            return (
+                              <td
+                                key={m.monthNum}
+                                className={`px-3 py-3.5 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${
+                                  val > 0
+                                    ? "font-extrabold text-emerald-600"
+                                    : "text-slate-300 font-medium"
+                                }`}
+                              >
+                                ₹{val.toLocaleString("en-IN")}
+                              </td>
+                            );
+                          })}
+                          <td className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-right text-emerald-700 bg-emerald-50/40 border-l border-emerald-100 whitespace-nowrap">
+                            ₹{(rowData?.fyTotal || 0).toLocaleString("en-IN")}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ) : (
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3.5 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Month (Apr – Mar)</th>
+                      {fyComparisonYearsList.map((fyKey) => (
+                        <th
+                          key={fyKey}
+                          className={`px-3 py-3.5 text-right border-r border-slate-100 last:border-r-0 ${
+                            fyKey === selectedFY ? "text-blue-700 font-extrabold bg-blue-50/40" : ""
+                          }`}
+                        >
                           FY {fyKey}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {FY_MONTHS_ORDER.map((m) => (
+                      <tr key={m.monthNum} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3 font-bold text-slate-900 sticky left-0 bg-white border-r border-slate-200 shadow-2xs whitespace-nowrap">
+                          {m.full}
                         </td>
-                        {FY_MONTHS_ORDER.map((m) => {
-                          const val = rowData?.months[m.monthNum] || 0;
+                        {fyComparisonYearsList.map((fyKey) => {
+                          const val = fyMonthlyComparisonMatrix[fyKey]?.months[m.monthNum] || 0;
                           return (
                             <td
-                              key={m.monthNum}
-                              className={`px-3 py-3.5 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${
+                              key={fyKey}
+                              className={`px-3 py-3 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${
                                 val > 0
                                   ? "font-extrabold text-emerald-600"
                                   : "text-slate-300 font-medium"
@@ -1297,76 +1369,31 @@ export function AnalysisPage() {
                             </td>
                           );
                         })}
-                        <td className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-right text-emerald-700 bg-emerald-50/40 border-l border-emerald-100 whitespace-nowrap">
-                          ₹{(rowData?.fyTotal || 0).toLocaleString("en-IN")}
-                        </td>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : (
-              <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3.5 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">Month (Apr – Mar)</th>
-                    {fyComparisonYearsList.map((fyKey) => (
-                      <th
-                        key={fyKey}
-                        className={`px-3 py-3.5 text-right border-r border-slate-100 last:border-r-0 ${
-                          fyKey === selectedFY ? "text-blue-700 font-extrabold bg-blue-50/40" : ""
-                        }`}
-                      >
-                        FY {fyKey}
-                      </th>
                     ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {FY_MONTHS_ORDER.map((m) => (
-                    <tr key={m.monthNum} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-4 py-3 font-bold text-slate-900 sticky left-0 bg-white border-r border-slate-200 shadow-2xs whitespace-nowrap">
-                        {m.full}
+                    <tr className="bg-emerald-50/60 font-bold border-t-2 border-slate-200">
+                      <td className="px-4 py-3.5 text-emerald-800 font-extrabold sticky left-0 bg-emerald-50 border-r border-slate-200 shadow-2xs">
+                        Total FY Collection
                       </td>
-                      {fyComparisonYearsList.map((fyKey) => {
-                        const val = fyMonthlyComparisonMatrix[fyKey]?.months[m.monthNum] || 0;
-                        return (
-                          <td
-                            key={fyKey}
-                            className={`px-3 py-3 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${
-                              val > 0
-                                ? "font-extrabold text-emerald-600"
-                                : "text-slate-300 font-medium"
-                            }`}
-                          >
-                            ₹{val.toLocaleString("en-IN")}
-                          </td>
-                        );
-                      })}
+                      {fyComparisonYearsList.map((fyKey) => (
+                        <td
+                          key={fyKey}
+                          className="px-3 py-3.5 font-mono tabular-nums text-right font-extrabold text-emerald-700 whitespace-nowrap border-r border-emerald-100 last:border-r-0"
+                        >
+                          ₹{(fyMonthlyComparisonMatrix[fyKey]?.fyTotal || 0).toLocaleString("en-IN")}
+                        </td>
+                      ))}
                     </tr>
-                  ))}
-                  <tr className="bg-emerald-50/60 font-bold border-t-2 border-slate-200">
-                    <td className="px-4 py-3.5 text-emerald-800 font-extrabold sticky left-0 bg-emerald-50 border-r border-slate-200 shadow-2xs">
-                      Total FY Collection
-                    </td>
-                    {fyComparisonYearsList.map((fyKey) => (
-                      <td
-                        key={fyKey}
-                        className="px-3 py-3.5 font-mono tabular-nums text-right font-extrabold text-emerald-700 whitespace-nowrap border-r border-emerald-100 last:border-r-0"
-                      >
-                        ₹{(fyMonthlyComparisonMatrix[fyKey]?.fyTotal || 0).toLocaleString("en-IN")}
-                      </td>
-                    ))}
-                  </tr>
-                </tbody>
-              </table>
-            )}
+                  </tbody>
+                </table>
+              )}
+            </div>
           </div>
         </div>
       )}
 
       {/* =====================================================================================
-          TAB 3: DAY-END PRACTICE CASH-CLOSE & RECONCILIATION WITH DOWNLOAD SNAPSHOT
+          TAB 3: DAY-END PRACTICE CASH-CLOSE & RECONCILIATION
          ===================================================================================== */}
       {(activeSectionTab === "cashClose" || activeSectionTab === "all") && (
         <div className="space-y-5">
@@ -1385,7 +1412,6 @@ export function AnalysisPage() {
                   </p>
                 </div>
               </div>
-
               <div className="flex items-center gap-2.5 flex-wrap">
                 <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 shadow-2xs">
                   <Calendar className="size-3.5 text-emerald-600" />
@@ -1397,7 +1423,6 @@ export function AnalysisPage() {
                     className="bg-transparent text-xs font-mono tabular-nums font-bold text-emerald-700 outline-none cursor-pointer"
                   />
                 </div>
-
                 <button
                   type="button"
                   onClick={() => {
@@ -1415,7 +1440,6 @@ export function AnalysisPage() {
                   <Download className="size-3.5" />
                   <span>Download Snapshot</span>
                 </button>
-
                 <button
                   type="button"
                   onClick={() => window.print()}
@@ -1427,7 +1451,6 @@ export function AnalysisPage() {
               </div>
             </div>
 
-            {/* Printable Container for Day-End Statement */}
             <div id="printable-dayend" className="space-y-4 pt-2">
               <div className="hidden print:block text-center border-b-2 border-emerald-700 pb-3 mb-4">
                 <h1 className="font-extrabold text-xl text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h1>
@@ -1435,7 +1458,6 @@ export function AnalysisPage() {
                 <p className="text-xs font-mono text-slate-500">Audit Date: {cashCloseDate}</p>
               </div>
 
-              {/* Day-End KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-2xs">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block mb-1">
@@ -1448,7 +1470,6 @@ export function AnalysisPage() {
                     {dayEndStats.matchedReceipts.length} receipt(s) issued today
                   </span>
                 </div>
-
                 <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-4 shadow-2xs">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-rose-800 block mb-1">
                     Expenses Paid Today
@@ -1460,7 +1481,6 @@ export function AnalysisPage() {
                     {dayEndStats.matchedExpenses.length} expense log(s) today
                   </span>
                 </div>
-
                 <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/70 to-white p-4 shadow-2xs">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-blue-950 block mb-1">
                     Net Cash Drawer Balance
@@ -1474,7 +1494,6 @@ export function AnalysisPage() {
                 </div>
               </div>
 
-              {/* Payment Mode Breakdown */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4 space-y-3 shadow-2xs">
                 <span className="font-extrabold text-xs text-slate-900 block uppercase tracking-wider">
                   Payment Mode Distribution for {cashCloseDate}
@@ -1513,7 +1532,7 @@ export function AnalysisPage() {
                 </div>
               </div>
 
-              {/* Detailed Today's Receipts Table */}
+              {/* Today's Receipts Table */}
               <div className="space-y-2">
                 <span className="font-extrabold text-xs text-slate-900 block uppercase tracking-wider">
                   Itemized Receipts Issued on {cashCloseDate} ({dayEndStats.matchedReceipts.length})
@@ -1554,7 +1573,7 @@ export function AnalysisPage() {
                 </div>
               </div>
 
-              {/* Detailed Today's Expenses Table */}
+              {/* Today's Expenses Table */}
               <div className="space-y-2 pt-2">
                 <span className="font-extrabold text-xs text-slate-900 block uppercase tracking-wider">
                   Itemized Expenses Logged on {cashCloseDate} ({dayEndStats.matchedExpenses.length})
@@ -1596,111 +1615,180 @@ export function AnalysisPage() {
                   </table>
                 </div>
               </div>
-
-              <div className="hidden print:block pt-8 text-right border-t border-slate-200">
-                <p className="text-xs text-slate-600">Audited & Verified By</p>
-                <p className="text-sm font-bold text-slate-900 mt-2">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-              </div>
             </div>
           </div>
         </div>
       )}
 
       {/* =====================================================================================
-          TAB 4: CLINICAL PROCEDURES VOLUME & YEARWISE PATIENT RETENTION
+          TAB 4: PROCEDURE PIPELINE & CONVERSION VELOCITY ANALYTICS
          ===================================================================================== */}
       {(activeSectionTab === "clinical" || activeSectionTab === "all") && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div className="space-y-5">
+          {/* REFINEMENT 3: 3-STAGE CONVERSION FUNNEL BANNER */}
+          <div className="rounded-3xl border-2 border-blue-200 bg-gradient-to-br from-blue-50/40 via-white to-indigo-50/30 p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-blue-100 pb-3">
               <div>
-                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <Stethoscope className="size-4 text-blue-600" />
-                  Treatment Case Volume & Revenue
-                </h2>
-                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Most performed dental procedures ranked by volume and total billing.
+                <span className="text-[10px] font-black uppercase tracking-wider text-blue-600 bg-blue-100/80 px-2.5 py-0.5 rounded-full inline-block mb-1">
+                  Treatment Conversion Intelligence
+                </span>
+                <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                  <span>Procedure Pipeline vs. Conversion Velocity</span>
+                  <Zap className="size-4 text-amber-500 fill-amber-500" />
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Tracks how many recommended treatment plans successfully convert into executed and billed clinical procedures.
                 </p>
               </div>
-              <span className="rounded-lg bg-blue-50 border border-blue-100 px-2.5 py-1 text-[10px] font-extrabold text-blue-700">
-                {procedureAnalytics.length} Procedure Types
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1.5 rounded-xl bg-blue-100 text-blue-900 font-mono font-bold text-xs shadow-2xs">
+                  Case Acceptance: {procedurePipelineAnalytics.conversionRateCount}%
+                </span>
+                <span className="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 font-mono font-bold text-xs shadow-2xs">
+                  Value Converted: {procedurePipelineAnalytics.conversionRateVal}%
+                </span>
+              </div>
             </div>
-            <div className="overflow-x-auto max-h-80 overflow-y-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider sticky top-0 z-10">
-                  <tr>
-                    <th className="px-4 py-3">Procedure</th>
-                    <th className="px-4 py-3 w-28">Volume</th>
-                    <th className="px-5 py-3 w-36 text-right">Revenue (₹)</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {procedureAnalytics.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="px-4 py-10 text-center text-slate-400 font-medium">
-                        No treatment procedures logged yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    procedureAnalytics.map((p) => (
-                      <tr key={p.name} className="hover:bg-slate-50/70 transition-colors">
-                        <td className="px-4 py-3 font-bold text-slate-900">{p.name}</td>
-                        <td className="px-4 py-3 font-mono tabular-nums text-slate-500 font-semibold">{p.count} case(s)</td>
-                        <td className="px-5 py-3 font-mono tabular-nums font-extrabold text-right text-emerald-600">
-                          ₹{p.totalRev.toLocaleString("en-IN")}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+
+            {/* 3-Stage Pipeline Funnel Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs flex flex-col justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Stage 1: Advised</span>
+                <span className="font-extrabold text-xs text-slate-700 mt-0.5">In Treatment Plans</span>
+                <p className="font-mono tabular-nums text-xl font-extrabold text-slate-900 mt-2">
+                  ₹{procedurePipelineAnalytics.totalAdvisedVal.toLocaleString("en-IN")}
+                </p>
+                <span className="text-[10px] text-slate-500 font-semibold mt-1">
+                  {procedurePipelineAnalytics.totalAdvisedCount} recommended procedure(s)
+                </span>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border border-amber-200 shadow-2xs flex flex-col justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600">Stage 2: Pending</span>
+                <span className="font-extrabold text-xs text-amber-900 mt-0.5">Accepted / In Progress</span>
+                <p className="font-mono tabular-nums text-xl font-extrabold text-amber-600 mt-2">
+                  ₹{Math.max(0, procedurePipelineAnalytics.totalAdvisedVal - procedurePipelineAnalytics.totalCompletedVal).toLocaleString("en-IN")}
+                </p>
+                <span className="text-[10px] text-amber-700 font-medium mt-1">
+                  Pipeline under execution
+                </span>
+              </div>
+
+              <div className="bg-white p-4 rounded-2xl border-2 border-emerald-500 shadow-xs flex flex-col justify-between">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600">Stage 3: Completed</span>
+                <span className="font-black text-xs text-emerald-950 mt-0.5">Billed & Executed</span>
+                <p className="font-mono tabular-nums text-2xl font-black text-emerald-600 mt-2">
+                  ₹{procedurePipelineAnalytics.totalCompletedVal.toLocaleString("en-IN")}
+                </p>
+                <span className="text-[10px] text-emerald-700 font-bold mt-1">
+                  {procedurePipelineAnalytics.totalCompletedCount} completed case(s)
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between">
-              <div>
-                <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                  <Users className="size-4 text-blue-600" />
-                  New Cases vs. Recall Patients (Yearwise)
-                </h2>
-                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Annual clinic patient inflow and recall retention metrics.
-                </p>
+          {/* Itemized Procedure Conversion Velocity Matrix */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
+              <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <Stethoscope className="size-4 text-blue-600" />
+                    Procedure Velocity & Execution Rate
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Conversion percentage from advised treatment plans to completed chairside work.
+                  </p>
+                </div>
+                <span className="rounded-lg bg-blue-50 border border-blue-100 px-2.5 py-1 text-[10px] font-extrabold text-blue-700">
+                  {procedurePipelineAnalytics.procedureBreakdown.length} Procedures
+                </span>
+              </div>
+              <div className="overflow-x-auto max-h-80 overflow-y-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider sticky top-0 z-10">
+                    <tr>
+                      <th className="px-4 py-3">Procedure</th>
+                      <th className="px-3 py-3 text-center">Advised</th>
+                      <th className="px-3 py-3 text-center">Done</th>
+                      <th className="px-4 py-3 text-right">Conversion</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {procedurePipelineAnalytics.procedureBreakdown.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-10 text-center text-slate-400 font-medium">
+                          No procedure pipeline records found yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      procedurePipelineAnalytics.procedureBreakdown.map((p) => (
+                        <tr key={p.name} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="px-4 py-3 font-bold text-slate-900">{p.name}</td>
+                          <td className="px-3 py-3 text-center font-mono text-slate-500">{p.advisedCount}</td>
+                          <td className="px-3 py-3 text-center font-mono font-bold text-emerald-600">{p.completedCount}</td>
+                          <td className="px-4 py-3 text-right">
+                            <span
+                              className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-extrabold ${
+                                p.velocityPercent >= 75
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : p.velocityPercent >= 40
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {p.velocityPercent}%
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
-                  <tr>
-                    <th className="px-4 py-3.5">Year</th>
-                    <th className="px-4 py-3.5">New Cases Registered</th>
-                    <th className="px-4 py-3.5">Total Consultations & Visits</th>
-                    <th className="px-5 py-3.5 text-right">Retention Rate</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {yearwisePatientStats.map(([yr, data]) => (
-                    <tr key={yr} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700">
-                        <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
-                          {yr}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums font-semibold text-slate-900">
-                        {data.newPatients} new registrations
-                      </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums text-slate-500 font-medium">
-                        {data.newPatients + treatmentPendingCases.length} total visits
-                      </td>
-                      <td className="px-5 py-3.5 font-mono tabular-nums font-extrabold text-right text-emerald-600">
-                        {data.newPatients > 0 ? "100%" : "—"}
-                      </td>
+
+            {/* Yearwise Patient Registration & Retention */}
+            <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors space-y-0">
+              <div className="p-5 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <Users className="size-4 text-blue-600" />
+                    New Cases vs. Patient Inflow (Yearwise)
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                    Annual clinic patient registration and treatment engagement trends.
+                  </p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
+                    <tr>
+                      <th className="px-4 py-3.5">Year</th>
+                      <th className="px-4 py-3.5">New Registrations</th>
+                      <th className="px-4 py-3.5 text-right">Clinical Inflow</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {yearwisePatientStats.map(([yr, data]) => (
+                      <tr key={yr} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700">
+                          <span className="bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">
+                            {yr}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3.5 font-mono tabular-nums font-semibold text-slate-900">
+                          {data.newPatients} new registrations
+                        </td>
+                        <td className="px-4 py-3.5 font-mono tabular-nums font-extrabold text-right text-emerald-600">
+                          {data.newPatients} active cases
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
@@ -1729,7 +1817,6 @@ export function AnalysisPage() {
               {balanceDuePatients.length} Due Case(s)
             </span>
           </div>
-
           <div className="overflow-x-auto max-h-96 overflow-y-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[10px] font-bold tracking-wider sticky top-0 z-10">
