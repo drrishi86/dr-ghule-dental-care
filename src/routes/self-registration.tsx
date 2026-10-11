@@ -1,14 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useState } from "react";
-import { 
-  Sparkles, 
-  CheckCircle2, 
-  Send,
-  Loader2
-} from "lucide-react";
+import { Sparkles, CheckCircle2, Send, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
-// जर तुम्ही self_registration.tsx नाव ठेवले तर "/self_registration" वापरा
 export const Route = createFileRoute("/self-registration")({
   component: SelfRegistrationPage,
 });
@@ -111,7 +105,7 @@ export function SelfRegistrationPage() {
           </p>
           <div className="pt-4 border-t border-slate-100">
             <p className="text-xs font-bold text-blue-700">डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">तथागत चौक, अंबाजोगाई · 📞 9067801333</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai · 📞 9067801333</p>
           </div>
         </div>
       </div>
@@ -121,7 +115,6 @@ export function SelfRegistrationPage() {
   return (
     <div className="min-h-screen bg-gradient-to-b from-blue-50/50 via-white to-slate-50 py-8 px-4 font-sans text-xs">
       <div className="max-w-xl mx-auto bg-white rounded-3xl shadow-xl border border-slate-200 p-5 sm:p-8 space-y-5">
-        {/* Header */}
         <div className="text-center pb-4 border-b border-slate-100 space-y-1">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-extrabold border border-blue-100 shadow-2xs mb-1">
             <Sparkles className="size-3 text-amber-500" />
@@ -132,7 +125,6 @@ export function SelfRegistrationPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Name */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">पहिले नाव (First Name) *</label>
@@ -158,7 +150,6 @@ export function SelfRegistrationPage() {
             </div>
           </div>
 
-          {/* Contact & Gender */}
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">मोबाईल नंबर (Mobile) *</label>
@@ -186,7 +177,6 @@ export function SelfRegistrationPage() {
             </div>
           </div>
 
-          {/* DOB, Age, Weight */}
           <div className="grid grid-cols-3 gap-2.5">
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">जन्मदिनांक (DOB)</label>
@@ -226,7 +216,6 @@ export function SelfRegistrationPage() {
             </div>
           </div>
 
-          {/* Address */}
           <div>
             <label className="block text-[11px] font-bold text-slate-700 mb-1">गाव / पत्ता (Address / Locality)</label>
             <input
@@ -238,7 +227,6 @@ export function SelfRegistrationPage() {
             />
           </div>
 
-          {/* Chief Complaint */}
           <div>
             <label className="block text-[11px] font-bold text-slate-700 mb-1">त्रासाचे मुख्य कारण (Chief Complaint) *</label>
             <input
@@ -251,7 +239,6 @@ export function SelfRegistrationPage() {
             />
           </div>
 
-          {/* Referral Source */}
           <div className="p-3.5 rounded-2xl bg-indigo-50/60 border border-indigo-100 space-y-2.5">
             <label className="block text-[11px] font-extrabold text-indigo-950 uppercase tracking-wider">
               आपल्याला आमच्या क्लिनिकबद्दल कसे समजले? (Referral)
@@ -289,7 +276,6 @@ export function SelfRegistrationPage() {
             </div>
           </div>
 
-          {/* Submit Button */}
           <button
             type="submit"
             disabled={loading}

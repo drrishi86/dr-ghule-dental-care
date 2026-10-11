@@ -30,6 +30,7 @@ import {
   MessageCircle,
   ChevronRight,
   Loader2,
+  QrCode,
 } from "lucide-react";
 import {
   Patient,
@@ -77,9 +78,10 @@ export function RegistrationPage() {
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Self-Registration Queue State
+  // Self-Registration Queue State & QR Modal
   const [selfCheckins, setSelfCheckins] = useState<any[]>([]);
   const [loadingCheckins, setLoadingCheckins] = useState(false);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
   
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
@@ -877,6 +879,12 @@ Thank you for trusting Dr. Ghule Dental Care!
       (p.registrationId || "").toLowerCase().includes(term)
     );
   });
+  const currentPublicCheckinUrl = typeof window !== "undefined"
+    ? `${window.location.origin}/self-registration`
+    : "http://localhost:8080/self-registration";
+
+  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(currentPublicCheckinUrl)}`;
+
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE BANNER & QUICK ACTIONS */}
@@ -933,9 +941,9 @@ Thank you for trusting Dr. Ghule Dental Care!
         </div>
       </div>
 
-      {/* WAITING AREA SELF-CHECKINS BANNER */}
+      {/* WAITING AREA SELF-CHECKINS BANNER & QR CONTROLS */}
       <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between border-b border-emerald-200/80 pb-2.5">
+        <div className="flex flex-wrap items-center justify-between border-b border-emerald-200/80 pb-2.5 gap-2">
           <div className="flex items-center gap-2">
             <span className={`size-3 rounded-full ${selfCheckins.length > 0 ? "bg-emerald-600 animate-ping" : "bg-slate-300"}`} />
             <h2 className="text-xs sm:text-sm font-black text-emerald-950 flex items-center gap-1.5">
@@ -945,19 +953,28 @@ Thank you for trusting Dr. Ghule Dental Care!
               </span>
             </h2>
           </div>
-          <div className="flex items-center gap-3">
+          
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setIsQrModalOpen(true)}
+              className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-white bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 px-3 py-1.5 rounded-xl shadow-xs transition cursor-pointer"
+            >
+              <QrCode className="size-3.5" />
+              <span>📱 QR Code & Poster</span>
+            </button>
             <a
               href="/self-registration"
               target="_blank"
               rel="noreferrer"
-              className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg hover:bg-blue-100"
+              className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl hover:bg-blue-100 transition"
             >
               Open Form (/self-registration) ↗
             </a>
             <button
               type="button"
               onClick={fetchSelfCheckins}
-              className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
+              className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer px-1"
             >
               Refresh ↻
             </button>
@@ -966,7 +983,7 @@ Thank you for trusting Dr. Ghule Dental Care!
 
         {selfCheckins.length === 0 ? (
           <p className="text-[11px] text-slate-500 italic py-1">
-            Currently no patients waiting in self-registration queue. Share the link or QR code (/self-registration) in the waiting area.
+            Currently no patients waiting in self-registration queue. Click <strong>"📱 QR Code & Poster"</strong> above to show or print the waiting area standee.
           </p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1026,6 +1043,73 @@ Thank you for trusting Dr. Ghule Dental Care!
           </div>
         )}
       </div>
+
+      {/* QR CODE & CLINIC WAITING AREA STANDEE MODAL */}
+      {isQrModalOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 font-sans">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 text-center space-y-4 animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Patient Self Check-in Kiosk</span>
+              <button
+                type="button"
+                onClick={() => setIsQrModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700 p-1 rounded-lg"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div id="clinic-qr-poster" className="p-4 rounded-2xl bg-gradient-to-b from-blue-50/60 to-white border border-blue-100 space-y-3">
+              <div>
+                <h3 className="font-extrabold text-sm text-slate-900 leading-tight">
+                  Dr. Ghule Dental Care & Root Canal Centre
+                </h3>
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  तथागत चौक, अंबाजोगाई · 📞 9067801333
+                </p>
+              </div>
+
+              <div className="bg-white p-3 rounded-2xl shadow-inner border border-slate-200 inline-block mx-auto">
+                <img
+                  src={qrImageUrl}
+                  alt="Waiting Room Check-in QR"
+                  className="size-52 mx-auto rounded-lg"
+                />
+              </div>
+
+              <div>
+                <p className="font-extrabold text-xs text-blue-900">
+                  कृपया कॅमेऱ्याने QR कोड स्कॅन करा
+                </p>
+                <p className="text-[10px] text-slate-500 mt-0.5">
+                  Scan to register your appointment details on your phone
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(currentPublicCheckinUrl);
+                  alert("Check-in link copied to clipboard!");
+                }}
+                className="flex-1 py-2 px-3 rounded-xl border border-slate-200 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition"
+              >
+                Copy Link
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-[11px] font-bold text-white shadow-xs transition flex items-center justify-center gap-1.5"
+              >
+                <Printer className="size-3.5" />
+                <span>Print Standee</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 2. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
