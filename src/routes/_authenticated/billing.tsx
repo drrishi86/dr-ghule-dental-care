@@ -325,10 +325,10 @@ function BillingClientOnly() {
   const [fastCollectDate, setFastCollectDate] = useState("");
 
   useEffect(() => {
-    const today = new Date().toLocaleDateString("en-IN");
-    setNewPaymentDate(today);
-    setFastCollectDate(today);
-  }, []);
+  const today = new Date().toISOString().split("T")[0];
+  setNewPaymentDate(today);
+  setFastCollectDate(today);
+}, []);
 
   const closeBillModal = () => {
     setIsModalOpen(false);
@@ -401,7 +401,7 @@ function BillingClientOnly() {
     setIsSplitMode(false);
     setShowUpiQr(false);
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
-    setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
+    setNewPaymentDate(new Date().toISOString().split("T")[0]);
     
     let rows: BillTreatmentRow[] = [];
     if (targetBill && Array.isArray(targetBill.items) && targetBill.items.length > 0) {
@@ -1171,7 +1171,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           patientId: patId,
           patientName: pat.name || "Patient",
           registrationId: pat.registrationId || "",
-          date: editingBillNo ? (safeBillsArray.find((b) => b.id === finalBillId)?.date || new Date().toLocaleDateString("en-IN")) : new Date().toLocaleDateString("en-IN"),
+          date: editingBillNo ? (safeBillsArray.find((b) => b.id === finalBillId)?.date || new Date().toISOString().split("T")[0]) : new Date().toISOString().split("T")[0],
           consultationFee: numConsultationFee,
           iopaFee: numIopaFee,
           treatmentsTotal,
@@ -1276,10 +1276,14 @@ _Thank you for choosing Dr. Ghule Dental Care!_
   };
 
   const handleConfirmDelete = async () => {
-    if (adminPassword !== "ADMIN123") {
+    const activeAdminPassword = 
+      localStorage.getItem("clinic_admin_password") || "ADMIN123";
+
+    if (adminPassword !== activeAdminPassword) {
       setPasswordError(true);
       return;
     }
+    // ... पुढील कोड तसाच राहील
     if (deleteBillNo) {
       const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
       const updatedBills = safeBillsArray.filter(

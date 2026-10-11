@@ -150,7 +150,7 @@ export interface LocalTreatmentPlanRecord {
 
 function getSameDayTreatmentPlanId(plans: LocalTreatmentPlanRecord[], patientId: string): string | null {
   if (!patientId) return null;
-  const todayStr = new Date().toLocaleDateString("en-IN");
+  const todayStr = new Date().toISOString().split("T")[0];
   const existing = plans.find(
     (p) => String(p.patientId) === String(patientId) && p.date === todayStr
   );
@@ -791,7 +791,7 @@ function TreatmentPlanClientOnly() {
         patientId: patId,
         patientName: pat?.name || "",
         registrationId: pat?.registrationId || "",
-        date: new Date().toLocaleDateString("en-IN"),
+        date: new Date().toISOString().split("T")[0],
         procedures: rowsToSave,
         estimatedTotal: estimatedTotalCost,
         discount: discountAmount,
@@ -838,7 +838,7 @@ function TreatmentPlanClientOnly() {
       const effectiveTreatmentCharge = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const consult = Number((p as any).consultationFee) || 200;
+          const consult = (p as any).isComplimentary ? 0 : (Number((p as any).consultationFee) ?? 200);
           const iopa = Number((p as any).iopaCharges) || 0;
           const totalCharges = consult + iopa + effectiveTreatmentCharge;
           const totalPaid = Number((p as any).totalPaid) || 0;

@@ -57,7 +57,7 @@ export const Route = createFileRoute("/_authenticated/prescriptions")({
 
 function getSameDayPrescriptionIdFallback(records: PrescriptionRecord[], patientId: string): string | null {
   if (!patientId) return null;
-  const todayStr = new Date().toLocaleDateString("en-IN");
+  const todayStr = new Date().toISOString().split("T")[0];
   const existing = records.find(
     (r) => String(r.patientId) === String(patientId) && r.date === todayStr
   );
@@ -746,7 +746,7 @@ export function PrescriptionsPage() {
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
-      date: new Date().toLocaleDateString("en-IN"),
+      date: new Date().toISOString().split("T")[0],
       items,
       instructions: specialInstructions,
       nextVisit: calculatedRecall,
@@ -781,7 +781,8 @@ export function PrescriptionsPage() {
   const sendPrescriptionWhatsApp = async (rx: PrescriptionRecord) => {
     if (!rx) return;
     const pat = patients.find((p) => String(p.id) === String(rx.patientId));
-    const phone = pat?.mobile || "";
+    const rawPhone = pat?.mobile || "";
+    const phone = rawPhone.replace(/\D/g, "").slice(-10);
     const itemsList = (rx.items || [])
       .map(
         (m: any, idx) =>

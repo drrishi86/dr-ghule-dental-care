@@ -142,7 +142,7 @@ function ClinicalRecordsWrapper() {
 
 function getSameDayClinicalRecordId(records: ClinicalRecord[], patientId: string): string | null {
   if (!patientId || !Array.isArray(records)) return null;
-  const todayStr = new Date().toLocaleDateString("en-IN");
+  const todayStr = new Date().toISOString().split("T")[0];
   const existing = records.find(
     (r) => String(r.patientId) === String(patientId) && r.date === todayStr
   );
@@ -1054,7 +1054,7 @@ function ClinicalRecordsClientOnly() {
     
     const recordId = editingRecordId || `rec_${Date.now()}`;
     const originalRecord = records.find(r => r.id === editingRecordId);
-    const recordDate = originalRecord ? originalRecord.date : new Date().toLocaleDateString("en-IN");
+    const recordDate = originalRecord ? originalRecord.date : new Date().toISOString().split("T")[0];
     
     const currentChartedTeeth = Object.keys(odontogramData)
       .filter((k) => odontogramData[k]?.selected)
