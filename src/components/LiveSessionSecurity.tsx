@@ -34,17 +34,18 @@ export function LiveSessionSecurity() {
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? "Mobile" : "PC";
   };
 
+  // Persistent Device UUID across mobile screen locks & refreshes
   const getSessionIdentifier = () => {
-    if (typeof window === "undefined") return "sess_default";
+    if (typeof window === "undefined") return "dev_default";
     try {
-      let sid = sessionStorage.getItem("clinic_device_session_id");
-      if (!sid) {
-        sid = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-        sessionStorage.setItem("clinic_device_session_id", sid);
+      let did = localStorage.getItem("clinic_device_persistent_uuid");
+      if (!did) {
+        did = `dev_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        localStorage.setItem("clinic_device_persistent_uuid", did);
       }
-      return sid;
+      return did;
     } catch {
-      return `sess_${Date.now()}`;
+      return `dev_fallback`;
     }
   };
 
@@ -63,11 +64,11 @@ export function LiveSessionSecurity() {
     return false;
   };
 
-  // Heartbeat Pinger (Safe, silent catch)
+  // Heartbeat Pinger
   useEffect(() => {
     if (!mounted) return;
 
-    const sid = getSessionIdentifier();
+    const did = getSessionIdentifier();
     const devType = getDeviceType();
     const userName =
       currentUser?.name ||
@@ -81,11 +82,11 @@ export function LiveSessionSecurity() {
         const { data, error } = await supabase
           .from("clinic_active_sessions")
           .select("is_revoked")
-          .eq("id", sid)
+          .eq("id", did)
           .maybeSingle();
 
         if (!error && data?.is_revoked === true) {
-          alert("Security Notice: This active session was terminated by clinic admin.");
+          alert("Security Notice: This active device access was revoked by clinic admin.");
           try {
             sessionStorage.clear();
             localStorage.removeItem("clinic_user_session");
@@ -96,7 +97,7 @@ export function LiveSessionSecurity() {
 
         const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
         await supabase.from("clinic_active_sessions").upsert({
-          id: sid,
+          id: did,
           user_name: userName,
           role: role,
           device_type: devType,
@@ -106,17 +107,17 @@ export function LiveSessionSecurity() {
           is_revoked: false,
         });
       } catch (err) {
-        // Silent catch: Never crash the layout if network blips
+        // Silent catch to prevent layout disturbance
       }
     };
 
     pingHeartbeat();
-    const interval = setInterval(pingHeartbeat, 25000);
+    const interval = setInterval(pingHeartbeat, 20000);
 
     return () => clearInterval(interval);
   }, [mounted, currentUser]);
 
-  // Fetch & Subscribe
+  // Fetch & Subscribe (with 60-second cutoff)
   useEffect(() => {
     if (!mounted) return;
 
@@ -124,7 +125,7 @@ export function LiveSessionSecurity() {
 
     const fetchActiveSessions = async () => {
       try {
-        const cutoff = new Date(Date.now() - 75000).toISOString();
+        const cutoff = new Date(Date.now() - 60000).toISOString();
         const { data, error } = await supabase
           .from("clinic_active_sessions")
           .select("*")
@@ -139,7 +140,7 @@ export function LiveSessionSecurity() {
     };
 
     fetchActiveSessions();
-    const interval = setInterval(fetchActiveSessions, 15000);
+    const interval = setInterval(fetchActiveSessions, 12000);
 
     let channel: any;
     try {
