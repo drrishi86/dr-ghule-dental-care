@@ -25,6 +25,10 @@ import {
   UserCheck,
   FolderPlus,
   FileText,
+  Share2,
+  Send,
+  MessageCircle,
+  ChevronRight,
 } from "lucide-react";
 import {
   Patient,
@@ -60,6 +64,9 @@ const BILLS_STORAGE_KEY = "clinic_bills_data";
 const PATIENT_WEIGHTS_KEY = "clinic_patient_weights_data";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
+
+const CLINIC_UPI_ID = "9067801333@upi";
+const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
 export function RegistrationPage() {
   const navigate = useNavigate();
@@ -114,6 +121,7 @@ export function RegistrationPage() {
   const [epWaiveIopa, setEpWaiveIopa] = useState(false);
   const [epWaiveTreatment, setEpWaiveTreatment] = useState(false);
 
+  // Form State
   const [searchTerm, setSearchTerm] = useState("");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -139,7 +147,9 @@ export function RegistrationPage() {
   const [waiveIopa, setWaiveIopa] = useState(false);
   const [waiveTreatment, setWaiveTreatment] = useState(false);
 
-  // Helper to fetch latest treatment plan charges for a patient
+  // CENTRALIZED WHATSAPP HUB STATE
+  const [whatsAppHubPatient, setWhatsAppHubPatient] = useState<Patient | null>(null);
+
   const fetchPatientTreatmentPlanCost = (patientId: string): number => {
     try {
       const savedPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
@@ -233,13 +243,11 @@ export function RegistrationPage() {
     setDoctorName("");
     setAddress("");
     
-    // Reset Charges
     setConsultationFee(200);
     setCollectConsultationNow(true);
     setIopaCount(0);
     setTreatmentCharges(0);
     
-    // Reset Waivers
     setWaiveConsultation(false);
     setWaiveIopa(false);
     setWaiveTreatment(false);
@@ -266,11 +274,9 @@ export function RegistrationPage() {
     setCollectConsultationNow(false);
     setIopaCount((p as any).iopaCount || 0);
     
-    // Auto-fetch synced cost from Treatment Plan
     const syncedTxCost = fetchPatientTreatmentPlanCost(p.id);
     setTreatmentCharges(syncedTxCost);
     
-    // Load Waivers
     setWaiveConsultation((p as any).waiveConsultation || false);
     setWaiveIopa((p as any).waiveIopa || false);
     setWaiveTreatment((p as any).waiveTreatment || false);
@@ -290,11 +296,9 @@ export function RegistrationPage() {
     setEpCollectConsultationNow(true);
     setEpIopaCount(0);
     
-    // Auto-fetch synced cost from Treatment Plan for returning patient
     const syncedTxCost = p ? fetchPatientTreatmentPlanCost(p.id) : 0;
     setEpTreatmentCharges(syncedTxCost);
     
-    // Reset Waivers
     setEpWaiveConsultation(false);
     setEpWaiveIopa(false);
     setEpWaiveTreatment(false);
@@ -302,7 +306,10 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  const handleSendRegistrationWelcomeWhatsApp = (patient: any) => {
+  // ==========================================
+  // CENTRALIZED DISPATCH TEMPLATES FOR THE HUB
+  // ==========================================
+  const sendHubWelcomeMessage = (patient: Patient) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
     const regDate = patient.createdAt
       ? new Date(patient.createdAt).toLocaleDateString("en-IN", {
@@ -325,26 +332,84 @@ export function RegistrationPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  const handleSendEpisodeAdmissionWhatsApp = (patient: Patient, receiptAmount: number) => {
+  const sendHubLedgerStatement = (patient: Patient) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${patient.name}* (Reg ID: ${patient.registrationId}),\nYour clinical admission has been processed successfully! ✅\n\n📅 Date: ${new Date().toLocaleDateString("en-IN")}\n💰 Admission Amount Collected: ₹${receiptAmount}\n\n📍 Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n🗺️ https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai\n📞 Helpline: +91 90678 01333`;
-    
+    const dueAmt = Number(patient.outstandingBalance || 0);
+    const regId = patient.registrationId || "—";
+    const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmt}&cu=INR&tn=${encodeURIComponent(`${regId}-DUE`)}`;
+
+    let message = "";
+    if (dueAmt > 0) {
+      message = `*Dr. Ghule Dental Care & Root Canal Centre*
+*PATIENT STATEMENT & PAYMENT REMINDER*
+---------------------------------------
+👤 *Dear ${patient.name}* (Reg ID: ${regId}),
+
+Greetings from Dr. Ghule Dental Care. This is a gentle note regarding the current balance for your dental care:
+
+💵 *Pending Due Amount:* ₹${dueAmt.toLocaleString("en-IN")}
+✅ *Total Paid to Date:* ₹${Number(patient.totalPaid || 0).toLocaleString("en-IN")}
+---------------------------------------
+📲 *Pay Online via UPI / PhonePe / GPay:*
+${upiLink}
+(UPI ID: ${CLINIC_UPI_ID})
+
+📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
+    } else {
+      message = `*Dr. Ghule Dental Care & Root Canal Centre*
+*OFFICIAL ACCOUNT STATEMENT & CLEARANCE*
+---------------------------------------
+👤 *Dear ${patient.name}* (Reg ID: ${regId}),
+
+Your clinical treatment account is fully settled with zero pending balance!
+
+💵 *Total Billed Charges:* ₹${Number(patient.totalCharges || 0).toLocaleString("en-IN")}
+✅ *Total Cleared Paid:* ₹${Number(patient.totalPaid || 0).toLocaleString("en-IN")}
+🎉 *Outstanding Due:* ₹0 (Fully Cleared)
+---------------------------------------
+_Exempted from GST under Healthcare Services (SAC 999312)._
+Thank you for trusting Dr. Ghule Dental Care!
+📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
+    }
+
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
-    const targetEntity = refType === "Doctor" 
-      ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
-      : (refDoctorName || "Friend / Colleague");
+  const sendHubReferralGratitude = (patient: Patient) => {
+    const rawDocName = (patient as any).doctorName || "";
+    const refRole = (patient as any).referredBy || "Referrer";
+    const targetEntity = refRole === "Doctor"
+      ? (rawDocName?.toLowerCase().startsWith("dr") ? rawDocName : `Dr. ${rawDocName}`)
+      : (rawDocName || "Friend / Colleague");
     const message = renderWhatsAppTemplate("referral_gratitude", {
       referrerName: targetEntity,
-      patientName: patientName,
+      patientName: patient.name,
       phone: "+91 90678 01333"
     });
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const sendHubFollowUpReminder = (patient: Patient) => {
+    const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
+    const dateStr = (patient as any).followUpDate || "Scheduled Date";
+    const purposeText = (patient as any).followUpNotes || "Follow-up evaluation & clinical review";
+
+    const message = renderWhatsAppTemplate("recall_reminder", {
+      patientName: patient.name || "Patient",
+      registrationId: patient.registrationId || "—",
+      date: dateStr,
+      purpose: purposeText,
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
+      phone: "+91 90678 01333"
+    });
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -354,7 +419,6 @@ export function RegistrationPage() {
     const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
     const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
     
-    // Calculate charges factoring in individual waivers
     const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
     const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
     const treatCharge = epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0);
@@ -450,12 +514,6 @@ export function RegistrationPage() {
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsNewEpisodeModalOpen(false);
     
-    if (initialEpisodePaid > 0) {
-      if (confirm(`Episode opened and ₹${initialEpisodePaid} logged. Send WhatsApp receipt to patient?`)) {
-        handleSendEpisodeAdmissionWhatsApp(newEpisodePatient, initialEpisodePaid);
-      }
-    }
-
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
@@ -602,7 +660,6 @@ export function RegistrationPage() {
     if (cleanDocName && (referredBy === "Self" || referredBy === "Google")) {
       finalReferredBy = "Friend";
     }
-
     const patientRecord: any = {
       id: patId,
       registrationId: nextRegId,
@@ -775,7 +832,6 @@ export function RegistrationPage() {
       (p.registrationId || "").toLowerCase().includes(term)
     );
   });
-
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE BANNER & QUICK ACTIONS */}
@@ -860,7 +916,7 @@ export function RegistrationPage() {
                 <th className="px-4 py-3.5 min-w-[170px]">Admission & Schedule</th>
                 <th className="px-4 py-3.5 min-w-[150px]">Financial Ledger</th>
                 <th className="px-4 py-3.5 min-w-[110px]">Balance Status</th>
-                <th className="px-5 py-3.5 text-right min-w-[140px]">Actions & Clinical Hub</th>
+                <th className="px-5 py-3.5 text-right min-w-[140px]">Actions & WhatsApp Hub</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -922,19 +978,10 @@ export function RegistrationPage() {
                           )}
                           
                           {hasReferrer && (
-                            <div className="pt-1 flex items-center gap-1.5 flex-wrap">
+                            <div className="pt-0.5">
                               <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
                                 Ref: {refRole === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => handleSendReferralGratitudeWhatsApp(p.name, refRole, rawDocName)}
-                                className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-md px-2 py-0.5 cursor-pointer shadow-2xs transition hover:scale-102"
-                                title={`Forward Thank-You Gratitude to ${rawDocName} via WhatsApp`}
-                              >
-                                <WhatsAppIcon className="size-3" />
-                                <span>Send Gratitude</span>
-                              </button>
                             </div>
                           )}
                         </div>
@@ -990,13 +1037,14 @@ export function RegistrationPage() {
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
+                          {/* UNIFIED 1-CLICK WHATSAPP COMMUNICATIONS HUB BUTTON */}
                           <button
                             type="button"
-                            onClick={() => handleSendRegistrationWelcomeWhatsApp(p)}
-                            title="Send Welcome & Registration confirmation to patient via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs transition"
+                            onClick={() => setWhatsAppHubPatient(p)}
+                            title={`Open Centralized WhatsApp Dispatch Hub for ${p.name}`}
+                            className="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer shadow-2xs transition hover:scale-105"
                           >
-                            <WhatsAppIcon className="size-3.5" />
+                            <WhatsAppIcon className="size-4" />
                           </button>
                           
                           <ActionSuiteButtons
@@ -1010,8 +1058,8 @@ export function RegistrationPage() {
                             onView={() => setViewingPatientProfile(p)}
                             onEdit={() => openEditPatient(p)}
                             onPrint={() => handleShareReceipt(p)}
-                            onShare={() => handleSendRegistrationWelcomeWhatsApp(p)}
-                            shareTitle="Send Registration Welcome via WhatsApp"
+                            onShare={() => setWhatsAppHubPatient(p)}
+                            shareTitle="Open WhatsApp Communications Hub"
                             onDelete={() => handleDeletePatient(p.id)}
                             canDelete={isDentist}
                             deleteDisabledTooltip="Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist."
@@ -1028,6 +1076,135 @@ export function RegistrationPage() {
         </div>
       </div>
 
+      {/* ============================================================== */}
+      {/* 4. CENTRALIZED PATIENT WHATSAPP COMMUNICATIONS HUB (DRAWER) */}
+      {/* ============================================================== */}
+      {whatsAppHubPatient && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans animate-in fade-in zoom-in-95">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs">
+                  <WhatsAppIcon className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">Patient WhatsApp Hub</h3>
+                  <p className="text-[10px] text-slate-500 font-medium">
+                    {whatsAppHubPatient.name} · {whatsAppHubPatient.registrationId}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWhatsAppHubPatient(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 flex items-center justify-between font-mono text-[11px]">
+              <div>
+                <span className="text-slate-400 text-[10px] uppercase font-bold block">Mobile Helpline</span>
+                <span className="font-bold text-slate-800">📞 {whatsAppHubPatient.mobile || "No Mobile"}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-400 text-[10px] uppercase font-bold block">Outstanding Balance</span>
+                <span className={`font-bold ${Number(whatsAppHubPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                  ₹{Number(whatsAppHubPatient.outstandingBalance || 0).toLocaleString("en-IN")}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              {/* Option 1: Welcome Message */}
+              <button
+                type="button"
+                onClick={() => sendHubWelcomeMessage(whatsAppHubPatient)}
+                className="w-full p-3 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 transition text-left flex items-center justify-between group cursor-pointer shadow-2xs"
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                    <span>👋 Welcome & Registration Pass</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-0.5">
+                    Registration ID, Welcome intro, clinic address, and Google Maps directions
+                  </p>
+                </div>
+                <ChevronRight className="size-4 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
+              </button>
+
+              {/* Option 2: Financial Ledger / Due Reminder */}
+              <button
+                type="button"
+                onClick={() => sendHubLedgerStatement(whatsAppHubPatient)}
+                className="w-full p-3 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 transition text-left flex items-center justify-between group cursor-pointer shadow-2xs"
+              >
+                <div>
+                  <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                    <span>💳 Payment Statement / {Number(whatsAppHubPatient.outstandingBalance || 0) > 0 ? "Due Reminder" : "Cleared Receipt"}</span>
+                  </div>
+                  <p className="text-[10px] text-slate-500 mt-0.5">
+                    {Number(whatsAppHubPatient.outstandingBalance || 0) > 0
+                      ? `Gentle fee reminder with dynamic UPI link (₹${Number(whatsAppHubPatient.outstandingBalance)})`
+                      : "Official zero-balance settlement confirmation and GST exemption notice"}
+                  </p>
+                </div>
+                <ChevronRight className="size-4 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
+              </button>
+
+              {/* Option 3: Doctor / Referrer Gratitude (If exists) */}
+              {(whatsAppHubPatient as any).doctorName && (
+                <button
+                  type="button"
+                  onClick={() => sendHubReferralGratitude(whatsAppHubPatient)}
+                  className="w-full p-3 rounded-2xl border border-indigo-200 bg-indigo-50/30 hover:bg-indigo-50/70 transition text-left flex items-center justify-between group cursor-pointer shadow-2xs"
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5 font-bold text-indigo-950">
+                      <span>🤝 Forward Referral Gratitude Note</span>
+                    </div>
+                    <p className="text-[10px] text-indigo-600 mt-0.5">
+                      Send professional thank-you acknowledgement to Ref: {(whatsAppHubPatient as any).doctorName}
+                    </p>
+                  </div>
+                  <ChevronRight className="size-4 text-indigo-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-transform" />
+                </button>
+              )}
+
+              {/* Option 4: Recall / Follow-Up Reminder (If exists) */}
+              {(whatsAppHubPatient as any).followUpDate && (
+                <button
+                  type="button"
+                  onClick={() => sendHubFollowUpReminder(whatsAppHubPatient)}
+                  className="w-full p-3 rounded-2xl border border-blue-200 bg-blue-50/30 hover:bg-blue-50/70 transition text-left flex items-center justify-between group cursor-pointer shadow-2xs"
+                >
+                  <div>
+                    <div className="flex items-center gap-1.5 font-bold text-blue-950">
+                      <span>📅 Scheduled Visit Recall ({(whatsAppHubPatient as any).followUpDate})</span>
+                    </div>
+                    <p className="text-[10px] text-blue-600 mt-0.5">
+                      Reminder for upcoming appointment and treatment evaluation
+                    </p>
+                  </div>
+                  <ChevronRight className="size-4 text-blue-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-transform" />
+                </button>
+              )}
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setWhatsAppHubPatient(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Close Hub
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Follow-Up Modal */}
       <FollowUpModal
         isOpen={isFollowUpModalOpen}
@@ -1040,7 +1217,7 @@ export function RegistrationPage() {
         }}
       />
 
-      {/* 4. PATIENT PROFILE DOSSIER */}
+      {/* 5. PATIENT PROFILE DOSSIER */}
       {viewingPatientProfile && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans">
@@ -1140,17 +1317,6 @@ export function RegistrationPage() {
                         ? `${(viewingPatientProfile as any).referredBy || "Referred"}: ${(viewingPatientProfile as any).doctorName}` 
                         : ((viewingPatientProfile as any).referredBy || "Self")}
                     </span>
-                    {(viewingPatientProfile as any).doctorName && (
-                      <button
-                        type="button"
-                        onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.name, (viewingPatientProfile as any).referredBy, (viewingPatientProfile as any).doctorName)}
-                        className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
-                        title="Forward Thank-You Gratitude via WhatsApp"
-                      >
-                        <WhatsAppIcon className="size-2.5" />
-                        <span>Send Gratitude</span>
-                      </button>
-                    )}
                   </div>
                 </div>
               </div>
@@ -1212,7 +1378,6 @@ export function RegistrationPage() {
                     if (patientEpisodes.length === 0) {
                       return <span className="text-[11px] text-slate-400 italic">No isolated episodes found. Older records belong to the global legacy file.</span>;
                     }
-
                     return patientEpisodes.map(ep => (
                       <div key={ep.id} className="flex justify-between items-center bg-white border border-slate-200 p-2.5 rounded-xl shadow-2xs">
                         <div>
@@ -1235,13 +1400,12 @@ export function RegistrationPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleSendRegistrationWelcomeWhatsApp(viewingPatientProfile)}
+                  onClick={() => setWhatsAppHubPatient(viewingPatientProfile)}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition cursor-pointer shadow-2xs"
                 >
                   <WhatsAppIcon className="size-3.5" />
-                  <span>Send Welcome Message</span>
+                  <span>WhatsApp Hub</span>
                 </button>
-
                 {isDentist && (
                   <button
                     type="button"
@@ -1289,7 +1453,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 5. RETURNING CASE / NEW EPISODE MODAL */}
+      {/* 6. RETURNING CASE / NEW EPISODE MODAL */}
       {isNewEpisodeModalOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-2xl rounded-3xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans max-h-[92vh] overflow-y-auto">
@@ -1336,7 +1500,6 @@ export function RegistrationPage() {
                 </select>
               </div>
 
-              {/* REFINEMENT 1: LIVE OUTSTANDING DUE PREVIEW */}
               {newEpisodePatient && (
                 <div className="flex items-center justify-between p-2.5 rounded-xl border border-amber-200 bg-amber-50/70 text-amber-900">
                   <div className="flex items-center gap-1.5 font-bold">
@@ -1360,14 +1523,12 @@ export function RegistrationPage() {
                 />
               </div>
 
-              {/* UNIFIED HEADER & INDEPENDENT WAIVERS */}
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3 shadow-2xs">
                 <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider block mb-1">
                   Reception Admission & Clinic Charges
                 </span>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* Consult */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
@@ -1404,7 +1565,6 @@ export function RegistrationPage() {
                     </label>
                   </div>
 
-                  {/* IOPA */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
@@ -1432,7 +1592,6 @@ export function RegistrationPage() {
                     </label>
                   </div>
 
-                  {/* Treatment Charges - Synced */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
@@ -1464,7 +1623,6 @@ export function RegistrationPage() {
                   </div>
                 </div>
 
-                {/* REFINEMENT 3: LIVE TOTAL BREAKDOWN */}
                 <div className="flex flex-col sm:flex-row items-center justify-between pt-2.5 border-t border-emerald-200/80 gap-2 text-xs">
                   <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600">
                     <span>Consult: ₹{epWaiveConsultation ? 0 : epConsultationFee}</span>
@@ -1483,7 +1641,6 @@ export function RegistrationPage() {
                   </div>
                 </div>
               </div>
-
               <p className="text-[10px] text-slate-500 pt-0.5 leading-relaxed">
                 Starting this episode sets up a clean operational folio linked to this visit and preserves previous charts safely in history.
               </p>
@@ -1510,7 +1667,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 6. NEW / EDIT REGISTRATION MODAL */}
+      {/* 7. NEW / EDIT REGISTRATION MODAL */}
       {isRegisterModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-4">
@@ -1587,7 +1744,7 @@ export function RegistrationPage() {
                     type="date"
                     value={dob}
                     onChange={(e) => handleDobChange(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
@@ -1607,7 +1764,7 @@ export function RegistrationPage() {
                         setAge(Number(cleaned) || 0);
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono font-bold"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold"
                   />
                 </div>
                 <div>
@@ -1628,7 +1785,7 @@ export function RegistrationPage() {
                         setWeight(Number(raw) || "");
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono font-bold ring-1 ring-inset ring-rose-500/20"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold ring-1 ring-inset ring-rose-500/20"
                   />
                 </div>
               </div>
@@ -1700,14 +1857,13 @@ export function RegistrationPage() {
                 />
               </div>
 
-              {/* UNIFIED HEADER & INDEPENDENT WAIVERS */}
+              {/* RECEPTION ADMISSION CHARGES */}
               <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3 shadow-inner">
                 <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider block mb-1">
                   Reception Admission & Clinic Charges
                 </span>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* Consult */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
@@ -1736,7 +1892,6 @@ export function RegistrationPage() {
                     </label>
                   </div>
 
-                  {/* IOPA */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
@@ -1764,7 +1919,6 @@ export function RegistrationPage() {
                     </label>
                   </div>
 
-                  {/* Treatment Charges - Synced */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${waiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
@@ -1798,7 +1952,6 @@ export function RegistrationPage() {
               </div>
             </div>
 
-            {/* DUAL CLINICAL ROUTING BUTTONS */}
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border flex-wrap">
               <button
                 type="button"
@@ -1838,7 +1991,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 7. PRINTABLE RECEIPT MODAL */}
+      {/* 8. PRINTABLE RECEIPT MODAL */}
       {activeReceiptForPrint && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4">
@@ -1905,7 +2058,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 8. VIEW PATIENT DETAILS MODAL */}
+      {/* 9. VIEW PATIENT DETAILS MODAL */}
       {viewingPatient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
           <div className="w-full max-w-md rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 text-xs">
