@@ -933,28 +933,42 @@ Thank you for trusting Dr. Ghule Dental Care!
         </div>
       </div>
 
-      {/* स्वयं-नोंदणी किओस्क रांग (SELF-REGISTRATION WAITING QUEUE) */}
-      {selfCheckins.length > 0 && (
-        <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-4 shadow-sm space-y-3 animate-in fade-in">
-          <div className="flex items-center justify-between border-b border-emerald-200/80 pb-2.5">
-            <div className="flex items-center gap-2">
-              <span className="size-3 rounded-full bg-emerald-600 animate-ping" />
-              <h2 className="text-xs sm:text-sm font-black text-emerald-950 flex items-center gap-1.5">
-                <span>प्रतीक्षा कक्षातून स्वयं-नोंदणी (Waiting Area Self-Checkins)</span>
-                <span className="bg-emerald-600 text-white text-[10px] px-2 py-0.5 rounded-full font-mono">
-                  {selfCheckins.length} नवीन
-                </span>
-              </h2>
-            </div>
+      {/* WAITING AREA SELF-CHECKINS BANNER */}
+      <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between border-b border-emerald-200/80 pb-2.5">
+          <div className="flex items-center gap-2">
+            <span className={`size-3 rounded-full ${selfCheckins.length > 0 ? "bg-emerald-600 animate-ping" : "bg-slate-300"}`} />
+            <h2 className="text-xs sm:text-sm font-black text-emerald-950 flex items-center gap-1.5">
+              <span>Waiting Area Self-Checkins</span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono text-white ${selfCheckins.length > 0 ? "bg-emerald-600" : "bg-slate-400"}`}>
+                {selfCheckins.length} New
+              </span>
+            </h2>
+          </div>
+          <div className="flex items-center gap-3">
+            <a
+              href="/self-registration"
+              target="_blank"
+              rel="noreferrer"
+              className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg hover:bg-blue-100"
+            >
+              Open Form (/self-registration) ↗
+            </a>
             <button
               type="button"
               onClick={fetchSelfCheckins}
               className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
             >
-              रीफ्रेश करा ↻
+              Refresh ↻
             </button>
           </div>
+        </div>
 
+        {selfCheckins.length === 0 ? (
+          <p className="text-[11px] text-slate-500 italic py-1">
+            Currently no patients waiting in self-registration queue. Share the link or QR code (/self-registration) in the waiting area.
+          </p>
+        ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {selfCheckins.map((sc) => (
               <div
@@ -972,20 +986,20 @@ Thank you for trusting Dr. Ghule Dental Care!
                       </p>
                     </div>
                     <span className="text-[10px] bg-slate-100 text-slate-700 font-bold px-2 py-0.5 rounded-md">
-                      {sc.age} वर्षे · {sc.gender}
+                      {sc.age} yrs · {sc.gender}
                     </span>
                   </div>
 
                   <div className="mt-2 space-y-1 text-[11px] text-slate-600 border-t border-slate-100 pt-2">
                     <p className="line-clamp-1">
-                      <strong className="text-slate-800">त्रास:</strong> {sc.chief_complaint}
+                      <strong className="text-slate-800">Complaint:</strong> {sc.chief_complaint}
                     </p>
                     <p>
-                      <strong className="text-slate-800">वजन:</strong> {sc.weight} kg
+                      <strong className="text-slate-800">Weight:</strong> {sc.weight} kg
                       {sc.address && ` · ${sc.address}`}
                     </p>
                     <p className="text-[10px] text-indigo-700 font-semibold">
-                      रेफरन्स: {sc.referred_by} {sc.doctor_name ? `(${sc.doctor_name})` : ""}
+                      Ref: {sc.referred_by} {sc.doctor_name ? `(${sc.doctor_name})` : ""}
                     </p>
                   </div>
                 </div>
@@ -995,7 +1009,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                     type="button"
                     onClick={() => handleDismissSelfCheckin(sc.id)}
                     className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition cursor-pointer"
-                    title="रद्द करा"
+                    title="Dismiss"
                   >
                     ✕
                   </button>
@@ -1004,14 +1018,14 @@ Thank you for trusting Dr. Ghule Dental Care!
                     onClick={() => handleAdmitSelfCheckin(sc)}
                     className="flex-1 py-1.5 px-3 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-xs shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <span>ॲडमिट करा (Admit Patient) →</span>
+                    <span>Admit Patient →</span>
                   </button>
                 </div>
               </div>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* 2. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
