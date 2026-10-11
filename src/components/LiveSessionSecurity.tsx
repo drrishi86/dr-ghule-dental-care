@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Shield, ShieldAlert, Monitor, Smartphone, RefreshCw, XCircle } from "lucide-react";
+import { Shield, ShieldAlert, Monitor, Smartphone, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getCurrentUserSession } from "@/lib/clinicStore";
 
@@ -15,28 +15,36 @@ interface ActiveSessionItem {
 }
 
 export function LiveSessionSecurity() {
+  const [isClient, setIsClient] = useState(false);
   const [sessions, setSessions] = useState<ActiveSessionItem[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
-  const currentSession = getCurrentUserSession();
+  const [currentSession, setCurrentSession] = useState<any>(null);
 
-  // Helper to detect PC vs Mobile
+  // 1. SSR Guard: Only run once mounted in browser
+  useEffect(() => {
+    setIsClient(true);
+    setCurrentSession(getCurrentUserSession());
+  }, []);
+
   const getDeviceType = (): "PC" | "Mobile" => {
-    if (typeof window === "undefined") return "PC";
+    if (typeof window === "undefined" || typeof navigator === "undefined") return "PC";
     return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ? "Mobile" : "PC";
   };
 
-  // Helper to establish current unique session ID per tab/device
   const getSessionIdentifier = () => {
     if (typeof window === "undefined") return "sess_default";
-    let sid = sessionStorage.getItem("clinic_device_session_id");
-    if (!sid) {
-      sid = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-      sessionStorage.setItem("clinic_device_session_id", sid);
+    try {
+      let sid = sessionStorage.getItem("clinic_device_session_id");
+      if (!sid) {
+        sid = `sess_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        sessionStorage.setItem("clinic_device_session_id", sid);
+      }
+      return sid;
+    } catch {
+      return `sess_${Date.now()}`;
     }
-    return sid;
   };
 
-  // Check if session matches authorized whitelist
   const checkIsAuthorized = (name: string, role: string, devType: "PC" | "Mobile") => {
     const n = (name || "").toLowerCase();
     const r = (role || "").toLowerCase();
@@ -51,12 +59,17 @@ export function LiveSessionSecurity() {
     return false;
   };
 
-  // 1. Heartbeat pinger
+  // Heartbeat Pinger
   useEffect(() => {
+    if (!isClient) return;
+
     const sid = getSessionIdentifier();
     const devType = getDeviceType();
-    const userName = currentSession?.name || currentSession?.username || (currentSession?.role === "Dentist" ? "Dr. Hrishikesh Ghule" : "Reception Desk");
-    const role = currentSession?.role || "Dentist";
+    const userName =
+      currentSession?.name ||
+      currentSession?.username ||
+      (currentSession?.role === "dentist" ? "Dr. Hrishikesh Ghule" : "Reception Desk");
+    const role = currentSession?.role || "dentist";
     const isAuth = checkIsAuthorized(userName, role, devType);
 
     const pingHeartbeat = async () => {
@@ -67,21 +80,21 @@ export function LiveSessionSecurity() {
           .eq("id", sid)
           .maybeSingle();
 
-        // If this session has been remotely revoked, force log out
         if (data?.is_revoked) {
           alert("Security Alert: Your active session was remotely terminated by clinic admin.");
           localStorage.clear();
           sessionStorage.clear();
-          window.location.href = "/login";
+          window.location.href = "/";
           return;
         }
 
+        const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
         await supabase.from("clinic_active_sessions").upsert({
           id: sid,
           user_name: userName,
           role: role,
           device_type: devType,
-          browser: navigator.userAgent.includes("Chrome") ? "Chrome" : "Safari/Other",
+          browser: userAgent.includes("Chrome") ? "Chrome" : "Safari/Other",
           last_active: new Date().toISOString(),
           is_authorized: isAuth,
           is_revoked: false,
@@ -92,16 +105,17 @@ export function LiveSessionSecurity() {
     };
 
     pingHeartbeat();
-    const interval = setInterval(pingHeartbeat, 25000); // Send heartbeat every 25s
+    const interval = setInterval(pingHeartbeat, 25000);
 
     return () => clearInterval(interval);
-  }, [currentSession]);
+  }, [isClient, currentSession]);
 
-  // 2. Fetch and Subscribe to Live Active Sessions
+  // Fetch & Subscribe to Active Sessions
   useEffect(() => {
+    if (!isClient) return;
+
     const fetchActiveSessions = async () => {
       try {
-        // Only show sessions seen in the last 75 seconds
         const cutoff = new Date(Date.now() - 75000).toISOString();
         const { data } = await supabase
           .from("clinic_active_sessions")
@@ -119,21 +133,23 @@ export function LiveSessionSecurity() {
     fetchActiveSessions();
     const interval = setInterval(fetchActiveSessions, 15000);
 
-    // Realtime channel listener
     const channel = supabase
       .channel("active_sessions_tracker")
-      .on("postgres_changes", { event: "*", schema: "public", table: "clinic_active_sessions" }, () => {
-        fetchActiveSessions();
-      })
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "clinic_active_sessions" },
+        () => {
+          fetchActiveSessions();
+        }
+      )
       .subscribe();
 
     return () => {
       clearInterval(interval);
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [isClient]);
 
-  // Revoke session handler
   const handleRevokeSession = async (sessionId: string, userName: string) => {
     if (!confirm(`Are you sure you want to terminate and revoke access for: ${userName}?`)) return;
     try {
@@ -149,6 +165,15 @@ export function LiveSessionSecurity() {
       alert("Failed to revoke session.");
     }
   };
+
+  // If executing in SSR, render a clean placeholder
+  if (!isClient) {
+    return (
+      <div className="mx-2 mb-2 rounded-2xl border border-slate-200 bg-slate-50/90 p-2.5 text-xs">
+        <span className="font-extrabold text-[11px] text-slate-500">Live Sessions...</span>
+      </div>
+    );
+  }
 
   const hasUnauthorized = sessions.some((s) => !s.is_authorized);
 
@@ -207,7 +232,6 @@ export function LiveSessionSecurity() {
                 }`}
               >
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                  {/* Status Bulb */}
                   {!s.is_authorized ? (
                     <span className="size-2 rounded-full bg-rose-600 animate-pulse shrink-0" title="Unauthorized / Unwanted access" />
                   ) : (
@@ -230,7 +254,6 @@ export function LiveSessionSecurity() {
                   </div>
                 </div>
 
-                {/* Revoke button */}
                 <button
                   type="button"
                   onClick={() => handleRevokeSession(s.id, s.user_name)}
