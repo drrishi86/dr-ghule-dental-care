@@ -52,14 +52,18 @@ export function LiveSessionSecurity() {
     const n = (name || "").toLowerCase();
     const r = (role || "").toLowerCase();
 
+    // Whitelist rules:
+    // 1. Receptionist - PC
     if (r.includes("reception") && devType === "PC") return true;
+    // 2. Dr. Hrishikesh - PC or Mobile
     if (n.includes("hrishikesh") || r.includes("dentist")) return true;
+    // 3. Dr. Ashwini - Mobile
     if (n.includes("ashwini") && devType === "Mobile") return true;
 
     return false;
   };
 
-  // Heartbeat Pinger
+  // Heartbeat Pinger (Safe, silent catch)
   useEffect(() => {
     if (!mounted) return;
 
@@ -74,17 +78,19 @@ export function LiveSessionSecurity() {
 
     const pingHeartbeat = async () => {
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("clinic_active_sessions")
           .select("is_revoked")
           .eq("id", sid)
           .maybeSingle();
 
-        if (data?.is_revoked) {
-          alert("Security Alert: Session remotely revoked by clinic admin.");
-          localStorage.clear();
-          sessionStorage.clear();
-          window.location.href = "/";
+        if (!error && data?.is_revoked === true) {
+          alert("Security Notice: This active session was terminated by clinic admin.");
+          try {
+            sessionStorage.clear();
+            localStorage.removeItem("clinic_user_session");
+          } catch {}
+          window.location.reload();
           return;
         }
 
@@ -100,7 +106,7 @@ export function LiveSessionSecurity() {
           is_revoked: false,
         });
       } catch (err) {
-        console.error("Heartbeat error:", err);
+        // Silent catch: Never crash the layout if network blips
       }
     };
 
@@ -110,43 +116,49 @@ export function LiveSessionSecurity() {
     return () => clearInterval(interval);
   }, [mounted, currentUser]);
 
-  // Query & subscribe to active sessions
+  // Fetch & Subscribe
   useEffect(() => {
     if (!mounted) return;
+
+    let isSubscribed = true;
 
     const fetchActiveSessions = async () => {
       try {
         const cutoff = new Date(Date.now() - 75000).toISOString();
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("clinic_active_sessions")
           .select("*")
           .gte("last_active", cutoff)
           .eq("is_revoked", false)
           .order("last_active", { ascending: false });
 
-        if (data) setSessions(data as ActiveSessionItem[]);
-      } catch (e) {
-        console.error(e);
-      }
+        if (!error && data && isSubscribed) {
+          setSessions(data as ActiveSessionItem[]);
+        }
+      } catch {}
     };
 
     fetchActiveSessions();
     const interval = setInterval(fetchActiveSessions, 15000);
 
-    const channel = supabase
-      .channel("active_sessions_tracker")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "clinic_active_sessions" },
-        () => {
-          fetchActiveSessions();
-        }
-      )
-      .subscribe();
+    let channel: any;
+    try {
+      channel = supabase
+        .channel("active_sessions_tracker")
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "clinic_active_sessions" },
+          () => {
+            fetchActiveSessions();
+          }
+        )
+        .subscribe();
+    } catch {}
 
     return () => {
+      isSubscribed = false;
       clearInterval(interval);
-      supabase.removeChannel(channel);
+      if (channel) supabase.removeChannel(channel);
     };
   }, [mounted]);
 
@@ -159,16 +171,12 @@ export function LiveSessionSecurity() {
         .eq("id", sessionId);
 
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      alert("Session revoked.");
     } catch (e) {
-      console.error(e);
       alert("Failed to revoke session.");
     }
   };
 
-  if (!mounted) {
-    return null;
-  }
+  if (!mounted) return null;
 
   const hasUnauthorized = sessions.some((s) => !s.is_authorized);
 
