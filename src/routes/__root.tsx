@@ -5,6 +5,7 @@ import {
   createRootRouteWithContext,
   useRouter,
   useNavigate,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
@@ -24,7 +25,6 @@ import {
   Sparkles,
   Command,
 } from "lucide-react";
-
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth";
@@ -68,7 +68,6 @@ function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
-
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -209,7 +208,6 @@ function GlobalSpotlightSearch() {
     localStorage.setItem("clinic_active_patient_id", patient.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsOpen(false);
-
     if (destination) {
       navigate({ to: destination as any });
     }
@@ -263,7 +261,6 @@ function GlobalSpotlightSearch() {
             <X className="size-4" />
           </button>
         </div>
-
         <div className="max-h-80 overflow-y-auto p-2 space-y-1">
           {filteredPatients.length === 0 ? (
             <div className="py-8 text-center text-slate-400 font-medium">
@@ -299,7 +296,6 @@ function GlobalSpotlightSearch() {
                       </div>
                     </div>
                   </div>
-
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       type="button"
@@ -351,7 +347,6 @@ function GlobalSpotlightSearch() {
             })
           )}
         </div>
-
         <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 text-[10px] text-slate-400 font-medium">
           <span className="flex items-center gap-1">
             <kbd className="px-1 py-0.5 rounded bg-slate-200 text-slate-700 font-mono font-bold">↑</kbd>
@@ -370,6 +365,17 @@ function GlobalSpotlightSearch() {
 }
 
 function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
+  // चालू URL तपासणे: जर रुग्ण /self-registration वर असेल तर थेट बायपास करा!
+  const routerState = useRouterState();
+  const currentPath = routerState.location.pathname;
+  const isPublicRoute =
+    currentPath === "/self-registration" ||
+    currentPath.startsWith("/self-registration");
+
+  if (isPublicRoute) {
+    return <>{children}</>;
+  }
+
   const [isUnlocked, setIsUnlocked] = useState<boolean | null>(null);
   const [enteredPass, setEnteredPass] = useState("");
   const [passError, setPassError] = useState(false);
@@ -389,7 +395,6 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
     e.preventDefault();
     const adminPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
     const staffPass = localStorage.getItem(STAFF_PIN_KEY) || "CLINIC123";
-
     if (enteredPass.trim() === adminPass.trim() || enteredPass.trim() === staffPass.trim()) {
       sessionStorage.setItem(CLINIC_ACCESS_TOKEN_KEY, "true");
       setIsUnlocked(true);
@@ -417,7 +422,6 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
           <div className="size-16 rounded-2xl bg-blue-600/10 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto shadow-inner">
             <Lock className="size-8" />
           </div>
-
           <div>
             <h1 className="text-xl font-extrabold tracking-tight text-white">
               Dr. Ghule Dental Care & Root Canal Centre
@@ -426,7 +430,6 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
               Private Clinical Software · Authorized Practice Access Only
             </p>
           </div>
-
           <form onSubmit={handleUnlock} className="space-y-4 text-left">
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
@@ -446,14 +449,12 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
                 className="w-full rounded-2xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-sm text-white outline-none focus:border-blue-500 transition-colors tracking-widest font-mono"
               />
             </div>
-
             {passError && (
               <div className="flex items-center gap-1.5 text-rose-400 text-xs font-bold bg-rose-500/10 border border-rose-500/20 p-2.5 rounded-xl">
                 <AlertCircle className="size-4 shrink-0" />
                 <span>Incorrect credentials. Unauthorized access prohibited.</span>
               </div>
             )}
-
             <button
               type="submit"
               className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 py-3 text-xs font-extrabold text-white shadow-lg shadow-blue-600/20 transition-all cursor-pointer"
@@ -477,7 +478,6 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
-
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
