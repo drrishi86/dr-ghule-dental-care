@@ -306,9 +306,6 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  // ==========================================
-  // CENTRALIZED DISPATCH TEMPLATES FOR THE HUB
-  // ==========================================
   const sendHubWelcomeMessage = (patient: Patient) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
     const regDate = patient.createdAt
@@ -1079,8 +1076,9 @@ Thank you for trusting Dr. Ghule Dental Care!
       {/* ============================================================== */}
       {/* 4. CENTRALIZED PATIENT WHATSAPP COMMUNICATIONS HUB (DRAWER) */}
       {/* ============================================================== */}
+      {/* Set z-[70] so that it always opens on top of the Profile Dossier (z-50) */}
       {whatsAppHubPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans animate-in fade-in zoom-in-95">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1317,6 +1315,19 @@ Thank you for trusting Dr. Ghule Dental Care!
                         ? `${(viewingPatientProfile as any).referredBy || "Referred"}: ${(viewingPatientProfile as any).doctorName}` 
                         : ((viewingPatientProfile as any).referredBy || "Self")}
                     </span>
+
+                    {/* RESTORED 1-CLICK DIRECT GRATITUDE BUTTON */}
+                    {(viewingPatientProfile as any).doctorName && (
+                      <button
+                        type="button"
+                        onClick={() => sendHubReferralGratitude(viewingPatientProfile)}
+                        className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
+                        title="Send Direct Referral Gratitude via WhatsApp"
+                      >
+                        <WhatsAppIcon className="size-3" />
+                        <span>Send Gratitude</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
