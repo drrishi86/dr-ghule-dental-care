@@ -95,12 +95,7 @@ const playMedicalAlertChime = () => {
 
 // Client-Only Safe Wrapper for LiveSessionSecurity
 function ClientOnlySecurity() {
-  const [isClient, setIsClient] = useState(false);
-  useEffect(() => {
-    setIsClient(true);
-  }, []);
-  if (!isClient) return null;
-  return <LiveSessionSecurity />;
+  return null;
 }
 
 export function AuthenticatedLayout() {
