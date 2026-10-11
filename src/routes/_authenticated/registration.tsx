@@ -306,6 +306,20 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
+  // WhatsApp Dispatch Actions
+  const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
+    const targetEntity = refType === "Doctor"
+      ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
+      : (refDoctorName || "Friend / Colleague");
+    const message = renderWhatsAppTemplate("referral_gratitude", {
+      referrerName: targetEntity,
+      patientName: patientName,
+      phone: "+91 90678 01333"
+    });
+    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
   const sendHubWelcomeMessage = (patient: Patient) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
     const regDate = patient.createdAt
@@ -378,16 +392,7 @@ Thank you for trusting Dr. Ghule Dental Care!
   const sendHubReferralGratitude = (patient: Patient) => {
     const rawDocName = (patient as any).doctorName || "";
     const refRole = (patient as any).referredBy || "Referrer";
-    const targetEntity = refRole === "Doctor"
-      ? (rawDocName?.toLowerCase().startsWith("dr") ? rawDocName : `Dr. ${rawDocName}`)
-      : (rawDocName || "Friend / Colleague");
-    const message = renderWhatsAppTemplate("referral_gratitude", {
-      referrerName: targetEntity,
-      patientName: patient.name,
-      phone: "+91 90678 01333"
-    });
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    handleSendReferralGratitudeWhatsApp(patient.name, refRole, rawDocName);
   };
 
   const sendHubFollowUpReminder = (patient: Patient) => {
@@ -974,11 +979,21 @@ Thank you for trusting Dr. Ghule Dental Care!
                             </div>
                           )}
                           
+                          {/* SEPARATE GRATITUDE SHORTCUT RESTORED UNDER PROFILE COLUMN */}
                           {hasReferrer && (
-                            <div className="pt-0.5">
+                            <div className="pt-1 flex items-center gap-1.5 flex-wrap">
                               <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
                                 Ref: {refRole === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
                               </span>
+                              <button
+                                type="button"
+                                onClick={() => handleSendReferralGratitudeWhatsApp(p.name, refRole, rawDocName)}
+                                className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-md px-2 py-0.5 cursor-pointer shadow-2xs transition hover:scale-105"
+                                title={`Forward Thank-You Gratitude to ${rawDocName} via WhatsApp`}
+                              >
+                                <WhatsAppIcon className="size-3" />
+                                <span>Send Gratitude</span>
+                              </button>
                             </div>
                           )}
                         </div>
@@ -1031,6 +1046,11 @@ Thank you for trusting Dr. Ghule Dental Care!
                             Settled
                           </span>
                         )}
+                      
+                            <CheckCircle className="size-3" />
+                            Settled
+                          </span>
+                        )}
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
@@ -1076,7 +1096,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       {/* ============================================================== */}
       {/* 4. CENTRALIZED PATIENT WHATSAPP COMMUNICATIONS HUB (DRAWER) */}
       {/* ============================================================== */}
-      {/* Set z-[70] so that it always opens on top of the Profile Dossier (z-50) */}
+      {/* Elevated z-[70] so that it always floats on top of the Profile Dossier (z-50) */}
       {whatsAppHubPatient && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans animate-in fade-in zoom-in-95">
@@ -1316,7 +1336,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                         : ((viewingPatientProfile as any).referredBy || "Self")}
                     </span>
 
-                    {/* RESTORED 1-CLICK DIRECT GRATITUDE BUTTON */}
+                    {/* RESTORED 1-CLICK DIRECT GRATITUDE BUTTON IN DOSSIER */}
                     {(viewingPatientProfile as any).doctorName && (
                       <button
                         type="button"
@@ -1755,7 +1775,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                     type="date"
                     value={dob}
                     onChange={(e) => handleDobChange(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
@@ -1775,7 +1795,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                         setAge(Number(cleaned) || 0);
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono font-bold"
                   />
                 </div>
                 <div>
