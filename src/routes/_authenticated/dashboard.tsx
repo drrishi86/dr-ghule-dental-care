@@ -458,7 +458,6 @@ export function DashboardView() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  // 1-CLICK DYNAMIC WHATSAPP GENTLE DUE REMINDER DISPATCHER
   const handleShareDueReminderWhatsApp = (pat: Patient) => {
     const cleanPhone = (pat.mobile || "").replace(/\D/g, "");
     const dueAmt = Number(pat.outstandingBalance || 0);
@@ -1290,7 +1289,6 @@ For any receipt inquiries or appointments, please contact our helpline.
                       </td>
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5 justify-end">
-                          {/* 1-CLICK GENTLE DUE REMINDER VIA WHATSAPP */}
                           <button
                             type="button"
                             onClick={() => handleShareDueReminderWhatsApp(p)}
@@ -1300,8 +1298,6 @@ For any receipt inquiries or appointments, please contact our helpline.
                             <WhatsAppIcon className="size-3" />
                             <span>Remind</span>
                           </button>
-
-                          {/* DIRECT BILLING LEDGER SHORTCUT */}
                           <button
                             type="button"
                             onClick={() => handleOpenPatientLedger(p.id)}
