@@ -2,9 +2,9 @@ name: Automated Nightly Database Backup
 
 on:
   schedule:
-    # दररोज रात्री 18:30 UTC ला चालेल (म्हणजे भारतीय प्रमाणवेळेनुसार मध्यरात्री 12:00 AM IST)
+    # दररोज रात्री 18:30 UTC (भारतीय वेळेनुसार मध्यरात्री 12:00 AM IST)
     - cron: '30 18 * * *'
-  workflow_dispatch: # चाचणीसाठी तुम्ही मॅन्युअली एका क्लिकवर 'Run' देखील करू शकता
+  workflow_dispatch:
 
 jobs:
   backup:
@@ -16,47 +16,66 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 20
 
       - name: Install Supabase Client
         run: npm install @supabase/supabase-js
 
-      - name: Run Snapshot & Export Data
+      - name: Export Database Snapshot
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: |
-          node -e "
-          const { createClient } = require('@supabase/supabase-js');
-          const fs = require('fs');
+          node --input-type=module -e "
+          import { createClient } from '@supabase/supabase-js';
+          import fs from 'fs';
 
-          const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+          const supabaseUrl = process.env.SUPABASE_URL;
+          const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-          async function backupDatabase() {
+          if (!supabaseUrl || !supabaseKey) {
+            console.error('Missing Supabase credentials in GitHub Secrets!');
+            process.exit(1);
+          }
+
+          const supabase = createClient(supabaseUrl, supabaseKey);
+
+          async function runBackup() {
             const timestamp = new Date().toISOString().slice(0, 10);
             const tables = ['patients', 'patient_self_checkins', 'clinic_settings'];
-            const fullBackup = { backup_date: new Date().toISOString(), tables: {} };
+            const fullBackup = {
+              clinic: 'Dr. Ghule Dental Care & Root Canal Centre',
+              backup_date: new Date().toISOString(),
+              tables: {}
+            };
 
             for (const table of tables) {
-              const { data, error } = await supabase.from(table).select('*');
-              if (!error) {
-                fullBackup.tables[table] = data;
-              } else {
-                console.error('Error backing up table ' + table, error);
+              try {
+                const { data, error } = await supabase.from(table).select('*');
+                if (!error) {
+                  fullBackup.tables[table] = data || [];
+                  console.log('Backed up ' + table + ': ' + (data ? data.length : 0) + ' records');
+                } else {
+                  console.warn('Notice for table ' + table + ':', error.message);
+                  fullBackup.tables[table] = [];
+                }
+              } catch (err) {
+                console.warn('Skipped table ' + table + ':', err.message);
+                fullBackup.tables[table] = [];
               }
             }
 
             const fileName = 'clinic_backup_' + timestamp + '.json';
             fs.writeFileSync(fileName, JSON.stringify(fullBackup, null, 2));
-            console.log('Backup successfully created: ' + fileName);
+            console.log('Successfully written backup file: ' + fileName);
           }
 
-          backupDatabase();
+          runBackup();
           "
 
-      - name: Upload Backup to Secure GitHub Artifacts (30 Days Retention)
+      - name: Upload Backup to Secure GitHub Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: clinic-nightly-backup-${{ github.sha }}
+          name: clinic-nightly-backup
           path: clinic_backup_*.json
           retention-days: 30
