@@ -405,10 +405,13 @@ export function ExpensesView() {
   };
 
   const confirmDelete = async () => {
-    if (adminPasswordInput !== "ADMIN123") {
-      setPasswordError("Incorrect owner password. Authorization failed.");
-      return;
-    }
+  const activeAdminPassword = 
+    localStorage.getItem("clinic_admin_password") || "ADMIN123";
+
+  if (adminPasswordInput !== activeAdminPassword) {
+    setPasswordError("Incorrect owner password. Authorization failed.");
+    return;
+  }
 
     if (deleteTargetId) {
       const updated = expenses.filter((e) => e.id !== deleteTargetId);

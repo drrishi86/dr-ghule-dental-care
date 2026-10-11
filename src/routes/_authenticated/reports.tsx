@@ -44,7 +44,7 @@ export const Route = createFileRoute("/_authenticated/reports")({
 // Self-contained same-day encounter resolver fallback
 function getSameDayReportIdFallback(reports: PatientReport[], patientId: string): string | null {
   if (!patientId) return null;
-  const todayStr = new Date().toLocaleDateString("en-IN");
+  const todayStr = new Date().toISOString().split("T")[0];
   const existing = reports.find(
     (r) => String(r.patientId) === String(patientId) && r.date === todayStr
   );
@@ -273,7 +273,7 @@ export function ReportsPage() {
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "",
-      date: new Date().toLocaleDateString("en-IN"),
+      date: new Date().toISOString().split("T")[0],
       reportType,
       notes: reportNotes.trim(),
       fileUrls: uploadedFiles.map((f) => f.url),

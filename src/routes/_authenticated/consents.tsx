@@ -244,7 +244,7 @@ export function ConsentsPage() {
         patientId: pat.id,
         patientName: pat.name,
         registrationId: pat.registrationId,
-        date: new Date().toLocaleDateString("en-IN"),
+        date: new Date().toISOString().split("T")[0],
         procedureName: selectedForm.name,
         pdfFileName: selectedForm.filename,
         signatureData,

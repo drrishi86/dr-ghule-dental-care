@@ -321,7 +321,7 @@ export function RegistrationPage() {
   };
 
   const sendHubWelcomeMessage = (patient: Patient) => {
-    const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
+    const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
     const regDate = patient.createdAt
       ? new Date(patient.createdAt).toLocaleDateString("en-IN", {
           day: "2-digit",
@@ -344,7 +344,7 @@ export function RegistrationPage() {
   };
 
   const sendHubLedgerStatement = (patient: Patient) => {
-    const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
+    const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
     const dueAmt = Number(patient.outstandingBalance || 0);
     const regId = patient.registrationId || "—";
     const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmt}&cu=INR&tn=${encodeURIComponent(`${regId}-DUE`)}`;
@@ -396,7 +396,7 @@ Thank you for trusting Dr. Ghule Dental Care!
   };
 
   const sendHubFollowUpReminder = (patient: Patient) => {
-    const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
+    const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
     const dateStr = (patient as any).followUpDate || "Scheduled Date";
     const purposeText = (patient as any).followUpNotes || "Follow-up evaluation & clinical review";
 

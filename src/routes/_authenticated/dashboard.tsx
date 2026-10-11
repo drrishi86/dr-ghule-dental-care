@@ -418,7 +418,7 @@ export function DashboardView() {
 
   const handleShareFollowUpWhatsApp = (appt: AppointmentRecord) => {
     const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
-    const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "");
+    const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "").slice(-10);
     const isOverdue = isFollowUpMissed(appt);
     const purposeText = isOverdue ? `Missed: ${appt.notes || "Dental follow-up"}` : (appt.notes || "Dental follow-up");
     
@@ -440,7 +440,7 @@ export function DashboardView() {
 
   const handleShareAppointmentConfirmationWhatsApp = (appt: AppointmentRecord) => {
     const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
-    const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "");
+    const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "").slice(-10);
     const message = renderWhatsAppTemplate("appointment_confirmation", {
       patientName: appt.patientName || "Patient",
       date: appt.date || "—",
