@@ -40,6 +40,7 @@ import {
   Radio,
   Settings,
   Sparkle,
+  Tag,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -384,8 +385,13 @@ function ClinicalRecordsClientOnly() {
   const [dentitionType, setDentitionType] = useState<"Adult" | "Deciduous" | "Mixed">("Adult");
   const [maxillaArchState, setMaxillaArchState] = useState<"Dentulous" | "Edentulous">("Dentulous");
   const [mandibleArchState, setMandibleArchState] = useState<"Dentulous" | "Edentulous">("Dentulous");
+  
+  // Permanent Chart Data vs. Temporary Multi-Select Batch Basket
   const [odontogramData, setOdontogramData] = useState<Record<string, any>>({});
   const [activeTooth, setActiveTooth] = useState<number | null>(null);
+  const [batchSelectedTeeth, setBatchSelectedTeeth] = useState<number[]>([]);
+  const [isBatchMode, setIsBatchMode] = useState(false);
+
   const [manualToothInput, setManualToothInput] = useState("");
   const [iopaToothInput, setIopaToothInput] = useState("");
   const [iopaTeeth, setIopaTeeth] = useState<string[]>([]);
@@ -504,6 +510,8 @@ function ClinicalRecordsClientOnly() {
       
       const keys = Object.keys(oData);
       setActiveTooth(keys.length > 0 ? Number(keys[0]) : null);
+      setBatchSelectedTeeth([]);
+      setIsBatchMode(false);
       
       if (rec.dentitionType === "Edentulous") {
         setMaxillaArchState("Edentulous");
@@ -600,6 +608,8 @@ function ClinicalRecordsClientOnly() {
       setOdontogramData({});
       broadcastChartedTeeth({});
       setActiveTooth(null);
+      setBatchSelectedTeeth([]);
+      setIsBatchMode(false);
       setManualToothInput("");
       setIopaTeeth([]);
       setSelectedRadiographs([]);
@@ -735,127 +745,151 @@ function ClinicalRecordsClientOnly() {
     setDiagnosisList(diagnosisList.filter((d) => d !== diag));
   };
 
-  const handleAddConditionTagToTooth = (tag: string) => {
-    if (!activeTooth) return;
-    const currentNotes = odontogramData[activeTooth.toString()]?.notes || "";
+  // Add condition to an individual tooth
+  const handleAddConditionTagToTooth = (toothNo: number, tag: string) => {
+    const key = toothNo.toString();
+    const existing = odontogramData[key] || { selected: true, tender: false, cariousSurfaces: [], notes: "" };
+    const currentNotes = existing.notes || "";
     const noteItems = currentNotes ? currentNotes.split(", ").map((s: string) => s.trim()) : [];
     if (!noteItems.includes(tag)) {
-      const updated = noteItems.length > 0 ? `${currentNotes}, ${tag}` : tag;
-      handleUpdateToothField(activeTooth, "notes", updated);
+      const updatedNotes = noteItems.length > 0 ? `${currentNotes}, ${tag}` : tag;
+      const updatedData = {
+        ...odontogramData,
+        [key]: { ...existing, selected: true, notes: updatedNotes },
+      };
+      setOdontogramData(updatedData);
+      broadcastChartedTeeth(updatedData);
     }
   };
 
-  const handleRemoveConditionTagFromTooth = (tagToRemove: string) => {
-    if (!activeTooth) return;
-    const currentNotes = odontogramData[activeTooth.toString()]?.notes || "";
-    const updated = currentNotes
+  // Remove a condition tag from an individual tooth
+  const handleRemoveConditionTagFromTooth = (toothNo: number, tagToRemove: string) => {
+    const key = toothNo.toString();
+    const existing = odontogramData[key];
+    if (!existing) return;
+    const currentNotes = existing.notes || "";
+    const updatedNotes = currentNotes
       .split(", ")
       .map((s: string) => s.trim())
       .filter((s: string) => s !== tagToRemove)
       .join(", ");
-    handleUpdateToothField(activeTooth, "notes", updated);
+    
+    // If no notes, carious surfaces, or tenderness remain, unselect tooth
+    const shouldKeep = updatedNotes || existing.tender || (existing.cariousSurfaces && existing.cariousSurfaces.length > 0);
+    let updatedData = { ...odontogramData };
+    if (!shouldKeep) {
+      delete updatedData[key];
+    } else {
+      updatedData[key] = { ...existing, notes: updatedNotes };
+    }
+    setOdontogramData(updatedData);
+    broadcastChartedTeeth(updatedData);
+  };
+
+  // Remove a condition from ALL teeth in that condition group badge
+  const handleRemoveConditionFromAllTeeth = (conditionTag: string) => {
+    if (!confirm(`Remove "${conditionTag}" from all assigned teeth?`)) return;
+    let updatedData = { ...odontogramData };
+    Object.keys(updatedData).forEach((k) => {
+      const existing = updatedData[k];
+      if (existing?.notes && existing.notes.includes(conditionTag)) {
+        const remaining = existing.notes
+          .split(", ")
+          .map((s: string) => s.trim())
+          .filter((s: string) => s !== conditionTag)
+          .join(", ");
+        const shouldKeep = remaining || existing.tender || (existing.cariousSurfaces && existing.cariousSurfaces.length > 0);
+        if (!shouldKeep) {
+          delete updatedData[k];
+        } else {
+          updatedData[k] = { ...existing, notes: remaining };
+        }
+      }
+    });
+    setOdontogramData(updatedData);
+    broadcastChartedTeeth(updatedData);
   };
 
   const handleDeleteMasterToothCondition = (cond: string) => {
     setToothConditionsMaster(toothConditionsMaster.filter((c) => c !== cond));
-    if (activeTooth) handleRemoveConditionTagFromTooth(cond);
+    if (activeTooth) handleRemoveConditionTagFromTooth(activeTooth, cond);
   };
 
   const handleSaveAsTypeCondition = () => {
     const trimmed = toothConditionSearch.trim();
     if (!trimmed) return;
     if (!toothConditionsMaster.includes(trimmed)) setToothConditionsMaster([...toothConditionsMaster, trimmed]);
-    handleAddConditionTagToTooth(trimmed);
+    if (activeTooth) handleAddConditionTagToTooth(activeTooth, trimmed);
     setToothConditionSearch("");
   };
 
-  // RANDOM MULTI-TOOTH SELECTION & BATCH ACTION HANDLERS
-  const handleSelectTeethBatch = (teethGroup: "upper" | "lower" | "anteriors" | "all" | "clear") => {
-    let updatedData = { ...odontogramData };
-    if (teethGroup === "clear") {
-      setOdontogramData({});
-      broadcastChartedTeeth({});
-      setActiveTooth(null);
+  // MULTI-TOOTH BATCH STAMPING ENGINE
+  const handleBatchStampCondition = (conditionTag: string) => {
+    if (batchSelectedTeeth.length === 0) {
+      alert("Please select one or more teeth on the arch first.");
       return;
     }
 
-    let targetTeeth: number[] = [];
-    if (teethGroup === "upper") {
-      targetTeeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2];
-    } else if (teethGroup === "lower") {
-      targetTeeth = [...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
-    } else if (teethGroup === "anteriors") {
-      targetTeeth = [13, 12, 11, 21, 22, 23, 43, 42, 41, 31, 32, 33];
-    } else if (teethGroup === "all") {
-      targetTeeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2, ...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
-    }
-
-    targetTeeth.forEach((t) => {
+    let updatedData = { ...odontogramData };
+    batchSelectedTeeth.forEach((t) => {
       const k = t.toString();
-      if (!updatedData[k]) {
-        updatedData[k] = { selected: true, tender: false, cariousSurfaces: [], notes: "" };
-      } else {
-        updatedData[k] = { ...updatedData[k], selected: true };
-      }
-    });
-
-    setOdontogramData(updatedData);
-    broadcastChartedTeeth(updatedData);
-    if (targetTeeth.length > 0) setActiveTooth(targetTeeth[0]);
-  };
-
-  // Apply condition tag to all currently selected random teeth
-  const handleBatchApplyCondition = (conditionTag: string) => {
-    const selectedKeys = Object.keys(odontogramData).filter((k) => odontogramData[k]?.selected);
-    if (selectedKeys.length === 0) {
-      alert("No teeth selected. Please click on teeth in the arch first to select them.");
-      return;
-    }
-
-    let updatedData = { ...odontogramData };
-    selectedKeys.forEach((k) => {
-      const existingNotes = updatedData[k]?.notes || "";
-      const noteItems = existingNotes ? existingNotes.split(", ").map((s: string) => s.trim()) : [];
+      const existing = updatedData[k] || { selected: true, tender: false, cariousSurfaces: [], notes: "" };
+      const currentNotes = existing.notes || "";
+      const noteItems = currentNotes ? currentNotes.split(", ").map((s: string) => s.trim()) : [];
       if (!noteItems.includes(conditionTag)) {
-        const newNotes = noteItems.length > 0 ? `${existingNotes}, ${conditionTag}` : conditionTag;
-        updatedData[k] = { ...updatedData[k], notes: newNotes };
+        const newNotes = noteItems.length > 0 ? `${currentNotes}, ${conditionTag}` : conditionTag;
+        updatedData[k] = { ...existing, selected: true, notes: newNotes };
       }
     });
 
     setOdontogramData(updatedData);
     broadcastChartedTeeth(updatedData);
+    // Clear batch basket after stamping so next selection is clean
+    setBatchSelectedTeeth([]);
   };
 
-  // Order IOPA for all selected teeth at once
-  const handleBatchOrderIopa = () => {
-    const selectedKeys = Object.keys(odontogramData).filter((k) => odontogramData[k]?.selected);
-    if (selectedKeys.length === 0) {
-      alert("No teeth selected. Please click on teeth first.");
+  const handleBatchSelectArch = (arch: "upper" | "lower" | "anteriors" | "all" | "clear") => {
+    if (arch === "clear") {
+      setBatchSelectedTeeth([]);
       return;
     }
-    const combined = Array.from(new Set([...iopaTeeth, ...selectedKeys]));
-    setIopaTeeth(combined);
+    let teeth: number[] = [];
+    if (arch === "upper") teeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2];
+    else if (arch === "lower") teeth = [...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
+    else if (arch === "anteriors") teeth = [13, 12, 11, 21, 22, 23, 43, 42, 41, 31, 32, 33];
+    else if (arch === "all") teeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2, ...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
+
+    setBatchSelectedTeeth(Array.from(new Set([...batchSelectedTeeth, ...teeth])));
+    setIsBatchMode(true);
   };
 
-  // Multiple random tooth clicking: toggle selection without clearing others
+  // Tooth Click Handling:
+  // In Batch Mode: Toggle tooth in/out of batch basket
+  // In Single Focus Mode: Focus that tooth in inspector
   const handleToothClick = (toothNo: number) => {
-    const key = toothNo.toString();
-    const existing = odontogramData[key];
-    let updatedData = { ...odontogramData };
-    if (existing && existing.selected) {
-      delete updatedData[key];
-      setOdontogramData(updatedData);
-      broadcastChartedTeeth(updatedData);
-      const remainingKeys = Object.keys(updatedData).filter((k) => updatedData[k]?.selected);
-      setActiveTooth(remainingKeys.length > 0 ? Number(remainingKeys[remainingKeys.length - 1]) : null);
+    if (isBatchMode) {
+      if (batchSelectedTeeth.includes(toothNo)) {
+        setBatchSelectedTeeth(batchSelectedTeeth.filter((t) => t !== toothNo));
+      } else {
+        setBatchSelectedTeeth([...batchSelectedTeeth, toothNo]);
+      }
     } else {
-      updatedData = {
-        ...odontogramData,
-        [key]: { selected: true, tender: false, cariousSurfaces: [], notes: "" },
-      };
-      setOdontogramData(updatedData);
-      broadcastChartedTeeth(updatedData);
-      setActiveTooth(toothNo);
+      const key = toothNo.toString();
+      const existing = odontogramData[key];
+      if (activeTooth === toothNo) {
+        // Toggle tender or deselect if double clicked
+        setActiveTooth(null);
+      } else {
+        if (!existing) {
+          const updated = {
+            ...odontogramData,
+            [key]: { selected: true, tender: false, cariousSurfaces: [], notes: "" },
+          };
+          setOdontogramData(updated);
+          broadcastChartedTeeth(updated);
+        }
+        setActiveTooth(toothNo);
+      }
     }
   };
 
@@ -1135,13 +1169,16 @@ function ClinicalRecordsClientOnly() {
     );
   });
   const renderToothCircle = (t: number, isDeciduous: boolean = false) => {
-    const isSel = odontogramData[t.toString()]?.selected;
+    const isCharted = odontogramData[t.toString()]?.selected;
     const isTender = odontogramData[t.toString()]?.tender;
     const hasIopa = iopaTeeth.includes(t.toString());
-    const isActive = activeTooth === t;
+    const isFocused = activeTooth === t;
+    const isInBatch = batchSelectedTeeth.includes(t);
+
     const baseColorClass = isDeciduous
       ? "bg-purple-50 text-purple-900 border-purple-300 hover:border-purple-600"
       : "bg-sky-50 text-sky-900 border-sky-300 hover:border-sky-600";
+
     return (
       <div key={t} className="relative">
         <button
@@ -1149,15 +1186,21 @@ function ClinicalRecordsClientOnly() {
           onClick={() => handleToothClick(t)}
           title={`Tooth FDI #${t} (${isDeciduous ? "Deciduous" : "Adult"})`}
           className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${
-            isActive ? "ring-2 ring-primary ring-offset-1 scale-105" : ""
+            isFocused
+              ? "ring-2 ring-primary ring-offset-1 scale-105"
+              : isInBatch
+              ? "ring-2 ring-amber-500 ring-offset-1 scale-105 bg-amber-400 text-white border-amber-600 shadow-sm"
+              : ""
           } ${
             isTender
               ? "bg-red-500 text-white border-red-600 shadow-xs"
-              : isSel
+              : isCharted && !isInBatch
               ? isDeciduous
                 ? "bg-purple-600 text-white border-purple-700 shadow-xs"
-                : "bg-amber-500 text-white border-amber-600 shadow-xs"
-              : baseColorClass
+                : "bg-indigo-600 text-white border-indigo-700 shadow-xs"
+              : !isInBatch
+              ? baseColorClass
+              : ""
           }`}
         >
           {t}
@@ -1184,6 +1227,20 @@ function ClinicalRecordsClientOnly() {
   const filteredToothConditions = toothConditionsMaster.filter((c) =>
     c.toLowerCase().includes(toothConditionSearch.toLowerCase())
   );
+
+  // Grouped Conditions Map: { "Missing": [14, 15, 16], "Root Piece": [36], "Caries": [43] }
+  const groupedConditionsMap = useMemo(() => {
+    const map: Record<string, number[]> = {};
+    selectedTeethList.forEach((t) => {
+      const notes = odontogramData[t.toString()]?.notes || "";
+      const tags = notes.split(", ").map((s: string) => s.trim()).filter(Boolean);
+      tags.forEach((tag: string) => {
+        if (!map[tag]) map[tag] = [];
+        if (!map[tag].includes(t)) map[tag].push(t);
+      });
+    });
+    return map;
+  }, [odontogramData, selectedTeethList]);
 
   const activeEp = episodes.find(e => e.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
@@ -2054,10 +2111,12 @@ function ClinicalRecordsClientOnly() {
                   </div>
                 </div>
               )}
-              {/* TAB 2: FDI ODONTOGRAM WITH RANDOM MULTI-TOOTH BATCH SELECTION (MESSAGE REMOVED) */}
+              {/* TAB 2: FDI ODONTOGRAM WITH MULTI-TOOTH BATCH STAMPING & GROUP BADGES */}
               {examActiveTab === "odontogram" && (
                 <div className="space-y-4">
                   <div className="rounded-2xl border border-border bg-white p-5 space-y-4 shadow-xs">
+                    
+                    {/* Header with Arch Controls & Clean Edentulous Checkboxes (No extra notification message) */}
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4 gap-3">
                       <div>
                         <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
@@ -2067,7 +2126,7 @@ function ClinicalRecordsClientOnly() {
                           Intraoral Examination — Hard Tissue Odontogram & Arch Status
                         </h3>
                         <p className="text-[11px] text-slate-500 mt-1 font-medium">
-                          Click any random teeth (e.g. 11, 16, 36, 24, 45) to select and group them under common conditions.
+                          Select single teeth for surface inspection, or toggle Multi-Tooth Batch to stamp common conditions across random teeth.
                         </p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2.5">
@@ -2126,60 +2185,75 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </div>
                     </div>
-                    
-                    {/* Visual Indicator Legend & Batch Buttons */}
-                    <div className="flex items-center justify-between bg-slate-50 p-2 rounded-xl border border-slate-200 flex-wrap gap-2">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider mr-1">Batch Select:</span>
-                        <button type="button" onClick={() => handleSelectTeethBatch("upper")} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 font-bold text-[10px] hover:bg-blue-50 cursor-pointer shadow-2xs">
-                          Upper Arch
+
+                    {/* Mode Selector & Quick Batch Buttons */}
+                    <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-200 flex-wrap gap-2.5">
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsBatchMode(false);
+                            setBatchSelectedTeeth([]);
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5 ${
+                            !isBatchMode
+                              ? "bg-indigo-600 text-white shadow-xs"
+                              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          <span>🎯 Single Tooth Focus</span>
                         </button>
-                        <button type="button" onClick={() => handleSelectTeethBatch("lower")} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 font-bold text-[10px] hover:bg-blue-50 cursor-pointer shadow-2xs">
-                          Lower Arch
-                        </button>
-                        <button type="button" onClick={() => handleSelectTeethBatch("anteriors")} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-50 cursor-pointer shadow-2xs">
-                          Anteriors
-                        </button>
-                        <button type="button" onClick={() => handleSelectTeethBatch("all")} className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] hover:bg-slate-100 cursor-pointer shadow-2xs">
-                          All 32 Teeth
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsBatchMode(true);
+                            setActiveTooth(null);
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5 ${
+                            isBatchMode
+                              ? "bg-amber-500 text-white shadow-xs"
+                              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          <Sparkle className="size-3.5" />
+                          <span>✨ Multi-Tooth Batch Stamping</span>
+                          {batchSelectedTeeth.length > 0 && (
+                            <span className="ml-1 px-1.5 py-0.2 rounded-full bg-white text-amber-700 text-[10px] font-black">
+                              {batchSelectedTeeth.length}
+                            </span>
+                          )}
                         </button>
                       </div>
 
-                      {selectedTeethList.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleSelectTeethBatch("clear")}
-                          className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[10px] hover:bg-rose-100 cursor-pointer shadow-2xs"
-                        >
-                          Clear Selection ({selectedTeethList.length})
+                      {/* Quick Group Arch Selectors */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Select:</span>
+                        <button type="button" onClick={() => handleBatchSelectArch("upper")} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 font-bold text-[10px] hover:bg-blue-50 cursor-pointer shadow-2xs">
+                          Upper Arch
                         </button>
-                      )}
+                        <button type="button" onClick={() => handleBatchSelectArch("lower")} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 font-bold text-[10px] hover:bg-blue-50 cursor-pointer shadow-2xs">
+                          Lower Arch
+                        </button>
+                        <button type="button" onClick={() => handleBatchSelectArch("anteriors")} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-50 cursor-pointer shadow-2xs">
+                          Anteriors
+                        </button>
+                        <button type="button" onClick={() => handleBatchSelectArch("all")} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] hover:bg-slate-100 cursor-pointer shadow-2xs">
+                          All 32
+                        </button>
+                        {batchSelectedTeeth.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleBatchSelectArch("clear")}
+                            className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[10px] hover:bg-rose-100 cursor-pointer shadow-2xs"
+                          >
+                            Clear ({batchSelectedTeeth.length})
+                          </button>
+                        )}
+                      </div>
                     </div>
 
-                    <div className="flex items-center justify-center gap-5 text-[10px] text-slate-500 font-bold flex-wrap bg-slate-50 py-2 rounded-xl border border-slate-100">
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-3 rounded-full border-2 border-sky-400 bg-sky-50 shadow-2xs" />
-                        Adult Dentition
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-3 rounded-full border-2 border-purple-400 bg-purple-50 shadow-2xs" />
-                        Deciduous Dentition
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-3 rounded-full border-2 border-amber-600 bg-amber-500 shadow-2xs" />
-                        Selected Tooth
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-3 rounded-full border-2 border-red-600 bg-red-500 shadow-2xs" />
-                        Tender to Percussion
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-3 rounded-full bg-blue-600 shadow-2xs text-white text-[7px] font-black flex items-center justify-center">X</span>
-                        IOPA Ordered
-                      </span>
-                    </div>
-                    
-                    {/* Visual 4-Quadrant Odontogram Arch */}
+                    {/* Odontogram Visual Arch */}
                     <div className="relative rounded-3xl border border-slate-200 bg-slate-50/50 p-6 shadow-inner">
                       <div className="absolute inset-x-6 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
                       <div className="absolute inset-y-6 left-1/2 w-px bg-slate-300 pointer-events-none -translate-x-1/2" />
@@ -2236,27 +2310,40 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </div>
                     </div>
-                    
-                    {/* RANDOM MULTI-TOOTH BATCH CONDITION ACTION BAR */}
-                    {selectedTeethList.length > 0 ? (
-                      <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/80 p-3.5 space-y-2.5 shadow-2xs">
+
+                    {/* BATCH STAMPING TOOLBAR (Appears when in Batch Mode or when Batch Teeth are selected) */}
+                    {isBatchMode && (
+                      <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/80 p-4 space-y-3 shadow-2xs animate-in fade-in">
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <span className="font-extrabold text-xs text-amber-950 flex items-center gap-1.5 uppercase tracking-wider">
                             <Sparkle className="size-4 text-amber-600" />
-                            Multi-Tooth Batch Condition ({selectedTeethList.length} Selected Teeth: {selectedTeethList.map(t => `#${t}`).join(", ")}):
+                            Multi-Tooth Batch Basket ({batchSelectedTeeth.length} Selected Teeth: {batchSelectedTeeth.length > 0 ? batchSelectedTeeth.map(t => `#${t}`).join(", ") : "Click teeth on the arch"}):
                           </span>
-                          <button
-                            type="button"
-                            onClick={handleBatchOrderIopa}
-                            className="px-3 py-1 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 shadow-2xs flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <Radio className="size-3.5" />
-                            <span>Order IOPA for All Selected Teeth</span>
-                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const combined = Array.from(new Set([...iopaTeeth, ...batchSelectedTeeth.map(String)]));
+                                setIopaTeeth(combined);
+                              }}
+                              disabled={batchSelectedTeeth.length === 0}
+                              className="px-3 py-1 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700 shadow-2xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            >
+                              <Radio className="size-3.5" />
+                              <span>Order IOPA for Selected</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setBatchSelectedTeeth([])}
+                              className="text-xs font-bold text-rose-600 hover:underline cursor-pointer"
+                            >
+                              Clear Basket
+                            </button>
+                          </div>
                         </div>
 
                         <p className="text-[11px] text-amber-800 font-medium">
-                          Click any condition tag below to group and record that finding on <strong>all {selectedTeethList.length} selected teeth simultaneously</strong>:
+                          Click any condition tag below to stamp it onto <strong>all {batchSelectedTeeth.length} selected teeth</strong>:
                         </p>
 
                         <div className="flex flex-wrap gap-1.5 items-center">
@@ -2264,49 +2351,83 @@ function ClinicalRecordsClientOnly() {
                             <button
                               key={cond}
                               type="button"
-                              onClick={() => handleBatchApplyCondition(cond)}
-                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white hover:bg-amber-100 text-slate-800 border border-amber-200 shadow-2xs transition hover:scale-102 cursor-pointer"
+                              onClick={() => handleBatchStampCondition(cond)}
+                              disabled={batchSelectedTeeth.length === 0}
+                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white hover:bg-amber-100 text-slate-800 border border-amber-200 shadow-2xs transition hover:scale-102 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                               + {cond}
                             </button>
                           ))}
                         </div>
                       </div>
-                    ) : (
-                      <div className="text-center p-3 rounded-xl border border-dashed border-slate-200 text-slate-400 font-medium">
-                        Click on multiple random teeth in the arch above to select them and group conditions together in bulk.
-                      </div>
                     )}
-                    
-                    {selectedTeethList.length > 0 && (
-                      <div className="flex items-center gap-1.5 flex-wrap bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100 shadow-2xs">
-                        <span className="font-extrabold text-[10px] text-indigo-900 mr-2 uppercase tracking-wider">
-                          Selected Teeth ({selectedTeethList.length}):
-                        </span>
-                        {selectedTeethList.map((t) => {
-                          const isTender = odontogramData[t.toString()]?.tender;
-                          return (
-                            <button
-                              key={t}
-                              type="button"
-                              onClick={() => setActiveTooth(t)}
-                              className={`rounded-xl px-3 py-1.5 text-xs font-mono font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs ${
-                                activeTooth === t
-                                  ? isTender
-                                    ? "bg-red-500 text-white border-red-600"
-                                    : "bg-indigo-600 text-white border-indigo-700 shadow-md scale-105"
-                                  : "bg-white border border-slate-200 text-slate-700 hover:border-indigo-400 hover:text-indigo-700"
-                              }`}
+
+                    {/* QUICK "GROUP BY CONDITION" BADGES (With Add / Edit / Remove Capabilities) */}
+                    {Object.keys(groupedConditionsMap).length > 0 && (
+                      <div className="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-2.5 shadow-2xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-extrabold text-xs text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
+                            <Tag className="size-3.5 text-indigo-600" />
+                            Grouped Conditions in This Patient:
+                          </span>
+                          <span className="text-[10px] text-indigo-600 font-semibold">
+                            Click any tooth badge to inspect · Click × to remove
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {Object.entries(groupedConditionsMap).map(([condName, toothNos]) => (
+                            <div
+                              key={condName}
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-indigo-200 px-3 py-1.5 text-xs shadow-2xs"
                             >
-                              #{t}
-                              {isTender && <span className="size-2 rounded-full bg-white animate-pulse" />}
-                            </button>
-                          );
-                        })}
+                              <span className="font-extrabold text-indigo-900">{condName} ({toothNos.length}):</span>
+                              <div className="flex items-center gap-1 flex-wrap">
+                                {toothNos.map((t) => (
+                                  <span
+                                    key={t}
+                                    className="inline-flex items-center rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 text-[11px] font-mono font-bold text-indigo-800 transition cursor-pointer"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setIsBatchMode(false);
+                                        setActiveTooth(t);
+                                      }}
+                                      title="Focus tooth in inspector"
+                                      className="cursor-pointer"
+                                    >
+                                      #{t}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveConditionTagFromTooth(t, condName)}
+                                      title={`Remove ${condName} from tooth #${t}`}
+                                      className="text-indigo-400 hover:text-rose-600 font-black ml-1 cursor-pointer"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+
+                              {/* Remove whole group badge button */}
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveConditionFromAllTeeth(condName)}
+                                title={`Remove ${condName} from all assigned teeth`}
+                                className="ml-1 p-0.5 rounded text-slate-300 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
+                              >
+                                <Trash2 className="size-3" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
                       </div>
                     )}
-                    
-                    {activeTooth && (
+
+                    {/* SINGLE TOOTH INSPECTION & SURFACE MAPPING */}
+                    {!isBatchMode && activeTooth && (
                       <div className="rounded-2xl border border-indigo-200 bg-white p-5 space-y-4 shadow-md">
                         <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -2393,7 +2514,7 @@ function ClinicalRecordsClientOnly() {
                           {activeToothNoteTags.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 items-center pt-1">
                               <span className="text-[10px] font-extrabold uppercase text-slate-400 mr-2">
-                                Applied Tags:
+                                Applied Tags on Tooth #{activeTooth}:
                               </span>
                               {activeToothNoteTags.map((tag: string) => (
                                 <span
@@ -2403,7 +2524,7 @@ function ClinicalRecordsClientOnly() {
                                   {tag}
                                   <button
                                     type="button"
-                                    onClick={() => handleRemoveConditionTagFromTooth(tag)}
+                                    onClick={() => handleRemoveConditionTagFromTooth(activeTooth, tag)}
                                     title="Remove from tooth"
                                     className="text-indigo-400 hover:text-rose-600 cursor-pointer font-bold ml-1"
                                   >
@@ -2453,7 +2574,7 @@ function ClinicalRecordsClientOnly() {
                                 >
                                   <button
                                     type="button"
-                                    onClick={() => handleAddConditionTagToTooth(tag)}
+                                    onClick={() => handleAddConditionTagToTooth(activeTooth, tag)}
                                     className="font-bold cursor-pointer"
                                   >
                                     {isApplied ? "✓" : "+"} {tag}
@@ -2482,149 +2603,151 @@ function ClinicalRecordsClientOnly() {
               
               {/* TAB 3: CONCISE YET EDITABLE IMPLANT CHECKLIST (WITH DOUBLE-CHECK ON REMOVAL) */}
               {examActiveTab === "implant" && (
-                <div className="rounded-2xl border-2 border-sky-300 bg-sky-50/20 p-4 space-y-3.5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 pb-2.5 gap-2">
-                    <div>
-                      <h3 className="font-extrabold text-sm text-sky-950 flex items-center gap-2">
-                        <span className="p-1.5 rounded-xl bg-sky-600 text-white shadow-2xs">
-                          <Wrench className="size-4" />
-                        </span>
-                        Implant Pre-requisite Checklist & Clinical Parameter Assessment
-                      </h3>
-                      <p className="text-[11px] text-sky-700 mt-0.5 font-medium">
-                        Concise diagnostic matrix: Extra-Oral Aesthetics, Intra-Oral Space, Soft Tissue Biotype, and Hard Tissue Bone.
-                      </p>
+                <div className="space-y-4">
+                  <div className="rounded-2xl border-2 border-sky-300 bg-sky-50/20 p-4 space-y-3.5 shadow-sm">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-sky-200 pb-2.5 gap-2">
+                      <div>
+                        <h3 className="font-extrabold text-sm text-sky-950 flex items-center gap-2">
+                          <span className="p-1.5 rounded-xl bg-sky-600 text-white shadow-2xs">
+                            <Wrench className="size-4" />
+                          </span>
+                          Implant Pre-requisite Checklist & Clinical Parameter Assessment
+                        </h3>
+                        <p className="text-[11px] text-sky-700 mt-0.5 font-medium">
+                          Concise diagnostic matrix: Extra-Oral Aesthetics, Intra-Oral Space, Soft Tissue Biotype, and Hard Tissue Bone.
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
+                        {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
+                      </span>
                     </div>
-                    <span className="text-xs font-bold text-sky-800 bg-sky-100 px-3 py-1 rounded-xl border border-sky-200 shrink-0 shadow-2xs">
-                      {implantChecklist.filter((i) => i.checked).length} / {implantChecklist.length} Evaluated
-                    </span>
-                  </div>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-                    {(["Extra-Oral", "Intra-Oral", "Soft Tissue", "Hard Tissue"] as const).map((cat) => {
-                      const itemsInCat = implantChecklist.filter((item) => item.category === cat);
-                      return (
-                        <div
-                          key={cat}
-                          className="rounded-2xl border border-sky-200 bg-white p-3.5 shadow-2xs space-y-2"
-                        >
-                          <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
-                            <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-100 text-sky-900 uppercase tracking-wider">
-                              {cat} Matrix
-                            </span>
-                            <span className="text-[10px] text-slate-400 font-bold">
-                              {itemsInCat.length} Parameters
-                            </span>
-                          </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                      {(["Extra-Oral", "Intra-Oral", "Soft Tissue", "Hard Tissue"] as const).map((cat) => {
+                        const itemsInCat = implantChecklist.filter((item) => item.category === cat);
+                        return (
+                          <div
+                            key={cat}
+                            className="rounded-2xl border border-sky-200 bg-white p-3.5 shadow-2xs space-y-2"
+                          >
+                            <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-extrabold bg-sky-100 text-sky-900 uppercase tracking-wider">
+                                {cat} Matrix
+                              </span>
+                              <span className="text-[10px] text-slate-400 font-bold">
+                                {itemsInCat.length} Parameters
+                              </span>
+                            </div>
 
-                          <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                            {itemsInCat.map((item) => {
-                              const isEditing = editingChecklistId === item.id;
-                              return (
-                                <div
-                                  key={item.id}
-                                  className="flex items-center justify-between gap-2 p-1.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-sky-200 transition-all"
-                                >
-                                  <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                              {itemsInCat.map((item) => {
+                                const isEditing = editingChecklistId === item.id;
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className="flex items-center justify-between gap-2 p-1.5 rounded-xl bg-slate-50 border border-slate-100 hover:border-sky-200 transition-all"
+                                  >
+                                    <label className="flex items-center gap-2 cursor-pointer flex-1 min-w-0">
+                                      <input
+                                        type="checkbox"
+                                        checked={item.checked}
+                                        onChange={() => handleToggleChecklistItem(item.id)}
+                                        className="rounded size-3.5 text-sky-600 shrink-0 cursor-pointer"
+                                      />
+                                      {isEditing ? (
+                                        <div className="flex items-center gap-1 flex-1">
+                                          <input
+                                            type="text"
+                                            value={editingChecklistLabel}
+                                            onChange={(e) => setEditingChecklistLabel(e.target.value)}
+                                            className="flex-1 rounded border border-sky-300 px-2 py-0.5 text-[11px] font-bold outline-none"
+                                            autoFocus
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() => handleSaveEditChecklistLabel(item.id)}
+                                            className="p-1 rounded bg-emerald-600 text-white font-bold text-xs"
+                                          >
+                                            <Check className="size-3" />
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setEditingChecklistId(null)}
+                                            className="p-1 rounded bg-slate-200 text-slate-600 text-xs"
+                                          >
+                                            <X className="size-3" />
+                                          </button>
+                                        </div>
+                                      ) : (
+                                        <span className="text-[11px] font-bold text-slate-800 truncate" title={item.label}>
+                                          {item.label}
+                                        </span>
+                                      )}
+                                    </label>
+
                                     <input
-                                      type="checkbox"
-                                      checked={item.checked}
-                                      onChange={() => handleToggleChecklistItem(item.id)}
-                                      className="rounded size-3.5 text-sky-600 shrink-0 cursor-pointer"
+                                      type="text"
+                                      placeholder="Findings..."
+                                      value={item.value}
+                                      onChange={(e) => handleUpdateChecklistValue(item.id, e.target.value)}
+                                      className="w-32 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] outline-none focus:border-sky-500 shadow-2xs font-medium"
                                     />
-                                    {isEditing ? (
-                                      <div className="flex items-center gap-1 flex-1">
-                                        <input
-                                          type="text"
-                                          value={editingChecklistLabel}
-                                          onChange={(e) => setEditingChecklistLabel(e.target.value)}
-                                          className="flex-1 rounded border border-sky-300 px-2 py-0.5 text-[11px] font-bold outline-none"
-                                          autoFocus
-                                        />
+
+                                    {!isEditing && (
+                                      <div className="flex items-center gap-1 shrink-0">
                                         <button
                                           type="button"
-                                          onClick={() => handleSaveEditChecklistLabel(item.id)}
-                                          className="p-1 rounded bg-emerald-600 text-white font-bold text-xs"
+                                          onClick={() => {
+                                            setEditingChecklistId(item.id);
+                                            setEditingChecklistLabel(item.label);
+                                          }}
+                                          title="Rename parameter"
+                                          className="text-slate-400 hover:text-amber-600 p-0.5 cursor-pointer"
                                         >
-                                          <Check className="size-3" />
+                                          <Edit2 className="size-3" />
                                         </button>
                                         <button
                                           type="button"
-                                          onClick={() => setEditingChecklistId(null)}
-                                          className="p-1 rounded bg-slate-200 text-slate-600 text-xs"
+                                          onClick={() => handleDeleteChecklistItem(item)}
+                                          title="Delete parameter (with confirmation)"
+                                          className="text-slate-300 hover:text-rose-600 p-0.5 cursor-pointer font-black"
                                         >
-                                          <X className="size-3" />
+                                          <Trash2 className="size-3" />
                                         </button>
                                       </div>
-                                    ) : (
-                                      <span className="text-[11px] font-bold text-slate-800 truncate" title={item.label}>
-                                        {item.label}
-                                      </span>
                                     )}
-                                  </label>
+                                  </div>
+                                );
+                              })}
+                            </div>
 
-                                  <input
-                                    type="text"
-                                    placeholder="Findings..."
-                                    value={item.value}
-                                    onChange={(e) => handleUpdateChecklistValue(item.id, e.target.value)}
-                                    className="w-32 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] outline-none focus:border-sky-500 shadow-2xs font-medium"
-                                  />
-
-                                  {!isEditing && (
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setEditingChecklistId(item.id);
-                                          setEditingChecklistLabel(item.label);
-                                        }}
-                                        title="Rename parameter"
-                                        className="text-slate-400 hover:text-amber-600 p-0.5 cursor-pointer"
-                                      >
-                                        <Edit2 className="size-3" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteChecklistItem(item)}
-                                        title="Delete parameter (with confirmation)"
-                                        className="text-slate-300 hover:text-rose-600 p-0.5 cursor-pointer font-black"
-                                      >
-                                        <Trash2 className="size-3" />
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
+                            {/* Add Custom Item Row */}
+                            <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
+                              <input
+                                type="text"
+                                placeholder={`+ Add custom ${cat} item...`}
+                                value={newChecklistLabels[cat] || ""}
+                                onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, [cat]: e.target.value })}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleAddNewChecklistParameter(cat);
+                                  }
+                                }}
+                                className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs outline-none focus:border-sky-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleAddNewChecklistParameter(cat)}
+                                className="px-3 py-1 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-slate-900 cursor-pointer"
+                              >
+                                + Add
+                              </button>
+                            </div>
                           </div>
-
-                          {/* Add Custom Item Row */}
-                          <div className="flex items-center gap-1.5 pt-1.5 border-t border-slate-100">
-                            <input
-                              type="text"
-                              placeholder={`+ Add custom ${cat} item...`}
-                              value={newChecklistLabels[cat] || ""}
-                              onChange={(e) => setNewChecklistLabels({ ...newChecklistLabels, [cat]: e.target.value })}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleAddNewChecklistParameter(cat);
-                                }
-                              }}
-                              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs outline-none focus:border-sky-500"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleAddNewChecklistParameter(cat)}
-                              className="px-3 py-1 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-slate-900 cursor-pointer"
-                            >
-                              + Add
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               )}
@@ -3072,7 +3195,7 @@ function ClinicalRecordsClientOnly() {
               )}
             </div>
 
-            {/* ACTION BAR */}
+            {/* ACTION BAR FOOTER */}
             <div className="p-4 sm:px-6 border-t border-border bg-white flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 shadow-[0_-4px_10px_rgba(0,0,0,0.03)] z-10">
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider">Active Workspace:</span>
