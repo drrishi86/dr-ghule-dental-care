@@ -27,7 +27,10 @@ import {
   Check,
   CreditCard,
   Building2,
-  ChevronDown
+  ChevronDown,
+  HandCoins,
+  ShieldCheck,
+  Filter,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -42,7 +45,7 @@ import {
   getActiveEpisodeId,
   setActiveEpisodeId,
   syncEpisodesFromCloud,
-  renderWhatsAppTemplate
+  renderWhatsAppTemplate,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -286,6 +289,8 @@ function BillingClientOnly() {
   
   const [viewingBill, setViewingBill] = useState<BillRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "settled" | "today">("all");
+
   const [deleteBillNo, setDeleteBillNo] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
@@ -310,13 +315,20 @@ function BillingClientOnly() {
   const [newPaymentDate, setNewPaymentDate] = useState("");
   const [newPaymentAmount, setNewPaymentAmount] = useState<number | "">("");
   
-  // Refinement 1 & 2: Split mode & Dynamic QR States
   const [isSplitMode, setIsSplitMode] = useState(false);
   const [splitDetails, setSplitDetails] = useState<SplitPaymentDetail>({ cash: 0, upi: 0, card: 0, bank: 0 });
   const [showUpiQr, setShowUpiQr] = useState(false);
 
+  // === 1-CLICK FAST-COLLECT DRAWER STATE ===
+  const [fastCollectBill, setFastCollectBill] = useState<BillRecord | null>(null);
+  const [fastCollectAmount, setFastCollectAmount] = useState<number | "">("");
+  const [fastCollectMode, setFastCollectMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("UPI");
+  const [fastCollectDate, setFastCollectDate] = useState("");
+
   useEffect(() => {
-    setNewPaymentDate(new Date().toLocaleDateString("en-IN"));
+    const today = new Date().toLocaleDateString("en-IN");
+    setNewPaymentDate(today);
+    setFastCollectDate(today);
   }, []);
 
   const closeBillModal = () => {
@@ -776,24 +788,6 @@ function BillingClientOnly() {
     );
   };
 
-  // Refinement 2: Dynamic Auto-Balancing Split Field Calculator
-  const handleUpdateSplitField = (field: keyof SplitPaymentDetail, val: number) => {
-    const updated = { ...splitDetails, [field]: val };
-    setSplitDetails(updated);
-    setNewPaymentAmount(updated.cash + updated.upi + updated.card + updated.bank);
-  };
-
-  const handleAutoBalanceSplit = (targetField: "upi" | "cash") => {
-    const maxDue = Math.max(0, totalAmount - historicalPaidTotal);
-    if (targetField === "upi") {
-      const remainingForUpi = Math.max(0, maxDue - splitDetails.cash);
-      handleUpdateSplitField("upi", remainingForUpi);
-    } else {
-      const remainingForCash = Math.max(0, maxDue - splitDetails.upi);
-      handleUpdateSplitField("cash", remainingForCash);
-    }
-  };
-
   const treatmentsTotal = Array.isArray(treatmentRows)
     ? treatmentRows.reduce((sum, item) => sum + (Number(item?.charges) || 0), 0)
     : 0;
@@ -807,11 +801,49 @@ function BillingClientOnly() {
     ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
     : 0;
     
+  // STRICT OVERPAYMENT SAFETY: The maximum that can ever be collected right now
+  const maxAllowablePayment = Math.max(0, totalAmount - historicalPaidTotal);
+
   const paymentTodayNum = Number(newPaymentAmount) || 0;
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
 
-  // Refinement 1: Dynamic NPCI UPI QR URL generator
+  // Safe handler for entering today's payment with Overpayment Cap
+  const handlePaymentAmountChange = (rawVal: string) => {
+    if (rawVal === "") {
+      setNewPaymentAmount("");
+      return;
+    }
+    const val = Number(rawVal);
+    if (val > maxAllowablePayment) {
+      alert(`Overpayment Blocked: The maximum remaining balance for this bill is ₹${maxAllowablePayment}. The amount has been adjusted automatically.`);
+      setNewPaymentAmount(maxAllowablePayment);
+      return;
+    }
+    setNewPaymentAmount(val);
+  };
+
+  const handleUpdateSplitField = (field: keyof SplitPaymentDetail, val: number) => {
+    const updated = { ...splitDetails, [field]: val };
+    const newTotal = updated.cash + updated.upi + updated.card + updated.bank;
+    if (newTotal > maxAllowablePayment) {
+      alert(`Overpayment Blocked: Split sum cannot exceed the remaining balance of ₹${maxAllowablePayment}.`);
+      return;
+    }
+    setSplitDetails(updated);
+    setNewPaymentAmount(newTotal);
+  };
+
+  const handleAutoBalanceSplit = (targetField: "upi" | "cash") => {
+    if (targetField === "upi") {
+      const remainingForUpi = Math.max(0, maxAllowablePayment - splitDetails.cash);
+      handleUpdateSplitField("upi", remainingForUpi);
+    } else {
+      const remainingForCash = Math.max(0, maxAllowablePayment - splitDetails.upi);
+      handleUpdateSplitField("cash", remainingForCash);
+    }
+  };
+
   const dynamicUpiQrUrl = useMemo(() => {
     const amountToPay = paymentTodayNum > 0 ? paymentTodayNum : outstandingBalanceAfterToday;
     if (amountToPay <= 0) return "";
@@ -820,7 +852,153 @@ function BillingClientOnly() {
     const upiString = `upi://pay?pa=${CLINIC_UPI_ID}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${amountToPay}&cu=INR&tn=${encodeURIComponent(`${reg}-${billRef}`)}`;
     return `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiString)}`;
   }, [paymentTodayNum, outstandingBalanceAfterToday, activePatient, editingBillNo]);
-  // Refinement 4: Structured WhatsApp Dental Treatment & Tax Exemption Receipt
+  // 1-Click Fast Collect Drawer Opener
+  const openFastCollectDrawer = (bill: BillRecord) => {
+    const episodeReceipts = Array.isArray(receipts)
+      ? receipts.filter(
+          (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId) &&
+          (r.billNo === bill.billNo || (r as any).bill_no === bill.billNo)
+        )
+      : [];
+    const totalActuallyPaid =
+      episodeReceipts.length > 0
+        ? episodeReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
+        : Number(bill.paidAmount || (bill as any).paid_amount || 0);
+    const billTot = Number(bill.totalAmount || (bill as any).total_amount || 0);
+    const currentBalance = Math.max(0, billTot - totalActuallyPaid);
+
+    if (currentBalance <= 0) {
+      alert("This bill is already fully settled or has excess advance buffer. No dues pending!");
+      return;
+    }
+
+    setFastCollectBill(bill);
+    setFastCollectAmount(currentBalance);
+    setFastCollectMode("UPI");
+    setFastCollectDate(new Date().toLocaleDateString("en-IN"));
+  };
+
+  // Submit 1-Click Fast Collect with Overpayment Guarantee
+  const handleFastCollectSubmit = async () => {
+    if (!fastCollectBill || isSaving) return;
+    const collectNum = Number(fastCollectAmount) || 0;
+    if (collectNum <= 0) {
+      alert("Please enter a valid amount.");
+      return;
+    }
+
+    const episodeReceipts = Array.isArray(receipts)
+      ? receipts.filter(
+          (r) => r && String(r.patientId || r.patient_id) === String(fastCollectBill.patientId) &&
+          (r.billNo === fastCollectBill.billNo || (r as any).bill_no === fastCollectBill.billNo)
+        )
+      : [];
+    const priorPaid =
+      episodeReceipts.length > 0
+        ? episodeReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
+        : Number(fastCollectBill.paidAmount || (fastCollectBill as any).paid_amount || 0);
+    const billTot = Number(fastCollectBill.totalAmount || (fastCollectBill as any).total_amount || 0);
+    const maxDue = Math.max(0, billTot - priorPaid);
+
+    if (collectNum > maxDue) {
+      alert(`Overpayment Blocked: You can collect a maximum of ₹${maxDue} for this bill.`);
+      setFastCollectAmount(maxDue);
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const actualBillNo = fastCollectBill.billNo || (fastCollectBill as any).bill_no;
+      const safeReceipts = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
+      const newRecNo = getNextSafeReceiptNo(safeReceipts, 0);
+
+      const newReceipt = {
+        id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+        receiptNo: newRecNo,
+        billNo: actualBillNo,
+        episodeId: fastCollectBill.episodeId || undefined,
+        patientId: fastCollectBill.patientId,
+        patientName: fastCollectBill.patientName || "Patient",
+        registrationId: fastCollectBill.registrationId || "",
+        date: fastCollectDate || new Date().toLocaleDateString("en-IN"),
+        amount: collectNum,
+        modeOfPayment: fastCollectMode,
+      };
+
+      const updatedReceipts = [newReceipt, ...safeReceipts];
+      setReceipts(updatedReceipts);
+      localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
+
+      await supabase.from("receipts").upsert({
+        id: newReceipt.id,
+        receipt_no: newReceipt.receiptNo,
+        bill_no: newReceipt.billNo,
+        episode_id: newReceipt.episodeId || null,
+        patient_id: newReceipt.patientId,
+        patient_name: newReceipt.patientName,
+        registration_id: newReceipt.registrationId,
+        date: newReceipt.date,
+        amount: newReceipt.amount,
+        mode_of_payment: newReceipt.modeOfPayment,
+      });
+
+      const newPaidTotal = priorPaid + collectNum;
+      const newBalDue = Math.max(0, billTot - newPaidTotal);
+
+      const updatedBills = bills.map((b) => {
+        if (b.id === fastCollectBill.id || (b.billNo || (b as any).bill_no) === actualBillNo) {
+          return {
+            ...b,
+            paidAmount: newPaidTotal,
+            balanceDue: newBalDue,
+            status: newBalDue === 0 ? "Paid" : "Partial",
+          };
+        }
+        return b;
+      });
+
+      setBills(updatedBills);
+      localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills));
+
+      await supabase.from("bills").update({
+        paid_amount: newPaidTotal,
+        balance_due: newBalDue,
+        outstanding_balance: newBalDue,
+        status: newBalDue === 0 ? "Paid" : "Partial",
+      }).eq("id", fastCollectBill.id);
+
+      // Update patient profile outstanding ledger
+      const patBills = updatedBills.filter((b) => b.patientId === fastCollectBill.patientId);
+      const totalAllBillsDue = patBills.reduce((s, b) => s + (Number(b.balanceDue) || 0), 0);
+      const totalAllBillsPaid = patBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
+      const updatedPatients = patients.map((p) => {
+        if (String(p.id) === String(fastCollectBill.patientId)) {
+          return {
+            ...p,
+            totalPaid: totalAllBillsPaid,
+            outstandingBalance: totalAllBillsDue,
+          };
+        }
+        return p;
+      });
+      setPatients(updatedPatients);
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
+
+      alert(`Payment of ₹${collectNum} received via ${fastCollectMode}. Receipt ${newRecNo} generated!`);
+      const updatedFastBill = updatedBills.find((b) => b.id === fastCollectBill.id);
+      setFastCollectBill(null);
+
+      if (updatedFastBill && confirm("Would you like to send the updated payment receipt to the patient via WhatsApp?")) {
+        sendInvoiceWhatsApp(updatedFastBill);
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Failed to process payment.");
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const sendInvoiceWhatsApp = (bill: BillRecord) => {
     if (!bill) return;
     const pat = Array.isArray(patients)
@@ -856,8 +1034,7 @@ ${iopaString}${itemsList}---------------------------------------
 🎉 *Balance Due:* ₹0 (Fully Settled)
 ---------------------------------------
 _Exempted from GST under Healthcare Services (SAC 999312)._
-📍 Tathagat Chowk, Ambajogai
-📞 Helpline: +91 90678 01333`;
+📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
     } else {
       const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR&tn=${encodeURIComponent(`${regId}-${billNum}`)}`;
       message = `*Dr. Ghule Dental Care & Root Canal Centre*
@@ -890,9 +1067,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
   const handleSaveBill = async (action: "save" | "print" | "whatsapp" = "save") => {
     if (isSaving) return;
     if (paymentTodayNum > 0) {
-      const maxAllowed = Math.max(0, totalAmount - historicalPaidTotal);
-      if (paymentTodayNum > maxAllowed) {
-        alert(`Overpayment Error: You are attempting to collect ₹${paymentTodayNum}, but the maximum outstanding balance for this bill episode is only ₹${maxAllowed}.`);
+      if (paymentTodayNum > maxAllowablePayment) {
+        alert(`Overpayment Blocked: You are attempting to collect ₹${paymentTodayNum}, but the maximum outstanding balance for this bill is only ₹${maxAllowablePayment}.`);
         return;
       }
     }
@@ -1158,13 +1334,37 @@ _Thank you for choosing Dr. Ghule Dental Care!_
     }
   };
 
+  // Status Filter Chips Computation
+  const pendingCount = useMemo(() => {
+    return bills.filter((b) => Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0) > 0).length;
+  }, [bills]);
+
+  const settledCount = useMemo(() => {
+    return bills.filter((b) => Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0) === 0).length;
+  }, [bills]);
+
+  const todayCount = useMemo(() => {
+    const todayStr = new Date().toLocaleDateString("en-IN");
+    return bills.filter((b) => b.date === todayStr).length;
+  }, [bills]);
+
   const safeFilteredBills = useMemo(() => {
     const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
+    const todayStr = new Date().toLocaleDateString("en-IN");
+
     return safeBills.filter((b) => {
       if (!b) return false;
       const pat = Array.isArray(patients)
         ? patients.find((p) => p && String(p.id) === String(b.patientId))
         : undefined;
+
+      const due = Number(b.balanceDue ?? (b as any).outstanding_balance ?? 0);
+
+      // Status chip matching
+      if (statusFilter === "pending" && due <= 0) return false;
+      if (statusFilter === "settled" && due > 0) return false;
+      if (statusFilter === "today" && b.date !== todayStr) return false;
+
       const term = String(searchTerm || "").toLowerCase().trim();
       if (!term) return true;
       const patName = String(pat?.name || b.patientName || "").toLowerCase();
@@ -1184,12 +1384,17 @@ _Thank you for choosing Dr. Ghule Dental Care!_
       const timeB = new Date(String(b?.date || "").split("/").reverse().join("-")).getTime() || 0;
       return timeB - timeA;
     });
-  }, [bills, patients, searchTerm]);
+  }, [bills, patients, searchTerm, statusFilter]);
 
   const safePaymentDate =
     typeof newPaymentDate === "string" && newPaymentDate.includes("/")
       ? newPaymentDate.split("/").reverse().join("-")
       : String(newPaymentDate || "");
+
+  const safeFastCollectDate =
+    typeof fastCollectDate === "string" && fastCollectDate.includes("/")
+      ? fastCollectDate.split("/").reverse().join("-")
+      : String(fastCollectDate || "");
 
   return (
     <div className="space-y-6 font-sans text-xs">
@@ -1217,7 +1422,70 @@ _Thank you for choosing Dr. Ghule Dental Care!_
         </div>
       </div>
       
-      {/* 2. GLOBAL SEARCH BAR */}
+      {/* 2. QUICK ONE-CLICK STATUS CHIPS */}
+      <div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-none">
+        <button
+          type="button"
+          onClick={() => setStatusFilter("all")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+            statusFilter === "all"
+              ? "bg-slate-900 text-white border border-slate-900"
+              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+          }`}
+        >
+          <span>All Invoices</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "all" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"}`}>
+            {bills.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("pending")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+            statusFilter === "pending"
+              ? "bg-rose-600 text-white border border-rose-700"
+              : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
+          }`}
+        >
+          <span>Pending Dues</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "pending" ? "bg-white/20 text-white" : "bg-rose-100 text-rose-800"}`}>
+            {pendingCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("settled")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+            statusFilter === "settled"
+              ? "bg-emerald-600 text-white border border-emerald-700"
+              : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
+          }`}
+        >
+          <span>Fully Settled</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "settled" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"}`}>
+            {settledCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStatusFilter("today")}
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+            statusFilter === "today"
+              ? "bg-blue-600 text-white border border-blue-700"
+              : "bg-white text-blue-700 border border-blue-200 hover:bg-blue-50"
+          }`}
+        >
+          <span>Today&apos;s Invoices</span>
+          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "today" ? "bg-white/20 text-white" : "bg-blue-100 text-blue-800"}`}>
+            {todayCount}
+          </span>
+        </button>
+      </div>
+
+      {/* 3. GLOBAL SEARCH BAR */}
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
         <Search className="size-4 text-slate-400" />
         <input
@@ -1238,7 +1506,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
         )}
       </div>
 
-      {/* 3. ORGANIZED CONCISE PATIENT BILLING LEDGER TABLE */}
+      {/* 4. ORGANIZED CONCISE PATIENT BILLING LEDGER TABLE WITH 1-CLICK FAST COLLECT */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1252,7 +1520,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                 <th className="px-4 py-3.5 text-right w-28">Paid</th>
                 <th className="px-4 py-3.5 text-right w-28">Balance Due</th>
                 <th className="px-5 py-3.5 text-center w-24">Status</th>
-                <th className="px-5 py-3.5 text-right w-32">Actions</th>
+                <th className="px-5 py-3.5 text-right min-w-[170px]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1265,7 +1533,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
               ) : safeFilteredBills.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-12 text-center text-slate-400">
-                    No bills generated yet. Click &quot;+ Open Master Bill&quot; to issue an invoice.
+                    No matching invoices found.
                   </td>
                 </tr>
               ) : (
@@ -1285,6 +1553,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       : Number(bill.paidAmount || (bill as any).paid_amount || 0);
                   const billTot = Number(bill.totalAmount || (bill as any).total_amount || 0);
                   const currentBalance = Math.max(0, billTot - totalActuallyPaid);
+                  const isOverpaid = totalActuallyPaid > billTot;
+
                   const episodeSummary = Array.isArray(bill.items) && bill.items.length > 0
                     ? bill.items.map(i => `${i.treatmentName || i.treatment}${i.phase && i.phase !== "Full Package" ? ` (${i.phase})` : ""}`).join(", ")
                     : "Consultation & Imaging";
@@ -1325,6 +1595,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                           <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded-md border border-rose-100">
                             ₹{currentBalance}
                           </span>
+                        ) : isOverpaid ? (
+                          <span className="bg-amber-50 text-amber-800 px-2 py-0.5 rounded-md border border-amber-200 text-[9px]" title={`Excess credit buffer of ₹${totalActuallyPaid - billTot}`}>
+                            +₹{totalActuallyPaid - billTot} Buffer
+                          </span>
                         ) : (
                           <span className="bg-slate-100 text-slate-500 px-2 py-0.5 rounded-md border border-slate-200">
                             ₹0
@@ -1333,7 +1607,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       </td>
                       <td className="px-5 py-3.5 text-center">
                         {currentBalance > 0 ? (
-                          <span className="text-[10px] bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-1 rounded-lg font-bold">
+                          <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2.5 py-1 rounded-lg font-bold">
                             Pending
                           </span>
                         ) : (
@@ -1344,6 +1618,19 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
+                          {/* 1-Click Fast Collect Button (Visible only when dues exist) */}
+                          {currentBalance > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => openFastCollectDrawer(bill)}
+                              title={`Instant Collect ₹${currentBalance} without opening full master bill`}
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-extrabold shadow-2xs transition flex items-center gap-1 cursor-pointer"
+                            >
+                              <HandCoins className="size-3" />
+                              <span>Collect ₹{currentBalance}</span>
+                            </button>
+                          )}
+
                           <button
                             type="button"
                             onClick={() => {
@@ -1414,12 +1701,127 @@ _Thank you for choosing Dr. Ghule Dental Care!_
         </div>
       </div>
 
-      {/* 4. MASTER BILL GENERATOR & INSTALMENT CHECKOUT MODAL */}
+      {/* 5. 1-CLICK FAST-COLLECT DRAWER MODAL */}
+      {fastCollectBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
+                  <HandCoins className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">Fast Collect Dues</h3>
+                  <p className="text-[10px] text-slate-500 font-medium">Invoice: {fastCollectBill.billNo}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFastCollectBill(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-1">
+              <div className="flex justify-between font-bold">
+                <span className="text-slate-600">Patient:</span>
+                <span className="text-slate-900">{fastCollectBill.patientName}</span>
+              </div>
+              <div className="flex justify-between font-bold text-rose-700">
+                <span>Maximum Due:</span>
+                <span className="font-mono text-sm">₹{fastCollectBill.balanceDue}</span>
+              </div>
+            </div>
+
+            {/* Overpayment Protected Input */}
+            <div className="space-y-3">
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                  Amount to Collect (₹)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={fastCollectBill.balanceDue}
+                  value={fastCollectAmount}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    const maxAllowed = Number(fastCollectBill.balanceDue || 0);
+                    if (val > maxAllowed) {
+                      alert(`Overpayment Blocked: The maximum remaining due is ₹${maxAllowed}.`);
+                      setFastCollectAmount(maxAllowed);
+                    } else {
+                      setFastCollectAmount(val);
+                    }
+                  }}
+                  className="w-full px-3 py-2 bg-emerald-50/50 border-2 border-emerald-300 rounded-xl font-mono text-base font-black text-emerald-900 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                  Payment Mode
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(["UPI", "Cash", "Card", "Bank Transfer"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setFastCollectMode(mode)}
+                      className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                        fastCollectMode === mode
+                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {fastCollectMode === "UPI" && (
+                <div className="p-3 bg-white rounded-2xl border border-emerald-200 flex flex-col items-center justify-center space-y-1.5 shadow-2xs">
+                  <span className="text-[9px] font-black uppercase text-emerald-800">Scan to Settle Instantly</span>
+                  <img
+                    src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(`upi://pay?pa=${CLINIC_UPI_ID}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${fastCollectAmount}&cu=INR&tn=${fastCollectBill.billNo}`)}`}
+                    alt="Fast Collect QR"
+                    className="size-32 object-contain"
+                  />
+                  <span className="text-[9px] font-mono text-slate-400">{CLINIC_UPI_ID}</span>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setFastCollectBill(null)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 bg-white font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleFastCollectSubmit}
+                className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 font-bold text-white shadow-xs transition cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : <ShieldCheck className="size-3.5" />}
+                <span>Confirm & Issue Receipt</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MASTER BILL MODAL & INSTALMENT CHECKOUT */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
             
-            {/* Phase 4 Time Machine Banner */}
             {(() => {
                const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
                const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
@@ -1438,7 +1840,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                return null;
             })()}
 
-            {/* Modal Header */}
             <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
                 <div className="size-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -1470,7 +1871,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
               </div>
             </div>
             
-            {/* Scrollable Body */}
             <div className={`flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white ${
               (() => {
                 const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
@@ -1479,7 +1879,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
               })()
             }`}>
               
-              {/* Patient Identity Plate */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
@@ -1552,10 +1951,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                 </div>
               </div>
 
-              {/* TWO-COLUMN GRID: Charges vs Payments */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-                
-                {/* LEFT COLUMN: THE DENTIST'S CHARGES WITH SITTING MILESTONES */}
                 <div className="space-y-4">
                   <h3 className="font-extrabold text-sm text-slate-800 uppercase tracking-wider border-b border-slate-100 pb-2 flex items-center gap-2">
                     <span className="p-1 rounded bg-slate-100"><Stethoscope className="size-4" /></span>
@@ -1590,7 +1986,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                     </div>
                   </div>
                   
-                  {/* Refinement 3: Multi-Sitting Milestone Item Rows */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
                       <label className="font-bold text-slate-700 text-[10px] uppercase">Treatments & Milestones</label>
@@ -1646,7 +2041,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                             )}
                           </div>
                           
-                          {/* Milestone Phase Selector */}
                           <div className="flex items-center justify-between pl-6 pr-2">
                             <span className="text-[9px] font-bold text-slate-400 uppercase">Phase / Milestone:</span>
                             <select
@@ -1686,7 +2080,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                   </div>
                 </div>
 
-                {/* RIGHT COLUMN: CHECKOUT, BALANCED SPLIT MODES & DYNAMIC UPI QR */}
                 <div className="space-y-4 bg-slate-50/60 p-4 rounded-2xl border border-slate-200 shadow-inner flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between border-b border-emerald-200/60 pb-2 mb-3">
@@ -1694,7 +2087,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                         <span className="p-1 rounded bg-emerald-100"><Wallet className="size-4" /></span>
                         2. Checkout & Instant UPI QR
                       </h3>
-                      {/* Refinement 1: Dynamic On-Screen UPI QR Toggle */}
                       <button
                         type="button"
                         onClick={() => setShowUpiQr(!showUpiQr)}
@@ -1709,7 +2101,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       </button>
                     </div>
 
-                    {/* Dynamic QR Screen Display */}
                     {showUpiQr && dynamicUpiQrUrl && (
                       <div className="p-4 mb-3 rounded-2xl bg-white border-2 border-emerald-300 shadow-sm flex flex-col items-center justify-center text-center space-y-2 animate-in fade-in">
                         <span className="text-[10px] font-black uppercase tracking-wider text-emerald-800">
@@ -1789,7 +2180,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                                  type="button"
                                  onClick={() => {
                                    if (!isSplitMode) {
-                                     setNewPaymentAmount(Math.max(0, totalAmount - historicalPaidTotal));
+                                     setNewPaymentAmount(maxAllowablePayment);
                                    }
                                  }}
                                  className="text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
@@ -1808,19 +2199,16 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                            <input
                              type="number"
                              min={0}
+                             max={maxAllowablePayment}
                              disabled={isSplitMode}
                              placeholder="₹0"
                              value={newPaymentAmount === 0 ? "" : newPaymentAmount}
-                             onChange={(e) => {
-                               const val = e.target.value;
-                               setNewPaymentAmount(val === "" ? "" : Number(val));
-                             }}
+                             onChange={(e) => handlePaymentAmountChange(e.target.value)}
                              className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
                            />
                         </div>
                       </div>
                       
-                      {/* Refinement 2: Multi-Procedure Split-Mode Checkout with 1-Click Auto Balancers */}
                       {isSplitMode && (
                         <div className="pt-2 mt-2 border-t border-emerald-100 space-y-2 animate-in fade-in">
                           <div className="grid grid-cols-2 gap-2">
@@ -1838,6 +2226,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                               <input
                                 type="number"
                                 min={0}
+                                max={maxAllowablePayment}
                                 value={splitDetails.cash === 0 ? "" : splitDetails.cash}
                                 onChange={(e) => {
                                   const val = e.target.value;
@@ -1860,10 +2249,13 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                               <input
                                 type="number"
                                 min={0}
+                                max={maxAllowablePayment}
                                 value={splitDetails.upi === 0 ? "" : splitDetails.upi}
                                 onChange={(e) => {
                                   const val = e.target.value;
                                   handleUpdateSplitField("upi", val === "" ? 0 : Number(val));
+                                }}
+                                className="w-full rounded border border-slate-300 px-2 py-
                                 }}
                                 className="w-full rounded border border-slate-300 px-2 py-1 text-[11px] font-mono font-bold outline-none"
                               />
@@ -1873,6 +2265,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                               <input
                                 type="number"
                                 min={0}
+                                max={maxAllowablePayment}
                                 value={splitDetails.card === 0 ? "" : splitDetails.card}
                                 onChange={(e) => {
                                   const val = e.target.value;
@@ -1886,6 +2279,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                               <input
                                 type="number"
                                 min={0}
+                                max={maxAllowablePayment}
                                 value={splitDetails.bank === 0 ? "" : splitDetails.bank}
                                 onChange={(e) => {
                                   const val = e.target.value;
@@ -1924,7 +2318,6 @@ _Thank you for choosing Dr. Ghule Dental Care!_
               </div>
             </div>
 
-            {/* Sticky Action Footer */}
             <div className="p-4 sm:p-5 border-t border-border bg-slate-50 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
               <button
                 type="button"
