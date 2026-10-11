@@ -85,7 +85,7 @@ const DEFAULT_TWO_DOCTORS_CONFIG: TwoDoctorsLetterheadConfig = {
   clinicName: "Dr. Ghule Dental Care & Root Canal Centre", tagline: "Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants",
   doctorName: "Dr. Hrishikesh Ghule (M.D.S) · Dr. Ashwini Shep Ghule (B.D.S)", qualifications: "Consultant Dental Surgeons",
   regNumber: "Reg. No: A-16133 / A-35976", phone: "+91 90678 01333", email: "drghuledentalcare@gmail.com",
-  address: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai", timings: "10:00 AM - 07:00 PM (Sunday Closed)",
+  address: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai", timings: "10:00 AM - 07:00 PM (Sunday Closed)",
   doctor1Name: "Dr. Hrishikesh Ghule", doctor1Qualifications: "M.D.S. (Root Canal Specialist & Implantologist)", doctor1RegNo: "Reg. No: MSDC-A-16133",
   doctor2Name: "Dr. Ashwini Shep Ghule", doctor2Qualifications: "B.D.S. (Chief Dental Surgeon)", doctor2RegNo: "Reg. No: MSDC-A-35976",
 };
@@ -343,7 +343,7 @@ export function MasterEntriesPage() {
 
   const [previewValues, setPreviewValues] = useState<Record<string, string>>({
     patientName: "Hrishi Ghule", registrationId: "2026-09-5781", regDate: "09-Oct-2026",
-    clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+    clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
     mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai", phone: "+91 90678 01333",
     referrerName: "Dr. Thorat", date: "12-Oct-2026", timeSlot: "10:30 AM", doctor: "Dr. Hrishikesh Ghule (M.D.S)",
     purpose: "Root Canal Treatment (#16)", billNo: "BILL-2026-0042", consultationFee: "200",

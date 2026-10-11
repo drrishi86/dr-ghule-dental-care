@@ -192,7 +192,7 @@ export function FollowUpModal({
 
   const shareWhatsApp = () => {
     if (!selectedPatient) return;
-    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${selectedPatient.name}* (Reg ID: ${selectedPatient.registrationId}),\nYour dental follow-up review is scheduled on:\n📅 *Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}\n📝 *Purpose:* ${followUpNotes}\n\n📍 *Clinic Address:* Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
+    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${selectedPatient.name}* (Reg ID: ${selectedPatient.registrationId}),\nYour dental follow-up review is scheduled on:\n📅 *Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}\n📝 *Purpose:* ${followUpNotes}\n\n📍 *Clinic Address:* 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
     const cleanPhone = (selectedPatient.mobile || "").replace(/\D/g, "");
     const waUrl =
       cleanPhone.length === 10

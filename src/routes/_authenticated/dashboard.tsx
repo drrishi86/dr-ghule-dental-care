@@ -447,7 +447,7 @@ export function DashboardView() {
       timeSlot: appt.timeSlot || "—",
       doctor: appt.assignedDoctor || "Dr. Hrishikesh Ghule / Dr. Ashwini Ghule",
       purpose: appt.visitType || "Dental Consultation",
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });

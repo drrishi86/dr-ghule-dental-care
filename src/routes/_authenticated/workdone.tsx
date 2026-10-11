@@ -501,7 +501,7 @@ function WorkdoneClientOnly() {
 
     const message = renderWhatsAppTemplate(templateKey, {
       patientName: patName,
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
       phone: "+91 90678 01333"
     });
 

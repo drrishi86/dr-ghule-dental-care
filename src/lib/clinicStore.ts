@@ -328,7 +328,7 @@ export const DEFAULT_LETTERHEAD_CONFIG: LetterheadConfig = {
   regNumber: "Reg. No: MSDC-A-16133 / MSDC-A-35976",
   phone: "+91 90678 01333",
   email: "drghuledentalcare@gmail.com",
-  address: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai",
+  address: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai",
   timings: "10:00 AM - 07:00 PM (Sunday Closed)",
   doctor1Name: "Dr. Hrishikesh Ghule",
   doctor1Qualifications: "M.D.S. (Root Canal Specialist & Implantologist)",

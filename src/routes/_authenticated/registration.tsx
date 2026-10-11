@@ -333,7 +333,7 @@ export function RegistrationPage() {
       patientName: patient.name || "Patient",
       registrationId: patient.registrationId || "—",
       regDate: regDate,
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
@@ -405,7 +405,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       registrationId: patient.registrationId || "—",
       date: dateStr,
       purpose: purposeText,
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
       phone: "+91 90678 01333"
     });
