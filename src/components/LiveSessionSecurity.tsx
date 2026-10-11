@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Shield, ShieldAlert, Monitor, Smartphone, XCircle } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { getCurrentUserSession } from "@/lib/clinicStore";
 
 interface ActiveSessionItem {
   id: string;
@@ -15,15 +14,19 @@ interface ActiveSessionItem {
 }
 
 export function LiveSessionSecurity() {
-  const [isClient, setIsClient] = useState(false);
+  const [mounted, setMounted] = useState(false);
   const [sessions, setSessions] = useState<ActiveSessionItem[]>([]);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [currentSession, setCurrentSession] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<any>(null);
 
-  // 1. SSR Guard: Only run once mounted in browser
   useEffect(() => {
-    setIsClient(true);
-    setCurrentSession(getCurrentUserSession());
+    setMounted(true);
+    try {
+      const stored = localStorage.getItem("clinic_user_session");
+      if (stored) {
+        setCurrentUser(JSON.parse(stored));
+      }
+    } catch {}
   }, []);
 
   const getDeviceType = (): "PC" | "Mobile" => {
@@ -49,11 +52,8 @@ export function LiveSessionSecurity() {
     const n = (name || "").toLowerCase();
     const r = (role || "").toLowerCase();
 
-    // 1. Receptionist - PC
     if (r.includes("reception") && devType === "PC") return true;
-    // 2. Dr. Hrishikesh - PC or Mobile
     if (n.includes("hrishikesh") || r.includes("dentist")) return true;
-    // 3. Dr. Ashwini - Mobile
     if (n.includes("ashwini") && devType === "Mobile") return true;
 
     return false;
@@ -61,15 +61,15 @@ export function LiveSessionSecurity() {
 
   // Heartbeat Pinger
   useEffect(() => {
-    if (!isClient) return;
+    if (!mounted) return;
 
     const sid = getSessionIdentifier();
     const devType = getDeviceType();
     const userName =
-      currentSession?.name ||
-      currentSession?.username ||
-      (currentSession?.role === "dentist" ? "Dr. Hrishikesh Ghule" : "Reception Desk");
-    const role = currentSession?.role || "dentist";
+      currentUser?.name ||
+      currentUser?.username ||
+      (currentUser?.role === "receptionist" ? "Clinic Reception Desk" : "Dr. Hrishikesh Ghule");
+    const role = currentUser?.role || "dentist";
     const isAuth = checkIsAuthorized(userName, role, devType);
 
     const pingHeartbeat = async () => {
@@ -81,7 +81,7 @@ export function LiveSessionSecurity() {
           .maybeSingle();
 
         if (data?.is_revoked) {
-          alert("Security Alert: Your active session was remotely terminated by clinic admin.");
+          alert("Security Alert: Session remotely revoked by clinic admin.");
           localStorage.clear();
           sessionStorage.clear();
           window.location.href = "/";
@@ -108,11 +108,11 @@ export function LiveSessionSecurity() {
     const interval = setInterval(pingHeartbeat, 25000);
 
     return () => clearInterval(interval);
-  }, [isClient, currentSession]);
+  }, [mounted, currentUser]);
 
-  // Fetch & Subscribe to Active Sessions
+  // Query & subscribe to active sessions
   useEffect(() => {
-    if (!isClient) return;
+    if (!mounted) return;
 
     const fetchActiveSessions = async () => {
       try {
@@ -148,10 +148,10 @@ export function LiveSessionSecurity() {
       clearInterval(interval);
       supabase.removeChannel(channel);
     };
-  }, [isClient]);
+  }, [mounted]);
 
   const handleRevokeSession = async (sessionId: string, userName: string) => {
-    if (!confirm(`Are you sure you want to terminate and revoke access for: ${userName}?`)) return;
+    if (!confirm(`Are you sure you want to terminate access for: ${userName}?`)) return;
     try {
       await supabase
         .from("clinic_active_sessions")
@@ -159,27 +159,21 @@ export function LiveSessionSecurity() {
         .eq("id", sessionId);
 
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-      alert("Session revoked. That device has been disconnected.");
+      alert("Session revoked.");
     } catch (e) {
       console.error(e);
       alert("Failed to revoke session.");
     }
   };
 
-  // If executing in SSR, render a clean placeholder
-  if (!isClient) {
-    return (
-      <div className="mx-2 mb-2 rounded-2xl border border-slate-200 bg-slate-50/90 p-2.5 text-xs">
-        <span className="font-extrabold text-[11px] text-slate-500">Live Sessions...</span>
-      </div>
-    );
+  if (!mounted) {
+    return null;
   }
 
   const hasUnauthorized = sessions.some((s) => !s.is_authorized);
 
   return (
     <div className="mx-2 mb-2 rounded-2xl border border-slate-200 bg-slate-50/90 p-2.5 text-xs font-sans shadow-2xs">
-      {/* Header bar */}
       <div
         className="flex items-center justify-between cursor-pointer"
         onClick={() => setIsExpanded(!isExpanded)}
@@ -216,7 +210,6 @@ export function LiveSessionSecurity() {
         </span>
       </div>
 
-      {/* Expanded List */}
       {isExpanded && (
         <div className="mt-2.5 space-y-1.5 border-t border-slate-200/80 pt-2">
           {sessions.length === 0 ? (
@@ -233,9 +226,9 @@ export function LiveSessionSecurity() {
               >
                 <div className="flex items-center gap-1.5 min-w-0 flex-1">
                   {!s.is_authorized ? (
-                    <span className="size-2 rounded-full bg-rose-600 animate-pulse shrink-0" title="Unauthorized / Unwanted access" />
+                    <span className="size-2 rounded-full bg-rose-600 animate-pulse shrink-0" title="Unauthorized login" />
                   ) : (
-                    <span className="size-2 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Authorized Active Session" />
+                    <span className="size-2 rounded-full bg-emerald-500 animate-pulse shrink-0" title="Authorized session" />
                   )}
 
                   {s.device_type === "Mobile" ? (
@@ -257,7 +250,7 @@ export function LiveSessionSecurity() {
                 <button
                   type="button"
                   onClick={() => handleRevokeSession(s.id, s.user_name)}
-                  title="Kick off & Revoke Session"
+                  title="Revoke session"
                   className="ml-1 p-1 rounded-md text-rose-600 hover:bg-rose-100 hover:text-rose-800 transition cursor-pointer shrink-0"
                 >
                   <XCircle className="size-3.5" />
