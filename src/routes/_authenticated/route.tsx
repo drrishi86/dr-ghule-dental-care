@@ -93,6 +93,16 @@ const playMedicalAlertChime = () => {
   } catch {}
 };
 
+// Client-Only Safe Wrapper for LiveSessionSecurity
+function ClientOnlySecurity() {
+  const [isClient, setIsClient] = useState(false);
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+  if (!isClient) return null;
+  return <LiveSessionSecurity />;
+}
+
 export function AuthenticatedLayout() {
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
@@ -577,8 +587,8 @@ export function AuthenticatedLayout() {
           </nav>
         </div>
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/50 mt-auto">
-          {/* Live Security Session Monitor on Mobile */}
-          <LiveSessionSecurity />
+          {/* Live Session Security Widget on Mobile */}
+          <ClientOnlySecurity />
 
           {user.role === "dentist" && (
             <div className="flex items-center gap-2">
@@ -717,8 +727,8 @@ export function AuthenticatedLayout() {
         </div>
 
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/40">
-          {/* Live Security Session Monitor on Desktop */}
-          <LiveSessionSecurity />
+          {/* Live Session Security Widget on Desktop */}
+          <ClientOnlySecurity />
 
           {user.role === "dentist" && (
             <div className="flex items-center gap-1.5">
