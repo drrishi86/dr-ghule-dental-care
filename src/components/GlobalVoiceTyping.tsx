@@ -7,6 +7,9 @@ export function GlobalVoiceTyping() {
   const [lang, setLang] = useState<"mr-IN" | "en-IN">("mr-IN");
   const recognitionRef = useRef<any>(null);
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  
+  // मोबाईलवर सतत शब्द पुन्हा जोडले जाऊ नयेत म्हणून सुरुवातीचा मजकूर लॉक करणे
+  const initialBaseTextRef = useRef<string>("");
 
   useEffect(() => {
     const handleFocusIn = (e: FocusEvent) => {
@@ -34,79 +37,75 @@ export function GlobalVoiceTyping() {
     }
 
     const recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = true;
+    recognition.continuous = false; // मोबाईलसाठी continuous false ठेवल्याने लूप थांबतो
+    recognition.interimResults = false; // 👈 अत्यंत महत्त्वाचे: अर्धवट निकालांची पुनरावृत्ती रोखण्यासाठी
     recognition.lang = lang;
 
     recognition.onresult = (event: any) => {
-      let currentTranscript = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      let finalChunk = "";
+      for (let i = 0; i < event.results.length; i++) {
         if (event.results[i].isFinal) {
-          currentTranscript += event.results[i][0].transcript + " ";
+          finalChunk += event.results[i][0].transcript + " ";
         }
       }
 
-      if (currentTranscript.trim()) {
-        const targetEl =
-          lastFocusedInputRef.current ||
-          (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
+      const spokenText = finalChunk.trim();
+      if (!spokenText) return;
 
-        if (
-          targetEl &&
-          (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA") &&
-          !targetEl.disabled &&
-          !targetEl.readOnly
-        ) {
-          const start = targetEl.selectionStart || targetEl.value.length;
-          const end = targetEl.selectionEnd || targetEl.value.length;
-          const textBefore = targetEl.value.substring(0, start);
-          const textAfter = targetEl.value.substring(end);
-          const speechChunk = currentTranscript.trim();
+      const targetEl =
+        lastFocusedInputRef.current ||
+        (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
 
-          const isPhoneInput =
-            targetEl.getAttribute("type") === "tel" ||
-            targetEl.name?.toLowerCase().includes("mobile") ||
-            targetEl.id?.toLowerCase().includes("mobile") ||
-            targetEl.placeholder?.toLowerCase().includes("number") ||
-            targetEl.placeholder?.toLowerCase().includes("digit");
+      if (
+        targetEl &&
+        (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA") &&
+        !targetEl.disabled &&
+        !targetEl.readOnly
+      ) {
+        const base = initialBaseTextRef.current.trim();
+        const isPhoneInput =
+          targetEl.getAttribute("type") === "tel" ||
+          targetEl.name?.toLowerCase().includes("mobile") ||
+          targetEl.id?.toLowerCase().includes("mobile") ||
+          targetEl.placeholder?.toLowerCase().includes("number") ||
+          targetEl.placeholder?.toLowerCase().includes("digit");
 
-          let newText = "";
+        let updatedValue = "";
 
-          if (isPhoneInput) {
-            // फक्त अंक आणि बरोबर १० अंकांवर लॉक
-            const digitsOnly = (textBefore + speechChunk + textAfter).replace(/\D/g, "");
-            newText = digitsOnly.slice(0, 10);
+        if (isPhoneInput) {
+          // फक्त आकडे आणि १० अंकांवर लॉक
+          const combinedDigits = (base + spokenText).replace(/\D/g, "");
+          updatedValue = combinedDigits.slice(0, 10);
+        } else {
+          // बेस मजकुरामध्ये नवा शब्द फक्त एकदाच जोडणे
+          const combined = base ? `${base} ${spokenText}` : spokenText;
+          const maxLen = targetEl.maxLength;
+          if (maxLen && maxLen > 0) {
+            updatedValue = combined.slice(0, maxLen);
           } else {
-            let combined =
-              textBefore +
-              (textBefore && !textBefore.endsWith(" ") ? " " : "") +
-              speechChunk +
-              " " +
-              textAfter;
-
-            const maxLen = targetEl.maxLength;
-            if (maxLen && maxLen > 0) {
-              combined = combined.slice(0, maxLen);
-            }
-            newText = combined;
+            updatedValue = combined;
           }
-
-          const nativeSetter = Object.getOwnPropertyDescriptor(
-            window[targetEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"]
-              .prototype,
-            "value"
-          )?.set;
-
-          if (nativeSetter) {
-            nativeSetter.call(targetEl, newText);
-          } else {
-            targetEl.value = newText;
-          }
-
-          targetEl.dispatchEvent(new Event("input", { bubbles: true }));
-          targetEl.dispatchEvent(new Event("change", { bubbles: true }));
-          targetEl.focus();
         }
+
+        // बेस मजकूर पुढील वाक्यासाठी अपडेट करणे
+        initialBaseTextRef.current = updatedValue;
+
+        // React State सिंक
+        const nativeSetter = Object.getOwnPropertyDescriptor(
+          window[targetEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"]
+            .prototype,
+          "value"
+        )?.set;
+
+        if (nativeSetter) {
+          nativeSetter.call(targetEl, updatedValue);
+        } else {
+          targetEl.value = updatedValue;
+        }
+
+        targetEl.dispatchEvent(new Event("input", { bubbles: true }));
+        targetEl.dispatchEvent(new Event("change", { bubbles: true }));
+        targetEl.focus();
       }
     };
 
@@ -134,6 +133,17 @@ export function GlobalVoiceTyping() {
       setIsListening(false);
     } else {
       try {
+        // माइक सुरू होताना इनपुटमधील चालू मजकूर बेस म्हणून लॉक करणे
+        const targetEl =
+          lastFocusedInputRef.current ||
+          (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
+
+        if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA")) {
+          initialBaseTextRef.current = targetEl.value || "";
+        } else {
+          initialBaseTextRef.current = "";
+        }
+
         recognitionRef.current.lang = lang;
         recognitionRef.current.start();
         setIsListening(true);
