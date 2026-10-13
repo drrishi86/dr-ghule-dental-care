@@ -1,19 +1,107 @@
 import { useState, useEffect, useRef } from "react";
 import { Mic, MicOff, Languages } from "lucide-react";
 
-// बोललेले शब्द (इंग्रजी/मराठी) अंकांमध्ये रूपांतरित करण्यासाठी डिक्शनरी
+// १. बोललेले शब्द आकड्यांमध्ये बदलण्यासाठी डिक्शनरी
 const WORD_TO_DIGIT_MAP: Record<string, string> = {
-  // English words
   zero: "0", oh: "0", one: "1", won: "1", two: "2", to: "2", too: "2",
   three: "3", four: "4", for: "4", five: "5", six: "6", seven: "7",
   eight: "8", ate: "8", nine: "9",
-  // Marathi / Hindi words
   शून्य: "0", एक: "1", दोन: "2", तीन: "3", चार: "4", पाच: "5",
   सहा: "6", सात: "7", आठ: "8", नऊ: "9", दहा: "10"
 };
 
+// २. दंतवैद्यकीय शास्त्रीय शब्द (Dental Clinical Lexicon) - चुकीच्या उच्चारांची अचूक दुरुस्ती
+const CLINICAL_REPLACEMENTS: [RegExp, string][] = [
+  // एंडोडोंटिक्स आणि पेरिॲपायकल
+  [/\b(route can all|route canal|root can all)\b/gi, "Root Canal"],
+  [/\b(pulp it is|pulpitis)\b/gi, "Pulpitis"],
+  [/\b(irreversible pulpitis)\b/gi, "Irreversible Pulpitis"],
+  [/\b(reversible pulpitis)\b/gi, "Reversible Pulpitis"],
+  [/\b(peri apical|very apical|periapical)\b/gi, "Periapical"],
+  [/\b(periapical abscess|periapical apsis)\b/gi, "Periapical Abscess"],
+  [/\b(periapical periodontitis)\b/gi, "Periapical Periodontitis"],
+  [/\b(up duration|obturation)\b/gi, "Obturation"],
+  [/\b(biomechanical preparation|bmp)\b/gi, "BMP"],
+  [/\b(working length)\b/gi, "Working Length"],
+  [/\b(gutta percha|gp point|gp points)\b/gi, "Gutta-Percha"],
+  [/\b(apex locator)\b/gi, "Apex Locator"],
+  [/\b(pulp capping)\b/gi, "Pulp Capping"],
+  [/\b(pulpectomy)\b/gi, "Pulpectomy"],
+  [/\b(pulpotomy)\b/gi, "Pulpotomy"],
+
+  // रेस्टोरेटिव्ह आणि प्रोस्थोडोंटिक्स
+  [/\b(composite restoration|composite filling)\b/gi, "Composite Restoration"],
+  [/\b(glass ionomer|gic restoration|gic filling)\b/gi, "GIC Restoration"],
+  [/\b(crown preparation|crown prep)\b/gi, "Crown Preparation"],
+  [/\b(zirconia crown)\b/gi, "Zirconia Crown"],
+  [/\b(pfm crown)\b/gi, "PFM Crown"],
+  [/\b(complete denture)\b/gi, "Complete Denture"],
+  [/\b(removable partial denture|rpd)\b/gi, "RPD"],
+  [/\b(fixed partial denture|fpd)\b/gi, "FPD"],
+
+  // ओरल सर्जरी आणि इम्प्लांट्स
+  [/\b(impaction|impacted tooth)\b/gi, "Impaction"],
+  [/\b(third molar extraction|wisdom tooth extraction)\b/gi, "Third Molar Extraction"],
+  [/\b(alveolitis|dry socket)\b/gi, "Dry Socket"],
+  [/\b(dental implant|implants)\b/gi, "Dental Implant"],
+  [/\b(osseointegration)\b/gi, "Osseointegration"],
+  [/\b(bone graft|bone grafting)\b/gi, "Bone Graft"],
+  [/\b(suture removal)\b/gi, "Suture Removal"],
+
+  // पेरिओडॉन्टिक्स आणि ओरल डायग्नोसिस
+  [/\b(scaling and polishing|scaling and root planing|srp)\b/gi, "Scaling & Root Planing"],
+  [/\b(deep scaling)\b/gi, "Deep Scaling"],
+  [/\b(gingivitis)\b/gi, "Gingivitis"],
+  [/\b(periodontitis)\b/gi, "Periodontitis"],
+  [/\b(calculus and stains)\b/gi, "Calculus & Stains"],
+  [/\b(carious lesion|dental caries)\b/gi, "Dental Caries"],
+  [/\b(attrition|abrasion|erosion|abfraction)\b/gi, (match) => match.charAt(0).toUpperCase() + match.slice(1).toLowerCase()],
+  [/\b(iopa x ray|iopa)\b/gi, "IOPA"],
+  [/\b(opg)\b/gi, "OPG"],
+  [/\b(cbct)\b/gi, "CBCT"],
+
+  // सामान्य औषधे
+  [/\b(amoxicillin|amoxycillin)\b/gi, "Amoxicillin"],
+  [/\b(augmentin|amoxyclav)\b/gi, "Amoxiclav"],
+  [/\b(paracetamol)\b/gi, "Paracetamol"],
+  [/\b(aceclofenac)\b/gi, "Aceclofenac"],
+  [/\b(ibuprofen)\b/gi, "Ibuprofen"],
+  [/\b(metronidazole)\b/gi, "Metronidazole"],
+  [/\b(chlorhexidine mouthwash)\b/gi, "Chlorhexidine Mouthwash"]
+];
+
+// ३. टूथ नंबरिंग पार्सर (FDI System): "tooth number four six" -> "Tooth #46"
+function parseToothNotation(text: string): string {
+  return text.replace(
+    /\b(?:tooth\s+(?:number\s+)?|teeth\s+)([1-4])\s*([1-8])\b/gi,
+    (_, quad, tooth) => `Tooth #${quad}${tooth}`
+  );
+}
+
+// ४. पंक्चुएशन पार्सर (Punctuation & Line formatting)
+function applyVoicePunctuation(text: string): string {
+  let cleaned = text
+    .replace(/\b(full stop|period|पूर्णविराम)\b/gi, ".")
+    .replace(/\b(comma|स्वल्पविराम)\b/gi, ",")
+    .replace(/\b(question mark|प्रश्नचिन्ह)\b/gi, "?")
+    .replace(/\b(next line|new line|नवीन ओळ)\b/gi, "\n")
+    .replace(/\s+([.,?])/g, "$1"); // चिन्हांच्या आधीची जास्तीची जागा काढणे
+
+  // वाक्यातील पहिले अक्षर कॅपिटल करणे
+  return cleaned.replace(/(^\s*|\.\s+|\n\s*)([a-z])/g, (_, prefix, char) => prefix + char.toUpperCase());
+}
+
+// ५. क्लिनिकल रिप्लेसमेंट्स लागू करणे
+function applyClinicalVocabulary(text: string): string {
+  let processed = parseToothNotation(text);
+  for (const [pattern, replacement] of CLINICAL_REPLACEMENTS) {
+    processed = processed.replace(pattern, replacement as any);
+  }
+  return applyVoicePunctuation(processed);
+}
+
+// ६. फोन नंबरमधील उच्चारित शब्दांचे आकड्यांमध्ये रूपांतर
 function parseSpokenPhoneToDigits(spokenText: string): string {
-  // १. आधी शब्दांचे लहान तुकडे करणे
   const tokens = spokenText.toLowerCase().replace(/[-_]/g, " ").split(/\s+/);
   let result = "";
 
@@ -21,13 +109,10 @@ function parseSpokenPhoneToDigits(spokenText: string): string {
     if (WORD_TO_DIGIT_MAP[token] !== undefined) {
       result += WORD_TO_DIGIT_MAP[token];
     } else {
-      // जर आधीच डिजिट्स असतील (उदा. "8805")
-      const cleanDigits = token.replace(/\D/g, "");
-      result += cleanDigits;
+      result += token.replace(/\D/g, "");
     }
   }
 
-  // फक्त अंक राखून पहिले १० आकडे घेणे
   return result.replace(/\D/g, "").slice(0, 10);
 }
 
@@ -89,24 +174,48 @@ export function GlobalVoiceTyping() {
         !targetEl.disabled &&
         !targetEl.readOnly
       ) {
+        const inputType = targetEl.getAttribute("type")?.toLowerCase() || "";
+        const inputName = (targetEl.name || "").toLowerCase();
+        const inputId = (targetEl.id || "").toLowerCase();
+        const placeholder = (targetEl.placeholder || "").toLowerCase();
+
         const isPhoneInput =
-          targetEl.getAttribute("type") === "tel" ||
-          targetEl.name?.toLowerCase().includes("mobile") ||
-          targetEl.id?.toLowerCase().includes("mobile") ||
-          targetEl.placeholder?.toLowerCase().includes("number") ||
-          targetEl.placeholder?.toLowerCase().includes("digit") ||
+          inputType === "tel" ||
+          inputName.includes("mobile") ||
+          inputId.includes("mobile") ||
+          placeholder.includes("number") ||
+          placeholder.includes("digit") ||
           targetEl.maxLength === 10;
+
+        const isNumericOnly =
+          inputType === "number" ||
+          inputName.includes("age") ||
+          inputName.includes("weight") ||
+          inputName.includes("fee") ||
+          inputName.includes("charge");
 
         let updatedValue = "";
 
         if (isPhoneInput) {
-          // फोन नंबरसाठी: बोललेले आकडे अचूक पार्स करून थेट १० अंकांवर लॉक करणे (कोणताही ओव्हरलॅप नको)
-          const parsedPhone = parseSpokenPhoneToDigits(spokenText);
-          updatedValue = parsedPhone;
+          updatedValue = parseSpokenPhoneToDigits(spokenText);
+        } else if (isNumericOnly) {
+          // वय, वजन, फी साठी फक्त अंक आणि दशांश
+          const cleanNum = spokenText.replace(/[^0-9.]/g, "");
+          updatedValue = cleanNum;
         } else {
-          // इतर सामान्य टेक्स्ट बॉक्सेससाठी (नाव, पत्ता, तक्रार)
+          // क्लिनिकल व्होकॅब्युलरी आणि टूथ नंबरिंग लागू करणे
+          const formattedSpoken = applyClinicalVocabulary(spokenText);
           const currentVal = targetEl.value ? targetEl.value.trim() : "";
-          const combined = currentVal ? `${currentVal} ${spokenText}` : spokenText;
+          
+          let combined = "";
+          if (currentVal) {
+            combined = currentVal.endsWith("\n")
+              ? `${currentVal}${formattedSpoken}`
+              : `${currentVal} ${formattedSpoken}`;
+          } else {
+            combined = formattedSpoken;
+          }
+
           const maxLen = targetEl.maxLength;
           if (maxLen && maxLen > 0) {
             updatedValue = combined.slice(0, maxLen);
@@ -115,7 +224,6 @@ export function GlobalVoiceTyping() {
           }
         }
 
-        // React State सिंक करणे
         const nativeSetter = Object.getOwnPropertyDescriptor(
           window[targetEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"]
             .prototype,
