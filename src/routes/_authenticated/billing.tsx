@@ -83,7 +83,7 @@ function BillingRouteErrorFallback({ error, reset }: { error: any; reset: () => 
               localStorage.removeItem("clinic_bills_data");
               localStorage.removeItem("clinic_receipts_data");
               localStorage.removeItem("clinic_active_episode_id");
-            } catch {}
+            } catch { }
             reset();
             window.location.reload();
           }}
@@ -133,7 +133,7 @@ function BillingPageWrapper() {
   useEffect(() => {
     setIsClient(true);
   }, []);
-  
+
   if (!isClient) {
     return (
       <div className="flex items-center justify-center min-h-[500px]">
@@ -240,7 +240,7 @@ function BillingClientOnly() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
   const isReceptionist = currentSession?.role?.toLowerCase() === "receptionist";
-  
+
   const [patients, setPatients] = useState<Patient[]>(() => {
     try {
       const pts = getLocalPatients();
@@ -249,7 +249,7 @@ function BillingClientOnly() {
       return [];
     }
   });
-  
+
   const [bills, setBills] = useState<BillRecord[]>(() => {
     try {
       const saved = localStorage.getItem(BILLS_STORAGE_KEY);
@@ -259,7 +259,7 @@ function BillingClientOnly() {
       return [];
     }
   });
-  
+
   const [receipts, setReceipts] = useState<any[]>(() => {
     try {
       const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
@@ -269,7 +269,7 @@ function BillingClientOnly() {
       return [];
     }
   });
-  
+
   const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
     try {
       const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
@@ -280,15 +280,15 @@ function BillingClientOnly() {
     }
   });
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
-  
+
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  
+
   const [editingBillNo, setEditingBillNo] = useState<string | null>(null);
   const [activeBillId, setActiveBillId] = useState<string | null>(null);
-  
+
   const [viewingBill, setViewingBill] = useState<BillRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "settled" | "today">("all");
@@ -296,7 +296,7 @@ function BillingClientOnly() {
   const [deleteBillNo, setDeleteBillNo] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState("");
   const [passwordError, setPasswordError] = useState(false);
-  
+
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     try {
       return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
@@ -315,7 +315,7 @@ function BillingClientOnly() {
   const [historicalReceipts, setHistoricalReceipts] = useState<any[]>([]);
   const [newPaymentDate, setNewPaymentDate] = useState("");
   const [newPaymentAmount, setNewPaymentAmount] = useState<number | "">("");
-  
+
   const [isSplitMode, setIsSplitMode] = useState(false);
   const [splitDetails, setSplitDetails] = useState<SplitPaymentDetail>({ cash: 0, upi: 0, card: 0, bank: 0 });
   const [showUpiQr, setShowUpiQr] = useState(false);
@@ -327,10 +327,10 @@ function BillingClientOnly() {
   const [fastCollectDate, setFastCollectDate] = useState("");
 
   useEffect(() => {
-  const today = new Date().toISOString().split("T")[0];
-  setNewPaymentDate(today);
-  setFastCollectDate(today);
-}, []);
+    const today = new Date().toISOString().split("T")[0];
+    setNewPaymentDate(today);
+    setFastCollectDate(today);
+  }, []);
 
   const closeBillModal = () => {
     setIsModalOpen(false);
@@ -353,7 +353,7 @@ function BillingClientOnly() {
     const recsList = Array.isArray(customReceipts) ? customReceipts.filter(Boolean) : receipts;
     const pat = ptsList.find((p) => p && String(p.id) === String(patId));
     const effectiveEpId = targetEpisodeId ?? currentEpisodeId;
-    
+
     const patPlans = plansList
       .filter((tp) => {
         if (!tp || String(tp.patientId || (tp as any).patient_id) !== String(patId)) return false;
@@ -367,13 +367,13 @@ function BillingClientOnly() {
         const dB = new Date(String(b.date || "").split("/").reverse().join("-")).getTime() || 0;
         return dB - dA;
       });
-      
+
     const currentTargetBillNo = targetBill?.billNo || (targetBill as any)?.bill_no;
     let relevantReceipts: any[] = [];
     if (currentTargetBillNo) {
       relevantReceipts = recsList.filter(
         (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
-        (r.billNo === currentTargetBillNo || (r as any).bill_no === currentTargetBillNo)
+          (r.billNo === currentTargetBillNo || (r as any).bill_no === currentTargetBillNo)
       );
       if (relevantReceipts.length === 0 && targetBill?.receipts) {
         relevantReceipts = Array.isArray(targetBill.receipts) ? targetBill.receipts.filter(Boolean) : [];
@@ -381,15 +381,15 @@ function BillingClientOnly() {
     } else if (effectiveEpId) {
       relevantReceipts = recsList.filter(
         (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
-        (r.episodeId === effectiveEpId || (r as any).episode_id === effectiveEpId)
+          (r.episodeId === effectiveEpId || (r as any).episode_id === effectiveEpId)
       );
     } else {
       relevantReceipts = [];
     }
-    
+
     relevantReceipts.sort((a, b) => (a.receiptNo || "").localeCompare(b.receiptNo || ""));
     setHistoricalReceipts(relevantReceipts);
-    
+
     setConsultationFee(
       targetBill?.consultationFee ?? (targetBill as any)?.consultation_fee ??
       (pat?.isComplimentary ? 0 : pat?.consultationFee ?? 200)
@@ -398,13 +398,13 @@ function BillingClientOnly() {
       targetBill?.iopaFee ?? (targetBill as any)?.iopa_fee ??
       (pat?.isComplimentary ? 0 : pat?.iopaCharges ?? 0)
     );
-    
+
     setNewPaymentAmount("");
     setIsSplitMode(false);
     setShowUpiQr(false);
     setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
     setNewPaymentDate(new Date().toISOString().split("T")[0]);
-    
+
     let rows: BillTreatmentRow[] = [];
     if (targetBill && Array.isArray(targetBill.items) && targetBill.items.length > 0) {
       setBillDiscount(targetBill.discount || 0);
@@ -418,7 +418,7 @@ function BillingClientOnly() {
       const latestPlan = patPlans[0];
       const planDateMs = new Date(String(latestPlan.date || "").split("/").reverse().join("-")).getTime();
       const fourteenDaysAgo = Date.now() - 14 * 24 * 60 * 60 * 1000;
-      
+
       if (planDateMs >= fourteenDaysAgo) {
         setBillDiscount(latestPlan?.discount || 0);
         let procs: any[] = [];
@@ -428,7 +428,7 @@ function BillingClientOnly() {
           try {
             const parsed = JSON.parse(latestPlan.procedures);
             if (Array.isArray(parsed)) procs = parsed;
-          } catch {}
+          } catch { }
         } else if (Array.isArray(latestPlan?.items)) {
           procs = latestPlan.items;
         }
@@ -444,7 +444,7 @@ function BillingClientOnly() {
         });
       }
     }
-    
+
     if (rows.length === 0) {
       rows = [
         {
@@ -509,7 +509,7 @@ function BillingClientOnly() {
         const dB = new Date(String(b.date || "").split("/").reverse().join("-")).getTime() || 0;
         return dB - dA;
       });
-      
+
     if (patPlans.length > 0) {
       const latestPlan = patPlans[0];
       let newProcs: any[] = [];
@@ -518,7 +518,7 @@ function BillingClientOnly() {
       } else if (Array.isArray(latestPlan?.items)) {
         newProcs = latestPlan.items;
       }
-      
+
       const existingLabels = treatmentRows.map((r) => (r.treatment || "").toLowerCase());
       const rowsToAdd = newProcs.filter(Boolean).filter((p) => {
         const label = `${p.procedure || p.procedureName || p.treatmentName || "Dental Procedure"}${p.toothNo || p.tooth ? ` (#${p.toothNo || p.tooth})` : ""}`.toLowerCase();
@@ -529,7 +529,7 @@ function BillingClientOnly() {
         phase: "Full Package",
         charges: Number(p.cost || p.charges || 0)
       }));
-      
+
       if (rowsToAdd.length > 0) {
         setTreatmentRows([...treatmentRows, ...rowsToAdd]);
       } else {
@@ -552,24 +552,24 @@ function BillingClientOnly() {
     if (patId) {
       setSelectedPatientId(patId);
       setActivePatientId(patId);
-      try { localStorage.setItem("clinic_active_patient_id", patId); } catch {}
-      
+      try { localStorage.setItem("clinic_active_patient_id", patId); } catch { }
+
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
       const patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
-      const activeEp = patEps.find((e) => e.status === "Active") || 
-                       (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
+      const activeEp = patEps.find((e) => e.status === "Active") ||
+        (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
       const targetEpId = activeEp ? activeEp.id : null;
       setCurrentEpisodeId(targetEpId);
       if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(targetEpId);
-      
+
       const safeBills = Array.isArray(currentBills) ? currentBills.filter(Boolean) : [];
       const existingBill = getActiveOrLatestBillForPatient(safeBills, patId, targetEpId);
-      
+
       if (existingBill) {
         loadExistingBillIntoForm(existingBill);
         return;
       }
-      
+
       setEditingBillNo(null);
       setActiveBillId(null);
       populateBillFormForPatient(patId, null, undefined, undefined, undefined, targetEpId);
@@ -592,15 +592,15 @@ function BillingClientOnly() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         if (Array.isArray(cloudPts) && cloudPts.length > 0) setPatients(cloudPts.filter(Boolean));
-        
+
         const cloudEps = typeof syncEpisodesFromCloud === "function" ? await syncEpisodesFromCloud().catch(() => []) : [];
         if (Array.isArray(cloudEps)) setEpisodes(cloudEps.filter(Boolean));
-        
+
         const { data: cloudBills } = await supabase
           .from("bills")
           .select("*")
           .order("created_at", { ascending: false });
-          
+
         let formattedBills: BillRecord[] = [];
         if (Array.isArray(cloudBills) && cloudBills.length > 0) {
           formattedBills = cloudBills.filter(Boolean).map((b: any) => ({
@@ -624,14 +624,14 @@ function BillingClientOnly() {
             receipts: Array.isArray(b.receipts) ? b.receipts.filter(Boolean) : [],
           }));
           setBills(formattedBills);
-          try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills)); } catch {}
+          try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(formattedBills)); } catch { }
         }
-        
+
         const { data: cloudReceipts } = await supabase
           .from("receipts")
           .select("*")
           .order("created_at", { ascending: false });
-          
+
         let formattedReceipts: any[] = Array.isArray(receipts) ? receipts.filter(Boolean) : [];
         if (Array.isArray(cloudReceipts) && cloudReceipts.length > 0) {
           formattedReceipts = cloudReceipts.filter(Boolean).map((r: any) => ({
@@ -647,7 +647,7 @@ function BillingClientOnly() {
             modeOfPayment: r.mode_of_payment || r.payment_mode || "Cash",
           }));
         }
-        
+
         const validBillNos = new Set(formattedBills.map((b) => b.billNo));
         const orphanIds: string[] = [];
         const cleanReceipts: any[] = [];
@@ -658,23 +658,23 @@ function BillingClientOnly() {
             cleanReceipts.push(r);
           }
         });
-        
+
         if (orphanIds.length > 0) {
           supabase.from("receipts").delete().in("id", orphanIds).then();
         }
-        
+
         setReceipts(cleanReceipts);
-        try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(cleanReceipts)); } catch {}
-        
+        try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(cleanReceipts)); } catch { }
+
         const { data: cloudPlans } = await supabase
           .from("treatment_plans")
           .select("*")
           .order("created_at", { ascending: false });
-          
+
         if (Array.isArray(cloudPlans) && cloudPlans.length > 0) {
           const safePlans = cloudPlans.filter(Boolean);
           setTreatmentPlans(safePlans);
-          try { localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans)); } catch {}
+          try { localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(safePlans)); } catch { }
         }
       } catch (e) {
         console.error("Cloud billing sync error:", e);
@@ -711,7 +711,7 @@ function BillingClientOnly() {
           localStorage.removeItem("clinic_auto_open_billing");
           openGenerateBill(lockedId || "", Array.isArray(bills) ? bills.filter(Boolean) : []);
         }
-      } catch {}
+      } catch { }
     }
   }, [loading]);
 
@@ -720,7 +720,7 @@ function BillingClientOnly() {
       let lockedId = "";
       try {
         lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
-      } catch {}
+      } catch { }
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
@@ -728,11 +728,11 @@ function BillingClientOnly() {
       }
       openGenerateBill(lockedId || "", Array.isArray(bills) ? bills.filter(Boolean) : []);
     };
-    
+
     const handlePatientChange = () => {
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
     };
-    
+
     window.addEventListener("clinic_trigger_billing_modal", handleTrigger);
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     return () => {
@@ -748,16 +748,16 @@ function BillingClientOnly() {
   const handlePatientSelectChange = (patId: string) => {
     setSelectedPatientId(patId);
     setActivePatientId(patId);
-    try { localStorage.setItem("clinic_active_patient_id", patId); } catch {}
+    try { localStorage.setItem("clinic_active_patient_id", patId); } catch { }
     if (patId) {
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
       const patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
-      const activeEp = patEps.find((e) => e.status === "Active") || 
-                       (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
+      const activeEp = patEps.find((e) => e.status === "Active") ||
+        (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
       const targetEpId = activeEp ? activeEp.id : null;
       setCurrentEpisodeId(targetEpId);
       if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(targetEpId);
-      
+
       const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
       const existingBill = getActiveOrLatestBillForPatient(safeBills, patId, targetEpId);
       if (existingBill) {
@@ -792,16 +792,16 @@ function BillingClientOnly() {
   const treatmentsTotal = Array.isArray(treatmentRows)
     ? treatmentRows.reduce((sum, item) => sum + (Number(item?.charges) || 0), 0)
     : 0;
-  
+
   const numConsultationFee = Number(consultationFee) || 0;
   const numIopaFee = Number(iopaFee) || 0;
   const numBillDiscount = Number(billDiscount) || 0;
   const totalAmount = Math.max(0, numConsultationFee + numIopaFee + treatmentsTotal - numBillDiscount);
-  
+
   const historicalPaidTotal = Array.isArray(historicalReceipts)
     ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
     : 0;
-    
+
   const maxAllowablePayment = Math.max(0, totalAmount - historicalPaidTotal);
 
   const paymentTodayNum = Number(newPaymentAmount) || 0;
@@ -854,9 +854,9 @@ function BillingClientOnly() {
   const openFastCollectDrawer = (bill: BillRecord) => {
     const episodeReceipts = Array.isArray(receipts)
       ? receipts.filter(
-          (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId) &&
+        (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId) &&
           (r.billNo === bill.billNo || (r as any).bill_no === bill.billNo)
-        )
+      )
       : [];
     const totalActuallyPaid =
       episodeReceipts.length > 0
@@ -886,9 +886,9 @@ function BillingClientOnly() {
 
     const episodeReceipts = Array.isArray(receipts)
       ? receipts.filter(
-          (r) => r && String(r.patientId || r.patient_id) === String(fastCollectBill.patientId) &&
+        (r) => r && String(r.patientId || r.patient_id) === String(fastCollectBill.patientId) &&
           (r.billNo === fastCollectBill.billNo || (r as any).bill_no === fastCollectBill.billNo)
-        )
+      )
       : [];
     const priorPaid =
       episodeReceipts.length > 0
@@ -1003,7 +1003,7 @@ function BillingClientOnly() {
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
     const dueAmount = Number(bill.balanceDue ?? (bill as any).outstanding_balance ?? 0);
     const isSettled = dueAmount <= 0;
-    
+
     const itemsList = Array.isArray(bill.items) && bill.items.length > 0
       ? bill.items.filter(Boolean).map((it: any) => `  • ${it.treatmentName || it.treatment}${it.phase && it.phase !== "Full Package" ? ` [${it.phase}]` : ""}: ₹${it.cost || it.charges}`).join("\n") + "\n"
       : "";
@@ -1072,27 +1072,27 @@ _Thank you for choosing Dr. Ghule Dental Care!_
       }
     }
     setIsSaving(true);
-    
+
     try {
       const patId = selectedPatientId || (Array.isArray(patients) && patients.length > 0 ? patients[0].id : "");
       const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(patId)) : undefined;
       if (patId && pat) {
         const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
         const actualBillNo = editingBillNo || getNextSafeBillNo(safeBillsArray);
-        
+
         let finalBillId = activeBillId;
         if (editingBillNo) {
           const match = safeBillsArray.find((b) => String(b.billNo || (b as any).bill_no) === editingBillNo);
           if (match && match.id) finalBillId = match.id;
         }
         if (!finalBillId) {
-          finalBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
+          finalBillId = `bill_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
           setActiveBillId(finalBillId);
         }
         setEditingBillNo(actualBillNo);
         let updatedReceiptsList = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
         const newlyAddedReceiptsToCloud: any[] = [];
-        
+
         if (paymentTodayNum > 0) {
           if (isSplitMode) {
             const splitModes = [
@@ -1141,8 +1141,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
         }
         setReceipts(updatedReceiptsList);
-        try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList)); } catch {}
-        
+        try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList)); } catch { }
+
         newlyAddedReceiptsToCloud.forEach((nr) => {
           supabase
             .from("receipts")
@@ -1158,17 +1158,17 @@ _Thank you for choosing Dr. Ghule Dental Care!_
               amount: nr.amount,
               mode_of_payment: nr.modeOfPayment,
             })
-            .then(({error}) => { if(error) console.error("Receipt save error:", error) })
+            .then(({ error }) => { if (error) console.error("Receipt save error:", error) })
             .catch(console.error);
         });
-        
+
         const episodeReceipts = updatedReceiptsList.filter(
           (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
-          (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo)
+            (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo)
         );
         const updatedEpisodePaid = episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0);
         const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
-        
+
         const billRecord: BillRecord = {
           id: finalBillId as string,
           episodeId: currentEpisodeId || undefined,
@@ -1194,7 +1194,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           })),
           receipts: episodeReceipts,
         };
-        
+
         let updatedBills: BillRecord[];
         if (safeBillsArray.some((b) => b.id === finalBillId || b.billNo === actualBillNo)) {
           updatedBills = safeBillsArray.map((b) =>
@@ -1204,8 +1204,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           updatedBills = [billRecord, ...safeBillsArray];
         }
         setBills(updatedBills);
-        try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch {}
-        
+        try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch { }
+
         supabase
           .from("bills")
           .upsert({
@@ -1227,9 +1227,9 @@ _Thank you for choosing Dr. Ghule Dental Care!_
             status: billRecord.status,
             items: billRecord.items,
           })
-          .then(({error}) => { if (error) console.error("Bill save error:", error) })
+          .then(({ error }) => { if (error) console.error("Bill save error:", error) })
           .catch(console.error);
-          
+
         const allPatientBills = updatedBills.filter((b) => b && String(b.patientId) === String(patId));
         const totalAllBillsDue = allPatientBills.reduce((s, b) => s + (Number(b.balanceDue) || 0), 0);
         const totalAllBillsPaid = allPatientBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), 0);
@@ -1247,15 +1247,15 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           return p;
         });
         setPatients(updatedPatients);
-        try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); } catch {}
-        
+        try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); } catch { }
+
         setActivePatientId(patId);
         closeBillModal();
         if (action === "whatsapp") {
           sendInvoiceWhatsApp(billRecord);
         } else if (action === "print") {
           setViewingBill(billRecord);
-          setTimeout(() => window.print(), 800); 
+          setTimeout(() => window.print(), 800);
         } else {
           if (confirm("Bill saved successfully! Would you like to open WhatsApp to send the invoice & UPI payment link to the patient now?")) {
             sendInvoiceWhatsApp(billRecord);
@@ -1264,7 +1264,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
       }
     } catch (e) {
       console.error("Save error caught in frontend:", e);
-      closeBillModal(); 
+      closeBillModal();
     } finally {
       setIsSaving(false);
     }
@@ -1281,7 +1281,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
   };
 
   const handleConfirmDelete = async () => {
-    const activeAdminPassword = 
+    const activeAdminPassword =
       localStorage.getItem("clinic_admin_password") || "ADMIN123";
 
     if (adminPassword !== activeAdminPassword) {
@@ -1295,22 +1295,22 @@ _Thank you for choosing Dr. Ghule Dental Care!_
         (b) => b && String(b.billNo || (b as any).bill_no) !== deleteBillNo
       );
       setBills(updatedBills);
-      try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch {}
-      
+      try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch { }
+
       const safeReceiptsArray = Array.isArray(receipts) ? receipts.filter(Boolean) : [];
       const updatedReceipts = safeReceiptsArray.filter(
         (r) => r && String(r.billNo || (r as any).bill_no) !== deleteBillNo
       );
       setReceipts(updatedReceipts);
-      try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts)); } catch {}
-      
+      try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts)); } catch { }
+
       try {
         await supabase.from("bills").delete().eq("bill_no", deleteBillNo);
         await supabase.from("receipts").delete().eq("bill_no", deleteBillNo);
       } catch (e) {
         console.error("Supabase bill delete error:", e);
       }
-      
+
       const deletedPatId = safeBillsArray.find((b) => String(b.billNo || (b as any).bill_no) === deleteBillNo)?.patientId;
       if (deletedPatId) {
         const patBills = updatedBills.filter((b) => b.patientId === deletedPatId);
@@ -1329,7 +1329,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           return p;
         });
         setPatients(updatedPatients);
-        try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); } catch {}
+        try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); } catch { }
       }
       setDeleteBillNo(null);
       setAdminPassword("");
@@ -1417,17 +1417,16 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           </button>
         </div>
       </div>
-      
+
       {/* 2. QUICK ONE-CLICK STATUS CHIPS */}
       <div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-none">
         <button
           type="button"
           onClick={() => setStatusFilter("all")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
-            statusFilter === "all"
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${statusFilter === "all"
               ? "bg-slate-900 text-white border border-slate-900"
               : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
-          }`}
+            }`}
         >
           <span>All Invoices</span>
           <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "all" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"}`}>
@@ -1438,11 +1437,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
         <button
           type="button"
           onClick={() => setStatusFilter("pending")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
-            statusFilter === "pending"
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${statusFilter === "pending"
               ? "bg-rose-600 text-white border border-rose-700"
               : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
-          }`}
+            }`}
         >
           <span>Pending Dues</span>
           <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "pending" ? "bg-white/20 text-white" : "bg-rose-100 text-rose-800"}`}>
@@ -1453,11 +1451,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
         <button
           type="button"
           onClick={() => setStatusFilter("settled")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
-            statusFilter === "settled"
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${statusFilter === "settled"
               ? "bg-emerald-600 text-white border border-emerald-700"
               : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
-          }`}
+            }`}
         >
           <span>Fully Settled</span>
           <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "settled" ? "bg-white/20 text-white" : "bg-emerald-100 text-emerald-800"}`}>
@@ -1468,11 +1465,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
         <button
           type="button"
           onClick={() => setStatusFilter("today")}
-          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${
-            statusFilter === "today"
+          className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${statusFilter === "today"
               ? "bg-blue-600 text-white border border-blue-700"
               : "bg-white text-blue-700 border border-blue-200 hover:bg-blue-50"
-          }`}
+            }`}
         >
           <span>Today&apos;s Invoices</span>
           <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${statusFilter === "today" ? "bg-white/20 text-white" : "bg-blue-100 text-blue-800"}`}>
@@ -1539,9 +1535,9 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                     : undefined;
                   const episodeReceipts = Array.isArray(receipts)
                     ? receipts.filter(
-                        (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId) &&
+                      (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId) &&
                         (r.billNo === bill.billNo || (r as any).bill_no === bill.billNo)
-                      )
+                    )
                     : [];
                   const totalActuallyPaid =
                     episodeReceipts.length > 0
@@ -1566,24 +1562,24 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                           {bill.billNo || (bill as any).bill_no}
                         </span>
                         <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
-                          {bill.billNo || (bill as any).bill_no}
-                        </span>
-                        
-                        {/* खाली दिलेला हिरवा बॅज */}
-                        {(() => {
-                          const waTime = getWhatsAppDispatchTime(bill.billNo || (bill as any).bill_no);
-                          if (waTime) {
-                            return (
-                              <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit">
-                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                <span>WA Sent: {waTime}</span>
-                              </div>
-                            );
-                          }
-                          return null;
-                        })()}
-                      </td>
+                          <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
+                            {bill.billNo || (bill as any).bill_no}
+                          </span>
+
+                          {/* खाली दिलेला हिरवा बॅज */}
+                          {(() => {
+                            const waTime = getWhatsAppDispatchTime(bill.billNo || (bill as any).bill_no);
+                            if (waTime) {
+                              return (
+                                <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit">
+                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  <span>WA Sent: {waTime}</span>
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
+                        </td>
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="font-extrabold text-slate-900">{pat?.name || bill.patientName || "Unknown Patient"}</div>
@@ -1675,9 +1671,9 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                                 ...bill,
                                 paidAmount: totalActuallyPaid,
                                 balanceDue: currentBalance,
-                                receipts: episodeReceipts.length > 0 ? episodeReceipts : bill.receipts,
-                              });
-                              setTimeout(() => window.print(), 200);
+                                receipts: (episodeReceipts && episodeReceipts.length > 0) ? episodeReceipts : (bill.receipts || []),
+                              } as any);
+                              setTimeout(() => window.print(), 600);
                             }}
                             title="Print Master Bill"
                             className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
@@ -1783,11 +1779,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       key={mode}
                       type="button"
                       onClick={() => setFastCollectMode(mode)}
-                      className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                        fastCollectMode === mode
+                      className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${fastCollectMode === mode
                           ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
                           : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-                      }`}
+                        }`}
                     >
                       {mode}
                     </button>
@@ -1834,23 +1829,23 @@ _Thank you for choosing Dr. Ghule Dental Care!_
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
-            
+
             {(() => {
-               const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-               const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
-               const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId);
-               
-               if (isHistoricalReadOnly) {
-                 return (
-                    <div className="bg-gradient-to-r from-red-600 via-rose-600 to-red-600 border-b-2 border-red-700 px-4 py-2.5 flex items-center justify-center gap-2.5 text-white shadow-md shrink-0">
-                      <Clock className="size-4.5 shrink-0 text-white animate-pulse" />
-                      <span className="text-[11.5px] font-black tracking-wide uppercase drop-shadow-sm text-center">
-                        ⚠️ TIME MACHINE MODE: YOU ARE VIEWING A HISTORICAL OR CLOSED EPISODE. THIS BILL IS LOCKED (READ-ONLY) TO PREVENT OVERWRITING PAST FINANCIALS.
-                      </span>
-                    </div>
-                 );
-               }
-               return null;
+              const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+              const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
+              const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId);
+
+              if (isHistoricalReadOnly) {
+                return (
+                  <div className="bg-gradient-to-r from-red-600 via-rose-600 to-red-600 border-b-2 border-red-700 px-4 py-2.5 flex items-center justify-center gap-2.5 text-white shadow-md shrink-0">
+                    <Clock className="size-4.5 shrink-0 text-white animate-pulse" />
+                    <span className="text-[11.5px] font-black tracking-wide uppercase drop-shadow-sm text-center">
+                      ⚠️ TIME MACHINE MODE: YOU ARE VIEWING A HISTORICAL OR CLOSED EPISODE. THIS BILL IS LOCKED (READ-ONLY) TO PREVENT OVERWRITING PAST FINANCIALS.
+                    </span>
+                  </div>
+                );
+              }
+              return null;
             })()}
 
             <div className="p-4 sm:p-5 border-b border-border bg-slate-50/70 flex items-center justify-between shrink-0">
@@ -1883,15 +1878,14 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                 </button>
               </div>
             </div>
-            
-            <div className={`flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white ${
-              (() => {
+
+            <div className={`flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white ${(() => {
                 const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
                 const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
                 return activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
               })()
-            }`}>
-              
+              }`}>
+
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
@@ -1930,7 +1924,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                         ))}
                     </select>
                   </div>
-                  
+
                   {selectedPatientId && (
                     <div className="mt-2">
                       <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
@@ -1998,7 +1992,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       />
                     </div>
                   </div>
-                  
+
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
                       <label className="font-bold text-slate-700 text-[10px] uppercase">Treatments & Milestones</label>
@@ -2019,7 +2013,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                         </button>
                       </div>
                     </div>
-                    
+
                     <div className="space-y-2">
                       {treatmentRows.map((row, idx) => (
                         <div key={row.id || `row_${idx}`} className="flex flex-col gap-1 p-2 rounded-xl bg-slate-50 border border-slate-200">
@@ -2053,7 +2047,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                               </button>
                             )}
                           </div>
-                          
+
                           <div className="flex items-center justify-between pl-6 pr-2">
                             <span className="text-[9px] font-bold text-slate-400 uppercase">Phase / Milestone:</span>
                             <select
@@ -2072,21 +2066,21 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       ))}
                     </div>
                   </div>
-                  
+
                   <div>
-                     <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">Concession / Discount (₹)</label>
-                     <input
-                        type="number"
-                        min={0}
-                        value={billDiscount === 0 ? "" : billDiscount}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setBillDiscount(val === "" ? 0 : Number(val));
-                        }}
-                        className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
-                     />
+                    <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">Concession / Discount (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={billDiscount === 0 ? "" : billDiscount}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setBillDiscount(val === "" ? 0 : Number(val));
+                      }}
+                      className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
+                    />
                   </div>
-                  
+
                   <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-200 mt-4 flex items-center justify-between shadow-inner">
                     <span className="font-bold text-slate-700 uppercase tracking-wider text-xs">Total Bill Value:</span>
                     <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">₹{totalAmount.toLocaleString("en-IN")}</span>
@@ -2103,11 +2097,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       <button
                         type="button"
                         onClick={() => setShowUpiQr(!showUpiQr)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-bold border transition cursor-pointer shadow-2xs ${
-                          showUpiQr
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-bold border transition cursor-pointer shadow-2xs ${showUpiQr
                             ? "bg-emerald-600 text-white border-emerald-700"
                             : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-                        }`}
+                          }`}
                       >
                         <QrCode className="size-3.5" />
                         <span>{showUpiQr ? "Hide QR" : "Show UPI QR"}</span>
@@ -2132,7 +2125,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                         </div>
                       </div>
                     )}
-                    
+
                     {historicalReceipts.length > 0 ? (
                       <div className="mb-4">
                         <span className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
@@ -2162,66 +2155,66 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                         </div>
                       </div>
                     ) : (
-                       <p className="text-[10px] text-slate-400 italic mb-4">
-                         No prior payment receipts attached to this specific treatment encounter.
-                       </p>
+                      <p className="text-[10px] text-slate-400 italic mb-4">
+                        No prior payment receipts attached to this specific treatment encounter.
+                      </p>
                     )}
-                    
+
                     <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-sm space-y-3">
                       <h4 className="font-bold text-xs text-slate-800 uppercase tracking-wider flex items-center gap-1.5 mb-2">
                         <Plus className="size-3 text-emerald-600" /> Record New Payment Today
                       </h4>
-                      
+
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                           <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
-                           <input
-                             type="date"
-                             value={safePaymentDate}
-                             onChange={(e) => {
-                               const d = String(e.target.value || "");
-                               if(d) setNewPaymentDate(d.split("-").reverse().join("/"));
-                             }}
-                             className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
-                           />
+                          <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">Date Paid</label>
+                          <input
+                            type="date"
+                            value={safePaymentDate}
+                            onChange={(e) => {
+                              const d = String(e.target.value || "");
+                              if (d) setNewPaymentDate(d.split("-").reverse().join("/"));
+                            }}
+                            className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                          />
                         </div>
                         <div>
-                           <div className="flex items-center justify-between mb-1">
-                             <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
-                             <div className="flex items-center gap-2">
-                               <button
-                                 type="button"
-                                 onClick={() => {
-                                   if (!isSplitMode) {
-                                     setNewPaymentAmount(maxAllowablePayment);
-                                   }
-                                 }}
-                                 className="text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
-                               >
-                                 Pay Full
-                               </button>
-                               <button
-                                 type="button"
-                                 onClick={() => setIsSplitMode(!isSplitMode)}
-                                 className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-                               >
-                                 Split Modes
-                               </button>
-                             </div>
-                           </div>
-                           <input
-                             type="number"
-                             min={0}
-                             max={maxAllowablePayment}
-                             disabled={isSplitMode}
-                             placeholder="₹0"
-                             value={newPaymentAmount === 0 ? "" : newPaymentAmount}
-                             onChange={(e) => handlePaymentAmountChange(e.target.value)}
-                             className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
-                           />
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-[10px] font-bold text-emerald-800 uppercase">Amount (₹)</label>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!isSplitMode) {
+                                    setNewPaymentAmount(maxAllowablePayment);
+                                  }
+                                }}
+                                className="text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-colors"
+                              >
+                                Pay Full
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setIsSplitMode(!isSplitMode)}
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded cursor-pointer transition-colors ${isSplitMode ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
+                              >
+                                Split Modes
+                              </button>
+                            </div>
+                          </div>
+                          <input
+                            type="number"
+                            min={0}
+                            max={maxAllowablePayment}
+                            disabled={isSplitMode}
+                            placeholder="₹0"
+                            value={newPaymentAmount === 0 ? "" : newPaymentAmount}
+                            onChange={(e) => handlePaymentAmountChange(e.target.value)}
+                            className="w-full rounded-lg border border-emerald-300 bg-emerald-50/30 px-2 py-1.5 text-xs font-mono font-extrabold outline-none focus:border-emerald-600 text-emerald-900 disabled:opacity-50"
+                          />
                         </div>
                       </div>
-                      
+
                       {isSplitMode && (
                         <div className="pt-2 mt-2 border-t border-emerald-100 space-y-2 animate-in fade-in">
                           <div className="grid grid-cols-2 gap-2">
@@ -2304,26 +2297,26 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       )}
                     </div>
                   </div>
-                  
+
                   <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm text-xs font-mono space-y-1.5">
-                     <div className="flex justify-between text-slate-500 font-semibold">
-                       <span>Episode Bill Total:</span>
-                       <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
-                     </div>
-                     <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
-                       <span>Previously Paid (This Bill):</span>
-                       <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
-                     </div>
-                     <div className="flex justify-between text-emerald-700 font-bold pt-1">
-                       <span>Paying Today:</span>
-                       <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
-                     </div>
-                     <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
-                       <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">Remaining Balance:</span>
-                       <span className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                         ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
-                       </span>
-                     </div>
+                    <div className="flex justify-between text-slate-500 font-semibold">
+                      <span>Episode Bill Total:</span>
+                      <span>₹{Number(totalAmount || 0).toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-slate-500 font-semibold border-b border-slate-100 pb-1.5">
+                      <span>Previously Paid (This Bill):</span>
+                      <span>- ₹{Number(historicalPaidTotal || 0).toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-emerald-700 font-bold pt-1">
+                      <span>Paying Today:</span>
+                      <span>- ₹{Number(paymentTodayNum || 0).toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 mt-2 border-t-2 border-slate-200">
+                      <span className="font-sans font-extrabold uppercase text-[11px] text-slate-800 tracking-wider">Remaining Balance:</span>
+                      <span className={`text-xl font-extrabold tracking-tight ${outstandingBalanceAfterToday > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                        ₹{Number(outstandingBalanceAfterToday || 0).toLocaleString("en-IN")}
+                      </span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2341,7 +2334,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                 <ArrowLeft className="size-3.5" />
                 Back to Workdone
               </button>
-              
+
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
@@ -2350,15 +2343,15 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                 >
                   Cancel
                 </button>
-                
+
                 {(() => {
-                   const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-                   const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
-                   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId);
-                   
-                   if (!isHistoricalReadOnly) {
-                     return (
-                       <>
+                  const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+                  const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
+                  const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId);
+
+                  if (!isHistoricalReadOnly) {
+                    return (
+                      <>
                         <button
                           type="button"
                           disabled={isSaving}
@@ -2386,15 +2379,15 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                           {isSaving ? <Loader2 className="size-3.5 animate-spin" /> : <Printer className="size-3.5" />}
                           {isSaving ? "Processing..." : "Save & Print Bill"}
                         </button>
-                       </>
-                     );
-                   }
-                   return (
-                     <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
-                       <FolderOpen className="size-4" />
-                       Record Locked (Historical Archive)
-                     </div>
-                   );
+                      </>
+                    );
+                  }
+                  return (
+                    <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                      <FolderOpen className="size-4" />
+                      Record Locked (Historical Archive)
+                    </div>
+                  );
                 })()}
               </div>
             </div>
