@@ -28,6 +28,7 @@ import {
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "../lib/auth";
+import { GlobalVoiceTyping } from "@/components/GlobalVoiceTyping";
 import {
   getLocalPatients,
   setActivePatientId,
@@ -494,6 +495,7 @@ function RootComponent() {
       <AuthProvider>
         <ClinicSecurityGatekeeper>
           <Outlet />
+          <GlobalVoiceTyping />
         </ClinicSecurityGatekeeper>
       </AuthProvider>
     </QueryClientProvider>
