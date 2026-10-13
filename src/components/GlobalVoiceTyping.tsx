@@ -204,11 +204,18 @@ function applyVoicePunctuation(text: string): string {
 }
 
 function applyClinicalVocabulary(text: string): string {
-    let processed = applyMaharashtraOpdLexicon(text);
-  let processed = parseToothNotation(text);
+  // १. आधी महाराष्ट्रातील नावे व सिस्टेमिक मेडिकल हिस्ट्री लागू करणे
+  let processed = applyMaharashtraOpdLexicon(text);
+
+  // २. टूथ नंबरिंग (Tooth Notation) लागू करणे
+  processed = parseToothNotation(processed);
+
+  // ३. सर्व क्लिनिकल डिक्शनरी शब्द लागू करणे
   for (const [pattern, replacement] of CLINICAL_REPLACEMENTS) {
     processed = processed.replace(pattern, replacement as any);
   }
+
+  // ४. व्हॉइस पंक्चुएशन लागू करणे
   return applyVoicePunctuation(processed);
 }
 
