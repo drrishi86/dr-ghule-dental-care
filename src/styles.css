@@ -242,31 +242,46 @@ header a[class*="bg-blue-600"] {
   margin: 10mm;
 }
 
+/* ==========================================================================
+   PERFECT A4 PRINT ENGINE FOR ALL CLINICAL SLIPS, REPORTS & BILLS
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 8mm 10mm;
+}
+
 @media print {
-  /* १. नेव्हिगेशन बार, साइडबार, हेडर आणि ॲक्शन बटणे प्रिंटमधून पूर्णपणे काढून टाका */
+  /* १. बॅकग्राउंडमधील मूळ डॅशबोर्ड, टेबल, हेडर, सर्चबार आणि बॉटम मोबाईल बार पूर्णपणे नष्ट करा */
+  body > div:not(:has(.fixed)),
+  header,
   nav,
   aside,
-  header,
   button,
+  input,
+  table:not(.fixed table),
   .print\:hidden,
-  .no-print {
+  .no-print,
+  /* मोबाईल बॉटम नॅव्हिगेशन बार आणि इतर फ्लोटिंग घटकांना लपवणे */
+  [class*="bottom-0"],
+  [class*="bottom-nav"],
+  [class*="fixed bottom"],
+  footer {
     display: none !important;
     visibility: hidden !important;
   }
 
-  /* २. बॅकग्राउंड आणि बॉडी प्रिंटसाठी मोकळे करा */
+  /* २. मुख्य स्क्रीनची जागा आणि मार्जिन शून्य करा */
   html, body {
     background: #ffffff !important;
     color: #000000 !important;
-    width: 100% !important;
-    height: auto !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
     overflow: visible !important;
   }
 
-  /* ३. सर्व मॉड्यूल्समधील मोडल (Billing, Clinical Records, Reports, Treatment Plan)
-        जे fixed किंवा absolute असतात, त्यांना पूर्ण पानाच्या आकारात थेट प्रिंटवर आणा */
+  /* ३. मोडल कंटेनर थेट पानाच्या सर्वात वरच्या टोकापासून (Top: 0) सुरू करा */
   .fixed,
   .fixed.inset-0,
   [role="dialog"] {
@@ -282,7 +297,7 @@ header a[class*="bg-blue-600"] {
     box-shadow: none !important;
   }
 
-  /* ४. मोडलच्या आतील प्रत्यक्ष पांढरा कार्ड कंटेनर */
+  /* ४. प्रत्यक्ष पावती / स्लिप कार्ड (ज्यामध्ये लेटरहेड आहे) ते वरच्या टोकाला बसवणे */
   .fixed > div,
   .fixed.inset-0 > div,
   #printable-receipt-card,
@@ -294,17 +309,17 @@ header a[class*="bg-blue-600"] {
     max-width: 100% !important;
     box-shadow: none !important;
     border: none !important;
-    padding: 0 !important;
     margin: 0 !important;
+    padding: 0 !important;
   }
 
-  /* ५. टेबल, मजकूर, फॉन्ट आणि रेषा अचूक उमटण्यासाठी */
+  /* ५. टेबल आणि फॉन्ट सुबक एका पानावर बसवणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
 
-  /* ६. प्रिंटवर रंग आणि बॅज स्वच्छ दिसण्यासाठी */
+  /* ६. रंगांची सुस्पष्टता */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
