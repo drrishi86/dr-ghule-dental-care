@@ -5,21 +5,40 @@ export function GlobalVoiceTyping() {
   const [isListening, setIsListening] = useState(false);
   const [isSupported, setIsSupported] = useState(true);
   const recognitionRef = useRef<any>(null);
+  
+  // युझरने शेवटच्या ज्या इनपुट बॉक्सवर क्लिक केले होते तो लक्षात ठेवण्यासाठी Ref
+  const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    // ब्राउझरमधील Speech Recognition तपासणे
+    // युझर ज्या ज्या इनपुट किंवा टेक्स्टएरियावर क्लिक करेल, तो रेकॉर्ड ठेवणे
+    const handleFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA") &&
+        !(target as HTMLInputElement).disabled &&
+        !(target as HTMLInputElement).readOnly
+      ) {
+        lastFocusedInputRef.current = target as HTMLInputElement | HTMLTextAreaElement;
+      }
+    };
+
+    document.addEventListener("focusin", handleFocusIn);
+
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
       setIsSupported(false);
-      return;
+      return () => {
+        document.removeEventListener("focusin", handleFocusIn);
+      };
     }
 
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = "en-IN"; // भारतीय इंग्रजी उच्चार अचूक ओळखण्यासाठी
+    recognition.lang = "en-IN"; // भारतीय इंग्रजीसाठी
 
     recognition.onresult = (event: any) => {
       let currentTranscript = "";
@@ -30,37 +49,44 @@ export function GlobalVoiceTyping() {
       }
 
       if (currentTranscript.trim()) {
-        const activeEl = document.activeElement as HTMLInputElement | HTMLTextAreaElement;
+        // आधी शेवटचा फोकस केलेला इनपुट बॉक्स वापरणे
+        const targetEl = lastFocusedInputRef.current || (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
 
-        // कर्सर सध्या ज्या इनपुट बॉक्स किंवा टेक्स्टएरियामध्ये आहे, तिथे मजकूर लिहिणे
         if (
-          activeEl &&
-          (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA") &&
-          !activeEl.disabled &&
-          !activeEl.readOnly
+          targetEl &&
+          (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA") &&
+          !targetEl.disabled &&
+          !targetEl.readOnly
         ) {
-          const start = activeEl.selectionStart || activeEl.value.length;
-          const end = activeEl.selectionEnd || activeEl.value.length;
-          const textBefore = activeEl.value.substring(0, start);
-          const textAfter = activeEl.value.substring(end);
+          const start = targetEl.selectionStart || targetEl.value.length;
+          const end = targetEl.selectionEnd || targetEl.value.length;
+          const textBefore = targetEl.value.substring(0, start);
+          const textAfter = targetEl.value.substring(end);
 
-          const newText = textBefore + (textBefore && !textBefore.endsWith(" ") ? " " : "") + currentTranscript.trim() + " " + textAfter;
+          const newText =
+            textBefore +
+            (textBefore && !textBefore.endsWith(" ") ? " " : "") +
+            currentTranscript.trim() +
+            " " +
+            textAfter;
 
-          // React state ला बदल समजावा म्हणून नेटिव्ह व्हॅल्यू सेटर वापरणे
+          // React State अपडेट होण्यासाठी
           const nativeSetter = Object.getOwnPropertyDescriptor(
-            window[activeEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"].prototype,
+            window[targetEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"].prototype,
             "value"
           )?.set;
 
           if (nativeSetter) {
-            nativeSetter.call(activeEl, newText);
+            nativeSetter.call(targetEl, newText);
           } else {
-            activeEl.value = newText;
+            targetEl.value = newText;
           }
 
-          // React साठी इनपुट इव्हेंट ट्रिगर करणे
-          activeEl.dispatchEvent(new Event("input", { bubbles: true }));
-          activeEl.dispatchEvent(new Event("change", { bubbles: true }));
+          targetEl.dispatchEvent(new Event("input", { bubbles: true }));
+          targetEl.dispatchEvent(new Event("change", { bubbles: true }));
+          
+          // कर्सर पुन्हा त्या बॉक्समध्ये सक्रिय ठेवणे
+          targetEl.focus();
         }
       }
     };
@@ -75,6 +101,10 @@ export function GlobalVoiceTyping() {
     };
 
     recognitionRef.current = recognition;
+
+    return () => {
+      document.removeEventListener("focusin", handleFocusIn);
+    };
   }, []);
 
   const toggleListening = () => {
@@ -87,6 +117,10 @@ export function GlobalVoiceTyping() {
       try {
         recognitionRef.current.start();
         setIsListening(true);
+        // मायक्रोफोन सुरू होताच कर्सर पुन्हा मूळ बॉक्समध्ये नेणे
+        if (lastFocusedInputRef.current) {
+          lastFocusedInputRef.current.focus();
+        }
       } catch (err) {
         console.error("Mic start error:", err);
       }
@@ -105,6 +139,10 @@ export function GlobalVoiceTyping() {
       )}
       <button
         type="button"
+        // 👈 onMouseDown द्वारे कर्सर बॉक्समधून सुटणे (blur होणे) रोखले जाईल
+        onMouseDown={(e) => {
+          e.preventDefault();
+        }}
         onClick={toggleListening}
         title={isListening ? "Stop Voice Typing" : "Start Voice Typing (Click on any box and speak)"}
         className={`size-12 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 cursor-pointer ${
