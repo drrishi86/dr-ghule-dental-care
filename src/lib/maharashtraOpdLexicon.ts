@@ -1,10 +1,65 @@
-// महाराष्ट्रातील प्रादेशिक नावे, मुस्लिम नावे, आडनावे आणि सर्वसामान्य वैद्यकीय आजार (Medical Conditions)
+// महाराष्ट्रातील आधुनिक (Contemporary) व पारंपरिक नावे, मुस्लिम नावे, आडनावे आणि सर्वसमावेशक मेडिकल कंडिशन्स
 
-// १. प्रादेशिक व सामान्य नावे आणि ध्वनीसाधर्म्य दुरुस्त्या (Phonetic Name Corrections)
-export const NAME_AND_SURNAME_REPLACEMENTS: [RegExp, string][] = [
-  // महाराष्ट्रीयन लोकप्रिय पुरुष व महिला नावे
-  [/\b(dnyaneshwar|dnyanesh|the nation|the nation war)\b/gi, "Dnyaneshwar"],
-  [/\b(tukaram|to karam|tookaram)\b/gi, "Tukaram"],
+export const CONTEMPORARY_NAMES_MAP: [RegExp, string][] = [
+  // ================= आधुनिक व ट्रेंडिंग मुलांची नावे (Contemporary Boys) =================
+  [/\b(aarav|arav)\b/gi, "Aarav"],
+  [/\b(vivaan|viwan|vivan)\b/gi, "Vivaan"],
+  [/\b(advik|aadwik|aadvik)\b/gi, "Advik"],
+  [/\b(reyaan|reyansh|rayansh)\b/gi, "Reyansh"],
+  [/\b(ayaan|ayan)\b/gi, "Ayaan"],
+  [/\b(atharv|atharva)\b/gi, "Atharva"],
+  [/\b(vedant|vedanth)\b/gi, "Vedant"],
+  [/\b(arnav|aarnav)\b/gi, "Arnav"],
+  [/\b(shaurya|shourya)\b/gi, "Shaurya"],
+  [/\b(dhairya)\b/gi, "Dhairya"],
+  [/\b(aarush|arush)\b/gi, "Aarush"],
+  [/\b(kabir)\b/gi, "Kabir"],
+  [/\b(ishaan|ishan)\b/gi, "Ishaan"],
+  [/\b(samarth)\b/gi, "Samarth"],
+  [/\b(swaraj)\b/gi, "Swaraj"],
+  [/\b(sairaj|sai raj)\b/gi, "Sairaj"],
+  [/\b(rajveer)\b/gi, "Rajveer"],
+  [/\b(yug)\b/gi, "Yug"],
+  [/\b(shlok|slok)\b/gi, "Shlok"],
+  [/\b(anvay|anway)\b/gi, "Anvay"],
+  [/\b(ojas|ojus)\b/gi, "Ojas"],
+  [/\b(rudra|rudransh)\b/gi, "Rudransh"],
+  [/\b(shivansh)\b/gi, "Shivansh"],
+  [/\b(param)\b/gi, "Param"],
+  [/\b(viraj)\b/gi, "Viraj"],
+  [/\b(soham)\b/gi, "Soham"],
+  [/\b(om|aum)\b/gi, "Om"],
+  [/\b(yash)\b/gi, "Yash"],
+
+  // ================= आधुनिक व ट्रेंडिंग मुलींची नावे (Contemporary Girls) =================
+  [/\b(aanvi|anvi)\b/gi, "Anvi"],
+  [/\b(aaradhya|aradhya)\b/gi, "Aaradhya"],
+  [/\b(aadhya|adhya)\b/gi, "Aadhya"],
+  [/\b(saanvi|sanvi)\b/gi, "Saanvi"],
+  [/\b(myra|mira)\b/gi, "Myra"],
+  [/\b(kiara|kiyara)\b/gi, "Kiara"],
+  [/\b(ira|eera)\b/gi, "Ira"],
+  [/\b(ananya)\b/gi, "Ananya"],
+  [/\b(avani|avni)\b/gi, "Avani"],
+  [/\b(diya|deeya)\b/gi, "Diya"],
+  [/\b(siya|seeya)\b/gi, "Siya"],
+  [/\b(riddhi)\b/gi, "Riddhi"],
+  [/\b(siddhi)\b/gi, "Siddhi"],
+  [/\b(anika|aanika)\b/gi, "Anika"],
+  [/\b(pari)\b/gi, "Pari"],
+  [/\b(tanisha)\b/gi, "Tanisha"],
+  [/\b(navya)\b/gi, "Navya"],
+  [/\b(swara)\b/gi, "Swara"],
+  [/\b(spruha)\b/gi, "Spruha"],
+  [/\b(saee|sai)\b/gi, "Sai"],
+  [/\b(sharanya)\b/gi, "Sharanya"],
+  [/\b(samruddhi)\b/gi, "Samruddhi"],
+  [/\b(shreya)\b/gi, "Shreya"],
+  [/\b(tanvi)\b/gi, "Tanvi"],
+
+  // ================= लोकप्रिय पुरुष व महिला नावे (Young & Adult Men/Women) =================
+  [/\b(dnyaneshwar|dnyanesh|the nation war|the nation)\b/gi, "Dnyaneshwar"],
+  [/\b(tukaram|to karam)\b/gi, "Tukaram"],
   [/\b(pandharinath)\b/gi, "Pandharinath"],
   [/\b(maroti|maruti)\b/gi, "Maroti"],
   [/\b(vitthal|vithal)\b/gi, "Vitthal"],
@@ -19,12 +74,24 @@ export const NAME_AND_SURNAME_REPLACEMENTS: [RegExp, string][] = [
   [/\b(onkar|omkar)\b/gi, "Omkar"],
   [/\b(pranav)\b/gi, "Pranav"],
   [/\b(sachin)\b/gi, "Sachin"],
+  [/\b(rahul)\b/gi, "Rahul"],
+  [/\b(rohit)\b/gi, "Rohit"],
+  [/\b(ajay)\b/gi, "Ajay"],
+  [/\b(vijay)\b/gi, "Vijay"],
+  [/\b(akshay)\b/gi, "Akshay"],
+  [/\b(swapnil)\b/gi, "Swapnil"],
+  [/\b(suraj)\b/gi, "Suraj"],
+  [/\b(prashant)\b/gi, "Prashant"],
+  [/\b(sandeep|sandip)\b/gi, "Sandip"],
+  [/\b(santosh)\b/gi, "Santosh"],
+  [/\b(sunil)\b/gi, "Sunil"],
+  [/\b(anil)\b/gi, "Anil"],
   [/\b(mandakini)\b/gi, "Mandakini"],
   [/\b(kaushalya)\b/gi, "Kaushalya"],
-  [/\b(droupadi|draupada)\b/gi, "Draupada"],
+  [/\b(draupada|droupadi)\b/gi, "Draupada"],
   [/\b(janabai)\b/gi, "Janabai"],
   [/\b(sakhubai)\b/gi, "Sakhubai"],
-  [/\b(prayogabai|prayog bai|prayog)\b/gi, "Prayagbai"],
+  [/\b(prayagbai|prayog bai)\b/gi, "Prayagbai"],
   [/\b(bhagirathi)\b/gi, "Bhagirathi"],
   [/\b(rukmini)\b/gi, "Rukmini"],
   [/\b(sulochana)\b/gi, "Sulochana"],
@@ -39,45 +106,53 @@ export const NAME_AND_SURNAME_REPLACEMENTS: [RegExp, string][] = [
   [/\b(sakshi)\b/gi, "Sakshi"],
   [/\b(pallavi)\b/gi, "Pallavi"],
   [/\b(deepali|dipali)\b/gi, "Deepali"],
-  [/\b(arnav)\b/gi, "Arnav"],
-  [/\b(atharv|atharva)\b/gi, "Atharva"],
-  [/\b(vedant)\b/gi, "Vedant"],
-  [/\b(samarth)\b/gi, "Samarth"],
-  [/\b(aarush|arush)\b/gi, "Aarush"],
-  [/\b(vivaan|viwan)\b/gi, "Vivaan"],
-  [/\b(shaurya)\b/gi, "Shaurya"],
-  [/\b(sairaj)\b/gi, "Sairaj"],
-  [/\b(rajveer)\b/gi, "Rajveer"],
-  [/\b(swaraj)\b/gi, "Swaraj"],
-  [/\b(aaradhya|aradhya)\b/gi, "Aaradhya"],
-  [/\b(saanvi|sanvi)\b/gi, "Saanvi"],
-  [/\b(anvi)\b/gi, "Anvi"],
+  [/\b(pooja|puja)\b/gi, "Pooja"],
+  [/\b(neha)\b/gi, "Neha"],
+  [/\b(monika)\b/gi, "Monika"],
+  [/\b(komal)\b/gi, "Komal"],
+  [/\b(sonali)\b/gi, "Sonali"],
+  [/\b(shital|sheetal)\b/gi, "Sheetal"],
+  [/\b(swati)\b/gi, "Swati"],
+  [/\b(archana)\b/gi, "Archana"],
 
-  // मुस्लिम समाजातील प्रचलित नावे
+  // ================= आधुनिक व पारंपरिक मुस्लिम नावे (Muslim Community Names) =================
+  [/\b(ayaan|ayan)\b/gi, "Ayaan"],
+  [/\b(zaid|zayd)\b/gi, "Zaid"],
+  [/\b(arham)\b/gi, "Arham"],
+  [/\b(rehan|rayhan)\b/gi, "Rehan"],
+  [/\b(daniyal)\b/gi, "Daniyal"],
+  [/\b(faizan)\b/gi, "Faizan"],
+  [/\b(farhan)\b/gi, "Farhan"],
+  [/\b(armaan|arman)\b/gi, "Armaan"],
   [/\b(altaf|all taff)\b/gi, "Altaf"],
   [/\b(imran|emran)\b/gi, "Imran"],
   [/\b(irfan|erfan)\b/gi, "Irfan"],
   [/\b(rizwan|rijwan)\b/gi, "Rizwan"],
   [/\b(azhar|ajhar)\b/gi, "Azhar"],
   [/\b(salman)\b/gi, "Salman"],
-  [/\b(rehan|rayhan)\b/gi, "Rehan"],
   [/\b(sohel|sohail)\b/gi, "Sohail"],
   [/\b(sameer|samir)\b/gi, "Sameer"],
   [/\b(sajid)\b/gi, "Sajid"],
   [/\b(ashraf)\b/gi, "Ashraf"],
   [/\b(juneid|junaid|juned)\b/gi, "Junaid"],
   [/\b(tanveer|tanvir)\b/gi, "Tanveer"],
+  [/\b(ayesha|aisha)\b/gi, "Ayesha"],
+  [/\b(zoya)\b/gi, "Zoya"],
+  [/\b(inaya|inaaya)\b/gi, "Inaya"],
+  [/\b(aira|ayra)\b/gi, "Ayra"],
+  [/\b(myra|maira)\b/gi, "Maira"],
+  [/\b(aliza)\b/gi, "Aliza"],
+  [/\b(sara|sarah)\b/gi, "Sara"],
   [/\b(farhana)\b/gi, "Farhana"],
   [/\b(yasmeen|yasmin)\b/gi, "Yasmin"],
   [/\b(shabana)\b/gi, "Shabana"],
   [/\b(parveen|parvin)\b/gi, "Parveen"],
-  [/\b(ayesha|aisha)\b/gi, "Ayesha"],
   [/\b(nazia|najiya)\b/gi, "Nazia"],
   [/\b(rukhsar|ruksar)\b/gi, "Rukhsar"],
   [/\b(tabassum)\b/gi, "Tabassum"],
   [/\b(sajida)\b/gi, "Sajida"],
 
-  // आडनावे (मराठवाडा, महाराष्ट्र व मुस्लिम)
+  // ================= आडनावे (Surnames) =================
   [/\b(munde|mundhe|monde)\b/gi, "Munde"],
   [/\b(phad|fad)\b/gi, "Phad"],
   [/\b(karad)\b/gi, "Karad"],
@@ -96,66 +171,93 @@ export const NAME_AND_SURNAME_REPLACEMENTS: [RegExp, string][] = [
   [/\b(deshmukh)\b/gi, "Deshmukh"],
   [/\b(kale)\b/gi, "Kale"],
   [/\b(kamble)\b/gi, "Kamble"],
+  [/\b(gaikwad|gayakwad)\b/gi, "Gaikwad"],
+  [/\b(more|morey)\b/gi, "More"],
+  [/\b(bhosale|bhosle)\b/gi, "Bhosale"],
+  [/\b(chavan)\b/gi, "Chavan"],
+  [/\b(jadhav)\b/gi, "Jadhav"],
+  [/\b(thakur)\b/gi, "Thakur"],
   [/\b(sayyad|sayed|syed)\b/gi, "Sayyad"],
   [/\b(shaikh|sheikh|shake)\b/gi, "Shaikh"],
   [/\b(pathan)\b/gi, "Pathan"],
   [/\b(bagwan)\b/gi, "Bagwan"],
   [/\b(inamdar)\b/gi, "Inamdar"],
-  [/\b(qureshi|qureshi)\b/gi, "Qureshi"],
+  [/\b(qureshi)\b/gi, "Qureshi"],
   [/\b(tamboli)\b/gi, "Tamboli"],
   [/\b(qazi|kazi)\b/gi, "Kazi"],
   [/\b(mulla)\b/gi, "Mulla"],
-  [/\b(ansari)\b/gi, "Ansari"]
+  [/\b(ansari)\b/gi, "Ansari"],
+  [/\b(khan)\b/gi, "Khan"]
 ];
 
-// २. सिस्टेमिक मेडिकल कंडिशन्स आणि क्लिनिकल हिस्ट्री (Medical History Lexicon)
-export const SYSTEMIC_MEDICAL_REPLACEMENTS: [RegExp, string][] = [
-  // कार्डिओव्हॅस्क्युलर आणि रक्तदाब
+// ================= सर्वसमावेशक सिस्टेमिक मेडिकल हिस्ट्री डिक्शनरी =================
+export const COMPREHENSIVE_MEDICAL_MAP: [RegExp, string][] = [
+  // कार्डिओव्हॅस्क्युलर (हार्ट व बीपी)
   [/\b(bp|bp ahe|blood pressure|high bp|high blood pressure|hypertension)\b/gi, "Hypertension (HTN)"],
   [/\b(low bp|low blood pressure|hypotension)\b/gi, "Hypotension"],
-  [/\b(heart attack|heart attack aala hota|myocardial infarction)\b/gi, "H/o Myocardial Infarction"],
-  [/\b(angioplasty|heart stenting)\b/gi, "H/o Angioplasty (Stented)"],
+  [/\b(heart attack|heart attack aala hota|myocardial infarction|mi)\b/gi, "H/o Myocardial Infarction (MI)"],
+  [/\b(angioplasty|heart stenting|stent takla ahe)\b/gi, "H/o Angioplasty (Stented)"],
   [/\b(bypass surgery|heart bypass|cabg)\b/gi, "H/o CABG (Heart Bypass)"],
   [/\b(blood thinner|rakta patal honyachi goli|ecosprin|clopidogrel|on ecosprin)\b/gi, "On Antiplatelet Therapy (Ecosprin)"],
-  [/\b(warfarin|anticoagulant therapy)\b/gi, "On Anticoagulant Therapy"],
+  [/\b(warfarin|anticoagulant therapy|acitrom)\b/gi, "On Anticoagulant Therapy"],
   [/\b(pacemaker|heart pacemaker)\b/gi, "Cardiac Pacemaker Implantation"],
+  [/\b(congestive heart failure|heart failure|chf)\b/gi, "Congestive Heart Failure (CHF)"],
+  [/\b(rheumatic heart disease|rhd)\b/gi, "Rheumatic Heart Disease (RHD) - Infective Endocarditis Prophylaxis Required"],
+  [/\b(valvular heart disease|valve replacement)\b/gi, "Prosthetic Heart Valve Replacement"],
 
-  // मधुमेह आणि एंडोक्राइन
+  // एंडोक्राइन (मधुमेह, थायरॉईड)
   [/\b(diabetes|sugar|sugar ahe|type 2 diabetes|diabetic)\b/gi, "Type 2 Diabetes Mellitus (T2DM)"],
-  [/\b(insulin|on insulin|insulin ghetat)\b/gi, "Insulin-Dependent Diabetes"],
-  [/\b(hypothyroidism|thyroid ahe|thyroid)\b/gi, "Hypothyroidism"],
+  [/\b(type 1 diabetes|t1dm)\b/gi, "Type 1 Diabetes Mellitus"],
+  [/\b(insulin|on insulin|insulin ghetat)\b/gi, "Insulin-Dependent Diabetes Mellitus"],
+  [/\b(hypothyroidism|thyroid ahe|thyroid|thyronorm)\b/gi, "Hypothyroidism (On Thyronorm)"],
   [/\b(hyperthyroidism)\b/gi, "Hyperthyroidism"],
 
-  // श्वसन, दमा आणि ॲलर्जी
+  // श्वसन व फुफ्फुस (Respiratory)
   [/\b(asthma|dama ahe|bronchial asthma|dama)\b/gi, "Bronchial Asthma"],
-  [/\b(inhaler|asthma pump)\b/gi, "On Inhaler Therapy"],
-  [/\b(penicillin allergy|allergy to penicillin)\b/gi, "Known Allergy to Penicillin"],
+  [/\b(inhaler|asthma pump|pump ghetat)\b/gi, "On Inhaler Therapy"],
+  [/\b(copd|chronic bronchitis)\b/gi, "COPD"],
+  [/\b(tuberculosis|tb|tb jhala hota)\b/gi, "H/o Tuberculosis (Completed ATT)"],
+
+  // ॲलर्जी व औषधांची रिॲक्शन (Allergies)
+  [/\b(penicillin allergy|allergy to penicillin)\b/gi, "Known Allergy to Penicillin (Use Macrolides)"],
   [/\b(sulfa allergy|sulpha allergy)\b/gi, "Known Allergy to Sulphonamides"],
+  [/\b(nsaid allergy|painkiller allergy)\b/gi, "Known Allergy to NSAIDs"],
+  [/\b(local anesthesia allergy|la allergy)\b/gi, "Reported Local Anesthetic Sensitivity"],
   [/\b(drug allergy|allergic to medicines)\b/gi, "Known Drug Allergy"],
 
-  // यकृत, मूत्रपिंड आणि न्यूरोलॉजी
+  // यकृत, मूत्रपिंड व रक्तविकार (Hepatic, Renal, Hematology)
   [/\b(jaundice|kavil zhali hoti|hepatitis|hepatitis b)\b/gi, "H/o Jaundice / Hepatitis"],
+  [/\b(hepatitis c|hep c)\b/gi, "Hepatitis C Positive"],
   [/\b(kidney problem|kidney disease|ckd)\b/gi, "Chronic Kidney Disease (CKD)"],
   [/\b(dialysis|kidney dialysis)\b/gi, "Undergoing Hemodialysis"],
-  [/\b(epilepsy|fits yetat|seizure disorder|mirgi)\b/gi, "Epilepsy / Seizure Disorder"],
+  [/\b(bleeding disorder|rakta thambat nahi|hemophilia)\b/gi, "Bleeding Tendency / Hemophilia"],
+  [/\b(severe anemia|anemic|rakta kami ahe)\b/gi, "Severe Anemia"],
+  [/\b(thalassemia|thalassemia minor)\b/gi, "Thalassemia Carrier"],
 
-  // विशेष अवस्था
-  [/\b(pregnant|garodar ahe|pregnancy)\b/gi, "Pregnancy"],
+  // न्यूरोलॉजी व हाडांचे विकार (Neuro & Bone)
+  [/\b(epilepsy|fits yetat|seizure disorder|mirgi)\b/gi, "Epilepsy / Seizure Disorder"],
+  [/\b(stroke|paralysis|lakva)\b/gi, "H/o Cerebrovascular Accident (Stroke / Hemiplegia)"],
+  [/\b(osteoporosis|bisphosphonate|on bisphosphonates)\b/gi, "Osteoporosis (On Bisphosphonate Therapy - MRONJ Risk)"],
+
+  // ऑन्कोलॉजी आणि विशेष अवस्था
+  [/\b(cancer history|chemotherapy|radiotherapy|radiation to head and neck)\b/gi, "H/o Cancer / Post-Head & Neck Radiotherapy"],
+  [/\b(pregnant|garodar ahe|pregnancy)\b/gi, "Pregnancy (Evaluate Trimester)"],
   [/\b(lactating mother|feeding mother|doodh pajte)\b/gi, "Lactating Mother"],
-  [/\b(bleeding disorder|rakta thambat nahi)\b/gi, "Bleeding Tendency / Coagulopathy"]
+  [/\b(tobacco chewer|gutkha|masala)\b/gi, "Habit: Chronic Smokeless Tobacco / Gutkha Chewer"],
+  [/\b(cigarette smoker|bidi)\b/gi, "Habit: Chronic Cigarette / Bidi Smoker"],
+  [/\b(alcohol history|alcohol consumption)\b/gi, "Habit: Alcohol Intake"]
 ];
 
-// दोन्ही लायब्ररी एकत्र करून प्रोसेस करणारे फंक्शन
 export function applyMaharashtraOpdLexicon(text: string): string {
   let processed = text;
 
-  // नावे व आडनावे दुरुस्ती
-  for (const [pattern, replacement] of NAME_AND_SURNAME_REPLACEMENTS) {
+  // १. कंटेम्पररी नावे व आडनावे दुरुस्ती
+  for (const [pattern, replacement] of CONTEMPORARY_NAMES_MAP) {
     processed = processed.replace(pattern, replacement);
   }
 
-  // मेडिकल कंडिशन्स दुरुस्ती
-  for (const [pattern, replacement] of SYSTEMIC_MEDICAL_REPLACEMENTS) {
+  // २. सर्वसमावेशक सिस्टेमिक मेडिकल हिस्ट्री दुरुस्ती
+  for (const [pattern, replacement] of COMPREHENSIVE_MEDICAL_MAP) {
     processed = processed.replace(pattern, replacement);
   }
 
