@@ -15,7 +15,7 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
-  
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -35,7 +35,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  
+
   --color-brand: var(--brand);
   --color-brand-deep: var(--brand-deep);
   --color-cream: var(--cream);
@@ -54,7 +54,7 @@
 
 :root {
   --radius: 0.85rem;
-  
+
   /* Modern Frost Slate & Platinum Palette */
   --brand: #2563eb;
   --brand-deep: #1d4ed8;
@@ -65,7 +65,7 @@
   --mint: #10b981;
   --peach: #ea580c;
   --lilac: #8b5cf6;
-  
+
   --background: var(--cream);
   --foreground: var(--ink);
   --card: var(--surface);
@@ -91,15 +91,22 @@
   * {
     border-color: var(--color-border);
   }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-body) !important;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility; 
+    text-rendering: optimizeLegibility;
   }
-  h1, h2, h3, h4, h5, h6 {
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-display) !important;
     letter-spacing: -0.02em;
     font-weight: 800;
@@ -121,12 +128,15 @@
 .from-blue-600 {
   --tw-gradient-from: #4f46e5 !important;
 }
+
 .to-indigo-600 {
   --tw-gradient-to: #9333ea !important;
 }
+
 .hover\:from-blue-700:hover {
   --tw-gradient-from: #4338ca !important;
 }
+
 .hover\:to-indigo-700:hover {
   --tw-gradient-to: #7e22ce !important;
 }
@@ -163,9 +173,9 @@ main [class*="bg-blue-50"] {
 }
 
 /* 3. Deep Card Section Top Ribbons & Card Headers */
-.clay-card > div:first-child:not(:only-child),
-main .rounded-2xl > div.border-b:first-child,
-main .rounded-xl > div.border-b:first-child {
+.clay-card>div:first-child:not(:only-child),
+main .rounded-2xl>div.border-b:first-child,
+main .rounded-xl>div.border-b:first-child {
   background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
   border-bottom: 1.5px solid #cbd5e1;
 }
@@ -195,10 +205,12 @@ header a[class*="bg-blue-600"] {
 @utility clay-btn {
   box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.25);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+
   &:hover {
     box-shadow: 0 6px 16px -2px rgba(79, 70, 229, 0.35);
     transform: translateY(-1px);
   }
+
   &:active {
     transform: translateY(1px);
     box-shadow: 0 2px 4px -1px rgba(79, 70, 229, 0.2);
@@ -209,6 +221,7 @@ header a[class*="bg-blue-600"] {
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02) inset;
   transition: all 0.2s ease;
+
   &:focus {
     border-color: #2563eb;
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
@@ -216,56 +229,41 @@ header a[class*="bg-blue-600"] {
   }
 }
 
-@media print {
-  .no-print {
-    display: none !important;
-  }
-  body {
-    background: #fff !important;
-  }
-  @page {
-    size: A4;
-    margin: 14mm;
-  }
+@page {
+  size: A4;
+  margin: 10mm;
 }
-/* प्रिंट करताना फक्त बिल पावती दिसण्यासाठी नियम */
-@media print {
-  /* सर्व नको असलेले घटक (डॅशबोर्ड, हेडर, नेव्हिगेशन बार) लपवणे */
-  body > div:not([data-print-modal]),
-  header,
-  nav,
-  aside,
-  button {
-    display: none !important;
-  }
 
-  /* प्रिंट कंटेनर संपूर्ण पानावर पसरवणे */
-  body {
-    background: white !important;
-    margin: 0 !important;
-    padding: 0 !important;
-  }
-}
 @media print {
-  /* प्रिंट डायलॉगमध्ये मागे असलेला मूळ डॅशबोर्ड पूर्णपणे लपवा */
+
+  /* सर्व काही लपवणे */
   body * {
     visibility: hidden !important;
   }
 
-  /* फक्त बिलाच्या मोडलचा भागच प्रिंटवर दृश्यमान करा */
-  .fixed.inset-0,
-  .fixed.inset-0 * {
+  /* फक्त #printable-receipt-card आणि त्याच्या आतील सर्व मजकूर दृश्यमान करणे */
+  #printable-receipt-card,
+  #printable-receipt-card * {
     visibility: visible !important;
   }
 
-  .fixed.inset-0 {
+  #printable-receipt-card {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
-    height: auto !important;
-    background: transparent !important;
-    padding: 0 !important;
+    max-width: 100% !important;
     margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: white !important;
+    display: block !important;
+  }
+
+  /* प्रिंटमधून बटणे काढून टाकणे */
+  .no-print,
+  button {
+    display: none !important;
   }
 }

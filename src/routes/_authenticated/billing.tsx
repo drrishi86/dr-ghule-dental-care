@@ -1612,8 +1612,8 @@ function BillingClientOnly() {
                                 receipts: (episodeReceipts && episodeReceipts.length > 0) ? episodeReceipts : (bill.receipts || []),
                               } as any);
                             }}
-                            title="View Bill & Receipts"
-                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
+                            title="Print Master Bill"
+                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
                           >
                             <Eye className="size-3.5" />
                           </button>
@@ -2359,7 +2359,7 @@ function BillingClientOnly() {
       {/* MASTER BILL RECEIPT MODAL & FULL A4 PRINT VIEW */}
       {viewingBill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:p-0 print:static print:bg-white print:block">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none print:p-0">
+          <div id="printable-receipt-card" className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl">
             {/* Header / Letterhead */}
             <div className="text-center pb-4 border-b border-slate-200">
               <h2 className="text-xl font-bold text-blue-700">Dr. Ghule Dental Care & Root Canal Centre</h2>
