@@ -45,7 +45,9 @@ import {
   setActiveEpisodeId,
   syncEpisodesFromCloud,
   DEFAULT_MASTER_MEDICINES,
-  MasterMedicineRecord
+  MasterMedicineRecord,
+  recordWhatsAppDispatch,
+  getWhatsAppDispatchTime,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -211,11 +213,11 @@ export function PrescriptionsPage() {
 
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [prescriptions, setPrescriptions] = useState<PrescriptionRecord[]>([]);
-  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); 
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
-  
+
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -233,7 +235,7 @@ export function PrescriptionsPage() {
       try {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {}
+      } catch { }
     }
     return DEFAULT_FORMULARY_COLUMNS;
   });
@@ -250,7 +252,7 @@ export function PrescriptionsPage() {
           durations: Array.isArray(parsed.durations) && parsed.durations.length > 0 ? parsed.durations : DEFAULT_FORMULARY_DROPDOWNS.durations,
           timings: Array.isArray(parsed.timings) && parsed.timings.length > 0 ? parsed.timings : DEFAULT_FORMULARY_DROPDOWNS.timings,
         };
-      } catch {}
+      } catch { }
     }
     return DEFAULT_FORMULARY_DROPDOWNS;
   });
@@ -271,7 +273,7 @@ export function PrescriptionsPage() {
         if (Array.isArray(parsed) && parsed.length > 0) {
           return sortMedicinesAlphabetically(parsed.map((m: any, i: number) => normalizeMasterMed(m, i)));
         }
-      } catch {}
+      } catch { }
     }
     return sortMedicinesAlphabetically(DEFAULT_MASTER_MEDICINES);
   });
@@ -297,7 +299,7 @@ export function PrescriptionsPage() {
 
   const [items, setItems] = useState<any[]>([]);
   const [specialInstructions, setSpecialInstructions] = useState("");
-  
+
   const [recallPeriodPreset, setRecallPeriodPreset] = useState<string>("1 week");
   const [specificRecallDate, setSpecificRecallDate] = useState<string>("");
   const [medSearch, setMedSearch] = useState("");
@@ -309,7 +311,7 @@ export function PrescriptionsPage() {
   const [medDuration, setMedDuration] = useState("5 days");
   const [medTiming, setMedTiming] = useState<string>("After Food");
   const [medInstructions, setMedInstructions] = useState("");
-  
+
   const [medBaseDosePerKg, setMedBaseDosePerKg] = useState<string>("");
   const [medMaximumDose, setMedMaximumDose] = useState<string>("");
   const [medDrugInteractions, setMedDrugInteractions] = useState<string>("");
@@ -332,7 +334,7 @@ export function PrescriptionsPage() {
     setMedDuration(formularyDropdowns.durations[1] || formularyDropdowns.durations[0] || "5 days");
     setMedTiming(formularyDropdowns.timings[0] || "After Food");
     setMedInstructions("");
-    
+
     setMedBaseDosePerKg("");
     setMedMaximumDose("");
     setMedDrugInteractions("");
@@ -362,7 +364,7 @@ export function PrescriptionsPage() {
     setEditingPrescriptionId(rx.id);
     setSelectedPatientId(rx.patientId);
     setActivePatientId(rx.patientId);
-    
+
     setCurrentEpisodeId(rx.episodeId || null);
     if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(rx.episodeId || null);
 
@@ -371,7 +373,7 @@ export function PrescriptionsPage() {
     }
     setItems(rx.items || []);
     setSpecialInstructions(rx.instructions || "");
-    
+
     if ((rx as any).recallPeriod) {
       setRecallPeriodPreset((rx as any).recallPeriod);
       if (rx.nextVisit && rx.nextVisit !== (rx as any).recallPeriod && rx.nextVisit !== "No strict recall") {
@@ -402,12 +404,12 @@ export function PrescriptionsPage() {
     if (pId && typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", pId);
     }
-    
+
     if (pId) {
       const patEps = episodes.filter(e => String(e.patientId) === String(pId));
-      const activeEp = patEps.find(e => e.status === "Active") || 
-                       patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-                       
+      const activeEp = patEps.find(e => e.status === "Active") ||
+        patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
@@ -445,13 +447,13 @@ export function PrescriptionsPage() {
       try {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         const cloudRxs = await syncPrescriptionsFromCloud().catch(() => []);
-        const cloudEps = typeof syncEpisodesFromCloud === "function" ? await syncEpisodesFromCloud().catch(() => []) : []; 
+        const cloudEps = typeof syncEpisodesFromCloud === "function" ? await syncEpisodesFromCloud().catch(() => []) : [];
         const settingsRes = await supabase.from("clinic_settings").select("*").catch(() => ({ data: null }));
-        
+
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setPrescriptions(cloudRxs || []);
         setEpisodes(cloudEps || []);
-        
+
         if (settingsRes?.data) {
           settingsRes.data.forEach((row: any) => {
             if (row.key === "formulary_columns" && Array.isArray(row.value)) {
@@ -523,11 +525,11 @@ export function PrescriptionsPage() {
       setCurrentEpisodeId(getActiveEpisodeId());
       openNewPrescription(lockedId || "", prescriptions);
     };
-    
+
     const handlePatientChange = () => {
       setCurrentEpisodeId(getActiveEpisodeId());
     };
-    
+
     window.addEventListener("clinic_trigger_prescription_modal", handleTrigger);
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     return () => {
@@ -547,27 +549,27 @@ export function PrescriptionsPage() {
       alert("Please ensure patient has a valid weight registered to auto-calculate dosing.");
       return;
     }
-    
+
     const match = baseDoseString.match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\s*mg\/kg/i) || baseDoseString.match(/(\d+(?:\.\d+)?)\s*mg\/kg/i);
     if (!match) {
       alert("Cannot parse numeric dose per kg from standard instructions.");
       return;
     }
-    
+
     let targetMgPerKg = 0;
     if (match[2]) {
       targetMgPerKg = (Number(match[1]) + Number(match[2])) / 2;
     } else {
       targetMgPerKg = Number(match[1]);
     }
-    
+
     const totalDailyDose = Math.round(targetMgPerKg * wt);
-    
+
     let dosesPerDay = 2; // Assume BD fallback
     if (medFrequency.includes("1-1-1") || medFrequency.toLowerCase().includes("tid")) dosesPerDay = 3;
     if (medFrequency.includes("1-1-1-1") || medFrequency.toLowerCase().includes("qid")) dosesPerDay = 4;
     if (medFrequency === "1-0-0" || medFrequency === "0-0-1" || medFrequency === "0-1-0" || medFrequency.toLowerCase().includes("od")) dosesPerDay = 1;
-    
+
     const singleDose = Math.round(totalDailyDose / dosesPerDay);
     setMedDosage(`${singleDose} mg`);
   };
@@ -632,18 +634,18 @@ export function PrescriptionsPage() {
       return;
     }
     const medName = selectedMed ? selectedMed.name : medSearch.trim();
-    
+
     const newItem: any = {
       medicineName: medName,
       type: (medType || "Tablet") as any,
       dosage: medDosage || "As directed",
       frequency: medFrequency,
-      timing: medTiming, 
+      timing: medTiming,
       duration: medDuration,
       instructions: medInstructions.trim(),
-      strength: selectedMed?.strength || "", 
+      strength: selectedMed?.strength || "",
     };
-    
+
     if (editingItemIdx !== null) {
       setItems(items.map((it, idx) => (idx === editingItemIdx ? newItem : it)));
     } else {
@@ -662,7 +664,7 @@ export function PrescriptionsPage() {
     setMedDuration(med.duration || "5 days");
     setMedTiming(med.timing || "After Food");
     setMedInstructions(med.specificInstructions ?? med.instructions ?? "");
-    
+
     setMedBaseDosePerKg(med.baseDosePerKg || "");
     setMedMaximumDose(med.maximumDose || "");
     setMedDrugInteractions(med.drugInteractions || "");
@@ -677,18 +679,18 @@ export function PrescriptionsPage() {
   const handleEditAddedItem = (idx: number) => {
     const it: any = items[idx];
     setEditingItemIdx(idx);
-    
+
     const matchedMaster = medicinesMaster.find(
       (m) => m.name.toLowerCase() === it.medicineName.toLowerCase()
     );
-    
+
     setSelectedMed(matchedMaster || null);
     setMedSearch(it.medicineName);
     setMedType(it.type || matchedMaster?.type || "Tablet");
     setMedDosage(it.dosage === "As directed" ? "" : it.dosage);
     setMedFrequency(it.frequency || "1-0-1");
     setMedDuration(it.duration || "5 days");
-    
+
     if (it.timing) {
       setMedTiming(it.timing);
       setMedInstructions(it.instructions || "");
@@ -709,7 +711,7 @@ export function PrescriptionsPage() {
         setMedInstructions(rawInst.replace(/^After Food,?\s*/i, ""));
       }
     }
-    
+
     if (matchedMaster) {
       setMedBaseDosePerKg(matchedMaster.baseDosePerKg || "");
       setMedMaximumDose(matchedMaster.maximumDose || "");
@@ -742,7 +744,7 @@ export function PrescriptionsPage() {
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
     const newRx: any = {
       id: rxId,
-      episodeId: currentEpisodeId || undefined, 
+      episodeId: currentEpisodeId || undefined,
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
@@ -762,7 +764,7 @@ export function PrescriptionsPage() {
       instructions: newRx.instructions,
       next_visit: newRx.nextVisit,
     });
-          
+
     await upsertPrescriptionToCloud(newRx);
     const updatedList = await syncPrescriptionsFromCloud();
     setPrescriptions(updatedList);
@@ -800,16 +802,17 @@ export function PrescriptionsPage() {
           `${idx + 1}. *${m.medicineName}* ${m.strength ? `\n   • Content: ${m.strength}` : ""}\n   • Dose: ${m.dosage || "Std"} | Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Timing: ${m.timing || "As directed"} | Duration: ${m.duration}\n   • Instructions: ${m.instructions || "None"}`
       )
       .join("\n\n");
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${
-      rx.instructions ? `*Special Advice:* ${rx.instructions}\n` : ""
-    }${
-      rx.nextVisit ? `*Recall / Next Review:* ${rx.nextVisit}\n` : ""
-    }\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
+    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${rx.instructions ? `*Special Advice:* ${rx.instructions}\n` : ""
+      }${rx.nextVisit ? `*Recall / Next Review:* ${rx.nextVisit}\n` : ""
+      }\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
     setIsSendingWa(rx.id);
     const success = await sendHeadlessWhatsApp(phone, message);
     setIsSendingWa(null);
-    
+
     if (success) {
+      if (rx?.id) {
+        recordWhatsAppDispatch(`rx_${rx.id}`);
+      }
       alert("WhatsApp prescription successfully sent in the background!");
     }
   };
@@ -903,9 +906,9 @@ export function PrescriptionsPage() {
       return target.includes(medSearch.toLowerCase());
     })
   );
-  
+
   const visibleReferenceColumns = formularyColumns.filter((col) => col.showInRxReference);
-  
+
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
   const filteredPrescriptions = prescriptions.filter((rx) => {
     if (!safeSearchTerm) return true;
@@ -1006,7 +1009,22 @@ export function PrescriptionsPage() {
                   const pat = patients.find((p) => String(p.id) === String(rx.patientId));
                   return (
                     <tr key={rx.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{rx.date}</td>
+                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">
+                        <div>{rx.date}</div>
+                        {/* WhatsApp Sent Badge */}
+                        {(() => {
+                          const waTime = getWhatsAppDispatchTime(`rx_${rx.id}`);
+                          if (waTime) {
+                            return (
+                              <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit shadow-2xs">
+                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span>WA Sent: {waTime}</span>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
+                      </td>
                       <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
                         <span className="inline-block bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 w-fit">
                           {pat?.registrationId || rx.registrationId || "—"}
@@ -1068,7 +1086,7 @@ export function PrescriptionsPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
-            
+
             {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
               <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-xl shrink-0 -mx-2 -mt-2 mb-2">
@@ -1129,17 +1147,17 @@ export function PrescriptionsPage() {
                         if (typeof window !== "undefined") {
                           localStorage.setItem("clinic_active_patient_id", e.target.value);
                         }
-                        
+
                         // Auto-sync episode
                         const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
-                        const activeEp = patEps.find(ep => ep.status === "Active") || 
-                                         patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-                        if(activeEp) {
-                           setCurrentEpisodeId(activeEp.id);
-                           setActiveEpisodeId(activeEp.id);
+                        const activeEp = patEps.find(ep => ep.status === "Active") ||
+                          patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+                        if (activeEp) {
+                          setCurrentEpisodeId(activeEp.id);
+                          setActiveEpisodeId(activeEp.id);
                         } else {
-                           setCurrentEpisodeId(null);
-                           setActiveEpisodeId(null);
+                          setCurrentEpisodeId(null);
+                          setActiveEpisodeId(null);
                         }
                       }}
                       className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
@@ -1152,7 +1170,7 @@ export function PrescriptionsPage() {
                       ))}
                     </select>
                   </div>
-                  
+
                   {/* Phase 3 Episode Context Selector */}
                   {selectedPatientId && (
                     <div className="mt-2">
@@ -1475,7 +1493,7 @@ export function PrescriptionsPage() {
                           const contentMg = selectedMed.calcContentMg;
                           const volMl = selectedMed.calcVolumeMl;
                           const isLiquid = !!(contentMg && volMl && (medType === "Syrup" || medType === "Drops" || medType === "Injection"));
-                          
+
                           let dosesPerDay = 2; // Default BD
                           if (medFrequency.includes("1-1-1") || medFrequency.toLowerCase().includes("tid")) dosesPerDay = 3;
                           if (medFrequency.includes("1-1-1-1") || medFrequency.toLowerCase().includes("qid")) dosesPerDay = 4;
@@ -1483,7 +1501,7 @@ export function PrescriptionsPage() {
 
                           const dailyDoseMg = wt * baseDose;
                           const singleDoseMg = dailyDoseMg / dosesPerDay;
-                          
+
                           let finalDisplay = `${singleDoseMg.toFixed(0)} mg`;
                           let finalDosageValue = finalDisplay;
 
@@ -1529,7 +1547,7 @@ export function PrescriptionsPage() {
                         })()}
                       </div>
                     )}
-                    
+
                     {/* Legacy Text-based Auto-Calculate Fallback (for non-liquid or older entries) */}
                     {activePatientWeight && selectedMed.baseDosePerKg && !selectedMed.calcDosePerKg && (
                       <div className="mt-2">
@@ -1601,9 +1619,8 @@ export function PrescriptionsPage() {
                         items.map((item, idx) => (
                           <tr
                             key={idx}
-                            className={`hover:bg-slate-50/80 transition-colors ${
-                              editingItemIdx === idx ? "bg-amber-50/60" : ""
-                            }`}
+                            className={`hover:bg-slate-50/80 transition-colors ${editingItemIdx === idx ? "bg-amber-50/60" : ""
+                              }`}
                           >
                             <td className="px-4 py-3 text-center font-bold text-slate-400">{idx + 1}</td>
                             <td className="px-4 py-3 font-bold text-slate-900">
@@ -1716,7 +1733,7 @@ export function PrescriptionsPage() {
                 >
                   Cancel
                 </button>
-                
+
                 {!isHistoricalReadOnly ? (
                   <>
                     <button
@@ -1794,7 +1811,7 @@ export function PrescriptionsPage() {
                 </button>
               </div>
             </div>
-            
+
             <div id="printable-rx-slip" className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"}`}>
               <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
               {(() => {
@@ -1815,7 +1832,7 @@ export function PrescriptionsPage() {
                   </div>
                 );
               })()}
-              
+
               <div className="space-y-3 pt-1">
                 <div className="text-sm font-bold text-primary">℞</div>
                 <table className="w-full text-left text-xs border border-border/60">

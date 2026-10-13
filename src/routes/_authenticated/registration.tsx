@@ -50,6 +50,8 @@ import {
   upsertEpisodeToCloud,
   syncEpisodesFromCloud,
   renderWhatsAppTemplate,
+  recordWhatsAppDispatch,
+  getWhatsAppDispatchTime,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -73,7 +75,7 @@ export function RegistrationPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
   const isDentist = currentSession?.role?.toLowerCase() === "dentist";
-  
+
   const [patients, setPatients] = useState<Patient[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -82,7 +84,7 @@ export function RegistrationPage() {
   const [selfCheckins, setSelfCheckins] = useState<any[]>([]);
   const [loadingCheckins, setLoadingCheckins] = useState(false);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
-  
+
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
     if (typeof window === "undefined") return {};
     try {
@@ -92,7 +94,7 @@ export function RegistrationPage() {
       return {};
     }
   });
-  
+
   const [receipts, setReceipts] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -107,20 +109,20 @@ export function RegistrationPage() {
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [viewingPatientProfile, setViewingPatientProfile] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
-  
+
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
-  
+
   const [isNewEpisodeModalOpen, setIsNewEpisodeModalOpen] = useState(false);
   const [newEpisodeComplaint, setNewEpisodeComplaint] = useState("");
   const [newEpisodePatient, setNewEpisodePatient] = useState<Patient | null>(null);
-  
+
   // Episode Charges State
   const [epConsultationFee, setEpConsultationFee] = useState(200);
   const [epCollectConsultationNow, setEpCollectConsultationNow] = useState(true);
   const [epIopaCount, setEpIopaCount] = useState(0);
   const [epTreatmentCharges, setEpTreatmentCharges] = useState(0);
-  
+
   // Independent Waivers for Episode
   const [epWaiveConsultation, setEpWaiveConsultation] = useState(false);
   const [epWaiveIopa, setEpWaiveIopa] = useState(false);
@@ -135,12 +137,12 @@ export function RegistrationPage() {
   const [age, setAge] = useState<number | "">("");
   const [weight, setWeight] = useState<number | "">("");
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
-  
+
   // Referral State
   const [referredBy, setReferredBy] = useState<string>("Self");
   const [doctorName, setDoctorName] = useState("");
   const [address, setAddress] = useState("");
-  
+
   // New Registration Charges State
   const [consultationFee, setConsultationFee] = useState(200);
   const [collectConsultationNow, setCollectConsultationNow] = useState(true);
@@ -223,7 +225,7 @@ export function RegistrationPage() {
           }
         }
       }
-    } catch {}
+    } catch { }
     const pat = patients.find((p) => String(p.id) === String(patientId));
     return Number((pat as any)?.treatmentCharges || 0);
   };
@@ -236,7 +238,7 @@ export function RegistrationPage() {
           supabase.from("clinic_settings").select("*").eq("key", "patient_weights").maybeSingle(),
           syncEpisodesFromCloud()
         ]);
-        
+
         setPatients(cloudPatients || []);
         setEpisodes(cloudEpisodes || []);
         if (weightsRes?.data?.value && typeof weightsRes.data.value === "object") {
@@ -302,16 +304,16 @@ export function RegistrationPage() {
     setReferredBy("Self");
     setDoctorName("");
     setAddress("");
-    
+
     setConsultationFee(200);
     setCollectConsultationNow(true);
     setIopaCount(0);
     setTreatmentCharges(0);
-    
+
     setWaiveConsultation(false);
     setWaiveIopa(false);
     setWaiveTreatment(false);
-    
+
     setIsRegisterModalOpen(true);
   };
 
@@ -329,18 +331,18 @@ export function RegistrationPage() {
     setReferredBy((p as any).referredBy || "Self");
     setDoctorName((p as any).doctorName || "");
     setAddress(p.address || "");
-    
+
     setConsultationFee((p as any).consultationFee ?? 200);
     setCollectConsultationNow(false);
     setIopaCount((p as any).iopaCount || 0);
-    
+
     const syncedTxCost = fetchPatientTreatmentPlanCost(p.id);
     setTreatmentCharges(syncedTxCost);
-    
+
     setWaiveConsultation((p as any).waiveConsultation || false);
     setWaiveIopa((p as any).waiveIopa || false);
     setWaiveTreatment((p as any).waiveTreatment || false);
-    
+
     setIsRegisterModalOpen(true);
   };
 
@@ -355,14 +357,14 @@ export function RegistrationPage() {
     setEpConsultationFee(200);
     setEpCollectConsultationNow(true);
     setEpIopaCount(0);
-    
+
     const syncedTxCost = p ? fetchPatientTreatmentPlanCost(p.id) : 0;
     setEpTreatmentCharges(syncedTxCost);
-    
+
     setEpWaiveConsultation(false);
     setEpWaiveIopa(false);
     setEpWaiveTreatment(false);
-    
+
     setIsNewEpisodeModalOpen(true);
   };
 
@@ -383,10 +385,10 @@ export function RegistrationPage() {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
     const regDate = patient.createdAt
       ? new Date(patient.createdAt).toLocaleDateString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        })
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
       : new Date().toLocaleDateString("en-IN");
     const message = renderWhatsAppTemplate("registration_welcome", {
       patientName: patient.name || "Patient",
@@ -400,6 +402,9 @@ export function RegistrationPage() {
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (patient?.id || pat?.id) {
+      recordWhatsAppDispatch(`reg_${patient?.id || pat?.id}`);
+    }
   };
 
   const sendHubLedgerStatement = (patient: Patient) => {
@@ -439,6 +444,9 @@ Thank you for trusting Dr. Ghule Dental Care!
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (p?.id || pat?.id || patient?.id) {
+      recordWhatsAppDispatch(`reg_${p?.id || pat?.id || patient?.id}`);
+    }
   };
 
   const sendHubReferralGratitude = (patient: Patient) => {
@@ -468,15 +476,15 @@ Thank you for trusting Dr. Ghule Dental Care!
 
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
-    
+
     const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
     // Supabase मधील UUID शी मॅच होण्यासाठी crypto.randomUUID() वापरणे
     const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
-    
+
     const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
     const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
     const treatCharge = epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0);
-    
+
     const initialEpisodeCharges = consultCharge + iopaCharge + treatCharge;
     const initialEpisodePaid = (!epWaiveConsultation && epCollectConsultationNow) ? consultCharge : 0;
     const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
@@ -591,7 +599,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
 
     setIsNewEpisodeModalOpen(false);
-    
+
     // थेट क्लिनिकल एक्झामिनेशन पेजवर पाठवणे
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
@@ -603,8 +611,8 @@ Thank you for trusting Dr. Ghule Dental Care!
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
     const patientEps = episodes.filter((e) => e.patientId === patient.id);
-    const activeEp = patientEps.find((e) => e.status === "Active") || 
-                     patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+    const activeEp = patientEps.find((e) => e.status === "Active") ||
+      patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
     if (activeEp) {
       setActiveEpisodeId(activeEp.id);
     } else {
@@ -612,7 +620,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     }
     localStorage.setItem("clinic_active_patient_id", patient.id);
     localStorage.setItem("clinic_active_patient", patient.id);
-    
+
     let eventName = "";
     if (routePath === "/appointments") {
       localStorage.setItem("clinic_auto_open_appointment", "true");
@@ -639,10 +647,10 @@ Thank you for trusting Dr. Ghule Dental Care!
       localStorage.setItem("clinic_auto_open_dossier", "true");
       eventName = "clinic_trigger_dossier_modal";
     }
-    
+
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     navigate({ to: routePath });
-    
+
     if (eventName) {
       setTimeout(() => {
         window.dispatchEvent(new Event(eventName));
@@ -670,12 +678,12 @@ Thank you for trusting Dr. Ghule Dental Care!
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
       const existingBillIdx = billsList.findIndex((b) => b.patientId === patient.id);
       const billNo = existingBillIdx >= 0 ? (billsList[existingBillIdx].billNo || generateBillNo()) : generateBillNo();
-      
+
       const allPatientReceipts = updatedReceipts.filter((r) => r.patientId === patient.id);
       const totalPaid = allPatientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
       const totalCharges = Number((patient as any).totalCharges) || 200;
       const outstanding = Math.max(0, totalCharges - totalPaid);
-      
+
       const updatedBill: any = {
         billNo,
         patientId: patient.id,
@@ -717,23 +725,23 @@ Thank you for trusting Dr. Ghule Dental Care!
       alert("Please enter the patient's weight (mandatory for safe clinical prescribing).");
       return;
     }
-    
+
     const nextRegId = editingPatient ? editingPatient.registrationId : generateRegistrationId();
-    
+
     const consultFee = waiveConsultation ? 0 : consultationFee;
     const iopaTotal = waiveIopa ? 0 : iopaCount * 200;
     const treatCharges = waiveTreatment ? 0 : treatmentCharges;
     const totalCharges = consultFee + iopaTotal + treatCharges;
-    
+
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
-    
+
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
     }
-    
+
     const patId = editingPatient ? editingPatient.id : `pat_${Date.now()}`;
     const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
-    
+
     const cleanDocName = doctorName.trim();
     let finalReferredBy = referredBy;
     if (cleanDocName && (referredBy === "Self" || referredBy === "Google")) {
@@ -763,7 +771,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       waiveIopa,
       waiveTreatment
     };
-    
+
     const updatedWeightsMap = { ...patientWeights };
     if (cleanWeight) {
       updatedWeightsMap[patId] = cleanWeight;
@@ -781,24 +789,24 @@ Thank you for trusting Dr. Ghule Dental Care!
     } catch (err) {
       console.error("Failed to sync patient weight:", err);
     }
-    
+
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
       createPaymentReceipt(patientRecord, consultFee, "Cash");
     }
-    
+
     await upsertPatientToCloud(patientRecord);
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
-    
+
     if (!editingPatient) {
       const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
       const initialEp: EpisodeRecord = {
-         id: epId,
-         patientId: patientRecord.id,
-         patientName: patientRecord.name,
-         startDate: new Date().toISOString(),
-         chiefComplaint: "Initial Consultation / Admission",
-         status: "Active"
+        id: epId,
+        patientId: patientRecord.id,
+        patientName: patientRecord.name,
+        startDate: new Date().toISOString(),
+        chiefComplaint: "Initial Consultation / Admission",
+        status: "Active"
       };
       const updatedEps = [initialEp, ...episodes];
       setEpisodes(updatedEps);
@@ -806,17 +814,17 @@ Thank you for trusting Dr. Ghule Dental Care!
       upsertEpisodeToCloud(initialEp);
       setActiveEpisodeId(initialEp.id);
     } else {
-       const patientEps = episodes.filter((e) => e.patientId === patientRecord.id);
-       const activeEp = patientEps.find((e) => e.status === "Active") || 
-                        patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-       if(activeEp) setActiveEpisodeId(activeEp.id);
+      const patientEps = episodes.filter((e) => e.patientId === patientRecord.id);
+      const activeEp = patientEps.find((e) => e.status === "Active") ||
+        patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+      if (activeEp) setActiveEpisodeId(activeEp.id);
     }
-    
+
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     setIsRegisterModalOpen(false);
-    
+
     if (targetRoute === "exam") {
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
@@ -838,7 +846,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     delete updatedWeights[patientId];
     setPatientWeights(updatedWeights);
     localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
-    
+
     const activeId = localStorage.getItem("clinic_active_patient_id");
     if (String(activeId) === String(patientId)) {
       localStorage.removeItem("clinic_active_patient_id");
@@ -877,7 +885,7 @@ Thank you for trusting Dr. Ghule Dental Care!
               arr.forEach((a) => parse(a));
               return;
             }
-          } catch {}
+          } catch { }
         }
         trimmed
           .replace(/[\[\]"']/g, "")
@@ -898,7 +906,7 @@ Thank you for trusting Dr. Ghule Dental Care!
           pRecs.forEach((r: any) => parse(r.pastMedicalHistory));
         }
       }
-    } catch {}
+    } catch { }
     return Array.from(new Set(list));
   };
 
@@ -931,7 +939,7 @@ Thank you for trusting Dr. Ghule Dental Care!
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
-        
+
         <div className="flex flex-col gap-2 w-full sm:w-auto">
           <button
             type="button"
@@ -985,7 +993,7 @@ Thank you for trusting Dr. Ghule Dental Care!
               </span>
             </h2>
           </div>
-          
+
           <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
@@ -1191,16 +1199,16 @@ Thank you for trusting Dr. Ghule Dental Care!
                 filteredPatients.map((p, index) => {
                   const regDateFormatted = p.createdAt
                     ? new Date(p.createdAt).toLocaleDateString("en-IN", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                      })
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })
                     : "—";
                   const treatmentCostSynced = Number((p as any).treatmentCharges) || 0;
                   const totalChargesNum = Number((p as any).totalCharges || 200);
                   const totalPaidNum = Number((p as any).totalPaid || 0);
                   const outstandingNum = Number((p as any).outstandingBalance || 0);
-                  
+
                   const rawDocName = (p as any).doctorName || "";
                   const hasReferrer = Boolean(rawDocName.trim());
                   const refRole = (p as any).referredBy || "Referrer";
@@ -1219,18 +1227,18 @@ Thank you for trusting Dr. Ghule Dental Care!
                           >
                             {p.name}
                           </button>
-                          
+
                           <div className="text-[11px] text-slate-500 font-medium">
                             {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
                           </div>
-                          
+
                           {p.mobile && (
                             <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
                               <Phone className="size-3 text-slate-400" />
                               {p.mobile}
                             </div>
                           )}
-                          
+
                           {hasReferrer && (
                             <div className="pt-1 flex items-center gap-1.5 flex-wrap">
                               <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
@@ -1251,9 +1259,22 @@ Thank you for trusting Dr. Ghule Dental Care!
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
-                          <span className="inline-block bg-blue-50 text-blue-700 font-mono font-bold text-[10px] px-2 py-0.5 rounded-md border border-blue-100 shadow-2xs">
+                          <span className="inline-block bg-blue-50 text-blue-700 font-mono font-bold text-[10px] px-2 py-0.5 rounded-md border border-blue-100 w-fit">
                             Reg: {p.registrationId}
                           </span>
+                          {/* WhatsApp Welcome Sent Badge */}
+                          {(() => {
+                            const regTime = getWhatsAppDispatchTime(`reg_${p.id}`);
+                            if (regTime) {
+                              return (
+                                <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit shadow-2xs">
+                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  <span>Welcome WA: {regTime}</span>
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
                           <div className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
                             <Calendar className="size-3 text-slate-400" />
                             <span>Admitted: {regDateFormatted}</span>
@@ -1308,7 +1329,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                           >
                             <WhatsAppIcon className="size-4" />
                           </button>
-                          
+
                           <ActionSuiteButtons
                             showModulesDropdown={true}
                             patientName={p.name}
@@ -1491,7 +1512,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <X className="size-4" />
               </button>
             </div>
-            
+
             <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4.5 space-y-3.5 shadow-2xs">
               <div className="grid grid-cols-2 gap-3.5">
                 <div>
@@ -1511,7 +1532,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </span>
                 </div>
               </div>
-              
+
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 pt-2 border-t border-slate-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
@@ -1520,10 +1541,10 @@ Thank you for trusting Dr. Ghule Dental Care!
                   <span className="font-mono font-semibold text-slate-800 text-[11px]">
                     {viewingPatientProfile.createdAt
                       ? new Date(viewingPatientProfile.createdAt).toLocaleDateString("en-IN", {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                        })
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
                       : "—"}
                   </span>
                 </div>
@@ -1546,7 +1567,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </span>
                 </div>
               </div>
-              
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
@@ -1563,8 +1584,8 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </span>
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-semibold text-slate-800 text-[11px]">
-                      {(viewingPatientProfile as any).doctorName 
-                        ? `${(viewingPatientProfile as any).referredBy || "Referred"}: ${(viewingPatientProfile as any).doctorName}` 
+                      {(viewingPatientProfile as any).doctorName
+                        ? `${(viewingPatientProfile as any).referredBy || "Referred"}: ${(viewingPatientProfile as any).doctorName}`
                         : ((viewingPatientProfile as any).referredBy || "Self")}
                     </span>
                     {(viewingPatientProfile as any).doctorName && (
@@ -1581,7 +1602,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </div>
                 </div>
               </div>
-              
+
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
                   Residential Address
@@ -1590,7 +1611,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                   {viewingPatientProfile.address || "No residential address provided."}
                 </span>
               </div>
-              
+
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1">
                   <HeartPulse className="size-3 text-rose-600" />
@@ -1631,11 +1652,11 @@ Thank you for trusting Dr. Ghule Dental Care!
                     + Returning Case/New Episode
                   </button>
                 </div>
-                
+
                 <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                   {(() => {
                     const patientEpisodes = episodes.filter(e => e.patientId === viewingPatientProfile.id).sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
-                    
+
                     if (patientEpisodes.length === 0) {
                       return <span className="text-[11px] text-slate-400 italic">No isolated episodes found. Older records belong to the global legacy file.</span>;
                     }
@@ -1735,7 +1756,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <X className="size-4" />
               </button>
             </div>
-            
+
             <div className="space-y-3.5">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Select Returning Patient *</label>
@@ -1784,7 +1805,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider block mb-1">
                   Reception Admission & Clinic Charges
                 </span>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
@@ -1888,8 +1909,8 @@ Thank you for trusting Dr. Ghule Dental Care!
                   <div className="rounded-xl bg-white px-3 py-1.5 border border-emerald-300 shadow-2xs">
                     <span className="text-slate-600 font-sans font-bold text-[11px] mr-1.5">Total Admission Folio:</span>
                     <strong className="text-emerald-700 font-mono text-sm font-extrabold">
-                      ₹{(epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0)) + 
-                        (epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200) + 
+                      ₹{(epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0)) +
+                        (epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200) +
                         (epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0))}
                     </strong>
                   </div>
@@ -1899,7 +1920,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 Starting this episode sets up a clean operational folio linked to this visit and preserves previous charts safely in history.
               </p>
             </div>
-            
+
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
@@ -1940,7 +1961,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <X className="size-4" />
               </button>
             </div>
-            
+
             <div className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -2076,21 +2097,21 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                      {referredBy === "Doctor" 
-                        ? "Doctor's Name *" 
+                      {referredBy === "Doctor"
+                        ? "Doctor's Name *"
                         : referredBy === "Self" || referredBy === "Google"
-                        ? "Name (Disabled)"
-                        : "Referrer Name *"}
+                          ? "Name (Disabled)"
+                          : "Referrer Name *"}
                     </label>
                     <input
                       type="text"
                       disabled={referredBy === "Self" || referredBy === "Google"}
                       placeholder={
-                        referredBy === "Doctor" 
-                          ? "e.g. Thorat / Deshmukh" 
+                        referredBy === "Doctor"
+                          ? "e.g. Thorat / Deshmukh"
                           : referredBy === "Self" || referredBy === "Google"
-                          ? "Not required for Self/Online"
-                          : "e.g. Mayur Ghule"
+                            ? "Not required for Self/Online"
+                            : "e.g. Mayur Ghule"
                       }
                       value={doctorName}
                       onChange={(e) => setDoctorName(e.target.value)}
@@ -2099,7 +2120,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </div>
                 </div>
               </div>
-              
+
               <div>
                 <label className="block font-bold mb-1">Address</label>
                 <input
@@ -2116,7 +2137,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider block mb-1">
                   Reception Admission & Clinic Charges
                 </span>
-                
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">

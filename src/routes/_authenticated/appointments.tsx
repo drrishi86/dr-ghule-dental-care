@@ -41,6 +41,8 @@ import {
   upsertAppointmentToCloud,
   upsertPatientToCloud,
   renderWhatsAppTemplate,
+  recordWhatsAppDispatch,
+  getWhatsAppDispatchTime,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -295,6 +297,9 @@ export function AppointmentsPage() {
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (app?.id) {
+  recordWhatsAppDispatch(`appt_cnf_${app.id}`);
+}
   };
 
   const handleSendWhatsAppCancellationNotice = (app: AppointmentItem) => {
@@ -307,6 +312,9 @@ export function AppointmentsPage() {
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (app?.id) {
+  recordWhatsAppDispatch(`appt_cnl_${app.id}`);
+}
   };
 
   const handleQuickStatusChange = async (app: AppointmentItem, newStatus: AppointmentItem["status"]) => {
@@ -704,6 +712,9 @@ export function AppointmentsPage() {
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (app?.id) {
+  recordWhatsAppDispatch(`appt_rcl_${app.id}`);
+}
   };
 
   const handleToggleRecallStatus = async (r: AutomatedRecallRecord) => {
@@ -1117,6 +1128,38 @@ export function AppointmentsPage() {
                               </div>
                               <p className="text-[10px] font-mono font-bold text-sky-700">
                                 {app.timeSlot}
+                                <div>
+  <div>{app.timeSlot}</div>
+  {/* WhatsApp Confirmation / Cancellation / Recall Badges */}
+  {(() => {
+    const cnfTime = getWhatsAppDispatchTime(`appt_cnf_${app.id}`);
+    const cnlTime = getWhatsAppDispatchTime(`appt_cnl_${app.id}`);
+    const rclTime = getWhatsAppDispatchTime(`appt_rcl_${app.id}`);
+
+    return (
+      <div className="flex flex-wrap items-center gap-1 mt-1">
+        {cnlTime && (
+          <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded shadow-2xs">
+            <span className="size-1.5 rounded-full bg-rose-500" />
+            <span>Cancelled: {cnlTime}</span>
+          </span>
+        )}
+        {cnfTime && (
+          <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded shadow-2xs">
+            <span className="size-1.5 rounded-full bg-blue-500 animate-pulse" />
+            <span>Confirmed: {cnfTime}</span>
+          </span>
+        )}
+        {rclTime && (
+          <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded shadow-2xs">
+            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+            <span>Recall: {rclTime}</span>
+          </span>
+        )}
+      </div>
+    );
+  })()}
+</div>
                               </p>
                               <p className="text-[9px] text-slate-400 truncate">
                                 {app.visitType}
