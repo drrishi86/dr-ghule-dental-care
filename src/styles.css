@@ -228,3 +228,21 @@ header a[class*="bg-blue-600"] {
     margin: 14mm;
   }
 }
+/* प्रिंट करताना फक्त बिल पावती दिसण्यासाठी नियम */
+@media print {
+  /* सर्व नको असलेले घटक (डॅशबोर्ड, हेडर, नेव्हिगेशन बार) लपवणे */
+  body > div:not([data-print-modal]),
+  header,
+  nav,
+  aside,
+  button {
+    display: none !important;
+  }
+
+  /* प्रिंट कंटेनर संपूर्ण पानावर पसरवणे */
+  body {
+    background: white !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}

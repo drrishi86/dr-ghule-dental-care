@@ -1424,8 +1424,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           type="button"
           onClick={() => setStatusFilter("all")}
           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${statusFilter === "all"
-              ? "bg-slate-900 text-white border border-slate-900"
-              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
+            ? "bg-slate-900 text-white border border-slate-900"
+            : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-50"
             }`}
         >
           <span>All Invoices</span>
@@ -1438,8 +1438,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           type="button"
           onClick={() => setStatusFilter("pending")}
           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${statusFilter === "pending"
-              ? "bg-rose-600 text-white border border-rose-700"
-              : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
+            ? "bg-rose-600 text-white border border-rose-700"
+            : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
             }`}
         >
           <span>Pending Dues</span>
@@ -1452,8 +1452,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           type="button"
           onClick={() => setStatusFilter("settled")}
           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${statusFilter === "settled"
-              ? "bg-emerald-600 text-white border border-emerald-700"
-              : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
+            ? "bg-emerald-600 text-white border border-emerald-700"
+            : "bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50"
             }`}
         >
           <span>Fully Settled</span>
@@ -1466,8 +1466,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           type="button"
           onClick={() => setStatusFilter("today")}
           className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shadow-2xs flex items-center gap-1.5 ${statusFilter === "today"
-              ? "bg-blue-600 text-white border border-blue-700"
-              : "bg-white text-blue-700 border border-blue-200 hover:bg-blue-50"
+            ? "bg-blue-600 text-white border border-blue-700"
+            : "bg-white text-blue-700 border border-blue-200 hover:bg-blue-50"
             }`}
         >
           <span>Today&apos;s Invoices</span>
@@ -1648,8 +1648,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                                 ...bill,
                                 paidAmount: totalActuallyPaid,
                                 balanceDue: currentBalance,
-                                receipts: episodeReceipts.length > 0 ? episodeReceipts : bill.receipts,
-                              });
+                                receipts: (episodeReceipts && episodeReceipts.length > 0) ? episodeReceipts : (bill.receipts || []),
+                              } as any);
                             }}
                             title="View Bill & Receipts"
                             className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
@@ -1780,8 +1780,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                       type="button"
                       onClick={() => setFastCollectMode(mode)}
                       className={`py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${fastCollectMode === mode
-                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                        ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
+                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
                         }`}
                     >
                       {mode}
@@ -1880,10 +1880,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
             </div>
 
             <div className={`flex-1 overflow-y-auto p-4 sm:p-5 space-y-5 bg-white ${(() => {
-                const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-                const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
-                return activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
-              })()
+              const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+              const activeEp = safeEps.find((e) => e?.id === currentEpisodeId);
+              return activeEp?.status === "Closed" || (editingBillNo && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
+            })()
               }`}>
 
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
@@ -2098,8 +2098,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                         type="button"
                         onClick={() => setShowUpiQr(!showUpiQr)}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[10px] font-bold border transition cursor-pointer shadow-2xs ${showUpiQr
-                            ? "bg-emerald-600 text-white border-emerald-700"
-                            : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                          ? "bg-emerald-600 text-white border-emerald-700"
+                          : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"
                           }`}
                       >
                         <QrCode className="size-3.5" />
@@ -2390,6 +2390,77 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                   );
                 })()}
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      </div>
+
+      {/* MASTER BILL RECEIPT MODAL & FULL A4 PRINT VIEW */}
+      {viewingBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:p-0 print:static print:bg-white print:block">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none print:p-0">
+            {/* Header / Letterhead */}
+            <div className="text-center pb-4 border-b border-slate-200">
+              <h2 className="text-xl font-bold text-blue-700">Dr. Ghule Dental Care & Root Canal Centre</h2>
+              <p className="text-xs text-slate-500">Centre of Excellence for Microdentistry, Root Canal Treatment & Implants</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Beside Thorat Hospital, Tathagat Chowk, Ambajogai</p>
+            </div>
+
+            {/* Bill Info */}
+            <div className="my-4 p-3 bg-slate-50 rounded-lg text-xs space-y-1">
+              <div className="flex justify-between font-bold">
+                <span>Patient: {(viewingBill as any).patientName || "N/A"}</span>
+                <span>Bill No: {(viewingBill as any).billNo || "N/A"}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Reg ID: {(viewingBill as any).patientId || "N/A"}</span>
+                <span>Date: {(viewingBill as any).date || new Date().toLocaleDateString("en-GB")}</span>
+              </div>
+            </div>
+
+            {/* Financial Ledger */}
+            <div className="border border-slate-200 rounded-lg overflow-hidden my-4">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="p-2.5">Total Charges</th>
+                    <th className="p-2.5">Amount Paid</th>
+                    <th className="p-2.5">Balance Due</th>
+                    <th className="p-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-b border-slate-100 font-semibold">
+                    <td className="p-2.5">₹{(viewingBill as any).totalCost || 0}</td>
+                    <td className="p-2.5 text-emerald-600">₹{(viewingBill as any).paidAmount || 0}</td>
+                    <td className="p-2.5 text-rose-600">₹{(viewingBill as any).balanceDue || 0}</td>
+                    <td className="p-2.5">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-50 text-blue-700 font-bold">
+                        {(viewingBill as any).status || "Recorded"}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Modal Action Buttons (लपवले जातील प्रिंट करताना) */}
+            <div className="flex justify-end gap-2 mt-6 print:hidden">
+              <button
+                type="button"
+                onClick={() => setViewingBill(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs"
+              >
+                Print Receipt
+              </button>
             </div>
           </div>
         </div>
