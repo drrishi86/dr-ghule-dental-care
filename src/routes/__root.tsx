@@ -39,6 +39,15 @@ import {
 const CLINIC_ACCESS_TOKEN_KEY = "clinic_portal_unlocked";
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 const STAFF_PIN_KEY = "clinic_staff_pin";
+const defaultQueryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 1000 * 60 * 5, // ५ मिनिटे डेटा फ्रेश राहील (वारंवार सर्व्हरवर कॉल जाणार नाही)
+      gcTime: 1000 * 60 * 30,    // ३० मिनिटे मेमरीमध्ये कॅश राहील
+      refetchOnWindowFocus: false, // टॅब बदलल्यावर विनाकारण री-लोड होणार नाही
+    },
+  },
+});
 
 function NotFoundComponent() {
   return (
@@ -477,9 +486,11 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
-  const { queryClient } = Route.useRouteContext();
+  const context = Route.useRouteContext();
+  const activeQueryClient = context?.queryClient || defaultQueryClient;
+
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={activeQueryClient}>
       <AuthProvider>
         <ClinicSecurityGatekeeper>
           <Outlet />
