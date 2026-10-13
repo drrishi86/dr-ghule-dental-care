@@ -2446,7 +2446,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
             </table>
           </div>
 
-          {/* Modal Action Buttons (लपवले जातील प्रिंट करताना) */}
+          {/* Modal Action Buttons */}
           <div className="flex justify-end gap-2 mt-6 print:hidden">
             <button
               type="button"
