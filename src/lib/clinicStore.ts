@@ -768,14 +768,28 @@ export function saveLocalEpisodes(episodes: EpisodeRecord[]): void {
 
 export async function syncEpisodesFromCloud(): Promise<EpisodeRecord[]> {
   try {
-    const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "episodes").maybeSingle();
-    if (!error && data?.value && Array.isArray(data.value)) {
-      const deduped = dedupeById(data.value);
+    // थेट Supabase मधील episodes टेबलवरून डेटा फेच करणे
+    const { data, error } = await supabase
+      .from("episodes")
+      .select("*")
+      .order("start_date", { ascending: false });
+
+    if (!error && data) {
+      const formatted: EpisodeRecord[] = data.map((d: any) => ({
+        id: d.id,
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        startDate: d.start_date || d.created_at || new Date().toISOString(),
+        chiefComplaint: d.chief_complaint || "Routine Visit / Follow-up",
+        status: d.status === "active" || d.status === "Active" ? "Active" : "Closed",
+        notes: d.notes || "",
+      }));
+      const deduped = dedupeById(formatted);
       saveLocalEpisodes(deduped);
       return deduped;
     }
   } catch (e) {
-    console.warn("Cloud episodes sync offline");
+    console.warn("Cloud episodes sync offline:", e);
   }
   return getLocalEpisodes();
 }
@@ -786,14 +800,20 @@ export async function upsertEpisodeToCloud(episode: EpisodeRecord): Promise<void
   if (idx >= 0) current[idx] = episode;
   else current.unshift(episode);
   saveLocalEpisodes(current);
+
   try {
-    await supabase.from("clinic_settings").upsert({
-      key: "episodes",
-      value: current,
+    // थेट Supabase मधील मुख्य episodes टेबलमध्ये सेव्ह/अपडेट करणे
+    await supabase.from("episodes").upsert({
+      id: episode.id,
+      patient_id: episode.patientId,
+      chief_complaint: episode.chiefComplaint,
+      status: episode.status.toLowerCase(), // 'active' किंवा 'closed'
+      start_date: episode.startDate,
+      notes: episode.notes || "",
       updated_at: new Date().toISOString(),
     });
   } catch (e) {
-    console.error("Failed to sync episodes to cloud:", e);
+    console.error("Failed to sync episode to Supabase episodes table:", e);
   }
 }
 
@@ -1180,6 +1200,7 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
       id: bill.id || `bill_${bill.billNo}`,
       bill_no: bill.billNo,
       patient_id: bill.patientId,
+      episode_id: bill.episodeId || null,
       patient_name: bill.patientName,
       registration_id: bill.registrationId,
       date: bill.date,
@@ -1338,6 +1359,7 @@ export async function upsertClinicalRecordToCloud(record: ClinicalRecord): Promi
   const { error } = await supabase.from("clinical_records").upsert({
     id: record.id,
     patient_id: record.patientId,
+    episode_id: record.episodeId || null,
     date: record.date,
     chief_complaint: record.chiefComplaint,
     history_of_present_illness: record.historyOfPresentIllness || "",

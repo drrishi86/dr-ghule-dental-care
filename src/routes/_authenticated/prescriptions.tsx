@@ -752,6 +752,17 @@ export function PrescriptionsPage() {
       nextVisit: calculatedRecall,
       recallPeriod: recallPeriodPreset,
     };
+    await supabase.from("prescriptions").upsert({
+      id: newRx.id,
+      episode_id: currentEpisodeId || null, // <--- ही ओळ Supabase साठी
+      patient_id: patId,
+      patient_name: newRx.patientName,
+      date: newRx.date,
+      items: newRx.items,
+      instructions: newRx.instructions,
+      next_visit: newRx.nextVisit,
+    });
+          
     await upsertPrescriptionToCloud(newRx);
     const updatedList = await syncPrescriptionsFromCloud();
     setPrescriptions(updatedList);

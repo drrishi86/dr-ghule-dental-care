@@ -470,7 +470,8 @@ Thank you for trusting Dr. Ghule Dental Care!
     if (!newEpisodePatient) return;
     
     const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
-    const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
+    // Supabase मधील UUID शी मॅच होण्यासाठी crypto.randomUUID() वापरणे
+    const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
     
     const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
     const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
@@ -479,6 +480,8 @@ Thank you for trusting Dr. Ghule Dental Care!
     const initialEpisodeCharges = consultCharge + iopaCharge + treatCharge;
     const initialEpisodePaid = (!epWaiveConsultation && epCollectConsultationNow) ? consultCharge : 0;
     const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
+
+    // जुने ॲक्टिव्ह एपिसोड्स Closed करणे
     const updatedEpisodes = episodes.map(e => {
       if (e.patientId === newEpisodePatient.id && e.status === "Active") {
         const closedEp = { ...e, status: "Closed" as const };
@@ -487,6 +490,8 @@ Thank you for trusting Dr. Ghule Dental Care!
       }
       return e;
     });
+
+    // नवीन स्वतंत्र एपिसोड तयार करणे
     const newEp: EpisodeRecord = {
       id: epId,
       patientId: newEpisodePatient.id,
@@ -495,10 +500,13 @@ Thank you for trusting Dr. Ghule Dental Care!
       chiefComplaint: finalComplaint,
       status: "Active"
     };
+
     updatedEpisodes.unshift(newEp);
     setEpisodes(updatedEpisodes);
     saveLocalEpisodes(updatedEpisodes);
     await upsertEpisodeToCloud(newEp);
+
+    // या नवीन एपिसोडसाठी स्वतंत्र पावती (Receipt) तयार करणे
     let newReceiptObj: any = null;
     if (initialEpisodePaid > 0) {
       const receiptNo = generateReceiptNo();
@@ -517,13 +525,16 @@ Thank you for trusting Dr. Ghule Dental Care!
       setReceipts(updatedReceipts);
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
     }
+
+    // या नवीन एपिसोडसाठी १००% स्वतंत्र बिल (Bill) तयार करणे
     try {
       const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
       const billNo = generateBillNo();
       const newEpisodeBill: any = {
+        id: `bill_${epId}`,
         billNo,
-        episodeId: epId,
+        episodeId: epId, // <--- हा नवीन एपिसोड आयडी
         patientId: newEpisodePatient.id,
         patientName: newEpisodePatient.name,
         registrationId: newEpisodePatient.registrationId,
@@ -543,6 +554,8 @@ Thank you for trusting Dr. Ghule Dental Care!
     } catch (e) {
       console.error("Error creating returning case bill:", e);
     }
+
+    // पेशंटचा ओव्हरऑल बॅलन्स अपडेट करणे
     const prevTotalCharges = Number((newEpisodePatient as any).totalCharges) || 0;
     const prevTotalPaid = Number((newEpisodePatient as any).totalPaid) || 0;
     const updatedPatientRecord: any = {
@@ -552,15 +565,21 @@ Thank you for trusting Dr. Ghule Dental Care!
       totalPaid: prevTotalPaid + initialEpisodePaid,
       outstandingBalance: Math.max(0, (prevTotalCharges + initialEpisodeCharges) - (prevTotalPaid + initialEpisodePaid)),
     };
+
     await upsertPatientToCloud(updatedPatientRecord);
     const updatedList = await syncPatientsFromCloud();
     setPatients(updatedList);
+
+    // ॲपची ग्लोबल ॲक्टिव्ह स्टेट नवीन एपिसोडवर लॉक करणे
     setActivePatientId(newEpisodePatient.id);
     setActiveEpisodeId(newEp.id);
     localStorage.setItem("clinic_active_patient_id", newEpisodePatient.id);
+    localStorage.setItem("clinic_active_episode_id", newEp.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
+
     setIsNewEpisodeModalOpen(false);
     
+    // थेट क्लिनिकल एक्झामिनेशन पेजवर पाठवणे
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
@@ -759,7 +778,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     setPatients(updatedList);
     
     if (!editingPatient) {
-      const epId = `EP-${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.floor(1000+Math.random()*9000)}`;
+      const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
       const initialEp: EpisodeRecord = {
          id: epId,
          patientId: patientRecord.id,

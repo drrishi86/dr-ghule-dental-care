@@ -1145,7 +1145,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
               id: nr.id,
               receipt_no: nr.receiptNo,
               bill_no: nr.billNo,
-              episode_id: nr.episodeId || null,
+              episode_id: currentEpisodeId || null,
               patient_id: nr.patientId,
               patient_name: nr.patientName,
               registration_id: nr.registrationId,
@@ -1818,10 +1818,10 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                
                if (isHistoricalReadOnly) {
                  return (
-                    <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner shrink-0">
-                      <Clock className="size-4 shrink-0" />
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider">
-                        Time Machine Mode: You are viewing a historical or closed episode. This bill is locked (Read-Only) to prevent overwriting past financials.
+                    <div className="bg-gradient-to-r from-red-600 via-rose-600 to-red-600 border-b-2 border-red-700 px-4 py-2.5 flex items-center justify-center gap-2.5 text-white shadow-md shrink-0">
+                      <Clock className="size-4.5 shrink-0 text-white animate-pulse" />
+                      <span className="text-[11.5px] font-black tracking-wide uppercase drop-shadow-sm text-center">
+                        ⚠️ TIME MACHINE MODE: YOU ARE VIEWING A HISTORICAL OR CLOSED EPISODE. THIS BILL IS LOCKED (READ-ONLY) TO PREVENT OVERWRITING PAST FINANCIALS.
                       </span>
                     </div>
                  );
