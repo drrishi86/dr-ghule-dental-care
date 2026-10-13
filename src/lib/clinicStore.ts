@@ -998,7 +998,7 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
     const localPatients = getLocalPatients();
     const localMap = new Map(localPatients.map(p => [p.id, p]));
-    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false });.limit(1000);
+    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false }).limit(1000);
     if (!error && data) {
       const formatted: Patient[] = data.map((d: any) => {
         const localP = localMap.get(d.id) || {} as Partial<Patient>;
@@ -1169,7 +1169,7 @@ export function saveLocalBills(bills: BillRecord[]): void {
 
 export async function syncBillsFromCloud(): Promise<BillRecord[]> {
   try {
-    const { data, error } = await supabase.from("bills").select("*").order("created_at", { ascending: false });.limit(1000);
+    const { data, error } = await supabase.from("bills").select("*").order("created_at", { ascending: false }).limit(1000);
     if (!error && data) {
       const formatted: BillRecord[] = data.map((d: any) => ({
         id: d.id,
@@ -1639,7 +1639,7 @@ export function saveLocalWorkdone(items: WorkdoneItem[]): void {
 
 export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
   try {
-    const { data, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false });.limit(1000);
+    const { data, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false }).limit(1000);
     if (!error && data) {
       const formatted: WorkdoneItem[] = data.map((d: any) => ({
         id: d.id,
