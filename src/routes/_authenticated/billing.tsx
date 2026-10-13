@@ -2416,8 +2416,14 @@ function BillingClientOnly() {
               </button>
               <button
                 type="button"
-                onClick={() => window.print()}
-                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs"
+                onClick={() => {
+                  window.print();
+                  // प्रिंट आदेश दिल्यानंतर किंवा प्रिंटरला जॉब पाठवल्यानंतर मोडल आपोआप बंद करणे:
+                  setTimeout(() => {
+                    setViewingBill(null);
+                  }, 500);
+                }}
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs cursor-pointer"
               >
                 Print Receipt
               </button>
