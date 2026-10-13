@@ -54,6 +54,8 @@ export function FollowUpModal({
     "Post-treatment clinical evaluation & checkup"
   );
   const [isSaving, setIsSaving] = useState(false);
+  const [isRecurring, setIsRecurring] = useState(false);
+  const [repeatYears, setRepeatYears] = useState<number>(3);
 
   if (!isOpen) return null;
 
@@ -121,6 +123,11 @@ export function FollowUpModal({
       defaultNote: "2-Year restorative & implant bone stability evaluation",
     },
     {
+      label: "+3 Years",
+      calculateDate: () => addYears(3),
+      defaultNote: "3-Year long-term implant & bone maintenance recall",
+    },
+    {
       label: "+4 Years",
       calculateDate: () => addYears(4),
       defaultNote: "4-Year prosthetic integrity & long-term rehabilitation review",
@@ -149,9 +156,13 @@ export function FollowUpModal({
         registrationId: selectedPatient.registrationId,
         date: followUpDate,
         timeSlot: followUpTimeSlot,
-        visitType: "Follow-Up",
+        visitType: isRecurring ? `Recall (Every ${repeatYears}Y)` : "Follow-Up",
         status: "Scheduled",
-        notes: followUpNotes.trim(),
+        notes: isRecurring
+          ? `[Auto-Repeat Every ${repeatYears} Yrs] ${followUpNotes.trim()}`
+          : followUpNotes.trim(),
+        isRecurring,
+        repeatEveryYears: isRecurring ? repeatYears : undefined,
       };
 
       await upsertAppointmentToCloud(newFollowUpAppt);
@@ -373,7 +384,38 @@ export function FollowUpModal({
             </select>
           </div>
         </div>
+{/* Automatic Recall Repeat (Google Calendar Style Recurrence) */}
+        <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 dark:bg-indigo-950/20 p-3 space-y-2">
+          <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-indigo-950 dark:text-indigo-200">
+            <input
+              type="checkbox"
+              checked={isRecurring}
+              onChange={(e) => setIsRecurring(e.target.checked)}
+              className="size-4 rounded border-indigo-300 text-indigo-600 accent-indigo-600 cursor-pointer"
+            />
+            <span>Repeat Recall Automatically (Google Calendar style)</span>
+          </label>
 
+          {isRecurring && (
+            <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+              <span>Auto-repeat recall every:</span>
+              <select
+                value={repeatYears}
+                onChange={(e) => setRepeatYears(Number(e.target.value))}
+                className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none"
+              >
+                <option value={1}>1 Year</option>
+                <option value={2}>2 Years</option>
+                <option value={3}>3 Years</option>
+                <option value={4}>4 Years</option>
+                <option value={5}>5 Years</option>
+              </select>
+              <span className="text-[11px] font-medium text-slate-500">
+                (Next review date auto-advances on review)
+              </span>
+            </div>
+          )}
+        </div>
         {/* Follow-Up Purpose & Clinical Notes (Editable per selection) */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">

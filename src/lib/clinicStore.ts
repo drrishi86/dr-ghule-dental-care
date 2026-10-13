@@ -64,6 +64,8 @@ export interface AppointmentRecord {
   visitType: string;
   status: "Scheduled" | "Completed" | "Cancelled";
   notes?: string;
+  isRecurring?: boolean;
+  repeatEveryYears?: number; // उदा. 1, 2, 3, 4
 }
 
 export interface BillItem {
@@ -1120,6 +1122,8 @@ export async function syncAppointmentsFromCloud(): Promise<AppointmentRecord[]> 
         visitType: d.visit_type || "",
         status: d.status || "Scheduled",
         notes: d.notes || "",
+        isRecurring: Boolean(d.is_recurring),
+        repeatEveryYears: d.repeat_every_years ? Number(d.repeat_every_years) : undefined,
       }));
       const deduped = dedupeById(formatted);
       saveLocalAppointments(deduped);
@@ -1148,6 +1152,8 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
       visit_type: appt.visitType,
       status: appt.status,
       notes: appt.notes || "",
+      is_recurring: appt.isRecurring || false,
+      repeat_every_years: appt.repeatEveryYears || null,
     });
   } catch (e) {
     console.error("Cloud upsert appointment failed:", e);
