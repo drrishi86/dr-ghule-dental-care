@@ -948,7 +948,7 @@ function BillingClientOnly() {
             ...b,
             paidAmount: newPaidTotal,
             balanceDue: newBalDue,
-            status: newBalDue === 0 ? "Paid" : "Partial",
+            status: (newBalDue === 0 ? "Paid" : "Partial") as any,
           };
         }
         return b;
@@ -1016,42 +1016,10 @@ function BillingClientOnly() {
 
     let message = "";
     if (isSettled) {
-      message = `*Dr. Ghule Dental Care & Root Canal Centre*
-*OFFICIAL DENTAL TREATMENT RECEIPT*
-Date: ${dateStr} · Receipt/Bill: ${billNum}
----------------------------------------
-👤 *Patient:* ${patName} (Reg ID: ${regId})
-
-*SERVICES RENDERED:*
-• Consultation & Oral Exam: ₹${bill.consultationFee ?? 200}
-${iopaString}${itemsList}---------------------------------------
-💵 *Total Billed Value:* ₹${bill.totalAmount || 0}
-✅ *Amount Paid (Settled):* ₹${bill.paidAmount || 0}
-🎉 *Balance Due:* ₹0 (Fully Settled)
----------------------------------------
-_Exempted from GST under Healthcare Services (SAC 999312)._
-📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
+      message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*OFFICIAL DENTAL TREATMENT RECEIPT*\nDate: ${dateStr} · Receipt/Bill: ${billNum}\n---------------------------------------\n👤 *Patient:* ${patName} (Reg ID: ${regId})\n\n*SERVICES RENDERED:*\n- Consultation & Oral Exam: ₹${bill.consultationFee ?? 200}\n${iopaString}${itemsList}---------------------------------------\n💵 *Total Billed Value:* ₹${bill.totalAmount || 0}\n✅ *Amount Paid (Settled):* ₹${bill.paidAmount || 0}\n🎉 *Balance Due:* ₹0 (Fully Settled)\n---------------------------------------\n_Exempted from GST under Healthcare Services (SAC 999312)._\n📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
     } else {
       const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR&tn=${encodeURIComponent(`${regId}-${billNum}`)}`;
-      message = `*Dr. Ghule Dental Care & Root Canal Centre*
-*TREATMENT BILL & PAYMENT INVOICE*
-Date: ${dateStr} · Bill No: ${billNum}
----------------------------------------
-👤 *Patient:* ${patName} (Reg ID: ${regId})
-
-*TREATMENTS / VISITS:*
-• Consultation: ₹${bill.consultationFee ?? 200}
-${iopaString}${itemsList}---------------------------------------
-💵 *Total Treatment Cost:* ₹${bill.totalAmount || 0}
-💳 *Amount Received to Date:* ₹${bill.paidAmount || 0}
-⏳ *Outstanding Balance:* ₹${dueAmount}
----------------------------------------
-📲 *Pay Instantly via UPI / GPay / PhonePe:*
-${upiLink}
-(UPI ID: ${CLINIC_UPI_ID})
-
-_Thank you for choosing Dr. Ghule Dental Care!_
-📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
+      message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*TREATMENT BILL & PAYMENT INVOICE*\nDate: ${dateStr} · Bill No: ${billNum}\n---------------------------------------\n👤 *Patient:* ${patName} (Reg ID: ${regId})\n\n*TREATMENTS / VISITS:*\n- Consultation: ₹${bill.consultationFee ?? 200}\n${iopaString}${itemsList}---------------------------------------\n💵 *Total Treatment Cost:* ₹${bill.totalAmount || 0}\n💳 *Amount Received to Date:* ₹${bill.paidAmount || 0}\n⏳ *Outstanding Balance:* ₹${dueAmount}\n---------------------------------------\n📲 *Pay Instantly via UPI / GPay / PhonePe:*\n${upiLink}\n(UPI ID: ${CLINIC_UPI_ID})\n\n_Thank you for choosing Dr. Ghule Dental Care!_\n📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
     }
 
     const waUrl = cleanPhone.length === 10
@@ -1184,7 +1152,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           totalAmount,
           paidAmount: updatedEpisodePaid,
           balanceDue: updatedBalanceDue,
-          status: updatedBalanceDue === 0 ? "Paid" : updatedEpisodePaid > 0 ? "Partial" : "Unpaid",
+          status: (updatedBalanceDue === 0 ? "Paid" : updatedEpisodePaid > 0 ? "Partial" : "Unpaid") as any,
           items: treatmentRows.map((vr) => ({
             id: vr.id,
             treatmentName: vr.treatment,
@@ -1288,7 +1256,7 @@ _Thank you for choosing Dr. Ghule Dental Care!_
       setPasswordError(true);
       return;
     }
-    // ... पुढील कोड तसाच राहील
+
     if (deleteBillNo) {
       const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
       const updatedBills = safeBillsArray.filter(
@@ -1561,25 +1529,18 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                         <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
                           {bill.billNo || (bill as any).bill_no}
                         </span>
-                        <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                          <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
-                            {bill.billNo || (bill as any).bill_no}
-                          </span>
-
-                          {/* खाली दिलेला हिरवा बॅज */}
-                          {(() => {
-                            const waTime = getWhatsAppDispatchTime(bill.billNo || (bill as any).bill_no);
-                            if (waTime) {
-                              return (
-                                <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit">
-                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                  <span>WA Sent: {waTime}</span>
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
-                        </td>
+                        {(() => {
+                          const waTime = getWhatsAppDispatchTime(bill.billNo || (bill as any).bill_no);
+                          if (waTime) {
+                            return (
+                              <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit">
+                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span>WA Sent: {waTime}</span>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="font-extrabold text-slate-900">{pat?.name || bill.patientName || "Unknown Patient"}</div>
@@ -2394,79 +2355,76 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           </div>
         </div>
       )}
-    </div>
 
-      {/* MASTER BILL RECEIPT MODAL & FULL A4 PRINT VIEW */ }
-  {
-    viewingBill && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:p-0 print:static print:bg-white print:block">
-        <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none print:p-0">
-          {/* Header / Letterhead */}
-          <div className="text-center pb-4 border-b border-slate-200">
-            <h2 className="text-xl font-bold text-blue-700">Dr. Ghule Dental Care & Root Canal Centre</h2>
-            <p className="text-xs text-slate-500">Centre of Excellence for Microdentistry, Root Canal Treatment & Implants</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">Beside Thorat Hospital, Tathagat Chowk, Ambajogai</p>
-          </div>
-
-          {/* Bill Info */}
-          <div className="my-4 p-3 bg-slate-50 rounded-lg text-xs space-y-1">
-            <div className="flex justify-between font-bold">
-              <span>Patient: {(viewingBill as any).patientName || "N/A"}</span>
-              <span>Bill No: {(viewingBill as any).billNo || "N/A"}</span>
+      {/* MASTER BILL RECEIPT MODAL & FULL A4 PRINT VIEW */}
+      {viewingBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:p-0 print:static print:bg-white print:block">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none print:p-0">
+            {/* Header / Letterhead */}
+            <div className="text-center pb-4 border-b border-slate-200">
+              <h2 className="text-xl font-bold text-blue-700">Dr. Ghule Dental Care & Root Canal Centre</h2>
+              <p className="text-xs text-slate-500">Centre of Excellence for Microdentistry, Root Canal Treatment & Implants</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">Beside Thorat Hospital, Tathagat Chowk, Ambajogai</p>
             </div>
-            <div className="flex justify-between text-slate-600">
-              <span>Reg ID: {(viewingBill as any).patientId || "N/A"}</span>
-              <span>Date: {(viewingBill as any).date || new Date().toLocaleDateString("en-GB")}</span>
+
+            {/* Bill Info */}
+            <div className="my-4 p-3 bg-slate-50 rounded-lg text-xs space-y-1">
+              <div className="flex justify-between font-bold">
+                <span>Patient: {(viewingBill as any).patientName || "N/A"}</span>
+                <span>Bill No: {(viewingBill as any).billNo || "N/A"}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Reg ID: {(viewingBill as any).patientId || "N/A"}</span>
+                <span>Date: {(viewingBill as any).date || new Date().toLocaleDateString("en-GB")}</span>
+              </div>
             </div>
-          </div>
 
-          {/* Financial Ledger */}
-          <div className="border border-slate-200 rounded-lg overflow-hidden my-4">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                <tr>
-                  <th className="p-2.5">Total Charges</th>
-                  <th className="p-2.5">Amount Paid</th>
-                  <th className="p-2.5">Balance Due</th>
-                  <th className="p-2.5">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr className="border-b border-slate-100 font-semibold">
-                  <td className="p-2.5">₹{(viewingBill as any).totalCost || 0}</td>
-                  <td className="p-2.5 text-emerald-600">₹{(viewingBill as any).paidAmount || 0}</td>
-                  <td className="p-2.5 text-rose-600">₹{(viewingBill as any).balanceDue || 0}</td>
-                  <td className="p-2.5">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-50 text-blue-700 font-bold">
-                      {(viewingBill as any).status || "Recorded"}
-                    </span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+            {/* Financial Ledger */}
+            <div className="border border-slate-200 rounded-lg overflow-hidden my-4">
+              <table className="w-full text-xs text-left">
+                <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="p-2.5">Total Charges</th>
+                    <th className="p-2.5">Amount Paid</th>
+                    <th className="p-2.5">Balance Due</th>
+                    <th className="p-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-b border-slate-100 font-semibold">
+                    <td className="p-2.5">₹{(viewingBill as any).totalAmount || (viewingBill as any).totalCost || 0}</td>
+                    <td className="p-2.5 text-emerald-600">₹{(viewingBill as any).paidAmount || 0}</td>
+                    <td className="p-2.5 text-rose-600">₹{(viewingBill as any).balanceDue || 0}</td>
+                    <td className="p-2.5">
+                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-50 text-blue-700 font-bold">
+                        {(viewingBill as any).status || "Recorded"}
+                      </span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
 
-          {/* Modal Action Buttons */}
-          <div className="flex justify-end gap-2 mt-6 print:hidden">
-            <button
-              type="button"
-              onClick={() => setViewingBill(null)}
-              className="px-4 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs"
-            >
-              Print Receipt
-            </button>
+            {/* Modal Action Buttons */}
+            <div className="flex justify-end gap-2 mt-6 print:hidden">
+              <button
+                type="button"
+                onClick={() => setViewingBill(null)}
+                className="px-4 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs"
+              >
+                Print Receipt
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    )
-  }
-    </div >
+      )}
+    </div>
   );
 }
