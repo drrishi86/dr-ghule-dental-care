@@ -1222,8 +1222,8 @@ function BillingClientOnly() {
         if (action === "whatsapp") {
           sendInvoiceWhatsApp(billRecord);
         } else if (action === "print") {
+          // प्रिंटसाठी आधी फक्त मोडल उघडणे (ऑटो प्रिंट नाही)
           setViewingBill(billRecord);
-          setTimeout(() => window.print(), 800);
         } else {
           if (confirm("Bill saved successfully! Would you like to open WhatsApp to send the invoice & UPI payment link to the patient now?")) {
             sendInvoiceWhatsApp(billRecord);
@@ -1602,6 +1602,7 @@ function BillingClientOnly() {
                             </button>
                           )}
 
+                          {/* 1. VIEW BUTTON */}
                           <button
                             type="button"
                             onClick={() => {
@@ -1612,11 +1613,13 @@ function BillingClientOnly() {
                                 receipts: (episodeReceipts && episodeReceipts.length > 0) ? episodeReceipts : (bill.receipts || []),
                               } as any);
                             }}
-                            title="Print Master Bill"
-                            className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
+                            title="View Bill & Receipts"
+                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
                           >
                             <Eye className="size-3.5" />
                           </button>
+
+                          {/* 2. EDIT BUTTON */}
                           <button
                             type="button"
                             onClick={() => loadExistingBillIntoForm(bill)}
@@ -1625,6 +1628,8 @@ function BillingClientOnly() {
                           >
                             <Edit className="size-3.5" />
                           </button>
+
+                          {/* 3. PRINT BUTTON (केवळ मोडल उघडेल, ऑटो प्रिंट होणार नाही) */}
                           <button
                             type="button"
                             onClick={() => {
@@ -1634,13 +1639,14 @@ function BillingClientOnly() {
                                 balanceDue: currentBalance,
                                 receipts: (episodeReceipts && episodeReceipts.length > 0) ? episodeReceipts : (bill.receipts || []),
                               } as any);
-                              setTimeout(() => window.print(), 1200);
                             }}
                             title="Print Master Bill"
                             className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
                           >
                             <Printer className="size-3.5" />
                           </button>
+
+                          {/* 4. WHATSAPP BUTTON */}
                           <button
                             type="button"
                             onClick={() => sendInvoiceWhatsApp(bill)}
@@ -1649,6 +1655,8 @@ function BillingClientOnly() {
                           >
                             <WhatsAppIcon className="size-3.5" />
                           </button>
+
+                          {/* 5. DELETE BUTTON */}
                           <button
                             type="button"
                             onClick={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
@@ -2356,10 +2364,10 @@ function BillingClientOnly() {
         </div>
       )}
 
-      {/* MASTER BILL RECEIPT MODAL & FULL A4 PRINT VIEW */}
+      {/* 6. MASTER BILL RECEIPT MODAL & FULL A4 PRINT VIEW */}
       {viewingBill && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:p-0 print:static print:bg-white print:block">
-          <div id="printable-receipt-card" className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl">
+          <div id="printable-receipt-card" className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none print:p-0">
             {/* Header / Letterhead */}
             <div className="text-center pb-4 border-b border-slate-200">
               <h2 className="text-xl font-bold text-blue-700">Dr. Ghule Dental Care & Root Canal Centre</h2>
@@ -2405,12 +2413,12 @@ function BillingClientOnly() {
               </table>
             </div>
 
-            {/* Modal Action Buttons */}
+            {/* Modal Action Buttons (प्रिंट करताना आपोआप लपवले जातील) */}
             <div className="flex justify-end gap-2 mt-6 print:hidden">
               <button
                 type="button"
                 onClick={() => setViewingBill(null)}
-                className="px-4 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+                className="px-4 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer"
               >
                 Close
               </button>
@@ -2418,10 +2426,6 @@ function BillingClientOnly() {
                 type="button"
                 onClick={() => {
                   window.print();
-                  // प्रिंट आदेश दिल्यानंतर किंवा प्रिंटरला जॉब पाठवल्यानंतर मोडल आपोआप बंद करणे:
-                  setTimeout(() => {
-                    setViewingBill(null);
-                  }, 500);
                 }}
                 className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs cursor-pointer"
               >
