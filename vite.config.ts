@@ -12,4 +12,9 @@ export default defineConfig({
     // nitro/vite builds from this
     server: { entry: "server" },
   },
+  vite: {
+    build: {
+      sourcemap: false, // प्रोडक्शन बिल्डमध्ये सोर्स मॅप्स बंद ठेवणे (मूळ TypeScript कोड लपवणे)
+    },
+  },
 });
