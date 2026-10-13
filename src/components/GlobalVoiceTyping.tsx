@@ -10,67 +10,72 @@ const WORD_TO_DIGIT_MAP: Record<string, string> = {
   सहा: "6", सात: "7", आठ: "8", नऊ: "9", दहा: "10"
 };
 
-// २. दंतवैद्यकीय शास्त्रीय शब्द (Dental Clinical Lexicon) - चुकीच्या उच्चारांची अचूक दुरुस्ती
+// २. दंतवैद्यकीय प्रगत शास्त्रीय शब्द (Advanced Dental Clinical Lexicon)
 const CLINICAL_REPLACEMENTS: [RegExp, string][] = [
-  // एंडोडोंटिक्स आणि पेरिॲपायकल
+  // एंडोडोंटिक्स, मायक्रोस्कोप आणि इन्स्ट्रुमेंटेशन
+  [/\b(dental operating microscope|dom)\b/gi, "DOM"],
+  [/\b(loops)\b/gi, "Loupes"],
+  [/\b(access opening)\b/gi, "Access Opening"],
+  [/\b(pulp stone|pulp stones)\b/gi, "Pulp Stone"],
+  [/\b(edgeendo files|edge endo files|edgeendo)\b/gi, "EdgeEndo Files"],
+  [/\b(endoarch files|endo arch files|endoarch)\b/gi, "EndoArch Files"],
+  [/\b(sodium hypochlorite 5%|sodium hypochlorite five percent|5% naocl)\b/gi, "5% Sodium Hypochlorite (NaOCl)"],
+  [/\b(edta solution 17%|edta seventeen percent|17% edta)\b/gi, "17% EDTA Solution"],
+  [/\b(ultrasonic activation|ultrasonics)\b/gi, "Ultrasonic Activation"],
+  [/\b(intracanal heating)\b/gi, "Intracanal Heating"],
   [/\b(route can all|route canal|root can all)\b/gi, "Root Canal"],
   [/\b(pulp it is|pulpitis)\b/gi, "Pulpitis"],
   [/\b(irreversible pulpitis)\b/gi, "Irreversible Pulpitis"],
   [/\b(reversible pulpitis)\b/gi, "Reversible Pulpitis"],
   [/\b(peri apical|very apical|periapical)\b/gi, "Periapical"],
   [/\b(periapical abscess|periapical apsis)\b/gi, "Periapical Abscess"],
-  [/\b(periapical periodontitis)\b/gi, "Periapical Periodontitis"],
   [/\b(up duration|obturation)\b/gi, "Obturation"],
   [/\b(biomechanical preparation|bmp)\b/gi, "BMP"],
   [/\b(working length)\b/gi, "Working Length"],
   [/\b(gutta percha|gp point|gp points)\b/gi, "Gutta-Percha"],
-  [/\b(apex locator)\b/gi, "Apex Locator"],
-  [/\b(pulp capping)\b/gi, "Pulp Capping"],
-  [/\b(pulpectomy)\b/gi, "Pulpectomy"],
-  [/\b(pulpotomy)\b/gi, "Pulpotomy"],
+  [/\b(sealapex r|sealapex)\b/gi, "Sealapex Sealer"],
+  [/\b(bioceramic-based sealer|bioceramic based sealer|bioceramic sealer)\b/gi, "Bioceramic Sealer"],
+  [/\b(post-obturative restoration, that is por|post-obturative restoration that is por|post obturative restoration|por)\b/gi, "Post-Obturative Restoration (POR)"],
 
-  // रेस्टोरेटिव्ह आणि प्रोस्थोडोंटिक्स
+  // रेस्टोरेटिव्ह आणि मॅट्रिक्सिंग
+  [/\b(palodent v3 ring|palodent ring|palodent v3)\b/gi, "Palodent V3 Ring"],
+  [/\b(sectional matrix band|sectional matrix)\b/gi, "Sectional Matrix Band"],
+  [/\b(wedge covered with teflon|teflon)\b/gi, "Wedge covered with Teflon"],
+  [/\b(3m z350 xt flow|z350 xt flow|z350 flow)\b/gi, "3M Filtek Z350 XT Flowable"],
+  [/\b(a2b packable composite|a2 packable composite|a2b composite)\b/gi, "A2B Packable Composite"],
+  [/\b(high points reduced|high point reduced)\b/gi, "High points checked & reduced"],
   [/\b(composite restoration|composite filling)\b/gi, "Composite Restoration"],
   [/\b(glass ionomer|gic restoration|gic filling)\b/gi, "GIC Restoration"],
-  [/\b(crown preparation|crown prep)\b/gi, "Crown Preparation"],
-  [/\b(zirconia crown)\b/gi, "Zirconia Crown"],
-  [/\b(pfm crown)\b/gi, "PFM Crown"],
-  [/\b(complete denture)\b/gi, "Complete Denture"],
-  [/\b(removable partial denture|rpd)\b/gi, "RPD"],
-  [/\b(fixed partial denture|fpd)\b/gi, "FPD"],
 
   // ओरल सर्जरी आणि इम्प्लांट्स
-  [/\b(impaction|impacted tooth)\b/gi, "Impaction"],
   [/\b(third molar extraction|wisdom tooth extraction)\b/gi, "Third Molar Extraction"],
-  [/\b(alveolitis|dry socket)\b/gi, "Dry Socket"],
-  [/\b(dental implant|implants)\b/gi, "Dental Implant"],
-  [/\b(osseointegration)\b/gi, "Osseointegration"],
+  [/\b(surgical extraction)\b/gi, "Surgical Extraction"],
+  [/\b(sutures placed|suture placed)\b/gi, "Sutures Placed"],
+  [/\b(irrigation done with betadine|betadine irrigation)\b/gi, "Betadine Irrigation"],
+  [/\b(implant placement completed|dental implant|implant placement)\b/gi, "Implant Placement"],
+  [/\b(gingival former placed|healing abutment placed)\b/gi, "Gingival Former Placed"],
+  [/\b(abutment selected)\b/gi, "Abutment Selected"],
+  [/\b(intraoral scanning impression|intraoral scanning|ios impression)\b/gi, "Intraoral Scanning Impression"],
+  [/\b(impression transferred to the lab)\b/gi, "Impression transferred to Dental Lab"],
+  [/\b(crown and bridge trial completed|crown and bridge trial)\b/gi, "Crown & Bridge Trial"],
+  [/\b(jig trial completed|verification jig trial|jig trial)\b/gi, "Verification Jig Trial"],
+  [/\b(screw-retained crown cementation completed|screw-retained crown)\b/gi, "Screw-Retained Crown"],
+  [/\b(cement-retained crown cementation completed|cement-retained crown)\b/gi, "Cement-Retained Crown"],
+  [/\b(dry socket|alveolitis)\b/gi, "Dry Socket"],
   [/\b(bone graft|bone grafting)\b/gi, "Bone Graft"],
   [/\b(suture removal)\b/gi, "Suture Removal"],
 
-  // पेरिओडॉन्टिक्स आणि ओरल डायग्नोसिस
+  // तपासणी आणि औषधे
   [/\b(scaling and polishing|scaling and root planing|srp)\b/gi, "Scaling & Root Planing"],
-  [/\b(deep scaling)\b/gi, "Deep Scaling"],
-  [/\b(gingivitis)\b/gi, "Gingivitis"],
-  [/\b(periodontitis)\b/gi, "Periodontitis"],
-  [/\b(calculus and stains)\b/gi, "Calculus & Stains"],
-  [/\b(carious lesion|dental caries)\b/gi, "Dental Caries"],
-  [/\b(attrition|abrasion|erosion|abfraction)\b/gi, (match) => match.charAt(0).toUpperCase() + match.slice(1).toLowerCase()],
   [/\b(iopa x ray|iopa)\b/gi, "IOPA"],
   [/\b(opg)\b/gi, "OPG"],
   [/\b(cbct)\b/gi, "CBCT"],
-
-  // सामान्य औषधे
   [/\b(amoxicillin|amoxycillin)\b/gi, "Amoxicillin"],
   [/\b(augmentin|amoxyclav)\b/gi, "Amoxiclav"],
   [/\b(paracetamol)\b/gi, "Paracetamol"],
-  [/\b(aceclofenac)\b/gi, "Aceclofenac"],
-  [/\b(ibuprofen)\b/gi, "Ibuprofen"],
-  [/\b(metronidazole)\b/gi, "Metronidazole"],
-  [/\b(chlorhexidine mouthwash)\b/gi, "Chlorhexidine Mouthwash"]
+  [/\b(aceclofenac)\b/gi, "Aceclofenac"]
 ];
 
-// ३. टूथ नंबरिंग पार्सर (FDI System): "tooth number four six" -> "Tooth #46"
 function parseToothNotation(text: string): string {
   return text.replace(
     /\b(?:tooth\s+(?:number\s+)?|teeth\s+)([1-4])\s*([1-8])\b/gi,
@@ -78,20 +83,17 @@ function parseToothNotation(text: string): string {
   );
 }
 
-// ४. पंक्चुएशन पार्सर (Punctuation & Line formatting)
 function applyVoicePunctuation(text: string): string {
   let cleaned = text
     .replace(/\b(full stop|period|पूर्णविराम)\b/gi, ".")
     .replace(/\b(comma|स्वल्पविराम)\b/gi, ",")
     .replace(/\b(question mark|प्रश्नचिन्ह)\b/gi, "?")
     .replace(/\b(next line|new line|नवीन ओळ)\b/gi, "\n")
-    .replace(/\s+([.,?])/g, "$1"); // चिन्हांच्या आधीची जास्तीची जागा काढणे
+    .replace(/\s+([.,?])/g, "$1");
 
-  // वाक्यातील पहिले अक्षर कॅपिटल करणे
   return cleaned.replace(/(^\s*|\.\s+|\n\s*)([a-z])/g, (_, prefix, char) => prefix + char.toUpperCase());
 }
 
-// ५. क्लिनिकल रिप्लेसमेंट्स लागू करणे
 function applyClinicalVocabulary(text: string): string {
   let processed = parseToothNotation(text);
   for (const [pattern, replacement] of CLINICAL_REPLACEMENTS) {
@@ -100,7 +102,6 @@ function applyClinicalVocabulary(text: string): string {
   return applyVoicePunctuation(processed);
 }
 
-// ६. फोन नंबरमधील उच्चारित शब्दांचे आकड्यांमध्ये रूपांतर
 function parseSpokenPhoneToDigits(spokenText: string): string {
   const tokens = spokenText.toLowerCase().replace(/[-_]/g, " ").split(/\s+/);
   let result = "";
@@ -199,11 +200,9 @@ export function GlobalVoiceTyping() {
         if (isPhoneInput) {
           updatedValue = parseSpokenPhoneToDigits(spokenText);
         } else if (isNumericOnly) {
-          // वय, वजन, फी साठी फक्त अंक आणि दशांश
           const cleanNum = spokenText.replace(/[^0-9.]/g, "");
           updatedValue = cleanNum;
         } else {
-          // क्लिनिकल व्होकॅब्युलरी आणि टूथ नंबरिंग लागू करणे
           const formattedSpoken = applyClinicalVocabulary(spokenText);
           const currentVal = targetEl.value ? targetEl.value.trim() : "";
           
