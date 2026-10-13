@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Mic, MicOff, Languages } from "lucide-react";
+import { applyMaharashtraOpdLexicon } from "@/lib/maharashtraOpdLexicon";
 
 // १. उच्चारित अंक पार्सिंग
 const WORD_TO_DIGIT_MAP: Record<string, string> = {
@@ -203,6 +204,7 @@ function applyVoicePunctuation(text: string): string {
 }
 
 function applyClinicalVocabulary(text: string): string {
+    let processed = applyMaharashtraOpdLexicon(text);
   let processed = parseToothNotation(text);
   for (const [pattern, replacement] of CLINICAL_REPLACEMENTS) {
     processed = processed.replace(pattern, replacement as any);
