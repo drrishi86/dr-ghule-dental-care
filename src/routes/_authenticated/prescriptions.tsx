@@ -445,10 +445,10 @@ export function PrescriptionsPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
-        const cloudRxs = await syncPrescriptionsFromCloud().catch(() => []);
-        const cloudEps = typeof syncEpisodesFromCloud === "function" ? await syncEpisodesFromCloud().catch(() => []) : [];
-        const settingsRes = await supabase.from("clinic_settings").select("*").catch(() => ({ data: null }));
+        const cloudPts = await syncPatientsFromCloud();
+      const cloudRxs = await syncPrescriptionsFromCloud();
+      const cloudEps = typeof syncEpisodesFromCloud === "function" ? await syncEpisodesFromCloud() : [];
+      const settingsRes = await supabase.from("clinic_settings").select("*");
 
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setPrescriptions(cloudRxs || []);
