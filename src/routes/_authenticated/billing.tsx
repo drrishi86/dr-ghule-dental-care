@@ -2394,77 +2394,79 @@ _Thank you for choosing Dr. Ghule Dental Care!_
           </div>
         </div>
       )}
-      </div>
+    </div>
 
-      {/* MASTER BILL RECEIPT MODAL & FULL A4 PRINT VIEW */}
-      {viewingBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:p-0 print:static print:bg-white print:block">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none print:p-0">
-            {/* Header / Letterhead */}
-            <div className="text-center pb-4 border-b border-slate-200">
-              <h2 className="text-xl font-bold text-blue-700">Dr. Ghule Dental Care & Root Canal Centre</h2>
-              <p className="text-xs text-slate-500">Centre of Excellence for Microdentistry, Root Canal Treatment & Implants</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Beside Thorat Hospital, Tathagat Chowk, Ambajogai</p>
+      {/* MASTER BILL RECEIPT MODAL & FULL A4 PRINT VIEW */ }
+  {
+    viewingBill && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:p-0 print:static print:bg-white print:block">
+        <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none print:p-0">
+          {/* Header / Letterhead */}
+          <div className="text-center pb-4 border-b border-slate-200">
+            <h2 className="text-xl font-bold text-blue-700">Dr. Ghule Dental Care & Root Canal Centre</h2>
+            <p className="text-xs text-slate-500">Centre of Excellence for Microdentistry, Root Canal Treatment & Implants</p>
+            <p className="text-[11px] text-slate-400 mt-0.5">Beside Thorat Hospital, Tathagat Chowk, Ambajogai</p>
+          </div>
+
+          {/* Bill Info */}
+          <div className="my-4 p-3 bg-slate-50 rounded-lg text-xs space-y-1">
+            <div className="flex justify-between font-bold">
+              <span>Patient: {(viewingBill as any).patientName || "N/A"}</span>
+              <span>Bill No: {(viewingBill as any).billNo || "N/A"}</span>
             </div>
-
-            {/* Bill Info */}
-            <div className="my-4 p-3 bg-slate-50 rounded-lg text-xs space-y-1">
-              <div className="flex justify-between font-bold">
-                <span>Patient: {(viewingBill as any).patientName || "N/A"}</span>
-                <span>Bill No: {(viewingBill as any).billNo || "N/A"}</span>
-              </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Reg ID: {(viewingBill as any).patientId || "N/A"}</span>
-                <span>Date: {(viewingBill as any).date || new Date().toLocaleDateString("en-GB")}</span>
-              </div>
-            </div>
-
-            {/* Financial Ledger */}
-            <div className="border border-slate-200 rounded-lg overflow-hidden my-4">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                  <tr>
-                    <th className="p-2.5">Total Charges</th>
-                    <th className="p-2.5">Amount Paid</th>
-                    <th className="p-2.5">Balance Due</th>
-                    <th className="p-2.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-slate-100 font-semibold">
-                    <td className="p-2.5">₹{(viewingBill as any).totalCost || 0}</td>
-                    <td className="p-2.5 text-emerald-600">₹{(viewingBill as any).paidAmount || 0}</td>
-                    <td className="p-2.5 text-rose-600">₹{(viewingBill as any).balanceDue || 0}</td>
-                    <td className="p-2.5">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-50 text-blue-700 font-bold">
-                        {(viewingBill as any).status || "Recorded"}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Modal Action Buttons (लपवले जातील प्रिंट करताना) */}
-            <div className="flex justify-end gap-2 mt-6 print:hidden">
-              <button
-                type="button"
-                onClick={() => setViewingBill(null)}
-                className="px-4 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs"
-              >
-                Print Receipt
-              </button>
+            <div className="flex justify-between text-slate-600">
+              <span>Reg ID: {(viewingBill as any).patientId || "N/A"}</span>
+              <span>Date: {(viewingBill as any).date || new Date().toLocaleDateString("en-GB")}</span>
             </div>
           </div>
+
+          {/* Financial Ledger */}
+          <div className="border border-slate-200 rounded-lg overflow-hidden my-4">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <tr>
+                  <th className="p-2.5">Total Charges</th>
+                  <th className="p-2.5">Amount Paid</th>
+                  <th className="p-2.5">Balance Due</th>
+                  <th className="p-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-b border-slate-100 font-semibold">
+                  <td className="p-2.5">₹{(viewingBill as any).totalCost || 0}</td>
+                  <td className="p-2.5 text-emerald-600">₹{(viewingBill as any).paidAmount || 0}</td>
+                  <td className="p-2.5 text-rose-600">₹{(viewingBill as any).balanceDue || 0}</td>
+                  <td className="p-2.5">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-50 text-blue-700 font-bold">
+                      {(viewingBill as any).status || "Recorded"}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Modal Action Buttons (लपवले जातील प्रिंट करताना) */}
+          <div className="flex justify-end gap-2 mt-6 print:hidden">
+            <button
+              type="button"
+              onClick={() => setViewingBill(null)}
+              className="px-4 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs"
+            >
+              Print Receipt
+            </button>
+          </div>
         </div>
-      )}
-    </div>
+      </div>
+    )
+  }
+    </div >
   );
 }
