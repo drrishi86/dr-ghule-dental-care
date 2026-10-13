@@ -246,3 +246,26 @@ header a[class*="bg-blue-600"] {
     padding: 0 !important;
   }
 }
+@media print {
+  /* प्रिंट डायलॉगमध्ये मागे असलेला मूळ डॅशबोर्ड पूर्णपणे लपवा */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* फक्त बिलाच्या मोडलचा भागच प्रिंटवर दृश्यमान करा */
+  .fixed.inset-0,
+  .fixed.inset-0 * {
+    visibility: visible !important;
+  }
+
+  .fixed.inset-0 {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+}

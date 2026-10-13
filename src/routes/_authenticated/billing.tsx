@@ -1634,7 +1634,7 @@ function BillingClientOnly() {
                                 balanceDue: currentBalance,
                                 receipts: (episodeReceipts && episodeReceipts.length > 0) ? episodeReceipts : (bill.receipts || []),
                               } as any);
-                              setTimeout(() => window.print(), 600);
+                              setTimeout(() => window.print(), 1200);
                             }}
                             title="Print Master Bill"
                             className="p-1.5 rounded-lg text-purple-600 bg-purple-50 hover:bg-purple-100 transition cursor-pointer"
