@@ -266,78 +266,85 @@ header a[class*="bg-blue-600"] {
   margin: 10mm;
 }
 
+/* ==========================================================================
+   ULTIMATE A4 PRINT ENGINE (COVERS BILLING, PRESCRIPTIONS, CONSENTS, WORKDONE)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
-  /* १. पडद्यामागील सर्व गोष्टी (डॅशबोर्ड, हेडर, नेव्हिगेशन, सर्चबार, टेबल्स, मोबाईल बार) पूर्णपणे लपवा */
-  body * {
+  /* १. पाठीमागील सर्व घटक लपवणे (डॅशबोर्डचा टेबल व रिकामी जागा टाळण्यासाठी) */
+  body {
     visibility: hidden !important;
+    background-color: #ffffff !important;
   }
 
-  /* २. नको असलेले बटन्स, इनपुट, नेव्हिगेशन प्रिंटमधून नष्ट करा */
-  nav,
-  aside,
-  header,
-  button,
-  input,
-  footer,
-  .print\:hidden,
-  .no-print,
-  [class*="bottom-0"],
-  [class*="bottom-nav"],
-  [class*="fixed bottom"] {
-    display: none !important;
+  /* २. Scrolling / Overflow मुळे येणारे ब्लँक पेज टाळण्यासाठी सर्वत्र Overflow Visible करणे (अत्यंत महत्त्वाचे) */
+  html, body {
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
   }
 
-  /* ३. फक्त मोडल (Letterhead, Prescriptions, Reports, Treatment Plan, Bills) आणि त्याचा आतील मजकूर दृश्यमान करा */
-  .fixed,
-  .fixed *,
-  [role="dialog"],
-  [role="dialog"] *,
-  #printable-receipt-card,
-  #printable-receipt-card * {
+  /* ३. सर्व मॉड्यूल्सच्या मोडलला दृश्यमान (Visible) करणे */
+  .fixed, .fixed *,
+  .z-40, .z-40 *,
+  .z-50, .z-50 *,
+  [role="dialog"], [role="dialog"] *,
+  #printable-receipt-card, #printable-receipt-card * {
     visibility: visible !important;
   }
 
-  /* ४. मोडलच्या आतील प्रत्यक्ष स्लिप / लेटरहेड कार्डला पानाच्या अगदी वरच्या डाव्या कोपऱ्यात (Top: 0) लॉक करा */
-  .fixed,
-  [role="dialog"] {
+  /* ४. मोडलच्या पाठीमागील काळा पडदा (Backdrop) पूर्ण पानावर सेट करणे */
+  .fixed, .z-40, .z-50, [role="dialog"] {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
-    width: 100% !important;
+    width: 100vw !important;
+    height: auto !important;
+    min-height: 100vh !important;
+    max-height: none !important;
+    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
     background: transparent !important;
-    box-shadow: none !important;
+    transform: none !important;
   }
 
-  .fixed > div,
-  [role="dialog"] > div,
-  #printable-receipt-card {
+  /* ५. प्रत्यक्ष पांढरे कार्ड (ज्यात मजकूर आहे) ते वरच्या कोपऱ्यात लॉक करणे आणि स्क्रोलिंग उघडणे */
+  .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div, #printable-receipt-card {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important; /* ब्लँक पेज येण्याचे मुख्य कारण इथे सॉल्व्ह होते */
+    overflow: visible !important; /* कार्डमधील लपलेला मजकूर कागदावर पूर्ण उतरतो */
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
     box-shadow: none !important;
-    background: #ffffff !important;
+    background-color: #ffffff !important;
+    transform: none !important;
   }
 
-  /* ५. मोडलमधील क्लोज व इतर ॲक्शन बटन्स लपवणे */
-  .fixed button,
-  [role="dialog"] button {
+  /* ६. नको असलेले बटन्स आणि मोबाईल बार कायमचे लपवणे */
+  nav, aside, header, footer, button, input,
+  .no-print, .print\:hidden,
+  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
     display: none !important;
+    visibility: hidden !important;
   }
 
-  /* ६. टेबल आणि मजकूर सुबकपणे बसवणे */
+  /* ७. टेबल आणि फॉन्ट सुबक करणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
 
-  /* ७. लेटरहेडचे रंग आणि बॅज अचूक दिसण्यासाठी */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
