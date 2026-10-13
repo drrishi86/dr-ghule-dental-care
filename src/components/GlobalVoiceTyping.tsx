@@ -1,15 +1,42 @@
 import { useState, useEffect, useRef } from "react";
 import { Mic, MicOff, Languages } from "lucide-react";
 
+// बोललेले शब्द (इंग्रजी/मराठी) अंकांमध्ये रूपांतरित करण्यासाठी डिक्शनरी
+const WORD_TO_DIGIT_MAP: Record<string, string> = {
+  // English words
+  zero: "0", oh: "0", one: "1", won: "1", two: "2", to: "2", too: "2",
+  three: "3", four: "4", for: "4", five: "5", six: "6", seven: "7",
+  eight: "8", ate: "8", nine: "9",
+  // Marathi / Hindi words
+  शून्य: "0", एक: "1", दोन: "2", तीन: "3", चार: "4", पाच: "5",
+  सहा: "6", सात: "7", आठ: "8", नऊ: "9", दहा: "10"
+};
+
+function parseSpokenPhoneToDigits(spokenText: string): string {
+  // १. आधी शब्दांचे लहान तुकडे करणे
+  const tokens = spokenText.toLowerCase().replace(/[-_]/g, " ").split(/\s+/);
+  let result = "";
+
+  for (const token of tokens) {
+    if (WORD_TO_DIGIT_MAP[token] !== undefined) {
+      result += WORD_TO_DIGIT_MAP[token];
+    } else {
+      // जर आधीच डिजिट्स असतील (उदा. "8805")
+      const cleanDigits = token.replace(/\D/g, "");
+      result += cleanDigits;
+    }
+  }
+
+  // फक्त अंक राखून पहिले १० आकडे घेणे
+  return result.replace(/\D/g, "").slice(0, 10);
+}
+
 export function GlobalVoiceTyping() {
   const [isListening, setIsListening] = useState(false);
   const [isSupported, setIsSupported] = useState(true);
   const [lang, setLang] = useState<"mr-IN" | "en-IN">("mr-IN");
   const recognitionRef = useRef<any>(null);
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
-  
-  // मोबाईलवर सतत शब्द पुन्हा जोडले जाऊ नयेत म्हणून सुरुवातीचा मजकूर लॉक करणे
-  const initialBaseTextRef = useRef<string>("");
 
   useEffect(() => {
     const handleFocusIn = (e: FocusEvent) => {
@@ -37,8 +64,8 @@ export function GlobalVoiceTyping() {
     }
 
     const recognition = new SpeechRecognition();
-    recognition.continuous = false; // मोबाईलसाठी continuous false ठेवल्याने लूप थांबतो
-    recognition.interimResults = false; // 👈 अत्यंत महत्त्वाचे: अर्धवट निकालांची पुनरावृत्ती रोखण्यासाठी
+    recognition.continuous = false;
+    recognition.interimResults = false;
     recognition.lang = lang;
 
     recognition.onresult = (event: any) => {
@@ -62,23 +89,24 @@ export function GlobalVoiceTyping() {
         !targetEl.disabled &&
         !targetEl.readOnly
       ) {
-        const base = initialBaseTextRef.current.trim();
         const isPhoneInput =
           targetEl.getAttribute("type") === "tel" ||
           targetEl.name?.toLowerCase().includes("mobile") ||
           targetEl.id?.toLowerCase().includes("mobile") ||
           targetEl.placeholder?.toLowerCase().includes("number") ||
-          targetEl.placeholder?.toLowerCase().includes("digit");
+          targetEl.placeholder?.toLowerCase().includes("digit") ||
+          targetEl.maxLength === 10;
 
         let updatedValue = "";
 
         if (isPhoneInput) {
-          // फक्त आकडे आणि १० अंकांवर लॉक
-          const combinedDigits = (base + spokenText).replace(/\D/g, "");
-          updatedValue = combinedDigits.slice(0, 10);
+          // फोन नंबरसाठी: बोललेले आकडे अचूक पार्स करून थेट १० अंकांवर लॉक करणे (कोणताही ओव्हरलॅप नको)
+          const parsedPhone = parseSpokenPhoneToDigits(spokenText);
+          updatedValue = parsedPhone;
         } else {
-          // बेस मजकुरामध्ये नवा शब्द फक्त एकदाच जोडणे
-          const combined = base ? `${base} ${spokenText}` : spokenText;
+          // इतर सामान्य टेक्स्ट बॉक्सेससाठी (नाव, पत्ता, तक्रार)
+          const currentVal = targetEl.value ? targetEl.value.trim() : "";
+          const combined = currentVal ? `${currentVal} ${spokenText}` : spokenText;
           const maxLen = targetEl.maxLength;
           if (maxLen && maxLen > 0) {
             updatedValue = combined.slice(0, maxLen);
@@ -87,10 +115,7 @@ export function GlobalVoiceTyping() {
           }
         }
 
-        // बेस मजकूर पुढील वाक्यासाठी अपडेट करणे
-        initialBaseTextRef.current = updatedValue;
-
-        // React State सिंक
+        // React State सिंक करणे
         const nativeSetter = Object.getOwnPropertyDescriptor(
           window[targetEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"]
             .prototype,
@@ -133,17 +158,6 @@ export function GlobalVoiceTyping() {
       setIsListening(false);
     } else {
       try {
-        // माइक सुरू होताना इनपुटमधील चालू मजकूर बेस म्हणून लॉक करणे
-        const targetEl =
-          lastFocusedInputRef.current ||
-          (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
-
-        if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA")) {
-          initialBaseTextRef.current = targetEl.value || "";
-        } else {
-          initialBaseTextRef.current = "";
-        }
-
         recognitionRef.current.lang = lang;
         recognitionRef.current.start();
         setIsListening(true);
