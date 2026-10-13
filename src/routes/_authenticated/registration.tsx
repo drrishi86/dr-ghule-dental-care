@@ -58,6 +58,7 @@ import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
 
 export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
@@ -76,9 +77,12 @@ export function RegistrationPage() {
   const currentSession = getCurrentUserSession();
   const isDentist = currentSession?.role?.toLowerCase() === "dentist";
 
-  const [patients, setPatients] = useState<Patient[]>([]);
+  // TanStack Query: क्षणात कॅशमधून डेटा लोड होईल (Zero Loading Lag)
+  const { data: patients = [], isLoading: loadingPatients } = usePatients();
+  const invalidatePatients = useInvalidatePatients();
+
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   // Self-Registration Queue State & QR Modal
   const [selfCheckins, setSelfCheckins] = useState<any[]>([]);
@@ -823,6 +827,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
+    invalidatePatients();
     setIsRegisterModalOpen(false);
 
     if (targetRoute === "exam") {
