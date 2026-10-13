@@ -203,7 +203,14 @@ export function FollowUpModal({
 
   const shareWhatsApp = () => {
     if (!selectedPatient) return;
-    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${selectedPatient.name}* (Reg ID: ${selectedPatient.registrationId}),\nYour dental follow-up review is scheduled on:\n📅 *Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}\n📝 *Purpose:* ${followUpNotes}\n\n📍 *Clinic Address:* 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
+
+    // रिकरिंग रिकॉल असल्यास मेसेजमध्ये स्पष्ट उल्लेख
+    const recurringText = isRecurring
+      ? `\n🔁 *Recall Schedule:* Periodic Long-Term Review (Repeats every ${repeatYears} year${repeatYears > 1 ? "s" : ""})`
+      : "";
+
+    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${selectedPatient.name}* (Reg ID: ${selectedPatient.registrationId}),\nYour dental follow-up review is scheduled on:\n📅 *Target Review Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}${recurringText}\n📝 *Clinical Objective:* ${followUpNotes}\n\n📍 *Clinic Address:* 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
+
     const cleanPhone = (selectedPatient.mobile || "").replace(/\D/g, "");
     const waUrl =
       cleanPhone.length === 10
@@ -384,25 +391,42 @@ export function FollowUpModal({
             </select>
           </div>
         </div>
-{/* Automatic Recall Repeat (Google Calendar Style Recurrence) */}
+        {/* Automatic Recall Repeat */}
         <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 dark:bg-indigo-950/20 p-3 space-y-2">
-          <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-indigo-950 dark:text-indigo-200">
-            <input
-              type="checkbox"
-              checked={isRecurring}
-              onChange={(e) => setIsRecurring(e.target.checked)}
-              className="size-4 rounded border-indigo-300 text-indigo-600 accent-indigo-600 cursor-pointer"
-            />
-            <span>Repeat Recall Automatically (Google Calendar style)</span>
-          </label>
+          <div className="flex items-center justify-between">
+            <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-indigo-950 dark:text-indigo-200">
+              <input
+                type="checkbox"
+                checked={isRecurring}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setIsRecurring(checked);
+                  if (checked) {
+                    setFollowUpDate(addYears(repeatYears));
+                  }
+                }}
+                className="size-4 rounded border-indigo-300 text-indigo-600 accent-indigo-600 cursor-pointer"
+              />
+              <span>Repeat Recall Automatically</span>
+            </label>
+            {isRecurring && (
+              <span className="text-[10px] font-extrabold text-indigo-700 bg-indigo-100 dark:bg-indigo-900/60 px-2 py-0.5 rounded-full">
+                Periodic Recall
+              </span>
+            )}
+          </div>
 
           {isRecurring && (
-            <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground animate-in fade-in duration-200">
               <span>Auto-repeat recall every:</span>
               <select
                 value={repeatYears}
-                onChange={(e) => setRepeatYears(Number(e.target.value))}
-                className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none"
+                onChange={(e) => {
+                  const yrs = Number(e.target.value);
+                  setRepeatYears(yrs);
+                  setFollowUpDate(addYears(yrs));
+                }}
+                className="rounded-lg border border-indigo-300 bg-white dark:bg-slate-900 px-2 py-1 text-xs font-bold text-indigo-700 outline-none focus:border-indigo-500"
               >
                 <option value={1}>1 Year</option>
                 <option value={2}>2 Years</option>
@@ -411,7 +435,7 @@ export function FollowUpModal({
                 <option value={5}>5 Years</option>
               </select>
               <span className="text-[11px] font-medium text-slate-500">
-                (Next review date auto-advances on review)
+                (Target date auto-set to {repeatYears} years ahead)
               </span>
             </div>
           )}
