@@ -1,16 +1,14 @@
 import { useState, useEffect, useRef } from "react";
-import { Mic, MicOff } from "lucide-react";
+import { Mic, MicOff, Languages } from "lucide-react";
 
 export function GlobalVoiceTyping() {
   const [isListening, setIsListening] = useState(false);
   const [isSupported, setIsSupported] = useState(true);
+  const [lang, setLang] = useState<"mr-IN" | "en-IN">("mr-IN");
   const recognitionRef = useRef<any>(null);
-  
-  // युझरने शेवटच्या ज्या इनपुट बॉक्सवर क्लिक केले होते तो लक्षात ठेवण्यासाठी Ref
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    // युझर ज्या ज्या इनपुट किंवा टेक्स्टएरियावर क्लिक करेल, तो रेकॉर्ड ठेवणे
     const handleFocusIn = (e: FocusEvent) => {
       const target = e.target as HTMLElement;
       if (
@@ -38,7 +36,7 @@ export function GlobalVoiceTyping() {
     const recognition = new SpeechRecognition();
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = "en-IN"; // भारतीय इंग्रजीसाठी
+    recognition.lang = lang;
 
     recognition.onresult = (event: any) => {
       let currentTranscript = "";
@@ -49,8 +47,9 @@ export function GlobalVoiceTyping() {
       }
 
       if (currentTranscript.trim()) {
-        // आधी शेवटचा फोकस केलेला इनपुट बॉक्स वापरणे
-        const targetEl = lastFocusedInputRef.current || (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
+        const targetEl =
+          lastFocusedInputRef.current ||
+          (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
 
         if (
           targetEl &&
@@ -62,17 +61,39 @@ export function GlobalVoiceTyping() {
           const end = targetEl.selectionEnd || targetEl.value.length;
           const textBefore = targetEl.value.substring(0, start);
           const textAfter = targetEl.value.substring(end);
+          const speechChunk = currentTranscript.trim();
 
-          const newText =
-            textBefore +
-            (textBefore && !textBefore.endsWith(" ") ? " " : "") +
-            currentTranscript.trim() +
-            " " +
-            textAfter;
+          const isPhoneInput =
+            targetEl.getAttribute("type") === "tel" ||
+            targetEl.name?.toLowerCase().includes("mobile") ||
+            targetEl.id?.toLowerCase().includes("mobile") ||
+            targetEl.placeholder?.toLowerCase().includes("number") ||
+            targetEl.placeholder?.toLowerCase().includes("digit");
 
-          // React State अपडेट होण्यासाठी
+          let newText = "";
+
+          if (isPhoneInput) {
+            // फक्त अंक आणि बरोबर १० अंकांवर लॉक
+            const digitsOnly = (textBefore + speechChunk + textAfter).replace(/\D/g, "");
+            newText = digitsOnly.slice(0, 10);
+          } else {
+            let combined =
+              textBefore +
+              (textBefore && !textBefore.endsWith(" ") ? " " : "") +
+              speechChunk +
+              " " +
+              textAfter;
+
+            const maxLen = targetEl.maxLength;
+            if (maxLen && maxLen > 0) {
+              combined = combined.slice(0, maxLen);
+            }
+            newText = combined;
+          }
+
           const nativeSetter = Object.getOwnPropertyDescriptor(
-            window[targetEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"].prototype,
+            window[targetEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"]
+              .prototype,
             "value"
           )?.set;
 
@@ -84,8 +105,6 @@ export function GlobalVoiceTyping() {
 
           targetEl.dispatchEvent(new Event("input", { bubbles: true }));
           targetEl.dispatchEvent(new Event("change", { bubbles: true }));
-          
-          // कर्सर पुन्हा त्या बॉक्समध्ये सक्रिय ठेवणे
           targetEl.focus();
         }
       }
@@ -105,7 +124,7 @@ export function GlobalVoiceTyping() {
     return () => {
       document.removeEventListener("focusin", handleFocusIn);
     };
-  }, []);
+  }, [lang]);
 
   const toggleListening = () => {
     if (!recognitionRef.current) return;
@@ -115,9 +134,9 @@ export function GlobalVoiceTyping() {
       setIsListening(false);
     } else {
       try {
+        recognitionRef.current.lang = lang;
         recognitionRef.current.start();
         setIsListening(true);
-        // मायक्रोफोन सुरू होताच कर्सर पुन्हा मूळ बॉक्समध्ये नेणे
         if (lastFocusedInputRef.current) {
           lastFocusedInputRef.current.focus();
         }
@@ -127,24 +146,42 @@ export function GlobalVoiceTyping() {
     }
   };
 
+  const toggleLanguage = () => {
+    const nextLang = lang === "mr-IN" ? "en-IN" : "mr-IN";
+    setLang(nextLang);
+    if (isListening && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setIsListening(false);
+    }
+  };
+
   if (!isSupported) return null;
 
   return (
     <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 font-sans select-none">
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={toggleLanguage}
+        title={`Current Language: ${lang === "mr-IN" ? "मराठी (देवनागरी)" : "English"}. Click to switch.`}
+        className="px-2.5 py-1.5 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white text-[11px] font-bold shadow-lg backdrop-blur-xs flex items-center gap-1 cursor-pointer border border-slate-700 transition"
+      >
+        <Languages className="size-3.5 text-amber-400" />
+        <span>{lang === "mr-IN" ? "मराठी" : "EN"}</span>
+      </button>
+
       {isListening && (
         <span className="bg-rose-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg animate-pulse flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-white animate-ping" />
-          Listening (बोलणे चालू ठेवा)...
+          {lang === "mr-IN" ? "मराठीत बोला..." : "Listening English..."}
         </span>
       )}
+
       <button
         type="button"
-        // 👈 onMouseDown द्वारे कर्सर बॉक्समधून सुटणे (blur होणे) रोखले जाईल
-        onMouseDown={(e) => {
-          e.preventDefault();
-        }}
+        onMouseDown={(e) => e.preventDefault()}
         onClick={toggleListening}
-        title={isListening ? "Stop Voice Typing" : "Start Voice Typing (Click on any box and speak)"}
+        title={isListening ? "व्हॉइस टायपिंग थांबवा" : "व्हॉइस टायपिंग सुरू करा"}
         className={`size-12 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 cursor-pointer ${
           isListening
             ? "bg-rose-600 text-white scale-110 ring-4 ring-rose-300"
