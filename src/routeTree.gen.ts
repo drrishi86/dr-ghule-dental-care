@@ -11,21 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
-import { Route as SelfRegistrationRouteImport } from './routes/self-registration'
-import { Route as AuthenticatedAnalysisRouteImport } from './routes/_authenticated/analysis'
 import { Route as AuthenticatedAppointmentsRouteImport } from './routes/_authenticated/appointments'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
-import { Route as AuthenticatedClinicalRecordsRouteImport } from './routes/_authenticated/clinical-records'
-import { Route as AuthenticatedCompleteReportRouteImport } from './routes/_authenticated/complete-report'
-import { Route as AuthenticatedConsentsRouteImport } from './routes/_authenticated/consents'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
-import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
-import { Route as AuthenticatedMasterEntriesRouteImport } from './routes/_authenticated/master-entries'
-import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authenticated/prescriptions'
+import { Route as AuthenticatedMedicinesRouteImport } from './routes/_authenticated/master-entries.tsx'
+import { Route as AuthenticatedPrescriptionsRouteImport } f./routes/_authenticated/registration.tsxscriptions'
 import { Route as AuthenticatedRegistrationRouteImport } from './routes/_authenticated/registration'
-import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
-import { Route as AuthenticatedTreatmentPlanRouteImport } from './routes/_authenticated/treatment-plan'
-import { Route as AuthenticatedWorkdoneRouteImport } from './routes/_authenticated/workdone'
+import { Route as AuthenticatedTreatmentsRouteImport } from './routes/_authenticated/treatment-plan.tsx'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -35,16 +27,6 @@ const IndexRoute = IndexRouteImport.update({
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
-} as any)
-const SelfRegistrationRoute = SelfRegistrationRouteImport.update({
-  id: '/self-registration',
-  path: '/self-registration',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedAnalysisRoute = AuthenticatedAnalysisRouteImport.update({
-  id: '/analysis',
-  path: '/analysis',
-  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAppointmentsRoute =
   AuthenticatedAppointmentsRouteImport.update({
@@ -57,39 +39,16 @@ const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
   path: '/billing',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedClinicalRecordsRoute =
-  AuthenticatedClinicalRecordsRouteImport.update({
-    id: '/clinical-records',
-    path: '/clinical-records',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedCompleteReportRoute =
-  AuthenticatedCompleteReportRouteImport.update({
-    id: '/complete-report',
-    path: '/complete-report',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedConsentsRoute = AuthenticatedConsentsRouteImport.update({
-  id: '/consents',
-  path: '/consents',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedExpensesRoute = AuthenticatedExpensesRouteImport.update({
-  id: '/expenses',
-  path: '/expenses',
+const AuthenticatedMedicinesRoute = AuthenticatedMedicinesRouteImport.update({
+  id: '/medicines',
+  path: '/medicines',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedMasterEntriesRoute =
-  AuthenticatedMasterEntriesRouteImport.update({
-    id: '/master-entries',
-    path: '/master-entries',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const AuthenticatedPrescriptionsRoute =
   AuthenticatedPrescriptionsRouteImport.update({
     id: '/prescriptions',
@@ -102,141 +61,81 @@ const AuthenticatedRegistrationRoute =
     path: '/registration',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedReportsRoute = AuthenticatedReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
-const AuthenticatedTreatmentPlanRoute =
-  AuthenticatedTreatmentPlanRouteImport.update({
-    id: '/treatment-plan',
-    path: '/treatment-plan',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedWorkdoneRoute = AuthenticatedWorkdoneRouteImport.update({
-  id: '/workdone',
-  path: '/workdone',
+const AuthenticatedTreatmentsRoute = AuthenticatedTreatmentsRouteImport.update({
+  id: '/treatments',
+  path: '/treatments',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/self-registration': typeof SelfRegistrationRoute
-  '/analysis': typeof AuthenticatedAnalysisRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/billing': typeof AuthenticatedBillingRoute
-  '/clinical-records': typeof AuthenticatedClinicalRecordsRoute
-  '/complete-report': typeof AuthenticatedCompleteReportRoute
-  '/consents': typeof AuthenticatedConsentsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/expenses': typeof AuthenticatedExpensesRoute
-  '/master-entries': typeof AuthenticatedMasterEntriesRoute
+  '/medicines': typeof AuthenticatedMedicinesRoute
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/registration': typeof AuthenticatedRegistrationRoute
-  '/reports': typeof AuthenticatedReportsRoute
-  '/treatment-plan': typeof AuthenticatedTreatmentPlanRoute
-  '/workdone': typeof AuthenticatedWorkdoneRoute
+  '/treatments': typeof AuthenticatedTreatmentsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/self-registration': typeof SelfRegistrationRoute
-  '/analysis': typeof AuthenticatedAnalysisRoute
   '/appointments': typeof AuthenticatedAppointmentsRoute
   '/billing': typeof AuthenticatedBillingRoute
-  '/clinical-records': typeof AuthenticatedClinicalRecordsRoute
-  '/complete-report': typeof AuthenticatedCompleteReportRoute
-  '/consents': typeof AuthenticatedConsentsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
-  '/expenses': typeof AuthenticatedExpensesRoute
-  '/master-entries': typeof AuthenticatedMasterEntriesRoute
+  '/medicines': typeof AuthenticatedMedicinesRoute
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/registration': typeof AuthenticatedRegistrationRoute
-  '/reports': typeof AuthenticatedReportsRoute
-  '/treatment-plan': typeof AuthenticatedTreatmentPlanRoute
-  '/workdone': typeof AuthenticatedWorkdoneRoute
+  '/treatments': typeof AuthenticatedTreatmentsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
-  '/self-registration': typeof SelfRegistrationRoute
-  '/_authenticated/analysis': typeof AuthenticatedAnalysisRoute
   '/_authenticated/appointments': typeof AuthenticatedAppointmentsRoute
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
-  '/_authenticated/clinical-records': typeof AuthenticatedClinicalRecordsRoute
-  '/_authenticated/complete-report': typeof AuthenticatedCompleteReportRoute
-  '/_authenticated/consents': typeof AuthenticatedConsentsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
-  '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
-  '/_authenticated/master-entries': typeof AuthenticatedMasterEntriesRoute
+  '/_authenticated/medicines': typeof AuthenticatedMedicinesRoute
   '/_authenticated/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/_authenticated/registration': typeof AuthenticatedRegistrationRoute
-  '/_authenticated/reports': typeof AuthenticatedReportsRoute
-  '/_authenticated/treatment-plan': typeof AuthenticatedTreatmentPlanRoute
-  '/_authenticated/workdone': typeof AuthenticatedWorkdoneRoute
+  '/_authenticated/treatments': typeof AuthenticatedTreatmentsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/self-registration'
-    | '/analysis'
     | '/appointments'
     | '/billing'
-    | '/clinical-records'
-    | '/complete-report'
-    | '/consents'
     | '/dashboard'
-    | '/expenses'
-    | '/master-entries'
+    | '/medicines'
     | '/prescriptions'
     | '/registration'
-    | '/reports'
-    | '/treatment-plan'
-    | '/workdone'
+    | '/treatments'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/self-registration'
-    | '/analysis'
     | '/appointments'
     | '/billing'
-    | '/clinical-records'
-    | '/complete-report'
-    | '/consents'
     | '/dashboard'
-    | '/expenses'
-    | '/master-entries'
+    | '/medicines'
     | '/prescriptions'
     | '/registration'
-    | '/reports'
-    | '/treatment-plan'
-    | '/workdone'
+    | '/treatments'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
-    | '/self-registration'
-    | '/_authenticated/analysis'
     | '/_authenticated/appointments'
     | '/_authenticated/billing'
-    | '/_authenticated/clinical-records'
-    | '/_authenticated/complete-report'
-    | '/_authenticated/consents'
     | '/_authenticated/dashboard'
-    | '/_authenticated/expenses'
-    | '/_authenticated/master-entries'
+    | '/_authenticated/medicines'
     | '/_authenticated/prescriptions'
     | '/_authenticated/registration'
-    | '/_authenticated/reports'
-    | '/_authenticated/treatment-plan'
-    | '/_authenticated/workdone'
+    | '/_authenticated/treatments'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
-  SelfRegistrationRoute: typeof SelfRegistrationRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -255,20 +154,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/self-registration': {
-      id: '/self-registration'
-      path: '/self-registration'
-      fullPath: '/self-registration'
-      preLoaderRoute: typeof SelfRegistrationRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/analysis': {
-      id: '/_authenticated/analysis'
-      path: '/analysis'
-      fullPath: '/analysis'
-      preLoaderRoute: typeof AuthenticatedAnalysisRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/appointments': {
       id: '/_authenticated/appointments'
       path: '/appointments'
@@ -283,27 +168,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBillingRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/clinical-records': {
-      id: '/_authenticated/clinical-records'
-      path: '/clinical-records'
-      fullPath: '/clinical-records'
-      preLoaderRoute: typeof AuthenticatedClinicalRecordsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/complete-report': {
-      id: '/_authenticated/complete-report'
-      path: '/complete-report'
-      fullPath: '/complete-report'
-      preLoaderRoute: typeof AuthenticatedCompleteReportRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/consents': {
-      id: '/_authenticated/consents'
-      path: '/consents'
-      fullPath: '/consents'
-      preLoaderRoute: typeof AuthenticatedConsentsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
       path: '/dashboard'
@@ -311,18 +175,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/expenses': {
-      id: '/_authenticated/expenses'
-      path: '/expenses'
-      fullPath: '/expenses'
-      preLoaderRoute: typeof AuthenticatedExpensesRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/master-entries': {
-      id: '/_authenticated/master-entries'
-      path: '/master-entries'
-      fullPath: '/master-entries'
-      preLoaderRoute: typeof AuthenticatedMasterEntriesRouteImport
+    '/_authenticated/medicines': {
+      id: '/_authenticated/medicines'
+      path: '/medicines'
+      fullPath: '/medicines'
+      preLoaderRoute: typeof AuthenticatedMedicinesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/prescriptions': {
@@ -339,62 +196,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRegistrationRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/reports': {
-      id: '/_authenticated/reports'
-      path: '/reports'
-      fullPath: '/reports'
-      preLoaderRoute: typeof AuthenticatedReportsRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/treatment-plan': {
-      id: '/_authenticated/treatment-plan'
-      path: '/treatment-plan'
-      fullPath: '/treatment-plan'
-      preLoaderRoute: typeof AuthenticatedTreatmentPlanRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/workdone': {
-      id: '/_authenticated/workdone'
-      path: '/workdone'
-      fullPath: '/workdone'
-      preLoaderRoute: typeof AuthenticatedWorkdoneRouteImport
+    '/_authenticated/treatments': {
+      id: '/_authenticated/treatments'
+      path: '/treatments'
+      fullPath: '/treatments'
+      preLoaderRoute: typeof AuthenticatedTreatmentsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
-  AuthenticatedAnalysisRoute: typeof AuthenticatedAnalysisRoute
   AuthenticatedAppointmentsRoute: typeof AuthenticatedAppointmentsRoute
   AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
-  AuthenticatedClinicalRecordsRoute: typeof AuthenticatedClinicalRecordsRoute
-  AuthenticatedCompleteReportRoute: typeof AuthenticatedCompleteReportRoute
-  AuthenticatedConsentsRoute: typeof AuthenticatedConsentsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
-  AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
-  AuthenticatedMasterEntriesRoute: typeof AuthenticatedMasterEntriesRoute
+  AuthenticatedMedicinesRoute: typeof AuthenticatedMedicinesRoute
   AuthenticatedPrescriptionsRoute: typeof AuthenticatedPrescriptionsRoute
   AuthenticatedRegistrationRoute: typeof AuthenticatedRegistrationRoute
-  AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
-  AuthenticatedTreatmentPlanRoute: typeof AuthenticatedTreatmentPlanRoute
-  AuthenticatedWorkdoneRoute: typeof AuthenticatedWorkdoneRoute
+  AuthenticatedTreatmentsRoute: typeof AuthenticatedTreatmentsRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedAnalysisRoute: AuthenticatedAnalysisRoute,
   AuthenticatedAppointmentsRoute: AuthenticatedAppointmentsRoute,
   AuthenticatedBillingRoute: AuthenticatedBillingRoute,
-  AuthenticatedClinicalRecordsRoute: AuthenticatedClinicalRecordsRoute,
-  AuthenticatedCompleteReportRoute: AuthenticatedCompleteReportRoute,
-  AuthenticatedConsentsRoute: AuthenticatedConsentsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
-  AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
-  AuthenticatedMasterEntriesRoute: AuthenticatedMasterEntriesRoute,
+  AuthenticatedMedicinesRoute: AuthenticatedMedicinesRoute,
   AuthenticatedPrescriptionsRoute: AuthenticatedPrescriptionsRoute,
   AuthenticatedRegistrationRoute: AuthenticatedRegistrationRoute,
-  AuthenticatedReportsRoute: AuthenticatedReportsRoute,
-  AuthenticatedTreatmentPlanRoute: AuthenticatedTreatmentPlanRoute,
-  AuthenticatedWorkdoneRoute: AuthenticatedWorkdoneRoute,
+  AuthenticatedTreatmentsRoute: AuthenticatedTreatmentsRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -403,7 +232,6 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
-  SelfRegistrationRoute: SelfRegistrationRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

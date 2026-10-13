@@ -14,8 +14,9 @@ import {
   generateLabSlipNo, syncAppointmentsFromCloud, upsertAppointmentToCloud,
   EpisodeRecord, getActiveEpisodeId, setActiveEpisodeId, syncEpisodesFromCloud,
   upsertEpisodeToCloud,
-  renderWhatsAppTemplate, getLocalWhatsAppTemplates // <-- NEW: WhatsApp Template Engine
-  uploadClinicAssetToStorage,
+  renderWhatsAppTemplate,
+  getLocalWhatsAppTemplates,
+  uploadClinicAssetToStorage
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
