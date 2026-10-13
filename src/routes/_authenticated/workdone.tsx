@@ -15,6 +15,7 @@ import {
   EpisodeRecord, getActiveEpisodeId, setActiveEpisodeId, syncEpisodesFromCloud,
   upsertEpisodeToCloud,
   renderWhatsAppTemplate, getLocalWhatsAppTemplates // <-- NEW: WhatsApp Template Engine
+  uploadClinicAssetToStorage,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -878,8 +879,25 @@ function WorkdoneClientOnly() {
     const croppedImage = ctx.getImageData(cropBox.x, cropBox.y, cropBox.w, cropBox.h); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.putImageData(croppedImage, (canvas.width - cropBox.w) / 2, (canvas.height - cropBox.h) / 2); setCropBox(null); setActiveTool("pencil");
   };
 
-  const handleSaveShadeCanvas = () => {
-    const canvas = canvasRef.current; if (canvas && typeof window !== "undefined") { try { const dataUrl = canvas.toDataURL("image/png"); setDrawnShadeDataUrl(dataUrl); } catch (err) { console.error("Canvas export exception:", err); } }
+  const handleSaveShadeCanvas = async () => {
+    const canvas = canvasRef.current;
+    if (canvas && typeof window !== "undefined") {
+      try {
+        canvas.toBlob(async (blob) => {
+          if (blob) {
+            const publicUrl = await uploadClinicAssetToStorage(blob, "shades");
+            if (publicUrl) {
+              setDrawnShadeDataUrl(publicUrl);
+            } else {
+              const dataUrl = canvas.toDataURL("image/png");
+              setDrawnShadeDataUrl(dataUrl);
+            }
+          }
+        }, "image/png");
+      } catch (err) {
+        console.error("Canvas export exception:", err);
+      }
+    }
     setIsShadeMapModalOpen(false);
   };
 

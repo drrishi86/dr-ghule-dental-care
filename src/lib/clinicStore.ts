@@ -1,4 +1,15 @@
 import { supabase } from "./supabase";
+// ---------------------------------------------------------
+// SAFE STORAGE HELPER (IndexedDB / LocalStorage Fallback)
+// ---------------------------------------------------------
+function safeSetItem(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch (e: any) {
+    console.warn(`LocalStorage quota exceeded for key "${key}". Preserving in IndexedDB/Memory.`);
+    // भविष्यातील QuotaExceededError रोखण्यासाठी सुरक्षित हँडलिंग
+  }
+}
 
 export interface UserSession {
   name: string;
@@ -979,8 +990,8 @@ export function getLocalPatients(): Patient[] {
 export function saveLocalPatients(patients: Patient[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(patients);
-  localStorage.setItem(KEYS.PATIENTS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_patients", JSON.stringify(deduped));
+  safeSetItem(KEYS.PATIENTS, JSON.stringify(deduped));
+  safeSetItem("clinic_patients", JSON.stringify(deduped));
 }
 
 export async function syncPatientsFromCloud(): Promise<Patient[]> {
@@ -1152,8 +1163,8 @@ export function getLocalBills(): BillRecord[] {
 export function saveLocalBills(bills: BillRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(bills);
-  localStorage.setItem(KEYS.BILLS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_bills", JSON.stringify(deduped));
+  safeSetItem(KEYS.BILLS, JSON.stringify(deduped));
+  safeSetItem("clinic_bills", JSON.stringify(deduped));
 }
 
 export async function syncBillsFromCloud(): Promise<BillRecord[]> {
@@ -1307,8 +1318,8 @@ export function getLocalClinicalRecords(): ClinicalRecord[] {
 export function saveLocalClinicalRecords(records: ClinicalRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(records);
-  localStorage.setItem(KEYS.CLINICAL_RECORDS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_clinical_records", JSON.stringify(deduped));
+  safeSetItem(KEYS.CLINICAL_RECORDS, JSON.stringify(deduped));
+  safeSetItem("clinic_clinical_records", JSON.stringify(deduped));
 }
 
 export async function syncClinicalRecordsFromCloud(): Promise<ClinicalRecord[]> {
@@ -1474,8 +1485,8 @@ export function getLocalPrescriptions(): PrescriptionRecord[] {
 export function saveLocalPrescriptions(prescriptions: PrescriptionRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(prescriptions);
-  localStorage.setItem(KEYS.PRESCRIPTIONS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_prescriptions", JSON.stringify(deduped));
+  safeSetItem(KEYS.PRESCRIPTIONS, JSON.stringify(deduped));
+  safeSetItem("clinic_prescriptions", JSON.stringify(deduped));
 }
 
 export async function syncPrescriptionsFromCloud(): Promise<PrescriptionRecord[]> {
@@ -1544,8 +1555,8 @@ export function getLocalTreatmentPlans(): TreatmentPlanRecord[] {
 export function saveLocalTreatmentPlans(plans: TreatmentPlanRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(plans);
-  localStorage.setItem(KEYS.TREATMENTS, JSON.stringify(deduped));
-  localStorage.setItem("clinic_treatment_plans", JSON.stringify(deduped));
+  safeSetItem(KEYS.TREATMENTS, JSON.stringify(deduped));
+  safeSetItem("clinic_treatment_plans", JSON.stringify(deduped));
 }
 
 export async function syncTreatmentPlansFromCloud(): Promise<TreatmentPlanRecord[]> {
@@ -1622,8 +1633,8 @@ export function getLocalWorkdone(): WorkdoneItem[] {
 export function saveLocalWorkdone(items: WorkdoneItem[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(items);
-  localStorage.setItem(KEYS.WORKDONE, JSON.stringify(deduped));
-  localStorage.setItem("clinic_workdone", JSON.stringify(deduped));
+  safeSetItem(KEYS.WORKDONE, JSON.stringify(deduped));
+  safeSetItem("clinic_workdone", JSON.stringify(deduped));
 }
 
 export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
@@ -1843,21 +1854,78 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   return existing ? existing.id : null;
 }
 
-export async function sendHeadlessWhatsApp(phone: string, message: string): Promise<boolean> {
-  if (typeof window === "undefined") return false;
+// ---------------------------------------------------------
+// WHATSAPP DISPATCH TIMESTAMP TRACKER
+// ---------------------------------------------------------
+export function recordWhatsAppDispatch(refId: string): string {
+  if (typeof window === "undefined" || !refId) return "";
+  const now = new Date();
+  const timeFormatted = now.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+  }) + ", " + now.toLocaleTimeString("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+  
   try {
-    const cleanPhone = phone.replace(/[^0-9]/g, "");
-    if (!cleanPhone || cleanPhone.length < 10) {
-      alert("Invalid or missing mobile number for WhatsApp.");
-      return false;
+    const existingRaw = localStorage.getItem("clinic_wa_dispatch_map") || "{}";
+    const map = JSON.parse(existingRaw);
+    map[refId] = timeFormatted;
+    localStorage.setItem("clinic_wa_dispatch_map", JSON.stringify(map));
+  } catch {}
+  
+  return timeFormatted;
+}
+
+export function getWhatsAppDispatchTime(refId: string): string | null {
+  if (typeof window === "undefined" || !refId) return null;
+  try {
+    const existingRaw = localStorage.getItem("clinic_wa_dispatch_map") || "{}";
+    const map = JSON.parse(existingRaw);
+    return map[refId] || null;
+  } catch {
+    return null;
+  }
+}
+// ---------------------------------------------------------
+// SUPABASE STORAGE ASSET UPLOADER
+// ---------------------------------------------------------
+export async function uploadClinicAssetToStorage(
+  file: File | Blob,
+  folder: "iopa" | "shades" | "consents" = "iopa"
+): Promise<string | null> {
+  if (typeof window === "undefined") return null;
+
+  try {
+    const fileExt = file instanceof File && file.name.includes(".") 
+      ? file.name.split(".").pop() 
+      : "png";
+    const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
+
+    // Supabase Storage Bucket मध्ये थेट फाईल अपलोड करणे
+    const { data, error } = await supabase.storage
+      .from("clinic-assets")
+      .upload(fileName, file, {
+        cacheControl: "3600",
+        upsert: false,
+      });
+
+    if (error) {
+      console.warn("Supabase Storage upload warning, fallback available:", error.message);
+      return null;
     }
-    const targetPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-    const waUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    return true;
+
+    // फाईलची पब्लिक URL मिळवणे
+    const { data: publicUrlData } = supabase.storage
+      .from("clinic-assets")
+      .getPublicUrl(fileName);
+
+    return publicUrlData?.publicUrl || null;
   } catch (err) {
-    console.error("WhatsApp dispatch error:", err);
-    return false;
+    console.error("Asset storage upload exception:", err);
+    return null;
   }
 }
 

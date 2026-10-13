@@ -502,28 +502,79 @@ export function CompleteReportPage() {
               </div>
             </div>
 
-            {/* Episode Selector Bar */}
-            <div className="print:hidden rounded-2xl border border-amber-200 bg-amber-50/70 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-              <div className="flex items-center gap-2">
-                <Clock className="size-4 text-amber-700 shrink-0" />
-                <div>
-                  <span className="font-extrabold text-amber-900 block text-xs">Filter Dossier by Case / Episode</span>
-                  <span className="text-[10px] text-amber-700 font-medium">Select a specific treatment case or view the global legacy archive.</span>
+            {/* Episode Tabs & Folder Navigator Bar */}
+            <div className="print:hidden rounded-2xl border border-indigo-200 bg-gradient-to-r from-blue-50/60 via-indigo-50/40 to-slate-50 p-4 space-y-3 shadow-2xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-100 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-2xs">
+                    <FolderArchive className="size-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-xs text-indigo-950 uppercase tracking-wider">
+                      Episode & Case History Navigator
+                    </h3>
+                    <p className="text-[10px] text-indigo-700 font-medium">
+                      Select an independent visit folder or view the consolidated full timeline.
+                    </p>
+                  </div>
                 </div>
+                <span className="text-[10px] font-mono font-bold bg-white text-indigo-800 border border-indigo-200 px-2.5 py-1 rounded-lg w-fit shadow-2xs">
+                  {currentEpisodeId
+                    ? `Viewing: ${episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || "Specific Episode"}`
+                    : "Viewing: Consolidated (All Records)"}
+                </span>
               </div>
-              <div className="w-full sm:w-72">
-                <select
-                  value={currentEpisodeId || ""}
-                  onChange={(e) => setCurrentEpisodeId(e.target.value || null)}
-                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold text-amber-950 outline-none focus:border-amber-500 shadow-2xs cursor-pointer"
+
+              {/* Interactive Folder / Tab Buttons */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                {/* 1. All Records Tab */}
+                <button
+                  type="button"
+                  onClick={() => setCurrentEpisodeId(null)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-1.5 ${
+                    currentEpisodeId === null
+                      ? "bg-slate-900 text-white shadow-md scale-102"
+                      : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+                  }`}
                 >
-                  <option value="">-- Legacy / Global File (All Records) --</option>
-                  {episodes.filter(ep => String(ep.patientId) === String(viewingPatient.id)).map(ep => (
-                    <option key={ep.id} value={ep.id}>
-                      {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
-                    </option>
-                  ))}
-                </select>
+                  <FolderArchive className="size-3.5 text-blue-400" />
+                  <span>All Episodes (Full Timeline)</span>
+                </button>
+
+                {/* 2. Patient's Specific Episode Folders */}
+                {episodes
+                  .filter((ep) => String(ep.patientId) === String(viewingPatient.id))
+                  .map((ep, idx) => {
+                    const isSelected = currentEpisodeId === ep.id;
+                    const isActive = ep.status === "Active" || ep.status === "active";
+                    const epDateFormatted = ep.startDate
+                      ? new Date(ep.startDate).toLocaleDateString("en-IN", {
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : "—";
+
+                    return (
+                      <button
+                        key={ep.id}
+                        type="button"
+                        onClick={() => setCurrentEpisodeId(ep.id)}
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-2 border ${
+                          isSelected
+                            ? "bg-indigo-600 text-white border-indigo-700 shadow-md scale-102 font-extrabold"
+                            : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50"
+                        }`}
+                      >
+                        <span className={`size-2 rounded-full ${isActive ? "bg-emerald-400 animate-pulse" : "bg-slate-400"}`} />
+                        <span>
+                          Episode {idx + 1} ({epDateFormatted})
+                        </span>
+                        <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
+                          {isActive ? "Active" : "Closed"}
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
             </div>
 
@@ -569,12 +620,16 @@ export function CompleteReportPage() {
               className="rounded-2xl border border-border/80 bg-background p-6 space-y-6 shadow-xs [text-decoration:none] print:border-none print:p-2 print:shadow-none"
             >
               <ClinicLetterhead />
-              {currentEpisodeId && (
-                <div className="bg-slate-100 border border-slate-300 px-3 py-2 rounded-xl text-xs font-bold text-slate-800 flex justify-between items-center">
-                  <span>Case / Episode Filter: {episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}</span>
-                  <span className="font-mono text-[10px] text-slate-500">{currentEpisodeId}</span>
-                </div>
-              )}
+              <div className="bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-800 flex justify-between items-center print:border-slate-400">
+                <span>
+                  📂 File Scope: {currentEpisodeId 
+                    ? `Episode Case: ${episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}` 
+                    : "Complete Consolidated Clinical History (All Visits)"}
+                </span>
+                {currentEpisodeId && (
+                  <span className="font-mono text-[10px] text-slate-500 font-bold">{currentEpisodeId}</span>
+                )}
+              </div>
 
               {/* 1. Demographics Section */}
               {printConfig.demographics && (

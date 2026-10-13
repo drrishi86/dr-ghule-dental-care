@@ -46,6 +46,8 @@ import {
   setActiveEpisodeId,
   syncEpisodesFromCloud,
   renderWhatsAppTemplate,
+  recordWhatsAppDispatch,
+  getWhatsAppDispatchTime,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -1056,6 +1058,9 @@ _Thank you for choosing Dr. Ghule Dental Care!_
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    if (bill?.billNo) {
+      recordWhatsAppDispatch(bill.billNo);
+    }
   };
 
   const handleSaveBill = async (action: "save" | "print" | "whatsapp" = "save") => {
@@ -1560,6 +1565,25 @@ _Thank you for choosing Dr. Ghule Dental Care!_
                         <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
                           {bill.billNo || (bill as any).bill_no}
                         </span>
+                        <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
+                        <span className="bg-blue-50 px-2.5 py-1 rounded-md border border-blue-100">
+                          {bill.billNo || (bill as any).bill_no}
+                        </span>
+                        
+                        {/* खाली दिलेला हिरवा बॅज */}
+                        {(() => {
+                          const waTime = getWhatsAppDispatchTime(bill.billNo || (bill as any).bill_no);
+                          if (waTime) {
+                            return (
+                              <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit">
+                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                <span>WA Sent: {waTime}</span>
+                              </div>
+                            );
+                          }
+                          return null;
+                        })()}
+                      </td>
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="font-extrabold text-slate-900">{pat?.name || bill.patientName || "Unknown Patient"}</div>

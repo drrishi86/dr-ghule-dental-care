@@ -505,6 +505,19 @@ Thank you for trusting Dr. Ghule Dental Care!
     setEpisodes(updatedEpisodes);
     saveLocalEpisodes(updatedEpisodes);
     await upsertEpisodeToCloud(newEp);
+    // थेट Supabase मधील episodes टेबलमध्ये सुरक्षित सेव्ह करणे
+    const { error: epErr } = await supabase.from("episodes").upsert({
+      id: epId,
+      patient_id: newEpisodePatient.id,
+      chief_complaint: finalComplaint,
+      status: "active",
+      start_date: new Date().toISOString(),
+      notes: "Returning Case Episode"
+    });
+
+    if (epErr) {
+      console.error("Episode cloud save error:", epErr);
+    }
 
     // या नवीन एपिसोडसाठी स्वतंत्र पावती (Receipt) तयार करणे
     let newReceiptObj: any = null;
