@@ -870,8 +870,16 @@ Thank you for trusting Dr. Ghule Dental Care!
     const pReceipts = receipts.filter((r) => r.patientId === p.id);
     if (pReceipts.length > 0) {
       setActiveReceiptForPrint(pReceipts[0]);
+      return;
+    }
+
+    // जर स्वतंत्र पावती सापडली नाही, पण रुग्णाने फी भरलेली असेल तर जागेवर इन्स्टंट पावती तयार करणे
+    const paidAmt = Number((p as any).totalPaid || 0);
+    if (paidAmt > 0) {
+      const fallbackReceipt = createPaymentReceipt(p, paidAmt, "Cash");
+      setActiveReceiptForPrint(fallbackReceipt);
     } else {
-      alert("No receipts recorded for this patient yet.");
+      alert(`No payment received yet for ${p.name}. Outstanding balance is ₹${Number(p.outstandingBalance || 0)}.`);
     }
   };
 
