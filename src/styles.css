@@ -250,27 +250,36 @@ header a[class*="bg-blue-600"] {
   margin: 8mm 10mm;
 }
 
+/* ==========================================================================
+   MASTER BULLETPROOF A4 PRINT ENGINE (FOR ALL CLINICAL MODALS & SLIPS)
+   ========================================================================== */
+@page {
+  size: A4 portrait;
+  margin: 8mm 10mm;
+}
+
 @media print {
-  /* १. बॅकग्राउंडमधील मूळ डॅशबोर्ड, टेबल, हेडर, सर्चबार आणि बॉटम मोबाईल बार पूर्णपणे नष्ट करा */
-  body > div:not(:has(.fixed)),
+  /* १. मागे असलेला संपूर्ण मुख्य डॅशबोर्ड, हेडर, साइडबार, सर्चबार आणि मोबाईल बॉटम बार पूर्ण नष्ट करा */
   header,
   nav,
   aside,
   button,
   input,
-  table:not(.fixed table),
+  footer,
   .print\:hidden,
   .no-print,
-  /* मोबाईल बॉटम नॅव्हिगेशन बार आणि इतर फ्लोटिंग घटकांना लपवणे */
+  /* मोबाईल तळाचा नेव्हिगेशन बार (Dashboard, Patients, Workdone, Billing) */
   [class*="bottom-0"],
   [class*="bottom-nav"],
   [class*="fixed bottom"],
-  footer {
+  /* मोडलच्या मागे असलेला मुख्य डॅशबोर्ड कंटेनर */
+  body > #root > div > main > div:not(.fixed),
+  body > div > div > main > div:not(.fixed) {
     display: none !important;
     visibility: hidden !important;
   }
 
-  /* २. मुख्य स्क्रीनची जागा आणि मार्जिन शून्य करा */
+  /* २. पानावरील मार्जिन आणि स्क्रोलिंग रीसेट करा */
   html, body {
     background: #ffffff !important;
     color: #000000 !important;
@@ -281,45 +290,56 @@ header a[class*="bg-blue-600"] {
     overflow: visible !important;
   }
 
-  /* ३. मोडल कंटेनर थेट पानाच्या सर्वात वरच्या टोकापासून (Top: 0) सुरू करा */
+  /* ३. मोडलचा काळा पडदा (Backdrop) आणि पोझिशनिंग थेट वरच्या डाव्या कोपऱ्यात लॉक करा */
   .fixed,
   .fixed.inset-0,
   [role="dialog"] {
-    position: static !important;
-    display: block !important;
-    visibility: visible !important;
-    background: transparent !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
     width: 100% !important;
-    max-width: 100% !important;
     height: auto !important;
-    padding: 0 !important;
     margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    display: block !important;
     box-shadow: none !important;
+    z-index: 99999 !important;
   }
 
-  /* ४. प्रत्यक्ष पावती / स्लिप कार्ड (ज्यामध्ये लेटरहेड आहे) ते वरच्या टोकाला बसवणे */
+  /* ४. प्रत्यक्ष पावती / प्रिस्क्रिप्शन / रिपोर्ट कार्ड — पानाच्या अगदी वरून (Top: 0) सुरू करणे */
   .fixed > div,
   .fixed.inset-0 > div,
   #printable-receipt-card,
   [data-print-modal] {
-    position: static !important;
-    display: block !important;
-    visibility: visible !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
-    box-shadow: none !important;
-    border: none !important;
     margin: 0 !important;
     padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    display: block !important;
   }
 
-  /* ५. टेबल आणि फॉन्ट सुबक एका पानावर बसवणे */
+  /* ५. मोडलमधील ॲक्शन बटन्स (Close, Print, Share via WhatsApp, Select Sections) लपवणे */
+  .fixed button,
+  .fixed [role="button"],
+  .fixed .flex.justify-end,
+  .fixed .border-b:has(button) {
+    display: none !important;
+  }
+
+  /* ६. टेबल आणि मजकूर सुबकपणे एकाच पानात बसवणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
 
-  /* ६. रंगांची सुस्पष्टता */
+  /* ७. रंग, लेटरहेड आणि बॅज स्पष्ट उमटण्यासाठी */
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
