@@ -467,20 +467,41 @@ function WorkdoneClientOnly() {
       try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
       
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      const patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
-      const activeEp = patEps.find(e => e.status === "Active") || 
-                       (patEps.length > 0 ? [...patEps].sort((a, b) => {
-                          const d1 = new Date(b?.startDate || 0).getTime();
-                          const d2 = new Date(a?.startDate || 0).getTime();
-                          return (isNaN(d1) ? 0 : d1) - (isNaN(d2) ? 0 : d2);
-                       })[0] : undefined);
-                       
+      let patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
+      
+      // ✅ 1ST VISIT RECORD AUTO-RESOLVER (कधीही Legacy File वर जाणार नाही)
+      let activeEp = patEps.find(e => e.status === "Active");
+      
+      if (!activeEp && patEps.length > 0) {
+        // जुन्या नोंदींमधून 1st Visit किंवा सर्वात पहिला व्हिजिट रेकॉर्ड शोधणे
+        activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
+      }
+
+      // जर डेटाबेसमध्ये या पेशंटचा पहिला व्हिजिट रेकॉर्ड नसेल, तर त्वरित Auto-Generate करणे
+      if (!activeEp) {
+        const patObj = safePts.find(p => String(p.id) === String(pId));
+        const new1stVisitEp: EpisodeRecord = {
+          id: `ep_1st_${Date.now()}`,
+          patientId: pId,
+          patientName: patObj?.name || "Patient",
+          startDate: patObj?.createdAt || new Date().toISOString(),
+          chiefComplaint: "1st Visit - Initial Consultation",
+          status: "Active"
+        };
+        patEps = [new1stVisitEp, ...safeEps];
+        setEpisodes(patEps);
+        try {
+          localStorage.setItem("clinic_episodes_data", JSON.stringify(patEps));
+          if (typeof upsertEpisodeToCloud === "function") {
+            upsertEpisodeToCloud(new1stVisitEp);
+          }
+        } catch {}
+        activeEp = new1stVisitEp;
+      }
+      
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
-      } else {
-        setCurrentEpisodeId(null);
-        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
       }
     }
     
@@ -1985,21 +2006,24 @@ function WorkdoneClientOnly() {
                   {selectedPatientId && (
                     <div className="mt-2">
                       <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
-                      <select
-                        value={currentEpisodeId || ""}
-                        onChange={(e) => {
-                          setCurrentEpisodeId(e.target.value);
-                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
-                        }}
-                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
-                      >
-                        <option value="">-- Legacy / Global File --</option>
-                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
-                          <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "").substring(0, 30)}... ({new Date(ep.startDate || 0).toLocaleDateString()})
-                          </option>
-                        ))}
-                      </select>
+                    <select
+                      value={currentEpisodeId || ""}
+                      onChange={(e) => {
+                        setCurrentEpisodeId(e.target.value);
+                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
+                      }}
+                      className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                    >
+                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                        <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                      )}
+                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
+                        <option key={ep.id} value={ep.id}>
+                          {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 35)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
+                        </option>
+                      ))}
+                      <option value="">-- Legacy / Global File --</option>
+                    </select>
                     </div>
                   )}
                 </div>
