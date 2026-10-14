@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Mic, MicOff, Languages, Loader2, AlertCircle, FileText, Plus, Trash2, X } from "lucide-react";
+import { Mic, MicOff, Languages, Loader2, AlertCircle, FileText, Plus, Trash2, X, Smartphone, Laptop } from "lucide-react";
 import { applyMaharashtraOpdLexicon } from "@/lib/maharashtraOpdLexicon";
 import { parseMultiFieldVoiceInput } from "@/lib/smartVoiceParser";
 import {
@@ -75,7 +75,10 @@ export function GlobalVoiceTyping() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [lang, setLang] = useState<"mr" | "en">("mr"); // बायडिफॉल्ट मराठी
+  const [lang, setLang] = useState<"mr" | "en">("mr"); // मोबाईलसाठी बायडिफॉल्ट अस्खलित मराठी
+  const [isMobileDevice, setIsMobileDevice] = useState(false);
+
+  // टेम्पलेट्स व्यवस्थापन
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [templates, setTemplates] = useState<ClinicalTemplate[]>([]);
   const [editingTemplate, setEditingTemplate] = useState<ClinicalTemplate | null>(null);
@@ -85,13 +88,18 @@ export function GlobalVoiceTyping() {
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const recognitionRef = useRef<any>(null);
 
+  // डिव्हाइस शोधणे (Mobile / Tablet Detection)
   useEffect(() => {
     setTemplates(getClinicalTemplates());
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent
+    ) || window.innerWidth <= 820;
+    setIsMobileDevice(isMobile);
   }, []);
 
-  // मोबाईलवर टच केल्यावर फोकस सुरक्षित ठेवणे
+  // मोबाईलवर इनपुट बॉक्सचा फोकस सुरक्षित ठेवणे
   useEffect(() => {
-    const trackInput = (e: Event) => {
+    const lockFocusedElement = (e: Event) => {
       const target = e.target as HTMLElement;
       if (
         target &&
@@ -103,38 +111,42 @@ export function GlobalVoiceTyping() {
       }
     };
 
-    document.addEventListener("focusin", trackInput, true);
-    document.addEventListener("click", trackInput, true);
-    document.addEventListener("touchend", trackInput, true);
+    document.addEventListener("focusin", lockFocusedElement, true);
+    document.addEventListener("click", lockFocusedElement, true);
+    document.addEventListener("touchend", lockFocusedElement, true);
 
     return () => {
-      document.removeEventListener("focusin", trackInput, true);
-      document.removeEventListener("click", trackInput, true);
-      document.removeEventListener("touchend", trackInput, true);
+      document.removeEventListener("focusin", lockFocusedElement, true);
+      document.removeEventListener("click", lockFocusedElement, true);
+      document.removeEventListener("touchend", lockFocusedElement, true);
     };
   }, []);
 
-  const showStatus = (msg: string, duration = 3500) => {
+  const showStatus = (msg: string, duration = 3000) => {
     setStatusMessage(msg);
     setTimeout(() => setStatusMessage(null), duration);
   };
 
-  // मोबाईलसाठी अचूक Native Speech Recognition (Google Web Speech)
-  const startNativeSpeech = (): boolean => {
+  // ================= 1. मोबाईलसाठी समर्पित Google Web Speech Engine =================
+  const startMobileSpeechEngine = (): boolean => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) return false;
 
     try {
+      if (recognitionRef.current) {
+        try { recognitionRef.current.abort(); } catch {}
+      }
+
       const recognition = new SpeechRecognition();
-      recognition.continuous = false;
+      recognition.continuous = false; // मोबाईलसाठी प्रत्येक वाक्यावर अचूक थांबणे
       recognition.interimResults = false;
-      // मराठीसाठी mr-IN आणि इंग्रजीसाठी en-IN
-      recognition.lang = lang === "mr" ? "mr-IN" : "en-IN";
+      recognition.maxAlternatives = 1;
+      recognition.lang = lang === "mr" ? "mr-IN" : "en-IN"; // मराठी (भारत) किंवा इंग्रजी (भारत)
 
       recognition.onstart = () => {
         setIsRecording(true);
-        showStatus(lang === "mr" ? "मराठीत बोला, ऐकत आहे..." : "Speak in English, listening...");
+        showStatus(lang === "mr" ? "📱 ऐकत आहे (मराठी)..." : "📱 Listening (English)...");
       };
 
       recognition.onresult = (event: any) => {
@@ -142,13 +154,16 @@ export function GlobalVoiceTyping() {
         if (text) {
           insertTextIntoTarget(text);
         } else {
-          showStatus("काही ऐकू आले नाही.");
+          showStatus("आवाज स्पष्ट आला नाही.");
         }
       };
 
       recognition.onerror = (e: any) => {
-        console.warn("Native speech error:", e);
+        console.warn("Mobile recognition error:", e);
         setIsRecording(false);
+        if (e.error === "not-allowed") {
+          showStatus("मायक्रोफोन परवानगी नाकारली आहे.");
+        }
       };
 
       recognition.onend = () => {
@@ -159,20 +174,13 @@ export function GlobalVoiceTyping() {
       recognition.start();
       return true;
     } catch (err) {
-      console.warn("Failed to start native speech:", err);
+      console.warn("Native recognition error, falling back:", err);
       return false;
     }
   };
 
-  const startRecording = async () => {
-    // १. जर युझर मोबाईलवर असेल, तर थेट Native Speech वापरा (हे १० पट जास्त अचूक आहे)
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isMobile) {
-      const started = startNativeSpeech();
-      if (started) return;
-    }
-
-    // २. डेस्कटॉप किंवा फालबॅकसाठी मीडिया रेकॉर्डर
+  // ================= 2. लॅपटॉपसाठी Groq Whisper Large-v3 Engine =================
+  const startLaptopWhisperEngine = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioChunksRef.current = [];
@@ -188,8 +196,8 @@ export function GlobalVoiceTyping() {
         const audioBlob = new Blob(audioChunksRef.current, { type: mediaRecorder.mimeType || "audio/webm" });
         stream.getTracks().forEach((track) => track.stop());
 
-        if (audioBlob.size < 1000) {
-          showStatus("आवाज ऐकू आला नाही. कृपया थोडे स्पष्ट बोला.");
+        if (audioBlob.size < 800) {
+          showStatus("आवाज ऐकू आला नाही.");
           return;
         }
         await processAudioWithGroqWhisper(audioBlob);
@@ -198,21 +206,35 @@ export function GlobalVoiceTyping() {
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorder.start(250);
       setIsRecording(true);
-      showStatus("ऐकत आहे...");
+      showStatus(lang === "mr" ? "💻 Whisper: ऐकत आहे..." : "💻 Whisper: Listening...");
     } catch (err: any) {
-      console.warn("MediaRecorder start failed, falling back to Native Speech:", err);
-      const fallbackOk = startNativeSpeech();
+      console.warn("Laptop Whisper mic error:", err);
+      const fallbackOk = startMobileSpeechEngine();
       if (!fallbackOk) {
-        showStatus("मायक्रोफोन ॲक्सेस मिळाला नाही.");
+        showStatus("मायक्रोफोन सुरू होऊ शकला नाही.");
       }
+    }
+  };
+
+  // डिव्हाइसनुसार स्वयंचलित इंजिन निवड
+  const startRecording = async () => {
+    // फोकस असलेला इनपुट बॉक्स लॉक करणे
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
+      lastFocusedInputRef.current = active as HTMLInputElement | HTMLTextAreaElement;
+    }
+
+    if (isMobileDevice) {
+      const started = startMobileSpeechEngine();
+      if (!started) await startLaptopWhisperEngine();
+    } else {
+      await startLaptopWhisperEngine();
     }
   };
 
   const stopRecording = () => {
     if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {}
+      try { recognitionRef.current.stop(); } catch {}
       recognitionRef.current = null;
       setIsRecording(false);
       return;
@@ -232,7 +254,7 @@ export function GlobalVoiceTyping() {
       formData.append("language", lang);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
 
       const res = await fetch("/api/transcribe", {
         method: "POST",
@@ -248,11 +270,11 @@ export function GlobalVoiceTyping() {
       if (rawText) {
         insertTextIntoTarget(rawText);
       } else {
-        showStatus("काही ऐकू आले नाही, पुन्हा प्रयत्न करा.");
+        showStatus("काही ऐकू आले नाही.");
       }
     } catch (error) {
-      console.error("Whisper transcription failed:", error);
-      showStatus("व्हॉइस प्रोसेस होऊ शकला नाही.");
+      console.error("Whisper error:", error);
+      showStatus("व्हॉईस प्रोसेस अयशस्वी.");
     } finally {
       setIsProcessing(false);
     }
@@ -274,7 +296,7 @@ export function GlobalVoiceTyping() {
   };
 
   const insertTextIntoTarget = (spokenText: string) => {
-    // ०. व्हॉइस टेम्पलेट मॅचिंग
+    // ०. व्हॉईस टेम्पलेट मॅचिंग
     const matchedTemplate = matchVoiceTemplate(spokenText);
     if (matchedTemplate) {
       const activeEl = (lastFocusedInputRef.current || document.activeElement) as
@@ -289,7 +311,7 @@ export function GlobalVoiceTyping() {
       }
     }
 
-    // १. मल्टी-फील्ड व्हॉइस ऑटो-फिल
+    // १. मल्टी-फील्ड व्हॉईस कमांड डिटेक्शन (उदा. नाव, वय, फोन)
     const isMultiCommand = /\b(patient|age|mobile|complaint|advise|वय|नाव|तक्रार)\b/i.test(spokenText);
     if (isMultiCommand) {
       const parsed = parseMultiFieldVoiceInput(spokenText);
@@ -340,16 +362,17 @@ export function GlobalVoiceTyping() {
         }
       }
       if (filledAny) {
-        showStatus("माहिती भरली गेली!");
+        showStatus("माहिती ऑटो-फिल झाली!");
         return;
       }
     }
 
-    // २. सिंगल इनपुट बॉक्स शोधणे
+    // २. सिंगल फील्डसाठी स्मार्ट फॉलबॅक (Smart Mobile Selection)
     let targetEl = lastFocusedInputRef.current;
     if (!targetEl || !document.body.contains(targetEl)) {
+      // जर फोकस सुटला असेल, तर ओपन असलेल्या मोडलमधील पहिला ॲक्टिव्ह टेक्स्ट बॉक्स पकडणे
       targetEl = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-        "input:focus, textarea:focus, .fixed input:not([disabled]), .fixed textarea:not([disabled]), input[type='text']:not([disabled])"
+        ".fixed input:focus, .fixed textarea:focus, .fixed input:not([disabled]):not([readonly]), input:focus, textarea:focus"
       );
     }
 
@@ -400,7 +423,7 @@ export function GlobalVoiceTyping() {
       setNativeValue(targetEl, updatedValue);
       showStatus("टाईप झाले!");
     } else {
-      showStatus("इनपुट बॉक्सवर क्लिक करून मग बोला.");
+      showStatus("कृपया आधी इनपुट बॉक्सवर क्लिक करा.");
     }
   };
 
@@ -410,26 +433,32 @@ export function GlobalVoiceTyping() {
 
   return (
     <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 font-sans select-none touch-none">
-      {/* टेम्पलेट बटण */}
+      {/* डिव्हाइस बॅज */}
+      <div className="hidden sm:flex items-center gap-1 bg-slate-900/85 px-2 py-1 rounded-full border border-slate-700 text-[10px] text-slate-300 shadow-md">
+        {isMobileDevice ? <Smartphone className="size-3 text-emerald-400" /> : <Laptop className="size-3 text-blue-400" />}
+        <span>{isMobileDevice ? "Mobile Engine" : "Laptop Whisper"}</span>
+      </div>
+
+      {/* क्लिनिकल टेम्पलेट्स बटण */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onTouchStart={(e) => e.preventDefault()}
         onClick={() => setShowTemplateModal(true)}
         title="क्लिनिकल टेम्पलेट्स"
-        className="size-8 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white flex items-center justify-center shadow-lg border border-slate-700 cursor-pointer transition"
+        className="size-8 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white flex items-center justify-center shadow-lg border border-slate-700 cursor-pointer transition active:scale-95"
       >
         <FileText className="size-4 text-emerald-400" />
       </button>
 
-      {/* भाषा बदलण्याचे बटण */}
+      {/* भाषा बदलण्याचे बटण (मराठी / EN) */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onTouchStart={(e) => e.preventDefault()}
         onClick={toggleLanguage}
         title={`Language: ${lang === "mr" ? "मराठी" : "English"}. Switch`}
-        className="px-2.5 py-1.5 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white text-[11px] font-bold shadow-lg backdrop-blur-xs flex items-center gap-1 cursor-pointer border border-slate-700 transition"
+        className="px-2.5 py-1.5 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white text-[11px] font-bold shadow-lg backdrop-blur-xs flex items-center gap-1 cursor-pointer border border-slate-700 transition active:scale-95"
       >
         <Languages className="size-3.5 text-amber-400" />
         <span>{lang === "mr" ? "मराठी" : "EN"}</span>
@@ -443,7 +472,7 @@ export function GlobalVoiceTyping() {
         </span>
       )}
 
-      {/* रेकॉर्डिंग स्टेटस */}
+      {/* रेकॉर्डिंग स्टेटस इंडिकेटर */}
       {isRecording && (
         <span className="bg-rose-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg animate-pulse flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-white animate-ping" />
@@ -459,14 +488,17 @@ export function GlobalVoiceTyping() {
         </span>
       )}
 
-      {/* मुख्य मायक्रोफोन बटण */}
+      {/* मुख्य मायक्रोफोन बटण (Prevent Focus Loss on Mobile Touch) */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
-        onTouchStart={(e) => e.preventDefault()}
+        onTouchStart={(e) => {
+          // मोबाईलवर व्हर्च्युअल कीबोर्ड बंद होऊ नये आणि फोकस राहण्यासाठी
+          e.preventDefault();
+        }}
         onClick={isRecording ? stopRecording : startRecording}
         disabled={isProcessing}
-        title={isRecording ? "थांबवा" : "व्हॉइस टाईपिंग सुरू करा"}
+        title={isRecording ? "थांबवा" : "व्हॉईस टाईपिंग सुरू करा"}
         className={`size-12 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 cursor-pointer ${
           isRecording
             ? "bg-rose-600 text-white scale-110 ring-4 ring-rose-300"
@@ -478,14 +510,14 @@ export function GlobalVoiceTyping() {
         {isRecording ? <MicOff className="size-5" /> : <Mic className="size-5" />}
       </button>
 
-      {/* टेम्पलेट मोडल */}
+      {/* टेम्पलेट्स मोडल */}
       {showTemplateModal && (
         <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden font-sans">
             <div className="p-4 border-b border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-base text-white">क्लिनिकल व्हॉइस टेम्पलेट्स</h3>
-                <p className="text-xs text-slate-400">बोलून लोड करण्यासाठी व्हॉइस ट्रिगर्स व क्लिनिकल प्रोटोकॉल्स मॅनेज करा.</p>
+                <h3 className="font-bold text-base text-white">क्लिनिकल व्हॉईस टेम्पलेट्स</h3>
+                <p className="text-xs text-slate-400">बोलून लोड करण्यासाठी व्हॉईस ट्रिगर्स व प्रोटोकॉल्स.</p>
               </div>
               <button
                 onClick={() => {
@@ -500,7 +532,7 @@ export function GlobalVoiceTyping() {
             <div className="p-4 overflow-y-auto space-y-4 flex-1 text-sm">
               {editingTemplate ? (
                 <div className="space-y-3 bg-slate-800/60 p-4 rounded-xl border border-slate-700">
-                  <h4 className="font-semibold text-emerald-400">टेम्पलेट एडिट / नवीन जोडा</h4>
+                  <h4 className="font-semibold text-emerald-400">टेम्पलेट एडिट / नवीन तयार करा</h4>
                   <div>
                     <label className="text-xs text-slate-400 block mb-1">नाव</label>
                     <input
@@ -511,7 +543,7 @@ export function GlobalVoiceTyping() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-slate-400 block mb-1">ट्रिगर्स</label>
+                    <label className="text-xs text-slate-400 block mb-1">व्हॉईस ट्रिगर्स</label>
                     <input
                       type="text"
                       value={editingTemplate.triggers.join(", ")}
@@ -525,7 +557,7 @@ export function GlobalVoiceTyping() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-slate-400 block mb-1">मजकूर</label>
+                    <label className="text-xs text-slate-400 block mb-1">क्लिनिकल मजकूर</label>
                     <textarea
                       rows={5}
                       value={editingTemplate.content}
