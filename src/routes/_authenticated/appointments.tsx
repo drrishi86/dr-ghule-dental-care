@@ -122,6 +122,19 @@ export const DOCTOR_OPTIONS = [
   "Consultant - Oral Medicine",
 ];
 
+// सेन्ट्रल व्हॉट्सॲप हब ट्रॅकर सोबत सिंक करणारे हेल्पर फंक्शन
+function syncCentralWhatsAppDispatch(patientId: string, hubKey: string) {
+  try {
+    const raw = localStorage.getItem("clinic_wa_dispatch_records");
+    const existing = raw ? JSON.parse(raw) : {};
+    const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    existing[`${patientId}_${hubKey}`] = timestamp;
+    localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(existing));
+  } catch (e) {
+    console.error("Central WA sync error:", e);
+  }
+}
+
 export function AppointmentsPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"calendar" | "recallHub">("calendar");
@@ -278,6 +291,7 @@ export function AppointmentsPage() {
     return wdConflict;
   };
 
+  // WhatsApp Confirmation: Synced with Central Hub
   const handleSendWhatsAppConfirmation = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
@@ -288,8 +302,8 @@ export function AppointmentsPage() {
       timeSlot: app.timeSlot || "—",
       doctor: app.assignedDoctor || "Dr. Hrishikesh Ghule",
       purpose: app.visitType || "Dental Consultation",
-      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
-      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
+      mapsUrl: "https://maps.app.goo.gl/AmbajogaiDental",
       phone: "+91 90678 01333"
     });
     const waUrl = cleanPhone.length === 10
@@ -297,11 +311,15 @@ export function AppointmentsPage() {
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    
+    // लोकल आणि सेंट्रल हब दोन्हीकडे ऑटो-टिक रेकॉर्ड करणे
     if (app?.id) {
-  recordWhatsAppDispatch(`appt_cnf_${app.id}`);
-}
+      recordWhatsAppDispatch(`appt_cnf_${app.id}`);
+      syncCentralWhatsAppDispatch(app.patientId, "appt_confirm");
+    }
   };
 
+  // WhatsApp Cancellation: Synced with Central Hub
   const handleSendWhatsAppCancellationNotice = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
@@ -312,9 +330,12 @@ export function AppointmentsPage() {
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     
     window.open(waUrl, "_blank", "noopener,noreferrer");
+    
+    // लोकल आणि सेंट्रल हब दोन्हीकडे ऑटो-टिक रेकॉर्ड करणे
     if (app?.id) {
-  recordWhatsAppDispatch(`appt_cnl_${app.id}`);
-}
+      recordWhatsAppDispatch(`appt_cnl_${app.id}`);
+      syncCentralWhatsAppDispatch(app.patientId, "appt_cancelled");
+    }
   };
 
   const handleQuickStatusChange = async (app: AppointmentItem, newStatus: AppointmentItem["status"]) => {
@@ -326,7 +347,6 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
     await upsertAppointmentToCloud(updated);
-
     if (newStatus === "Cancelled") {
       if (confirm(`Status changed to Cancelled. Would you like to notify ${app.patientName} on WhatsApp?`)) {
         handleSendWhatsAppCancellationNotice(app);
@@ -383,6 +403,9 @@ export function AppointmentsPage() {
     }
     const promises = newApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
+
+    // सेंट्रल हबमध्ये Appointment Booked नोंदवणे
+    syncCentralWhatsAppDispatch(pat.id, "appt_booked");
     
     if (confirm("Appointment booked successfully! Would you like to send an instant confirmation with Google Maps location to the patient via WhatsApp?")) {
       handleSendWhatsAppConfirmation(newApps[0]);
@@ -439,6 +462,9 @@ export function AppointmentsPage() {
     await upsertAppointmentToCloud(updatedApp);
     const promises = extraApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
+
+    // सेंट्रल हबमध्ये Rescheduled नोंदवणे
+    syncCentralWhatsAppDispatch(targetRescheduleApp.patientId, "appt_rescheduled");
     
     if (confirm("Appointment rescheduled! Would you like to send the updated confirmation via WhatsApp?")) {
       handleSendWhatsAppConfirmation(updatedApp);
@@ -469,7 +495,6 @@ export function AppointmentsPage() {
     const siblingSlots = appointments.filter(
       (a) => a.patientId === app.patientId && a.date === app.date && a.id !== app.id && a.status !== "Cancelled"
     );
-
     let idsToDelete = [app.id];
     if (siblingSlots.length > 0) {
       const allSlotsStr = [app.timeSlot, ...siblingSlots.map((s) => s.timeSlot)].join(", ");
@@ -484,7 +509,6 @@ export function AppointmentsPage() {
         return;
       }
     }
-
     try {
       await supabase.from("appointments").delete().in("id", idsToDelete);
       const updated = appointments.filter((a) => !idsToDelete.includes(a.id));
@@ -493,7 +517,6 @@ export function AppointmentsPage() {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
       }
-
       if (confirm("Appointment deleted. Would you like to send a cancellation notice on WhatsApp?")) {
         handleSendWhatsAppCancellationNotice(app);
       }
@@ -502,6 +525,7 @@ export function AppointmentsPage() {
       alert("Could not remove appointment from database.");
     }
   };
+
   const getWeekDates = (baseDateStr: string) => {
     const base = new Date(baseDateStr);
     const day = base.getDay();
@@ -574,6 +598,7 @@ export function AppointmentsPage() {
   const morningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("AM") && !s.startsWith("12:"));
   const afternoonSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && (s.startsWith("12:") || parseInt(s) <= 3));
   const eveningSlots = TIME_SLOTS_30MIN.filter((s) => s.includes("PM") && parseInt(s) >= 4 && parseInt(s) <= 8);
+
   const todayStrIso = new Date().toISOString().split("T")[0];
 
   const harvestedRecalls: AutomatedRecallRecord[] = useMemo(() => {
@@ -582,6 +607,7 @@ export function AppointmentsPage() {
     const hasUpcomingAppointment = (patientId: string) => {
       return appointments.some((a) => String(a.patientId) === String(patientId) && (a.status === "Scheduled" || a.status === "Confirmed") && a.date >= todayStrIso);
     };
+
     appointments.forEach((a) => {
       if ((a.status === "Scheduled" || a.status === "Confirmed") && a.date < todayStrIso) {
         const pat = patients.find((p) => String(p.id) === String(a.patientId));
@@ -602,6 +628,7 @@ export function AppointmentsPage() {
         }
       }
     });
+
     try {
       const savedRxs = localStorage.getItem(PRESCRIPTIONS_STORAGE_KEY);
       if (savedRxs) {
@@ -634,6 +661,7 @@ export function AppointmentsPage() {
     } catch (e) {
       console.error(e);
     }
+
     try {
       const savedWd = localStorage.getItem(WORKDONE_STORAGE_KEY);
       if (savedWd) {
@@ -666,6 +694,7 @@ export function AppointmentsPage() {
     } catch (e) {
       console.error(e);
     }
+
     return list.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   }, [appointments, patients, todayStrIso]);
 
@@ -703,8 +732,8 @@ export function AppointmentsPage() {
       registrationId: r.registrationId || "—",
       date: r.dueDate || "—",
       purpose: purposeText,
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai",
-      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
+      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai",
+      mapsUrl: "https://maps.app.goo.gl/AmbajogaiDental",
       phone: "+91 90678 01333"
     });
     const waUrl = phone.length === 10
@@ -712,9 +741,11 @@ export function AppointmentsPage() {
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     
     window.open(waUrl, "_blank", "noopener,noreferrer");
-    if (app?.id) {
-  recordWhatsAppDispatch(`appt_rcl_${app.id}`);
-}
+    
+    if (r?.id) {
+      recordWhatsAppDispatch(`appt_rcl_${r.id}`);
+      syncCentralWhatsAppDispatch(r.patientId, "recall_wa");
+    }
   };
 
   const handleToggleRecallStatus = async (r: AutomatedRecallRecord) => {
@@ -1126,41 +1157,36 @@ export function AppointmentsPage() {
                                   <RefreshCw className="size-2.5" />
                                 </button>
                               </div>
-                              <p className="text-[10px] font-mono font-bold text-sky-700">
-                                {app.timeSlot}
-                                <div>
-  <div>{app.timeSlot}</div>
-  {/* WhatsApp Confirmation / Cancellation / Recall Badges */}
-  {(() => {
-    const cnfTime = getWhatsAppDispatchTime(`appt_cnf_${app.id}`);
-    const cnlTime = getWhatsAppDispatchTime(`appt_cnl_${app.id}`);
-    const rclTime = getWhatsAppDispatchTime(`appt_rcl_${app.id}`);
-
-    return (
-      <div className="flex flex-wrap items-center gap-1 mt-1">
-        {cnlTime && (
-          <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded shadow-2xs">
-            <span className="size-1.5 rounded-full bg-rose-500" />
-            <span>Cancelled: {cnlTime}</span>
-          </span>
-        )}
-        {cnfTime && (
-          <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded shadow-2xs">
-            <span className="size-1.5 rounded-full bg-blue-500 animate-pulse" />
-            <span>Confirmed: {cnfTime}</span>
-          </span>
-        )}
-        {rclTime && (
-          <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded shadow-2xs">
-            <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
-            <span>Recall: {rclTime}</span>
-          </span>
-        )}
-      </div>
-    );
-  })()}
-</div>
-                              </p>
+                              <div className="text-[10px] font-mono font-bold text-sky-700">
+                                <div>{app.timeSlot}</div>
+                                {(() => {
+                                  const cnfTime = getWhatsAppDispatchTime(`appt_cnf_${app.id}`);
+                                  const cnlTime = getWhatsAppDispatchTime(`appt_cnl_${app.id}`);
+                                  const rclTime = getWhatsAppDispatchTime(`appt_rcl_${app.id}`);
+                                  return (
+                                    <div className="flex flex-wrap items-center gap-1 mt-1">
+                                      {cnlTime && (
+                                        <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded shadow-2xs">
+                                          <span className="size-1.5 rounded-full bg-rose-500" />
+                                          <span>Cancelled: {cnlTime}</span>
+                                        </span>
+                                      )}
+                                      {cnfTime && (
+                                        <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded shadow-2xs">
+                                          <span className="size-1.5 rounded-full bg-blue-500 animate-pulse" />
+                                          <span>Confirmed: {cnfTime}</span>
+                                        </span>
+                                      )}
+                                      {rclTime && (
+                                        <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded shadow-2xs">
+                                          <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
+                                          <span>Recall: {rclTime}</span>
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+                              </div>
                               <p className="text-[9px] text-slate-400 truncate">
                                 {app.visitType}
                               </p>
@@ -2027,7 +2053,6 @@ export function AppointmentsPage() {
                   ))}
                 </div>
               </div>
-
               {viewingAppointment.notes && (
                 <p><span className="text-muted-foreground">Notes:</span> <span>{viewingAppointment.notes}</span></p>
               )}
@@ -2053,7 +2078,6 @@ export function AppointmentsPage() {
                   <WhatsAppIcon className="size-3" /> Cancel WA
                 </button>
               </div>
-
               <div className="flex items-center gap-2">
                 <button
                   type="button"
