@@ -28,6 +28,7 @@ import {
   ShieldCheck,
   PenTool,
   Clock,
+  MessageCircle,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -41,6 +42,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { LiveSessionSecurity } from "@/components/LiveSessionSecurity";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated")({
   beforeLoad: ({ location }) => {
@@ -109,6 +111,7 @@ export function AuthenticatedLayout() {
   const navigate = useNavigate();
   const [user, setUser] = useState(() => getCurrentUserSession());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
 
   // Synchronous initial read of active patient
   const [activePatient, setActivePatient] = useState<Patient | null>(() => {
@@ -122,6 +125,7 @@ export function AuthenticatedLayout() {
   // Patient alert banner auto-dismiss timer state
   const [showPatientBanner, setShowPatientBanner] = useState(false);
   const bannerTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   const triggerPatientBanner = (hasAlerts: boolean) => {
     setShowPatientBanner(true);
     if (hasAlerts) {
@@ -206,6 +210,7 @@ export function AuthenticatedLayout() {
     };
 
     parseField((activePatient as any).medicalHistory);
+
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -223,6 +228,7 @@ export function AuthenticatedLayout() {
         }
       }
     } catch {}
+
     return Array.from(new Set(rawList.filter(Boolean)));
   }, [activePatient]);
 
@@ -238,6 +244,7 @@ export function AuthenticatedLayout() {
         triggerPatientBanner(hasAlerts);
       }
     };
+
     updateActivePatientFromStorage();
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     return () => {
@@ -280,6 +287,7 @@ export function AuthenticatedLayout() {
     window.addEventListener("offline", handleOffline);
     checkSupabaseHeartbeat();
     const interval = setInterval(checkSupabaseHeartbeat, 30000);
+
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -512,6 +520,15 @@ export function AuthenticatedLayout() {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
+          {/* Mobile WA Hub Quick Access */}
+          <button
+            type="button"
+            onClick={() => setIsUniversalWaOpen(true)}
+            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs"
+            title="WhatsApp Hub"
+          >
+            <MessageCircle className="size-4" />
+          </button>
           <div
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border shadow-2xs ${
               isFullyConnected
@@ -587,9 +604,7 @@ export function AuthenticatedLayout() {
           </nav>
         </div>
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/50 mt-auto">
-          {/* Live Session Security Widget on Mobile */}
           <ClientOnlySecurity />
-
           {user.role === "dentist" && (
             <div className="flex items-center gap-2">
               <button
@@ -725,11 +740,8 @@ export function AuthenticatedLayout() {
             })}
           </nav>
         </div>
-
         <div className="p-4 border-t border-slate-100 space-y-3 bg-slate-50/40">
-          {/* Live Session Security Widget on Desktop */}
           <ClientOnlySecurity />
-
           {user.role === "dentist" && (
             <div className="flex items-center gap-1.5">
               <button
@@ -809,9 +821,22 @@ export function AuthenticatedLayout() {
           <p className="text-xs sm:text-sm font-bold text-indigo-600 tracking-wide">
             Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants
           </p>
-          <div className="inline-flex items-center gap-1.5 font-mono font-bold text-[11px] text-slate-600 bg-slate-50 px-3 py-1 rounded-full border border-slate-200/80 shadow-2xs mt-1">
-            <Clock className="size-3 text-blue-600" />
-            <span>{conciseClock}</span>
+          
+          <div className="flex items-center gap-2.5 mt-1">
+            <div className="inline-flex items-center gap-1.5 font-mono font-bold text-[11px] text-slate-600 bg-slate-50 px-3 py-1 rounded-full border border-slate-200/80 shadow-2xs">
+              <Clock className="size-3 text-blue-600" />
+              <span>{conciseClock}</span>
+            </div>
+
+            {/* UNIVERSAL FIXED WHATSAPP HUB BUTTON */}
+            <button
+              type="button"
+              onClick={() => setIsUniversalWaOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow-sm hover:scale-105 active:scale-95 transition cursor-pointer"
+            >
+              <MessageCircle className="size-3.5 text-emerald-200" />
+              <span>WhatsApp Dispatch Hub</span>
+            </button>
           </div>
         </div>
 
@@ -970,6 +995,14 @@ export function AuthenticatedLayout() {
           </div>
         </div>
       )}
+
+      {/* ---------------- 8. UNIVERSAL WHATSAPP DISPATCH HUB MODAL ---------------- */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => setIsUniversalWaOpen(false)}
+        patient={activePatient}
+      />
+
     </div>
   );
 }
