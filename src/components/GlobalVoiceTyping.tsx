@@ -46,7 +46,6 @@ function applyVoicePunctuation(text: string): string {
     .replace(/\b(question mark|प्रश्नचिन्ह)\b/gi, "?")
     .replace(/\b(next line|new line|नवीन ओळ)\b/gi, "\n")
     .replace(/\s+([.,?])/g, "$1");
-
   return cleaned.replace(/(^\s*|\.\s+|\n\s*)([a-z])/g, (_, prefix, char) => prefix + char.toUpperCase());
 }
 
@@ -75,9 +74,9 @@ function parseSpokenPhoneToDigits(spokenText: string): string {
 function getSupportedMimeType(): string | undefined {
   if (typeof window === "undefined" || !window.MediaRecorder) return undefined;
   const types = [
+    "audio/mp4",
     "audio/webm;codecs=opus",
     "audio/webm",
-    "audio/mp4",
     "audio/aac",
     "audio/ogg;codecs=opus"
   ];
@@ -91,9 +90,7 @@ export function GlobalVoiceTyping() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [lang, setLang] = useState<"mr" | "en">("en");
-
-  // टेम्पलेट्स व्यवस्थापन स्टेट्स
+  const [lang, setLang] = useState<"mr" | "en">("mr"); // Default Marathi
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [templates, setTemplates] = useState<ClinicalTemplate[]>([]);
   const [editingTemplate, setEditingTemplate] = useState<ClinicalTemplate | null>(null);
@@ -107,8 +104,9 @@ export function GlobalVoiceTyping() {
     setTemplates(getClinicalTemplates());
   }, []);
 
+  // Track focused field across Desktop and Mobile touches
   useEffect(() => {
-    const handleFocusIn = (e: FocusEvent) => {
+    const handleFocus = (e: Event) => {
       const target = e.target as HTMLElement;
       if (
         target &&
@@ -120,11 +118,18 @@ export function GlobalVoiceTyping() {
       }
     };
 
-    document.addEventListener("focusin", handleFocusIn);
-    return () => document.removeEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusin", handleFocus, true);
+    document.addEventListener("click", handleFocus, true);
+    document.addEventListener("touchend", handleFocus, true);
+
+    return () => {
+      document.removeEventListener("focusin", handleFocus, true);
+      document.removeEventListener("click", handleFocus, true);
+      document.removeEventListener("touchend", handleFocus, true);
+    };
   }, []);
 
-  const showStatus = (msg: string, duration = 3000) => {
+  const showStatus = (msg: string, duration = 3500) => {
     setStatusMessage(msg);
     setTimeout(() => setStatusMessage(null), duration);
   };
@@ -132,39 +137,32 @@ export function GlobalVoiceTyping() {
   const runOfflineFallback = () => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-
     if (!SpeechRecognition) {
-      showStatus("इंटरनेट नाही आणि ब्राऊझर ऑफलाइन व्हॉइस सपोर्ट करत नाही.");
+      showStatus("Mobile Speech Recognition uplabdh nahi.");
       return;
     }
-
     try {
       isFallbackRunningRef.current = true;
       const recognition = new SpeechRecognition();
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.lang = lang === "mr" ? "mr-IN" : "en-IN";
-
       recognition.onstart = () => {
         setIsRecording(true);
-        showStatus("ऑफलाइन मोड: ऐकत आहे...");
+        showStatus("Aaikat ahe...");
       };
-
       recognition.onresult = (event: any) => {
         const text = event.results?.[0]?.[0]?.transcript || "";
         if (text) insertTextIntoTarget(text);
       };
-
       recognition.onerror = () => {
         setIsRecording(false);
         isFallbackRunningRef.current = false;
       };
-
       recognition.onend = () => {
         setIsRecording(false);
         isFallbackRunningRef.current = false;
       };
-
       recognition.start();
     } catch {
       setIsRecording(false);
@@ -173,15 +171,19 @@ export function GlobalVoiceTyping() {
   };
 
   const startRecording = async () => {
+    // Preserve current focused element before touch steals focus
+    const active = document.activeElement;
+    if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
+      lastFocusedInputRef.current = active as HTMLInputElement | HTMLTextAreaElement;
+    }
+
     if (!navigator.onLine) {
       runOfflineFallback();
       return;
     }
-
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioChunksRef.current = [];
-
       const mimeType = getSupportedMimeType();
       const mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
 
@@ -195,11 +197,16 @@ export function GlobalVoiceTyping() {
         const chosenMime = mediaRecorder.mimeType || mimeType || "audio/webm";
         const audioBlob = new Blob(audioChunksRef.current, { type: chosenMime });
         stream.getTracks().forEach((track) => track.stop());
+
+        if (audioBlob.size < 1000) {
+          showStatus("Aawaj aaiku aala nahi. Krupaya thode jorat bola.");
+          return;
+        }
         await processAudioWithGroqWhisper(audioBlob);
       };
 
       mediaRecorderRef.current = mediaRecorder;
-      mediaRecorder.start();
+      mediaRecorder.start(250); // Slice data chunks regularly for mobile stability
       setIsRecording(true);
     } catch (err: any) {
       console.warn("MediaRecorder start failed, falling back to Web Speech:", err);
@@ -223,27 +230,27 @@ export function GlobalVoiceTyping() {
       formData.append("language", lang);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000);
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       const res = await fetch("/api/transcribe", {
         method: "POST",
         body: formData,
         signal: controller.signal,
       });
-
       clearTimeout(timeoutId);
 
       if (!res.ok) throw new Error(`API error ${res.status}`);
-
       const data = await res.json();
       const rawText = data.text?.trim() || "";
 
       if (rawText) {
         insertTextIntoTarget(rawText);
+      } else {
+        showStatus("Kahi aaiku aale nahi, punha prayatna kara.");
       }
     } catch (error) {
       console.error("Whisper transcription failed, fallback triggered:", error);
-      showStatus("क्लाउड व्हॉइस अयशस्वी. कृपया पुन्हा बोला.");
+      showStatus("Audio process hou shakla nahi. Punha bola.");
     } finally {
       setIsProcessing(false);
     }
@@ -254,20 +261,18 @@ export function GlobalVoiceTyping() {
       window[element.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"].prototype,
       "value"
     )?.set;
-
     if (nativeSetter) {
       nativeSetter.call(element, value);
     } else {
       element.value = value;
     }
-
     element.dispatchEvent(new Event("input", { bubbles: true }));
     element.dispatchEvent(new Event("change", { bubbles: true }));
     element.focus();
   };
 
   const insertTextIntoTarget = (spokenText: string) => {
-    // ०. व्हॉइस टेम्पलेट मॅच होते का तपासणे (उदा. "Load RCT Template")
+    // 0. Template Match Check
     const matchedTemplate = matchVoiceTemplate(spokenText);
     if (matchedTemplate) {
       const activeEl = (lastFocusedInputRef.current || document.activeElement) as
@@ -277,28 +282,25 @@ export function GlobalVoiceTyping() {
         const curVal = activeEl.value ? activeEl.value.trim() : "";
         const newVal = curVal ? `${curVal}\n\n${matchedTemplate.content}` : matchedTemplate.content;
         setNativeValue(activeEl, newVal);
-        showStatus(`टेम्पलेट लोड झाले: ${matchedTemplate.name}`);
+        showStatus(`Template load jhaale: ${matchedTemplate.name}`);
         return;
       }
     }
 
-    // १. मल्टी-फील्ड व्हॉइस कमांड डिटेक्शन
-    const isMultiCommand = /\b(patient|age|mobile|complaint|advise|वय|नाव)\b/i.test(spokenText);
-
+    // 1. Multi-Field Auto-Fill Check
+    const isMultiCommand = /\b(patient|age|mobile|complaint|advise|वय|नाव|तक्रार)\b/i.test(spokenText);
     if (isMultiCommand) {
       const parsed = parseMultiFieldVoiceInput(spokenText);
       let filledAny = false;
-
       if (parsed.name) {
         const nameEl = document.querySelector<HTMLInputElement>(
-          "input[name*='name' i], input[id*='name' i], input[placeholder*='नाव' i], input[placeholder*='name' i]"
+          "input[name*='name' i], input[id*='name' i], input[placeholder*='नाव' i], input[placeholder*='name' i], input[placeholder*='First' i]"
         );
         if (nameEl) {
           setNativeValue(nameEl, parsed.name);
           filledAny = true;
         }
       }
-
       if (parsed.age) {
         const ageEl = document.querySelector<HTMLInputElement>(
           "input[name*='age' i], input[id*='age' i], input[placeholder*='वय' i], input[placeholder*='age' i]"
@@ -308,7 +310,6 @@ export function GlobalVoiceTyping() {
           filledAny = true;
         }
       }
-
       if (parsed.mobile) {
         const phoneEl = document.querySelector<HTMLInputElement>(
           "input[type='tel'], input[name*='mobile' i], input[id*='mobile' i], input[name*='phone' i]"
@@ -318,7 +319,6 @@ export function GlobalVoiceTyping() {
           filledAny = true;
         }
       }
-
       if (parsed.complaint) {
         const compEl = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
           "textarea[name*='complaint' i], textarea[id*='complaint' i], input[name*='complaint' i]"
@@ -328,7 +328,6 @@ export function GlobalVoiceTyping() {
           filledAny = true;
         }
       }
-
       if (parsed.notes) {
         const notesEl = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
           "textarea[name*='note' i], textarea[name*='treatment' i], textarea[id*='treatment' i]"
@@ -338,24 +337,22 @@ export function GlobalVoiceTyping() {
           filledAny = true;
         }
       }
-
       if (filledAny) {
-        showStatus("स्मार्ट ऑटो-फिल: माहिती भरली गेली!");
+        showStatus("Auto-fill purna jhaale!");
         return;
       }
     }
 
-    // २. सिंगल-फील्ड इनपुट
-    const targetEl =
-      lastFocusedInputRef.current ||
-      (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
+    // 2. Single-Field Input with Safe Mobile Fallback
+    let targetEl = lastFocusedInputRef.current;
+    if (!targetEl || !document.body.contains(targetEl)) {
+      // Mobile fallback: find currently open modal's first empty or active field
+      targetEl = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+        "input:focus, textarea:focus, .fixed input:not([disabled]), .fixed textarea:not([disabled]), input[type='text']:not([disabled])"
+      );
+    }
 
-    if (
-      targetEl &&
-      (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA") &&
-      !targetEl.disabled &&
-      !targetEl.readOnly
-    ) {
+    if (targetEl && (targetEl.tagName === "INPUT" || targetEl.tagName === "TEXTAREA")) {
       const inputType = targetEl.getAttribute("type")?.toLowerCase() || "";
       const inputName = (targetEl.name || "").toLowerCase();
       const inputId = (targetEl.id || "").toLowerCase();
@@ -377,7 +374,6 @@ export function GlobalVoiceTyping() {
         inputName.includes("charge");
 
       let updatedValue = "";
-
       if (isPhoneInput) {
         updatedValue = parseSpokenPhoneToDigits(spokenText);
       } else if (isNumericOnly) {
@@ -385,7 +381,6 @@ export function GlobalVoiceTyping() {
       } else {
         const formattedSpoken = applyClinicalVocabulary(spokenText);
         const currentVal = targetEl.value ? targetEl.value.trim() : "";
-
         let combined = "";
         if (currentVal) {
           combined = currentVal.endsWith("\n")
@@ -394,7 +389,6 @@ export function GlobalVoiceTyping() {
         } else {
           combined = formattedSpoken;
         }
-
         const maxLen = targetEl.maxLength;
         if (maxLen && maxLen > 0) {
           updatedValue = combined.slice(0, maxLen);
@@ -402,8 +396,10 @@ export function GlobalVoiceTyping() {
           updatedValue = combined;
         }
       }
-
       setNativeValue(targetEl, updatedValue);
+      showStatus("Text type jhaala!");
+    } else {
+      showStatus("Input box select kara aani punha bola.");
     }
   };
 
@@ -412,22 +408,24 @@ export function GlobalVoiceTyping() {
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 font-sans select-none">
-      {/* क्लिनिकल टेम्पलेट्स मॅनेज / एडिट करण्याचे बटण */}
+    <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 font-sans select-none touch-none">
+      {/* Template Button */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
+        onTouchStart={(e) => e.preventDefault()}
         onClick={() => setShowTemplateModal(true)}
-        title="क्लिनिकल टेम्पलेट्स मॅनेज करा / एडिट करा"
+        title="Clinical Templates"
         className="size-8 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white flex items-center justify-center shadow-lg border border-slate-700 cursor-pointer transition"
       >
         <FileText className="size-4 text-emerald-400" />
       </button>
 
-      {/* भाषा बदलण्याचे बटण */}
+      {/* Language Toggle Button */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
+        onTouchStart={(e) => e.preventDefault()}
         onClick={toggleLanguage}
         title={`Language: ${lang === "mr" ? "मराठी" : "English"}. Switch`}
         className="px-2.5 py-1.5 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white text-[11px] font-bold shadow-lg backdrop-blur-xs flex items-center gap-1 cursor-pointer border border-slate-700 transition"
@@ -436,56 +434,60 @@ export function GlobalVoiceTyping() {
         <span>{lang === "mr" ? "मराठी" : "EN"}</span>
       </button>
 
-      {/* स्टेटस मेसेज */}
+      {/* Status Messages */}
       {statusMessage && (
-        <span className="bg-amber-600 text-white text-[11px] font-medium px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 animate-fadeIn">
-          <AlertCircle className="size-3.5" />
+        <span className="bg-amber-600 text-white text-[11px] font-medium px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 animate-fadeIn max-w-[200px] truncate">
+          <AlertCircle className="size-3.5 shrink-0" />
           {statusMessage}
         </span>
       )}
 
-      {/* रेकॉर्डिंग स्टेटस */}
+      {/* Recording Status */}
       {isRecording && (
         <span className="bg-rose-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg animate-pulse flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-white animate-ping" />
-          बोलणे झाल्यावर पुन्हा क्लिक करा...
+          Aaikat ahe...
         </span>
       )}
 
-      {/* AI प्रोसेसिंग स्टेटस */}
+      {/* AI Processing Status */}
       {isProcessing && (
         <span className="bg-indigo-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5">
           <Loader2 className="size-3.5 animate-spin" />
-          AI ट्रान्सक्राइब करत आहे...
+          AI Type karat ahe...
         </span>
       )}
 
-      {/* मुख्य मायक्रोफोन बटण */}
+      {/* Main Microphone Button */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
+        onTouchStart={(e) => {
+          // Prevent mobile keyboard blur
+          e.preventDefault();
+        }}
         onClick={isRecording ? stopRecording : startRecording}
         disabled={isProcessing}
-        title={isRecording ? "थांबवा आणि ट्रान्सक्राइब करा" : "व्हॉइस रेकॉर्ड सुरू करा"}
+        title={isRecording ? "Stop & Transcribe" : "Start Voice Typing"}
         className={`size-12 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300 cursor-pointer ${
           isRecording
             ? "bg-rose-600 text-white scale-110 ring-4 ring-rose-300"
             : isProcessing
             ? "bg-slate-600 text-white opacity-70 cursor-not-allowed"
-            : "bg-indigo-600 hover:bg-indigo-700 text-white hover:scale-105"
+            : "bg-indigo-600 hover:bg-indigo-700 text-white hover:scale-105 active:scale-95"
         }`}
       >
         {isRecording ? <MicOff className="size-5" /> : <Mic className="size-5" />}
       </button>
 
-      {/* टेम्पलेट्स एडिट/ॲड/डिलीट करण्यासाठी मोडल विंडो */}
+      {/* Template Modal */}
       {showTemplateModal && (
         <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden font-sans">
             <div className="p-4 border-b border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-base text-white">क्लिनिकल व्हॉइस टेम्पलेट्स</h3>
-                <p className="text-xs text-slate-400">बोलून लोड करण्यासाठी व्हॉइस ट्रिगर्स व क्लिनिकल प्रोटोकॉल्स मॅनेज करा.</p>
+                <h3 className="font-bold text-base text-white">Clinical Voice Templates</h3>
+                <p className="text-xs text-slate-400">Manage voice triggers and protocols.</p>
               </div>
               <button
                 onClick={() => {
@@ -497,13 +499,12 @@ export function GlobalVoiceTyping() {
                 <X className="size-5" />
               </button>
             </div>
-
             <div className="p-4 overflow-y-auto space-y-4 flex-1 text-sm">
               {editingTemplate ? (
                 <div className="space-y-3 bg-slate-800/60 p-4 rounded-xl border border-slate-700">
-                  <h4 className="font-semibold text-emerald-400">टेम्पलेट एडिट / नवीन तयार करा</h4>
+                  <h4 className="font-semibold text-emerald-400">Edit / Add Template</h4>
                   <div>
-                    <label className="text-xs text-slate-400 block mb-1">टेम्पलेटचे नाव</label>
+                    <label className="text-xs text-slate-400 block mb-1">Template Name</label>
                     <input
                       type="text"
                       value={editingTemplate.name}
@@ -512,7 +513,7 @@ export function GlobalVoiceTyping() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-slate-400 block mb-1">व्हॉइस ट्रिगर्स (स्वल्पविरामाने वेगळे करा)</label>
+                    <label className="text-xs text-slate-400 block mb-1">Voice Triggers (comma separated)</label>
                     <input
                       type="text"
                       value={editingTemplate.triggers.join(", ")}
@@ -526,7 +527,7 @@ export function GlobalVoiceTyping() {
                     />
                   </div>
                   <div>
-                    <label className="text-xs text-slate-400 block mb-1">क्लिनिकल मजकूर (Content)</label>
+                    <label className="text-xs text-slate-400 block mb-1">Clinical Content</label>
                     <textarea
                       rows={5}
                       value={editingTemplate.content}
@@ -539,7 +540,7 @@ export function GlobalVoiceTyping() {
                       onClick={() => setEditingTemplate(null)}
                       className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-white"
                     >
-                      रद्द करा
+                      Cancel
                     </button>
                     <button
                       onClick={() => {
@@ -549,17 +550,17 @@ export function GlobalVoiceTyping() {
                         setTemplates(updated);
                         saveClinicalTemplates(updated);
                         setEditingTemplate(null);
-                        showStatus("टेम्पलेट सेव्ह झाले!");
+                        showStatus("Template save jhaale!");
                       }}
                       className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-medium"
                     >
-                      सेव्ह करा
+                      Save
                     </button>
                   </div>
                 </div>
               ) : (
                 <div className="flex justify-between items-center pb-2">
-                  <span className="text-xs text-slate-400">एकूण टेम्पलेट्स: {templates.length}</span>
+                  <span className="text-xs text-slate-400">Total Templates: {templates.length}</span>
                   <button
                     onClick={() =>
                       setEditingTemplate({
@@ -572,11 +573,10 @@ export function GlobalVoiceTyping() {
                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
                   >
                     <Plus className="size-3.5" />
-                    नवीन टेम्पलेट जोडा
+                    Add Template
                   </button>
                 </div>
               )}
-
               <div className="space-y-2">
                 {templates.map((tpl) => (
                   <div
@@ -597,15 +597,15 @@ export function GlobalVoiceTyping() {
                         onClick={() => setEditingTemplate(tpl)}
                         className="px-2.5 py-1 text-xs rounded bg-slate-700 hover:bg-slate-600 text-white"
                       >
-                        एडिट
+                        Edit
                       </button>
                       <button
                         onClick={() => {
-                          if (confirm(`'${tpl.name}' टेम्पलेट डिलीट करायचे का?`)) {
+                          if (confirm(`'${tpl.name}' template delete karayche ka?`)) {
                             const finalUpdated = templates.filter((t) => t.id !== tpl.id);
                             setTemplates(finalUpdated);
                             saveClinicalTemplates(finalUpdated);
-                            showStatus("टेम्पलेट डिलीट केले!");
+                            showStatus("Template delete kele!");
                           }
                         }}
                         className="p-1 text-xs rounded bg-rose-950 hover:bg-rose-900 text-rose-400"
