@@ -62,7 +62,7 @@ export function ConsentsPage() {
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
-  
+
   // Safe-lock to prevent duplicate creation
   const [isSaving, setIsSaving] = useState(false);
 
@@ -76,7 +76,7 @@ export function ConsentsPage() {
       return "";
     }
   });
-  
+
   // Phase 4 Episode Context
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
@@ -85,7 +85,7 @@ export function ConsentsPage() {
 
   const [selectedForm, setSelectedForm] = useState(PROCEDURE_FORMS[0]);
   const [searchTerm, setSearchTerm] = useState("");
-  
+
   // Viewing State
   const [viewingConsent, setViewingConsent] = useState<ConsentRecord | null>(null);
 
@@ -119,7 +119,7 @@ export function ConsentsPage() {
     }
     setSelectedPatientId(lockedId);
     if (lockedId) setActivePatientId(lockedId);
-    
+
     // Auto-sync episode
     if (typeof getActiveEpisodeId === "function") {
       setCurrentEpisodeId(getActiveEpisodeId());
@@ -153,7 +153,7 @@ export function ConsentsPage() {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    
+
     let clientX = 0;
     let clientY = 0;
     if (e.touches && e.touches.length > 0) {
@@ -223,7 +223,7 @@ export function ConsentsPage() {
 
   const handleSaveConsent = async (proceedToWorkdone: boolean = false) => {
     if (isSaving) return;
-    
+
     if (!selectedPatientId) {
       alert("Please select a registered patient.");
       return;
@@ -236,7 +236,7 @@ export function ConsentsPage() {
     try {
       const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
       if (!pat) return;
-      
+
       const signatureData = canvasRef.current.toDataURL("image/png");
       const newConsent: ConsentRecord = {
         id: `consent_${Date.now()}`,
@@ -249,11 +249,11 @@ export function ConsentsPage() {
         pdfFileName: selectedForm.filename,
         signatureData,
       };
-      
+
       setConsents((prev) => [newConsent, ...prev]);
       setIsModalOpen(false);
       await upsertConsentToCloud(newConsent);
-      
+
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
         if (typeof window !== "undefined") {
@@ -290,13 +290,25 @@ export function ConsentsPage() {
       return;
     }
     if (!confirm("Are you sure you want to delete this legal consent record? This cannot be undone.")) return;
-    
+
     setConsents(consents.filter((c) => c.id !== id));
     await deleteConsentFromCloud(id);
   };
 
-  const filteredConsents = consents.filter((c) => {
-    const term = searchTerm.toLowerCase();
+  // Sort consents by Episode & Date (Newest first)
+  const sortedConsents = useMemo(() => {
+    return [...consents].sort((a, b) => {
+      // Group by Episode ID if available, otherwise by Date
+      if (a.episodeId && b.episodeId && a.episodeId === b.episodeId) {
+        return new Date(b.date || "").getTime() - new Date(a.date || "").getTime();
+      }
+      return new Date(b.date || "").getTime() - new Date(a.date || "").getTime();
+    });
+  }, [consents]);
+
+  const filteredConsents = sortedConsents.filter((c) => {
+    const term = searchTerm.toLowerCase().trim();
+    if (!term) return true;
     return (
       c.patientName.toLowerCase().includes(term) ||
       c.registrationId.toLowerCase().includes(term) ||
@@ -376,56 +388,72 @@ export function ConsentsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredConsents.map((consent) => (
-                  <tr key={consent.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-4 py-3.5 font-mono text-slate-500 font-bold">
-                      {consent.date}
-                      {consent.episodeId && (
-                        <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={consent.episodeId}>
-                          {consent.episodeId}
+                filteredConsents.map((consent, idx) => {
+                  const pat = patients.find((p) => String(p.id) === String(consent.patientId));
+                  return (
+                    <tr key={consent.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] text-slate-400 font-bold">#{filteredConsents.length - idx}</span>
+                          <span>{consent.date}</span>
+                        </div>
+                      </td>
+
+                      {/* Combined Patient Profile (Avatar Removed) */}
+                      <td className="px-5 py-3.5">
+                        <div className="space-y-0.5">
+                          <div className="font-extrabold text-slate-900 text-xs sm:text-sm">
+                            {consent.patientName}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                            <span className="font-mono text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-1.5 py-0.2 rounded shadow-2xs">
+                              ID: {consent.registrationId || pat?.registrationId || "—"}
+                            </span>
+                            {consent.episodeId && (
+                              <span className="text-[9px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded truncate max-w-[130px]" title={consent.episodeId}>
+                                Case: {consent.episodeId}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+
+                      <td className="px-5 py-3.5 font-bold text-slate-800">
+                        <div className="flex items-center gap-1.5">
+                          <FileText className="size-3.5 text-indigo-600 shrink-0" />
+                          <span>{consent.procedureName}</span>
+                        </div>
+                        <span className="text-[10px] font-mono text-slate-400 block mt-0.5 truncate max-w-xs">
+                          Doc: {consent.pdfFileName}
                         </span>
-                      )}
-                    </td>
-                    
-                    <td className="px-5 py-3.5">
-                      <div className="font-extrabold text-slate-900">{consent.patientName}</div>
-                      <div className="text-[10px] font-mono font-bold text-blue-700 mt-0.5">
-                        <span className="bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-100">
-                          {consent.registrationId}
+                      </td>
+
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md text-[10px] font-bold border border-emerald-200 shadow-2xs">
+                          <CheckCircle2 className="size-3" /> Digitally Signed
                         </span>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3.5 font-bold text-slate-700">
-                      <div className="flex items-center gap-1.5">
-                        <FileText className="size-3.5 text-slate-400" />
-                        {consent.procedureName}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md text-[10px] font-bold border border-emerald-200">
-                        <CheckCircle2 className="size-3" /> Signed
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <ActionSuiteButtons
-                        onView={() => setViewingConsent(consent)}
-                        onPrint={() => {
-                          setViewingConsent(consent);
-                          setTimeout(() => window.print(), 200);
-                        }}
-                        onShare={() => handleShareConsentWhatsApp(consent)}
-                        isSharing={isSendingWa === consent.id}
-                        onDelete={() => handleDeleteConsent(consent.id)}
-                        canDelete={!isReceptionist}
-                        deleteDescription={`Deleting legal consent record for ${consent.patientName} (${consent.procedureName}) is restricted to the clinic owner. Please enter administrator password:`}
-                        viewTitle="View Signed Consent"
-                        printTitle="Print Consent Certificate"
-                        shareTitle="Share Consent Confirmation via WhatsApp"
-                        deleteTitle="Delete Consent Record"
-                      />
-                    </td>
-                  </tr>
-                ))
+                      </td>
+
+                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <ActionSuiteButtons
+                          onView={() => setViewingConsent(consent)}
+                          onPrint={() => {
+                            setViewingConsent(consent);
+                            setTimeout(() => window.print(), 200);
+                          }}
+                          onShare={() => handleShareConsentWhatsApp(consent)}
+                          isSharing={isSendingWa === consent.id}
+                          onDelete={() => handleDeleteConsent(consent.id)}
+                          canDelete={!isReceptionist}
+                          deleteDescription={`Deleting legal consent record for ${consent.patientName} (${consent.procedureName}) is restricted to the clinic owner. Please enter administrator password:`}
+                          viewTitle="View Signed Consent"
+                          printTitle="Print Consent Certificate"
+                          shareTitle="Share Consent Confirmation via WhatsApp"
+                          deleteTitle="Delete Consent Record"
+                        />
+                      </td>
+                    </tr>
+                  ))
               )}
             </tbody>
           </table>
@@ -452,9 +480,9 @@ export function ConsentsPage() {
                 <X className="size-5" />
               </button>
             </div>
-            
+
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-white flex flex-col">
-              
+
               {/* Identity & Form Selection Strip */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -501,8 +529,8 @@ export function ConsentsPage() {
                   <span>Document Viewer</span>
                   <span className="text-slate-400 font-mono lowercase">/consents/{selectedForm.filename}</span>
                 </div>
-                <iframe 
-                  src={`/consents/${encodeURIComponent(selectedForm.filename)}`} 
+                <iframe
+                  src={`/consents/${encodeURIComponent(selectedForm.filename)}`}
                   className="w-full h-full flex-1"
                   title="Consent Form PDF"
                 />
@@ -516,8 +544,8 @@ export function ConsentsPage() {
                     Patient Digital Signature
                   </label>
                   {hasSignature && (
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={clearSignature}
                       disabled={isSaving}
                       className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
@@ -563,7 +591,7 @@ export function ConsentsPage() {
               >
                 Cancel
               </button>
-              
+
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
@@ -613,14 +641,14 @@ export function ConsentsPage() {
                 <X className="size-4" />
               </button>
             </div>
-            
+
             <div id="printable-consent" className="rounded-2xl border border-border/80 bg-white space-y-4 p-5 shadow-xs">
               <div className="text-center border-b border-slate-200 pb-3">
                 <h2 className="font-extrabold text-lg text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h2>
                 <p className="text-xs font-bold text-slate-600">Digital Consent & Legal Agreement</p>
                 <p className="text-[10px] font-mono text-slate-400 mt-1">Record ID: {viewingConsent.id}</p>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
                 <div>
                   <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Patient Name</p>
@@ -639,21 +667,21 @@ export function ConsentsPage() {
                   <p className="font-bold text-emerald-700">{viewingConsent.procedureName}</p>
                 </div>
               </div>
-              
+
               <div className="pt-2 text-[11px] text-slate-600 text-justify space-y-2 leading-relaxed">
                 <p>
-                  I, the undersigned, acknowledge that I have been fully informed regarding the procedure <strong>{viewingConsent.procedureName}</strong>. 
+                  I, the undersigned, acknowledge that I have been fully informed regarding the procedure <strong>{viewingConsent.procedureName}</strong>.
                   The associated risks, benefits, and alternative treatment options have been explained to me in a language I understand (Marathi / English).
                 </p>
                 <p>
-                  I confirm that I have read (or had read to me) the primary consent document (<span className="font-mono">{viewingConsent.pdfFileName}</span>) 
+                  I confirm that I have read (or had read to me) the primary consent document (<span className="font-mono">{viewingConsent.pdfFileName}</span>)
                   and all my questions have been answered to my satisfaction by Dr. Hrishikesh Ghule / Dr. Ashwini Ghule.
                 </p>
                 <p>
                   By affixing my digital signature below, I voluntarily give my formal consent to proceed with the treatment.
                 </p>
               </div>
-              
+
               <div className="pt-6 flex justify-end">
                 <div className="text-center">
                   <div className="h-20 w-48 border-b border-slate-400 flex items-end justify-center mb-1 bg-slate-50/50 rounded-t-lg">
@@ -664,7 +692,7 @@ export function ConsentsPage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
