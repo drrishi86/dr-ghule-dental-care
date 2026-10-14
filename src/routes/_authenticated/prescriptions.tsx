@@ -446,9 +446,9 @@ export function PrescriptionsPage() {
     async function fetchData() {
       try {
         const cloudPts = await syncPatientsFromCloud();
-      const cloudRxs = await syncPrescriptionsFromCloud();
-      const cloudEps = typeof syncEpisodesFromCloud === "function" ? await syncEpisodesFromCloud() : [];
-      const settingsRes = await supabase.from("clinic_settings").select("*");
+        const cloudRxs = await syncPrescriptionsFromCloud();
+        const cloudEps = typeof syncEpisodesFromCloud === "function" ? await syncEpisodesFromCloud() : [];
+        const settingsRes = await supabase.from("clinic_settings").select("*");
 
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setPrescriptions(cloudRxs || []);
@@ -909,8 +909,20 @@ export function PrescriptionsPage() {
 
   const visibleReferenceColumns = formularyColumns.filter((col) => col.showInRxReference);
 
+  // Filter out empty prescriptions & sort strictly by Date (Newest first) and Episode
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-  const filteredPrescriptions = prescriptions.filter((rx) => {
+  const validPrescriptions = useMemo(() => {
+    return prescriptions
+      .filter((rx) => {
+        const hasItems = Array.isArray(rx.items) && rx.items.length > 0;
+        const hasAdvice = Boolean(rx.instructions && rx.instructions.trim().length > 0);
+        // रिकामी प्रिस्क्रिप्शन लेजरमध्ये दिसणार नाही
+        return hasItems || hasAdvice;
+      })
+      .sort((a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+  }, [prescriptions]);
+
+  const filteredPrescriptions = validPrescriptions.filter((rx) => {
     if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(rx.patientId));
     const patName = pat?.name || rx.patientName || "";
@@ -1001,16 +1013,21 @@ export function PrescriptionsPage() {
               ) : filteredPrescriptions.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
-                    No prescriptions recorded yet. Click &quot;+ Create New Prescription&quot; to begin.
+                    No valid prescriptions recorded yet. Click &quot;+ Create New Prescription&quot; to begin.
                   </td>
                 </tr>
               ) : (
-                filteredPrescriptions.map((rx) => {
+                filteredPrescriptions.map((rx, idx) => {
                   const pat = patients.find((p) => String(p.id) === String(rx.patientId));
+                  const matchedEpisode = episodes.find((e) => e.id === rx.episodeId);
+
                   return (
                     <tr key={rx.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">
-                        <div>{rx.date}</div>
+                      <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] text-slate-400 font-bold">#{filteredPrescriptions.length - idx}</span>
+                          <span>{rx.date}</span>
+                        </div>
                         {/* WhatsApp Sent Badge */}
                         {(() => {
                           const waTime = getWhatsAppDispatchTime(`rx_${rx.id}`);
@@ -1025,32 +1042,44 @@ export function PrescriptionsPage() {
                           return null;
                         })()}
                       </td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="inline-block bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 w-fit">
+                      <td className="px-4 py-3.5 font-mono">
+                        <span className="inline-block bg-blue-50 font-bold text-blue-700 px-2 py-0.5 rounded-md border border-blue-100 text-xs">
                           {pat?.registrationId || rx.registrationId || "—"}
                         </span>
-                        {/* Phase 3 Episode ID in Ledger */}
-                        {rx.episodeId && (
-                          <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rx.episodeId}>
-                            {rx.episodeId}
-                          </span>
-                        )}
+                        <div className="mt-1">
+                          {matchedEpisode ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50/80 border border-indigo-200/60 px-1.5 py-0.2 rounded" title={matchedEpisode.chiefComplaint}>
+                              <FolderOpen className="size-2.5" />
+                              <span className="truncate max-w-[140px]">{matchedEpisode.chiefComplaint}</span>
+                            </span>
+                          ) : rx.episodeId ? (
+                            <span className="text-[9px] font-mono text-slate-400 block truncate max-w-[130px]">
+                              {rx.episodeId}
+                            </span>
+                          ) : (
+                            <span className="text-[9px] text-slate-400 italic">Primary Episode</span>
+                          )}
+                        </div>
                       </td>
+                      {/* Avatar Removed: Clean and Direct Patient Details */}
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                            {(pat?.name || rx.patientName || "P").charAt(0).toUpperCase()}
+                        <div className="space-y-0.5">
+                          <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                            {pat?.name || rx.patientName || "Unknown Patient"}
                           </div>
-                          <div>
-                            <div className="font-bold text-slate-900">{pat?.name || rx.patientName || "Unknown Patient"}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">
-                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
-                            </div>
+                          <div className="text-[10px] text-slate-500 font-mono">
+                            {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                            {(pat as any)?.weight ? ` · ${(pat as any).weight} kg` : ""}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={rx.items?.map((i) => i.medicineName).join(", ") || "—"}>
-                        {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
+                      <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs">
+                        <div className="truncate font-semibold text-slate-900" title={rx.items?.map((i) => i.medicineName).join(", ") || "—"}>
+                          {rx.items?.map((i) => i.medicineName).join(", ") || "—"}
+                        </div>
+                        <span className="text-[10px] text-slate-400">
+                          {rx.items?.length || 0} medicine(s) prescribed
+                        </span>
                       </td>
                       <td className="px-4 py-3.5 font-mono font-bold text-indigo-700">
                         {rx.nextVisit || (rx as any).recallPeriod || "No strict recall"}
