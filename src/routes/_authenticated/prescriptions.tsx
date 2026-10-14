@@ -404,20 +404,41 @@ export function PrescriptionsPage() {
     if (pId && typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", pId);
     }
-
     if (pId) {
-      const patEps = episodes.filter(e => String(e.patientId) === String(pId));
-      const activeEp = patEps.find(e => e.status === "Active") ||
-        patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+      const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+      let patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
+      let activeEp = patEps.find(e => e.status === "Active");
+      
+      if (!activeEp && patEps.length > 0) {
+        activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
+      }
+
+      if (!activeEp) {
+        const patObj = patients.find(p => String(p.id) === String(pId));
+        const new1stVisitEp: EpisodeRecord = {
+          id: `ep_1st_${Date.now()}`,
+          patientId: pId,
+          patientName: patObj?.name || "Patient",
+          startDate: patObj?.createdAt || new Date().toISOString(),
+          chiefComplaint: "1st Visit - Initial Consultation",
+          status: "Active"
+        };
+        const updatedEps = [new1stVisitEp, ...safeEps];
+        setEpisodes(updatedEps);
+        try {
+          localStorage.setItem("clinic_episodes_data", JSON.stringify(updatedEps));
+          if (typeof upsertEpisodeToCloud === "function") {
+            upsertEpisodeToCloud(new1stVisitEp);
+          }
+        } catch {}
+        activeEp = new1stVisitEp;
+      }
 
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
-      } else {
-        setCurrentEpisodeId(null);
-        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
       }
-
+      
       const existingTodayId = (typeof getSameDayRecordId === "function")
         ? getSameDayRecordId(currentRxs, pId)
         : getSameDayPrescriptionIdFallback(currentRxs, pId);
@@ -1212,12 +1233,15 @@ export function PrescriptionsPage() {
                         }}
                         className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
                       >
-                        <option value="">-- Legacy / Global File --</option>
-                        {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
+                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                          <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                        )}
+                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
                           <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 35)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
                           </option>
                         ))}
+                        <option value="">-- Legacy / Global File --</option>
                       </select>
                     </div>
                   )}
