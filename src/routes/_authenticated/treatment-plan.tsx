@@ -102,7 +102,7 @@ function TreatmentPlanWrapper() {
   useEffect(() => {
     setIsClient(true);
   }, []);
-  
+
   if (!isClient) {
     return (
       <div className="flex items-center justify-center min-h-[500px]">
@@ -374,7 +374,7 @@ function TreatmentPlanClientOnly() {
           parsed.forEach((t) => foundTeeth.add(String(t)));
         }
       }
-    } catch {}
+    } catch { }
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -394,7 +394,7 @@ function TreatmentPlanClientOnly() {
           });
         }
       }
-    } catch {}
+    } catch { }
     return Array.from(foundTeeth).sort((a, b) => Number(a) - Number(b));
   };
 
@@ -458,12 +458,12 @@ function TreatmentPlanClientOnly() {
     setEditingPlanId(plan.id);
     setSelectedPatientId(plan.patientId);
     setActivePatientId(plan.patientId);
-    
+
     setCurrentEpisodeId(plan.episodeId || null);
     setActiveEpisodeId(plan.episodeId || null);
     try {
       localStorage.setItem("clinic_active_patient_id", plan.patientId);
-    } catch {}
+    } catch { }
 
     setProcedureRows(plan.procedures && plan.procedures.length > 0 ? plan.procedures : [
       { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
@@ -489,11 +489,11 @@ function TreatmentPlanClientOnly() {
     setSelectedPatientId(pId);
     setActivePatientId(pId);
     if (pId) {
-      try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
-      
+      try { localStorage.setItem("clinic_active_patient_id", pId); } catch { }
+
       const patEps = episodes.filter((e) => e.patientId === pId);
-      const activeEp = patEps.find((e) => e.status === "Active") || 
-                       patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+      const activeEp = patEps.find((e) => e.status === "Active") ||
+        patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         setActiveEpisodeId(activeEp.id);
@@ -548,22 +548,22 @@ function TreatmentPlanClientOnly() {
             date: String(p.date || ""),
             procedures: Array.isArray(p.procedures)
               ? p.procedures.map((r: any, idx: number) => ({
-                  id: String(r?.id || `proc_${idx}`),
-                  toothNo: String(r?.toothNo || r?.tooth || ""),
-                  procedure: String(r?.procedure || r?.procedureName || r?.treatmentName || ""),
-                  cost: Number(r?.cost || r?.charges) || 0,
-                }))
+                id: String(r?.id || `proc_${idx}`),
+                toothNo: String(r?.toothNo || r?.tooth || ""),
+                procedure: String(r?.procedure || r?.procedureName || r?.treatmentName || ""),
+                cost: Number(r?.cost || r?.charges) || 0,
+              }))
               : [],
             estimatedTotal: Number(p.estimated_total || 0),
             discount: Number(p.discount || 0),
             finalTreatmentCost: Number(p.final_treatment_cost || 0),
             patientPreferredProcedures: Array.isArray(p.patient_preferred_procedures || p.patientPreferredProcedures)
               ? (p.patient_preferred_procedures || p.patientPreferredProcedures).map((r: any, idx: number) => ({
-                  id: String(r?.id || `pref_${idx}`),
-                  toothNo: String(r?.toothNo || r?.tooth || ""),
-                  procedure: String(r?.procedure || r?.procedureName || r?.treatmentName || ""),
-                  cost: Number(r?.cost || r?.charges) || 0,
-                }))
+                id: String(r?.id || `pref_${idx}`),
+                toothNo: String(r?.toothNo || r?.tooth || ""),
+                procedure: String(r?.procedure || r?.procedureName || r?.treatmentName || ""),
+                cost: Number(r?.cost || r?.charges) || 0,
+              }))
               : undefined,
             patientPreferredEstimatedTotal: Number(p.patient_preferred_estimated_total ?? p.patientPreferredEstimatedTotal ?? p.estimated_total ?? 0),
             patientPreferredDiscount: Number(p.patient_preferred_discount ?? p.patientPreferredDiscount ?? p.discount ?? 0),
@@ -603,7 +603,7 @@ function TreatmentPlanClientOnly() {
           localStorage.removeItem("clinic_auto_open_treatment_plan");
           openNewTreatmentPlan(lockedId || "", treatmentPlans);
         }
-      } catch {}
+      } catch { }
     }
   }, [loading]);
 
@@ -622,7 +622,7 @@ function TreatmentPlanClientOnly() {
     };
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
-    
+
     return () => {
       window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
       window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
@@ -636,10 +636,10 @@ function TreatmentPlanClientOnly() {
     setActivePatientId(patId);
     try {
       localStorage.setItem("clinic_active_patient_id", patId);
-    } catch {}
+    } catch { }
     const patEps = episodes.filter((e) => e.patientId === patId);
-    const activeEp = patEps.find((e) => e.status === "Active") || 
-                     patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+    const activeEp = patEps.find((e) => e.status === "Active") ||
+      patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
     if (activeEp) {
       setCurrentEpisodeId(activeEp.id);
       setActiveEpisodeId(activeEp.id);
@@ -864,9 +864,9 @@ function TreatmentPlanClientOnly() {
       const targetId = patId || selectedPatientId || getActivePatientId() || "";
       if (targetId) {
         setActivePatientId(targetId);
-        try { localStorage.setItem("clinic_active_patient_id", targetId); } catch {}
+        try { localStorage.setItem("clinic_active_patient_id", targetId); } catch { }
       }
-      try { localStorage.setItem("clinic_auto_open_consent", "true"); } catch {}
+      try { localStorage.setItem("clinic_auto_open_consent", "true"); } catch { }
       navigate({ to: "/consents" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_trigger_consent_modal"));
@@ -886,8 +886,21 @@ function TreatmentPlanClientOnly() {
     }
   };
 
+  // Filter out empty treatment plans & sort strictly by Date and Episode
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-  const filteredPlans = treatmentPlans.filter((tp) => {
+  const validPlans = useMemo(() => {
+    return treatmentPlans
+      .filter((tp) => {
+        const hasProposed = Array.isArray(tp.procedures) && tp.procedures.some((p) => (p.procedure || "").trim().length > 0 || (Number(p.cost) || 0) > 0);
+        const hasPreferred = Array.isArray(tp.patientPreferredProcedures) && tp.patientPreferredProcedures.some((p) => (p.procedure || "").trim().length > 0 || (Number(p.cost) || 0) > 0);
+        const hasCost = (Number(tp.estimatedTotal) || 0) > 0 || (Number(tp.finalTreatmentCost) || 0) > 0;
+        // रिकामा प्लॅन लेजरमध्ये दिसणार नाही
+        return hasProposed || hasPreferred || hasCost;
+      })
+      .sort((a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+  }, [treatmentPlans]);
+
+  const filteredPlans = validPlans.filter((tp) => {
     if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(tp.patientId));
     const patName = (pat?.name || tp.patientName || "").toLowerCase();
@@ -953,8 +966,7 @@ function TreatmentPlanClientOnly() {
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-4 py-3.5 w-24">Date</th>
-                <th className="px-4 py-3.5 w-32">Reg ID & Case</th>
-                <th className="px-5 py-3.5">Patient Details</th>
+                <th className="px-5 py-3.5 min-w-[220px]">Patient Profile</th>
                 <th className="px-4 py-3.5">Proposed Plan</th>
                 <th className="px-4 py-3.5">Patient Accepted Plan</th>
                 <th className="px-4 py-3.5 text-right w-24">Est. Total</th>
@@ -965,48 +977,65 @@ function TreatmentPlanClientOnly() {
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
                     Syncing treatment plans from cloud...
                   </td>
                 </tr>
               ) : filteredPlans.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={7} className="px-4 py-12 text-center text-slate-400">
                     No treatment plans created yet. Click &quot;+ Create Treatment Plan&quot; to begin.
                   </td>
                 </tr>
               ) : (
-                filteredPlans.map((plan) => {
+                filteredPlans.map((plan, idx) => {
                   const pat = patients.find((p) => String(p.id) === String(plan.patientId));
                   const planProcs = Array.isArray(plan.procedures) ? plan.procedures : [];
                   const prefProcs = Array.isArray(plan.patientPreferredProcedures) ? plan.patientPreferredProcedures : planProcs;
                   const acceptedCost = plan.patientPreferredFinalCost ?? plan.finalTreatmentCost;
+                  const matchedEpisode = episodes.find((e) => e.id === plan.episodeId);
+
                   return (
                     <tr key={plan.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{plan.date}</td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-blue-700">
-                        <span className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 block w-fit">
-                          {pat?.registrationId || plan.registrationId || "—"}
-                        </span>
-                        {plan.episodeId && (
-                          <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={plan.episodeId}>
-                            {plan.episodeId}
-                          </span>
-                        )}
+                      <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[10px] text-slate-400 font-bold">#{filteredPlans.length - idx}</span>
+                          <span>{plan.date}</span>
+                        </div>
                       </td>
+
+                      {/* Combined Patient Profile (Avatar Removed) */}
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                            {(pat?.name || plan.patientName || "P").charAt(0).toUpperCase()}
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-bold text-slate-900 text-xs sm:text-sm">
+                              {pat?.name || plan.patientName || "Unknown Patient"}
+                            </span>
+                            <span className="text-[11px] text-slate-500 font-medium">
+                              ({pat?.age ? `${pat.age}y` : ""} {pat?.gender ? `· ${pat.gender.charAt(0)}` : ""})
+                            </span>
                           </div>
-                          <div>
-                            <div className="font-bold text-slate-900">{pat?.name || plan.patientName || "Unknown Patient"}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">
-                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
-                            </div>
+
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-1.5 py-0.2 rounded shadow-2xs">
+                              ID: {pat?.registrationId || plan.registrationId || "—"}
+                            </span>
+                            {matchedEpisode ? (
+                              <span className="inline-flex items-center gap-1 text-[9px] font-bold text-indigo-700 bg-indigo-50/80 border border-indigo-200/60 px-1.5 py-0.2 rounded" title={matchedEpisode.chiefComplaint}>
+                                <FolderOpen className="size-2.5" />
+                                <span className="truncate max-w-[130px]">{matchedEpisode.chiefComplaint}</span>
+                              </span>
+                            ) : plan.episodeId ? (
+                              <span className="text-[9px] font-mono text-slate-400 truncate max-w-[120px]">
+                                {plan.episodeId}
+                              </span>
+                            ) : (
+                              <span className="text-[9px] text-slate-400 italic">Primary Episode</span>
+                            )}
                           </div>
                         </div>
                       </td>
+
                       <td className="px-4 py-3.5">
                         <div className="flex flex-wrap gap-1 max-w-xs">
                           {planProcs.map((item: any) => (
