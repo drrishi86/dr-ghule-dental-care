@@ -1,15 +1,76 @@
-// महाराष्ट्रातील आधुनिक व पारंपरिक नावे, मुस्लिम नावे, आडनावे आणि सर्वसमावेशक मेडिकल कंडिशन्स
+// ================= १. क्लिनिकल व दंतवैद्यकीय औषधे (Dental Pharmacopoeia) =================
+export const PHARMA_MEDICINE_MAP: [RegExp, string][] = [
+  // अँटिबायोटिक्स (Antibiotics)
+  [/\b(amoxiclav|augmentin|moxikind cv|amoxyclav|amoxicillin clavulanate|अमोक्सिक्लाव|ऑगमेंटिन)\b/gi, "Tab. Amoxiclav 625mg"],
+  [/\b(amox|amoxicillin|amoxycillin|मोक्स|अमोक्सिसिलिन)\b/gi, "Cap. Amoxicillin 500mg"],
+  [/\b(metrogyl|flagyl|metronidazole|मेट्रोजिल|मेट्रो)\b/gi, "Tab. Metrogyl 400mg"],
+  [/\b(clavam 625|clavam)\b/gi, "Tab. Clavam 625mg"],
+  [/\b(cefixime|zifi|taxim o|झिफाय|टॅक्सिम ओ)\b/gi, "Tab. Cefixime 200mg"],
+  [/\b(dalacin c|clindamycin|क्लिंडामायसिन)\b/gi, "Cap. Clindamycin 300mg"],
+  [/\b(azithromycin|azithral|एझिथ्रोमायसिन|अझिथ्रल)\b/gi, "Tab. Azithral 500mg"],
+
+  // वेदनाशामक व सूज कमी करणारी औषधे (Analgesics & Anti-inflammatory)
+  [/\b(zerodol sp|zerodol s p|झिरोडॉल एसपी|झिरोडोल एसपी)\b/gi, "Tab. Zerodol-SP"],
+  [/\b(zerodol p|zerodol|झिरोडॉल पी)\b/gi, "Tab. Zerodol-P"],
+  [/\b(ketorol dt|ketorol|ketorolac|केटोरॉल डीटी|केटोरॉल)\b/gi, "Tab. Ketorol-DT (Dispersible)"],
+  [/\b(ultracet|tramadol|अल्ट्रासेट)\b/gi, "Tab. Ultracet"],
+  [/\b(combiflam|ibuprofen|कॉम्बीफ्लॅम)\b/gi, "Tab. Combiflam"],
+  [/\b(paracetamol|dolo 650|dolo|डोलो|पॅरासिटामॉल)\b/gi, "Tab. Dolo 650mg"],
+  [/\b(voveran 50|voveran sr|diclofenac|व्होव्हेरान)\b/gi, "Tab. Voveran 50mg"],
+  [/\b(chymoheal|chymoral forte|trypsin chymotrypsin|चायमोराल)\b/gi, "Tab. Chymoral Forte"],
+
+  // ॲन्टॅसिड्स आणि गॅस्ट्रोप्रोटेक्टिव्ह (Antacids & PPIs)
+  [/\b(pantocid dsr|pan d|pantop d|पॅन डी|पॅन्टॉसिड)\b/gi, "Cap. Pan-D (Before Food)"],
+  [/\b(pan 40|pantocid 40|pantoprazole|पॅन ४०)\b/gi, "Tab. Pan 40mg"],
+  [/\b(rantac|ranitidine|रॅन्टक)\b/gi, "Tab. Rantac 150mg"],
+  [/\b(omiz|omeprazole|ओमेझ)\b/gi, "Cap. Omez 20mg"],
+
+  // माउथवॉश आणि गम पेंट (Mouthwashes, Gels & Local Application)
+  [/\b(chlorhexidine|clohex|hexidine|माउथवॉश|क्लोरहेक्सिडिन)\b/gi, "Chlorhexidine 0.2% Mouthwash (10ml twice daily)"],
+  [/\b(betadine gargle|povidone iodine mouthwash)\b/gi, "Betadine 2% Gargle"],
+  [/\b(dologel ct|mucopain|stoma gel|मुकोपेन|डोलोजेल)\b/gi, "Mucopain / Dologel CT (Topical Gel)"],
+  [/\b(thermokind|sensodyne|dentoshine|सेन्सोडाइन)\b/gi, "Sensodyne Rapid Relief Toothpaste"],
+  [/\b(kenacort|triamcinolone oral paste|केनाकॉर्ट)\b/gi, "Kenacort 0.1% Oral Paste"],
+
+  // औषधांच्या वेळा व डोसेस (Frequencies & Dosage Formats)
+  [/\b(divasatoon teen vela|teen vela|thrice a day|tid|तीन वेळा|दिवसातून तीन वेळा)\b/gi, "1-1-1 (TDS) x 3 days"],
+  [/\b(divasatoon don vela|don vela|twice a day|bid|दोन वेळा|दिवसातून दोन वेळा)\b/gi, "1-0-1 (BD) x 3 days"],
+  [/\b(ekch goli|ek vela|once a day|od|एक वेळा|दिवसातून एक वेळ)\b/gi, "1-0-0 (OD) x 3 days"],
+  [/\b(jevananantar|jevan nantar|after food|जेवणानंतर)\b/gi, "After Food"],
+  [/\b(jevanapoorvi|jevana aadhi|empty stomach|before food|जेवणापूर्वी)\b/gi, "Before Food (Empty Stomach)"],
+  [/\b(garaj aslyas|emergency madhe|sos|गरज असल्यास)\b/gi, "SOS (When Needed for Severe Pain)"]
+];
+
+// ================= २. दंतवैद्यकीय निदान व क्लिनिकल संज्ञा (Dental Terminology) =================
+export const DENTAL_CLINICAL_MAP: [RegExp, string][] = [
+  [/\b(route can all|route canal|root can all|rct|आरसीटी|रूट कॅनॉल)\b/gi, "Root Canal Treatment (RCT)"],
+  [/\b(pulp it is|pulpitis|पलपायटिस)\b/gi, "Irreversible Pulpitis"],
+  [/\b(abscess|periapical abscess|pus ahe|पू भरला|सूज आणि पू)\b/gi, "Periapical Abscess with Draining Sinus"],
+  [/\b(gingivitis|bleeding gums|masudyamadhun rakt|हिरड्यातून रक्त)\b/gi, "Generalized Chronic Marginal Gingivitis"],
+  [/\b(periodontitis|halnare daat|हालणारे दात|पायोरिया)\b/gi, "Chronic Generalized Periodontitis"],
+  [/\b(cavity|caries|keed lagli|दात किडला|कीड लागली)\b/gi, "Dental Caries with Enamel/Dentin Breakdown"],
+  [/\b(third molar pain|wisdom tooth|akkal daad|अक्कलदाढ दुखते|अक्कलदाढ)\b/gi, "Impacted Third Molar (Pericoronitis)"],
+  [/\b(attrition|abrasion|ghaslele daat|दात घासले)\b/gi, "Severe Cervical Abrasion / Attrition"],
+  [/\b(scaling|cleaning|teeth cleaning|दात साफ करणे)\b/gi, "Full Mouth Ultrasonic Scaling & Polishing"],
+  [/\b(extraction|daat kadhne|दात काढणे)\b/gi, "Therapeutic Tooth Extraction"],
+  [/\b(filling|composite filling|cement bharne|सिमेंट भरणे)\b/gi, "Composite Resin Restoration (Light Cure)"],
+  [/\b(iopa|x ray|daatacha photo|एक्स रे|आयओपीए)\b/gi, "Digital Diagnostic IOPA Radiograph"],
+  [/\b(complete denture|khatpat daat|बत्तीशी|कवळी)\b/gi, "Complete Acrylic Denture Prosthesis"],
+  [/\b(zirconia crown|cap basavne|कॅप बसवणे|झिर्कोनिया)\b/gi, "Monolithic Zirconia Crown Prosthesis"]
+];
+
+// ================= ३. महाराष्ट्रातील आधुनिक, पारंपरिक, मुस्लिम नावे व आडनावे =================
 export const CONTEMPORARY_NAMES_MAP: [RegExp, string][] = [
-  // ================= ग्रामीण व पारंपरिक मराठी नावे (Rural & Traditional Fixes) =================
-  [/\b(बालासाहेद|बालासाहेब|balasahed|balasaheb)\b/gi, "बाळासाहेब"],
+  // ग्रामीण व बोलभाषेतील दुरुस्त्या
+  [/\b(बालासाहेद|balasahed)\b/gi, "बाळासाहेब"],
   [/\b(शेव|shev)\b/gi, "शिव"],
-  [/\b(रामकिसण|ramkisan|ramkishan)\b/gi, "रामकिशन"],
+  [/\b(रामकिसण|ramkisan)\b/gi, "रामकिशन"],
   [/\b(शमकर|shamkar|sankar)\b/gi, "शंकर"],
-  [/\b(रुगमी|rugmi|rukmi)\b/gi, "रुक्मिणी"],
-  [/\b(पारवती|parvati)\b/gi, "पार्वती"],
+  [/\b(रुगमी|rugmi)\b/gi, "रुक्मिणी"],
+  [/\b(पारवती)\b/gi, "पार्वती"],
   [/\b(नावा देखा चाहता है|नाव देखना चाहता)\b/gi, "नाव पाहायचे आहे"],
 
-  // ================= आधुनिक व ट्रेंडिंग मुलांची नावे (Contemporary Boys) =================
+  // आधुनिक व ट्रेंडिंग मुलांची नावे (Contemporary Boys)
   [/\b(aarav|arav)\b/gi, "Aarav"],
   [/\b(vivaan|viwan|vivan)\b/gi, "Vivaan"],
   [/\b(advik|aadwik|aadvik)\b/gi, "Advik"],
@@ -39,7 +100,7 @@ export const CONTEMPORARY_NAMES_MAP: [RegExp, string][] = [
   [/\b(om|aum)\b/gi, "Om"],
   [/\b(yash)\b/gi, "Yash"],
 
-  // ================= आधुनिक व ट्रेंडिंग मुलींची नावे (Contemporary Girls) =================
+  // आधुनिक व ट्रेंडिंग मुलींची नावे (Contemporary Girls)
   [/\b(aanvi|anvi)\b/gi, "Anvi"],
   [/\b(aaradhya|aradhya)\b/gi, "Aaradhya"],
   [/\b(aadhya|adhya)\b/gi, "Aadhya"],
@@ -65,7 +126,7 @@ export const CONTEMPORARY_NAMES_MAP: [RegExp, string][] = [
   [/\b(shreya)\b/gi, "Shreya"],
   [/\b(tanvi)\b/gi, "Tanvi"],
 
-  // ================= लोकप्रिय पुरुष व महिला नावे (Young & Adult Men/Women) =================
+  // लोकप्रिय पुरुष व महिला नावे (Young & Adult Men/Women)
   [/\b(dnyaneshwar|dnyanesh|the nation war|the nation)\b/gi, "Dnyaneshwar"],
   [/\b(tukaram|to karam)\b/gi, "Tukaram"],
   [/\b(pandharinath)\b/gi, "Pandharinath"],
@@ -123,7 +184,7 @@ export const CONTEMPORARY_NAMES_MAP: [RegExp, string][] = [
   [/\b(swati)\b/gi, "Swati"],
   [/\b(archana)\b/gi, "Archana"],
 
-  // ================= आधुनिक व पारंपरिक मुस्लिम नावे (Muslim Community Names) =================
+  // आधुनिक व पारंपरिक मुस्लिम नावे (Muslim Community Names)
   [/\b(ayaan|ayan)\b/gi, "Ayaan"],
   [/\b(zaid|zayd)\b/gi, "Zaid"],
   [/\b(arham)\b/gi, "Arham"],
@@ -160,7 +221,7 @@ export const CONTEMPORARY_NAMES_MAP: [RegExp, string][] = [
   [/\b(tabassum)\b/gi, "Tabassum"],
   [/\b(sajida)\b/gi, "Sajida"],
 
-  // ================= आडनावे (Surnames) =================
+  // आडनावे (Surnames)
   [/\b(munde|mundhe|monde)\b/gi, "Munde"],
   [/\b(phad|fad)\b/gi, "Phad"],
   [/\b(karad)\b/gi, "Karad"],
@@ -198,7 +259,7 @@ export const CONTEMPORARY_NAMES_MAP: [RegExp, string][] = [
   [/\b(khan)\b/gi, "Khan"]
 ];
 
-// ================= सर्वसमावेशक सिस्टेमिक मेडिकल हिस्ट्री डिक्शनरी =================
+// ================= ४. सर्वसमावेशक सिस्टेमिक मेडिकल हिस्ट्री डिक्शनरी =================
 export const COMPREHENSIVE_MEDICAL_MAP: [RegExp, string][] = [
   // कार्डिओव्हॅस्क्युलर (हार्ट व बीपी)
   [/\b(bp|bp ahe|blood pressure|high bp|high blood pressure|hypertension)\b/gi, "Hypertension (HTN)"],
@@ -258,13 +319,26 @@ export const COMPREHENSIVE_MEDICAL_MAP: [RegExp, string][] = [
 
 export function applyMaharashtraOpdLexicon(text: string): string {
   let processed = text;
-  // १. कंटेम्पररी नावे व आडनावे दुरुस्ती
+  
+  // १. औषधे आणि डोसेस (Dental Medicines)
+  for (const [pattern, replacement] of PHARMA_MEDICINE_MAP) {
+    processed = processed.replace(pattern, replacement);
+  }
+
+  // २. क्लिनिकल संज्ञा व आजार (Procedures)
+  for (const [pattern, replacement] of DENTAL_CLINICAL_MAP) {
+    processed = processed.replace(pattern, replacement);
+  }
+
+  // ३. कंटेम्पररी नावे व आडनावे (All Regional Names & Surnames)
   for (const [pattern, replacement] of CONTEMPORARY_NAMES_MAP) {
     processed = processed.replace(pattern, replacement);
   }
-  // २. सर्वसमावेशक सिस्टेमिक मेडिकल हिस्ट्री दुरुस्ती
+
+  // ४. सिस्टेमिक आजार (All Systemic Medical Conditions)
   for (const [pattern, replacement] of COMPREHENSIVE_MEDICAL_MAP) {
     processed = processed.replace(pattern, replacement);
   }
+
   return processed;
 }
