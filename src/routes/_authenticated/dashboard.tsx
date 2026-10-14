@@ -23,6 +23,8 @@ import {
   ArrowRight,
   Send,
   ExternalLink,
+  Cake,
+  Gift
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -66,7 +68,6 @@ const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
-
 const CLINIC_UPI_ID = "9067801333@upi";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
@@ -200,6 +201,41 @@ export function DashboardView() {
     window.addEventListener("clinic_appointments_changed", fetchDashboardData);
     return () => window.removeEventListener("clinic_appointments_changed", fetchDashboardData);
   }, []);
+
+  // ================= 🎂 AUTOFETCH TODAY'S BIRTHDAYS (DD-MM-YYYY) =================
+  const todayBirthdays = useMemo(() => {
+    const curMonth = todayObj.getMonth() + 1; // 1-12
+    const curDate = todayObj.getDate(); // 1-31
+
+    return patients.filter((p) => {
+      const dobRaw = (p as any).dob || (p as any).dateOfBirth || (p as any).birthDate;
+      if (!dobRaw || typeof dobRaw !== "string") return false;
+
+      const trimmed = dobRaw.trim();
+      // Match DD-MM-YYYY or DD/MM/YYYY
+      const dmy = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (dmy) {
+        return Number(dmy[1]) === curDate && Number(dmy[2]) === curMonth;
+      }
+      // Match YYYY-MM-DD
+      const ymd = trimmed.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+      if (ymd) {
+        return Number(ymd[3]) === curDate && Number(ymd[2]) === curMonth;
+      }
+      return false;
+    });
+  }, [patients, todayObj]);
+
+  const handleSendBirthdayWhatsApp = (p: Patient) => {
+    const cleanPhone = (p.mobile || "").replace(/\D/g, "").slice(-10);
+    const regId = (p as any).reg_number || p.registrationId || "REG-PATIENT";
+    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\n🎂 *Happy Birthday, ${p.name}!* 🎉\n\nWishing you a wonderful day filled with joy, good health, and countless happy smiles! Thank you for being a valued part of our clinic family.\n\nKeep smiling brightly!\n*Warm Regards,*\n*Dr. Hrishikesh Ghule & Team*\nTathagat Chowk, Ambajogai · 📞 9067801333`;
+    
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
 
   const todayAppointments = useMemo(() => {
     return appointments.filter(
@@ -344,7 +380,6 @@ export function DashboardView() {
     const targetMs = new Date(item.date).getTime();
     return nowMs > targetMs + ONE_WEEK_MS;
   };
-
   const isFollowUpInGrace = (item: AppointmentRecord) => {
     if (isFollowUpVisited(item) || !item.date) return false;
     const targetMs = new Date(item.date).getTime();
@@ -355,7 +390,6 @@ export function DashboardView() {
   const missedFollowUps = allFollowUps.filter((f) => isFollowUpMissed(f));
   const graceFollowUps = allFollowUps.filter((f) => isFollowUpInGrace(f));
   const visitedFollowUps = allFollowUps.filter((f) => isFollowUpVisited(f));
-
   const followUpCountByDate = allFollowUps.reduce((acc, item) => {
     if (item.date) {
       acc[item.date] = (acc[item.date] || 0) + 1;
@@ -382,7 +416,6 @@ export function DashboardView() {
       setCalMonth((m) => m - 1);
     }
   };
-
   const handleNextMonth = () => {
     if (calMonth === 11) {
       setCalMonth(0);
@@ -391,7 +424,6 @@ export function DashboardView() {
       setCalMonth((m) => m + 1);
     }
   };
-
   const handleGoToToday = () => {
     const now = new Date();
     setCalMonth(now.getMonth());
@@ -463,24 +495,19 @@ export function DashboardView() {
     const dueAmt = Number(pat.outstandingBalance || 0);
     const regId = pat.registrationId || "—";
     const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmt}&cu=INR&tn=${encodeURIComponent(`${regId}-DUE`)}`;
-
     const message = `*Dr. Ghule Dental Care & Root Canal Centre*
 *PATIENT STATEMENT & PAYMENT REMINDER*
 ---------------------------------------
 👤 *Dear ${pat.name}* (Reg ID: ${regId}),
-
 Greetings from Dr. Ghule Dental Care. This is a gentle reminder regarding the outstanding balance for your dental treatment:
-
 💵 *Pending Due Amount:* ₹${dueAmt.toLocaleString("en-IN")}
 ✅ *Total Paid to Date:* ₹${Number(pat.totalPaid || 0).toLocaleString("en-IN")}
 ---------------------------------------
 📲 *Pay Online via UPI / PhonePe / GPay:*
 ${upiLink}
 (UPI ID: ${CLINIC_UPI_ID})
-
 For any receipt inquiries or appointments, please contact our helpline.
 📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
-
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
@@ -616,6 +643,7 @@ For any receipt inquiries or appointments, please contact our helpline.
     } catch {}
     navigate({ to: "/appointments" });
   };
+
   return (
     <div className="space-y-4 font-sans max-w-full overflow-x-hidden">
       {/* 1. TOP EXECUTIVE HEADER */}
@@ -631,7 +659,7 @@ For any receipt inquiries or appointments, please contact our helpline.
           </h1>
         </div>
         
-        {/* Vertical Action Buttons Layout */}
+        {/* Action Buttons */}
         <div className="flex flex-col gap-2 w-full sm:w-auto">
           <button
             type="button"
@@ -662,6 +690,58 @@ For any receipt inquiries or appointments, please contact our helpline.
           </button>
         </div>
       </div>
+
+      {/* 🌟 2. NEW PROMINENT DESK: TODAY'S PATIENT BIRTHDAYS (AUTOFETCH) */}
+      {todayBirthdays.length > 0 && (
+        <div className="rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50/70 via-pink-50/50 to-amber-50/40 p-4 shadow-sm animate-in fade-in slide-in-from-top-1">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-100 pb-2.5">
+            <div className="flex items-center gap-2.5">
+              <div className="size-8 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-xs">
+                <Cake className="size-4 animate-bounce" />
+              </div>
+              <div>
+                <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                  <span>Today's Patient Birthdays</span>
+                  <span className="text-[10px] font-black px-2 py-0.2 rounded-full bg-rose-600 text-white">
+                    {todayBirthdays.length}
+                  </span>
+                </h3>
+                <p className="text-[10px] text-slate-500 font-medium">
+                  Auto-detected from verified registration records (DD-MM-YYYY)
+                </p>
+              </div>
+            </div>
+            <span className="text-[10px] font-bold text-rose-700 bg-white/80 px-2.5 py-1 rounded-full border border-rose-200 shadow-2xs">
+              🎉 Send instant WhatsApp Greetings
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-3">
+            {todayBirthdays.map((pt) => (
+              <div
+                key={pt.id}
+                className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-rose-100 shadow-2xs flex items-center justify-between gap-2.5 hover:border-rose-300 transition-all"
+              >
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-slate-900 truncate">{pt.name}</h4>
+                  <p className="text-[10px] font-mono text-slate-400 truncate">
+                    ID: {(pt as any).reg_number || pt.registrationId} {pt.age ? `· ${pt.age} yrs` : ""}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleSendBirthdayWhatsApp(pt)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-xs hover:scale-105 active:scale-95 transition cursor-pointer shrink-0"
+                >
+                  <WhatsAppIcon className="size-3" />
+                  <span>Wish</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* DASHBOARD ALERTS: LAB TRACKER */}
       {(overdueLabOrders.length > 0 || tomorrowLabOrders.length > 0) && (
@@ -707,7 +787,7 @@ For any receipt inquiries or appointments, please contact our helpline.
         </div>
       )}
 
-      {/* 2. COMPACT KPI SUMMARY STRIP */}
+      {/* 3. COMPACT KPI SUMMARY STRIP */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div onClick={() => { localStorage.setItem("clinic_auto_open_registration", "true"); navigate({ to: "/registration" }); }} className="group bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs hover:shadow-sm hover:border-sky-300 transition-all cursor-pointer flex flex-col justify-between">
           <div className="flex items-center justify-between">
@@ -742,7 +822,7 @@ For any receipt inquiries or appointments, please contact our helpline.
         </div>
       </div>
 
-      {/* 3. NAVIGATION TABS */}
+      {/* 4. NAVIGATION TABS */}
       <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/70 p-1.5 rounded-xl border border-slate-200 w-full overflow-x-auto scrollbar-none">
         <button
           onClick={() => setActiveDashboardTab("todayAndCollection")}

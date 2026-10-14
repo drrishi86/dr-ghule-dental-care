@@ -9,7 +9,8 @@ import {
   Calendar,
   HeartHandshake,
   Star,
-  ExternalLink
+  ExternalLink,
+  Cake
 } from "lucide-react";
 import { Patient, getLocalPatients } from "@/lib/clinicStore";
 
@@ -120,6 +121,9 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
       case "google_review":
         return `*${CLINIC_NAME}*\n\nDear *${name}*,\nThank you for visiting Dr. Ghule Dental Care! Your feedback helps us continually elevate patient care standards.\n\nPlease take a moment to share your 5-star experience on our official Google Business page:\n⭐ ${GOOGLE_REVIEW_LINK}\n\nWe truly appreciate your support!`;
 
+      case "happy_birthday":
+        return `*${CLINIC_NAME}*\n\n🎂 *Happy Birthday, Dear ${name}!* 🎉\n\nWishing you joy, vitality, and beautiful healthy smiles on your special day! Thank you for placing your trust in Dr. Ghule Dental Care.\n\nKeep smiling brightly!\n*Warm Regards,*\n*Dr. Hrishikesh Ghule & Team*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
+
       case "recall_wa":
         return `*${CLINIC_NAME}*\n\nDear *${name}*,\nChecking in after your recent dental procedure. We trust you are healing comfortably without pain. Reach out if you need anything: 📞 ${CLINIC_PHONE}`;
 
@@ -154,6 +158,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
       { key: "cleared_receipt", label: "Zero-Due Clearance Receipt", desc: "Settled payment voucher with GST exemption tag" },
     ],
     retention: [
+      { key: "happy_birthday", label: "🎂 Birthday Greetings", badge: "Special", desc: "Personalized clinic birthday wishes & blessing" },
       { key: "google_review", label: "Google 5-Star Review", badge: "Mandatory", desc: "Official direct Google review link" },
       { key: "treatment_complete", label: "Treatment Completion Pass", desc: "Procedure discharge note & oral care advice" },
       { key: "recall_wa", label: "Post-Op Clinical Recall", desc: "Post-treatment comfort & recovery check" },
@@ -162,9 +167,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
   };
 
   return (
-    // वरची पातळी स्थिर ठेवण्यासाठी items-start आणि निश्चित वरचे पॅडिंग (pt-16 sm:pt-20)
     <div className="fixed inset-0 z-[1000] flex items-start justify-center pt-16 sm:pt-20 bg-slate-950/70 backdrop-blur-xs p-4 font-sans select-none">
-      {/* निश्चित रुंदीची व वरची पातळी लॉक असलेली विंडो */}
       <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
         
         {/* ULTRA-CLEAN HEADER */}
@@ -241,10 +244,10 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
           </div>
         </div>
 
-        {/* सर्व टॅब्ससाठी निश्चित उंची (Uniform Fixed Height: h-[250px]) - कोणतीही वर-खाली हालचाल नाही */}
-        <div className="p-5 bg-slate-50/50 h-[250px] overflow-hidden flex flex-col justify-center">
+        {/* UNIFORM VIEWPORT GRID */}
+        <div className="p-5 bg-slate-50/50 h-[260px] overflow-y-auto no-scrollbar flex flex-col justify-start">
           {!currentPatient ? (
-            <div className="text-center text-slate-400 text-xs font-medium">
+            <div className="text-center text-slate-400 text-xs font-medium py-12">
               Please select an active patient from the header dropdown to proceed.
             </div>
           ) : (
@@ -267,7 +270,11 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xs font-bold text-slate-900 truncate">{item.label}</span>
                         {item.badge && (
-                          <span className="text-[9px] font-black px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300">
+                          <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${
+                            item.badge === "Special" 
+                              ? "bg-pink-100 text-pink-900 border-pink-300" 
+                              : "bg-amber-100 text-amber-900 border-amber-300"
+                          }`}>
                             {item.badge}
                           </span>
                         )}
