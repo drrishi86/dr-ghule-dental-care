@@ -52,6 +52,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPageWrapper,
@@ -341,6 +342,8 @@ function BillingClientOnly() {
   const [fastCollectAmount, setFastCollectAmount] = useState<number | "">("");
   const [fastCollectMode, setFastCollectMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("UPI");
   const [fastCollectDate, setFastCollectDate] = useState("");
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
+  const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
 
   useEffect(() => {
     const today = new Date().toISOString().split("T")[0];
@@ -1527,9 +1530,21 @@ function BillingClientOnly() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => sendInvoiceWhatsApp(bill)}
-                            title="Share Invoice via WhatsApp"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer shadow-2xs"
+                            onClick={() => {
+                              const targetPat = Array.isArray(patients)
+                                ? patients.find((p) => p && String(p.id) === String(bill.patientId))
+                                : undefined;
+                              if (targetPat) {
+                                setActivePatientId(targetPat.id);
+                                localStorage.setItem("clinic_active_patient_id", targetPat.id);
+                                setUniversalWaPatient(targetPat);
+                                setIsUniversalWaOpen(true);
+                              } else {
+                                alert("Patient profile not found.");
+                              }
+                            }}
+                            title="Open Centralized WhatsApp Dispatch Hub"
+                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer shadow-2xs hover:scale-105"
                           >
                             <WhatsAppIcon className="size-3.5" />
                           </button>
@@ -2235,6 +2250,15 @@ function BillingClientOnly() {
           </div>
         </div>
       )}
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => {
+          setIsUniversalWaOpen(false);
+          setUniversalWaPatient(null);
+        }}
+        patient={universalWaPatient}
+      />
     </div>
   );
 }
