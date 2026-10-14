@@ -71,7 +71,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
 
   const launchWhatsApp = (rawMessage: string, typeKey: string) => {
     if (!currentPatient?.mobile) {
-      alert("Patient mobile number not available.");
+      alert("रुग्णाचा मोबाईल नंबर उपलब्ध नाही.");
       return;
     }
     const cleanMobile = currentPatient.mobile.replace(/\D/g, "").slice(-10);
@@ -162,12 +162,13 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 font-sans select-none">
-      {/* ZERO-SCROLL COMPACT WORKSPACE */}
+    // वरची पातळी स्थिर ठेवण्यासाठी items-start आणि निश्चित वरचे पॅडिंग (pt-16 sm:pt-20)
+    <div className="fixed inset-0 z-[1000] flex items-start justify-center pt-16 sm:pt-20 bg-slate-950/70 backdrop-blur-xs p-4 font-sans select-none">
+      {/* निश्चित रुंदीची व वरची पातळी लॉक असलेली विंडो */}
       <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
         
         {/* ULTRA-CLEAN HEADER */}
-        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800">
+        <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="size-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
               <MessageCircle className="size-4" />
@@ -186,7 +187,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
         </div>
 
         {/* COMPACT ACTIVE PATIENT SELECTOR */}
-        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 text-xs">
+        <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 text-xs shrink-0">
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <User className="size-3.5 text-slate-400 shrink-0" />
             <select
@@ -215,8 +216,8 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
           )}
         </div>
 
-        {/* SLEEK TAB PILLS */}
-        <div className="flex items-center justify-between px-5 py-2 bg-white border-b border-slate-200/80">
+        {/* FIXED HORIZONTAL TAB PILLS */}
+        <div className="flex items-center justify-between px-5 py-2 bg-white border-b border-slate-200/80 shrink-0">
           <div className="flex items-center gap-1.5">
             {TABS.map((tab) => {
               const Icon = tab.icon;
@@ -240,10 +241,10 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
           </div>
         </div>
 
-        {/* 2×2 FIT-IN-VIEWPORT GRID (NO SCROLL REQUIRED) */}
-        <div className="p-5 bg-slate-50/50">
+        {/* सर्व टॅब्ससाठी निश्चित उंची (Uniform Fixed Height: h-[250px]) - कोणतीही वर-खाली हालचाल नाही */}
+        <div className="p-5 bg-slate-50/50 h-[250px] overflow-hidden flex flex-col justify-center">
           {!currentPatient ? (
-            <div className="py-12 text-center text-slate-400 text-xs font-medium">
+            <div className="text-center text-slate-400 text-xs font-medium">
               Please select an active patient from the header dropdown to proceed.
             </div>
           ) : (
@@ -256,7 +257,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                 return (
                   <div
                     key={item.key}
-                    className={`p-3.5 rounded-xl border flex flex-col justify-between transition-all ${
+                    className={`p-3 rounded-xl border flex flex-col justify-between transition-all ${
                       sent
                         ? "bg-emerald-50/70 border-emerald-300"
                         : "bg-white border-slate-200 hover:border-slate-300 shadow-2xs"
@@ -271,10 +272,10 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                           </span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 leading-snug line-clamp-2">{item.desc}</p>
+                      <p className="text-[10px] text-slate-500 leading-snug line-clamp-1">{item.desc}</p>
                     </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-100/80 mt-2">
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100/80 mt-1.5">
                       <div>
                         {sent ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full">
@@ -289,7 +290,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                       <button
                         type="button"
                         onClick={() => launchWhatsApp(msg, item.key)}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 ${
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 ${
                           sent
                             ? "bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300"
                             : "bg-emerald-600 hover:bg-emerald-700 text-white"
@@ -308,7 +309,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
         </div>
 
         {/* ULTRA-MINIMAL FOOTER */}
-        <div className="px-5 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400">
+        <div className="px-5 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
           <span>Dr. Ghule Dental Care & Root Canal Centre · Automated WA Hub</span>
           <button
             type="button"
