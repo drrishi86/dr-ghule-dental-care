@@ -691,7 +691,22 @@ Thank you for trusting Dr. Ghule Dental Care!
       return;
     }
 
-    const nextRegId = editingPatient ? editingPatient.registrationId : generateRegistrationId();
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const prefix = `${year}-${month}-`;
+    let maxRegNum = 0;
+    if (Array.isArray(patients)) {
+      patients.forEach((p: any) => {
+        const rId = String(p?.registrationId || p?.reg_number || "");
+        if (rId.startsWith(prefix)) {
+          const n = parseInt(rId.replace(prefix, ""), 10);
+          if (!isNaN(n) && n > maxRegNum) maxRegNum = n;
+        }
+      });
+    }
+    const calculatedRegId = `${prefix}${String(maxRegNum + 1).padStart(4, "0")}`;
+    const nextRegId = editingPatient ? editingPatient.registrationId : calculatedRegId;
     const consultFee = waiveConsultation ? 0 : consultationFee;
     const iopaTotal = waiveIopa ? 0 : iopaCount * 200;
     const treatCharges = waiveTreatment ? 0 : treatmentCharges;
@@ -1905,7 +1920,23 @@ Thank you for trusting Dr. Ghule Dental Care!
                   <div className="flex items-center gap-2">
                     <span>New Patient Registration</span>
                     <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-black border border-blue-200">
-                      {editingPatient ? editingPatient.registrationId : generateRegistrationId()}
+                      {editingPatient ? editingPatient.registrationId : (() => {
+                        const now = new Date();
+                        const year = now.getFullYear();
+                        const month = String(now.getMonth() + 1).padStart(2, "0");
+                        const prefix = `${year}-${month}-`;
+                        let maxNum = 0;
+                        if (Array.isArray(patients)) {
+                          patients.forEach((p: any) => {
+                            const rId = String(p?.registrationId || p?.reg_number || "");
+                            if (rId.startsWith(prefix)) {
+                              const n = parseInt(rId.replace(prefix, ""), 10);
+                              if (!isNaN(n) && n > maxNum) maxNum = n;
+                            }
+                          });
+                        }
+                        return `${prefix}${String(maxNum + 1).padStart(4, "0")}`;
+                      })()}
                     </span>
                   </div>
                 )}
