@@ -66,7 +66,7 @@ const generateRegistrationId = (existingPatients: any[] = []) => {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const prefix = `${year}-${month}-`;
-  
+
   let max = 0;
   if (Array.isArray(existingPatients)) {
     existingPatients.forEach((p) => {
@@ -652,8 +652,8 @@ export function RegistrationPage() {
       return;
     }
 
-    const nextRegId = editingPatient 
-      ? (editingPatient.registrationId || (editingPatient as any).reg_number) 
+    const nextRegId = editingPatient
+      ? (editingPatient.registrationId || (editingPatient as any).reg_number)
       : generateRegistrationId(patients);
 
     const consultFee = waiveConsultation ? 0 : consultationFee;
@@ -1175,9 +1175,9 @@ export function RegistrationPage() {
                               {/* ✅ थेट सेंट्रल हब ट्रॅकरसह जोडलेले Gratitude बटण */}
                               <button
                                 type="button"
-                                onClick={() => handleSendReferralGratitudeWhatsApp(p.id, p.name, refRole, rawDocName)}
+                                onClick={() => openUniversalWhatsAppForPatient(p)}
                                 className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-md px-2 py-0.5 cursor-pointer shadow-2xs transition hover:scale-105"
-                                title={`Forward Thank-You Gratitude to ${rawDocName} via WhatsApp`}
+                                title={`Open Central WhatsApp Hub for ${rawDocName}`}
                               >
                                 <WhatsAppIcon className="size-3" />
                                 <span>Send Gratitude</span>
@@ -1398,9 +1398,13 @@ export function RegistrationPage() {
                     {(viewingPatientProfile as any).doctorName && (
                       <button
                         type="button"
-                        onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.id, viewingPatientProfile.name, (viewingPatientProfile as any).referredBy || "Doctor", (viewingPatientProfile as any).doctorName)}
+                        onClick={() => {
+                          const target = viewingPatientProfile;
+                          setViewingPatientProfile(null);
+                          openUniversalWhatsAppForPatient(target);
+                        }}
                         className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
-                        title="Send Direct Referral Gratitude via WhatsApp"
+                        title="Open Central WhatsApp Hub for Referral Gratitude"
                       >
                         <WhatsAppIcon className="size-3" />
                         <span>Send Gratitude</span>
