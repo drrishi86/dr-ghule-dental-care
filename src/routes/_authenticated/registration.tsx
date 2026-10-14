@@ -75,7 +75,7 @@ const generateRegistrationId = (existingPatients: any[] = []) => {
         const numStr = regId.replace(prefix, "").trim();
         const num = parseInt(numStr, 10);
         // ५००० पेक्षा कमी असलेलाच खरा सिक्वेन्स मानला जाईल
-        if (!isNaN(num) && num < 5000 && num > max) {
+        if (!isNaN(num) && num < 100 && num > max) {
           max = num;
         }
       }
