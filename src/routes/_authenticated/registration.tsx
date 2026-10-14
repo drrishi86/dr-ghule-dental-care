@@ -66,7 +66,7 @@ const generateRegistrationId = (existingPatients: any[] = []) => {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const prefix = `${year}-${month}-`;
-
+  
   let max = 0;
   if (Array.isArray(existingPatients)) {
     existingPatients.forEach((p) => {
@@ -126,7 +126,7 @@ export function RegistrationPage() {
       const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
       return saved ? JSON.parse(saved) : [];
     } catch {
-      return [];
+      return {};
     }
   });
 
@@ -385,7 +385,7 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  // ✅ Gratitude Message: Central WhatsApp Hub मध्ये थेट Auto-Tick नोंद होते
+  // ✅ Central WhatsApp Hub सह थेट जोडलेले Gratitude फंक्शन
   const handleSendReferralGratitudeWhatsApp = (patientId: string, patientName: string, refType: string, refDoctorName?: string) => {
     const targetEntity = refType === "Doctor"
       ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
@@ -396,19 +396,15 @@ export function RegistrationPage() {
       phone: "+91 90678 01333"
     });
 
-    // सेंट्रल हबमध्ये थेट ऑटो-टिक नोंदवणे
     try {
-      const pId = patientId || (patients.find(p => p.name === patientName)?.id) || "";
-      if (pId) {
-        const raw = localStorage.getItem("clinic_wa_dispatch_records");
-        const records = raw ? JSON.parse(raw) : {};
-        const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-        records[`${pId}_referral_gratitude`] = timestamp;
-        localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
-        window.dispatchEvent(new Event("storage"));
-      }
+      const raw = localStorage.getItem("clinic_wa_dispatch_records");
+      const records = raw ? JSON.parse(raw) : {};
+      const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+      records[`${patientId}_referral_gratitude`] = timestamp;
+      localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
+      window.dispatchEvent(new Event("storage"));
     } catch (e) {
-      console.error(e);
+      console.error("Failed to sync gratitude dispatch:", e);
     }
 
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
@@ -652,8 +648,8 @@ export function RegistrationPage() {
       return;
     }
 
-    const nextRegId = editingPatient
-      ? (editingPatient.registrationId || (editingPatient as any).reg_number)
+    const nextRegId = editingPatient 
+      ? (editingPatient.registrationId || (editingPatient as any).reg_number) 
       : generateRegistrationId(patients);
 
     const consultFee = waiveConsultation ? 0 : consultationFee;
@@ -861,7 +857,7 @@ export function RegistrationPage() {
 
   return (
     <div className="space-y-6 font-sans text-xs">
-      {/* 1. TOP EXECUTIVE BANNER & QUICK ACTIONS */}
+      {/* 1. TOP EXECUTIVE BANNER & CLEAN HEADER ACTIONS */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -889,27 +885,6 @@ export function RegistrationPage() {
           >
             <FolderPlus className="size-3.5 shrink-0" />
             <span>Returning Case/New Episode</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openFollowUp()}
-            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <CalendarCheck className="size-3.5 shrink-0" />
-            <span>Schedule Follow Up</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              navigate({ to: "/billing" });
-              setTimeout(() => {
-                window.dispatchEvent(new Event("clinic_trigger_billing_modal"));
-              }, 100);
-            }}
-            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <Receipt className="size-3.5 shrink-0" />
-            <span>Open Master Bill</span>
           </button>
         </div>
       </div>
@@ -1172,12 +1147,11 @@ export function RegistrationPage() {
                               <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
                                 Ref: {refRole === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
                               </span>
-                              {/* ✅ थेट सेंट्रल हब ट्रॅकरसह जोडलेले Gratitude बटण */}
                               <button
                                 type="button"
-                                onClick={() => openUniversalWhatsAppForPatient(p)}
+                                onClick={() => handleSendReferralGratitudeWhatsApp(p.id, p.name, refRole, rawDocName)}
                                 className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-md px-2 py-0.5 cursor-pointer shadow-2xs transition hover:scale-105"
-                                title={`Open Central WhatsApp Hub for ${rawDocName}`}
+                                title={`Forward Thank-You Gratitude to ${rawDocName} via WhatsApp`}
                               >
                                 <WhatsAppIcon className="size-3" />
                                 <span>Send Gratitude</span>
@@ -1249,7 +1223,6 @@ export function RegistrationPage() {
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          {/* थेट नवीन Universal WhatsApp Hub उघडणारे बटण */}
                           <button
                             type="button"
                             onClick={() => openUniversalWhatsAppForPatient(p)}
@@ -1398,13 +1371,9 @@ export function RegistrationPage() {
                     {(viewingPatientProfile as any).doctorName && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const target = viewingPatientProfile;
-                          setViewingPatientProfile(null);
-                          openUniversalWhatsAppForPatient(target);
-                        }}
+                        onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.id, viewingPatientProfile.name, (viewingPatientProfile as any).referredBy || "Doctor", (viewingPatientProfile as any).doctorName)}
                         className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
-                        title="Open Central WhatsApp Hub for Referral Gratitude"
+                        title="Send Direct Referral Gratitude via WhatsApp"
                       >
                         <WhatsAppIcon className="size-3" />
                         <span>Send Gratitude</span>
@@ -1445,7 +1414,6 @@ export function RegistrationPage() {
                   );
                 })()}
               </div>
-
               {/* EPISODES OF CARE HUB */}
               <div className="pt-3 border-t border-slate-100">
                 <div className="flex items-center justify-between mb-2">
@@ -1484,7 +1452,6 @@ export function RegistrationPage() {
                 </div>
               </div>
             </div>
-
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <button
@@ -1834,7 +1801,7 @@ export function RegistrationPage() {
                     type="date"
                     value={dob}
                     onChange={(e) => handleDobChange(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
