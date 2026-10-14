@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { Mic, MicOff, Languages, Loader2, AlertCircle } from "lucide-react";
 import { applyMaharashtraOpdLexicon } from "@/lib/maharashtraOpdLexicon";
+import { parseMultiFieldVoiceInput } from "@/lib/smartVoiceParser";
 
 const WORD_TO_DIGIT_MAP: Record<string, string> = {
   zero: "0", oh: "0", one: "1", won: "1", two: "2", to: "2", too: "2",
@@ -65,7 +66,6 @@ function parseSpokenPhoneToDigits(spokenText: string): string {
   return result.replace(/\D/g, "").slice(0, 10);
 }
 
-// डिव्हाइसनुसार योग्य ऑडिओ फॉरमॅट निवडणे (Safari / iOS / Chrome सुसंगतता)
 function getSupportedMimeType(): string | undefined {
   if (typeof window === "undefined" || !window.MediaRecorder) return undefined;
   const types = [
@@ -114,7 +114,6 @@ export function GlobalVoiceTyping() {
     setTimeout(() => setStatusMessage(null), duration);
   };
 
-  // ऑफलाइन फॉलबॅक (Web Speech API)
   const runOfflineFallback = () => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -159,7 +158,6 @@ export function GlobalVoiceTyping() {
   };
 
   const startRecording = async () => {
-    // जर इंटरनेट नसेल तर थेट ऑफलाइन फॉलबॅक वापरणे
     if (!navigator.onLine) {
       runOfflineFallback();
       return;
@@ -195,9 +193,7 @@ export function GlobalVoiceTyping() {
   };
 
   const stopRecording = () => {
-    if (isFallbackRunningRef.current) {
-      return;
-    }
+    if (isFallbackRunningRef.current) return;
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
@@ -212,7 +208,7 @@ export function GlobalVoiceTyping() {
       formData.append("language", lang);
 
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 10000); // १० सेकंद टाइमआऊट
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
 
       const res = await fetch("/api/transcribe", {
         method: "POST",
@@ -222,9 +218,7 @@ export function GlobalVoiceTyping() {
 
       clearTimeout(timeoutId);
 
-      if (!res.ok) {
-        throw new Error(`API error ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`API error ${res.status}`);
 
       const data = await res.json();
       const rawText = data.text?.trim() || "";
@@ -240,7 +234,89 @@ export function GlobalVoiceTyping() {
     }
   };
 
+  // इनपुट व्हॅल्यू अचूकपणे सेट करण्यासाठी हेल्पर फंक्शन
+  const setNativeValue = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    const nativeSetter = Object.getOwnPropertyDescriptor(
+      window[element.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"].prototype,
+      "value"
+    )?.set;
+
+    if (nativeSetter) {
+      nativeSetter.call(element, value);
+    } else {
+      element.value = value;
+    }
+
+    element.dispatchEvent(new Event("input", { bubbles: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    element.focus();
+  };
+
   const insertTextIntoTarget = (spokenText: string) => {
+    // १. मल्टी-फील्ड व्हॉइस कमांड डिटेक्शन
+    const isMultiCommand = /\b(patient|age|mobile|complaint|advise|वय|नाव)\b/i.test(spokenText);
+
+    if (isMultiCommand) {
+      const parsed = parseMultiFieldVoiceInput(spokenText);
+      let filledAny = false;
+
+      if (parsed.name) {
+        const nameEl = document.querySelector<HTMLInputElement>(
+          "input[name*='name' i], input[id*='name' i], input[placeholder*='नाव' i], input[placeholder*='name' i]"
+        );
+        if (nameEl) {
+          setNativeValue(nameEl, parsed.name);
+          filledAny = true;
+        }
+      }
+
+      if (parsed.age) {
+        const ageEl = document.querySelector<HTMLInputElement>(
+          "input[name*='age' i], input[id*='age' i], input[placeholder*='वय' i], input[placeholder*='age' i]"
+        );
+        if (ageEl) {
+          setNativeValue(ageEl, parsed.age);
+          filledAny = true;
+        }
+      }
+
+      if (parsed.mobile) {
+        const phoneEl = document.querySelector<HTMLInputElement>(
+          "input[type='tel'], input[name*='mobile' i], input[id*='mobile' i], input[name*='phone' i]"
+        );
+        if (phoneEl) {
+          setNativeValue(phoneEl, parsed.mobile);
+          filledAny = true;
+        }
+      }
+
+      if (parsed.complaint) {
+        const compEl = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+          "textarea[name*='complaint' i], textarea[id*='complaint' i], input[name*='complaint' i]"
+        );
+        if (compEl) {
+          setNativeValue(compEl, parsed.complaint);
+          filledAny = true;
+        }
+      }
+
+      if (parsed.notes) {
+        const notesEl = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
+          "textarea[name*='note' i], textarea[name*='treatment' i], textarea[id*='treatment' i]"
+        );
+        if (notesEl) {
+          setNativeValue(notesEl, parsed.notes);
+          filledAny = true;
+        }
+      }
+
+      if (filledAny) {
+        showStatus("स्मार्ट ऑटो-फिल: माहिती भरली गेली!");
+        return;
+      }
+    }
+
+    // २. सिंगल-फील्ड इनपुट
     const targetEl =
       lastFocusedInputRef.current ||
       (document.activeElement as HTMLInputElement | HTMLTextAreaElement);
@@ -298,21 +374,7 @@ export function GlobalVoiceTyping() {
         }
       }
 
-      const nativeSetter = Object.getOwnPropertyDescriptor(
-        window[targetEl.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"]
-          .prototype,
-        "value"
-      )?.set;
-
-      if (nativeSetter) {
-        nativeSetter.call(targetEl, updatedValue);
-      } else {
-        targetEl.value = updatedValue;
-      }
-
-      targetEl.dispatchEvent(new Event("input", { bubbles: true }));
-      targetEl.dispatchEvent(new Event("change", { bubbles: true }));
-      targetEl.focus();
+      setNativeValue(targetEl, updatedValue);
     }
   };
 
