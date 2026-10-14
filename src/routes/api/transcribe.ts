@@ -14,7 +14,7 @@ export const Route = createFileRoute("/api/transcribe")({
           }
 
           const formData = await request.formData();
-          const audioFile = formData.get("file");
+          const audioFile = formData.get("file") as Blob | null;
           const lang = formData.get("language") || "en";
 
           if (!audioFile) {
@@ -24,16 +24,21 @@ export const Route = createFileRoute("/api/transcribe")({
             );
           }
 
-          // Groq API साठी फॉर्म डेटा तयार करणे
+          // फाईलचे योग्य नाव आणि एक्सटेंशन निश्चित करणे
+          const mime = audioFile.type || "audio/webm";
+          let ext = "webm";
+          if (mime.includes("mp4") || mime.includes("aac")) ext = "mp4";
+          else if (mime.includes("ogg")) ext = "ogg";
+          else if (mime.includes("wav")) ext = "wav";
+
           const groqFormData = new FormData();
-          groqFormData.append("file", audioFile);
+          groqFormData.append("file", audioFile, `recording.${ext}`);
           groqFormData.append("model", "whisper-large-v3");
           groqFormData.append("response_format", "verbose_json");
           if (lang === "mr") {
             groqFormData.append("language", "mr");
           }
 
-          // क्लिनिकल प्रॉम्ट ज्यामुळे विस्परला संदर्भ मिळून अचूकता वाढते
           groqFormData.append(
             "prompt",
             "Root Canal Treatment, RCT, EdgeEndo, EndoArch, NaOCl, EDTA, Sealapex, Bioceramic, Palodent V3, Z350 XT, Composite, Tooth #46, Implant, GBR, Extraction, Hypertension, Diabetes, Amoxiclav."
@@ -52,9 +57,9 @@ export const Route = createFileRoute("/api/transcribe")({
 
           if (!response.ok) {
             const errText = await response.text();
-            console.error("Groq API error:", errText);
+            console.error("Groq API upstream error:", errText);
             return new Response(
-              JSON.stringify({ error: "Transcription failed from upstream AI" }),
+              JSON.stringify({ error: "Transcription upstream failed", details: errText }),
               { status: response.status, headers: { "Content-Type": "application/json" } }
             );
           }
@@ -65,7 +70,7 @@ export const Route = createFileRoute("/api/transcribe")({
             headers: { "Content-Type": "application/json" },
           });
         } catch (error: any) {
-          console.error("Transcribe server handler error:", error);
+          console.error("Transcribe server route error:", error);
           return new Response(
             JSON.stringify({ error: error?.message || "Internal server error" }),
             { status: 500, headers: { "Content-Type": "application/json" } }

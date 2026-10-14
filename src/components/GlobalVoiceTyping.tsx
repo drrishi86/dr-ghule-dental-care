@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Mic, MicOff, Languages, Loader2 } from "lucide-react";
+import { Mic, MicOff, Languages, Loader2, AlertCircle } from "lucide-react";
 import { applyMaharashtraOpdLexicon } from "@/lib/maharashtraOpdLexicon";
 
 const WORD_TO_DIGIT_MAP: Record<string, string> = {
@@ -33,9 +33,10 @@ function parseToothNotation(text: string): string {
 }
 
 function applyVoicePunctuation(text: string): string {
-  let cleaned = text
+  const cleaned = text
     .replace(/\b(full stop|period|पूर्णविराम)\b/gi, ".")
     .replace(/\b(comma|स्वल्पविराम)\b/gi, ",")
+    .replace(/\b(question mark|प्रश्नचिन्ह)\b/gi, "?")
     .replace(/\b(next line|new line|नवीन ओळ)\b/gi, "\n")
     .replace(/\s+([.,?])/g, "$1");
 
@@ -64,13 +65,32 @@ function parseSpokenPhoneToDigits(spokenText: string): string {
   return result.replace(/\D/g, "").slice(0, 10);
 }
 
+// डिव्हाइसनुसार योग्य ऑडिओ फॉरमॅट निवडणे (Safari / iOS / Chrome सुसंगतता)
+function getSupportedMimeType(): string | undefined {
+  if (typeof window === "undefined" || !window.MediaRecorder) return undefined;
+  const types = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/aac",
+    "audio/ogg;codecs=opus"
+  ];
+  for (const t of types) {
+    if (MediaRecorder.isTypeSupported(t)) return t;
+  }
+  return undefined;
+}
+
 export function GlobalVoiceTyping() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [lang, setLang] = useState<"mr" | "en">("en");
+  
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const isFallbackRunningRef = useRef(false);
 
   useEffect(() => {
     const handleFocusIn = (e: FocusEvent) => {
@@ -89,25 +109,78 @@ export function GlobalVoiceTyping() {
     return () => document.removeEventListener("focusin", handleFocusIn);
   }, []);
 
+  const showStatus = (msg: string, duration = 3000) => {
+    setStatusMessage(msg);
+    setTimeout(() => setStatusMessage(null), duration);
+  };
+
+  // ऑफलाइन फॉलबॅक (Web Speech API)
+  const runOfflineFallback = () => {
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      showStatus("इंटरनेट नाही आणि ब्राऊझर ऑफलाइन व्हॉइस सपोर्ट करत नाही.");
+      return;
+    }
+
+    try {
+      isFallbackRunningRef.current = true;
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.lang = lang === "mr" ? "mr-IN" : "en-IN";
+
+      recognition.onstart = () => {
+        setIsRecording(true);
+        showStatus("ऑफलाइन मोड: ऐकत आहे...");
+      };
+
+      recognition.onresult = (event: any) => {
+        const text = event.results?.[0]?.[0]?.transcript || "";
+        if (text) insertTextIntoTarget(text);
+      };
+
+      recognition.onerror = () => {
+        setIsRecording(false);
+        isFallbackRunningRef.current = false;
+      };
+
+      recognition.onend = () => {
+        setIsRecording(false);
+        isFallbackRunningRef.current = false;
+      };
+
+      recognition.start();
+    } catch {
+      setIsRecording(false);
+      isFallbackRunningRef.current = false;
+    }
+  };
+
   const startRecording = async () => {
+    // जर इंटरनेट नसेल तर थेट ऑफलाइन फॉलबॅक वापरणे
+    if (!navigator.onLine) {
+      runOfflineFallback();
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       audioChunksRef.current = [];
 
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : undefined,
-      });
+      const mimeType = getSupportedMimeType();
+      const mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
 
       mediaRecorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
+        if (event.data && event.data.size > 0) {
           audioChunksRef.current.push(event.data);
         }
       };
 
       mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, {
-          type: mediaRecorder.mimeType || "audio/webm",
-        });
+        const chosenMime = mediaRecorder.mimeType || mimeType || "audio/webm";
+        const audioBlob = new Blob(audioChunksRef.current, { type: chosenMime });
         stream.getTracks().forEach((track) => track.stop());
         await processAudioWithGroqWhisper(audioBlob);
       };
@@ -115,13 +188,16 @@ export function GlobalVoiceTyping() {
       mediaRecorderRef.current = mediaRecorder;
       mediaRecorder.start();
       setIsRecording(true);
-    } catch (err) {
-      console.error("Microphone access denied or error:", err);
-      alert("मायक्रोफोन ॲक्सेस मिळालेला नाही. कृपया ब्राउझर सेटिंग्ज तपासा.");
+    } catch (err: any) {
+      console.warn("MediaRecorder start failed, falling back to Web Speech:", err);
+      runOfflineFallback();
     }
   };
 
   const stopRecording = () => {
+    if (isFallbackRunningRef.current) {
+      return;
+    }
     if (mediaRecorderRef.current && isRecording) {
       mediaRecorderRef.current.stop();
       setIsRecording(false);
@@ -132,15 +208,23 @@ export function GlobalVoiceTyping() {
     setIsProcessing(true);
     try {
       const formData = new FormData();
-      formData.append("file", audioBlob, "recording.webm");
+      formData.append("file", audioBlob);
       formData.append("language", lang);
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // १० सेकंद टाइमआऊट
 
       const res = await fetch("/api/transcribe", {
         method: "POST",
         body: formData,
+        signal: controller.signal,
       });
 
-      if (!res.ok) throw new Error("Transcription server error");
+      clearTimeout(timeoutId);
+
+      if (!res.ok) {
+        throw new Error(`API error ${res.status}`);
+      }
 
       const data = await res.json();
       const rawText = data.text?.trim() || "";
@@ -149,7 +233,8 @@ export function GlobalVoiceTyping() {
         insertTextIntoTarget(rawText);
       }
     } catch (error) {
-      console.error("Transcription error:", error);
+      console.error("Whisper transcription failed, fallback triggered:", error);
+      showStatus("क्लाउड व्हॉइस अयशस्वी. कृपया पुन्हा बोला.");
     } finally {
       setIsProcessing(false);
     }
@@ -248,10 +333,17 @@ export function GlobalVoiceTyping() {
         <span>{lang === "mr" ? "मराठी" : "EN"}</span>
       </button>
 
+      {statusMessage && (
+        <span className="bg-amber-600 text-white text-[11px] font-medium px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 animate-fadeIn">
+          <AlertCircle className="size-3.5" />
+          {statusMessage}
+        </span>
+      )}
+
       {isRecording && (
         <span className="bg-rose-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg animate-pulse flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-white animate-ping" />
-          रेकॉर्डिंग चालू आहे (बोलून झाल्यावर पुन्हा क्लिक करा)...
+          बोलणे झाल्यावर पुन्हा क्लिक करा...
         </span>
       )}
 
