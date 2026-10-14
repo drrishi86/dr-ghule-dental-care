@@ -58,6 +58,9 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
+
+// --- SAFE SEQUENTIAL REGISTRATION ID ENGINE ---
+// जुने 7648, 4227 सारखे 5000+ रँडम नंबर वगळून खरा सिक्वेन्स (0001, 0002) काढणे
 const generateRegistrationId = (existingPatients: any[] = []) => {
   const now = new Date();
   const year = now.getFullYear();
@@ -69,9 +72,12 @@ const generateRegistrationId = (existingPatients: any[] = []) => {
     existingPatients.forEach((p) => {
       const regId = String(p?.registrationId || p?.reg_number || p?.patient_id || "");
       if (regId.startsWith(prefix)) {
-        const numStr = regId.replace(prefix, "");
+        const numStr = regId.replace(prefix, "").trim();
         const num = parseInt(numStr, 10);
-        if (!isNaN(num) && num > max) max = num;
+        // ५००० पेक्षा कमी असलेलाच खरा सिक्वेन्स मानला जाईल
+        if (!isNaN(num) && num < 5000 && num > max) {
+          max = num;
+        }
       }
     });
   }
@@ -596,6 +602,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       window.dispatchEvent(new Event("clinic_trigger_exam_modal"));
     }, 60);
   };
+
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
     const patientEps = episodes.filter((e) => e.patientId === patient.id);
@@ -695,6 +702,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     return newReceipt;
   };
 
+  // SAVE & LOCK SEQUENTIAL PATIENT
   const handleSavePatient = async (targetRoute: "exam" | "treatment_plan" | "none" = "none") => {
     if (!firstName.trim() || !lastName.trim()) {
       alert("Please enter both First Name and Last Name.");
@@ -709,22 +717,11 @@ Thank you for trusting Dr. Ghule Dental Care!
       return;
     }
 
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const prefix = `${year}-${month}-`;
-    let maxRegNum = 0;
-    if (Array.isArray(patients)) {
-      patients.forEach((p: any) => {
-        const rId = String(p?.registrationId || p?.reg_number || "");
-        if (rId.startsWith(prefix)) {
-          const n = parseInt(rId.replace(prefix, ""), 10);
-          if (!isNaN(n) && n > maxRegNum) maxRegNum = n;
-        }
-      });
-    }
-    const calculatedRegId = `${prefix}${String(maxRegNum + 1).padStart(4, "0")}`;
-    const nextRegId = editingPatient ? editingPatient.registrationId : calculatedRegId;
+    // Safe Sequence Calculation at save time
+    const nextRegId = editingPatient 
+      ? (editingPatient.registrationId || (editingPatient as any).reg_number) 
+      : generateRegistrationId(patients);
+
     const consultFee = waiveConsultation ? 0 : consultationFee;
     const iopaTotal = waiveIopa ? 0 : iopaCount * 200;
     const treatCharges = waiveTreatment ? 0 : treatmentCharges;
@@ -744,6 +741,8 @@ Thank you for trusting Dr. Ghule Dental Care!
     const patientRecord: any = {
       id: patId,
       registrationId: nextRegId,
+      reg_number: nextRegId,
+      patient_id: nextRegId,
       name: `${firstName.trim()} ${lastName.trim()}`,
       mobile,
       dob,
@@ -926,7 +925,6 @@ Thank you for trusting Dr. Ghule Dental Care!
     ? `${window.location.origin}/self-registration`
     : "http://localhost:8080/self-registration";
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(currentPublicCheckinUrl)}`;
-
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE BANNER & QUICK ACTIONS */}
@@ -1149,7 +1147,7 @@ Thank you for trusting Dr. Ghule Dental Care!
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search patient by Name, Mobile number, or Registration ID (e.g. REG-0001)..."
+          placeholder="Search patient by Name, Mobile number, or Registration ID (e.g. 2026-10-0001)..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -1938,23 +1936,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                   <div className="flex items-center gap-2">
                     <span>New Patient Registration</span>
                     <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-black border border-blue-200">
-                      {editingPatient ? editingPatient.registrationId : (() => {
-                        const now = new Date();
-                        const year = now.getFullYear();
-                        const month = String(now.getMonth() + 1).padStart(2, "0");
-                        const prefix = `${year}-${month}-`;
-                        let maxNum = 0;
-                        if (Array.isArray(patients)) {
-                          patients.forEach((p: any) => {
-                            const rId = String(p?.registrationId || p?.reg_number || "");
-                            if (rId.startsWith(prefix)) {
-                              const n = parseInt(rId.replace(prefix, ""), 10);
-                              if (!isNaN(n) && n > maxNum) maxNum = n;
-                            }
-                          });
-                        }
-                        return `${prefix}${String(maxNum + 1).padStart(4, "0")}`;
-                      })()}
+                      {editingPatient ? editingPatient.registrationId : generateRegistrationId(patients)}
                     </span>
                   </div>
                 )}
@@ -2327,7 +2309,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
-                Print / Save PDF
+                <span>Print / Save PDF</span>
               </button>
             </div>
           </div>
