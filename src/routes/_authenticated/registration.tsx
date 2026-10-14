@@ -34,7 +34,6 @@ import {
 } from "lucide-react";
 import {
   Patient,
-  generateRegistrationId,
   generateReceiptNo,
   generateBillNo,
   setActivePatientId,
@@ -59,6 +58,25 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
+const generateRegistrationId = (existingPatients: any[] = []) => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const prefix = `${year}-${month}-`;
+  
+  let max = 0;
+  if (Array.isArray(existingPatients)) {
+    existingPatients.forEach((p) => {
+      const regId = String(p?.registrationId || p?.reg_number || p?.patient_id || "");
+      if (regId.startsWith(prefix)) {
+        const numStr = regId.replace(prefix, "");
+        const num = parseInt(numStr, 10);
+        if (!isNaN(num) && num > max) max = num;
+      }
+    });
+  }
+  return `${prefix}${String(max + 1).padStart(4, "0")}`;
+};
 
 export const Route = createFileRoute("/_authenticated/registration")({
   component: RegistrationPage,
