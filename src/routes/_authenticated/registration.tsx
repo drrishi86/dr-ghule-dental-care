@@ -126,7 +126,7 @@ export function RegistrationPage() {
       const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
       return saved ? JSON.parse(saved) : [];
     } catch {
-      return {};
+      return [];
     }
   });
 
@@ -178,7 +178,7 @@ export function RegistrationPage() {
   const [waiveIopa, setWaiveIopa] = useState(false);
   const [waiveTreatment, setWaiveTreatment] = useState(false);
 
-  // अधिकृत नवीन Central Universal WhatsApp Hub State
+  // Central Universal WhatsApp Hub State
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
 
@@ -385,7 +385,7 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  // ✅ सुधारित Gratitude फंक्शन: सेंट्रल हबमध्ये ऑटो-टिक नोंद होते
+  // ✅ Gratitude Message: Central WhatsApp Hub मध्ये थेट Auto-Tick नोंद होते
   const handleSendReferralGratitudeWhatsApp = (patientId: string, patientName: string, refType: string, refDoctorName?: string) => {
     const targetEntity = refType === "Doctor"
       ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
@@ -396,6 +396,7 @@ export function RegistrationPage() {
       phone: "+91 90678 01333"
     });
 
+    // सेंट्रल हबमध्ये 'referral_gratitude' की सह तात्काळ ऑटो-टिक नोंदवणे
     try {
       const raw = localStorage.getItem("clinic_wa_dispatch_records");
       const records = raw ? JSON.parse(raw) : {};
@@ -1168,6 +1169,7 @@ export function RegistrationPage() {
                               <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
                                 Ref: {refRole === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
                               </span>
+                              {/* ✅ थेट सेंट्रल हब ट्रॅकरसह जोडलेले Gratitude बटण */}
                               <button
                                 type="button"
                                 onClick={() => handleSendReferralGratitudeWhatsApp(p.id, p.name, refRole, rawDocName)}
@@ -1810,7 +1812,7 @@ export function RegistrationPage() {
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value as any)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-semibold"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-semibold"
                   >
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
@@ -1825,7 +1827,7 @@ export function RegistrationPage() {
                     type="date"
                     value={dob}
                     onChange={(e) => handleDobChange(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
@@ -2190,7 +2192,7 @@ export function RegistrationPage() {
         </div>
       )}
 
-      {/* 10. अधिकृत युनिव्हर्सल व्हॉट्सॲप डिस्पॅच हब (CENTRAL UNIVERSAL WHATSAPP DISPATCH HUB) */}
+      {/* 10. अधिकृत युनिव्हर्सल व्हॉट्सॲप डिस्पॅच हब */}
       <UniversalWhatsAppHub
         isOpen={isUniversalWaOpen}
         onClose={() => {
