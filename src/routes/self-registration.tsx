@@ -14,12 +14,11 @@ export function SelfRegistrationPage() {
   const [dob, setDob] = useState("");
   const [age, setAge] = useState<number | "">("");
   const [weight, setWeight] = useState<number | "">("");
-  const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
+  const [gender, setGender] = useState<string>("");
   const [address, setAddress] = useState("");
   const [chiefComplaint, setChiefComplaint] = useState("");
   const [referredBy, setReferredBy] = useState("Self");
   const [doctorName, setDoctorName] = useState("");
-
   const [loading, setLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
 
@@ -43,6 +42,10 @@ export function SelfRegistrationPage() {
     e.preventDefault();
     if (!firstName.trim() || !lastName.trim()) {
       alert("कृपया नाव आणि आडनाव प्रविष्ट करा.");
+      return;
+    }
+    if (!gender) {
+      alert("कृपया लिंग (Gender) निवडा.");
       return;
     }
     const cleanMobile = mobile.replace(/\D/g, "").slice(-10);
@@ -81,7 +84,6 @@ export function SelfRegistrationPage() {
           status: "pending",
         },
       ]);
-
       if (error) throw error;
       setIsSuccess(true);
     } catch (err: any) {
@@ -131,7 +133,7 @@ export function SelfRegistrationPage() {
               <input
                 type="text"
                 required
-                placeholder="उदा. राहुल"
+                placeholder=""
                 value={firstName}
                 onChange={(e) => setFirstName(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 focus:bg-white font-semibold transition"
@@ -142,7 +144,7 @@ export function SelfRegistrationPage() {
               <input
                 type="text"
                 required
-                placeholder="उदा. जोशी"
+                placeholder=""
                 value={lastName}
                 onChange={(e) => setLastName(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 focus:bg-white font-semibold transition"
@@ -157,7 +159,7 @@ export function SelfRegistrationPage() {
                 type="tel"
                 required
                 maxLength={10}
-                placeholder="१० अंकी नंबर"
+                placeholder=""
                 value={mobile}
                 onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 focus:bg-white transition"
@@ -166,10 +168,12 @@ export function SelfRegistrationPage() {
             <div>
               <label className="block text-[11px] font-bold text-slate-700 mb-1">लिंग (Gender) *</label>
               <select
+                required
                 value={gender}
-                onChange={(e) => setGender(e.target.value as any)}
+                onChange={(e) => setGender(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-semibold outline-none focus:border-blue-600 focus:bg-white transition"
               >
+                <option value="">-- निवडा --</option>
                 <option value="Male">पुरुष (Male)</option>
                 <option value="Female">स्त्री (Female)</option>
                 <option value="Other">इतर (Other)</option>
@@ -194,7 +198,7 @@ export function SelfRegistrationPage() {
                 min={1}
                 max={120}
                 required
-                placeholder="वर्षे"
+                placeholder=""
                 value={age}
                 onChange={(e) => setAge(Number(e.target.value) || "")}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 focus:bg-white transition text-center"
@@ -208,7 +212,7 @@ export function SelfRegistrationPage() {
                 max={250}
                 step="0.5"
                 required
-                placeholder="किलो (kg)"
+                placeholder=""
                 value={weight}
                 onChange={(e) => setWeight(Number(e.target.value) || "")}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 focus:bg-white transition text-center"
@@ -220,7 +224,7 @@ export function SelfRegistrationPage() {
             <label className="block text-[11px] font-bold text-slate-700 mb-1">गाव / पत्ता (Address / Locality)</label>
             <input
               type="text"
-              placeholder="उदा. अंबाजोगाई, बर्दापूर रोड, लातूर..."
+              placeholder=""
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 focus:bg-white font-medium transition"
@@ -266,7 +270,7 @@ export function SelfRegistrationPage() {
                   <input
                     type="text"
                     required
-                    placeholder={referredBy === "Doctor" ? "डॉक्टरांचे नाव (उदा. Dr. Thorat)" : "मित्र/नातेवाईकांचे नाव"}
+                    placeholder=""
                     value={doctorName}
                     onChange={(e) => setDoctorName(e.target.value)}
                     className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-indigo-600 shadow-2xs"
