@@ -1,6 +1,14 @@
-// महाराष्ट्रातील आधुनिक (Contemporary) व पारंपरिक नावे, मुस्लिम नावे, आडनावे आणि सर्वसमावेशक मेडिकल कंडिशन्स
-
+// महाराष्ट्रातील आधुनिक व पारंपरिक नावे, मुस्लिम नावे, आडनावे आणि सर्वसमावेशक मेडिकल कंडिशन्स
 export const CONTEMPORARY_NAMES_MAP: [RegExp, string][] = [
+  // ================= ग्रामीण व पारंपरिक मराठी नावे (Rural & Traditional Fixes) =================
+  [/\b(बालासाहेद|बालासाहेब|balasahed|balasaheb)\b/gi, "बाळासाहेब"],
+  [/\b(शेव|shev)\b/gi, "शिव"],
+  [/\b(रामकिसण|ramkisan|ramkishan)\b/gi, "रामकिशन"],
+  [/\b(शमकर|shamkar|sankar)\b/gi, "शंकर"],
+  [/\b(रुगमी|rugmi|rukmi)\b/gi, "रुक्मिणी"],
+  [/\b(पारवती|parvati)\b/gi, "पार्वती"],
+  [/\b(नावा देखा चाहता है|नाव देखना चाहता)\b/gi, "नाव पाहायचे आहे"],
+
   // ================= आधुनिक व ट्रेंडिंग मुलांची नावे (Contemporary Boys) =================
   [/\b(aarav|arav)\b/gi, "Aarav"],
   [/\b(vivaan|viwan|vivan)\b/gi, "Vivaan"],
@@ -250,16 +258,13 @@ export const COMPREHENSIVE_MEDICAL_MAP: [RegExp, string][] = [
 
 export function applyMaharashtraOpdLexicon(text: string): string {
   let processed = text;
-
   // १. कंटेम्पररी नावे व आडनावे दुरुस्ती
   for (const [pattern, replacement] of CONTEMPORARY_NAMES_MAP) {
     processed = processed.replace(pattern, replacement);
   }
-
   // २. सर्वसमावेशक सिस्टेमिक मेडिकल हिस्ट्री दुरुस्ती
   for (const [pattern, replacement] of COMPREHENSIVE_MEDICAL_MAP) {
     processed = processed.replace(pattern, replacement);
   }
-
   return processed;
 }
