@@ -31,7 +31,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
   const [selectedPatientId, setSelectedPatientId] = useState<string>(initialPatient?.id || "");
   const [patients, setPatients] = useState<Patient[]>([]);
   const [dispatchedHistory, setDispatchedHistory] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<"onboarding" | "appointments" | "billing" | "retention">("onboarding");
+  const [activeTab, setActiveTab] = useState<"onboarding" | "appointments" | "billing" | "retention" | "celebrations">("onboarding");
 
   useEffect(() => {
     setPatients(getLocalPatients());
@@ -72,7 +72,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
 
   const launchWhatsApp = (rawMessage: string, typeKey: string) => {
     if (!currentPatient?.mobile) {
-      alert("रुग्णाचा मोबाईल नंबर उपलब्ध नाही.");
+      alert("Patient mobile number not available.");
       return;
     }
     const cleanMobile = currentPatient.mobile.replace(/\D/g, "").slice(-10);
@@ -140,6 +140,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
     { id: "appointments", label: "Appointments", icon: Calendar },
     { id: "billing", label: "Accounts", icon: Receipt },
     { id: "retention", label: "Reviews & Care", icon: Star },
+    { id: "celebrations", label: "Celebrations", icon: Cake },
   ];
 
   const MESSAGES_BY_TAB: Record<string, Array<{ key: string; label: string; badge?: string; desc: string }>> = {
@@ -158,11 +159,13 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
       { key: "cleared_receipt", label: "Zero-Due Clearance Receipt", desc: "Settled payment voucher with GST exemption tag" },
     ],
     retention: [
-      { key: "happy_birthday", label: "🎂 Birthday Greetings", badge: "Special", desc: "Personalized clinic birthday wishes & blessing" },
       { key: "google_review", label: "Google 5-Star Review", badge: "Mandatory", desc: "Official direct Google review link" },
       { key: "treatment_complete", label: "Treatment Completion Pass", desc: "Procedure discharge note & oral care advice" },
       { key: "recall_wa", label: "Post-Op Clinical Recall", desc: "Post-treatment comfort & recovery check" },
       { key: "follow_up_wa", label: "Preventive Follow-Up", desc: "Periodic dental hygiene and checkup reminder" },
+    ],
+    celebrations: [
+      { key: "happy_birthday", label: "🎂 Birthday Greetings", badge: "Celebration", desc: "Personalized clinic birthday wishes & blessing" },
     ],
   };
 
@@ -221,7 +224,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
 
         {/* FIXED HORIZONTAL TAB PILLS */}
         <div className="flex items-center justify-between px-5 py-2 bg-white border-b border-slate-200/80 shrink-0">
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -230,7 +233,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
                     active
                       ? "bg-slate-900 text-white shadow-xs"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -271,7 +274,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                         <span className="text-xs font-bold text-slate-900 truncate">{item.label}</span>
                         {item.badge && (
                           <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${
-                            item.badge === "Special" 
+                            item.badge === "Celebration" 
                               ? "bg-pink-100 text-pink-900 border-pink-300" 
                               : "bg-amber-100 text-amber-900 border-amber-300"
                           }`}>
