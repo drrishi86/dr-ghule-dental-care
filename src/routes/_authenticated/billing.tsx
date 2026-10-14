@@ -171,35 +171,31 @@ const MILESTONE_PHASES = [
 ];
 
 const getNextSafeBillNo = (allBills: any[]) => {
-  const currentYear = new Date().getFullYear().toString();
-  const thisYearBills = allBills.filter((b) =>
-    b && String(b.billNo || b.bill_no || "").startsWith(`BILL-${currentYear}`)
-  );
   let max = 0;
-  thisYearBills.forEach((b) => {
-    const parts = String(b.billNo || b.bill_no || "").split("-");
-    if (parts.length >= 3) {
-      const num = parseInt(parts[2], 10);
-      if (!isNaN(num) && num > max) max = num;
-    }
-  });
-  return `BILL-${currentYear}-${String(max + 1).padStart(4, "0")}`;
+  if (Array.isArray(allBills)) {
+    allBills.forEach((b) => {
+      const bNo = String(b?.billNo || b?.bill_no || "");
+      if (bNo.startsWith("BILL-")) {
+        const num = parseInt(bNo.replace("BILL-", ""), 10);
+        if (!isNaN(num) && num > max) max = num;
+      }
+    });
+  }
+  return `BILL-${max + 1}`;
 };
 
 const getNextSafeReceiptNo = (allReceipts: any[], offset = 0) => {
-  const currentYear = new Date().getFullYear().toString();
-  const thisYearRecs = allReceipts.filter((r) =>
-    r && String(r.receiptNo || r.receipt_no || "").startsWith(`REC-${currentYear}`)
-  );
   let max = 0;
-  thisYearRecs.forEach((r) => {
-    const parts = String(r.receiptNo || r.receipt_no || "").split("-");
-    if (parts.length >= 3) {
-      const num = parseInt(parts[2], 10);
-      if (!isNaN(num) && num > max) max = num;
-    }
-  });
-  return `REC-${currentYear}-${String(max + 1 + offset).padStart(4, "0")}`;
+  if (Array.isArray(allReceipts)) {
+    allReceipts.forEach((r) => {
+      const rNo = String(r?.receiptNo || r?.receipt_no || "");
+      if (rNo.startsWith("REC-")) {
+        const num = parseInt(rNo.replace("REC-", ""), 10);
+        if (!isNaN(num) && num > max) max = num;
+      }
+    });
+  }
+  return `REC-${max + 1 + offset}`;
 };
 
 function getActiveOrLatestBillForPatient(bills: BillRecord[], patientId: string, episodeId?: string | null): BillRecord | null {

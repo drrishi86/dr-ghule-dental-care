@@ -1731,10 +1731,10 @@ function ClinicalRecordsClientOnly() {
                            }}
                            className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
                         >
-                           <option value="">-- Legacy / Global Records --</option>
+                           <option value="">-- 1st Visit Record --</option>
                            {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
                              <option key={ep.id} value={ep.id}>
-                               {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                               {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({(ep as any).episode_number || "EP-1"})
                              </option>
                            ))}
                         </select>

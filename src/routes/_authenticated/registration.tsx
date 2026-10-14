@@ -77,10 +77,9 @@ export function RegistrationPage() {
   const currentSession = getCurrentUserSession();
   const isDentist = currentSession?.role?.toLowerCase() === "dentist";
 
-  // TanStack Query: क्षणात कॅशमधून डेटा लोड होईल (Zero Loading Lag)
+  // TanStack Query: कॅशमधून डेटा लोड
   const { data: patients = [], isLoading: loadingPatients } = usePatients();
   const invalidatePatients = useInvalidatePatients();
-
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -108,15 +107,14 @@ export function RegistrationPage() {
       return [];
     }
   });
+
   const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
   const [editingPatient, setEditingPatient] = useState<Patient | null>(null);
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [viewingPatientProfile, setViewingPatientProfile] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
-
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
-
   const [isNewEpisodeModalOpen, setIsNewEpisodeModalOpen] = useState(false);
   const [newEpisodeComplaint, setNewEpisodeComplaint] = useState("");
   const [newEpisodePatient, setNewEpisodePatient] = useState<Patient | null>(null);
@@ -158,7 +156,7 @@ export function RegistrationPage() {
   const [waiveIopa, setWaiveIopa] = useState(false);
   const [waiveTreatment, setWaiveTreatment] = useState(false);
 
-  // CENTRALIZED WHATSAPP HUB STATE
+  // Centralized WhatsApp Hub State
   const [whatsAppHubPatient, setWhatsAppHubPatient] = useState<Patient | null>(null);
 
   const fetchSelfCheckins = async () => {
@@ -191,7 +189,6 @@ export function RegistrationPage() {
     setAddress(sc.address || "");
     setReferredBy(sc.referred_by || "Self");
     setDoctorName(sc.doctor_name || "");
-
     setConsultationFee(200);
     setCollectConsultationNow(true);
     setIopaCount(0);
@@ -199,9 +196,7 @@ export function RegistrationPage() {
     setWaiveConsultation(false);
     setWaiveIopa(false);
     setWaiveTreatment(false);
-
     setIsRegisterModalOpen(true);
-
     supabase
       .from("patient_self_checkins")
       .update({ status: "admitted" })
@@ -242,9 +237,7 @@ export function RegistrationPage() {
           supabase.from("clinic_settings").select("*").eq("key", "patient_weights").maybeSingle(),
           syncEpisodesFromCloud()
         ]);
-
-        setPatients(cloudPatients || []);
-        setEpisodes(cloudEpisodes || []);
+        if (cloudEpisodes) setEpisodes(cloudEpisodes);
         if (weightsRes?.data?.value && typeof weightsRes.data.value === "object") {
           setPatientWeights((prev) => {
             const merged = { ...prev, ...weightsRes.data.value };
@@ -308,16 +301,13 @@ export function RegistrationPage() {
     setReferredBy("Self");
     setDoctorName("");
     setAddress("");
-
     setConsultationFee(200);
     setCollectConsultationNow(true);
     setIopaCount(0);
     setTreatmentCharges(0);
-
     setWaiveConsultation(false);
     setWaiveIopa(false);
     setWaiveTreatment(false);
-
     setIsRegisterModalOpen(true);
   };
 
@@ -335,18 +325,14 @@ export function RegistrationPage() {
     setReferredBy((p as any).referredBy || "Self");
     setDoctorName((p as any).doctorName || "");
     setAddress(p.address || "");
-
     setConsultationFee((p as any).consultationFee ?? 200);
     setCollectConsultationNow(false);
     setIopaCount((p as any).iopaCount || 0);
-
     const syncedTxCost = fetchPatientTreatmentPlanCost(p.id);
     setTreatmentCharges(syncedTxCost);
-
     setWaiveConsultation((p as any).waiveConsultation || false);
     setWaiveIopa((p as any).waiveIopa || false);
     setWaiveTreatment((p as any).waiveTreatment || false);
-
     setIsRegisterModalOpen(true);
   };
 
@@ -361,14 +347,11 @@ export function RegistrationPage() {
     setEpConsultationFee(200);
     setEpCollectConsultationNow(true);
     setEpIopaCount(0);
-
     const syncedTxCost = p ? fetchPatientTreatmentPlanCost(p.id) : 0;
     setEpTreatmentCharges(syncedTxCost);
-
     setEpWaiveConsultation(false);
     setEpWaiveIopa(false);
     setEpWaiveTreatment(false);
-
     setIsNewEpisodeModalOpen(true);
   };
 
@@ -396,7 +379,7 @@ export function RegistrationPage() {
       : new Date().toLocaleDateString("en-IN");
     const message = renderWhatsAppTemplate("registration_welcome", {
       patientName: patient.name || "Patient",
-      registrationId: patient.registrationId || "—",
+      registrationId: (patient as any).reg_number || patient.registrationId || "—",
       regDate: regDate,
       clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
       mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
@@ -406,22 +389,22 @@ export function RegistrationPage() {
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
-    if (patient?.id || pat?.id) {
-      recordWhatsAppDispatch(`reg_${patient?.id || pat?.id}`);
+    if (patient?.id) {
+      recordWhatsAppDispatch(`reg_${patient.id}`);
     }
   };
 
   const sendHubLedgerStatement = (patient: Patient) => {
     const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
     const dueAmt = Number(patient.outstandingBalance || 0);
-    const regId = patient.registrationId || "—";
+    const regId = (patient as any).reg_number || patient.registrationId || "—";
     const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmt}&cu=INR&tn=${encodeURIComponent(`${regId}-DUE`)}`;
     let message = "";
     if (dueAmt > 0) {
       message = `*Dr. Ghule Dental Care & Root Canal Centre*
 *PATIENT STATEMENT & PAYMENT REMINDER*
 ---------------------------------------
-👤 *Dear ${patient.name}* (Reg ID: ${regId}),
+👤 *Dear ${patient.name}* (Reg: ${regId}),
 Greetings from Dr. Ghule Dental Care. This is a gentle note regarding the current balance for your dental care:
 💵 *Pending Due Amount:* ₹${dueAmt.toLocaleString("en-IN")}
 ✅ *Total Paid to Date:* ₹${Number(patient.totalPaid || 0).toLocaleString("en-IN")}
@@ -434,7 +417,7 @@ ${upiLink}
       message = `*Dr. Ghule Dental Care & Root Canal Centre*
 *OFFICIAL ACCOUNT STATEMENT & CLEARANCE*
 ---------------------------------------
-👤 *Dear ${patient.name}* (Reg ID: ${regId}),
+👤 *Dear ${patient.name}* (Reg: ${regId}),
 Your clinical treatment account is fully settled with zero pending balance!
 💵 *Total Billed Charges:* ₹${Number(patient.totalCharges || 0).toLocaleString("en-IN")}
 ✅ *Total Cleared Paid:* ₹${Number(patient.totalPaid || 0).toLocaleString("en-IN")}
@@ -448,8 +431,8 @@ Thank you for trusting Dr. Ghule Dental Care!
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
-    if (p?.id || pat?.id || patient?.id) {
-      recordWhatsAppDispatch(`reg_${p?.id || pat?.id || patient?.id}`);
+    if (patient?.id) {
+      recordWhatsAppDispatch(`reg_${patient.id}`);
     }
   };
 
@@ -465,7 +448,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     const purposeText = (patient as any).followUpNotes || "Follow-up evaluation & clinical review";
     const message = renderWhatsAppTemplate("recall_reminder", {
       patientName: patient.name || "Patient",
-      registrationId: patient.registrationId || "—",
+      registrationId: (patient as any).reg_number || patient.registrationId || "—",
       date: dateStr,
       purpose: purposeText,
       clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
@@ -480,20 +463,15 @@ Thank you for trusting Dr. Ghule Dental Care!
 
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
-
     const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
-    // Supabase मधील UUID शी मॅच होण्यासाठी crypto.randomUUID() वापरणे
     const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
-
     const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
     const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
     const treatCharge = epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0);
-
     const initialEpisodeCharges = consultCharge + iopaCharge + treatCharge;
     const initialEpisodePaid = (!epWaiveConsultation && epCollectConsultationNow) ? consultCharge : 0;
     const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
 
-    // जुने ॲक्टिव्ह एपिसोड्स Closed करणे
     const updatedEpisodes = episodes.map(e => {
       if (e.patientId === newEpisodePatient.id && e.status === "Active") {
         const closedEp = { ...e, status: "Closed" as const };
@@ -503,7 +481,6 @@ Thank you for trusting Dr. Ghule Dental Care!
       return e;
     });
 
-    // नवीन स्वतंत्र एपिसोड तयार करणे
     const newEp: EpisodeRecord = {
       id: epId,
       patientId: newEpisodePatient.id,
@@ -512,12 +489,11 @@ Thank you for trusting Dr. Ghule Dental Care!
       chiefComplaint: finalComplaint,
       status: "Active"
     };
-
     updatedEpisodes.unshift(newEp);
     setEpisodes(updatedEpisodes);
     saveLocalEpisodes(updatedEpisodes);
     await upsertEpisodeToCloud(newEp);
-    // थेट Supabase मधील episodes टेबलमध्ये सुरक्षित सेव्ह करणे
+
     const { error: epErr } = await supabase.from("episodes").upsert({
       id: epId,
       patient_id: newEpisodePatient.id,
@@ -526,12 +502,10 @@ Thank you for trusting Dr. Ghule Dental Care!
       start_date: new Date().toISOString(),
       notes: "Returning Case Episode"
     });
-
     if (epErr) {
       console.error("Episode cloud save error:", epErr);
     }
 
-    // या नवीन एपिसोडसाठी स्वतंत्र पावती (Receipt) तयार करणे
     let newReceiptObj: any = null;
     if (initialEpisodePaid > 0) {
       const receiptNo = generateReceiptNo();
@@ -539,7 +513,7 @@ Thank you for trusting Dr. Ghule Dental Care!
         receiptNo,
         patientId: newEpisodePatient.id,
         patientName: newEpisodePatient.name,
-        registrationId: newEpisodePatient.registrationId,
+        registrationId: (newEpisodePatient as any).reg_number || newEpisodePatient.registrationId,
         date: new Date().toISOString().split("T")[0],
         isoDate: new Date().toISOString(),
         amount: initialEpisodePaid,
@@ -551,7 +525,6 @@ Thank you for trusting Dr. Ghule Dental Care!
       localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceipts));
     }
 
-    // या नवीन एपिसोडसाठी १००% स्वतंत्र बिल (Bill) तयार करणे
     try {
       const savedBills = localStorage.getItem(BILLS_STORAGE_KEY);
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
@@ -559,10 +532,10 @@ Thank you for trusting Dr. Ghule Dental Care!
       const newEpisodeBill: any = {
         id: `bill_${epId}`,
         billNo,
-        episodeId: epId, // <--- हा नवीन एपिसोड आयडी
+        episodeId: epId,
         patientId: newEpisodePatient.id,
         patientName: newEpisodePatient.name,
-        registrationId: newEpisodePatient.registrationId,
+        registrationId: (newEpisodePatient as any).reg_number || newEpisodePatient.registrationId,
         date: new Date().toISOString().split("T")[0],
         consultationFee: consultCharge,
         iopaFee: iopaCharge,
@@ -580,7 +553,6 @@ Thank you for trusting Dr. Ghule Dental Care!
       console.error("Error creating returning case bill:", e);
     }
 
-    // पेशंटचा ओव्हरऑल बॅलन्स अपडेट करणे
     const prevTotalCharges = Number((newEpisodePatient as any).totalCharges) || 0;
     const prevTotalPaid = Number((newEpisodePatient as any).totalPaid) || 0;
     const updatedPatientRecord: any = {
@@ -590,28 +562,22 @@ Thank you for trusting Dr. Ghule Dental Care!
       totalPaid: prevTotalPaid + initialEpisodePaid,
       outstandingBalance: Math.max(0, (prevTotalCharges + initialEpisodeCharges) - (prevTotalPaid + initialEpisodePaid)),
     };
-
     await upsertPatientToCloud(updatedPatientRecord);
-    const updatedList = await syncPatientsFromCloud();
-    setPatients(updatedList);
+    invalidatePatients();
 
-    // ॲपची ग्लोबल ॲक्टिव्ह स्टेट नवीन एपिसोडवर लॉक करणे
     setActivePatientId(newEpisodePatient.id);
     setActiveEpisodeId(newEp.id);
     localStorage.setItem("clinic_active_patient_id", newEpisodePatient.id);
     localStorage.setItem("clinic_active_episode_id", newEp.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
-
     setIsNewEpisodeModalOpen(false);
 
-    // थेट क्लिनिकल एक्झामिनेशन पेजवर पाठवणे
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
       window.dispatchEvent(new Event("clinic_trigger_exam_modal"));
     }, 60);
   };
-
   const navigateToPatientModule = (patient: Patient, routePath: string) => {
     setActivePatientId(patient.id);
     const patientEps = episodes.filter((e) => e.patientId === patient.id);
@@ -624,7 +590,6 @@ Thank you for trusting Dr. Ghule Dental Care!
     }
     localStorage.setItem("clinic_active_patient_id", patient.id);
     localStorage.setItem("clinic_active_patient", patient.id);
-
     let eventName = "";
     if (routePath === "/appointments") {
       localStorage.setItem("clinic_auto_open_appointment", "true");
@@ -651,10 +616,8 @@ Thank you for trusting Dr. Ghule Dental Care!
       localStorage.setItem("clinic_auto_open_dossier", "true");
       eventName = "clinic_trigger_dossier_modal";
     }
-
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     navigate({ to: routePath });
-
     if (eventName) {
       setTimeout(() => {
         window.dispatchEvent(new Event(eventName));
@@ -668,7 +631,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       receiptNo,
       patientId: patient.id,
       patientName: patient.name,
-      registrationId: patient.registrationId,
+      registrationId: (patient as any).reg_number || patient.registrationId,
       date: new Date().toISOString().split("T")[0],
       isoDate: new Date().toISOString(),
       amount,
@@ -682,17 +645,15 @@ Thank you for trusting Dr. Ghule Dental Care!
       let billsList: BillRecord[] = savedBills ? JSON.parse(savedBills) : [];
       const existingBillIdx = billsList.findIndex((b) => b.patientId === patient.id);
       const billNo = existingBillIdx >= 0 ? (billsList[existingBillIdx].billNo || generateBillNo()) : generateBillNo();
-
       const allPatientReceipts = updatedReceipts.filter((r) => r.patientId === patient.id);
       const totalPaid = allPatientReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
       const totalCharges = Number((patient as any).totalCharges) || 200;
       const outstanding = Math.max(0, totalCharges - totalPaid);
-
       const updatedBill: any = {
         billNo,
         patientId: patient.id,
         patientName: patient.name,
-        registrationId: patient.registrationId,
+        registrationId: (patient as any).reg_number || patient.registrationId,
         date: new Date().toISOString().split("T")[0],
         consultationFee: (patient as any).consultationFee || 200,
         iopaFee: (patient as any).iopaCharges || 0,
@@ -731,26 +692,22 @@ Thank you for trusting Dr. Ghule Dental Care!
     }
 
     const nextRegId = editingPatient ? editingPatient.registrationId : generateRegistrationId();
-
     const consultFee = waiveConsultation ? 0 : consultationFee;
     const iopaTotal = waiveIopa ? 0 : iopaCount * 200;
     const treatCharges = waiveTreatment ? 0 : treatmentCharges;
     const totalCharges = consultFee + iopaTotal + treatCharges;
-
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
-
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
     }
-
-    const patId = editingPatient ? editingPatient.id : `pat_${Date.now()}`;
+    const patId = editingPatient ? editingPatient.id : (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `pat_${Date.now()}`);
     const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
-
     const cleanDocName = doctorName.trim();
     let finalReferredBy = referredBy;
     if (cleanDocName && (referredBy === "Self" || referredBy === "Google")) {
       finalReferredBy = "Friend";
     }
+
     const patientRecord: any = {
       id: patId,
       registrationId: nextRegId,
@@ -784,6 +741,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     }
     setPatientWeights(updatedWeightsMap);
     localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeightsMap));
+
     try {
       await supabase.from("clinic_settings").upsert({
         key: "patient_weights",
@@ -799,8 +757,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     }
 
     await upsertPatientToCloud(patientRecord);
-    const updatedList = await syncPatientsFromCloud();
-    setPatients(updatedList);
+    invalidatePatients();
 
     if (!editingPatient) {
       const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
@@ -827,7 +784,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
-    invalidatePatients();
+
     setIsRegisterModalOpen(false);
 
     if (targetRoute === "exam") {
@@ -859,11 +816,11 @@ Thank you for trusting Dr. Ghule Dental Care!
       setActiveEpisodeId(null);
       window.dispatchEvent(new Event("clinic_active_patient_changed"));
     }
+
     if (viewingPatientProfile?.id === patientId) {
       setViewingPatientProfile(null);
     }
-    const cloudPatients = await syncPatientsFromCloud();
-    setPatients(cloudPatients);
+    invalidatePatients();
   };
 
   const handleShareReceipt = (p: Patient) => {
@@ -872,8 +829,6 @@ Thank you for trusting Dr. Ghule Dental Care!
       setActiveReceiptForPrint(pReceipts[0]);
       return;
     }
-
-    // जर स्वतंत्र पावती सापडली नाही, पण रुग्णाने फी भरलेली असेल तर जागेवर इन्स्टंट पावती तयार करणे
     const paidAmt = Number((p as any).totalPaid || 0);
     if (paidAmt > 0) {
       const fallbackReceipt = createPaymentReceipt(p, paidAmt, "Cash");
@@ -929,13 +884,14 @@ Thank you for trusting Dr. Ghule Dental Care!
     return (
       (p.name || "").toLowerCase().includes(term) ||
       (p.mobile || "").includes(term) ||
+      ((p as any).reg_number || "").toLowerCase().includes(term) ||
       (p.registrationId || "").toLowerCase().includes(term)
     );
   });
+
   const currentPublicCheckinUrl = typeof window !== "undefined"
     ? `${window.location.origin}/self-registration`
     : "http://localhost:8080/self-registration";
-
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(currentPublicCheckinUrl)}`;
 
   return (
@@ -952,7 +908,6 @@ Thank you for trusting Dr. Ghule Dental Care!
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
-
         <div className="flex flex-col gap-2 w-full sm:w-auto">
           <button
             type="button"
@@ -1006,7 +961,6 @@ Thank you for trusting Dr. Ghule Dental Care!
               </span>
             </h2>
           </div>
-
           <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
@@ -1033,7 +987,6 @@ Thank you for trusting Dr. Ghule Dental Care!
             </button>
           </div>
         </div>
-
         {selfCheckins.length === 0 ? (
           <p className="text-[11px] text-slate-500 italic py-1">
             Currently no patients waiting in self-registration queue. Click <strong>"📱 QR Code & Poster"</strong> above to show or print the waiting area standee.
@@ -1059,7 +1012,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                       {sc.age} yrs · {sc.gender}
                     </span>
                   </div>
-
                   <div className="mt-2 space-y-1 text-[11px] text-slate-600 border-t border-slate-100 pt-2">
                     <p className="line-clamp-1">
                       <strong className="text-slate-800">Complaint:</strong> {sc.chief_complaint}
@@ -1073,7 +1025,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                     </p>
                   </div>
                 </div>
-
                 <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                   <button
                     type="button"
@@ -1111,7 +1062,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <X className="size-4" />
               </button>
             </div>
-
             <div id="clinic-qr-poster" className="p-4 rounded-2xl bg-gradient-to-b from-blue-50/60 to-white border border-blue-100 space-y-3">
               <div>
                 <h3 className="font-extrabold text-sm text-slate-900 leading-tight">
@@ -1121,7 +1071,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   तथागत चौक, अंबाजोगाई · 📞 9067801333
                 </p>
               </div>
-
               <div className="bg-white p-3 rounded-2xl shadow-inner border border-slate-200 inline-block mx-auto">
                 <img
                   src={qrImageUrl}
@@ -1129,7 +1078,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   className="size-52 mx-auto rounded-lg"
                 />
               </div>
-
               <div>
                 <p className="font-extrabold text-xs text-blue-900">
                   कृपया कॅमेऱ्याने QR कोड स्कॅन करा
@@ -1139,7 +1087,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 </p>
               </div>
             </div>
-
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
@@ -1169,7 +1116,7 @@ Thank you for trusting Dr. Ghule Dental Care!
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
-          placeholder="Search patient by Name, Mobile number, or Registration ID (e.g. 2026-09-0001)..."
+          placeholder="Search patient by Name, Mobile number, or Registration ID (e.g. REG-0001)..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
@@ -1196,7 +1143,7 @@ Thank you for trusting Dr. Ghule Dental Care!
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {loading ? (
+              {loadingPatients ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing patient directory from cloud...
@@ -1221,10 +1168,11 @@ Thank you for trusting Dr. Ghule Dental Care!
                   const totalChargesNum = Number((p as any).totalCharges || 200);
                   const totalPaidNum = Number((p as any).totalPaid || 0);
                   const outstandingNum = Number((p as any).outstandingBalance || 0);
-
                   const rawDocName = (p as any).doctorName || "";
                   const hasReferrer = Boolean(rawDocName.trim());
                   const refRole = (p as any).referredBy || "Referrer";
+                  const officialRegNo = (p as any).reg_number || p.registrationId || `REG-${String(index + 1).padStart(4, "0")}`;
+
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
@@ -1232,26 +1180,28 @@ Thank you for trusting Dr. Ghule Dental Care!
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
-                          <button
-                            type="button"
-                            onClick={() => setViewingPatientProfile(p)}
-                            title="Click to view full Patient Profile Dossier"
-                            className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-sm leading-tight hover:underline block"
-                          >
-                            {p.name}
-                          </button>
-
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() => setViewingPatientProfile(p)}
+                              title="Click to view full Patient Profile Dossier"
+                              className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-sm leading-tight hover:underline block"
+                            >
+                              {p.name}
+                            </button>
+                            <span className="px-2 py-0.5 text-[11px] font-mono font-extrabold bg-blue-50 text-blue-700 border border-blue-200 rounded-md shadow-2xs">
+                              {officialRegNo}
+                            </span>
+                          </div>
                           <div className="text-[11px] text-slate-500 font-medium">
                             {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
                           </div>
-
                           {p.mobile && (
                             <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
                               <Phone className="size-3 text-slate-400" />
                               {p.mobile}
                             </div>
                           )}
-
                           {hasReferrer && (
                             <div className="pt-1 flex items-center gap-1.5 flex-wrap">
                               <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
@@ -1272,10 +1222,9 @@ Thank you for trusting Dr. Ghule Dental Care!
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="space-y-1">
-                          <span className="inline-block bg-blue-50 text-blue-700 font-mono font-bold text-[10px] px-2 py-0.5 rounded-md border border-blue-100 w-fit">
-                            Reg: {p.registrationId}
+                          <span className="inline-block bg-slate-100 text-slate-700 font-mono font-bold text-[10px] px-2 py-0.5 rounded-md border border-slate-200 w-fit">
+                            ID: {officialRegNo}
                           </span>
-                          {/* WhatsApp Welcome Sent Badge */}
                           {(() => {
                             const regTime = getWhatsAppDispatchTime(`reg_${p.id}`);
                             if (regTime) {
@@ -1342,7 +1291,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                           >
                             <WhatsAppIcon className="size-4" />
                           </button>
-
                           <ActionSuiteButtons
                             showModulesDropdown={true}
                             patientName={p.name}
@@ -1359,7 +1307,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                             onDelete={() => handleDeletePatient(p.id)}
                             canDelete={isDentist}
                             deleteDisabledTooltip="Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist."
-                            deleteDescription={`Deleting patient ${p.name} (${p.registrationId}) is restricted to the clinic owner. Please enter administrator password:`}
+                            deleteDescription={`Deleting patient ${p.name} (${officialRegNo}) is restricted to the clinic owner. Please enter administrator password:`}
                           />
                         </div>
                       </td>
@@ -1384,7 +1332,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <div>
                   <h3 className="text-sm font-black text-slate-900">Patient WhatsApp Hub</h3>
                   <p className="text-[10px] text-slate-500 font-medium">
-                    {whatsAppHubPatient.name} · {whatsAppHubPatient.registrationId}
+                    {whatsAppHubPatient.name} · {(whatsAppHubPatient as any).reg_number || whatsAppHubPatient.registrationId}
                   </p>
                 </div>
               </div>
@@ -1496,8 +1444,7 @@ Thank you for trusting Dr. Ghule Dental Care!
         patients={patients}
         defaultPatient={followUpPatient}
         onSaved={async () => {
-          const cloudPts = await syncPatientsFromCloud();
-          if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+          invalidatePatients();
         }}
       />
 
@@ -1525,7 +1472,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <X className="size-4" />
               </button>
             </div>
-
             <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-4.5 space-y-3.5 shadow-2xs">
               <div className="grid grid-cols-2 gap-3.5">
                 <div>
@@ -1541,11 +1487,10 @@ Thank you for trusting Dr. Ghule Dental Care!
                     Registration No.
                   </span>
                   <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-100 inline-block">
-                    {viewingPatientProfile.registrationId}
+                    {(viewingPatientProfile as any).reg_number || viewingPatientProfile.registrationId}
                   </span>
                 </div>
               </div>
-
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 pt-2 border-t border-slate-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
@@ -1580,7 +1525,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </span>
                 </div>
               </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-100">
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
@@ -1615,7 +1559,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </div>
                 </div>
               </div>
-
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
                   Residential Address
@@ -1624,7 +1567,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   {viewingPatientProfile.address || "No residential address provided."}
                 </span>
               </div>
-
               <div className="pt-2 border-t border-slate-100">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1">
                   <HeartPulse className="size-3 text-rose-600" />
@@ -1665,11 +1607,9 @@ Thank you for trusting Dr. Ghule Dental Care!
                     + Returning Case/New Episode
                   </button>
                 </div>
-
                 <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                   {(() => {
                     const patientEpisodes = episodes.filter(e => e.patientId === viewingPatientProfile.id).sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime());
-
                     if (patientEpisodes.length === 0) {
                       return <span className="text-[11px] text-slate-400 italic">No isolated episodes found. Older records belong to the global legacy file.</span>;
                     }
@@ -1678,7 +1618,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                         <div>
                           <div className="text-[11px] font-bold text-slate-800">{ep.chiefComplaint}</div>
                           <div className="text-[9px] text-slate-500 font-mono mt-0.5">
-                            {new Date(ep.startDate).toLocaleDateString('en-IN')} • {ep.id}
+                            {new Date(ep.startDate).toLocaleDateString('en-IN')} • {(ep as any).episode_number || ep.id}
                           </div>
                         </div>
                         <span className={`text-[9px] font-bold px-2 py-1 rounded-full ${ep.status === 'Active' ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : 'bg-slate-50 text-slate-500 border border-slate-200'}`}>
@@ -1769,7 +1709,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <X className="size-4" />
               </button>
             </div>
-
             <div className="space-y-3.5">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Select Returning Patient *</label>
@@ -1789,7 +1728,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 >
                   <option value="">-- Choose Patient --</option>
                   {patients.map(p => (
-                    <option key={p.id} value={p.id}>{p.name} ({p.registrationId})</option>
+                    <option key={p.id} value={p.id}>{p.name} ({(p as any).reg_number || p.registrationId})</option>
                   ))}
                 </select>
               </div>
@@ -1818,7 +1757,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider block mb-1">
                   Reception Admission & Clinic Charges
                 </span>
-
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
@@ -1933,7 +1871,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 Starting this episode sets up a clean operational folio linked to this visit and preserves previous charts safely in history.
               </p>
             </div>
-
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
               <button
                 type="button"
@@ -1974,7 +1911,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <X className="size-4" />
               </button>
             </div>
-
             <div className="space-y-3.5 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -2150,7 +2086,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider block mb-1">
                   Reception Admission & Clinic Charges
                 </span>
-
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
@@ -2359,7 +2294,7 @@ Thank you for trusting Dr. Ghule Dental Care!
               </button>
             </div>
             <div className="space-y-2 text-slate-700">
-              <p><span className="text-slate-400">Registration ID:</span> <strong className="font-mono text-primary">{viewingPatient.registrationId}</strong></p>
+              <p><span className="text-slate-400">Registration ID:</span> <strong className="font-mono text-primary">{(viewingPatient as any).reg_number || viewingPatient.registrationId}</strong></p>
               <p><span className="text-slate-400">Full Name:</span> <strong className="text-slate-900 text-sm">{viewingPatient.name}</strong></p>
               <p><span className="text-slate-400">Mobile:</span> <strong className="font-mono text-slate-900">{viewingPatient.mobile}</strong></p>
               <p><span className="text-slate-400">Age / Gender:</span> <strong>{viewingPatient.age} yrs · {viewingPatient.gender}</strong></p>
