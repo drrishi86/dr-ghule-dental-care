@@ -396,16 +396,19 @@ export function RegistrationPage() {
       phone: "+91 90678 01333"
     });
 
-    // सेंट्रल हबमध्ये 'referral_gratitude' की सह तात्काळ ऑटो-टिक नोंदवणे
+    // सेंट्रल हबमध्ये थेट ऑटो-टिक नोंदवणे
     try {
-      const raw = localStorage.getItem("clinic_wa_dispatch_records");
-      const records = raw ? JSON.parse(raw) : {};
-      const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-      records[`${patientId}_referral_gratitude`] = timestamp;
-      localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
-      window.dispatchEvent(new Event("storage"));
+      const pId = patientId || (patients.find(p => p.name === patientName)?.id) || "";
+      if (pId) {
+        const raw = localStorage.getItem("clinic_wa_dispatch_records");
+        const records = raw ? JSON.parse(raw) : {};
+        const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+        records[`${pId}_referral_gratitude`] = timestamp;
+        localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
+        window.dispatchEvent(new Event("storage"));
+      }
     } catch (e) {
-      console.error("Failed to sync gratitude dispatch:", e);
+      console.error(e);
     }
 
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
