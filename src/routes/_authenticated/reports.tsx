@@ -91,7 +91,7 @@ export function ReportsPage() {
     setEditingReportId(rep.id);
     setSelectedPatientId(rep.patientId);
     setActivePatientId(rep.patientId);
-    
+
     // Episode Context Sync
     setCurrentEpisodeId(rep.episodeId || null);
     setActiveEpisodeId(rep.episodeId || null);
@@ -119,19 +119,19 @@ export function ReportsPage() {
     }
     const safeId = lockedId || "";
     setSelectedPatientId(safeId);
-    
+
     if (safeId) {
       setActivePatientId(safeId);
       if (typeof window !== "undefined") {
         localStorage.setItem("clinic_active_patient_id", safeId);
       }
-      
+
       // Auto-fetch active episode
       const safeEps = Array.isArray(episodes) ? episodes : [];
       const patEps = safeEps.filter(e => String(e.patientId) === String(safeId));
-      const activeEp = patEps.find(e => e.status === "Active") || 
-                       (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0] : undefined);
-                       
+      const activeEp = patEps.find(e => e.status === "Active") ||
+        (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0] : undefined);
+
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         setActiveEpisodeId(activeEp.id);
@@ -170,7 +170,7 @@ export function ReportsPage() {
         const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         const cloudReps = await syncReportsFromCloud().catch(() => []);
         const cloudEps = await syncEpisodesFromCloud().catch(() => []); // Fetch Episodes
-        
+
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
         setReports(cloudReps || []);
         setEpisodes(Array.isArray(cloudEps) ? cloudEps : []);
@@ -308,9 +308,17 @@ export function ReportsPage() {
     setReports(updatedList);
   };
 
-  // Search filter
+  // Search filter: Strictly hide empty reports (Must have notes OR uploaded files)
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
   const filteredReports = reports.filter((r) => {
+    const hasNotes = Boolean(r.notes && r.notes.trim().length > 0);
+    const hasFiles = Boolean(r.fileUrls && r.fileUrls.length > 0);
+
+    // रिकामे रिपोर्ट्स गाळणे
+    if (!hasNotes && !hasFiles) {
+      return false;
+    }
+
     if (!safeSearchTerm) return true;
     const pat = patients.find((p) => String(p.id) === String(r.patientId)) || patients[0];
     return (
@@ -512,7 +520,7 @@ export function ReportsPage() {
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border max-h-[92vh] overflow-y-auto space-y-5 text-xs font-sans">
-            
+
             {/* Phase 3 Time Machine Banner */}
             {isHistoricalReadOnly && (
               <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-xl shrink-0 -mx-2 -mt-2 mb-2">
@@ -575,17 +583,17 @@ export function ReportsPage() {
                         if (typeof window !== "undefined") {
                           localStorage.setItem("clinic_active_patient_id", e.target.value);
                         }
-                        
+
                         // Auto-sync episode
                         const patEps = episodes.filter(ep => String(ep.patientId) === String(e.target.value));
-                        const activeEp = patEps.find(ep => ep.status === "Active") || 
-                                         patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-                        if(activeEp) {
-                           setCurrentEpisodeId(activeEp.id);
-                           setActiveEpisodeId(activeEp.id);
+                        const activeEp = patEps.find(ep => ep.status === "Active") ||
+                          patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+                        if (activeEp) {
+                          setCurrentEpisodeId(activeEp.id);
+                          setActiveEpisodeId(activeEp.id);
                         } else {
-                           setCurrentEpisodeId(null);
-                           setActiveEpisodeId(null);
+                          setCurrentEpisodeId(null);
+                          setActiveEpisodeId(null);
                         }
                       }}
                       className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
@@ -598,7 +606,7 @@ export function ReportsPage() {
                       ))}
                     </select>
                   </div>
-                  
+
                   {/* Phase 3 Episode Context Selector */}
                   {selectedPatientId && (
                     <div>
@@ -634,11 +642,10 @@ export function ReportsPage() {
                       key={t}
                       type="button"
                       onClick={() => setReportType(t)}
-                      className={`rounded-xl py-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs ${
-                        reportType === t
-                          ? "bg-blue-600 text-white border-blue-700 shadow-sm"
-                          : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-slate-300"
-                      }`}
+                      className={`rounded-xl py-2 text-center text-xs font-bold border transition-all cursor-pointer shadow-2xs ${reportType === t
+                        ? "bg-blue-600 text-white border-blue-700 shadow-sm"
+                        : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-slate-300"
+                        }`}
                     >
                       {t}
                     </button>
@@ -727,7 +734,7 @@ export function ReportsPage() {
                 >
                   Cancel
                 </button>
-                
+
                 {!isHistoricalReadOnly ? (
                   <>
                     <button
