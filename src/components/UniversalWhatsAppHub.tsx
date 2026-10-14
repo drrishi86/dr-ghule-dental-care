@@ -146,13 +146,13 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
   const MESSAGES_BY_TAB: Record<string, Array<{ key: string; label: string; badge?: string; desc: string }>> = {
     onboarding: [
       { key: "welcome_pass", label: "Welcome & Registration", badge: "Mandatory", desc: "Patient registration ID, address & Google Maps link" },
-      { key: "referral_gratitude", label: "Referral gratitude", desc: "Professional courtesy note to referring clinician" },
+      { key: "referral_gratitude", label: "Referral Gratitude", desc: "Professional courtesy note to referring clinician" },
     ],
     appointments: [
       { key: "appt_booked", label: "Appointment Booked", desc: "Slot booking schedule confirmation" },
-      { key: "appt_confirm", label: "Appointment confirmed", desc: "Chairside reminder & arrival advisory" },
+      { key: "appt_confirm", label: "Appointment Confirmed", desc: "Chairside reminder & arrival advisory" },
       { key: "appt_rescheduled", label: "Appointment Reschedule", desc: "Revised date & time allocation" },
-      { key: "appt_cancelled", label: "Appointment Cancelltion", desc: "Visit cancellation notification" },
+      { key: "appt_cancelled", label: "Appointment Cancellation", desc: "Visit cancellation notification" },
     ],
     billing: [
       { key: "due_reminder", label: "Outstanding & UPI pay", badge: "Instant Pay", desc: "Outstanding balance with direct 1-tap UPI link" },
