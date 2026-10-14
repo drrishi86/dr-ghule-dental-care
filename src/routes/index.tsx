@@ -1,8 +1,19 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
 import { useState } from "react";
-import { setCurrentUserSession } from "@/lib/clinicStore";
+import { setCurrentUserSession, getCurrentUserSession } from "@/lib/clinicStore";
 
 export const Route = createFileRoute("/")({
+  beforeLoad: () => {
+    // जर आधीच लॉग-इन असेल, तर थेट डॅशबोर्ड उघडा
+    if (typeof window !== "undefined") {
+      const session = getCurrentUserSession();
+      if (session && session.name) {
+        throw redirect({
+          to: "/dashboard",
+        });
+      }
+    }
+  },
   component: LoginPage,
 });
 
