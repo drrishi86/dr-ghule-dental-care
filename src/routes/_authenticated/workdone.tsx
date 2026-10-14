@@ -23,6 +23,7 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 // ------------------------------------------------------------------
 // 1. SSR BYPASS WRAPPER (Prevents Vercel Hydration Crashes)
@@ -112,7 +113,14 @@ function WorkdoneClientOnly() {
       return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch { return []; }
   });
-  const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
+  const [episodes, setEpisodes] = useState<EpisodeRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem("clinic_episodes_data");
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const [isWaHubOpen, setIsWaHubOpen] = useState(false);
+  const [waHubPatient, setWaHubPatient] = useState<Patient | null>(null);
   
   const [globalAppointments, setGlobalAppointments] = useState<AppointmentRecord[]>([]);
   const [blockedDates, setBlockedDates] = useState<any[]>(() => {
@@ -204,7 +212,14 @@ function WorkdoneClientOnly() {
   const activePatient = safePts.find((p) => String(p?.id) === String(selectedPatientId));
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
   
-  const filteredWorkdone = (Array.isArray(workdoneRecords) ? workdoneRecords.filter(Boolean) : []).filter((w) => {
+  // Filter out empty workdone and sort strictly by Episode & Date
+  const validWorkdoneRecords = useMemo(() => {
+    return (Array.isArray(workdoneRecords) ? workdoneRecords.filter(Boolean) : [])
+      .filter((w) => Boolean(w.procedureDone && w.procedureDone.trim().length > 0))
+      .sort((a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+  }, [workdoneRecords]);
+
+  const filteredWorkdone = validWorkdoneRecords.filter((w) => {
     if (!safeSearchTerm) return true;
     const pat = safePts.find((p) => String(p?.id) === String(w.patientId));
     const patName = (pat?.name || w.patientName || "").toLowerCase();
@@ -221,7 +236,14 @@ function WorkdoneClientOnly() {
     );
   });
   
-  const filteredLabOrders = (Array.isArray(labOrders) ? labOrders.filter(Boolean) : []).filter((order) => {
+  // Filter out empty lab dockets
+  const validLabOrders = useMemo(() => {
+    return (Array.isArray(labOrders) ? labOrders.filter(Boolean) : [])
+      .filter((o) => Boolean(o.prosthesisType || o.labName || o.toothNo))
+      .sort((a, b) => new Date(b.dispatchDate || "").getTime() - new Date(a.dispatchDate || "").getTime());
+  }, [labOrders]);
+
+  const filteredLabOrders = validLabOrders.filter((order) => {
     if (!safeSearchTerm) return true;
     return (
       (order.patientName || "").toLowerCase().includes(safeSearchTerm) ||
@@ -493,25 +515,15 @@ function WorkdoneClientOnly() {
   // ----------------------------------------------------
   // 1-CLICK DYNAMIC POST-OP WHATSAPP CARE INSTRUCTIONS DISPATCHER
   // ----------------------------------------------------
-  const handleSendPostOpWhatsApp = (templateKey: string) => {
+  const handleSendPostOpWhatsApp = (_templateKey?: string) => {
     if (!activePatient) {
       alert("Please select and lock a patient first.");
       return;
     }
-    const cleanPhone = (activePatient.mobile || "").replace(/\D/g, "");
-    const patName = activePatient.name || "Patient";
-
-    const message = renderWhatsAppTemplate(templateKey, {
-      patientName: patName,
-      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
-      phone: "+91 90678 01333"
-    });
-
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    setActivePatientId(activePatient.id);
+    localStorage.setItem("clinic_active_patient_id", activePatient.id);
+    setWaHubPatient(activePatient);
+    setIsWaHubOpen(true);
   };
 
   // Lab Actions
@@ -2989,6 +3001,15 @@ function WorkdoneClientOnly() {
           </div>
         </div>
       )}
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isWaHubOpen}
+        onClose={() => {
+          setIsWaHubOpen(false);
+          setWaHubPatient(null);
+        }}
+        patient={waHubPatient}
+      />
     </div>
   );
 }
