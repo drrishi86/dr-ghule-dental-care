@@ -145,24 +145,24 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
 
   const MESSAGES_BY_TAB: Record<string, Array<{ key: string; label: string; badge?: string; desc: string }>> = {
     onboarding: [
-      { key: "welcome_pass", label: "Welcome & Registration Pass", badge: "Mandatory", desc: "Patient registration ID, address & Google Maps link" },
-      { key: "referral_gratitude", label: "Referral Gratitude Note", desc: "Professional courtesy note to referring clinician" },
+      { key: "welcome_pass", label: "Welcome & Registration", badge: "Mandatory", desc: "Patient registration ID, address & Google Maps link" },
+      { key: "referral_gratitude", label: "Referral gratitude", desc: "Professional courtesy note to referring clinician" },
     ],
     appointments: [
       { key: "appt_booked", label: "Appointment Booked", desc: "Slot booking schedule confirmation" },
-      { key: "appt_confirm", label: "Confirmed Schedule", desc: "Chairside reminder & arrival advisory" },
-      { key: "appt_rescheduled", label: "Rescheduled Slot", desc: "Revised date & time allocation" },
-      { key: "appt_cancelled", label: "Slot Cancellation", desc: "Visit cancellation notification" },
+      { key: "appt_confirm", label: "Appointment confirmed", desc: "Chairside reminder & arrival advisory" },
+      { key: "appt_rescheduled", label: "Appointment Reschedule", desc: "Revised date & time allocation" },
+      { key: "appt_cancelled", label: "Appointment Cancelltion", desc: "Visit cancellation notification" },
     ],
     billing: [
-      { key: "due_reminder", label: "Statement & UPI Pay", badge: "Instant Pay", desc: "Outstanding balance with direct 1-tap UPI link" },
-      { key: "cleared_receipt", label: "Zero-Due Clearance Receipt", desc: "Settled payment voucher with GST exemption tag" },
+      { key: "due_reminder", label: "Outstanding & UPI pay", badge: "Instant Pay", desc: "Outstanding balance with direct 1-tap UPI link" },
+      { key: "cleared_receipt", label: "Payment Settled", desc: "Settled payment voucher with GST exemption tag" },
     ],
     retention: [
       { key: "google_review", label: "Google 5-Star Review", badge: "Mandatory", desc: "Official direct Google review link" },
       { key: "treatment_complete", label: "Treatment Completion Pass", desc: "Procedure discharge note & oral care advice" },
-      { key: "recall_wa", label: "Post-Op Clinical Recall", desc: "Post-treatment comfort & recovery check" },
-      { key: "follow_up_wa", label: "Preventive Follow-Up", desc: "Periodic dental hygiene and checkup reminder" },
+      { key: "recall_wa", label: "Recall", desc: "Post-treatment comfort & recovery check" },
+      { key: "follow_up_wa", label: "Follow-Up", desc: "Periodic dental hygiene and checkup reminder" },
     ],
     celebrations: [
       { key: "happy_birthday", label: "🎂 Birthday Greetings", badge: "Celebration", desc: "Personalized clinic birthday wishes & blessing" },
