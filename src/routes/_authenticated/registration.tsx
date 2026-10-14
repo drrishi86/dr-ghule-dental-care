@@ -1901,7 +1901,14 @@ Thank you for trusting Dr. Ghule Dental Care!
                 <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
                   <UserPlus className="size-4" />
                 </span>
-                {editingPatient ? "Edit Registered Patient" : "New Patient Registration"}
+                {editingPatient ? "Edit Registered Patient" : (
+                  <div className="flex items-center gap-2">
+                    <span>New Patient Registration</span>
+                    <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-black border border-blue-200">
+                      {editingPatient ? editingPatient.registrationId : generateRegistrationId()}
+                    </span>
+                  </div>
+                )}
               </h2>
               <button
                 type="button"
