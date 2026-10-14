@@ -46,6 +46,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { FollowUpModal } from "@/components/FollowUpModal";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   component: AppointmentsPage,
@@ -122,7 +123,6 @@ export const DOCTOR_OPTIONS = [
   "Consultant - Oral Medicine",
 ];
 
-// सेन्ट्रल व्हॉट्सॲप हब ट्रॅकर सोबत सिंक करणारे हेल्पर फंक्शन
 function syncCentralWhatsAppDispatch(patientId: string, hubKey: string) {
   try {
     const raw = localStorage.getItem("clinic_wa_dispatch_records");
@@ -130,6 +130,7 @@ function syncCentralWhatsAppDispatch(patientId: string, hubKey: string) {
     const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
     existing[`${patientId}_${hubKey}`] = timestamp;
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(existing));
+    window.dispatchEvent(new Event("storage"));
   } catch (e) {
     console.error("Central WA sync error:", e);
   }
@@ -155,6 +156,10 @@ export function AppointmentsPage() {
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] = useState(false);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [viewingAppointment, setViewingAppointment] = useState<AppointmentItem | null>(null);
+
+  // Follow-Up Modal State (Shifted from Registration)
+  const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
+  const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
   
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [patientSearchTerm, setPatientSearchTerm] = useState("");
@@ -201,22 +206,28 @@ export function AppointmentsPage() {
     setIsRescheduleModalOpen(true);
   };
 
-  useEffect(() => {
-    async function fetchAppointments() {
-      try {
-        const [cloudPts, cloudApps] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncAppointmentsFromCloud(),
-        ]);
-        if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
-        setAppointments((cloudApps as any) || []);
-      } catch (e) {
-        console.error("Failed to sync appointments from cloud:", e);
-      } finally {
-        setLoading(false);
-      }
+  const openFollowUp = (p?: Patient) => {
+    setFollowUpPatient(p || (patients.length > 0 ? patients[0] : null));
+    setIsFollowUpModalOpen(true);
+  };
+
+  const reloadData = async () => {
+    try {
+      const [cloudPts, cloudApps] = await Promise.all([
+        syncPatientsFromCloud(),
+        syncAppointmentsFromCloud(),
+      ]);
+      if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
+      setAppointments((cloudApps as any) || []);
+    } catch (e) {
+      console.error("Failed to sync appointments from cloud:", e);
+    } finally {
+      setLoading(false);
     }
-    fetchAppointments();
+  };
+
+  useEffect(() => {
+    reloadData();
   }, []);
 
   useEffect(() => {
@@ -291,7 +302,6 @@ export function AppointmentsPage() {
     return wdConflict;
   };
 
-  // WhatsApp Confirmation: Synced with Central Hub
   const handleSendWhatsAppConfirmation = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
@@ -312,14 +322,12 @@ export function AppointmentsPage() {
     
     window.open(waUrl, "_blank", "noopener,noreferrer");
     
-    // लोकल आणि सेंट्रल हब दोन्हीकडे ऑटो-टिक रेकॉर्ड करणे
     if (app?.id) {
       recordWhatsAppDispatch(`appt_cnf_${app.id}`);
       syncCentralWhatsAppDispatch(app.patientId, "appt_confirm");
     }
   };
 
-  // WhatsApp Cancellation: Synced with Central Hub
   const handleSendWhatsAppCancellationNotice = (app: AppointmentItem) => {
     const pat = patients.find((p) => String(p.id) === String(app.patientId));
     const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
@@ -331,7 +339,6 @@ export function AppointmentsPage() {
     
     window.open(waUrl, "_blank", "noopener,noreferrer");
     
-    // लोकल आणि सेंट्रल हब दोन्हीकडे ऑटो-टिक रेकॉर्ड करणे
     if (app?.id) {
       recordWhatsAppDispatch(`appt_cnl_${app.id}`);
       syncCentralWhatsAppDispatch(app.patientId, "appt_cancelled");
@@ -404,7 +411,6 @@ export function AppointmentsPage() {
     const promises = newApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
 
-    // सेंट्रल हबमध्ये Appointment Booked नोंदवणे
     syncCentralWhatsAppDispatch(pat.id, "appt_booked");
     
     if (confirm("Appointment booked successfully! Would you like to send an instant confirmation with Google Maps location to the patient via WhatsApp?")) {
@@ -463,7 +469,6 @@ export function AppointmentsPage() {
     const promises = extraApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
 
-    // सेंट्रल हबमध्ये Rescheduled नोंदवणे
     syncCentralWhatsAppDispatch(targetRescheduleApp.patientId, "appt_rescheduled");
     
     if (confirm("Appointment rescheduled! Would you like to send the updated confirmation via WhatsApp?")) {
@@ -777,7 +782,7 @@ export function AppointmentsPage() {
         ))}
       </datalist>
 
-      {/* 1. TOP HEADER */}
+      {/* 1. TOP HEADER WITH SHIFTED SCHEDULE FOLLOW-UP BUTTON */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -797,6 +802,15 @@ export function AppointmentsPage() {
           >
             <Plus className="size-3.5 shrink-0" />
             <span>Book Appointment</span>
+          </button>
+          {/* ✅ Registration वरून येथे हलवलेले 'Schedule Follow Up' बटण */}
+          <button
+            type="button"
+            onClick={() => openFollowUp()}
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <CalendarCheck className="size-3.5 shrink-0" />
+            <span>Schedule Follow Up</span>
           </button>
           <button
             type="button"
@@ -2009,7 +2023,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* VIEW APPOINTMENT DETAILS MODAL WITH QUICK STATUS TOGGLE & DELETE */}
+      {/* VIEW APPOINTMENT DETAILS MODAL */}
       {viewingAppointment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-lg border border-border space-y-3.5 text-xs">
@@ -2027,7 +2041,6 @@ export function AppointmentsPage() {
               <p><span className="text-muted-foreground">Purpose:</span> <span>{viewingAppointment.visitType}</span></p>
               <p><span className="text-muted-foreground">Assigned Doctor:</span> <span className="font-bold text-slate-800">{viewingAppointment.assignedDoctor || "Dr. Hrishikesh Ghule"}</span></p>
               
-              {/* STATUS QUICK-TOGGLE */}
               <div className="flex items-center justify-between pt-1">
                 <span className="text-muted-foreground">Status:</span>
                 <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
@@ -2058,7 +2071,6 @@ export function AppointmentsPage() {
               )}
             </div>
             
-            {/* Action Bar */}
             <div className="flex flex-col gap-2 pt-2 border-t border-border mt-2">
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -2110,6 +2122,17 @@ export function AppointmentsPage() {
           </div>
         </div>
       )}
+
+      {/* Follow-Up Modal Integrated */}
+      <FollowUpModal
+        isOpen={isFollowUpModalOpen}
+        onClose={() => setIsFollowUpModalOpen(false)}
+        patients={patients}
+        defaultPatient={followUpPatient}
+        onSaved={async () => {
+          reloadData();
+        }}
+      />
     </div>
   );
 }
