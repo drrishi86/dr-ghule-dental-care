@@ -1,7 +1,13 @@
 import { useState, useRef, useEffect } from "react";
-import { Mic, MicOff, Languages, Loader2, AlertCircle } from "lucide-react";
+import { Mic, MicOff, Languages, Loader2, AlertCircle, FileText, Plus, Trash2, X } from "lucide-react";
 import { applyMaharashtraOpdLexicon } from "@/lib/maharashtraOpdLexicon";
 import { parseMultiFieldVoiceInput } from "@/lib/smartVoiceParser";
+import {
+  getClinicalTemplates,
+  saveClinicalTemplates,
+  matchVoiceTemplate,
+  ClinicalTemplate,
+} from "@/lib/clinicalTemplates";
 
 const WORD_TO_DIGIT_MAP: Record<string, string> = {
   zero: "0", oh: "0", one: "1", won: "1", two: "2", to: "2", too: "2",
@@ -86,11 +92,20 @@ export function GlobalVoiceTyping() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [lang, setLang] = useState<"mr" | "en">("en");
-  
+
+  // टेम्पलेट्स व्यवस्थापन स्टेट्स
+  const [showTemplateModal, setShowTemplateModal] = useState(false);
+  const [templates, setTemplates] = useState<ClinicalTemplate[]>([]);
+  const [editingTemplate, setEditingTemplate] = useState<ClinicalTemplate | null>(null);
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const isFallbackRunningRef = useRef(false);
+
+  useEffect(() => {
+    setTemplates(getClinicalTemplates());
+  }, []);
 
   useEffect(() => {
     const handleFocusIn = (e: FocusEvent) => {
@@ -234,7 +249,6 @@ export function GlobalVoiceTyping() {
     }
   };
 
-  // इनपुट व्हॅल्यू अचूकपणे सेट करण्यासाठी हेल्पर फंक्शन
   const setNativeValue = (element: HTMLInputElement | HTMLTextAreaElement, value: string) => {
     const nativeSetter = Object.getOwnPropertyDescriptor(
       window[element.tagName === "INPUT" ? "HTMLInputElement" : "HTMLTextAreaElement"].prototype,
@@ -253,6 +267,21 @@ export function GlobalVoiceTyping() {
   };
 
   const insertTextIntoTarget = (spokenText: string) => {
+    // ०. व्हॉइस टेम्पलेट मॅच होते का तपासणे (उदा. "Load RCT Template")
+    const matchedTemplate = matchVoiceTemplate(spokenText);
+    if (matchedTemplate) {
+      const activeEl = (lastFocusedInputRef.current || document.activeElement) as
+        | HTMLTextAreaElement
+        | HTMLInputElement;
+      if (activeEl && (activeEl.tagName === "TEXTAREA" || activeEl.tagName === "INPUT")) {
+        const curVal = activeEl.value ? activeEl.value.trim() : "";
+        const newVal = curVal ? `${curVal}\n\n${matchedTemplate.content}` : matchedTemplate.content;
+        setNativeValue(activeEl, newVal);
+        showStatus(`टेम्पलेट लोड झाले: ${matchedTemplate.name}`);
+        return;
+      }
+    }
+
     // १. मल्टी-फील्ड व्हॉइस कमांड डिटेक्शन
     const isMultiCommand = /\b(patient|age|mobile|complaint|advise|वय|नाव)\b/i.test(spokenText);
 
@@ -356,7 +385,7 @@ export function GlobalVoiceTyping() {
       } else {
         const formattedSpoken = applyClinicalVocabulary(spokenText);
         const currentVal = targetEl.value ? targetEl.value.trim() : "";
-        
+
         let combined = "";
         if (currentVal) {
           combined = currentVal.endsWith("\n")
@@ -384,6 +413,18 @@ export function GlobalVoiceTyping() {
 
   return (
     <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 font-sans select-none">
+      {/* क्लिनिकल टेम्पलेट्स मॅनेज / एडिट करण्याचे बटण */}
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setShowTemplateModal(true)}
+        title="क्लिनिकल टेम्पलेट्स मॅनेज करा / एडिट करा"
+        className="size-8 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white flex items-center justify-center shadow-lg border border-slate-700 cursor-pointer transition"
+      >
+        <FileText className="size-4 text-emerald-400" />
+      </button>
+
+      {/* भाषा बदलण्याचे बटण */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
@@ -395,6 +436,7 @@ export function GlobalVoiceTyping() {
         <span>{lang === "mr" ? "मराठी" : "EN"}</span>
       </button>
 
+      {/* स्टेटस मेसेज */}
       {statusMessage && (
         <span className="bg-amber-600 text-white text-[11px] font-medium px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 animate-fadeIn">
           <AlertCircle className="size-3.5" />
@@ -402,6 +444,7 @@ export function GlobalVoiceTyping() {
         </span>
       )}
 
+      {/* रेकॉर्डिंग स्टेटस */}
       {isRecording && (
         <span className="bg-rose-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg animate-pulse flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-white animate-ping" />
@@ -409,6 +452,7 @@ export function GlobalVoiceTyping() {
         </span>
       )}
 
+      {/* AI प्रोसेसिंग स्टेटस */}
       {isProcessing && (
         <span className="bg-indigo-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5">
           <Loader2 className="size-3.5 animate-spin" />
@@ -416,6 +460,7 @@ export function GlobalVoiceTyping() {
         </span>
       )}
 
+      {/* मुख्य मायक्रोफोन बटण */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
@@ -432,6 +477,149 @@ export function GlobalVoiceTyping() {
       >
         {isRecording ? <MicOff className="size-5" /> : <Mic className="size-5" />}
       </button>
+
+      {/* टेम्पलेट्स एडिट/ॲड/डिलीट करण्यासाठी मोडल विंडो */}
+      {showTemplateModal && (
+        <div className="fixed inset-0 z-[10000] bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl overflow-hidden font-sans">
+            <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="font-bold text-base text-white">क्लिनिकल व्हॉइस टेम्पलेट्स</h3>
+                <p className="text-xs text-slate-400">बोलून लोड करण्यासाठी व्हॉइस ट्रिगर्स व क्लिनिकल प्रोटोकॉल्स मॅनेज करा.</p>
+              </div>
+              <button
+                onClick={() => {
+                  setShowTemplateModal(false);
+                  setEditingTemplate(null);
+                }}
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
+              >
+                <X className="size-5" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-4 flex-1 text-sm">
+              {editingTemplate ? (
+                <div className="space-y-3 bg-slate-800/60 p-4 rounded-xl border border-slate-700">
+                  <h4 className="font-semibold text-emerald-400">टेम्पलेट एडिट / नवीन तयार करा</h4>
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">टेम्पलेटचे नाव</label>
+                    <input
+                      type="text"
+                      value={editingTemplate.name}
+                      onChange={(e) => setEditingTemplate({ ...editingTemplate, name: e.target.value })}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">व्हॉइस ट्रिगर्स (स्वल्पविरामाने वेगळे करा)</label>
+                    <input
+                      type="text"
+                      value={editingTemplate.triggers.join(", ")}
+                      onChange={(e) =>
+                        setEditingTemplate({
+                          ...editingTemplate,
+                          triggers: e.target.value.split(",").map((s) => s.trim()).filter(Boolean)
+                        })
+                      }
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-slate-400 block mb-1">क्लिनिकल मजकूर (Content)</label>
+                    <textarea
+                      rows={5}
+                      value={editingTemplate.content}
+                      onChange={(e) => setEditingTemplate({ ...editingTemplate, content: e.target.value })}
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg p-3 text-xs text-white focus:outline-emerald-500"
+                    />
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      onClick={() => setEditingTemplate(null)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs text-white"
+                    >
+                      रद्द करा
+                    </button>
+                    <button
+                      onClick={() => {
+                        const updated = templates.some((t) => t.id === editingTemplate.id)
+                          ? templates.map((t) => (t.id === editingTemplate.id ? editingTemplate : t))
+                          : [...templates, editingTemplate];
+                        setTemplates(updated);
+                        saveClinicalTemplates(updated);
+                        setEditingTemplate(null);
+                        showStatus("टेम्पलेट सेव्ह झाले!");
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs text-white font-medium"
+                    >
+                      सेव्ह करा
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex justify-between items-center pb-2">
+                  <span className="text-xs text-slate-400">एकूण टेम्पलेट्स: {templates.length}</span>
+                  <button
+                    onClick={() =>
+                      setEditingTemplate({
+                        id: `custom-${Date.now()}`,
+                        name: "New Template",
+                        triggers: ["load new template"],
+                        content: "Clinical procedure details..."
+                      })
+                    }
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Plus className="size-3.5" />
+                    नवीन टेम्पलेट जोडा
+                  </button>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                {templates.map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="p-3 rounded-xl bg-slate-800/40 border border-slate-800 flex items-start justify-between gap-3 hover:border-slate-700 transition"
+                  >
+                    <div className="space-y-1">
+                      <div className="font-semibold text-white flex items-center gap-2">
+                        {tpl.name}
+                        <span className="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-amber-300">
+                          {tpl.triggers[0]}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-400 line-clamp-2">{tpl.content}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        onClick={() => setEditingTemplate(tpl)}
+                        className="px-2.5 py-1 text-xs rounded bg-slate-700 hover:bg-slate-600 text-white"
+                      >
+                        एडिट
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (confirm(`'${tpl.name}' टेम्पलेट डिलीट करायचे का?`)) {
+                            const finalUpdated = templates.filter((t) => t.id !== tpl.id);
+                            setTemplates(finalUpdated);
+                            saveClinicalTemplates(finalUpdated);
+                            showStatus("टेम्पलेट डिलीट केले!");
+                          }
+                        }}
+                        className="p-1 text-xs rounded bg-rose-950 hover:bg-rose-900 text-rose-400"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
