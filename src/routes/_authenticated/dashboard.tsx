@@ -202,22 +202,18 @@ export function DashboardView() {
     return () => window.removeEventListener("clinic_appointments_changed", fetchDashboardData);
   }, []);
 
-  // ================= 🎂 AUTOFETCH TODAY'S BIRTHDAYS (DD-MM-YYYY) =================
+  // 🎂 AUTOFETCH TODAY'S BIRTHDAYS (DD-MM-YYYY)
   const todayBirthdays = useMemo(() => {
-    const curMonth = todayObj.getMonth() + 1; // 1-12
-    const curDate = todayObj.getDate(); // 1-31
-
+    const curMonth = todayObj.getMonth() + 1;
+    const curDate = todayObj.getDate();
     return patients.filter((p) => {
       const dobRaw = (p as any).dob || (p as any).dateOfBirth || (p as any).birthDate;
       if (!dobRaw || typeof dobRaw !== "string") return false;
-
       const trimmed = dobRaw.trim();
-      // Match DD-MM-YYYY or DD/MM/YYYY
       const dmy = trimmed.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
       if (dmy) {
         return Number(dmy[1]) === curDate && Number(dmy[2]) === curMonth;
       }
-      // Match YYYY-MM-DD
       const ymd = trimmed.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
       if (ymd) {
         return Number(ymd[3]) === curDate && Number(ymd[2]) === curMonth;
@@ -228,9 +224,18 @@ export function DashboardView() {
 
   const handleSendBirthdayWhatsApp = (p: Patient) => {
     const cleanPhone = (p.mobile || "").replace(/\D/g, "").slice(-10);
-    const regId = (p as any).reg_number || p.registrationId || "REG-PATIENT";
     const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\n🎂 *Happy Birthday, ${p.name}!* 🎉\n\nWishing you a wonderful day filled with joy, good health, and countless happy smiles! Thank you for being a valued part of our clinic family.\n\nKeep smiling brightly!\n*Warm Regards,*\n*Dr. Hrishikesh Ghule & Team*\nTathagat Chowk, Ambajogai · 📞 9067801333`;
     
+    // सेंट्रल हबमध्ये रेकॉर्ड नोंदवणे
+    try {
+      const raw = localStorage.getItem("clinic_wa_dispatch_records");
+      const records = raw ? JSON.parse(raw) : {};
+      const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+      records[`${p.id}_happy_birthday`] = timestamp;
+      localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
+      window.dispatchEvent(new Event("storage"));
+    } catch {}
+
     const waUrl = cleanPhone.length === 10
       ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
@@ -448,73 +453,6 @@ export function DashboardView() {
     fetchDashboardData();
   };
 
-  const handleShareFollowUpWhatsApp = (appt: AppointmentRecord) => {
-    const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
-    const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "").slice(-10);
-    const isOverdue = isFollowUpMissed(appt);
-    const purposeText = isOverdue ? `Missed: ${appt.notes || "Dental follow-up"}` : (appt.notes || "Dental follow-up");
-    
-    const message = renderWhatsAppTemplate("recall_reminder", {
-      patientName: appt.patientName || "Patient",
-      registrationId: appt.registrationId || "—",
-      date: appt.date || "—",
-      purpose: purposeText,
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Tathagat Chowk, Ambajogai.",
-      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
-      phone: "+91 90678 01333"
-    });
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-  };
-
-  const handleShareAppointmentConfirmationWhatsApp = (appt: AppointmentRecord) => {
-    const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
-    const cleanPhone = (matchedPat?.mobile || "").replace(/\D/g, "").slice(-10);
-    const message = renderWhatsAppTemplate("appointment_confirmation", {
-      patientName: appt.patientName || "Patient",
-      date: appt.date || "—",
-      timeSlot: appt.timeSlot || "—",
-      doctor: appt.assignedDoctor || "Dr. Hrishikesh Ghule / Dr. Ashwini Ghule",
-      purpose: appt.visitType || "Dental Consultation",
-      clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
-      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
-      phone: "+91 90678 01333"
-    });
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-  };
-
-  const handleShareDueReminderWhatsApp = (pat: Patient) => {
-    const cleanPhone = (pat.mobile || "").replace(/\D/g, "");
-    const dueAmt = Number(pat.outstandingBalance || 0);
-    const regId = pat.registrationId || "—";
-    const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmt}&cu=INR&tn=${encodeURIComponent(`${regId}-DUE`)}`;
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*
-*PATIENT STATEMENT & PAYMENT REMINDER*
----------------------------------------
-👤 *Dear ${pat.name}* (Reg ID: ${regId}),
-Greetings from Dr. Ghule Dental Care. This is a gentle reminder regarding the outstanding balance for your dental treatment:
-💵 *Pending Due Amount:* ₹${dueAmt.toLocaleString("en-IN")}
-✅ *Total Paid to Date:* ₹${Number(pat.totalPaid || 0).toLocaleString("en-IN")}
----------------------------------------
-📲 *Pay Online via UPI / PhonePe / GPay:*
-${upiLink}
-(UPI ID: ${CLINIC_UPI_ID})
-For any receipt inquiries or appointments, please contact our helpline.
-📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-  };
-
   const handleOpenPatientFromFollowUp = (appt: AppointmentRecord) => {
     if (appt.patientId) {
       setActivePatientId(appt.patientId);
@@ -691,7 +629,7 @@ For any receipt inquiries or appointments, please contact our helpline.
         </div>
       </div>
 
-      {/* 🌟 2. NEW PROMINENT DESK: TODAY'S PATIENT BIRTHDAYS (AUTOFETCH) */}
+      {/* 🌟 2. TODAY'S PATIENT BIRTHDAYS DESK */}
       {todayBirthdays.length > 0 && (
         <div className="rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50/70 via-pink-50/50 to-amber-50/40 p-4 shadow-sm animate-in fade-in slide-in-from-top-1">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-100 pb-2.5">
@@ -715,7 +653,6 @@ For any receipt inquiries or appointments, please contact our helpline.
               🎉 Send instant WhatsApp Greetings
             </span>
           </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-3">
             {todayBirthdays.map((pt) => (
               <div
@@ -728,7 +665,6 @@ For any receipt inquiries or appointments, please contact our helpline.
                     ID: {(pt as any).reg_number || pt.registrationId} {pt.age ? `· ${pt.age} yrs` : ""}
                   </p>
                 </div>
-
                 <button
                   type="button"
                   onClick={() => handleSendBirthdayWhatsApp(pt)}
@@ -935,14 +871,6 @@ For any receipt inquiries or appointments, please contact our helpline.
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                          <button
-                            type="button"
-                            onClick={() => handleShareAppointmentConfirmationWhatsApp(appt)}
-                            title="Send WhatsApp Confirmation & Google Maps Link"
-                            className="p-1.5 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-lg cursor-pointer transition-colors shadow-2xs"
-                          >
-                            <WhatsAppIcon className="size-3.5" />
-                          </button>
                           {!localCheckInTime && (
                             <button
                               type="button"
@@ -1298,9 +1226,6 @@ For any receipt inquiries or appointments, please contact our helpline.
                                 {item.date}
                               </span>
                               <div className="flex items-center gap-1.5">
-                                <button type="button" onClick={() => handleShareFollowUpWhatsApp(item)} className="p-1.5 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 cursor-pointer transition-colors shadow-2xs" title="WhatsApp Reminder">
-                                  <WhatsAppIcon className="size-3" />
-                                </button>
                                 <button type="button" onClick={() => handleOpenPatientFromFollowUp(item)} className="p-1.5 rounded-md bg-blue-50 text-blue-700 hover:bg-blue-100 cursor-pointer transition-colors shadow-2xs" title="Open File"><Stethoscope className="size-3" /></button>
                                 <button type="button" onClick={() => handleToggleFollowUpVisited(item as any)} className={`p-1.5 rounded-md cursor-pointer transition-colors ${isVisited ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`} title={isVisited ? "Mark Unattended" : "Mark Visited"}><CheckCircle className="size-3" /></button>
                               </div>
@@ -1317,7 +1242,7 @@ For any receipt inquiries or appointments, please contact our helpline.
         </div>
       )}
 
-      {/* TAB 3: OUTSTANDING PATIENT DUES WITH 1-CLICK WHATSAPP DUE REMINDER */}
+      {/* TAB 3: OUTSTANDING PATIENT DUES */}
       {(activeDashboardTab === "dues" || activeDashboardTab === "all") && (
         <div className="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden hover:border-amber-300 transition-colors">
           <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
@@ -1327,7 +1252,7 @@ For any receipt inquiries or appointments, please contact our helpline.
                 Pending Patient Dues ({patientsWithDues.length})
               </h2>
               <p className="text-[10px] text-slate-500 font-medium mt-0.5">
-                Send instant gentle payment reminders with your UPI link or jump to the billing ledger.
+                Review outstanding balances and manage accounts in the master billing ledger.
               </p>
             </div>
             <button
@@ -1346,7 +1271,7 @@ For any receipt inquiries or appointments, please contact our helpline.
                   <th className="py-2.5 px-4">Patient Profile</th>
                   <th className="py-2.5 px-4 text-right">Total Paid (₹)</th>
                   <th className="py-2.5 px-4 text-right font-bold text-amber-700">Due Balance (₹)</th>
-                  <th className="py-2.5 px-4 text-right min-w-[140px]">Actions</th>
+                  <th className="py-2.5 px-4 text-right min-w-[120px]">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 text-slate-700">
@@ -1368,26 +1293,15 @@ For any receipt inquiries or appointments, please contact our helpline.
                         ₹{Number(p.outstandingBalance || 0).toLocaleString("en-IN")}
                       </td>
                       <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5 justify-end">
-                          <button
-                            type="button"
-                            onClick={() => handleShareDueReminderWhatsApp(p)}
-                            title={`Send Gentle WhatsApp Payment Reminder with UPI link to ${p.name}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-[10px] border border-emerald-200 transition-colors shadow-2xs cursor-pointer"
-                          >
-                            <WhatsAppIcon className="size-3" />
-                            <span>Remind</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleOpenPatientLedger(p.id)}
-                            title={`Open Master Bill for ${p.name}`}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] border border-blue-200 transition-colors shadow-2xs cursor-pointer"
-                          >
-                            <Receipt className="size-3" />
-                            <span>Bill</span>
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPatientLedger(p.id)}
+                          title={`Open Master Bill for ${p.name}`}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-[10px] border border-blue-200 transition-colors shadow-2xs cursor-pointer"
+                        >
+                          <Receipt className="size-3" />
+                          <span>Open Bill</span>
+                        </button>
                       </td>
                     </tr>
                   ))
