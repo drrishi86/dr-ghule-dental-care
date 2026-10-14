@@ -4,7 +4,7 @@ import { setCurrentUserSession, getCurrentUserSession } from "@/lib/clinicStore"
 
 export const Route = createFileRoute("/")({
   beforeLoad: () => {
-    // जर आधीच लॉग-इन असेल, तर थेट डॅशबोर्ड उघडा
+    // युझर आधीपासून लॉग-इन असेल तर थेट डॅशबोर्डवर रिडायरेक्ट करा
     if (typeof window !== "undefined") {
       const session = getCurrentUserSession();
       if (session && session.name) {
@@ -54,7 +54,6 @@ export function LoginPage() {
         name: "Dr. Hrishikesh Ghule",
         role: "dentist" as const,
       };
-      // Sets both keys so every single file reads the active Dentist session
       setCurrentUserSession(doctorUser);
       localStorage.setItem("clinic_session", JSON.stringify(doctorUser));
       localStorage.setItem("clinic_user_session", JSON.stringify(doctorUser));
