@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Mic, MicOff, Languages, Loader2, AlertCircle, FileText, Plus, Trash2, X, Smartphone, Laptop } from "lucide-react";
+import { Mic, MicOff, Languages, Loader2, AlertCircle, FileText, Plus, Trash2, X, Smartphone, Laptop, Sparkles } from "lucide-react";
 import { applyMaharashtraOpdLexicon } from "@/lib/maharashtraOpdLexicon";
 import { parseMultiFieldVoiceInput } from "@/lib/smartVoiceParser";
 import {
@@ -17,24 +17,9 @@ const WORD_TO_DIGIT_MAP: Record<string, string> = {
   सहा: "6", सात: "7", आठ: "8", नऊ: "9", दहा: "10"
 };
 
-const CLINICAL_REPLACEMENTS: [RegExp, string][] = [
-  [/\b(route can all|route canal|root can all)\b/gi, "Root Canal"],
-  [/\b(pulp it is|pulpitis)\b/gi, "Pulpitis"],
-  [/\b(irreversible pulpitis)\b/gi, "Irreversible Pulpitis"],
-  [/\b(up duration|obturation)\b/gi, "Obturation"],
-  [/\b(working length)\b/gi, "Working Length"],
-  [/\b(sodium hypochlorite|naocl)\b/gi, "5% NaOCl"],
-  [/\b(edta solution|17% edta)\b/gi, "17% EDTA Solution"],
-  [/\b(bioceramic sealer)\b/gi, "Bioceramic Sealer"],
-  [/\b(post-obturative restoration, that is por|por)\b/gi, "POR"],
-  [/\b(palodent v3 ring|palodent)\b/gi, "Palodent V3"],
-  [/\b(3m z350 xt flow|z350)\b/gi, "3M Filtek Z350 XT Flowable"],
-  [/\b(third molar extraction)\b/gi, "Third Molar Extraction"]
-];
-
 function parseToothNotation(text: string): string {
   return text.replace(
-    /\b(?:tooth\s+(?:number\s+)?|teeth\s+)([1-4])\s*([1-8])\b/gi,
+    /\b(?:tooth\s+(?:number\s+)?|teeth\s+|दात\s+क्रमांक\s*)([1-4])\s*([1-8])\b/gi,
     (_, quad, tooth) => `Tooth #${quad}${tooth}`
   );
 }
@@ -44,7 +29,7 @@ function applyVoicePunctuation(text: string): string {
     .replace(/\b(full stop|period|पूर्णविराम)\b/gi, ".")
     .replace(/\b(comma|स्वल्पविराम)\b/gi, ",")
     .replace(/\b(question mark|प्रश्नचिन्ह)\b/gi, "?")
-    .replace(/\b(next line|new line|नवीन ओळ)\b/gi, "\n")
+    .replace(/\b(next line|new line|नवीन ओळ|पुढील ओळ)\b/gi, "\n")
     .replace(/\s+([.,?])/g, "$1");
   return cleaned.replace(/(^\s*|\.\s+|\n\s*)([a-z])/g, (_, prefix, char) => prefix + char.toUpperCase());
 }
@@ -52,9 +37,6 @@ function applyVoicePunctuation(text: string): string {
 function applyClinicalVocabulary(text: string): string {
   let processed = applyMaharashtraOpdLexicon(text);
   processed = parseToothNotation(processed);
-  for (const [pattern, replacement] of CLINICAL_REPLACEMENTS) {
-    processed = processed.replace(pattern, replacement as any);
-  }
   return applyVoicePunctuation(processed);
 }
 
@@ -75,10 +57,9 @@ export function GlobalVoiceTyping() {
   const [isRecording, setIsRecording] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [lang, setLang] = useState<"mr" | "en">("mr"); // मोबाईलसाठी बायडिफॉल्ट अस्खलित मराठी
+  const [lang, setLang] = useState<"mr" | "en">("mr");
   const [isMobileDevice, setIsMobileDevice] = useState(false);
 
-  // टेम्पलेट्स व्यवस्थापन
   const [showTemplateModal, setShowTemplateModal] = useState(false);
   const [templates, setTemplates] = useState<ClinicalTemplate[]>([]);
   const [editingTemplate, setEditingTemplate] = useState<ClinicalTemplate | null>(null);
@@ -86,9 +67,8 @@ export function GlobalVoiceTyping() {
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const nativeRecognitionRef = useRef<any>(null);
 
-  // डिव्हाइस शोधणे (Mobile / Tablet Detection)
   useEffect(() => {
     setTemplates(getClinicalTemplates());
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
@@ -97,9 +77,9 @@ export function GlobalVoiceTyping() {
     setIsMobileDevice(isMobile);
   }, []);
 
-  // मोबाईलवर इनपुट बॉक्सचा फोकस सुरक्षित ठेवणे
+  // टच झाल्यावर इनपुट बॉक्सचा रेफरन्स हरवू नये यासाठी कडक ट्रॅकिंग
   useEffect(() => {
-    const lockFocusedElement = (e: Event) => {
+    const lockElement = (e: Event) => {
       const target = e.target as HTMLElement;
       if (
         target &&
@@ -111,14 +91,14 @@ export function GlobalVoiceTyping() {
       }
     };
 
-    document.addEventListener("focusin", lockFocusedElement, true);
-    document.addEventListener("click", lockFocusedElement, true);
-    document.addEventListener("touchend", lockFocusedElement, true);
+    document.addEventListener("focusin", lockElement, true);
+    document.addEventListener("click", lockElement, true);
+    document.addEventListener("touchend", lockElement, true);
 
     return () => {
-      document.removeEventListener("focusin", lockFocusedElement, true);
-      document.removeEventListener("click", lockFocusedElement, true);
-      document.removeEventListener("touchend", lockFocusedElement, true);
+      document.removeEventListener("focusin", lockElement, true);
+      document.removeEventListener("click", lockElement, true);
+      document.removeEventListener("touchend", lockElement, true);
     };
   }, []);
 
@@ -127,22 +107,22 @@ export function GlobalVoiceTyping() {
     setTimeout(() => setStatusMessage(null), duration);
   };
 
-  // ================= 1. मोबाईलसाठी समर्पित Google Web Speech Engine =================
+  // मोबाईलसाठी समर्थ Google Speech Engine
   const startMobileSpeechEngine = (): boolean => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!SpeechRecognition) return false;
 
     try {
-      if (recognitionRef.current) {
-        try { recognitionRef.current.abort(); } catch {}
+      if (nativeRecognitionRef.current) {
+        try { nativeRecognitionRef.current.abort(); } catch {}
       }
 
       const recognition = new SpeechRecognition();
-      recognition.continuous = false; // मोबाईलसाठी प्रत्येक वाक्यावर अचूक थांबणे
+      recognition.continuous = false;
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
-      recognition.lang = lang === "mr" ? "mr-IN" : "en-IN"; // मराठी (भारत) किंवा इंग्रजी (भारत)
+      recognition.lang = lang === "mr" ? "mr-IN" : "en-IN";
 
       recognition.onstart = () => {
         setIsRecording(true);
@@ -159,27 +139,24 @@ export function GlobalVoiceTyping() {
       };
 
       recognition.onerror = (e: any) => {
-        console.warn("Mobile recognition error:", e);
+        console.warn("Mobile speech error:", e);
         setIsRecording(false);
-        if (e.error === "not-allowed") {
-          showStatus("मायक्रोफोन परवानगी नाकारली आहे.");
-        }
       };
 
       recognition.onend = () => {
         setIsRecording(false);
       };
 
-      recognitionRef.current = recognition;
+      nativeRecognitionRef.current = recognition;
       recognition.start();
       return true;
     } catch (err) {
-      console.warn("Native recognition error, falling back:", err);
+      console.warn("Speech API start failed:", err);
       return false;
     }
   };
 
-  // ================= 2. लॅपटॉपसाठी Groq Whisper Large-v3 Engine =================
+  // लॅपटॉपसाठी Whisper Engine
   const startLaptopWhisperEngine = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -208,17 +185,12 @@ export function GlobalVoiceTyping() {
       setIsRecording(true);
       showStatus(lang === "mr" ? "💻 Whisper: ऐकत आहे..." : "💻 Whisper: Listening...");
     } catch (err: any) {
-      console.warn("Laptop Whisper mic error:", err);
-      const fallbackOk = startMobileSpeechEngine();
-      if (!fallbackOk) {
-        showStatus("मायक्रोफोन सुरू होऊ शकला नाही.");
-      }
+      console.warn("Laptop recorder failed:", err);
+      startMobileSpeechEngine();
     }
   };
 
-  // डिव्हाइसनुसार स्वयंचलित इंजिन निवड
   const startRecording = async () => {
-    // फोकस असलेला इनपुट बॉक्स लॉक करणे
     const active = document.activeElement;
     if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
       lastFocusedInputRef.current = active as HTMLInputElement | HTMLTextAreaElement;
@@ -233,9 +205,9 @@ export function GlobalVoiceTyping() {
   };
 
   const stopRecording = () => {
-    if (recognitionRef.current) {
-      try { recognitionRef.current.stop(); } catch {}
-      recognitionRef.current = null;
+    if (nativeRecognitionRef.current) {
+      try { nativeRecognitionRef.current.stop(); } catch {}
+      nativeRecognitionRef.current = null;
       setIsRecording(false);
       return;
     }
@@ -273,7 +245,7 @@ export function GlobalVoiceTyping() {
         showStatus("काही ऐकू आले नाही.");
       }
     } catch (error) {
-      console.error("Whisper error:", error);
+      console.error("Whisper processing error:", error);
       showStatus("व्हॉईस प्रोसेस अयशस्वी.");
     } finally {
       setIsProcessing(false);
@@ -296,7 +268,7 @@ export function GlobalVoiceTyping() {
   };
 
   const insertTextIntoTarget = (spokenText: string) => {
-    // ०. व्हॉईस टेम्पलेट मॅचिंग
+    // ०. क्लिनिकल टेम्पलेट मॅचिंग
     const matchedTemplate = matchVoiceTemplate(spokenText);
     if (matchedTemplate) {
       const activeEl = (lastFocusedInputRef.current || document.activeElement) as
@@ -311,8 +283,8 @@ export function GlobalVoiceTyping() {
       }
     }
 
-    // १. मल्टी-फील्ड व्हॉईस कमांड डिटेक्शन (उदा. नाव, वय, फोन)
-    const isMultiCommand = /\b(patient|age|mobile|complaint|advise|वय|नाव|तक्रार)\b/i.test(spokenText);
+    // १. मल्टी-फील्ड व्हॉईस कमांड (नाव, वय, तक्रार, मोबाईल)
+    const isMultiCommand = /\b(patient|age|mobile|complaint|advise|वय|नाव|तक्रार|गोळ्या|औषध)\b/i.test(spokenText);
     if (isMultiCommand) {
       const parsed = parseMultiFieldVoiceInput(spokenText);
       let filledAny = false;
@@ -354,7 +326,7 @@ export function GlobalVoiceTyping() {
       }
       if (parsed.notes) {
         const notesEl = document.querySelector<HTMLTextAreaElement | HTMLInputElement>(
-          "textarea[name*='note' i], textarea[name*='treatment' i], textarea[id*='treatment' i]"
+          "textarea[name*='note' i], textarea[name*='treatment' i], textarea[id*='treatment' i], textarea[name*='prescription' i]"
         );
         if (notesEl) {
           setNativeValue(notesEl, parsed.notes);
@@ -362,17 +334,16 @@ export function GlobalVoiceTyping() {
         }
       }
       if (filledAny) {
-        showStatus("माहिती ऑटो-फिल झाली!");
+        showStatus("क्लिनिकल माहिती भरली गेली!");
         return;
       }
     }
 
-    // २. सिंगल फील्डसाठी स्मार्ट फॉलबॅक (Smart Mobile Selection)
+    // २. सिंगल इनपुट बॉक्स शोधणे (स्मार्ट फॉलबॅकसह)
     let targetEl = lastFocusedInputRef.current;
     if (!targetEl || !document.body.contains(targetEl)) {
-      // जर फोकस सुटला असेल, तर ओपन असलेल्या मोडलमधील पहिला ॲक्टिव्ह टेक्स्ट बॉक्स पकडणे
       targetEl = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-        ".fixed input:focus, .fixed textarea:focus, .fixed input:not([disabled]):not([readonly]), input:focus, textarea:focus"
+        ".fixed textarea:focus, .fixed input:focus, .fixed textarea:not([disabled]), .fixed input:not([disabled]):not([readonly]), textarea:focus, input:focus"
       );
     }
 
@@ -403,13 +374,14 @@ export function GlobalVoiceTyping() {
       } else if (isNumericOnly) {
         updatedValue = spokenText.replace(/[^0-9.]/g, "");
       } else {
+        // औषधे, आजार व मराठी नावांचे शुद्धीकरण
         const formattedSpoken = applyClinicalVocabulary(spokenText);
         const currentVal = targetEl.value ? targetEl.value.trim() : "";
         let combined = "";
         if (currentVal) {
           combined = currentVal.endsWith("\n")
             ? `${currentVal}${formattedSpoken}`
-            : `${currentVal} ${formattedSpoken}`;
+            : `${currentVal}\n${formattedSpoken}`;
         } else {
           combined = formattedSpoken;
         }
@@ -421,9 +393,9 @@ export function GlobalVoiceTyping() {
         }
       }
       setNativeValue(targetEl, updatedValue);
-      showStatus("टाईप झाले!");
+      showStatus("क्लिनिकल डेटा टाईप झाला!");
     } else {
-      showStatus("कृपया आधी इनपुट बॉक्सवर क्लिक करा.");
+      showStatus("कृपया आधी बॉक्सवर टॅप करा.");
     }
   };
 
@@ -433,13 +405,13 @@ export function GlobalVoiceTyping() {
 
   return (
     <div className="fixed bottom-5 right-5 z-[9999] flex items-center gap-2 font-sans select-none touch-none">
-      {/* डिव्हाइस बॅज */}
-      <div className="hidden sm:flex items-center gap-1 bg-slate-900/85 px-2 py-1 rounded-full border border-slate-700 text-[10px] text-slate-300 shadow-md">
+      {/* डिव्हाइस इंडिकेटर */}
+      <div className="hidden sm:flex items-center gap-1 bg-slate-900/85 px-2.5 py-1 rounded-full border border-slate-700 text-[10px] text-slate-300 shadow-md">
         {isMobileDevice ? <Smartphone className="size-3 text-emerald-400" /> : <Laptop className="size-3 text-blue-400" />}
-        <span>{isMobileDevice ? "Mobile Engine" : "Laptop Whisper"}</span>
+        <span>{isMobileDevice ? "Mobile Pharma Mode" : "Laptop Whisper"}</span>
       </div>
 
-      {/* क्लिनिकल टेम्पलेट्स बटण */}
+      {/* क्लिनिकल टेम्पलेट्स */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
@@ -451,28 +423,28 @@ export function GlobalVoiceTyping() {
         <FileText className="size-4 text-emerald-400" />
       </button>
 
-      {/* भाषा बदलण्याचे बटण (मराठी / EN) */}
+      {/* भाषा टॉगल बटण */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onTouchStart={(e) => e.preventDefault()}
         onClick={toggleLanguage}
-        title={`Language: ${lang === "mr" ? "मराठी" : "English"}. Switch`}
+        title={`Language: ${lang === "mr" ? "मराठी + Pharma" : "English"}. Switch`}
         className="px-2.5 py-1.5 rounded-full bg-slate-900/85 hover:bg-slate-900 text-white text-[11px] font-bold shadow-lg backdrop-blur-xs flex items-center gap-1 cursor-pointer border border-slate-700 transition active:scale-95"
       >
         <Languages className="size-3.5 text-amber-400" />
-        <span>{lang === "mr" ? "मराठी" : "EN"}</span>
+        <span>{lang === "mr" ? "मराठी (Pharma)" : "EN"}</span>
       </button>
 
       {/* स्टेटस मेसेज */}
       {statusMessage && (
-        <span className="bg-amber-600 text-white text-[11px] font-medium px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 animate-fadeIn max-w-[200px] truncate">
+        <span className="bg-amber-600 text-white text-[11px] font-medium px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 animate-fadeIn max-w-[210px] truncate">
           <AlertCircle className="size-3.5 shrink-0" />
           {statusMessage}
         </span>
       )}
 
-      {/* रेकॉर्डिंग स्टेटस इंडिकेटर */}
+      {/* रेकॉर्डिंग स्टेटस */}
       {isRecording && (
         <span className="bg-rose-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg animate-pulse flex items-center gap-1.5">
           <span className="size-2 rounded-full bg-white animate-ping" />
@@ -480,7 +452,7 @@ export function GlobalVoiceTyping() {
         </span>
       )}
 
-      {/* AI प्रोसेसिंग स्टेटस */}
+      {/* AI प्रोसेसिंग */}
       {isProcessing && (
         <span className="bg-indigo-600 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5">
           <Loader2 className="size-3.5 animate-spin" />
@@ -488,12 +460,11 @@ export function GlobalVoiceTyping() {
         </span>
       )}
 
-      {/* मुख्य मायक्रोफोन बटण (Prevent Focus Loss on Mobile Touch) */}
+      {/* मुख्य माइक बटण (फोकस न गमावण्यासाठी touch-protection सह) */}
       <button
         type="button"
         onMouseDown={(e) => e.preventDefault()}
         onTouchStart={(e) => {
-          // मोबाईलवर व्हर्च्युअल कीबोर्ड बंद होऊ नये आणि फोकस राहण्यासाठी
           e.preventDefault();
         }}
         onClick={isRecording ? stopRecording : startRecording}
