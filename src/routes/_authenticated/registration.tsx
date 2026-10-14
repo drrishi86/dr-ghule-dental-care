@@ -100,7 +100,6 @@ export function RegistrationPage() {
   const currentSession = getCurrentUserSession();
   const isDentist = currentSession?.role?.toLowerCase() === "dentist";
 
-  // TanStack Query: कॅशमधून डेटा लोड
   const { data: patients = [], isLoading: loadingPatients } = usePatients();
   const invalidatePatients = useInvalidatePatients();
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
@@ -127,7 +126,7 @@ export function RegistrationPage() {
       const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
       return saved ? JSON.parse(saved) : [];
     } catch {
-      return [];
+      return {};
     }
   });
 
@@ -179,7 +178,7 @@ export function RegistrationPage() {
   const [waiveIopa, setWaiveIopa] = useState(false);
   const [waiveTreatment, setWaiveTreatment] = useState(false);
 
-  // अधिकृत नवीन Central Universal WhatsApp Hub State (जुना मोडल पूर्ण हटवला)
+  // अधिकृत नवीन Central Universal WhatsApp Hub State
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
 
@@ -386,7 +385,8 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  const handleSendReferralGratitudeWhatsApp = (patientName: string, refType: string, refDoctorName?: string) => {
+  // ✅ सुधारित Gratitude फंक्शन: सेंट्रल हबमध्ये ऑटो-टिक नोंद होते
+  const handleSendReferralGratitudeWhatsApp = (patientId: string, patientName: string, refType: string, refDoctorName?: string) => {
     const targetEntity = refType === "Doctor"
       ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
       : (refDoctorName || "Friend / Colleague");
@@ -395,6 +395,18 @@ export function RegistrationPage() {
       patientName: patientName,
       phone: "+91 90678 01333"
     });
+
+    try {
+      const raw = localStorage.getItem("clinic_wa_dispatch_records");
+      const records = raw ? JSON.parse(raw) : {};
+      const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+      records[`${patientId}_referral_gratitude`] = timestamp;
+      localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
+      window.dispatchEvent(new Event("storage"));
+    } catch (e) {
+      console.error("Failed to sync gratitude dispatch:", e);
+    }
+
     const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -1158,7 +1170,7 @@ export function RegistrationPage() {
                               </span>
                               <button
                                 type="button"
-                                onClick={() => handleSendReferralGratitudeWhatsApp(p.name, refRole, rawDocName)}
+                                onClick={() => handleSendReferralGratitudeWhatsApp(p.id, p.name, refRole, rawDocName)}
                                 className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-md px-2 py-0.5 cursor-pointer shadow-2xs transition hover:scale-105"
                                 title={`Forward Thank-You Gratitude to ${rawDocName} via WhatsApp`}
                               >
@@ -1381,7 +1393,7 @@ export function RegistrationPage() {
                     {(viewingPatientProfile as any).doctorName && (
                       <button
                         type="button"
-                        onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.name, (viewingPatientProfile as any).referredBy || "Doctor", (viewingPatientProfile as any).doctorName)}
+                        onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.id, viewingPatientProfile.name, (viewingPatientProfile as any).referredBy || "Doctor", (viewingPatientProfile as any).doctorName)}
                         className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
                         title="Send Direct Referral Gratitude via WhatsApp"
                       >
@@ -1424,6 +1436,7 @@ export function RegistrationPage() {
                   );
                 })()}
               </div>
+
               {/* EPISODES OF CARE HUB */}
               <div className="pt-3 border-t border-slate-100">
                 <div className="flex items-center justify-between mb-2">
@@ -1462,6 +1475,7 @@ export function RegistrationPage() {
                 </div>
               </div>
             </div>
+
             <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2 flex-wrap">
               <div className="flex items-center gap-2">
                 <button
@@ -1655,7 +1669,7 @@ export function RegistrationPage() {
                       Waive
                     </label>
                   </div>
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${epWaiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
                       <span className={`font-mono font-extrabold ${epWaiveTreatment ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epTreatmentCharges}</span>
@@ -1796,7 +1810,7 @@ export function RegistrationPage() {
                   <select
                     value={gender}
                     onChange={(e) => setGender(e.target.value as any)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-semibold"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-semibold"
                   >
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
@@ -1811,7 +1825,7 @@ export function RegistrationPage() {
                     type="date"
                     value={dob}
                     onChange={(e) => handleDobChange(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono"
                   />
                 </div>
                 <div>
@@ -1831,7 +1845,7 @@ export function RegistrationPage() {
                         setAge(Number(cleaned) || 0);
                       }
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-mono font-bold"
+                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold"
                   />
                 </div>
                 <div>
