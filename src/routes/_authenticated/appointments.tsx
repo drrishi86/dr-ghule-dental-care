@@ -47,6 +47,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { FollowUpModal } from "@/components/FollowUpModal";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   component: AppointmentsPage,
@@ -123,19 +124,6 @@ export const DOCTOR_OPTIONS = [
   "Consultant - Oral Medicine",
 ];
 
-function syncCentralWhatsAppDispatch(patientId: string, hubKey: string) {
-  try {
-    const raw = localStorage.getItem("clinic_wa_dispatch_records");
-    const existing = raw ? JSON.parse(raw) : {};
-    const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-    existing[`${patientId}_${hubKey}`] = timestamp;
-    localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(existing));
-    window.dispatchEvent(new Event("storage"));
-  } catch (e) {
-    console.error("Central WA sync error:", e);
-  }
-}
-
 export function AppointmentsPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<"calendar" | "recallHub">("calendar");
@@ -157,9 +145,13 @@ export function AppointmentsPage() {
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
   const [viewingAppointment, setViewingAppointment] = useState<AppointmentItem | null>(null);
 
-  // Follow-Up Modal State (Shifted from Registration)
+  // Follow-Up Modal State
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
+
+  // Central Universal WhatsApp Hub State
+  const [hubPatient, setHubPatient] = useState<Patient | null>(null);
+  const [isHubOpen, setIsHubOpen] = useState(false);
   
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [patientSearchTerm, setPatientSearchTerm] = useState("");
@@ -302,49 +294,6 @@ export function AppointmentsPage() {
     return wdConflict;
   };
 
-  const handleSendWhatsAppConfirmation = (app: AppointmentItem) => {
-    const pat = patients.find((p) => String(p.id) === String(app.patientId));
-    const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
-    
-    const message = renderWhatsAppTemplate("appointment_confirmation", {
-      patientName: app.patientName || "Patient",
-      date: app.date || "—",
-      timeSlot: app.timeSlot || "—",
-      doctor: app.assignedDoctor || "Dr. Hrishikesh Ghule",
-      purpose: app.visitType || "Dental Consultation",
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
-      mapsUrl: "https://maps.app.goo.gl/AmbajogaiDental",
-      phone: "+91 90678 01333"
-    });
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    
-    if (app?.id) {
-      recordWhatsAppDispatch(`appt_cnf_${app.id}`);
-      syncCentralWhatsAppDispatch(app.patientId, "appt_confirm");
-    }
-  };
-
-  const handleSendWhatsAppCancellationNotice = (app: AppointmentItem) => {
-    const pat = patients.find((p) => String(p.id) === String(app.patientId));
-    const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${app.patientName}*,\nYour dental appointment scheduled on *${app.date}* at *${app.timeSlot}* has been cancelled.\n\nTo reschedule, please reply here or call +91 90678 01333.\n\n📍 Varad Height, Tathagat Chowk, Ambajogai`;
-    
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    
-    if (app?.id) {
-      recordWhatsAppDispatch(`appt_cnl_${app.id}`);
-      syncCentralWhatsAppDispatch(app.patientId, "appt_cancelled");
-    }
-  };
-
   const handleQuickStatusChange = async (app: AppointmentItem, newStatus: AppointmentItem["status"]) => {
     const updated: AppointmentItem = { ...app, status: newStatus };
     const updatedList = appointments.map((a) => (a.id === app.id ? updated : a));
@@ -354,11 +303,6 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
     await upsertAppointmentToCloud(updated);
-    if (newStatus === "Cancelled") {
-      if (confirm(`Status changed to Cancelled. Would you like to notify ${app.patientName} on WhatsApp?`)) {
-        handleSendWhatsAppCancellationNotice(app);
-      }
-    }
   };
 
   const handleConfirmAppointment = async () => {
@@ -411,10 +355,11 @@ export function AppointmentsPage() {
     const promises = newApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
 
-    syncCentralWhatsAppDispatch(pat.id, "appt_booked");
-    
-    if (confirm("Appointment booked successfully! Would you like to send an instant confirmation with Google Maps location to the patient via WhatsApp?")) {
-      handleSendWhatsAppConfirmation(newApps[0]);
+    if (confirm("Appointment booked successfully! Would you like to open the WhatsApp Hub to send confirmation?")) {
+      setActivePatientId(pat.id);
+      localStorage.setItem("clinic_active_patient_id", pat.id);
+      setHubPatient(pat);
+      setIsHubOpen(true);
     }
   };
 
@@ -461,6 +406,7 @@ export function AppointmentsPage() {
     
     setAppointments(finalApps);
     setIsRescheduleModalOpen(false);
+    const patId = targetRescheduleApp.patientId;
     setTargetRescheduleApp(null);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
@@ -469,10 +415,12 @@ export function AppointmentsPage() {
     const promises = extraApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
 
-    syncCentralWhatsAppDispatch(targetRescheduleApp.patientId, "appt_rescheduled");
-    
-    if (confirm("Appointment rescheduled! Would you like to send the updated confirmation via WhatsApp?")) {
-      handleSendWhatsAppConfirmation(updatedApp);
+    const pat = patients.find(p => String(p.id) === String(patId));
+    if (pat && confirm("Appointment rescheduled! Would you like to open WhatsApp Hub to send the updated time?")) {
+      setActivePatientId(pat.id);
+      localStorage.setItem("clinic_active_patient_id", pat.id);
+      setHubPatient(pat);
+      setIsHubOpen(true);
     }
   };
 
@@ -522,8 +470,12 @@ export function AppointmentsPage() {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
       }
-      if (confirm("Appointment deleted. Would you like to send a cancellation notice on WhatsApp?")) {
-        handleSendWhatsAppCancellationNotice(app);
+      const pat = patients.find(p => String(p.id) === String(app.patientId));
+      if (pat && confirm("Appointment deleted. Would you like to open WhatsApp Hub to send cancellation details?")) {
+        setActivePatientId(pat.id);
+        localStorage.setItem("clinic_active_patient_id", pat.id);
+        setHubPatient(pat);
+        setIsHubOpen(true);
       }
     } catch (e) {
       console.error("Failed to delete appointment:", e);
@@ -727,29 +679,13 @@ export function AppointmentsPage() {
     return harvestedRecalls;
   }, [recallFilter, dueTodayRecalls, upcomingWeekRecalls, overdueRecalls, harvestedRecalls]);
 
-  const handleSendRecallWhatsApp = (r: AutomatedRecallRecord) => {
-    const phone = (r.mobile || "").replace(/[^0-9]/g, "");
-    const isOverdue = r.dueDate < todayStrIso;
-    const purposeText = isOverdue ? `Missed: ${r.purpose}` : r.purpose;
-    
-    const message = renderWhatsAppTemplate("recall_reminder", {
-      patientName: r.patientName || "Patient",
-      registrationId: r.registrationId || "—",
-      date: r.dueDate || "—",
-      purpose: purposeText,
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai",
-      mapsUrl: "https://maps.app.goo.gl/AmbajogaiDental",
-      phone: "+91 90678 01333"
-    });
-    const waUrl = phone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    
-    if (r?.id) {
-      recordWhatsAppDispatch(`appt_rcl_${r.id}`);
-      syncCentralWhatsAppDispatch(r.patientId, "recall_wa");
+  const handleOpenRecallHubForPatient = (r: AutomatedRecallRecord) => {
+    const pat = patients.find(p => String(p.id) === String(r.patientId));
+    if (pat) {
+      setActivePatientId(pat.id);
+      localStorage.setItem("clinic_active_patient_id", pat.id);
+      setHubPatient(pat);
+      setIsHubOpen(true);
     }
   };
 
@@ -782,7 +718,7 @@ export function AppointmentsPage() {
         ))}
       </datalist>
 
-      {/* 1. TOP HEADER WITH SHIFTED SCHEDULE FOLLOW-UP BUTTON */}
+      {/* 1. TOP HEADER WITH EXACT BUTTON ORDER */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
@@ -795,6 +731,7 @@ export function AppointmentsPage() {
           </h1>
         </div>
         <div className="flex flex-col gap-2 w-full sm:w-auto">
+          {/* १. Book Appointment */}
           <button
             type="button"
             onClick={() => openBookModal()}
@@ -803,15 +740,7 @@ export function AppointmentsPage() {
             <Plus className="size-3.5 shrink-0" />
             <span>Book Appointment</span>
           </button>
-          {/* ✅ Registration वरून येथे हलवलेले 'Schedule Follow Up' बटण */}
-          <button
-            type="button"
-            onClick={() => openFollowUp()}
-            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <CalendarCheck className="size-3.5 shrink-0" />
-            <span>Schedule Follow Up</span>
-          </button>
+          {/* २. Reschedule Appointment */}
           <button
             type="button"
             onClick={() => openRescheduleModal()}
@@ -820,6 +749,16 @@ export function AppointmentsPage() {
             <RefreshCw className="size-3.5 shrink-0 text-amber-700" />
             <span>Reschedule Appointment</span>
           </button>
+          {/* ३. Schedule Follow Up (खाली आणले) */}
+          <button
+            type="button"
+            onClick={() => openFollowUp()}
+            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+          >
+            <CalendarCheck className="size-3.5 shrink-0" />
+            <span>Schedule Follow Up</span>
+          </button>
+          {/* ४. Block Dates */}
           <button
             type="button"
             onClick={() => setIsBlockModalOpen(true)}
@@ -1032,19 +971,19 @@ export function AppointmentsPage() {
                               <div className="flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => handleSendWhatsAppConfirmation(app)}
-                                  title="Send WhatsApp Confirmation & Google Maps Link"
+                                  onClick={() => {
+                                    const pat = patients.find(p => String(p.id) === String(app.patientId));
+                                    if (pat) {
+                                      setActivePatientId(pat.id);
+                                      localStorage.setItem("clinic_active_patient_id", pat.id);
+                                      setHubPatient(pat);
+                                      setIsHubOpen(true);
+                                    }
+                                  }}
+                                  title="Open Central WhatsApp Hub"
                                   className="rounded-lg p-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs transition-all"
                                 >
                                   <WhatsAppIcon className="size-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSendWhatsAppCancellationNotice(app)}
-                                  title="Send WhatsApp Cancellation Notice"
-                                  className="rounded-lg p-1.5 text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer shadow-2xs transition-all"
-                                >
-                                  <WhatsAppIcon className="size-3.5 text-rose-600" />
                                 </button>
                                 <button
                                   type="button"
@@ -1173,33 +1112,6 @@ export function AppointmentsPage() {
                               </div>
                               <div className="text-[10px] font-mono font-bold text-sky-700">
                                 <div>{app.timeSlot}</div>
-                                {(() => {
-                                  const cnfTime = getWhatsAppDispatchTime(`appt_cnf_${app.id}`);
-                                  const cnlTime = getWhatsAppDispatchTime(`appt_cnl_${app.id}`);
-                                  const rclTime = getWhatsAppDispatchTime(`appt_rcl_${app.id}`);
-                                  return (
-                                    <div className="flex flex-wrap items-center gap-1 mt-1">
-                                      {cnlTime && (
-                                        <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded shadow-2xs">
-                                          <span className="size-1.5 rounded-full bg-rose-500" />
-                                          <span>Cancelled: {cnlTime}</span>
-                                        </span>
-                                      )}
-                                      {cnfTime && (
-                                        <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded shadow-2xs">
-                                          <span className="size-1.5 rounded-full bg-blue-500 animate-pulse" />
-                                          <span>Confirmed: {cnfTime}</span>
-                                        </span>
-                                      )}
-                                      {rclTime && (
-                                        <span className="inline-flex items-center gap-1 text-[9px] font-sans font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded shadow-2xs">
-                                          <span className="size-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                          <span>Recall: {rclTime}</span>
-                                        </span>
-                                      )}
-                                    </div>
-                                  );
-                                })()}
                               </div>
                               <p className="text-[9px] text-slate-400 truncate">
                                 {app.visitType}
@@ -1395,12 +1307,12 @@ export function AppointmentsPage() {
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
-                              onClick={() => handleSendRecallWhatsApp(r)}
-                              title="Send Recall via WhatsApp"
+                              onClick={() => handleOpenRecallHubForPatient(r)}
+                              title="Open Central WhatsApp Hub"
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition cursor-pointer"
                             >
                               <WhatsAppIcon className="size-3" />
-                              <span>WhatsApp Recall</span>
+                              <span>WhatsApp Hub</span>
                             </button>
                             <button
                               type="button"
@@ -2023,7 +1935,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* VIEW APPOINTMENT DETAILS MODAL */}
+      {/* VIEW APPOINTMENT DETAILS MODAL WITH SINGLE WHATSAPP HUB BUTTON */}
       {viewingAppointment && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-lg border border-border space-y-3.5 text-xs">
@@ -2072,24 +1984,30 @@ export function AppointmentsPage() {
             </div>
             
             <div className="flex flex-col gap-2 pt-2 border-t border-border mt-2">
-              <div className="grid grid-cols-2 gap-2">
+              {/* ✅ विखुरलेली Confirm/Cancel बटणे काढून एकच Central Hub बटण */}
+              <div>
                 <button
                   type="button"
-                  onClick={() => handleSendWhatsAppConfirmation(viewingAppointment)}
-                  title="Send WhatsApp Confirmation"
-                  className="rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 px-3 py-1.5 font-bold hover:bg-emerald-100 cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
+                  onClick={() => {
+                    const pat = patients.find(p => String(p.id) === String(viewingAppointment.patientId));
+                    if (pat) {
+                      setActivePatientId(pat.id);
+                      localStorage.setItem("clinic_active_patient_id", pat.id);
+                      setHubPatient(pat);
+                      setIsHubOpen(true);
+                      setViewingAppointment(null);
+                    } else {
+                      alert("Patient record not found.");
+                    }
+                  }}
+                  title="Open Centralized WhatsApp Dispatch Hub"
+                  className="w-full rounded-xl bg-emerald-600 text-white px-4 py-2 font-bold hover:bg-emerald-700 cursor-pointer flex items-center justify-center gap-2 shadow-xs transition"
                 >
-                  <WhatsAppIcon className="size-3" /> Confirm WA
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleSendWhatsAppCancellationNotice(viewingAppointment)}
-                  title="Send WhatsApp Cancellation Notice"
-                  className="rounded-xl bg-rose-50 text-rose-800 border border-rose-200 px-3 py-1.5 font-bold hover:bg-rose-100 cursor-pointer flex items-center justify-center gap-1 shadow-2xs"
-                >
-                  <WhatsAppIcon className="size-3" /> Cancel WA
+                  <WhatsAppIcon className="size-4" />
+                  <span>Open WhatsApp Hub (Appointments)</span>
                 </button>
               </div>
+
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -2123,7 +2041,7 @@ export function AppointmentsPage() {
         </div>
       )}
 
-      {/* Follow-Up Modal Integrated */}
+      {/* Follow-Up Modal */}
       <FollowUpModal
         isOpen={isFollowUpModalOpen}
         onClose={() => setIsFollowUpModalOpen(false)}
@@ -2132,6 +2050,16 @@ export function AppointmentsPage() {
         onSaved={async () => {
           reloadData();
         }}
+      />
+
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isHubOpen}
+        onClose={() => {
+          setIsHubOpen(false);
+          setHubPatient(null);
+        }}
+        patient={hubPatient}
       />
     </div>
   );
