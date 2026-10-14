@@ -890,40 +890,41 @@ export function RegistrationPage() {
       </div>
 
       {/* WAITING AREA SELF-CHECKINS BANNER & QR CONTROLS */}
-      <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-4 shadow-sm space-y-3">
-        <div className="flex flex-wrap items-center justify-between border-b border-emerald-200/80 pb-2.5 gap-2">
+      <div className="rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-3.5 shadow-2xs space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between border-b border-emerald-200/80 pb-2 gap-2">
           <div className="flex items-center gap-2">
-            <span className={`size-3 rounded-full ${selfCheckins.length > 0 ? "bg-emerald-600 animate-ping" : "bg-slate-300"}`} />
-            <h2 className="text-xs sm:text-sm font-black text-emerald-950 flex items-center gap-1.5">
-              <span>Waiting Area Self-Checkins</span>
-              <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono text-white ${selfCheckins.length > 0 ? "bg-emerald-600" : "bg-slate-400"}`}>
-                {selfCheckins.length} New
+            <span className={`size-2.5 rounded-full ${selfCheckins.length > 0 ? "bg-emerald-600 animate-ping" : "bg-slate-300"}`} />
+            <h2 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
+              <span>Self-Checkins</span>
+              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono text-white font-bold ${selfCheckins.length > 0 ? "bg-emerald-600" : "bg-slate-400"}`}>
+                {selfCheckins.length}
               </span>
             </h2>
           </div>
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <button
               type="button"
               onClick={() => setIsQrModalOpen(true)}
-              className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-white bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 px-3 py-1.5 rounded-xl shadow-xs transition cursor-pointer"
+              className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1 rounded-lg shadow-2xs transition cursor-pointer"
             >
-              <QrCode className="size-3.5" />
-              <span>📱 QR Code & Poster</span>
+              <QrCode className="size-3" />
+              <span>QR Poster</span>
             </button>
             <a
               href="/self-registration"
               target="_blank"
               rel="noreferrer"
-              className="text-[11px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl hover:bg-blue-100 transition"
+              className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg hover:bg-blue-100 transition inline-flex items-center gap-1"
             >
-              Open Form (/self-registration) ↗
+              <span>Form ↗</span>
             </a>
             <button
               type="button"
               onClick={fetchSelfCheckins}
-              className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer px-1"
+              className="text-[10px] font-bold text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 px-2 py-1 rounded-lg transition cursor-pointer shadow-2xs"
+              title="Refresh queue"
             >
-              Refresh ↻
+              ↻
             </button>
           </div>
         </div>
