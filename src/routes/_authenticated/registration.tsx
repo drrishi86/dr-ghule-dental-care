@@ -57,10 +57,10 @@ import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
 
 // --- SAFE SEQUENTIAL REGISTRATION ID ENGINE ---
-// जुने 7648, 4227 सारखे 5000+ रँडम नंबर वगळून खरा सिक्वेन्स (0001, 0002) काढणे
 const generateRegistrationId = (existingPatients: any[] = []) => {
   const now = new Date();
   const year = now.getFullYear();
@@ -74,7 +74,6 @@ const generateRegistrationId = (existingPatients: any[] = []) => {
       if (regId.startsWith(prefix)) {
         const numStr = regId.replace(prefix, "").trim();
         const num = parseInt(numStr, 10);
-        // ५००० पेक्षा कमी असलेलाच खरा सिक्वेन्स मानला जाईल
         if (!isNaN(num) && num < 500 && num > max) {
           max = num;
         }
@@ -180,8 +179,16 @@ export function RegistrationPage() {
   const [waiveIopa, setWaiveIopa] = useState(false);
   const [waiveTreatment, setWaiveTreatment] = useState(false);
 
-  // Centralized WhatsApp Hub State
-  const [whatsAppHubPatient, setWhatsAppHubPatient] = useState<Patient | null>(null);
+  // अधिकृत नवीन Central Universal WhatsApp Hub State (जुना मोडल पूर्ण हटवला)
+  const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
+
+  const openUniversalWhatsAppForPatient = (p: Patient) => {
+    setActivePatientId(p.id);
+    localStorage.setItem("clinic_active_patient_id", p.id);
+    setUniversalWaPatient(p);
+    setIsUniversalWaOpen(true);
+  };
 
   const fetchSelfCheckins = async () => {
     try {
@@ -392,99 +399,6 @@ export function RegistrationPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  const sendHubWelcomeMessage = (patient: Patient) => {
-    const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
-    const regDate = patient.createdAt
-      ? new Date(patient.createdAt).toLocaleDateString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
-      : new Date().toLocaleDateString("en-IN");
-    const message = renderWhatsAppTemplate("registration_welcome", {
-      patientName: patient.name || "Patient",
-      registrationId: (patient as any).reg_number || patient.registrationId || "—",
-      regDate: regDate,
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
-      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
-      phone: "+91 90678 01333"
-    });
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    if (patient?.id) {
-      recordWhatsAppDispatch(`reg_${patient.id}`);
-    }
-  };
-
-  const sendHubLedgerStatement = (patient: Patient) => {
-    const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
-    const dueAmt = Number(patient.outstandingBalance || 0);
-    const regId = (patient as any).reg_number || patient.registrationId || "—";
-    const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmt}&cu=INR&tn=${encodeURIComponent(`${regId}-DUE`)}`;
-    let message = "";
-    if (dueAmt > 0) {
-      message = `*Dr. Ghule Dental Care & Root Canal Centre*
-*PATIENT STATEMENT & PAYMENT REMINDER*
----------------------------------------
-👤 *Dear ${patient.name}* (Reg: ${regId}),
-Greetings from Dr. Ghule Dental Care. This is a gentle note regarding the current balance for your dental care:
-💵 *Pending Due Amount:* ₹${dueAmt.toLocaleString("en-IN")}
-✅ *Total Paid to Date:* ₹${Number(patient.totalPaid || 0).toLocaleString("en-IN")}
----------------------------------------
-📲 *Pay Online via UPI / PhonePe / GPay:*
-${upiLink}
-(UPI ID: ${CLINIC_UPI_ID})
-📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
-    } else {
-      message = `*Dr. Ghule Dental Care & Root Canal Centre*
-*OFFICIAL ACCOUNT STATEMENT & CLEARANCE*
----------------------------------------
-👤 *Dear ${patient.name}* (Reg: ${regId}),
-Your clinical treatment account is fully settled with zero pending balance!
-💵 *Total Billed Charges:* ₹${Number(patient.totalCharges || 0).toLocaleString("en-IN")}
-✅ *Total Cleared Paid:* ₹${Number(patient.totalPaid || 0).toLocaleString("en-IN")}
-🎉 *Outstanding Due:* ₹0 (Fully Cleared)
----------------------------------------
-_Exempted from GST under Healthcare Services (SAC 999312)._
-Thank you for trusting Dr. Ghule Dental Care!
-📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
-    }
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    if (patient?.id) {
-      recordWhatsAppDispatch(`reg_${patient.id}`);
-    }
-  };
-
-  const sendHubReferralGratitude = (patient: Patient) => {
-    const rawDocName = (patient as any).doctorName || "";
-    const refRole = (patient as any).referredBy || "Referrer";
-    handleSendReferralGratitudeWhatsApp(patient.name, refRole, rawDocName);
-  };
-
-  const sendHubFollowUpReminder = (patient: Patient) => {
-    const cleanPhone = (patient.mobile || "").replace(/\D/g, "").slice(-10);
-    const dateStr = (patient as any).followUpDate || "Scheduled Date";
-    const purposeText = (patient as any).followUpNotes || "Follow-up evaluation & clinical review";
-    const message = renderWhatsAppTemplate("recall_reminder", {
-      patientName: patient.name || "Patient",
-      registrationId: (patient as any).reg_number || patient.registrationId || "—",
-      date: dateStr,
-      purpose: purposeText,
-      clinicAddress: "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
-      mapsUrl: "https://maps.google.com/?q=Dr+Ghule+Dental+Care+Ambajogai",
-      phone: "+91 90678 01333"
-    });
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-  };
-
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
     const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
@@ -513,6 +427,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       chiefComplaint: finalComplaint,
       status: "Active"
     };
+
     updatedEpisodes.unshift(newEp);
     setEpisodes(updatedEpisodes);
     saveLocalEpisodes(updatedEpisodes);
@@ -526,6 +441,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       start_date: new Date().toISOString(),
       notes: "Returning Case Episode"
     });
+
     if (epErr) {
       console.error("Episode cloud save error:", epErr);
     }
@@ -586,6 +502,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       totalPaid: prevTotalPaid + initialEpisodePaid,
       outstandingBalance: Math.max(0, (prevTotalCharges + initialEpisodeCharges) - (prevTotalPaid + initialEpisodePaid)),
     };
+
     await upsertPatientToCloud(updatedPatientRecord);
     invalidatePatients();
 
@@ -594,8 +511,8 @@ Thank you for trusting Dr. Ghule Dental Care!
     localStorage.setItem("clinic_active_patient_id", newEpisodePatient.id);
     localStorage.setItem("clinic_active_episode_id", newEp.id);
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
-    setIsNewEpisodeModalOpen(false);
 
+    setIsNewEpisodeModalOpen(false);
     localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
     setTimeout(() => {
@@ -613,6 +530,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     } else {
       setActiveEpisodeId(null);
     }
+
     localStorage.setItem("clinic_active_patient_id", patient.id);
     localStorage.setItem("clinic_active_patient", patient.id);
     let eventName = "";
@@ -641,6 +559,7 @@ Thank you for trusting Dr. Ghule Dental Care!
       localStorage.setItem("clinic_auto_open_dossier", "true");
       eventName = "clinic_trigger_dossier_modal";
     }
+
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
     navigate({ to: routePath });
     if (eventName) {
@@ -717,7 +636,6 @@ Thank you for trusting Dr. Ghule Dental Care!
       return;
     }
 
-    // Safe Sequence Calculation at save time
     const nextRegId = editingPatient 
       ? (editingPatient.registrationId || (editingPatient as any).reg_number) 
       : generateRegistrationId(patients);
@@ -730,6 +648,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
       totalPaid += consultFee;
     }
+
     const patId = editingPatient ? editingPatient.id : (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `pat_${Date.now()}`);
     const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
     const cleanDocName = doctorName.trim();
@@ -840,7 +759,6 @@ Thank you for trusting Dr. Ghule Dental Care!
     delete updatedWeights[patientId];
     setPatientWeights(updatedWeights);
     localStorage.setItem(PATIENT_WEIGHTS_KEY, JSON.stringify(updatedWeights));
-
     const activeId = localStorage.getItem("clinic_active_patient_id");
     if (String(activeId) === String(patientId)) {
       localStorage.removeItem("clinic_active_patient_id");
@@ -848,7 +766,6 @@ Thank you for trusting Dr. Ghule Dental Care!
       setActiveEpisodeId(null);
       window.dispatchEvent(new Event("clinic_active_patient_changed"));
     }
-
     if (viewingPatientProfile?.id === patientId) {
       setViewingPatientProfile(null);
     }
@@ -925,6 +842,7 @@ Thank you for trusting Dr. Ghule Dental Care!
     ? `${window.location.origin}/self-registration`
     : "http://localhost:8080/self-registration";
   const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=10&data=${encodeURIComponent(currentPublicCheckinUrl)}`;
+
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE BANNER & QUICK ACTIONS */}
@@ -1314,9 +1232,10 @@ Thank you for trusting Dr. Ghule Dental Care!
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
+                          {/* थेट नवीन Universal WhatsApp Hub उघडणारे बटण */}
                           <button
                             type="button"
-                            onClick={() => setWhatsAppHubPatient(p)}
+                            onClick={() => openUniversalWhatsAppForPatient(p)}
                             title={`Open Centralized WhatsApp Dispatch Hub for ${p.name}`}
                             className="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer shadow-2xs transition hover:scale-105"
                           >
@@ -1333,7 +1252,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                             onView={() => setViewingPatientProfile(p)}
                             onEdit={() => openEditPatient(p)}
                             onPrint={() => handleShareReceipt(p)}
-                            onShare={() => setWhatsAppHubPatient(p)}
+                            onShare={() => openUniversalWhatsAppForPatient(p)}
                             shareTitle="Open WhatsApp Communications Hub"
                             onDelete={() => handleDeletePatient(p.id)}
                             canDelete={isDentist}
@@ -1350,123 +1269,6 @@ Thank you for trusting Dr. Ghule Dental Care!
           </table>
         </div>
       </div>
-
-      {/* 4. CENTRALIZED PATIENT WHATSAPP COMMUNICATIONS HUB */}
-      {whatsAppHubPatient && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans animate-in fade-in zoom-in-95">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100 shadow-2xs">
-                  <WhatsAppIcon className="size-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900">Patient WhatsApp Hub</h3>
-                  <p className="text-[10px] text-slate-500 font-medium">
-                    {whatsAppHubPatient.name} · {(whatsAppHubPatient as any).reg_number || whatsAppHubPatient.registrationId}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setWhatsAppHubPatient(null)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 flex items-center justify-between font-mono text-[11px]">
-              <div>
-                <span className="text-slate-400 text-[10px] uppercase font-bold block">Mobile Helpline</span>
-                <span className="font-bold text-slate-800">📞 {whatsAppHubPatient.mobile || "No Mobile"}</span>
-              </div>
-              <div className="text-right">
-                <span className="text-slate-400 text-[10px] uppercase font-bold block">Outstanding Balance</span>
-                <span className={`font-bold ${Number(whatsAppHubPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"}`}>
-                  ₹{Number(whatsAppHubPatient.outstandingBalance || 0).toLocaleString("en-IN")}
-                </span>
-              </div>
-            </div>
-            <div className="space-y-2.5">
-              <button
-                type="button"
-                onClick={() => sendHubWelcomeMessage(whatsAppHubPatient)}
-                className="w-full p-3 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 transition text-left flex items-center justify-between group cursor-pointer shadow-2xs"
-              >
-                <div>
-                  <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                    <span>👋 Welcome & Registration Pass</span>
-                  </div>
-                  <p className="text-[10px] text-slate-500 mt-0.5">
-                    Registration ID, Welcome intro, clinic address, and Google Maps directions
-                  </p>
-                </div>
-                <ChevronRight className="size-4 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
-              </button>
-              <button
-                type="button"
-                onClick={() => sendHubLedgerStatement(whatsAppHubPatient)}
-                className="w-full p-3 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 transition text-left flex items-center justify-between group cursor-pointer shadow-2xs"
-              >
-                <div>
-                  <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                    <span>💳 Payment Statement / {Number(whatsAppHubPatient.outstandingBalance || 0) > 0 ? "Due Reminder" : "Cleared Receipt"}</span>
-                  </div>
-                  <p className="text-[10px] text-slate-500 mt-0.5">
-                    {Number(whatsAppHubPatient.outstandingBalance || 0) > 0
-                      ? `Gentle fee reminder with dynamic UPI link (₹${Number(whatsAppHubPatient.outstandingBalance)})`
-                      : "Official zero-balance settlement confirmation and GST exemption notice"}
-                  </p>
-                </div>
-                <ChevronRight className="size-4 text-slate-300 group-hover:text-emerald-600 group-hover:translate-x-0.5 transition-transform" />
-              </button>
-              {(whatsAppHubPatient as any).doctorName && (
-                <button
-                  type="button"
-                  onClick={() => sendHubReferralGratitude(whatsAppHubPatient)}
-                  className="w-full p-3 rounded-2xl border border-indigo-200 bg-indigo-50/30 hover:bg-indigo-50/70 transition text-left flex items-center justify-between group cursor-pointer shadow-2xs"
-                >
-                  <div>
-                    <div className="flex items-center gap-1.5 font-bold text-indigo-950">
-                      <span>🤝 Forward Referral Gratitude Note</span>
-                    </div>
-                    <p className="text-[10px] text-indigo-600 mt-0.5">
-                      Send professional thank-you acknowledgement to Ref: {(whatsAppHubPatient as any).doctorName}
-                    </p>
-                  </div>
-                  <ChevronRight className="size-4 text-indigo-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-transform" />
-                </button>
-              )}
-              {(whatsAppHubPatient as any).followUpDate && (
-                <button
-                  type="button"
-                  onClick={() => sendHubFollowUpReminder(whatsAppHubPatient)}
-                  className="w-full p-3 rounded-2xl border border-blue-200 bg-blue-50/30 hover:bg-blue-50/70 transition text-left flex items-center justify-between group cursor-pointer shadow-2xs"
-                >
-                  <div>
-                    <div className="flex items-center gap-1.5 font-bold text-blue-950">
-                      <span>📅 Scheduled Visit Recall ({(whatsAppHubPatient as any).followUpDate})</span>
-                    </div>
-                    <p className="text-[10px] text-blue-600 mt-0.5">
-                      Reminder for upcoming appointment and treatment evaluation
-                    </p>
-                  </div>
-                  <ChevronRight className="size-4 text-blue-300 group-hover:text-blue-600 group-hover:translate-x-0.5 transition-transform" />
-                </button>
-              )}
-            </div>
-            <div className="pt-2 border-t border-slate-100 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setWhatsAppHubPatient(null)}
-                className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
-              >
-                Close Hub
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Follow-Up Modal */}
       <FollowUpModal
@@ -1579,7 +1381,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                     {(viewingPatientProfile as any).doctorName && (
                       <button
                         type="button"
-                        onClick={() => sendHubReferralGratitude(viewingPatientProfile)}
+                        onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.name, (viewingPatientProfile as any).referredBy || "Doctor", (viewingPatientProfile as any).doctorName)}
                         className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
                         title="Send Direct Referral Gratitude via WhatsApp"
                       >
@@ -1622,7 +1424,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   );
                 })()}
               </div>
-
               {/* EPISODES OF CARE HUB */}
               <div className="pt-3 border-t border-slate-100">
                 <div className="flex items-center justify-between mb-2">
@@ -1665,7 +1466,11 @@ Thank you for trusting Dr. Ghule Dental Care!
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setWhatsAppHubPatient(viewingPatientProfile)}
+                  onClick={() => {
+                    const target = viewingPatientProfile;
+                    setViewingPatientProfile(null);
+                    openUniversalWhatsAppForPatient(target);
+                  }}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold border border-emerald-200 transition cursor-pointer shadow-2xs"
                 >
                   <WhatsAppIcon className="size-3.5" />
@@ -2107,7 +1912,6 @@ Thank you for trusting Dr. Ghule Dental Care!
                   </div>
                 </div>
               </div>
-
               <div>
                 <label className="block font-bold mb-1">Address</label>
                 <input
@@ -2210,6 +2014,7 @@ Thank you for trusting Dr. Ghule Dental Care!
                 </div>
               </div>
             </div>
+
             <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border flex-wrap">
               <button
                 type="button"
@@ -2370,6 +2175,16 @@ Thank you for trusting Dr. Ghule Dental Care!
           </div>
         </div>
       )}
+
+      {/* 10. अधिकृत युनिव्हर्सल व्हॉट्सॲप डिस्पॅच हब (CENTRAL UNIVERSAL WHATSAPP DISPATCH HUB) */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => {
+          setIsUniversalWaOpen(false);
+          setUniversalWaPatient(null);
+        }}
+        patient={universalWaPatient}
+      />
     </div>
   );
 }
