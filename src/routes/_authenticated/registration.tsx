@@ -889,32 +889,33 @@ export function RegistrationPage() {
         </div>
       </div>
 
-      {/* WAITING AREA SELF-CHECKINS BANNER & QR CONTROLS */}
-      <div className="rounded-2xl border border-emerald-300 bg-gradient-to-r from-emerald-50/70 via-teal-50/40 to-white p-3.5 shadow-2xs space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between border-b border-emerald-200/80 pb-2 gap-2">
+      {/* WAITING AREA SELF-CHECKINS BANNER & QR CONTROLS (FIT TO WIDTH & COMPACT) */}
+      <div className="rounded-xl border border-emerald-300 bg-gradient-to-r from-emerald-50/80 via-teal-50/40 to-white px-3.5 py-2 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className={`size-2.5 rounded-full ${selfCheckins.length > 0 ? "bg-emerald-600 animate-ping" : "bg-slate-300"}`} />
+            <span className={`size-2 rounded-full ${selfCheckins.length > 0 ? "bg-emerald-600 animate-ping" : "bg-slate-300"}`} />
             <h2 className="text-xs font-black text-emerald-950 flex items-center gap-1.5">
-              <span>Self-Checkins</span>
+              <span>Waiting Area Self-Checkins</span>
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono text-white font-bold ${selfCheckins.length > 0 ? "bg-emerald-600" : "bg-slate-400"}`}>
                 {selfCheckins.length}
               </span>
             </h2>
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
+
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsQrModalOpen(true)}
               className="inline-flex items-center gap-1 text-[10px] font-bold text-white bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1 rounded-lg shadow-2xs transition cursor-pointer"
             >
               <QrCode className="size-3" />
-              <span>QR Poster</span>
+              <span>📱 QR Poster</span>
             </button>
             <a
               href="/self-registration"
               target="_blank"
               rel="noreferrer"
-              className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg hover:bg-blue-100 transition inline-flex items-center gap-1"
+              className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg hover:bg-blue-100 transition inline-flex items-center"
             >
               <span>Form ↗</span>
             </a>
@@ -922,50 +923,37 @@ export function RegistrationPage() {
               type="button"
               onClick={fetchSelfCheckins}
               className="text-[10px] font-bold text-emerald-700 bg-white border border-emerald-200 hover:bg-emerald-50 px-2 py-1 rounded-lg transition cursor-pointer shadow-2xs"
-              title="Refresh queue"
+              title="Refresh Queue"
             >
               ↻
             </button>
           </div>
         </div>
-        {selfCheckins.length === 0 ? (
-          <p className="text-[11px] text-slate-500 italic py-1">
-            Currently no patients waiting in self-registration queue. Click <strong>"📱 QR Code & Poster"</strong> above to show or print the waiting area standee.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+
+        {selfCheckins.length > 0 && (
+          <div className="mt-2 pt-2 border-t border-emerald-200/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {selfCheckins.map((sc) => (
               <div
                 key={sc.id}
-                className="bg-white rounded-xl border border-emerald-200 p-2.5 shadow-2xs hover:shadow-xs transition flex flex-col justify-between gap-1.5"
+                className="bg-white rounded-lg border border-emerald-200 px-2.5 py-1.5 shadow-2xs flex items-center justify-between gap-2"
               >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <h3 className="font-extrabold text-xs text-slate-900 truncate">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 truncate">
+                    <span className="font-extrabold text-xs text-slate-900 truncate">
                       {sc.first_name} {sc.last_name}
-                    </h3>
-                    <span className="text-[9px] bg-slate-100 text-slate-700 font-bold px-1.5 py-0.2 rounded shrink-0">
+                    </span>
+                    <span className="text-[9px] bg-slate-100 text-slate-700 font-bold px-1 rounded shrink-0">
                       {sc.age}y · {sc.gender}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[10px] font-mono">
+                  <div className="flex items-center gap-2 text-[10px] font-mono text-slate-500 mt-0.5 truncate">
                     <span className="font-bold text-emerald-700">📞 {sc.mobile}</span>
-                    <span className="text-slate-500 font-bold">{sc.weight} kg</span>
-                  </div>
-                  <div className="text-[10px] text-slate-600 bg-slate-50 p-1.5 rounded-lg border border-slate-100 space-y-0.5">
-                    <p className="truncate">
-                      <strong className="text-slate-800">Complaint:</strong> {sc.chief_complaint}
-                    </p>
-                    {(sc.address || sc.referred_by) && (
-                      <p className="truncate text-[9px] text-slate-500">
-                        {sc.address && `📍 ${sc.address}`}
-                        {sc.address && sc.referred_by && " · "}
-                        {sc.referred_by && `Ref: ${sc.referred_by}${sc.doctor_name ? ` (${sc.doctor_name})` : ""}`}
-                      </p>
-                    )}
+                    <span>·</span>
+                    <span className="truncate">{sc.chief_complaint || "Routine Checkup"}</span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100">
+
+                <div className="flex items-center gap-1 shrink-0">
                   <button
                     type="button"
                     onClick={() => handleDismissSelfCheckin(sc.id)}
@@ -977,9 +965,9 @@ export function RegistrationPage() {
                   <button
                     type="button"
                     onClick={() => handleAdmitSelfCheckin(sc)}
-                    className="flex-1 py-1 px-2.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold text-[11px] shadow-2xs transition flex items-center justify-center gap-1 cursor-pointer"
+                    className="py-1 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px] shadow-2xs transition flex items-center gap-1 cursor-pointer"
                   >
-                    <span>Admit Patient →</span>
+                    <span>Admit →</span>
                   </button>
                 </div>
               </div>
