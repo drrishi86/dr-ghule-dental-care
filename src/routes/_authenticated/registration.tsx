@@ -1056,30 +1056,28 @@ export function RegistrationPage() {
         )}
       </div>
 
-      {/* 3. PATIENT DIRECTORY TABLE */}
+     {/* 3. PATIENT DIRECTORY TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-3.5 py-3.5 w-12 text-center">#</th>
-                <th className="px-4 py-3.5 min-w-[240px]">Patient Profile & Contact</th>
-                <th className="px-4 py-3.5 min-w-[170px]">Admission & Schedule</th>
-                <th className="px-4 py-3.5 min-w-[150px]">Financial Ledger</th>
-                <th className="px-4 py-3.5 min-w-[110px]">Balance Status</th>
-                <th className="px-5 py-3.5 text-right min-w-[140px]">Actions & WhatsApp Hub</th>
+                <th className="px-3 py-3 w-10 text-center">#</th>
+                <th className="px-4 py-3 min-w-[260px]">Patient Profile</th>
+                <th className="px-4 py-3 min-w-[170px]">Billing & Dues</th>
+                <th className="px-5 py-3 text-right min-w-[120px]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loadingPatients ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={4} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing patient directory from cloud...
                   </td>
                 </tr>
               ) : filteredPatients.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={4} className="px-4 py-12 text-center text-slate-400 font-medium">
                     No registered patients found. Click &quot;Register New Patient&quot; above to create one.
                   </td>
                 </tr>
@@ -1092,7 +1090,6 @@ export function RegistrationPage() {
                       year: "numeric",
                     })
                     : "—";
-                  const treatmentCostSynced = Number((p as any).treatmentCharges) || 0;
                   const totalChargesNum = Number((p as any).totalCharges || 200);
                   const totalPaidNum = Number((p as any).totalPaid || 0);
                   const outstandingNum = Number((p as any).outstandingBalance || 0);
@@ -1100,124 +1097,111 @@ export function RegistrationPage() {
                   const hasReferrer = Boolean(rawDocName.trim());
                   const refRole = (p as any).referredBy || "Referrer";
                   const officialRegNo = (p as any).reg_number || p.registrationId || `REG-${String(index + 1).padStart(4, "0")}`;
+                  const regTime = getWhatsAppDispatchTime(`reg_${p.id}`);
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                      <td className="px-3 py-3 text-center font-mono font-bold text-slate-400 text-[11px]">
                         {index + 1}
                       </td>
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <button
                               type="button"
                               onClick={() => setViewingPatientProfile(p)}
                               title="Click to view full Patient Profile Dossier"
-                              className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-sm leading-tight hover:underline block"
+                              className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-xs sm:text-sm leading-tight hover:underline"
                             >
                               {p.name}
                             </button>
-                            <span className="px-2 py-0.5 text-[11px] font-mono font-extrabold bg-blue-50 text-blue-700 border border-blue-200 rounded-md shadow-2xs">
-                              {officialRegNo}
+                            <span className="text-[11px] text-slate-500 font-medium">
+                              ({p.age ? `${p.age}y` : ""} {p.gender ? `· ${p.gender.charAt(0)}` : ""})
                             </span>
                           </div>
-                          <div className="text-[11px] text-slate-500 font-medium">
-                            {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
+
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] text-slate-600 font-medium">
+                            {p.mobile && (
+                              <span className="font-mono font-semibold flex items-center gap-1 text-slate-700">
+                                <Phone className="size-2.5 text-slate-400" />
+                                {p.mobile}
+                              </span>
+                            )}
+                            <span className="font-mono text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-1.5 py-0.2 rounded shadow-2xs">
+                              ID: {officialRegNo}
+                            </span>
                           </div>
-                          {p.mobile && (
-                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
-                              <Phone className="size-3 text-slate-400" />
-                              {p.mobile}
-                            </div>
-                          )}
+
+                          <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500 pt-0.5">
+                            <span className="flex items-center gap-1 text-slate-400">
+                              <Calendar className="size-2.5" />
+                              <span>Adm: {regDateFormatted}</span>
+                            </span>
+                            {(p as any).followUpDate && (
+                              <span className="font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.2 rounded flex items-center gap-1">
+                                <CalendarCheck className="size-2.5 text-indigo-600" />
+                                <span>Next: {(p as any).followUpDate}</span>
+                              </span>
+                            )}
+                            {regTime && (
+                              <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">
+                                WA: {regTime}
+                              </span>
+                            )}
+                          </div>
+
                           {hasReferrer && (
-                            <div className="pt-1 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[10px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded-md px-1.5 py-0.5 font-bold">
+                            <div className="pt-0.5 flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[9px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.2 font-bold">
                                 Ref: {refRole === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
                               </span>
                               <button
                                 type="button"
-                                onClick={() => handleSendReferralGratitudeWhatsApp(p.id, p.name, refRole, rawDocName)}
-                                className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded-md px-2 py-0.5 cursor-pointer shadow-2xs transition hover:scale-105"
-                                title={`Forward Thank-You Gratitude to ${rawDocName} via WhatsApp`}
+                                onClick={() => openUniversalWhatsAppForPatient(p)}
+                                className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-1.5 py-0.2 cursor-pointer shadow-2xs transition"
+                                title={`Send Referral Gratitude to ${rawDocName}`}
                               >
-                                <WhatsAppIcon className="size-3" />
+                                <WhatsAppIcon className="size-2.5" />
                                 <span>Send Gratitude</span>
                               </button>
                             </div>
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
+
+                      <td className="px-4 py-3">
                         <div className="space-y-1">
-                          <span className="inline-block bg-slate-100 text-slate-700 font-mono font-bold text-[10px] px-2 py-0.5 rounded-md border border-slate-200 w-fit">
-                            ID: {officialRegNo}
-                          </span>
-                          {(() => {
-                            const regTime = getWhatsAppDispatchTime(`reg_${p.id}`);
-                            if (regTime) {
-                              return (
-                                <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit shadow-2xs">
-                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                  <span>Welcome WA: {regTime}</span>
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
-                          <div className="text-[10px] text-slate-400 font-medium flex items-center gap-1">
-                            <Calendar className="size-3 text-slate-400" />
-                            <span>Admitted: {regDateFormatted}</span>
+                          <div className="font-mono text-xs">
+                            <span className="text-[10px] text-slate-400 mr-1">Bill:</span>
+                            <span className="font-bold text-slate-900">₹{totalChargesNum.toLocaleString("en-IN")}</span>
+                            <span className="text-slate-300 mx-1">|</span>
+                            <span className="text-[10px] text-slate-400 mr-1">Paid:</span>
+                            <span className="font-bold text-emerald-600">₹{totalPaidNum.toLocaleString("en-IN")}</span>
                           </div>
-                          {(p as any).followUpDate && (
-                            <div className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100 inline-flex items-center gap-1">
-                              <CalendarCheck className="size-3 text-indigo-600" />
-                              <span>Next: {(p as any).followUpDate}</span>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="space-y-0.5 font-mono">
-                          <div className="text-xs">
-                            <span className="font-bold text-slate-900 tabular-nums">
-                              ₹{totalChargesNum.toLocaleString("en-IN")}
-                            </span>
-                            <span className="text-[11px] text-slate-400 mx-1">/</span>
-                            <span className="font-bold text-emerald-600 tabular-nums">
-                              ₹{totalPaidNum.toLocaleString("en-IN")}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-slate-400 font-sans font-medium">
-                            {treatmentCostSynced > 0 ? (
-                              <span>Tx: ₹{treatmentCostSynced.toLocaleString("en-IN")}</span>
+                          <div>
+                            {outstandingNum > 0 ? (
+                              <span className="inline-block font-bold text-rose-700 font-mono text-[10px] bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                                Due: ₹{outstandingNum.toLocaleString("en-IN")}
+                              </span>
                             ) : (
-                              <span>Consult only</span>
+                              <span className="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-[10px]">
+                                <CheckCircle className="size-2.5" />
+                                Settled
+                              </span>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3.5">
-                        {outstandingNum > 0 ? (
-                          <span className="inline-block font-bold text-red-600 font-mono tabular-nums text-xs bg-red-50 px-2.5 py-1 rounded-lg border border-red-200">
-                            Due: ₹{outstandingNum.toLocaleString("en-IN")}
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200 text-xs">
-                            <CheckCircle className="size-3" />
-                            Settled
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+
+                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5 justify-end">
                           <button
                             type="button"
                             onClick={() => openUniversalWhatsAppForPatient(p)}
-                            title={`Open Centralized WhatsApp Dispatch Hub for ${p.name}`}
+                            title={`Open Centralized WhatsApp Hub for ${p.name}`}
                             className="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer shadow-2xs transition hover:scale-105"
                           >
-                            <WhatsAppIcon className="size-4" />
+                            <WhatsAppIcon className="size-3.5" />
                           </button>
                           <ActionSuiteButtons
                             showModulesDropdown={true}
@@ -1231,7 +1215,7 @@ export function RegistrationPage() {
                             onEdit={() => openEditPatient(p)}
                             onPrint={() => handleShareReceipt(p)}
                             onShare={() => openUniversalWhatsAppForPatient(p)}
-                            shareTitle="Open WhatsApp Communications Hub"
+                            shareTitle="Open WhatsApp Hub"
                             onDelete={() => handleDeletePatient(p.id)}
                             canDelete={isDentist}
                             deleteDisabledTooltip="Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist."
