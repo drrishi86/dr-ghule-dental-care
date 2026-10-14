@@ -226,7 +226,6 @@ export function DashboardView() {
     const cleanPhone = (p.mobile || "").replace(/\D/g, "").slice(-10);
     const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\n🎂 *Happy Birthday, ${p.name}!* 🎉\n\nWishing you a wonderful day filled with joy, good health, and countless happy smiles! Thank you for being a valued part of our clinic family.\n\nKeep smiling brightly!\n*Warm Regards,*\n*Dr. Hrishikesh Ghule & Team*\nTathagat Chowk, Ambajogai · 📞 9067801333`;
     
-    // सेंट्रल हबमध्ये रेकॉर्ड नोंदवणे
     try {
       const raw = localStorage.getItem("clinic_wa_dispatch_records");
       const records = raw ? JSON.parse(raw) : {};
@@ -568,23 +567,9 @@ export function DashboardView() {
     return Math.round((part / total) * 100);
   };
 
-  const handleOpenMasterBill = () => {
-    try {
-      localStorage.setItem("clinic_auto_open_billing", "true");
-    } catch {}
-    navigate({ to: "/billing" });
-  };
-
-  const handleDirectBookAppointment = () => {
-    try {
-      localStorage.setItem("clinic_auto_open_appointment", "true");
-    } catch {}
-    navigate({ to: "/appointments" });
-  };
-
   return (
     <div className="space-y-4 font-sans max-w-full overflow-x-hidden">
-      {/* 1. TOP EXECUTIVE HEADER */}
+      {/* 1. TOP EXECUTIVE HEADER (Clean without redundant action buttons) */}
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-3 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-1.5 border border-blue-100 shadow-2xs">
@@ -595,37 +580,6 @@ export function DashboardView() {
             <span>Welcome back, {user?.name}</span>
             <Sparkles className="size-4 text-amber-500 animate-pulse" />
           </h1>
-        </div>
-        
-        {/* Action Buttons */}
-        <div className="flex flex-col gap-2 w-full sm:w-auto">
-          <button
-            type="button"
-            onClick={() => {
-              localStorage.setItem("clinic_auto_open_registration", "true");
-              navigate({ to: "/registration" });
-            }}
-            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <UserPlus className="size-3.5 shrink-0" />
-            <span>+ Register New Patient</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDirectBookAppointment}
-            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <Plus className="size-3.5 shrink-0" />
-            <span>Book Appointment</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenMasterBill}
-            className="inline-flex w-full sm:w-56 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-          >
-            <Receipt className="size-3.5 shrink-0" />
-            <span>Open Master Bill</span>
-          </button>
         </div>
       </div>
 
