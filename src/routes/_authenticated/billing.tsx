@@ -48,7 +48,7 @@ import {
   renderWhatsAppTemplate,
   recordWhatsAppDispatch,
   getWhatsAppDispatchTime,
-  findPatientMatch
+  findPatientMatch,
   generateBillNo,
   generateReceiptNo,
 } from "@/lib/clinicStore";
