@@ -3,7 +3,6 @@ import {
   X,
   Search,
   CalendarCheck,
-  Share2,
   Clock,
   Calendar,
   AlertCircle,
@@ -14,7 +13,10 @@ import {
   upsertAppointmentToCloud,
   upsertPatientToCloud,
   syncPatientsFromCloud,
+  setActivePatientId,
 } from "@/lib/clinicStore";
+import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 
@@ -43,7 +45,6 @@ export function FollowUpModal({
     () => defaultPatient || null
   );
   const [searchTerm, setSearchTerm] = useState("");
-
   const [followUpDate, setFollowUpDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 7);
@@ -57,6 +58,10 @@ export function FollowUpModal({
   const [isRecurring, setIsRecurring] = useState(false);
   const [repeatYears, setRepeatYears] = useState<number>(3);
 
+  // Central Universal WhatsApp Hub State
+  const [isHubOpen, setIsHubOpen] = useState(false);
+  const [hubPatient, setHubPatient] = useState<Patient | null>(null);
+
   if (!isOpen) return null;
 
   // Date calculation helpers
@@ -65,13 +70,11 @@ export function FollowUpModal({
     d.setDate(d.getDate() + days);
     return d.toISOString().slice(0, 10);
   };
-
   const addMonths = (months: number): string => {
     const d = new Date();
     d.setMonth(d.getMonth() + months);
     return d.toISOString().slice(0, 10);
   };
-
   const addYears = (years: number): string => {
     const d = new Date();
     d.setFullYear(d.getFullYear() + years);
@@ -145,7 +148,6 @@ export function FollowUpModal({
       alert("Please select a patient and a valid follow-up date.");
       return;
     }
-
     setIsSaving(true);
     try {
       const apptId = `appt_fu_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -190,7 +192,6 @@ export function FollowUpModal({
       await syncPatientsFromCloud();
 
       if (onSaved) onSaved(newFollowUpAppt);
-
       alert(`Follow-up scheduled for ${selectedPatient.name} on ${followUpDate} (${followUpTimeSlot})!`);
       onClose();
     } catch (e) {
@@ -201,22 +202,13 @@ export function FollowUpModal({
     }
   };
 
-  const shareWhatsApp = () => {
+  // ✅ Central Universal WhatsApp Hub Trigger (बायपास पूर्णपणे बंद)
+  const openWhatsAppHub = () => {
     if (!selectedPatient) return;
-
-    // रिकरिंग रिकॉल असल्यास मेसेजमध्ये स्पष्ट उल्लेख
-    const recurringText = isRecurring
-      ? `\n🔁 *Recall Schedule:* Periodic Long-Term Review (Repeats every ${repeatYears} year${repeatYears > 1 ? "s" : ""})`
-      : "";
-
-    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${selectedPatient.name}* (Reg ID: ${selectedPatient.registrationId}),\nYour dental follow-up review is scheduled on:\n📅 *Target Review Date:* ${followUpDate}\n⏰ *Time Slot:* ${followUpTimeSlot}${recurringText}\n📝 *Clinical Objective:* ${followUpNotes}\n\n📍 *Clinic Address:* 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.\n📞 *Contact:* 9067801333`;
-
-    const cleanPhone = (selectedPatient.mobile || "").replace(/\D/g, "");
-    const waUrl =
-      cleanPhone.length === 10
-        ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(msg)}`
-        : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    setActivePatientId(selectedPatient.id);
+    localStorage.setItem("clinic_active_patient_id", selectedPatient.id);
+    setHubPatient(selectedPatient);
+    setIsHubOpen(true);
   };
 
   const candidatePatients = patients.filter((p) => {
@@ -289,7 +281,6 @@ export function FollowUpModal({
                   className="w-full bg-transparent text-xs outline-none"
                 />
               </div>
-
               <div className="max-h-36 overflow-y-auto rounded-xl border border-border bg-background p-1 space-y-1">
                 {candidatePatients.slice(0, 8).map((p) => (
                   <div
@@ -371,7 +362,6 @@ export function FollowUpModal({
               className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none focus:border-indigo-500 font-bold text-primary"
             />
           </div>
-
           <div>
             <label className="block font-semibold mb-1">Preferred Time Slot</label>
             <select
@@ -391,6 +381,7 @@ export function FollowUpModal({
             </select>
           </div>
         </div>
+
         {/* Automatic Recall Repeat */}
         <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 dark:bg-indigo-950/20 p-3 space-y-2">
           <div className="flex items-center justify-between">
@@ -415,7 +406,6 @@ export function FollowUpModal({
               </span>
             )}
           </div>
-
           {isRecurring && (
             <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground animate-in fade-in duration-200">
               <span>Auto-repeat recall every:</span>
@@ -440,7 +430,8 @@ export function FollowUpModal({
             </div>
           )}
         </div>
-        {/* Follow-Up Purpose & Clinical Notes (Editable per selection) */}
+
+        {/* Follow-Up Purpose & Clinical Notes */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label className="block font-semibold">
@@ -458,7 +449,6 @@ export function FollowUpModal({
             onChange={(e) => setFollowUpNotes(e.target.value)}
             className="w-full rounded-xl border border-border bg-background p-2.5 text-xs outline-none focus:border-indigo-500 resize-none font-medium leading-relaxed"
           />
-
           {/* Quick-Pills for routine procedures */}
           <div className="flex flex-wrap gap-1">
             {[
@@ -485,15 +475,14 @@ export function FollowUpModal({
         <div className="flex items-center justify-between pt-3 border-t border-border">
           <button
             type="button"
-            onClick={shareWhatsApp}
-            title="Send Recall Reminder on WhatsApp"
+            onClick={openWhatsAppHub}
+            title="Open Central WhatsApp Dispatch Hub"
             disabled={!selectedPatient}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-100 transition cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition cursor-pointer disabled:opacity-50 shadow-xs"
           >
-            <Share2 className="size-3.5" />
-            <span>WhatsApp</span>
+            <WhatsAppIcon className="size-3.5" />
+            <span>Open WhatsApp Hub</span>
           </button>
-
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -514,6 +503,16 @@ export function FollowUpModal({
           </div>
         </div>
       </div>
+
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isHubOpen}
+        onClose={() => {
+          setIsHubOpen(false);
+          setHubPatient(null);
+        }}
+        patient={hubPatient}
+      />
     </div>
   );
 }
