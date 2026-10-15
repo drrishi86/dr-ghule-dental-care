@@ -49,6 +49,8 @@ import {
   recordWhatsAppDispatch,
   getWhatsAppDispatchTime,
   findPatientMatch
+  generateBillNo,
+  generateReceiptNo,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -171,42 +173,11 @@ const MILESTONE_PHASES = [
   "Direct / Immediate Work",
 ];
 
-const getNextSafeBillNo = (allBills: any[]) => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const prefix = `BILL-${year}-${month}-`;
-  let max = 0;
-  if (Array.isArray(allBills)) {
-    allBills.forEach((b) => {
-      const bNo = String(b?.billNo || b?.bill_no || "");
-      if (bNo.startsWith(prefix)) {
-        const numStr = bNo.replace(prefix, "");
-        const num = parseInt(numStr, 10);
-        if (!isNaN(num) && num > max) max = num;
-      }
-    });
-  }
-  return `${prefix}${String(max + 1).padStart(4, "0")}`;
+const getNextSafeBillNo = (_allBills?: any[]) => {
+  return generateBillNo();
 };
-
-const getNextSafeReceiptNo = (allReceipts: any[], offset = 0) => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const prefix = `REC-${year}-${month}-`;
-  let max = 0;
-  if (Array.isArray(allReceipts)) {
-    allReceipts.forEach((r) => {
-      const rNo = String(r?.receiptNo || r?.receipt_no || "");
-      if (rNo.startsWith(prefix)) {
-        const numStr = rNo.replace(prefix, "");
-        const num = parseInt(numStr, 10);
-        if (!isNaN(num) && num > max) max = num;
-      }
-    });
-  }
-  return `${prefix}${String(max + 1 + offset).padStart(4, "0")}`;
+const getNextSafeReceiptNo = (_allReceipts?: any[], _offset = 0) => {
+  return generateReceiptNo();
 };
 
 function getActiveOrLatestBillForPatient(bills: BillRecord[], patientId: string, episodeId?: string | null): BillRecord | null {
@@ -999,7 +970,7 @@ function BillingClientOnly() {
       const pat = Array.isArray(patients) ? patients.find((p) => p && String(p.id) === String(patId)) : undefined;
       if (patId && pat) {
         const safeBillsArray = Array.isArray(bills) ? bills.filter(Boolean) : [];
-        const actualBillNo = editingBillNo || getNextSafeBillNo(safeBillsArray);
+        const actualBillNo = editingBillNo || generateBillNo();
         let finalBillId = activeBillId;
         if (editingBillNo) {
           const match = safeBillsArray.find((b) => String(b.billNo || (b as any).bill_no) === editingBillNo);
@@ -1021,7 +992,7 @@ function BillingClientOnly() {
               { mode: "Bank Transfer", amt: splitDetails.bank },
             ].filter((s) => s.amt > 0);
             splitModes.forEach((s, idx) => {
-              const newRecNo = getNextSafeReceiptNo(updatedReceiptsList, idx);
+              const newRecNo = generateReceiptNo();
               const newReceipt = {
                 id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
                 receiptNo: newRecNo,
