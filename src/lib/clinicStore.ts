@@ -1951,28 +1951,17 @@ export function recordWhatsAppDispatch(referenceId: string): void {
     console.error("Failed to record WhatsApp dispatch timestamp:", err);
   }
 }
-// ---------------------------------------------------------
-// HEADLESS WHATSAPP DISPATCH HELPER
-// ---------------------------------------------------------
 
-  
+export function getWhatsAppDispatchTime(referenceId: string): string | null {
+  if (typeof window === "undefined" || !referenceId) return null;
   try {
-    const existingRaw = localStorage.getItem("clinic_wa_dispatch_map") || "{}";
-    const map = JSON.parse(existingRaw);
-    map[refId] = timeFormatted;
-    localStorage.setItem("clinic_wa_dispatch_map", JSON.stringify(map));
-  } catch {}
-  
-  return timeFormatted;
-}
-
-export function getWhatsAppDispatchTime(refId: string): string | null {
-  if (typeof window === "undefined" || !refId) return null;
-  try {
-    const existingRaw = localStorage.getItem("clinic_wa_dispatch_map") || "{}";
-    const map = JSON.parse(existingRaw);
-    return map[refId] || null;
-  } catch {
+    const raw = localStorage.getItem("clinic_wa_dispatch_records");
+    if (!raw) return null;
+    const records = JSON.parse(raw);
+    const timeFormatted = records[referenceId] || null;
+    return timeFormatted;
+  } catch (err) {
+    console.error("Failed to get WhatsApp dispatch timestamp:", err);
     return null;
   }
 }
