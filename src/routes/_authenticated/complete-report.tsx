@@ -52,6 +52,7 @@ import {
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/complete-report")({
   component: CompleteReportPage,
@@ -142,7 +143,7 @@ export function CompleteReportPage() {
       return [];
     }
   });
-  
+
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
@@ -151,7 +152,9 @@ export function CompleteReportPage() {
     return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
   });
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
-  
+  const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
+
   const [printConfig, setPrintConfig] = useState<PrintSectionsConfig>({
     demographics: true,
     clinicalExam: true,
@@ -238,23 +241,13 @@ export function CompleteReportPage() {
     setPatients(updated);
   };
 
-  // Direct WhatsApp Dossier Dispatcher (No dead PDF file wrapper)
+
+  // Official Centralized Universal WhatsApp Hub Trigger
   const handleSharePatientWhatsApp = (patient: Patient) => {
-    const cleanPhone = (patient.mobile || "").replace(/\D/g, "");
-    const patExams = clinicalRecords.filter((r) => String(r.patientId) === String(patient.id));
-    const latestExam = patExams[0];
-    const patBills = bills.filter((b) => String(b.patientId) === String(patient.id));
-    const totalCharges = patBills.reduce((s, b) => s + (Number(b.totalAmount) || 0), Number((patient as any).totalCharges || 0));
-    const totalPaid = patBills.reduce((s, b) => s + (Number(b.paidAmount) || 0), Number(patient.totalPaid || 0));
-    const balanceDue = Number(patient.outstandingBalance ?? Math.max(0, totalCharges - totalPaid));
-
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*CONSOLIDATED PATIENT CLINICAL DOSSIER*\n\n👤 *Patient:* ${patient.name}\n🆔 *Registration ID:* ${patient.registrationId}\n📱 *Mobile:* ${patient.mobile || "—"}\n🩺 *Age / Gender:* ${patient.age || "—"} yrs · ${patient.gender}\n\n*CLINICAL SUMMARY:*\n${latestExam?.chiefComplaint ? `• Chief Complaint: ${latestExam.chiefComplaint}\n` : ""}${latestExam?.diagnosis && latestExam.diagnosis.length > 0 ? `• Diagnosis: ${latestExam.diagnosis.join(", ")}\n` : ""}• Total Clinical Encounters: ${patExams.length}\n• Financial Status: Total ₹${totalCharges} | Paid ₹${totalPaid} | *Due: ₹${balanceDue}*\n\n📍 Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-
-    window.open(waUrl, "_blank", "noopener,noreferrer");
+    setActivePatientId(patient.id);
+    localStorage.setItem("clinic_active_patient_id", patient.id);
+    setUniversalWaPatient(patient);
+    setIsUniversalWaOpen(true);
   };
 
   const filteredPatients = patients.filter((p) => {
@@ -268,12 +261,12 @@ export function CompleteReportPage() {
   });
 
   const targetPatient = viewingPatient || activePatient;
-  
+
   useEffect(() => {
     if (targetPatient) {
       const patEps = episodes.filter(e => String(e.patientId) === String(targetPatient.id));
-      const activeEp = patEps.find(e => e.status === "Active") || 
-                       patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
+      const activeEp = patEps.find(e => e.status === "Active") ||
+        patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
       if (activeEp && !currentEpisodeId) {
         setCurrentEpisodeId(activeEp.id);
       }
@@ -326,7 +319,7 @@ export function CompleteReportPage() {
           }
         }
       `}</style>
-      
+
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 print:hidden">
         <div>
@@ -467,7 +460,7 @@ export function CompleteReportPage() {
       {viewingPatient && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 print:p-0 print:bg-transparent print:static print:inset-auto">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-5 text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
-            
+
             {/* Modal Header Toolbar */}
             <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
               <div className="flex items-center gap-2.5">
@@ -538,11 +531,10 @@ export function CompleteReportPage() {
                 <button
                   type="button"
                   onClick={() => setCurrentEpisodeId(null)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-1.5 ${
-                    currentEpisodeId === null
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-1.5 ${currentEpisodeId === null
                       ? "bg-slate-900 text-white shadow-md scale-102"
                       : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                  }`}
+                    }`}
                 >
                   <FolderArchive className="size-3.5 text-blue-400" />
                   <span>All Episodes (Full Timeline)</span>
@@ -556,9 +548,9 @@ export function CompleteReportPage() {
                     const isActive = ep.status === "Active" || ep.status === "active";
                     const epDateFormatted = ep.startDate
                       ? new Date(ep.startDate).toLocaleDateString("en-IN", {
-                          month: "short",
-                          year: "numeric",
-                        })
+                        month: "short",
+                        year: "numeric",
+                      })
                       : "—";
 
                     return (
@@ -566,11 +558,10 @@ export function CompleteReportPage() {
                         key={ep.id}
                         type="button"
                         onClick={() => setCurrentEpisodeId(ep.id)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-2 border ${
-                          isSelected
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-2 border ${isSelected
                             ? "bg-indigo-600 text-white border-indigo-700 shadow-md scale-102 font-extrabold"
                             : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50"
-                        }`}
+                          }`}
                       >
                         <span className={`size-2 rounded-full ${isActive ? "bg-emerald-400 animate-pulse" : "bg-slate-400"}`} />
                         <span>
@@ -607,11 +598,10 @@ export function CompleteReportPage() {
                       key={sec.key}
                       type="button"
                       onClick={() => togglePrintSection(sec.key as keyof PrintSectionsConfig)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all cursor-pointer select-none shadow-2xs ${
-                        isChecked
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all cursor-pointer select-none shadow-2xs ${isChecked
                           ? "bg-blue-600 text-white border-blue-700 shadow-xs"
                           : "border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
-                      }`}
+                        }`}
                     >
                       {isChecked ? <Check className="size-3.5" /> : <X className="size-3.5" />}
                       {sec.label}
@@ -629,8 +619,8 @@ export function CompleteReportPage() {
               <ClinicLetterhead />
               <div className="bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-800 flex justify-between items-center print:border-slate-400">
                 <span>
-                  📂 File Scope: {currentEpisodeId 
-                    ? `Episode Case: ${episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}` 
+                  📂 File Scope: {currentEpisodeId
+                    ? `Episode Case: ${episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}`
                     : "Complete Consolidated Clinical History (All Visits)"}
                 </span>
                 {currentEpisodeId && (
@@ -967,5 +957,22 @@ export function CompleteReportPage() {
         </div>
       )}
     </div>
+        </div >
+      )
+}
+
+{/* अधिकृत सेंट्रल युनिव्हर्सल व्हॉट्सॲप डिस्पॅच हब */ }
+<UniversalWhatsAppHub
+  isOpen={isUniversalWaOpen}
+  onClose={() => {
+    setIsUniversalWaOpen(false);
+    setUniversalWaPatient(null);
+  }}
+  patient={universalWaPatient}
+/>
+    </div >
+  );
+}
+    </div >
   );
 }
