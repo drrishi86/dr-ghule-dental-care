@@ -63,6 +63,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
   component: ClinicalRecordsWrapper,
@@ -300,6 +301,8 @@ function ClinicalRecordsClientOnly() {
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]); 
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
+  const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
 
   // Quick-Pill State
   const [ccPills, setCcPills] = useState(() => {
@@ -464,18 +467,27 @@ function ClinicalRecordsClientOnly() {
     try { recognition.start(); } catch (e) {}
   };
 
-  const handleShareRecordWhatsApp = async (rec: ClinicalRecord) => {
+  const handleShareRecordWhatsApp = (rec: ClinicalRecord) => {
     if (!rec) return;
-    const pat = patients.find((p) => String(p.id) === String(rec.patientId));
-    const phone = pat?.mobile || "";
-    const patName = pat?.name || "Patient";
-    const diagList = Array.isArray(rec.diagnosis) ? rec.diagnosis.join(", ") : "N/A";
-    const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Examination Record*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || "—"})\n📅 *Date:* ${rec.date}\n\n*CLINICAL FINDINGS:*\n• Chief Complaint: ${rec.chiefComplaint}\n${Array.isArray(rec.diagnosis) && rec.diagnosis.length > 0 ? `• Diagnosis: ${diagList}\n` : ""}📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-    
-    setIsSendingWa(rec.id);
-    const success = await sendHeadlessWhatsApp(phone, text);
-    setIsSendingWa(null);
-    if (success) alert("WhatsApp record sent!");
+    const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
+    let targetPat = safePts.find(
+      (p) => String(p.id) === String(rec.patientId) || 
+             (rec.patientId && String(p.registrationId) === String(rec.patientId))
+    );
+
+    if (!targetPat) {
+      targetPat = {
+        id: rec.patientId || `pat_${Date.now()}`,
+        name: "Patient",
+        registrationId: "—",
+        mobile: "",
+      } as Patient;
+    }
+
+    setActivePatientId(targetPat.id);
+    localStorage.setItem("clinic_active_patient_id", targetPat.id);
+    setUniversalWaPatient(targetPat);
+    setIsUniversalWaOpen(true);
   };
 
   const syncGlobalPatientId = (patId: string) => {
@@ -3339,6 +3351,15 @@ function ClinicalRecordsClientOnly() {
           </div>
         </div>
       )}
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => {
+          setIsUniversalWaOpen(false);
+          setUniversalWaPatient(null);
+        }}
+        patient={universalWaPatient}
+      />
     </div>
   );
 }
