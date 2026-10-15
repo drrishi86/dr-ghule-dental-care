@@ -825,14 +825,18 @@ function TreatmentPlanClientOnly() {
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
     const patId = selectedPatientId || getActivePatientId() || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
-    if (patId) {
+    if (!patId || !pat) {
+      alert("Please select a valid patient first.");
+      return;
+    }
+
+    try {
       const validRows = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
       const rowsToSave = validRows.length > 0 ? validRows : procedureRows;
-
       const validPrefRows = patientPreferredRows.filter((r) => (r.procedure || "").trim().length > 0);
       const prefRowsToSave = validPrefRows.length > 0 ? validPrefRows : rowsToSave;
 
-      // Update procedures master if new custom prices are entered
+      // १. प्रोसिजर मास्टर अपडेट करणे
       let updatedMaster = [...proceduresMaster];
       [...validRows, ...validPrefRows].forEach((r) => {
         const trimmedName = (r.procedure || "").trim();
@@ -877,7 +881,7 @@ function TreatmentPlanClientOnly() {
       setTreatmentPlans(updatedList);
       localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
 
-      // Supabase Upsert
+      // २. सुपॅबेस क्लाउडवर सुरक्षितपणे वाट पाहणे (Await)
       const { error } = await supabase.from("treatment_plans").upsert({
         id: planId,
         episode_id: currentEpisodeId || null,
@@ -896,11 +900,12 @@ function TreatmentPlanClientOnly() {
         patient_preferred_final_cost: preferredFinalCost,
         notes: "",
       });
+
       if (error) {
         console.error("Supabase treatment plan upsert error:", error);
       }
 
-      // CRITICAL: Sync Patient-Preferred Final Accepted Treatment Cost to Patient Ledger
+      // ३. पेशंट लेजर चार्जेस सिंक करणे
       const effectiveTreatmentCharge = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
@@ -923,20 +928,21 @@ function TreatmentPlanClientOnly() {
 
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
-    }
-    setIsModalOpen(false);
+      setIsModalOpen(false);
 
-    if (proceedToConsent) {
-      const targetId = patId || selectedPatientId || getActivePatientId() || "";
-      if (targetId) {
-        setActivePatientId(targetId);
-        try { localStorage.setItem("clinic_active_patient_id", targetId); } catch { }
+      if (proceedToConsent) {
+        try {
+          localStorage.setItem("clinic_auto_open_consent", "true");
+        } catch { }
+        navigate({ to: "/consents" }).then(() => {
+          setTimeout(() => {
+            window.dispatchEvent(new Event("clinic_trigger_consent_modal"));
+          }, 80);
+        });
       }
-      try { localStorage.setItem("clinic_auto_open_consent", "true"); } catch { }
-      navigate({ to: "/consents" });
-      setTimeout(() => {
-        window.dispatchEvent(new Event("clinic_trigger_consent_modal"));
-      }, 80);
+    } catch (e) {
+      console.error("Save treatment plan error:", e);
+      alert("Failed to save treatment plan.");
     }
   };
 

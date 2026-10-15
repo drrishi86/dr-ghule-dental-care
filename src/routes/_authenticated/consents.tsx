@@ -241,7 +241,6 @@ export function ConsentsPage() {
 
   const handleSaveConsent = async (proceedToWorkdone: boolean = false) => {
     if (isSaving) return;
-
     if (!selectedPatientId) {
       alert("Please select a registered patient.");
       return;
@@ -253,8 +252,10 @@ export function ConsentsPage() {
     setIsSaving(true);
     try {
       const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
-      if (!pat) return;
-
+      if (!pat) {
+        alert("Patient profile not found.");
+        return;
+      }
       const signatureData = canvasRef.current.toDataURL("image/png");
       const newConsent: ConsentRecord = {
         id: `consent_${Date.now()}`,
@@ -268,9 +269,17 @@ export function ConsentsPage() {
         signatureData,
       };
 
+      // १. स्थानिक मेमरी व स्टेट अपडेट करणे
       setConsents((prev) => [newConsent, ...prev]);
+
+      // २. क्लाउडवर डेटा पूर्णपणे सिंक होण्याची खात्री करणे (Await Guaranteed)
+      try {
+        await upsertConsentToCloud(newConsent);
+      } catch (cloudErr) {
+        console.error("Cloud sync warning for consent:", cloudErr);
+      }
+
       setIsModalOpen(false);
-      await upsertConsentToCloud(newConsent);
 
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
@@ -284,6 +293,9 @@ export function ConsentsPage() {
           }, 150);
         });
       }
+    } catch (e) {
+      console.error("Save consent error:", e);
+      alert("Failed to save consent.");
     } finally {
       setIsSaving(false);
     }
