@@ -33,7 +33,8 @@ import {
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
-  syncEpisodesFromCloud
+  syncEpisodesFromCloud,
+  findPatientMatch,
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
@@ -498,10 +499,7 @@ export function ReportsPage() {
                           }}
                           onShare={() => {
                             const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
-                            let targetPat = safePts.find(
-                              (p) => String(p.id) === String(rep.patientId) ||
-                                (rep.patientId && String(p.registrationId) === String(rep.patientId))
-                            );
+                            let targetPat = findPatientMatch(safePts, rep.patientId);
 
                             if (!targetPat) {
                               targetPat = {
