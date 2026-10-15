@@ -326,7 +326,7 @@ function BillingClientOnly() {
     return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
   });
   
-  const [consultationFee, setConsultationFee] = useState<number | "">(200);
+  const [consultationFee, setConsultationFee] = useState<number | "">(0);
   const [iopaFee, setIopaFee] = useState<number | "">(0);
   const [billDiscount, setBillDiscount] = useState<number | "">(0);
   const [treatmentRows, setTreatmentRows] = useState<BillTreatmentRow[]>([]);
@@ -369,12 +369,15 @@ function BillingClientOnly() {
     customReceipts?: any[],
     targetEpisodeId?: string | null
   ) => {
-    if (!patId) {
+    if (!patId || patId.trim() === "") {
+      setEditingBillNo(null);
+      setActiveBillId(null);
       setConsultationFee(0);
       setIopaFee(0);
       setBillDiscount(0);
       setTreatmentRows([]);
       setHistoricalReceipts([]);
+      setNewPaymentAmount("");
       return;
     }
 
@@ -559,11 +562,68 @@ function BillingClientOnly() {
     let patId = patIdToUse;
     if (!patId) {
       try {
-        patId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
+        patId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
       } catch {
         patId = "";
       }
     }
+    
+    // जर पेशंट आयडी असेल तरच त्याचे रेकॉर्ड्स उघडा
+    if (patId && patId.trim() !== "") {
+      setSelectedPatientId(patId);
+      setActivePatientId(patId);
+      try { localStorage.setItem("clinic_active_patient_id", patId); } catch { }
+      const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
+      let activeEp = patEps.find((e) => e.status === "Active");
+      if (!activeEp && patEps.length > 0) {
+        activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
+      }
+      if (!activeEp) {
+        const patObj = patients.find(p => String(p.id) === String(patId));
+        activeEp = {
+          id: `ep_1st_${Date.now()}`,
+          patientId: patId,
+          patientName: patObj?.name || "Patient",
+          startDate: patObj?.createdAt || new Date().toISOString(),
+          chiefComplaint: "1st Visit - Initial Consultation",
+          status: "Active"
+        };
+        const updatedEps = [activeEp, ...safeEps];
+        setEpisodes(updatedEps);
+        localStorage.setItem("clinic_episodes_data", JSON.stringify(updatedEps));
+      }
+      const targetEpId = activeEp ? activeEp.id : null;
+      setCurrentEpisodeId(targetEpId);
+      if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(targetEpId);
+      
+      const safeBills = Array.isArray(currentBills) ? currentBills.filter(Boolean) : [];
+      const existingBill = getActiveOrLatestBillForPatient(safeBills, patId, targetEpId);
+      if (existingBill) {
+        loadExistingBillIntoForm(existingBill);
+        return;
+      }
+      setEditingBillNo(null);
+      setActiveBillId(null);
+      populateBillFormForPatient(patId, null, undefined, undefined, undefined, targetEpId);
+    } else {
+      // ✅ १००% गॅरंटीड ब्लँक स्टेट: जेव्हा कोणताही रुग्ण लॉक नसेल
+      setSelectedPatientId("");
+      setEditingBillNo(null);
+      setActiveBillId(null);
+      setCurrentEpisodeId(null);
+      setConsultationFee(0);
+      setIopaFee(0);
+      setBillDiscount(0);
+      setTreatmentRows([]);
+      setHistoricalReceipts([]);
+      setNewPaymentAmount("");
+      setIsSplitMode(false);
+      setShowUpiQr(false);
+      setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
+    }
+    setIsModalOpen(true);
+  };
     if (patId) {
       setSelectedPatientId(patId);
       setActivePatientId(patId);
@@ -1707,7 +1767,7 @@ function BillingClientOnly() {
                 </div>
                 <div>
                   <h2 className="text-base font-extrabold text-foreground">
-                    {editingBillNo ? `Master Ledger: ${editingBillNo}` : "Create New Master Ledger"}
+                    {selectedPatientId && editingBillNo ? `Master Ledger: ${editingBillNo}` : "Create New Master Ledger"}
                   </h2>
                 </div>
               </div>
