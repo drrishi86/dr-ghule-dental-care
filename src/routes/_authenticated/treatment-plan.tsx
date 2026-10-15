@@ -39,6 +39,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 
 // ------------------------------------------------------------------
@@ -319,6 +320,8 @@ function TreatmentPlanClientOnly() {
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [viewingPlan, setViewingPlan] = useState<LocalTreatmentPlanRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
+  const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     try {
       return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
@@ -489,12 +492,12 @@ function TreatmentPlanClientOnly() {
     setSelectedPatientId(pId);
     setActivePatientId(pId);
     if (pId) {
-      try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
-      
+      try { localStorage.setItem("clinic_active_patient_id", pId); } catch { }
+
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
       let patEps = safeEps.filter((e) => e && String(e.patientId) === String(pId));
       let activeEp = patEps.find((e) => e.status === "Active");
-      
+
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
       }
@@ -516,7 +519,7 @@ function TreatmentPlanClientOnly() {
           if (typeof upsertEpisodeToCloud === "function") {
             upsertEpisodeToCloud(new1stVisitEp);
           }
-        } catch {}
+        } catch { }
         activeEp = new1stVisitEp;
       }
 
@@ -663,16 +666,53 @@ function TreatmentPlanClientOnly() {
     try {
       localStorage.setItem("clinic_active_patient_id", patId);
     } catch { }
-    const patEps = episodes.filter((e) => e.patientId === patId);
-    const activeEp = patEps.find((e) => e.status === "Active") ||
-      patEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-    if (activeEp) {
-      setCurrentEpisodeId(activeEp.id);
-      setActiveEpisodeId(activeEp.id);
+
+    if (patId) {
+      const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
+      let activeEp = patEps.find((e) => e.status === "Active");
+
+      if (!activeEp && patEps.length > 0) {
+        activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
+      }
+
+      if (!activeEp) {
+        const patObj = patients.find((p) => String(p.id) === String(patId));
+        const new1stVisitEp: EpisodeRecord = {
+          id: `ep_1st_${Date.now()}`,
+          patientId: patId,
+          patientName: patObj?.name || "Patient",
+          startDate: patObj?.createdAt || new Date().toISOString(),
+          chiefComplaint: "1st Visit - Initial Consultation",
+          status: "Active"
+        };
+        const updatedEps = [new1stVisitEp, ...safeEps];
+        setEpisodes(updatedEps);
+        try {
+          localStorage.setItem("clinic_episodes_data", JSON.stringify(updatedEps));
+          if (typeof upsertTreatmentPlanToCloud === "function") {
+            supabase.from("episodes").upsert({
+              id: new1stVisitEp.id,
+              patient_id: patId,
+              patient_name: new1stVisitEp.patientName,
+              chief_complaint: new1stVisitEp.chiefComplaint,
+              start_date: new1stVisitEp.startDate,
+              status: "Active"
+            }).then();
+          }
+        } catch { }
+        activeEp = new1stVisitEp;
+      }
+
+      if (activeEp) {
+        setCurrentEpisodeId(activeEp.id);
+        setActiveEpisodeId(activeEp.id);
+      }
     } else {
       setCurrentEpisodeId(null);
       setActiveEpisodeId(null);
     }
+
     if (patId && !editingPlanId) {
       populateRowsFromOdontogram(patId);
     }
@@ -1095,12 +1135,25 @@ function TreatmentPlanClientOnly() {
                             setTimeout(() => window.print(), 200);
                           }}
                           onShare={() => {
-                            const patName = pat?.name || plan.patientName || "Patient";
-                            const regId = pat?.registrationId || plan.registrationId || "";
-                            const procList = prefProcs.map((p) => `• ${p.procedure}${p.toothNo ? ` (#${p.toothNo})` : ""}: ₹${p.cost}`).join("\n");
-                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Patient-Accepted Treatment Plan*\nPatient: ${patName} (${regId})\nDate: ${plan.date}\n\n*Accepted Procedures:*\n${procList}\n\n*Final Accepted Cost: ₹${acceptedCost}*`;
-                            const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                            window.open(waUrl, "_blank", "noopener,noreferrer");
+                            const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
+                            let targetPat = safePts.find(
+                              (p) => String(p.id) === String(plan.patientId) ||
+                                (plan.patientId && String(p.registrationId) === String(plan.patientId))
+                            );
+
+                            if (!targetPat) {
+                              targetPat = {
+                                id: plan.patientId || `pat_${Date.now()}`,
+                                name: plan.patientName || "Patient",
+                                registrationId: plan.registrationId || "—",
+                                mobile: "",
+                              } as Patient;
+                            }
+
+                            setActivePatientId(targetPat.id);
+                            localStorage.setItem("clinic_active_patient_id", targetPat.id);
+                            setUniversalWaPatient(targetPat);
+                            setIsUniversalWaOpen(true);
                           }}
                           onDelete={() => handleDeletePlan(plan.id)}
                           viewTitle="View Plan"
@@ -1811,6 +1864,15 @@ function TreatmentPlanClientOnly() {
           }}
         />
       )}
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => {
+          setIsUniversalWaOpen(false);
+          setUniversalWaPatient(null);
+        }}
+        patient={universalWaPatient}
+      />
     </div>
   );
 }
