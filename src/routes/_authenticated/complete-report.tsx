@@ -47,7 +47,8 @@ import {
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
-  syncEpisodesFromCloud
+  syncEpisodesFromCloud,
+  findPatientMatch,
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -215,9 +216,7 @@ export function CompleteReportPage() {
       if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_dossier");
         const localPts = getLocalPatients();
-        const found =
-          localPts.find((p) => String(p.id) === String(lockedId)) ||
-          patients.find((p) => String(p.id) === String(lockedId));
+        const found = findPatientMatch(localPts, lockedId) || findPatientMatch(patients, lockedId);
         if (found) {
           setViewingPatient(found);
         }
@@ -227,8 +226,7 @@ export function CompleteReportPage() {
     window.addEventListener("clinic_trigger_dossier_modal", handleTrigger);
     return () => window.removeEventListener("clinic_trigger_dossier_modal", handleTrigger);
   }, [patients]);
-
-  const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
+  const activePatient = findPatientMatch(patients, selectedPatientId);
 
   const togglePrintSection = (key: keyof PrintSectionsConfig) => {
     setPrintConfig((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -284,7 +282,16 @@ export function CompleteReportPage() {
 
   const filterByEpisode = (list: any[]) => {
     if (!targetPatient) return [];
-    const patientItems = list.filter((r) => r && String(r.patientId || r.patient_id) === String(targetPatient.id));
+    const targetReg = targetPatient.registrationId || (targetPatient as any).reg_number;
+    const patientItems = list.filter((r) => {
+      if (!r) return false;
+      const recPatId = String(r.patientId || r.patient_id || "");
+      const recRegId = String(r.registrationId || r.registration_id || "");
+      return (
+        recPatId === String(targetPatient.id) ||
+        (targetReg && (recPatId === String(targetReg) || recRegId === String(targetReg)))
+      );
+    });
     if (!currentEpisodeId) return patientItems;
     return patientItems.filter((r) => r.episodeId === currentEpisodeId || (r as any).episode_id === currentEpisodeId);
   };
@@ -842,7 +849,7 @@ export function CompleteReportPage() {
                       {targetWorkdone.map((w, i) => (
                         <tr key={i}>
                           <td className="p-2 font-mono text-slate-500 font-medium">{w.date}</td>
-                          <td className="p-2 font-semibold text-slate-900">{w.procedureDone}</td>
+                          <td className="p-2 font-semibold text-slate-900">{(w as any).procedures || (w as any).procedureDone || (w as any).procedureName || "—"}</td>
                           <td className="p-2 font-bold text-emerald-700">{w.status}</td>
                         </tr>
                       ))}
