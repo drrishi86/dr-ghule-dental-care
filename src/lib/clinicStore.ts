@@ -989,6 +989,17 @@ export function getLocalPatients(): Patient[] {
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
 
+export function findPatientMatch(patientsList: Patient[], targetIdOrReg: string | undefined | null): Patient | undefined {
+  if (!targetIdOrReg) return undefined;
+  const searchStr = String(targetIdOrReg).trim().toLowerCase();
+  return (patientsList || []).find((p) => {
+    if (!p) return false;
+    const matchId = String(p.id || "").trim().toLowerCase();
+    const matchReg = String(p.registrationId || (p as any).reg_number || "").trim().toLowerCase();
+    return matchId === searchStr || matchReg === searchStr;
+  });
+}
+
 export function saveLocalPatients(patients: Patient[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(patients);
@@ -1086,12 +1097,63 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
 }
 
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
-  const current = getLocalPatients().filter((p) => p.id !== patientId);
-  saveLocalPatients(current);
+  if (!patientId) return;
+
+  // १. क्लाउडवरून सर्व संलग्न डेटा डिलीट करणे
   try {
-    await supabase.from("patients").delete().eq("id", patientId);
-  } catch (e) {
-    console.error("Cloud delete patient failed:", e);
+    await Promise.allSettled([
+      supabase.from("patients").delete().eq("id", patientId),
+      supabase.from("bills").delete().eq("patient_id", patientId),
+      supabase.from("receipts").delete().eq("patient_id", patientId),
+      supabase.from("treatment_plans").delete().eq("patient_id", patientId),
+      supabase.from("clinical_records").delete().eq("patient_id", patientId),
+      supabase.from("prescriptions").delete().eq("patient_id", patientId),
+      supabase.from("consents").delete().eq("patient_id", patientId),
+      supabase.from("workdone").delete().eq("patient_id", patientId),
+      supabase.from("episodes").delete().eq("patient_id", patientId),
+      supabase.from("appointments").delete().eq("patient_id", patientId),
+      supabase.from("reports").delete().eq("patient_id", patientId),
+      supabase.from("lab_orders").delete().eq("patient_id", patientId),
+    ]);
+  } catch (err) {
+    console.error("Cascade cloud deletion error:", err);
+  }
+
+  // २. स्थानिक लोकल स्टोरेजमधूनही सुरक्षित कॅस्केड क्लीनअप करणे
+  if (typeof window !== "undefined") {
+    try {
+      const purgeList = (key: string, matchKey: string = "patientId") => {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            const cleaned = arr.filter((item: any) => String(item[matchKey] || item.patient_id) !== String(patientId));
+            localStorage.setItem(key, JSON.stringify(cleaned));
+          }
+        }
+      };
+
+      purgeList("clinic_patients_data", "id");
+      purgeList("clinic_bills_data");
+      purgeList("clinic_receipts_data");
+      purgeList("clinic_treatment_plans_data");
+      purgeList("clinic_clinical_records_data");
+      purgeList("clinic_prescriptions_data");
+      purgeList("clinic_consents_data");
+      purgeList("clinic_workdone_data");
+      purgeList("clinic_episodes_data");
+      purgeList("clinic_appointments_data");
+      purgeList("clinic_reports_data");
+      purgeList("clinic_lab_orders_data");
+
+      const activeId = localStorage.getItem("clinic_active_patient_id");
+      if (String(activeId) === String(patientId)) {
+        localStorage.removeItem("clinic_active_patient_id");
+        localStorage.removeItem("clinic_active_episode_id");
+      }
+    } catch (e) {
+      console.error("Local storage cascade cleanup error:", e);
+    }
   }
 }
 
@@ -1817,24 +1879,33 @@ export async function syncConsentsFromCloud(): Promise<ConsentRecord[]> {
 }
 
 export async function upsertConsentToCloud(consent: ConsentRecord): Promise<void> {
-  const current = getLocalConsents();
-  const idx = current.findIndex((c) => c.id === consent.id);
-  if (idx >= 0) current[idx] = consent;
-  else current.unshift(consent);
-  saveLocalConsents(current);
+  // स्थानिक मेमरीमध्ये तात्काळ सेव्ह करणे
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("clinic_consents_data");
+      const list: ConsentRecord[] = raw ? JSON.parse(raw) : [];
+      const updated = [consent, ...list.filter((c) => c.id !== consent.id)];
+      localStorage.setItem("clinic_consents_data", JSON.stringify(updated));
+    } catch (err) {
+      console.error("Failed to save consent locally:", err);
+    }
+  }
+
+  // सुपॅबेसवर पाठवणे
   try {
     await supabase.from("consents").upsert({
       id: consent.id,
       patient_id: consent.patientId,
       patient_name: consent.patientName,
       registration_id: consent.registrationId,
-      date: consent.date,
       procedure_name: consent.procedureName,
       pdf_file_name: consent.pdfFileName,
       signature_data: consent.signatureData,
+      date: consent.date,
+      episode_id: consent.episodeId || null,
     });
-  } catch (e) {
-    console.error("Cloud upsert consent failed:", e);
+  } catch (err) {
+    console.error("Failed to upsert consent to cloud:", err);
   }
 }
 
