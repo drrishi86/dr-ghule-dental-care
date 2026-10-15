@@ -558,16 +558,10 @@ function BillingClientOnly() {
   };
 
   const openGenerateBill = (patIdToUse?: string, currentBills = bills) => {
-    let patId = patIdToUse;
-    if (!patId) {
-      try {
-        patId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
-      } catch {
-        patId = "";
-      }
-    }
+    // जर वरून स्पष्टपणे patId पाठवला असेल तरच तो वापरा, आपोआप जुना आयडी उचलू नका
+    const patId = patIdToUse && patIdToUse.trim() !== "" ? patIdToUse : "";
     
-    if (patId && patId.trim() !== "") {
+    if (patId) {
       setSelectedPatientId(patId);
       setActivePatientId(patId);
       try { localStorage.setItem("clinic_active_patient_id", patId); } catch { }
@@ -605,6 +599,7 @@ function BillingClientOnly() {
       setActiveBillId(null);
       populateBillFormForPatient(patId, null, undefined, undefined, undefined, targetEpId);
     } else {
+      // ✅ १००% गॅरंटीड ब्लँक स्टेट: डॅशबोर्डवरून "+ Open Master Bill" दाबल्यास सर्व पूर्णपणे 0 आणि कोरे राहील
       setSelectedPatientId("");
       setEditingBillNo(null);
       setActiveBillId(null);
@@ -736,8 +731,10 @@ function BillingClientOnly() {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
         if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
+        openGenerateBill(lockedId, Array.isArray(bills) ? bills.filter(Boolean) : []);
+      } else {
+        openGenerateBill("", Array.isArray(bills) ? bills.filter(Boolean) : []);
       }
-      openGenerateBill(lockedId || "", Array.isArray(bills) ? bills.filter(Boolean) : []);
     };
     const handlePatientChange = () => {
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
