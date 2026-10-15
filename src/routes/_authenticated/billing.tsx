@@ -1776,11 +1776,25 @@ function BillingClientOnly() {
                         {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
                           <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
                         )}
-                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => (
-                          <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 32)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
-                          </option>
-                        ))}
+                        {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => {
+                          // सर्व व्हिएस किंवा जुन्या ॲडमिशन लेबल्सचे एकत्रीकरण: 1st Visit - Initial Consultation
+                          let displayComplaint = ep.chiefComplaint || "1st Visit - Initial Consultation";
+                          const lower = displayComplaint.toLowerCase();
+                          if (
+                            lower.includes("initial consultation") ||
+                            lower.includes("admission") ||
+                            lower.includes("1st visit") ||
+                            lower.includes("first visit")
+                          ) {
+                            displayComplaint = "1st Visit - Initial Consultation";
+                          }
+
+                          return (
+                            <option key={ep.id} value={ep.id}>
+                              {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {displayComplaint} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
                   )}
