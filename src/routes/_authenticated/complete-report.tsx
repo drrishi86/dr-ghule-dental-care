@@ -956,23 +956,16 @@ export function CompleteReportPage() {
           </div>
         </div>
       )}
-    </div>
-        </div >
-      )
-}
 
-{/* अधिकृत सेंट्रल युनिव्हर्सल व्हॉट्सॲप डिस्पॅच हब */ }
-<UniversalWhatsAppHub
-  isOpen={isUniversalWaOpen}
-  onClose={() => {
-    setIsUniversalWaOpen(false);
-    setUniversalWaPatient(null);
-  }}
-  patient={universalWaPatient}
-/>
-    </div >
-  );
-}
-    </div >
+      {/* अधिकृत सेंट्रल युनिव्हर्सल व्हॉट्सॲप डिस्पॅच हब */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => {
+          setIsUniversalWaOpen(false);
+          setUniversalWaPatient(null);
+        }}
+        patient={universalWaPatient}
+      />
+    </div>
   );
 }
