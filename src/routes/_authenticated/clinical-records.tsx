@@ -1743,12 +1743,27 @@ function ClinicalRecordsClientOnly() {
                            }}
                            className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
                         >
-                           <option value="">-- 1st Visit Record --</option>
-                           {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
-                             <option key={ep.id} value={ep.id}>
-                               {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({(ep as any).episode_number || "EP-1"})
-                             </option>
-                           ))}
+                           {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                             <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                           )}
+                           {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => {
+                             let displayComplaint = ep.chiefComplaint || "1st Visit - Initial Consultation";
+                             const lower = displayComplaint.toLowerCase();
+                             if (
+                               lower.includes("initial consultation") ||
+                               lower.includes("admission") ||
+                               lower.includes("1st visit") ||
+                               lower.includes("first visit")
+                             ) {
+                               displayComplaint = "1st Visit - Initial Consultation";
+                             }
+                             return (
+                               <option key={ep.id} value={ep.id}>
+                                 {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {displayComplaint} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
+                               </option>
+                             );
+                           })}
+                           <option value="">-- Legacy / Global File --</option>
                         </select>
                       )}
                     </div>

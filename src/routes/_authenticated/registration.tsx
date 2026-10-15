@@ -66,7 +66,7 @@ const generateRegistrationId = (existingPatients: any[] = []) => {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const prefix = `${year}-${month}-`;
-  
+
   let max = 0;
   if (Array.isArray(existingPatients)) {
     existingPatients.forEach((p) => {
@@ -648,8 +648,8 @@ export function RegistrationPage() {
       return;
     }
 
-    const nextRegId = editingPatient 
-      ? (editingPatient.registrationId || (editingPatient as any).reg_number) 
+    const nextRegId = editingPatient
+      ? (editingPatient.registrationId || (editingPatient as any).reg_number)
       : generateRegistrationId(patients);
 
     const consultFee = waiveConsultation ? 0 : consultationFee;
@@ -729,7 +729,7 @@ export function RegistrationPage() {
         patientId: patientRecord.id,
         patientName: patientRecord.name,
         startDate: new Date().toISOString(),
-        chiefComplaint: "Initial Consultation / Admission",
+        chiefComplaint: "1st Visit - Initial Consultation",
         status: "Active"
       };
       const updatedEps = [initialEp, ...episodes];
@@ -1056,7 +1056,7 @@ export function RegistrationPage() {
         )}
       </div>
 
-     {/* 3. PATIENT DIRECTORY TABLE */}
+      {/* 3. PATIENT DIRECTORY TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
