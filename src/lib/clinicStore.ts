@@ -1934,18 +1934,24 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
 // ---------------------------------------------------------
 // WHATSAPP DISPATCH TIMESTAMP TRACKER
 // ---------------------------------------------------------
-export function recordWhatsAppDispatch(refId: string): string {
-  if (typeof window === "undefined" || !refId) return "";
-  const now = new Date();
-  const timeFormatted = now.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-  }) + ", " + now.toLocaleTimeString("en-IN", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-  // ---------------------------------------------------------
+export function recordWhatsAppDispatch(referenceId: string): void {
+  if (typeof window === "undefined" || !referenceId) return;
+  try {
+    const raw = localStorage.getItem("clinic_wa_dispatch_records");
+    const records = raw ? JSON.parse(raw) : {};
+    const timestamp = new Date().toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+    records[referenceId] = timestamp;
+    localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
+    window.dispatchEvent(new Event("storage"));
+  } catch (err) {
+    console.error("Failed to record WhatsApp dispatch timestamp:", err);
+  }
+}
+// ---------------------------------------------------------
 // HEADLESS WHATSAPP DISPATCH HELPER
 // ---------------------------------------------------------
 
@@ -2194,24 +2200,4 @@ export function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
     calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : undefined,
     customFields: custom,
   };
-}
-// ---------------------------------------------------------
-// HEADLESS WHATSAPP DISPATCH HELPER
-// ---------------------------------------------------------
-export async function sendHeadlessWhatsApp(phone: string, message: string): Promise<boolean> {
-  if (typeof window === "undefined") return false;
-  try {
-    const cleanPhone = phone.replace(/[^0-9]/g, "");
-    if (!cleanPhone || cleanPhone.length < 10) {
-      alert("Invalid or missing mobile number for WhatsApp.");
-      return false;
-    }
-    const targetPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
-    const waUrl = `https://api.whatsapp.com/send?phone=${targetPhone}&text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    return true;
-  } catch (err) {
-    console.error("WhatsApp dispatch error:", err);
-    return false;
-  }
 }

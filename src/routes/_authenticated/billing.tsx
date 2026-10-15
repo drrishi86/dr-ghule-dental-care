@@ -48,6 +48,7 @@ import {
   renderWhatsAppTemplate,
   recordWhatsAppDispatch,
   getWhatsAppDispatchTime,
+  findPatientMatch
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -242,15 +243,7 @@ interface BillTreatmentRow {
 }
 
 function syncCentralWhatsAppDispatch(patientId: string, hubKey: string) {
-  try {
-    const raw = localStorage.getItem("clinic_wa_dispatch_records");
-    const existing = raw ? JSON.parse(raw) : {};
-    const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-    existing[`${patientId}_${hubKey}`] = timestamp;
-    localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(existing));
-  } catch (e) {
-    console.error("Central WA sync error:", e);
-  }
+  recordWhatsAppDispatch(`${patientId}_${hubKey}`);
 }
 
 function BillingClientOnly() {

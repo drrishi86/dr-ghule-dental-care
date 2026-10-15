@@ -38,7 +38,7 @@ import {
   upsertPrescriptionToCloud,
   deletePrescriptionFromCloud,
   getSameDayRecordId,
-  sendHeadlessWhatsApp,
+  findPatientMatch,
   getCurrentUserSession,
   EpisodeRecord,
   getActiveEpisodeId,
@@ -815,32 +815,7 @@ export function PrescriptionsPage() {
     setPrescriptions(updatedList);
   };
 
-  const sendPrescriptionWhatsApp = async (rx: PrescriptionRecord) => {
-    if (!rx) return;
-    const pat = patients.find((p) => String(p.id) === String(rx.patientId));
-    const rawPhone = pat?.mobile || "";
-    const phone = rawPhone.replace(/\D/g, "").slice(-10);
-    const itemsList = (rx.items || [])
-      .map(
-        (m: any, idx) =>
-          `${idx + 1}. *${m.medicineName}* ${m.strength ? `\n   • Content: ${m.strength}` : ""}\n   • Dose: ${m.dosage || "Std"} | Type: ${m.type || "Tablet"} | Freq: ${m.frequency} | Timing: ${m.timing || "As directed"} | Duration: ${m.duration}\n   • Instructions: ${m.instructions || "None"}`
-      )
-      .join("\n\n");
-    const message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Centre of Excellence for Microdentistry & Implants*\n\n*PATIENT PRESCRIPTION (℞)*\n👤 *Patient:* ${pat?.name || rx.patientName || "Patient"}\n🆔 *Reg No:* ${pat?.registrationId || "—"}\n📅 *Date:* ${rx.date}\n\n*PRESCRIBED MEDICINES:*\n${itemsList}\n\n${rx.instructions ? `*Special Advice:* ${rx.instructions}\n` : ""
-      }${rx.nextVisit ? `*Recall / Next Review:* ${rx.nextVisit}\n` : ""
-      }\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-    setIsSendingWa(rx.id);
-    const success = await sendHeadlessWhatsApp(phone, message);
-    setIsSendingWa(null);
-
-    if (success) {
-      if (rx?.id) {
-        recordWhatsAppDispatch(`rx_${rx.id}`);
-      }
-      alert("WhatsApp prescription successfully sent in the background!");
-    }
-  };
-
+  
   const handleDownloadPDF = () => {
     window.print();
   };

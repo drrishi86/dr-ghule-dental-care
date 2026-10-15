@@ -55,7 +55,7 @@ import {
   deleteClinicalRecordFromCloud,
   syncPatientsFromCloud,
   upsertPatientToCloud,
-  sendHeadlessWhatsApp,
+  findPatientMatch,
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
@@ -470,10 +470,21 @@ function ClinicalRecordsClientOnly() {
   const handleShareRecordWhatsApp = (rec: ClinicalRecord) => {
     if (!rec) return;
     const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
-    let targetPat = safePts.find(
-      (p) => String(p.id) === String(rec.patientId) || 
-             (rec.patientId && String(p.registrationId) === String(rec.patientId))
-    );
+    let targetPat = findPatientMatch(safePts, rec.patientId);
+
+    if (!targetPat) {
+      targetPat = {
+        id: rec.patientId || `pat_${Date.now()}`,
+        name: "Patient",
+        registrationId: "—",
+        mobile: "",
+      } as Patient;
+    }
+    setActivePatientId(targetPat.id);
+    localStorage.setItem("clinic_active_patient_id", targetPat.id);
+    setUniversalWaPatient(targetPat);
+    setIsUniversalWaOpen(true);
+  };
 
     if (!targetPat) {
       targetPat = {
