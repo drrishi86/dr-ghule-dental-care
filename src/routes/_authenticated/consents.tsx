@@ -34,6 +34,7 @@ import {
   getActiveEpisodeId,
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/consents")({
   component: ConsentsPage,
@@ -60,9 +61,11 @@ export function ConsentsPage() {
   const [consents, setConsents] = useState<ConsentRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
-  
+
   const [isSaving, setIsSaving] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
+  const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     if (typeof window === "undefined") return "";
     try {
@@ -71,14 +74,14 @@ export function ConsentsPage() {
       return "";
     }
   });
-  
+
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
     return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
   });
   const [selectedForm, setSelectedForm] = useState(PROCEDURE_FORMS[0]);
   const [searchTerm, setSearchTerm] = useState("");
-  
+
   const [viewingConsent, setViewingConsent] = useState<ConsentRecord | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -105,13 +108,42 @@ export function ConsentsPage() {
   const handleOpenNewConsent = () => {
     let lockedId = "";
     if (typeof window !== "undefined") {
-      lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+      lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     }
     setSelectedPatientId(lockedId);
-    if (lockedId) setActivePatientId(lockedId);
-    
-    if (typeof getActiveEpisodeId === "function") {
-      setCurrentEpisodeId(getActiveEpisodeId());
+    if (lockedId) {
+      setActivePatientId(lockedId);
+      try {
+        const rawEps = localStorage.getItem("clinic_episodes_data");
+        const safeEps: any[] = rawEps ? JSON.parse(rawEps) : [];
+        let patEps = safeEps.filter((e) => e && String(e.patientId) === String(lockedId));
+        let activeEp = patEps.find((e) => e.status === "Active");
+
+        if (!activeEp && patEps.length > 0) {
+          activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
+        }
+
+        if (!activeEp) {
+          const patObj = patients.find((p) => String(p.id) === String(lockedId));
+          activeEp = {
+            id: `ep_1st_${Date.now()}`,
+            patientId: lockedId,
+            patientName: patObj?.name || "Patient",
+            startDate: patObj?.createdAt || new Date().toISOString(),
+            chiefComplaint: "1st Visit - Initial Consultation",
+            status: "Active",
+          };
+          const updatedEps = [activeEp, ...safeEps];
+          localStorage.setItem("clinic_episodes_data", JSON.stringify(updatedEps));
+        }
+
+        if (activeEp) {
+          setCurrentEpisodeId(activeEp.id);
+          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
+        }
+      } catch (err) {
+        console.error("Episode auto-resolve error in consents:", err);
+      }
     }
     setSelectedForm(PROCEDURE_FORMS[0]);
     setIsModalOpen(true);
@@ -140,7 +172,7 @@ export function ConsentsPage() {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    
+
     let clientX = 0;
     let clientY = 0;
     if (e.touches && e.touches.length > 0) {
@@ -209,7 +241,7 @@ export function ConsentsPage() {
 
   const handleSaveConsent = async (proceedToWorkdone: boolean = false) => {
     if (isSaving) return;
-    
+
     if (!selectedPatientId) {
       alert("Please select a registered patient.");
       return;
@@ -222,7 +254,7 @@ export function ConsentsPage() {
     try {
       const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
       if (!pat) return;
-      
+
       const signatureData = canvasRef.current.toDataURL("image/png");
       const newConsent: ConsentRecord = {
         id: `consent_${Date.now()}`,
@@ -235,11 +267,11 @@ export function ConsentsPage() {
         pdfFileName: selectedForm.filename,
         signatureData,
       };
-      
+
       setConsents((prev) => [newConsent, ...prev]);
       setIsModalOpen(false);
       await upsertConsentToCloud(newConsent);
-      
+
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
         if (typeof window !== "undefined") {
@@ -257,17 +289,26 @@ export function ConsentsPage() {
     }
   };
 
-  const handleShareConsentWhatsApp = async (consent: ConsentRecord) => {
-    const pat = patients.find((p) => String(p.id) === String(consent.patientId));
-    const phone = pat?.mobile || "";
-    const patName = pat?.name || consent.patientName;
-    const msg = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Verified Informed Consent Confirmation*\n\n👤 *Patient:* ${patName} (${pat?.registrationId || consent.registrationId || "—"})\n📋 *Procedure:* ${consent.procedureName}\n📅 *Date Signed:* ${consent.date}\n📄 *Document Reference:* ${consent.pdfFileName}\n\nThis confirms that informed procedure consent was acknowledged and digitally signed chairside.\n📍 Tathagat Chowk, Ambajogai\n📞 Helpline: +91 90678 01333`;
-    setIsSendingWa(consent.id);
-    const success = await sendHeadlessWhatsApp(phone, msg);
-    setIsSendingWa(null);
-    if (success) {
-      alert(`Consent confirmation successfully sent via WhatsApp to ${patName}!`);
+  const handleShareConsentWhatsApp = (consent: ConsentRecord) => {
+    const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
+    let targetPat = safePts.find(
+      (p) => String(p.id) === String(consent.patientId) ||
+        (consent.registrationId && String(p.registrationId) === String(consent.registrationId))
+    );
+
+    if (!targetPat) {
+      targetPat = {
+        id: consent.patientId || `pat_${Date.now()}`,
+        name: consent.patientName || "Patient",
+        registrationId: consent.registrationId || "—",
+        mobile: "",
+      } as Patient;
     }
+
+    setActivePatientId(targetPat.id);
+    localStorage.setItem("clinic_active_patient_id", targetPat.id);
+    setUniversalWaPatient(targetPat);
+    setIsUniversalWaOpen(true);
   };
 
   const handleDeleteConsent = async (id: string) => {
@@ -276,7 +317,7 @@ export function ConsentsPage() {
       return;
     }
     if (!confirm("Are you sure you want to delete this legal consent record? This cannot be undone.")) return;
-    
+
     setConsents(consents.filter((c) => c.id !== id));
     await deleteConsentFromCloud(id);
   };
@@ -379,7 +420,7 @@ export function ConsentsPage() {
                           <span>{consent.date}</span>
                         </div>
                       </td>
-                      
+
                       <td className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="font-extrabold text-slate-900 text-xs sm:text-sm">
@@ -461,7 +502,7 @@ export function ConsentsPage() {
                 <X className="size-5" />
               </button>
             </div>
-            
+
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-white flex flex-col">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
@@ -505,8 +546,8 @@ export function ConsentsPage() {
                   <span>Document Viewer</span>
                   <span className="text-slate-400 font-mono lowercase">/consents/{selectedForm.filename}</span>
                 </div>
-                <iframe 
-                  src={`/consents/${encodeURIComponent(selectedForm.filename)}`} 
+                <iframe
+                  src={`/consents/${encodeURIComponent(selectedForm.filename)}`}
                   className="w-full h-full flex-1"
                   title="Consent Form PDF"
                 />
@@ -519,8 +560,8 @@ export function ConsentsPage() {
                     Patient Digital Signature
                   </label>
                   {hasSignature && (
-                    <button 
-                      type="button" 
+                    <button
+                      type="button"
                       onClick={clearSignature}
                       disabled={isSaving}
                       className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
@@ -565,7 +606,7 @@ export function ConsentsPage() {
               >
                 Cancel
               </button>
-              
+
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
@@ -615,14 +656,14 @@ export function ConsentsPage() {
                 <X className="size-4" />
               </button>
             </div>
-            
+
             <div id="printable-consent" className="rounded-2xl border border-border/80 bg-white space-y-4 p-5 shadow-xs">
               <div className="text-center border-b border-slate-200 pb-3">
                 <h2 className="font-extrabold text-lg text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h2>
                 <p className="text-xs font-bold text-slate-600">Digital Consent & Legal Agreement</p>
                 <p className="text-[10px] font-mono text-slate-400 mt-1">Record ID: {viewingConsent.id}</p>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
                 <div>
                   <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Patient Name</p>
@@ -641,21 +682,21 @@ export function ConsentsPage() {
                   <p className="font-bold text-emerald-700">{viewingConsent.procedureName}</p>
                 </div>
               </div>
-              
+
               <div className="pt-2 text-[11px] text-slate-600 text-justify space-y-2 leading-relaxed">
                 <p>
-                  I, the undersigned, acknowledge that I have been fully informed regarding the procedure <strong>{viewingConsent.procedureName}</strong>. 
+                  I, the undersigned, acknowledge that I have been fully informed regarding the procedure <strong>{viewingConsent.procedureName}</strong>.
                   The associated risks, benefits, and alternative treatment options have been explained to me in a language I understand (Marathi / English).
                 </p>
                 <p>
-                  I confirm that I have read (or had read to me) the primary consent document (<span className="font-mono">{viewingConsent.pdfFileName}</span>) 
+                  I confirm that I have read (or had read to me) the primary consent document (<span className="font-mono">{viewingConsent.pdfFileName}</span>)
                   and all my questions have been answered to my satisfaction by Dr. Hrishikesh Ghule / Dr. Ashwini Ghule.
                 </p>
                 <p>
                   By affixing my digital signature below, I voluntarily give my formal consent to proceed with the treatment.
                 </p>
               </div>
-              
+
               <div className="pt-6 flex justify-end">
                 <div className="text-center">
                   <div className="h-20 w-48 border-b border-slate-400 flex items-end justify-center mb-1 bg-slate-50/50 rounded-t-lg">
@@ -666,7 +707,7 @@ export function ConsentsPage() {
                 </div>
               </div>
             </div>
-            
+
             <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 type="button"
@@ -687,6 +728,15 @@ export function ConsentsPage() {
           </div>
         </div>
       )}
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => {
+          setIsUniversalWaOpen(false);
+          setUniversalWaPatient(null);
+        }}
+        patient={universalWaPatient}
+      />
     </div>
   );
 }
