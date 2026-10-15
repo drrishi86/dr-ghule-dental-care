@@ -602,20 +602,29 @@ export function AnalysisPage() {
       });
     });
 
-    // 2. Scan Workdone (Completed Procedures)
+    // 2. Scan Workdone (Completed Procedures) - Supporting both aggregated & single procedure fields
     workdoneList.forEach((w) => {
-      const name = (w.procedure || (w as any).procedureName || "").trim() || "General Procedure";
-      const fee = Number(w.cost || w.charges || 0);
       const isCompleted = w.status === "Completed" || !w.status;
-      if (isCompleted) {
+      if (!isCompleted) return;
+
+      const rawProcs = (w as any).procedures || (w as any).procedure || (w as any).procedureName || (w as any).procedureDone || "General Procedure";
+      const procNames = String(rawProcs)
+        .split(/[,;\n]+/)
+        .map((p) => p.trim())
+        .filter(Boolean);
+
+      const fee = Number(w.cost || (w as any).charges || (w as any).amount || 0);
+      const perItemFee = procNames.length > 0 ? Math.round(fee / procNames.length) : fee;
+
+      procNames.forEach((name) => {
         if (!funnelMap[name]) {
           funnelMap[name] = { advisedCount: 0, advisedVal: 0, completedCount: 0, completedVal: 0 };
         }
         funnelMap[name].completedCount += 1;
-        funnelMap[name].completedVal += fee;
+        funnelMap[name].completedVal += perItemFee;
         totalCompletedCount += 1;
-        totalCompletedVal += fee;
-      }
+        totalCompletedVal += perItemFee;
+      });
     });
 
     const conversionRateCount =
