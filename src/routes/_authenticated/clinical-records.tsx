@@ -1349,7 +1349,7 @@ const activeMedicalAlerts = useMemo(() => {
   });
   return alerts;
 }, [selectedMedicalHistory]);
-}
+
 return (
   <div className="space-y-6 font-sans text-xs">
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
