@@ -36,6 +36,7 @@ import {
   syncEpisodesFromCloud
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
@@ -64,6 +65,8 @@ export function ReportsPage() {
   const [editingReportId, setEditingReportId] = useState<string | null>(null);
   const [viewingReport, setViewingReport] = useState<PatientReport | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
+  const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
 
   // Active locked-in patient with SSR safety
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
@@ -494,10 +497,25 @@ export function ReportsPage() {
                             setTimeout(() => window.print(), 200);
                           }}
                           onShare={() => {
-                            const patName = pat?.name || "Patient";
-                            const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Diagnostic Investigation Report*\nPatient: ${patName} (${pat?.registrationId || ""})\nDate: ${rep.date}\nReport Type: ${rep.reportType}\nFiles Attached: ${rep.fileUrls?.length || 0}\nNotes: ${rep.notes || "—"}`;
-                            const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                            window.open(waUrl, "_blank", "noopener,noreferrer");
+                            const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
+                            let targetPat = safePts.find(
+                              (p) => String(p.id) === String(rep.patientId) ||
+                                (rep.patientId && String(p.registrationId) === String(rep.patientId))
+                            );
+
+                            if (!targetPat) {
+                              targetPat = {
+                                id: rep.patientId || `pat_${Date.now()}`,
+                                name: rep.patientName || "Patient",
+                                registrationId: rep.registrationId || "—",
+                                mobile: "",
+                              } as Patient;
+                            }
+
+                            setActivePatientId(targetPat.id);
+                            localStorage.setItem("clinic_active_patient_id", targetPat.id);
+                            setUniversalWaPatient(targetPat);
+                            setIsUniversalWaOpen(true);
                           }}
                           onDelete={() => handleDeleteReport(rep.id)}
                           viewTitle="View Report & Images"
@@ -619,12 +637,15 @@ export function ReportsPage() {
                         }}
                         className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
                       >
-                        <option value="">-- Legacy / Global File --</option>
-                        {episodes.filter(ep => String(ep.patientId) === String(selectedPatientId)).map(ep => (
+                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                          <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                        )}
+                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
                           <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {ep.chiefComplaint.substring(0, 30)}... ({new Date(ep.startDate).toLocaleDateString()})
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 32)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
                           </option>
                         ))}
+                        <option value="">-- Legacy / Global File --</option>
                       </select>
                     </div>
                   )}
@@ -850,6 +871,15 @@ export function ReportsPage() {
           </div>
         </div>
       )}
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => {
+          setIsUniversalWaOpen(false);
+          setUniversalWaPatient(null);
+        }}
+        patient={universalWaPatient}
+      />
     </div>
   );
 }
