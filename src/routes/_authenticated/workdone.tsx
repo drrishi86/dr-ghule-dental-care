@@ -89,7 +89,7 @@ interface DraftLabOrder { _tempId: string; toothNo: string; isBridge: boolean; s
 function WorkdoneClientOnly() {
   const navigate = useNavigate();
   const todayIso = new Date().toISOString().split("T")[0];
-  
+
   const [patients, setPatients] = useState<Patient[]>(() => {
     try {
       const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
@@ -97,7 +97,7 @@ function WorkdoneClientOnly() {
       return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch { return []; }
   });
-  
+
   const [workdoneRecords, setWorkdoneRecords] = useState<WorkdoneItem[]>(() => {
     try {
       const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
@@ -105,7 +105,7 @@ function WorkdoneClientOnly() {
       return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch { return []; }
   });
-  
+
   const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
     try {
       const saved = localStorage.getItem(LAB_ORDERS_KEY);
@@ -121,14 +121,14 @@ function WorkdoneClientOnly() {
   });
   const [isWaHubOpen, setIsWaHubOpen] = useState(false);
   const [waHubPatient, setWaHubPatient] = useState<Patient | null>(null);
-  
+
   const [globalAppointments, setGlobalAppointments] = useState<AppointmentRecord[]>([]);
   const [blockedDates, setBlockedDates] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(BLOCKED_DATES_STORAGE_KEY);
     return saved ? JSON.parse(saved) : [];
   });
-  
+
   const [loading, setLoading] = useState(true);
 
   // Modals & Navigation State
@@ -138,22 +138,22 @@ function WorkdoneClientOnly() {
   const [viewingRecord, setViewingRecord] = useState<WorkdoneItem | null>(null);
   const [viewingLabOrder, setViewingLabOrder] = useState<LabOrderRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  
+
   // Popups State
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
-  
+
   // Tooth Selectors State
   const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
   const [workdoneToothTarget, setWorkdoneToothTarget] = useState<string | null>(null);
   const [labOrderToothTarget, setLabOrderToothTarget] = useState<string | null>(null);
-  
+
   // Lab Order Modal State
   const [isLabOrderModalOpen, setIsLabOrderModalOpen] = useState(false);
   const [editingLabOrderId, setEditingLabOrderId] = useState<string | null>(null);
   const [labIssueDate, setLabIssueDate] = useState<string>(todayIso);
   const [labOrderRows, setLabOrderRows] = useState<DraftLabOrder[]>([]);
-  
+
   // Searchable Master Lists
   const [labListMaster, setLabListMaster] = useState<string[]>(DEFAULT_DENTAL_LABS);
   const [prosthListMaster, setProsthListMaster] = useState<string[]>(DEFAULT_PROSTHESIS_TYPES);
@@ -161,7 +161,7 @@ function WorkdoneClientOnly() {
   const [initialStagesList, setInitialStagesList] = useState<string[]>(DEFAULT_INITIAL_STAGES);
   const [labInstructionsList, setLabInstructionsList] = useState<string[]>(DEFAULT_INSTRUCTIONS);
   const [implantProsthesisList, setImplantProsthesisList] = useState<string[]>(DEFAULT_IMPLANT_PROSTHESIS);
-  
+
   // Canvas Shade Mapper State
   const [isShadeMapModalOpen, setIsShadeMapModalOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<
@@ -178,7 +178,7 @@ function WorkdoneClientOnly() {
   const isInteractingRef = useRef(false);
   const startPointRef = useRef<{ x: number; y: number } | null>(null);
   const snapshotDataRef = useRef<ImageData | null>(null);
-  
+
   // Form State
   const [implantLibraries, setImplantLibraries] = useState<any[]>([]);
   const [boneGrafts, setBoneGrafts] = useState<any[]>([]);
@@ -186,7 +186,7 @@ function WorkdoneClientOnly() {
   const [sutures, setSutures] = useState<any[]>([]);
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
-  
+
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     if (typeof window === "undefined") return "";
     return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
@@ -195,23 +195,23 @@ function WorkdoneClientOnly() {
     if (typeof window === "undefined") return null;
     return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
   });
-  
+
   const [workLogRows, setWorkLogRows] = useState<WorkLogEntry[]>([]);
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
   const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
-  
+
   // --- DYNAMIC POST-OP INSTRUCTIONS ENGINE ---
   const waTemplates = getLocalWhatsAppTemplates();
   const postOpTemplates = Object.values(waTemplates).filter(t => t.category === "Post-Op");
-  
+
   // Set default to first available post-op template, fallback to general
   const defaultPostOpKey = postOpTemplates.length > 0 ? postOpTemplates[0].key : "postop_general";
   const [selectedPostOpKey, setSelectedPostOpKey] = useState<string>(defaultPostOpKey);
-  
+
   const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
   const activePatient = safePts.find((p) => String(p?.id) === String(selectedPatientId));
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
-  
+
   // Filter out empty workdone and sort strictly by Episode & Date
   const validWorkdoneRecords = useMemo(() => {
     return (Array.isArray(workdoneRecords) ? workdoneRecords.filter(Boolean) : [])
@@ -235,7 +235,7 @@ function WorkdoneClientOnly() {
       epId.includes(safeSearchTerm)
     );
   });
-  
+
   // Filter out empty lab dockets
   const validLabOrders = useMemo(() => {
     return (Array.isArray(labOrders) ? labOrders.filter(Boolean) : [])
@@ -262,7 +262,7 @@ function WorkdoneClientOnly() {
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
     }
     setLabIssueDate(todayIso);
-    
+
     async function loadCloudData() {
       try {
         const [cloudPts, cloudLabs, cloudAppts, cloudEps] = await Promise.all([
@@ -271,12 +271,12 @@ function WorkdoneClientOnly() {
           syncAppointmentsFromCloud().catch(() => []),
           typeof syncEpisodesFromCloud === "function" ? syncEpisodesFromCloud().catch(() => []) : Promise.resolve([]),
         ]);
-        
+
         if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
         if (cloudLabs && Array.isArray(cloudLabs)) setLabOrders(cloudLabs);
         if (cloudAppts && Array.isArray(cloudAppts)) setGlobalAppointments(cloudAppts);
         if (cloudEps && Array.isArray(cloudEps)) setEpisodes(cloudEps);
-        
+
         const { data: settingsData } = await supabase.from("clinic_settings").select("*");
         if (settingsData) {
           settingsData.forEach((row: any) => {
@@ -323,11 +323,11 @@ function WorkdoneClientOnly() {
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
       openNewWorkdone(lockedId || "");
     };
-    
+
     const handlePatientChange = () => {
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
     };
-    
+
     window.addEventListener("clinic_trigger_workdone_modal", handleTrigger);
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     return () => {
@@ -394,7 +394,7 @@ function WorkdoneClientOnly() {
         return r;
       })
     );
-    
+
     // Auto-select category for post-op WhatsApp dispatcher
     const protNameLower = protocol.name.toLowerCase();
     if (protNameLower.includes("rct") || protocol.endo) {
@@ -413,10 +413,10 @@ function WorkdoneClientOnly() {
     setEditingRecordId(rec.id);
     setSelectedPatientId(rec.patientId);
     setActivePatientId(rec.patientId);
-    
+
     setCurrentEpisodeId(rec.episodeId || null);
     if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(rec.episodeId || null);
-    
+
     setOpenEndoRowId(null);
     setOpenImplantRowId(null);
 
@@ -464,14 +464,14 @@ function WorkdoneClientOnly() {
     if (pId) {
       setSelectedPatientId(pId);
       setActivePatientId(pId);
-      try { localStorage.setItem("clinic_active_patient_id", pId); } catch {}
-      
+      try { localStorage.setItem("clinic_active_patient_id", pId); } catch { }
+
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
       let patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
-      
+
       // ✅ 1ST VISIT RECORD AUTO-RESOLVER (कधीही Legacy File वर जाणार नाही)
       let activeEp = patEps.find(e => e.status === "Active");
-      
+
       if (!activeEp && patEps.length > 0) {
         // जुन्या नोंदींमधून 1st Visit किंवा सर्वात पहिला व्हिजिट रेकॉर्ड शोधणे
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
@@ -495,16 +495,16 @@ function WorkdoneClientOnly() {
           if (typeof upsertEpisodeToCloud === "function") {
             upsertEpisodeToCloud(new1stVisitEp);
           }
-        } catch {}
+        } catch { }
         activeEp = new1stVisitEp;
       }
-      
+
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
       }
     }
-    
+
     setEditingRecordId(null);
     setOpenEndoRowId(null);
     setOpenImplantRowId(null);
@@ -551,7 +551,7 @@ function WorkdoneClientOnly() {
   const openNewLabOrder = () => {
     const pId = selectedPatientId || getActivePatientId() || "";
     if (!pId) { alert("Please select and lock a patient on the Dashboard first."); return; }
-    
+
     setEditingLabOrderId(null); setLabIssueDate(todayIso); setDrawnShadeDataUrl(null); setShadeNotes(""); setCanvasTextPrompt(""); setCropBox(null); setActiveTool("pencil");
     const d = new Date(); d.setDate(d.getDate() + 4); const expDate = d.toISOString().split("T")[0];
     setLabOrderRows([{ _tempId: Date.now().toString(), toothNo: "", isBridge: false, selectedLabName: labListMaster[0] || "DentCare Dental Lab", selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)", selectedShade: "A2", labDispatchDate: todayIso, labExpectedDate: expDate, labStatus: "Impression Sent", labNotes: "" }]);
@@ -633,8 +633,8 @@ function WorkdoneClientOnly() {
         const { company, system } = context;
         const updated = implantLibraries.map(l => {
           if (l.companyName === company && l.implantSystem === system) {
-            if (category === 'size') { const sizes = l.sizes ? l.sizes.split(/[|,]/).map((s:string)=>s.trim()) : []; if (!sizes.includes(val)) { return { ...l, sizes: l.sizes ? `${l.sizes}, ${val}` : val }; } } 
-            else if (category === 'abutment') { const abuts = l.abutmentTypes ? l.abutmentTypes.split(/[|,]/).map((s:string)=>s.trim()) : []; if (!abuts.includes(val)) { return { ...l, abutmentTypes: l.abutmentTypes ? `${l.abutmentTypes}, ${val}` : val }; } }
+            if (category === 'size') { const sizes = l.sizes ? l.sizes.split(/[|,]/).map((s: string) => s.trim()) : []; if (!sizes.includes(val)) { return { ...l, sizes: l.sizes ? `${l.sizes}, ${val}` : val }; } }
+            else if (category === 'abutment') { const abuts = l.abutmentTypes ? l.abutmentTypes.split(/[|,]/).map((s: string) => s.trim()) : []; if (!abuts.includes(val)) { return { ...l, abutmentTypes: l.abutmentTypes ? `${l.abutmentTypes}, ${val}` : val }; } }
           }
           return l;
         });
@@ -664,7 +664,7 @@ function WorkdoneClientOnly() {
         const shadeMapText = `[Shade Map Attached | Details: ${shadeNotes}]`; compiledNotes = compiledNotes ? `${compiledNotes} | ${shadeMapText}` : shadeMapText;
       }
       const isEditing = editingLabOrderId && labOrderRows.length === 1 && row._tempId === editingLabOrderId;
-      const idToUse = isEditing ? editingLabOrderId : `lab_${Date.now()}_${Math.random().toString(36).substring(2,7)}`;
+      const idToUse = isEditing ? editingLabOrderId : `lab_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const existingSlipNo = isEditing ? labOrders.find(o => o.id === editingLabOrderId)?.slipNo : null;
       return upsertLabOrderToCloud({
         id: idToUse, slipNo: existingSlipNo || generateLabSlipNo(), patientId: activePatient.id, patientName: activePatient.name, registrationId: activePatient.registrationId, toothNo: row.toothNo || "General", labName: row.selectedLabName || labListMaster[0] || "Commercial Lab", prosthesisType: row.selectedProsthesis || prosthListMaster[0] || "Dental Prosthesis", shade: row.selectedShade || "A2", dispatchDate: row.labDispatchDate, expectedDate: row.labExpectedDate, status: (row.labStatus as any) || "Impression Sent", notes: compiledNotes,
@@ -704,85 +704,94 @@ function WorkdoneClientOnly() {
     if (patId && pat) {
       for (const row of workLogRows) {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
-           const conflict = checkSlotOverlap(row.nextAppointmentDate, row.nextAppointmentSlot, row.id);
-           if (conflict === "Blocked") { alert(`The date ${row.nextAppointmentDate} is currently blocked by the clinic. Please select another date for the next appointment.`); return; } 
-           else if (conflict) { alert(`Time slot conflict detected! ${row.nextAppointmentDate} at ${row.nextAppointmentSlot} is already booked. Please assign a different slot to avoid double booking.`); return; }
+          const conflict = checkSlotOverlap(row.nextAppointmentDate, row.nextAppointmentSlot, row.id);
+          if (conflict === "Blocked") { alert(`The date ${row.nextAppointmentDate} is currently blocked by the clinic. Please select another date for the next appointment.`); return; }
+          else if (conflict) { alert(`Time slot conflict detected! ${row.nextAppointmentDate} at ${row.nextAppointmentSlot} is already booked. Please assign a different slot to avoid double booking.`); return; }
         }
       }
       const validRows = workLogRows.filter((r) => r.procedureDone.trim().length > 0);
       if (validRows.length === 0) { alert("Please enter a workdone description before saving."); return; }
       const rowsToSave = validRows.length > 0 ? validRows : workLogRows;
-      
+
       const appointmentPromises = rowsToSave.map((row) => {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
-          const apptId = `appt_wd_${Date.now()}_${Math.random().toString(36).substring(2,6)}`;
+          const apptId = `appt_wd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
           return upsertAppointmentToCloud({ id: apptId, patientId: pat.id, patientName: pat.name, registrationId: pat.registrationId, date: row.nextAppointmentDate, timeSlot: row.nextAppointmentSlot, visitType: "Post-Op Follow-Up", status: "Scheduled", notes: `Next visit for: ${row.procedureDone || "Clinical Procedure"}` });
         }
         return Promise.resolve();
       });
       await Promise.all(appointmentPromises);
-      
+
       const combinedProcedures = rowsToSave.map((r) => {
-          let desc = r.procedureDone;
-          const e = r.endo; const endoParts: string[] = [];
-          if (e?.accessOpening) endoParts.push(`Access: ${e.accessOpening}`);
-          if (e?.workingLength) endoParts.push(`WL: ${e.workingLength}`);
-          if (e?.irrigationSolutions && e.irrigationSolutions.length > 0) endoParts.push(`Irrigation: ${e.irrigationSolutions.join(", ")}`);
-          if (e?.irrigation) endoParts.push(`Notes: ${e.irrigation}`);
-          if (e?.obturation) endoParts.push(`Obt-: ${e.obturation}`);
-          if (endoParts.length > 0) desc = desc ? `${desc} [Endo: ${endoParts.join(" | ")}]` : `Endo: ${endoParts.join(" | ")}`;
-          const impList = r.implants || [];
-          const activeImplants = impList.filter((imp) => imp.toothNo || imp.companyName || imp.implantSystem || imp.size || imp.abutmentType || imp.prosthesisType || imp.boneGraft || imp.membrane || imp.sutureMaterial || imp.otherNotes);
-          if (activeImplants.length > 0) {
-            const serializedImpEntries = activeImplants.map((imp, impIdx) => {
-              const impParts: string[] = [];
-              if (imp.toothNo) impParts.push(`Tooth/Site #${imp.toothNo}`);
-              if (imp.rehabTypes && imp.rehabTypes.length > 0) impParts.push(`Rehab: ${imp.rehabTypes.join(", ")}`);
-              if (imp.companyName) impParts.push(`Company: ${imp.companyName}`);
-              if (imp.implantSystem) impParts.push(`System: ${imp.implantSystem}`);
-              if (imp.implantType) impParts.push(`Type: ${imp.implantType}`);
-              if (imp.size) impParts.push(`Size: ${imp.size}`);
-              if (imp.abutmentType) impParts.push(`Abutment: ${imp.abutmentType}`);
-              if (imp.prosthesisType) impParts.push(`Prosthesis: ${imp.prosthesisType}`);
-              if (imp.sutureMaterial) impParts.push(`Suture: ${imp.sutureMaterial}`);
-              if (imp.boneGraft) impParts.push(`Graft: ${imp.boneGraft}`);
-              if (imp.membrane) impParts.push(`Membrane: ${imp.membrane}`);
-              if (imp.otherNotes) impParts.push(`Notes: ${imp.otherNotes}`);
-              return activeImplants.length > 1 ? `Implant #${impIdx + 1} (${impParts.join(" | ")})` : impParts.join(" | ");
-            });
-            desc = desc ? `${desc} [Implant: ${serializedImpEntries.join("; ")}]` : `Implant: ${serializedImpEntries.join("; ")}`;
-          }
-          return desc;
-        }).filter(Boolean).join("; ");
-        
+        let desc = r.procedureDone;
+        const e = r.endo; const endoParts: string[] = [];
+        if (e?.accessOpening) endoParts.push(`Access: ${e.accessOpening}`);
+        if (e?.workingLength) endoParts.push(`WL: ${e.workingLength}`);
+        if (e?.irrigationSolutions && e.irrigationSolutions.length > 0) endoParts.push(`Irrigation: ${e.irrigationSolutions.join(", ")}`);
+        if (e?.irrigation) endoParts.push(`Notes: ${e.irrigation}`);
+        if (e?.obturation) endoParts.push(`Obt-: ${e.obturation}`);
+        if (endoParts.length > 0) desc = desc ? `${desc} [Endo: ${endoParts.join(" | ")}]` : `Endo: ${endoParts.join(" | ")}`;
+        const impList = r.implants || [];
+        const activeImplants = impList.filter((imp) => imp.toothNo || imp.companyName || imp.implantSystem || imp.size || imp.abutmentType || imp.prosthesisType || imp.boneGraft || imp.membrane || imp.sutureMaterial || imp.otherNotes);
+        if (activeImplants.length > 0) {
+          const serializedImpEntries = activeImplants.map((imp, impIdx) => {
+            const impParts: string[] = [];
+            if (imp.toothNo) impParts.push(`Tooth/Site #${imp.toothNo}`);
+            if (imp.rehabTypes && imp.rehabTypes.length > 0) impParts.push(`Rehab: ${imp.rehabTypes.join(", ")}`);
+            if (imp.companyName) impParts.push(`Company: ${imp.companyName}`);
+            if (imp.implantSystem) impParts.push(`System: ${imp.implantSystem}`);
+            if (imp.implantType) impParts.push(`Type: ${imp.implantType}`);
+            if (imp.size) impParts.push(`Size: ${imp.size}`);
+            if (imp.abutmentType) impParts.push(`Abutment: ${imp.abutmentType}`);
+            if (imp.prosthesisType) impParts.push(`Prosthesis: ${imp.prosthesisType}`);
+            if (imp.sutureMaterial) impParts.push(`Suture: ${imp.sutureMaterial}`);
+            if (imp.boneGraft) impParts.push(`Graft: ${imp.boneGraft}`);
+            if (imp.membrane) impParts.push(`Membrane: ${imp.membrane}`);
+            if (imp.otherNotes) impParts.push(`Notes: ${imp.otherNotes}`);
+            return activeImplants.length > 1 ? `Implant #${impIdx + 1} (${impParts.join(" | ")})` : impParts.join(" | ");
+          });
+          desc = desc ? `${desc} [Implant: ${serializedImpEntries.join("; ")}]` : `Implant: ${serializedImpEntries.join("; ")}`;
+        }
+        return desc;
+      }).filter(Boolean).join("; ");
+
       const recordId = editingRecordId || `wd_${Date.now()}`;
       const latestRow = rowsToSave[rowsToSave.length - 1];
       const aggregatedToothNos = Array.from(new Set(rowsToSave.map(r => r.toothNo).filter(Boolean))).join(", ");
       let safeEpId = currentEpisodeId;
-    if (!safeEpId && Array.isArray(episodes)) {
-      const patEps = episodes.filter((e) => String(e.patientId) === String(patId));
-      const activeEp = patEps.find((e) => e.status === "Active") || patEps[0];
-      if (activeEp) {
-        safeEpId = activeEp.id;
+      if (!safeEpId && Array.isArray(episodes)) {
+        const patEps = episodes.filter((e) => String(e.patientId) === String(patId));
+        const activeEp = patEps.find((e) => e.status === "Active") || patEps[0];
+        if (activeEp) {
+          safeEpId = activeEp.id;
+        }
       }
-    }
 
-    const newRecord: WorkdoneItem = {
-      id: recordId,
-      episodeId: safeEpId || undefined,
       const newRecord: WorkdoneItem = {
-        id: recordId, episodeId: currentEpisodeId || undefined, patientId: patId, patientName: pat.name, registrationId: pat.registrationId, date: latestRow.date || todayIso, toothNo: aggregatedToothNos, procedureDone: combinedProcedures || "Clinical procedure performed", nextAppointmentDate: latestRow.nextAppointmentDate || undefined, nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined, status: treatmentStatus,
+        id: recordId,
+        episodeId: safeEpId || undefined,
+        patientId: patId,
+        patientName: pat.name,
+        registrationId: pat.registrationId,
+        date: recordDate,
+        toothNos: aggregatedToothNos,
+        procedures: combinedProcedures,
+        implantsCount: activeImplants.length,
+        implantCompany: latestRow?.implantCompany || "",
+        implantDiameter: latestRow?.implantDiameter || "",
+        implantLength: latestRow?.implantLength || "",
+        notes: notes.trim(),
       };
-      
+
       let updatedList: WorkdoneItem[];
       if (editingRecordId) { updatedList = workdoneRecords.map((w) => (w.id === editingRecordId ? newRecord : w)); } else { updatedList = [newRecord, ...workdoneRecords]; }
-      
+
       setWorkdoneRecords(updatedList); localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updatedList));
-      
+
       await supabase.from("workdone").upsert({
         id: recordId, episode_id: safeEpId || null, patient_id: patId, patient_name: pat.name, registration_id: pat.registrationId, date: newRecord.date, procedure_done: newRecord.procedureDone, tooth_no: newRecord.toothNo || "General", clinical_notes: combinedProcedures, next_appointment_date: newRecord.nextAppointmentDate || "", next_appointment_slot: newRecord.nextAppointmentSlot || "", status: treatmentStatus, performed_by: "Dr. Hrishikesh Ghule",
       });
-      
+
       setActivePatientId(patId); localStorage.setItem("clinic_active_patient_id", patId);
     }
     setIsModalOpen(false);
@@ -810,12 +819,12 @@ function WorkdoneClientOnly() {
 
   const handleToggleIrrigationSolution = (rowId: string, sol: string) => {
     setWorkLogRows(workLogRows.map((r) => {
-        if (r.id === rowId) {
-          const currentEndo = r.endo || {}; const currentSols = currentEndo.irrigationSolutions || [];
-          const updated = currentSols.includes(sol) ? currentSols.filter((s) => s !== sol) : [...currentSols, sol];
-          return { ...r, endo: { ...currentEndo, irrigationSolutions: updated } };
-        }
-        return r;
+      if (r.id === rowId) {
+        const currentEndo = r.endo || {}; const currentSols = currentEndo.irrigationSolutions || [];
+        const updated = currentSols.includes(sol) ? currentSols.filter((s) => s !== sol) : [...currentSols, sol];
+        return { ...r, endo: { ...currentEndo, irrigationSolutions: updated } };
+      }
+      return r;
     }));
   };
 
@@ -825,21 +834,22 @@ function WorkdoneClientOnly() {
 
   const handleUpdateImplantSubField = (rowId: string, impSubId: string, field: keyof ImplantSubEntry, value: any) => {
     setWorkLogRows(workLogRows.map((r) => {
-        if (r.id === rowId) {
-          const currentImplants = r.implants || [];
-          return { ...r, implants: currentImplants.map((item) => {
-              if (item.id === impSubId) {
-                const updatedItem = { ...item, [field]: value };
-                if (field === "companyName") { updatedItem.implantSystem = ""; updatedItem.size = ""; updatedItem.abutmentType = ""; }
-                if (field === "implantSystem") { updatedItem.size = ""; updatedItem.abutmentType = ""; }
-                if (field === "implantSystem") { const matchedSys = implantLibraries.find((sys: any) => sys.companyName === updatedItem.companyName && sys.implantSystem === value); if (matchedSys && matchedSys.implantType) { updatedItem.implantType = matchedSys.implantType; } }
-                return updatedItem;
-              }
-              return item;
-            })
-          };
-        }
-        return r;
+      if (r.id === rowId) {
+        const currentImplants = r.implants || [];
+        return {
+          ...r, implants: currentImplants.map((item) => {
+            if (item.id === impSubId) {
+              const updatedItem = { ...item, [field]: value };
+              if (field === "companyName") { updatedItem.implantSystem = ""; updatedItem.size = ""; updatedItem.abutmentType = ""; }
+              if (field === "implantSystem") { updatedItem.size = ""; updatedItem.abutmentType = ""; }
+              if (field === "implantSystem") { const matchedSys = implantLibraries.find((sys: any) => sys.companyName === updatedItem.companyName && sys.implantSystem === value); if (matchedSys && matchedSys.implantType) { updatedItem.implantType = matchedSys.implantType; } }
+              return updatedItem;
+            }
+            return item;
+          })
+        };
+      }
+      return r;
     }));
   };
 
@@ -955,7 +965,7 @@ function WorkdoneClientOnly() {
           #printable-postop, #printable-labdocket, #printable-workdone-log { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 16px 20px; box-shadow: none !important; border: none !important; }
         }
       `}</style>
-      
+
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
@@ -993,11 +1003,10 @@ function WorkdoneClientOnly() {
         <button
           type="button"
           onClick={() => setActiveWorkdoneTab("workdone")}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeWorkdoneTab === "workdone"
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${activeWorkdoneTab === "workdone"
               ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
               : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-          }`}
+            }`}
         >
           <CheckSquare className="size-3.5" />
           <span>Workdone Procedure Log ({workdoneRecords.length})</span>
@@ -1005,11 +1014,10 @@ function WorkdoneClientOnly() {
         <button
           type="button"
           onClick={() => setActiveWorkdoneTab("labTracker")}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-            activeWorkdoneTab === "labTracker"
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${activeWorkdoneTab === "labTracker"
               ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs"
               : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
-          }`}
+            }`}
         >
           <Truck className="size-3.5" />
           <span>Outsourced Lab Dockets ({labOrders.length})</span>
@@ -1076,7 +1084,7 @@ function WorkdoneClientOnly() {
                     return (
                       <tr key={record.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{record.date || "—"}</td>
-                        
+
                         <td className="px-5 py-3.5">
                           <div className="font-extrabold text-slate-900">{pat?.name || record.patientName || "Unknown Patient"}</div>
                           <div className="text-[10px] font-mono font-bold text-blue-700 mt-0.5">
@@ -1104,11 +1112,10 @@ function WorkdoneClientOnly() {
                         </td>
                         <td className="px-4 py-3.5 text-center">
                           <span
-                            className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold border uppercase tracking-wider ${
-                              record.status === "Completed"
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold border uppercase tracking-wider ${record.status === "Completed"
                                 ? "bg-emerald-50 text-emerald-800 border-emerald-200"
                                 : "bg-amber-50 text-amber-800 border-amber-200"
-                            }`}
+                              }`}
                           >
                             {record.status === "Completed" ? "Completed" : "Pending"}
                           </span>
@@ -1213,13 +1220,12 @@ function WorkdoneClientOnly() {
                           <select
                             value={order.status || "Impression Sent"}
                             onChange={(e) => handleQuickUpdateLabStatus(order, e.target.value as any)}
-                            className={`rounded-lg px-2 py-1 text-[11px] font-extrabold border outline-none shadow-2xs cursor-pointer ${
-                              order.status === "Ready for Cementation"
+                            className={`rounded-lg px-2 py-1 text-[11px] font-extrabold border outline-none shadow-2xs cursor-pointer ${order.status === "Ready for Cementation"
                                 ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                                 : order.status === "Completed"
-                                ? "bg-slate-100 text-slate-600 border-slate-300"
-                                : "bg-amber-50 text-amber-800 border-amber-300"
-                            }`}
+                                  ? "bg-slate-100 text-slate-600 border-slate-300"
+                                  : "bg-amber-50 text-amber-800 border-amber-300"
+                              }`}
                           >
                             {initialStagesList.map((st) => (
                               <option key={st} value={st}>{st}</option>
@@ -1284,49 +1290,49 @@ function WorkdoneClientOnly() {
                 </button>
               </div>
             </div>
-            
+
             <div className="p-5 space-y-4 overflow-y-auto font-sans text-xs bg-slate-50/30">
               <div className="p-3.5 bg-gradient-to-r from-indigo-50/50 to-white border border-indigo-100 rounded-xl flex justify-between items-center shadow-2xs">
-                 <div>
-                   <span className="flex items-center gap-1 text-[10px] uppercase font-bold text-indigo-400 block mb-0.5 tracking-wider">
-                     <Lock className="size-3" /> Locked Patient Profile
-                   </span>
-                   <span className="font-extrabold text-indigo-950 text-base block">{activePatient?.name || "No Patient Locked"}</span>
-                   <span className="text-[11px] font-mono text-indigo-600 font-medium">ID: {activePatient?.registrationId || "—"} | 📞 {activePatient?.mobile || "—"}</span>
-                 </div>
-                 <div className="size-11 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-extrabold text-lg border border-indigo-200 shadow-inner">
-                   {activePatient?.name?.charAt(0).toUpperCase() || "?"}
-                 </div>
+                <div>
+                  <span className="flex items-center gap-1 text-[10px] uppercase font-bold text-indigo-400 block mb-0.5 tracking-wider">
+                    <Lock className="size-3" /> Locked Patient Profile
+                  </span>
+                  <span className="font-extrabold text-indigo-950 text-base block">{activePatient?.name || "No Patient Locked"}</span>
+                  <span className="text-[11px] font-mono text-indigo-600 font-medium">ID: {activePatient?.registrationId || "—"} | 📞 {activePatient?.mobile || "—"}</span>
+                </div>
+                <div className="size-11 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600 font-extrabold text-lg border border-indigo-200 shadow-inner">
+                  {activePatient?.name?.charAt(0).toUpperCase() || "?"}
+                </div>
               </div>
-              
+
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                 <span className="font-extrabold text-slate-700 uppercase tracking-wider text-[11px]">
-                   Restorations ({labOrderRows.length})
-                 </span>
-                 <div className="flex items-center gap-2">
-                   <button
-                     type="button"
-                     onClick={() => setIsShadeMapModalOpen(true)}
-                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-bold border border-amber-200 hover:bg-amber-100 shadow-2xs cursor-pointer"
-                   >
-                     <ImageIcon className="size-3.5 text-amber-500" />
-                     HD Shade Map Studio
-                   </button>
-                   <button
-                     type="button"
-                     onClick={handleAddLabRow}
-                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 hover:bg-indigo-100 shadow-2xs cursor-pointer"
-                   >
-                     <Plus className="size-3.5" />
-                     Add Unit / Tooth
-                   </button>
-                 </div>
+                <span className="font-extrabold text-slate-700 uppercase tracking-wider text-[11px]">
+                  Restorations ({labOrderRows.length})
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsShadeMapModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-bold border border-amber-200 hover:bg-amber-100 shadow-2xs cursor-pointer"
+                  >
+                    <ImageIcon className="size-3.5 text-amber-500" />
+                    HD Shade Map Studio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddLabRow}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 hover:bg-indigo-100 shadow-2xs cursor-pointer"
+                  >
+                    <Plus className="size-3.5" />
+                    Add Unit / Tooth
+                  </button>
+                </div>
               </div>
 
               <div className="space-y-3">
                 {labOrderRows.map((row, idx) => {
                   const customShades = shadeListMaster.filter(s => !VITA_CLASSIC.includes(s) && !VITA_3D_MASTER.includes(s));
-                  
+
                   return (
                     <div key={row._tempId} className="p-3 bg-white border border-slate-200 shadow-sm rounded-xl space-y-3 relative">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
@@ -1335,11 +1341,11 @@ function WorkdoneClientOnly() {
                             Unit #{idx + 1}
                           </span>
                           <label className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded-md border border-indigo-100">
-                            <input 
-                              type="checkbox" 
+                            <input
+                              type="checkbox"
                               checked={row.isBridge}
                               onChange={(e) => handleUpdateLabRow(row._tempId, "isBridge", e.target.checked)}
-                              className="accent-indigo-600 size-3" 
+                              className="accent-indigo-600 size-3"
                             />
                             Multi-Unit Bridge
                           </label>
@@ -1354,7 +1360,7 @@ function WorkdoneClientOnly() {
                           </button>
                         )}
                       </div>
-                      
+
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div className="space-y-2.5 col-span-1">
                           <div>
@@ -1555,29 +1561,29 @@ function WorkdoneClientOnly() {
                           <div>
                             <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">Instructions & Notes</label>
                             <div className="flex flex-wrap gap-1.5 mb-1.5 max-h-12 overflow-y-auto">
-                               {labInstructionsList.map((inst) => (
-                                  <span 
-                                    key={inst} 
-                                    onClick={() => handleUpdateLabRow(row._tempId, "labNotes", row.labNotes ? `${row.labNotes}, ${inst}` : inst)}
-                                    className="text-[9px] bg-slate-200/60 hover:bg-indigo-100 px-1.5 py-0.5 rounded-full cursor-pointer flex items-center gap-1 font-semibold text-slate-700 transition"
-                                  >
-                                     {inst} 
-                                     <X 
-                                       size={10} 
-                                       className="text-rose-500 hover:text-rose-700" 
-                                       onClick={(e) => { e.stopPropagation(); handleRemoveCustomInstruction(inst); }} 
-                                     />
-                                  </span>
-                               ))}
-                               <span 
-                                 onClick={() => {
-                                   const val = prompt("Add new custom instruction preset:");
-                                   if (val) handleAddCustomInstruction(val);
-                                 }} 
-                                 className="text-[9px] bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-full cursor-pointer font-bold border border-indigo-200"
-                               >
-                                 + Add New
-                               </span>
+                              {labInstructionsList.map((inst) => (
+                                <span
+                                  key={inst}
+                                  onClick={() => handleUpdateLabRow(row._tempId, "labNotes", row.labNotes ? `${row.labNotes}, ${inst}` : inst)}
+                                  className="text-[9px] bg-slate-200/60 hover:bg-indigo-100 px-1.5 py-0.5 rounded-full cursor-pointer flex items-center gap-1 font-semibold text-slate-700 transition"
+                                >
+                                  {inst}
+                                  <X
+                                    size={10}
+                                    className="text-rose-500 hover:text-rose-700"
+                                    onClick={(e) => { e.stopPropagation(); handleRemoveCustomInstruction(inst); }}
+                                  />
+                                </span>
+                              ))}
+                              <span
+                                onClick={() => {
+                                  const val = prompt("Add new custom instruction preset:");
+                                  if (val) handleAddCustomInstruction(val);
+                                }}
+                                className="text-[9px] bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-full cursor-pointer font-bold border border-indigo-200"
+                              >
+                                + Add New
+                              </span>
                             </div>
                             <textarea
                               placeholder="e.g. Custom notes..."
@@ -1593,7 +1599,7 @@ function WorkdoneClientOnly() {
                 })}
               </div>
             </div>
-            
+
             {/* Footer Actions */}
             <div className="flex justify-end gap-2.5 bg-slate-50 px-5 py-4 border-t border-slate-200 shrink-0">
               <button
@@ -1660,9 +1666,8 @@ function WorkdoneClientOnly() {
                 <button
                   type="button"
                   onClick={() => setActiveTool("select")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                    activeTool === "select" ? "bg-slate-800 text-white shadow-xs" : "bg-white text-slate-700 border"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${activeTool === "select" ? "bg-slate-800 text-white shadow-xs" : "bg-white text-slate-700 border"
+                    }`}
                   title="Select / Move mode"
                 >
                   <MousePointer className="size-3.5" />
@@ -1671,9 +1676,8 @@ function WorkdoneClientOnly() {
                 <button
                   type="button"
                   onClick={() => setActiveTool("pencil")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                    activeTool === "pencil" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${activeTool === "pencil" ? "bg-amber-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                    }`}
                   title="Fine drawing pencil"
                 >
                   <PenTool className="size-3.5" />
@@ -1682,9 +1686,8 @@ function WorkdoneClientOnly() {
                 <button
                   type="button"
                   onClick={() => setActiveTool("brush")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                    activeTool === "brush" ? "bg-amber-700 text-white shadow-xs" : "bg-white text-slate-700 border"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${activeTool === "brush" ? "bg-amber-700 text-white shadow-xs" : "bg-white text-slate-700 border"
+                    }`}
                   title="Translucent shading brush"
                 >
                   <Paintbrush className="size-3.5" />
@@ -1693,9 +1696,8 @@ function WorkdoneClientOnly() {
                 <button
                   type="button"
                   onClick={() => setActiveTool("eraser")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                    activeTool === "eraser" ? "bg-rose-600 text-white shadow-xs" : "bg-white text-slate-700 border"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${activeTool === "eraser" ? "bg-rose-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                    }`}
                   title="Large eraser"
                 >
                   <Scissors className="size-3.5" />
@@ -1704,9 +1706,8 @@ function WorkdoneClientOnly() {
                 <button
                   type="button"
                   onClick={() => setActiveTool("text")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                    activeTool === "text" ? "bg-indigo-600 text-white shadow-xs" : "bg-white text-slate-700 border"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${activeTool === "text" ? "bg-indigo-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                    }`}
                   title="Add text annotation"
                 >
                   <Type className="size-3.5" />
@@ -1772,9 +1773,8 @@ function WorkdoneClientOnly() {
                 <button
                   type="button"
                   onClick={() => setActiveTool("crop")}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
-                    activeTool === "crop" ? "bg-blue-600 text-white shadow-xs" : "bg-white text-slate-700 border"
-                  }`}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${activeTool === "crop" ? "bg-blue-600 text-white shadow-xs" : "bg-white text-slate-700 border"
+                    }`}
                   title="Crop Area"
                 >
                   <Crop className="size-3.5" />
@@ -1820,9 +1820,8 @@ function WorkdoneClientOnly() {
                       key={c}
                       type="button"
                       onClick={() => setDrawingColor(c)}
-                      className={`size-5 rounded-full border-2 transition-transform ${
-                        drawingColor === c && activeTool !== "eraser" ? "scale-115 ring-2 ring-primary ring-offset-1" : ""
-                      }`}
+                      className={`size-5 rounded-full border-2 transition-transform ${drawingColor === c && activeTool !== "eraser" ? "scale-115 ring-2 ring-primary ring-offset-1" : ""
+                        }`}
                       style={{ backgroundColor: c }}
                     />
                   ))}
@@ -1853,7 +1852,7 @@ function WorkdoneClientOnly() {
                 </button>
               </div>
             </div>
-            
+
             <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2 min-h-[420px]">
               <canvas
                 ref={canvasRef}
@@ -1866,15 +1865,14 @@ function WorkdoneClientOnly() {
                 onTouchStart={handleCanvasMouseDown}
                 onTouchMove={handleCanvasMouseMove}
                 onTouchEnd={handleCanvasMouseUp}
-                className={`relative z-10 bg-transparent w-full max-w-full ${
-                  activeTool === "crop"
+                className={`relative z-10 bg-transparent w-full max-w-full ${activeTool === "crop"
                     ? "cursor-crosshair"
                     : activeTool === "text"
-                    ? "cursor-text"
-                    : activeTool === "select"
-                    ? "cursor-default"
-                    : "cursor-crosshair"
-                }`}
+                      ? "cursor-text"
+                      : activeTool === "select"
+                        ? "cursor-default"
+                        : "cursor-crosshair"
+                  }`}
                 style={{ touchAction: 'none' }}
               />
             </div>
@@ -1909,29 +1907,29 @@ function WorkdoneClientOnly() {
           </div>
         </div>
       )}
-      
+
       {/* 7. REFINED WORKDONE FORM MODAL */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[720px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans flex flex-col">
-            
+
             {/* Phase 4 Time Machine Banner */}
             {(() => {
-               const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-               const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
-               const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
-               
-               if (isHistoricalReadOnly) {
-                 return (
-                    <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-t-2xl shrink-0 -mx-6 -mt-6 mb-2">
-                      <Clock className="size-4 shrink-0" />
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider">
-                        Time Machine Mode: You are viewing a historical or closed episode. This record is locked (Read-Only) to prevent overwriting past data.
-                      </span>
-                    </div>
-                 );
-               }
-               return null;
+              const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+              const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
+              const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
+
+              if (isHistoricalReadOnly) {
+                return (
+                  <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-t-2xl shrink-0 -mx-6 -mt-6 mb-2">
+                    <Clock className="size-4 shrink-0" />
+                    <span className="text-[11px] font-extrabold uppercase tracking-wider">
+                      Time Machine Mode: You are viewing a historical or closed episode. This record is locked (Read-Only) to prevent overwriting past data.
+                    </span>
+                  </div>
+                );
+              }
+              return null;
             })()}
             <div className="flex items-center justify-between border-b border-border pb-3 shrink-0">
               <div className="flex items-center gap-2.5">
@@ -1948,14 +1946,13 @@ function WorkdoneClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
-            
-            <div className={`flex-1 overflow-y-auto space-y-4 ${
-              (() => {
+
+            <div className={`flex-1 overflow-y-auto space-y-4 ${(() => {
                 const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
                 const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
                 return activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
               })()
-            }`}>
+              }`}>
               {/* Patient Header Card */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div className="flex-1">
@@ -1989,17 +1986,17 @@ function WorkdoneClientOnly() {
                         if (typeof window !== "undefined") {
                           localStorage.setItem("clinic_active_patient_id", e.target.value);
                         }
-                        
+
                         const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
                         const patEps = safeEps.filter(ep => String(ep?.patientId) === String(e.target.value));
-                        const activeEp = patEps.find(ep => ep.status === "Active") || 
-                                         (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
-                        if(activeEp) {
-                           setCurrentEpisodeId(activeEp.id);
-                           if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
+                        const activeEp = patEps.find(ep => ep.status === "Active") ||
+                          (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
+                        if (activeEp) {
+                          setCurrentEpisodeId(activeEp.id);
+                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
                         } else {
-                           setCurrentEpisodeId(null);
-                           if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
+                          setCurrentEpisodeId(null);
+                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
                         }
                         loadPlannedProceduresForPatient(e.target.value);
                       }}
@@ -2013,33 +2010,33 @@ function WorkdoneClientOnly() {
                       ))}
                     </select>
                   </div>
-                  
+
                   {selectedPatientId && (
                     <div className="mt-2">
                       <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
-                    <select
-                      value={currentEpisodeId || ""}
-                      onChange={(e) => {
-                        setCurrentEpisodeId(e.target.value);
-                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
-                      }}
-                      className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
-                    >
-                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                        <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
-                      )}
-                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
-                        <option key={ep.id} value={ep.id}>
-                          {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 35)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
-                        </option>
-                      ))}
-                      <option value="">-- Legacy / Global File --</option>
-                    </select>
+                      <select
+                        value={currentEpisodeId || ""}
+                        onChange={(e) => {
+                          setCurrentEpisodeId(e.target.value);
+                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
+                        }}
+                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
+                      >
+                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                          <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
+                        )}
+                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
+                          <option key={ep.id} value={ep.id}>
+                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 35)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
+                          </option>
+                        ))}
+                        <option value="">-- Legacy / Global File --</option>
+                      </select>
                     </div>
                   )}
                 </div>
               </div>
-              
+
               {/* Protocols Bar */}
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1.5 shadow-2xs">
                 <div className="flex items-center justify-between">
@@ -2191,11 +2188,10 @@ function WorkdoneClientOnly() {
                                     setOpenEndoRowId(isEndoOpen ? null : row.id);
                                     if (!isEndoOpen) setOpenImplantRowId(null);
                                   }}
-                                  className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
-                                    hasEndoData
+                                  className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${hasEndoData
                                       ? "bg-purple-50 text-purple-800 border-purple-300"
                                       : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-                                  }`}
+                                    }`}
                                 >
                                   <span className="flex items-center gap-1 truncate">
                                     <Activity className="size-3 text-purple-600" />
@@ -2203,18 +2199,17 @@ function WorkdoneClientOnly() {
                                   </span>
                                   <ChevronDown className={`size-3 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
                                 </button>
-                                
+
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenImplantRowId(isImplantOpen ? null : row.id);
                                     if (!isImplantOpen) setOpenEndoRowId(null);
                                   }}
-                                  className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
-                                    hasImplantData
+                                  className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${hasImplantData
                                       ? "bg-sky-50 text-sky-800 border-sky-300"
                                       : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-                                  }`}
+                                    }`}
                                 >
                                   <span className="flex items-center gap-1 truncate">
                                     <Wrench className="size-3 text-sky-600" />
@@ -2278,11 +2273,10 @@ function WorkdoneClientOnly() {
                                               key={sol}
                                               type="button"
                                               onClick={() => handleToggleIrrigationSolution(row.id, sol)}
-                                              className={`rounded-lg px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer shadow-2xs ${
-                                                isSelected
+                                              className={`rounded-lg px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer shadow-2xs ${isSelected
                                                   ? "bg-purple-600 text-white border-purple-700"
                                                   : "border-slate-300 bg-slate-50 text-slate-600 hover:bg-white"
-                                              }`}
+                                                }`}
                                             >
                                               {isSelected ? "✓ " : "+ "}
                                               {sol}
@@ -2357,254 +2351,255 @@ function WorkdoneClientOnly() {
                                       const allCompanies = Array.from(new Set(implantLibraries.map(l => l.companyName).filter(Boolean)));
                                       const sysList = Array.from(new Set(implantLibraries.filter(l => l.companyName === impSub.companyName).map(l => l.implantSystem).filter(Boolean)));
                                       const matchedSys = implantLibraries.find(l => l.companyName === impSub.companyName && l.implantSystem === impSub.implantSystem);
-                                      
-                                      const sizeList = Array.from(new Set((matchedSys?.sizes || "").split(/[|,]/).map((s:string)=>s.trim()).filter(Boolean)));
-                                      const abutList = Array.from(new Set((matchedSys?.abutmentTypes || "").split(/[|,]/).map((s:string)=>s.trim()).filter(Boolean)));
-                                      
+
+                                      const sizeList = Array.from(new Set((matchedSys?.sizes || "").split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)));
+                                      const abutList = Array.from(new Set((matchedSys?.abutmentTypes || "").split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)));
+
                                       const bgList = boneGrafts.map(g => g.brand || g.name || g).filter(Boolean);
                                       const memList = membranes.map(m => m.brand || m.name || m).filter(Boolean);
                                       const sutList = sutures.map(s => s.name || s).filter(Boolean);
 
                                       return (
-                                      <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-3 shadow-2xs">
-                                        <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
-                                          <span className="font-extrabold text-xs text-sky-900">
-                                            Site #{subIdx + 1} {impSub.toothNo ? `— Tooth #${impSub.toothNo}` : ""}
-                                          </span>
-                                          {impList.length > 1 && (
+                                        <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-3 shadow-2xs">
+                                          <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
+                                            <span className="font-extrabold text-xs text-sky-900">
+                                              Site #{subIdx + 1} {impSub.toothNo ? `— Tooth #${impSub.toothNo}` : ""}
+                                            </span>
+                                            {impList.length > 1 && (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleRemoveImplantSubEntry(row.id, impSub.id)}
+                                                className="text-rose-600 hover:text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                                              >
+                                                <Trash2 className="size-3" />
+                                                Remove
+                                              </button>
+                                            )}
+                                          </div>
+
+                                          <div className="rounded-xl bg-white p-2 border border-slate-200 shadow-2xs flex items-center gap-2">
+                                            <span className="text-[10px] font-extrabold uppercase text-slate-700 shrink-0">
+                                              Tooth/Site #:
+                                            </span>
+                                            <input
+                                              type="text"
+                                              placeholder="e.g. 46, 36, 11..."
+                                              value={impSub.toothNo || ""}
+                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "toothNo", e.target.value)}
+                                              className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-mono font-bold outline-none focus:border-sky-600 text-slate-900"
+                                            />
                                             <button
                                               type="button"
-                                              onClick={() => handleRemoveImplantSubEntry(row.id, impSub.id)}
-                                              className="text-rose-600 hover:text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
+                                              onClick={() => setImplantToothTarget({ rowId: row.id, subId: impSub.id })}
+                                              title="Pick from Dental Arch Selector"
+                                              className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-600 hover:text-sky-700 cursor-pointer shadow-2xs shrink-0"
                                             >
-                                              <Trash2 className="size-3" />
-                                              Remove
+                                              <Grid className="size-3.5" />
                                             </button>
-                                          )}
-                                        </div>
+                                          </div>
 
-                                        <div className="rounded-xl bg-white p-2 border border-slate-200 shadow-2xs flex items-center gap-2">
-                                          <span className="text-[10px] font-extrabold uppercase text-slate-700 shrink-0">
-                                            Tooth/Site #:
-                                          </span>
-                                          <input
-                                            type="text"
-                                            placeholder="e.g. 46, 36, 11..."
-                                            value={impSub.toothNo || ""}
-                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "toothNo", e.target.value)}
-                                            className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-mono font-bold outline-none focus:border-sky-600 text-slate-900"
-                                          />
-                                          <button
-                                            type="button"
-                                            onClick={() => setImplantToothTarget({ rowId: row.id, subId: impSub.id })}
-                                            title="Pick from Dental Arch Selector"
-                                            className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-600 hover:text-sky-700 cursor-pointer shadow-2xs shrink-0"
-                                          >
-                                            <Grid className="size-3.5" />
-                                          </button>
-                                        </div>
-                                        
-                                        <div className="grid grid-cols-2 gap-2.5">
-                                          <div>
-                                            <div className="flex items-center justify-between mb-0.5">
-                                              <label className="text-[10px] font-bold uppercase text-slate-500">Company</label>
-                                              <button 
-                                                type="button" 
-                                                onClick={() => { const val = prompt("New Company Name:"); if(val) handleAddCustomImplantField('company', val); }} 
-                                                className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                          <div className="grid grid-cols-2 gap-2.5">
+                                            <div>
+                                              <div className="flex items-center justify-between mb-0.5">
+                                                <label className="text-[10px] font-bold uppercase text-slate-500">Company</label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => { const val = prompt("New Company Name:"); if (val) handleAddCustomImplantField('company', val); }}
+                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                                >
+                                                  + New
+                                                </button>
+                                              </div>
+                                              <select
+                                                value={impSub.companyName || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
+                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-600 shadow-2xs"
                                               >
-                                                + New
-                                              </button>
+                                                <option value="">--Select--</option>
+                                                {allCompanies.map(c => <option key={c as string} value={c as string}>{c as string}</option>)}
+                                              </select>
                                             </div>
-                                            <select
-                                              value={impSub.companyName || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-600 shadow-2xs"
-                                            >
-                                              <option value="">--Select--</option>
-                                              {allCompanies.map(c => <option key={c as string} value={c as string}>{c as string}</option>)}
-                                            </select>
-                                          </div>
-                                          <div>
-                                            <div className="flex items-center justify-between mb-0.5">
-                                              <label className="text-[10px] font-bold uppercase text-sky-800">Implant System</label>
-                                              <button 
-                                                type="button" 
-                                                onClick={() => { 
-                                                  if(!impSub.companyName) return alert("Select a Company first.");
-                                                  const val = prompt(`New System for ${impSub.companyName}:`); 
-                                                  if(val) handleAddCustomImplantField('system', val, { company: impSub.companyName }); 
-                                                }} 
-                                                className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            <div>
+                                              <div className="flex items-center justify-between mb-0.5">
+                                                <label className="text-[10px] font-bold uppercase text-sky-800">Implant System</label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    if (!impSub.companyName) return alert("Select a Company first.");
+                                                    const val = prompt(`New System for ${impSub.companyName}:`);
+                                                    if (val) handleAddCustomImplantField('system', val, { company: impSub.companyName });
+                                                  }}
+                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                                >
+                                                  + New
+                                                </button>
+                                              </div>
+                                              <select
+                                                value={impSub.implantSystem || ""}
+                                                disabled={!impSub.companyName}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
+                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-700 outline-none focus:border-sky-600 shadow-2xs"
                                               >
-                                                + New
-                                              </button>
+                                                <option value="">--Select--</option>
+                                                {sysList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                              </select>
                                             </div>
-                                            <select
-                                              value={impSub.implantSystem || ""}
-                                              disabled={!impSub.companyName}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-700 outline-none focus:border-sky-600 shadow-2xs"
-                                            >
-                                              <option value="">--Select--</option>
-                                              {sysList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                            </select>
                                           </div>
-                                        </div>
 
-                                        <div className="grid grid-cols-2 gap-2.5">
-                                          <div>
-                                            <div className="flex items-center justify-between mb-0.5">
-                                              <label className="text-[10px] font-bold uppercase text-slate-500">Size</label>
-                                              <button 
-                                                type="button" 
-                                                onClick={() => { 
-                                                  if(!impSub.implantSystem) return alert("Select an Implant System first.");
-                                                  const val = prompt(`New Size for ${impSub.implantSystem}:`); 
-                                                  if(val) handleAddCustomImplantField('size', val, { company: impSub.companyName, system: impSub.implantSystem }); 
-                                                }} 
-                                                className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                          <div className="grid grid-cols-2 gap-2.5">
+                                            <div>
+                                              <div className="flex items-center justify-between mb-0.5">
+                                                <label className="text-[10px] font-bold uppercase text-slate-500">Size</label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    if (!impSub.implantSystem) return alert("Select an Implant System first.");
+                                                    const val = prompt(`New Size for ${impSub.implantSystem}:`);
+                                                    if (val) handleAddCustomImplantField('size', val, { company: impSub.companyName, system: impSub.implantSystem });
+                                                  }}
+                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                                >
+                                                  + New
+                                                </button>
+                                              </div>
+                                              <select
+                                                value={impSub.size || ""}
+                                                disabled={!impSub.implantSystem}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
+                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 shadow-2xs"
                                               >
-                                                + New
-                                              </button>
+                                                <option value="">--Select--</option>
+                                                {sizeList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                              </select>
                                             </div>
-                                            <select
-                                              value={impSub.size || ""}
-                                              disabled={!impSub.implantSystem}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 shadow-2xs"
-                                            >
-                                              <option value="">--Select--</option>
-                                              {sizeList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                            </select>
-                                          </div>
-                                          <div>
-                                            <div className="flex items-center justify-between mb-0.5">
-                                              <label className="text-[10px] font-bold uppercase text-slate-500">Suture Material</label>
-                                              <button 
-                                                type="button" 
-                                                onClick={() => { const val = prompt("New Suture Material:"); if(val) handleAddCustomImplantField('suture', val); }} 
-                                                className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            <div>
+                                              <div className="flex items-center justify-between mb-0.5">
+                                                <label className="text-[10px] font-bold uppercase text-slate-500">Suture Material</label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => { const val = prompt("New Suture Material:"); if (val) handleAddCustomImplantField('suture', val); }}
+                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                                >
+                                                  + New
+                                                </button>
+                                              </div>
+                                              <select
+                                                value={impSub.sutureMaterial || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
+                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
                                               >
-                                                + New
-                                              </button>
+                                                <option value="">--Select--</option>
+                                                {sutList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                              </select>
                                             </div>
-                                            <select
-                                              value={impSub.sutureMaterial || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                            >
-                                              <option value="">--Select--</option>
-                                              {sutList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                            </select>
                                           </div>
-                                        </div>
-                                        
-                                        <div className="grid grid-cols-2 gap-2.5">
-                                          <div>
-                                            <div className="flex items-center justify-between mb-0.5">
-                                              <label className="text-[10px] font-bold uppercase text-slate-500">Abutment Type</label>
-                                              <button 
-                                                type="button" 
-                                                onClick={() => { 
-                                                  if(!impSub.implantSystem) return alert("Select an Implant System first.");
-                                                  const val = prompt(`New Abutment Type for ${impSub.implantSystem}:`); 
-                                                  if(val) handleAddCustomImplantField('abutment', val, { company: impSub.companyName, system: impSub.implantSystem }); 
-                                                }} 
-                                                className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                              >
-                                                + New
-                                              </button>
-                                            </div>
-                                            <select
-                                              value={impSub.abutmentType || ""}
-                                              disabled={!impSub.implantSystem}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                            >
-                                              <option value="">--Select--</option>
-                                              {abutList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                            </select>
-                                          </div>
-                                          <div>
-                                            <div className="flex items-center justify-between mb-0.5">
-                                              <label className="text-[10px] font-bold uppercase text-slate-500">Prosthesis Type</label>
-                                              <button 
-                                                type="button" 
-                                                onClick={() => { const val = prompt("New Prosthesis Type:"); if(val) handleAddCustomImplantField('prosthesis', val); }} 
-                                                className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                              >
-                                                + New
-                                              </button>
-                                            </div>
-                                            <select
-                                              value={impSub.prosthesisType || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold outline-none focus:border-sky-600 shadow-2xs"
-                                            >
-                                              <option value="">--Select--</option>
-                                              {implantProsthesisList.map((pr) => <option key={pr} value={pr}>{pr}</option>)}
-                                            </select>
-                                          </div>
-                                        </div>
 
-                                        <div className="grid grid-cols-2 gap-2.5">
-                                          <div>
-                                            <div className="flex items-center justify-between mb-0.5">
-                                              <label className="text-[10px] font-bold uppercase text-slate-500">Bone Graft</label>
-                                              <button 
-                                                type="button" 
-                                                onClick={() => { const val = prompt("New Bone Graft Brand:"); if(val) handleAddCustomImplantField('boneGraft', val); }} 
-                                                className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                          <div className="grid grid-cols-2 gap-2.5">
+                                            <div>
+                                              <div className="flex items-center justify-between mb-0.5">
+                                                <label className="text-[10px] font-bold uppercase text-slate-500">Abutment Type</label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    if (!impSub.implantSystem) return alert("Select an Implant System first.");
+                                                    const val = prompt(`New Abutment Type for ${impSub.implantSystem}:`);
+                                                    if (val) handleAddCustomImplantField('abutment', val, { company: impSub.companyName, system: impSub.implantSystem });
+                                                  }}
+                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                                >
+                                                  + New
+                                                </button>
+                                              </div>
+                                              <select
+                                                value={impSub.abutmentType || ""}
+                                                disabled={!impSub.implantSystem}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
+                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
                                               >
-                                                + New
-                                              </button>
+                                                <option value="">--Select--</option>
+                                                {abutList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                              </select>
                                             </div>
-                                            <select
-                                              value={impSub.boneGraft || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                            >
-                                              <option value="">--Select--</option>
-                                              {bgList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                            </select>
-                                          </div>
-                                          <div>
-                                            <div className="flex items-center justify-between mb-0.5">
-                                              <label className="text-[10px] font-bold uppercase text-slate-500">Membrane</label>
-                                              <button 
-                                                type="button" 
-                                                onClick={() => { const val = prompt("New Membrane Brand:"); if(val) handleAddCustomImplantField('membrane', val); }} 
-                                                className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                            <div>
+                                              <div className="flex items-center justify-between mb-0.5">
+                                                <label className="text-[10px] font-bold uppercase text-slate-500">Prosthesis Type</label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => { const val = prompt("New Prosthesis Type:"); if (val) handleAddCustomImplantField('prosthesis', val); }}
+                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                                >
+                                                  + New
+                                                </button>
+                                              </div>
+                                              <select
+                                                value={impSub.prosthesisType || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
+                                                className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold outline-none focus:border-sky-600 shadow-2xs"
                                               >
-                                                + New
-                                              </button>
+                                                <option value="">--Select--</option>
+                                                {implantProsthesisList.map((pr) => <option key={pr} value={pr}>{pr}</option>)}
+                                              </select>
                                             </div>
-                                            <select
-                                              value={impSub.membrane || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                            >
-                                              <option value="">--Select--</option>
-                                              {memList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                            </select>
                                           </div>
-                                        </div>
 
-                                        <div>
-                                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
-                                            Surgical Notes / Torque
-                                          </label>
-                                          <input
-                                            type="text"
-                                            placeholder="Torque 35 Ncm, GBR done..."
-                                            value={impSub.otherNotes || ""}
-                                            onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "otherNotes", e.target.value)}
-                                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                          />
+                                          <div className="grid grid-cols-2 gap-2.5">
+                                            <div>
+                                              <div className="flex items-center justify-between mb-0.5">
+                                                <label className="text-[10px] font-bold uppercase text-slate-500">Bone Graft</label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => { const val = prompt("New Bone Graft Brand:"); if (val) handleAddCustomImplantField('boneGraft', val); }}
+                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                                >
+                                                  + New
+                                                </button>
+                                              </div>
+                                              <select
+                                                value={impSub.boneGraft || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
+                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
+                                              >
+                                                <option value="">--Select--</option>
+                                                {bgList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                              </select>
+                                            </div>
+                                            <div>
+                                              <div className="flex items-center justify-between mb-0.5">
+                                                <label className="text-[10px] font-bold uppercase text-slate-500">Membrane</label>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => { const val = prompt("New Membrane Brand:"); if (val) handleAddCustomImplantField('membrane', val); }}
+                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
+                                                >
+                                                  + New
+                                                </button>
+                                              </div>
+                                              <select
+                                                value={impSub.membrane || ""}
+                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
+                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
+                                              >
+                                                <option value="">--Select--</option>
+                                                {memList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
+                                              </select>
+                                            </div>
+                                          </div>
+
+                                          <div>
+                                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
+                                              Surgical Notes / Torque
+                                            </label>
+                                            <input
+                                              type="text"
+                                              placeholder="Torque 35 Ncm, GBR done..."
+                                              value={impSub.otherNotes || ""}
+                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "otherNotes", e.target.value)}
+                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
+                                            />
+                                          </div>
                                         </div>
-                                      </div>
-                                    )})}
+                                      )
+                                    })}
                                   </div>
                                   <div className="flex justify-end pt-1 border-t border-slate-200">
                                     <button
@@ -2662,7 +2657,7 @@ function WorkdoneClientOnly() {
                   </table>
                 </div>
               </div>
-              
+
               {/* 1-CLICK DYNAMIC POST-OP WHATSAPP CARE INSTRUCTIONS DISPATCHER */}
               <div className="rounded-2xl border-2 border-amber-400 bg-amber-50/80 p-4 shadow-sm space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2691,26 +2686,24 @@ function WorkdoneClientOnly() {
                         key={t.key}
                         type="button"
                         onClick={() => setSelectedPostOpKey(t.key)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                          selectedPostOpKey === t.key
+                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${selectedPostOpKey === t.key
                             ? "bg-amber-600 text-white shadow-xs font-extrabold"
                             : "text-amber-900 hover:bg-amber-50"
-                        }`}
+                          }`}
                       >
                         {t.title}
                       </button>
                     ))}
-                    
+
                     {/* Manual Dropdown for all remaining post-op templates */}
                     {postOpTemplates.length > 3 && (
                       <select
                         value={selectedPostOpKey}
                         onChange={(e) => setSelectedPostOpKey(e.target.value)}
-                        className={`px-2 py-1.5 rounded-lg text-xs font-bold outline-none cursor-pointer border transition ${
-                          postOpTemplates.findIndex(t => t.key === selectedPostOpKey) >= 3
+                        className={`px-2 py-1.5 rounded-lg text-xs font-bold outline-none cursor-pointer border transition ${postOpTemplates.findIndex(t => t.key === selectedPostOpKey) >= 3
                             ? "bg-amber-600 text-white border-amber-600"
                             : "bg-white text-amber-900 border-amber-200 hover:bg-amber-50"
-                        }`}
+                          }`}
                       >
                         <option value="" disabled>More Instructions...</option>
                         {postOpTemplates.map(t => (
@@ -2730,7 +2723,7 @@ function WorkdoneClientOnly() {
                   </button>
                 </div>
               </div>
-              
+
               {/* Treatment Status Section */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
                 <div>
@@ -2743,11 +2736,10 @@ function WorkdoneClientOnly() {
                   <button
                     type="button"
                     onClick={() => setTreatmentStatus("Pending")}
-                    className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${
-                      treatmentStatus === "Pending"
+                    className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${treatmentStatus === "Pending"
                         ? "bg-amber-500 text-white border-amber-600 shadow-xs"
                         : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     Treatment Pending
                   </button>
@@ -2778,16 +2770,16 @@ function WorkdoneClientOnly() {
                             if (activeEpId) {
                               const rawEps = localStorage.getItem("clinic_episodes_data");
                               const eps = rawEps ? JSON.parse(rawEps) : [];
-                              const updated = eps.map((ep: any) => 
+                              const updated = eps.map((ep: any) =>
                                 ep.id === activeEpId ? { ...ep, status: "Closed" } : ep
                               );
                               localStorage.setItem("clinic_episodes_data", JSON.stringify(updated));
-                              
+
                               const targetEp = updated.find((ep: any) => ep.id === activeEpId);
                               if (targetEp && typeof upsertEpisodeToCloud === "function") {
                                 upsertEpisodeToCloud(targetEp);
                               }
-                              
+
                               if (typeof setActiveEpisodeId === "function") {
                                 setActiveEpisodeId(null);
                               }
@@ -2800,11 +2792,10 @@ function WorkdoneClientOnly() {
                         }
                       }
                     }}
-                    className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${
-                      treatmentStatus === "Completed"
+                    className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${treatmentStatus === "Completed"
                         ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
                         : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                    }`}
+                      }`}
                   >
                     Total Treatment Completed
                   </button>
@@ -2825,7 +2816,7 @@ function WorkdoneClientOnly() {
                 <ArrowLeft className="size-3.5" />
                 Back to Treatment Plan
               </button>
-              
+
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
@@ -2834,39 +2825,39 @@ function WorkdoneClientOnly() {
                 >
                   Cancel
                 </button>
-                
+
                 {(() => {
-                   const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-                   const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
-                   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
-                   
-                   if (!isHistoricalReadOnly) {
-                     return (
-                       <>
-                         <button
-                           type="button"
-                           onClick={() => handleSaveWorkdone(false)}
-                           className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
-                         >
-                           <Save className="size-3.5" />
-                           Save Workdone
-                         </button>
-                         <button
-                           type="button"
-                           onClick={() => handleSaveWorkdone(true)}
-                           className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
-                         >
-                           Save & Proceed to Billing →
-                         </button>
-                       </>
-                     );
-                   }
-                   return (
-                     <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
-                       <FolderOpen className="size-4" />
-                       Record Locked (Historical Archive)
-                     </div>
-                   );
+                  const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+                  const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
+                  const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
+
+                  if (!isHistoricalReadOnly) {
+                    return (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveWorkdone(false)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                        >
+                          <Save className="size-3.5" />
+                          Save Workdone
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleSaveWorkdone(true)}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                        >
+                          Save & Proceed to Billing →
+                        </button>
+                      </>
+                    );
+                  }
+                  return (
+                    <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
+                      <FolderOpen className="size-4" />
+                      Record Locked (Historical Archive)
+                    </div>
+                  );
                 })()}
               </div>
             </div>
@@ -2887,10 +2878,10 @@ function WorkdoneClientOnly() {
               workLogRows.map((row, i) =>
                 i === lastIdx
                   ? {
-                      ...row,
-                      nextAppointmentDate: newAppt.date,
-                      nextAppointmentSlot: newAppt.timeSlot,
-                    }
+                    ...row,
+                    nextAppointmentDate: newAppt.date,
+                    nextAppointmentSlot: newAppt.timeSlot,
+                  }
                   : row
               )
             );
@@ -2957,16 +2948,16 @@ function WorkdoneClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
-            
+
             <div id="printable-workdone-log" className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4 shadow-xs print:shadow-none print:border-none">
               <div className="text-center pb-3 border-b border-slate-100">
                 <h1 className="font-extrabold text-base sm:text-lg">डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर</h1>
                 <p className="text-[10px] text-slate-500">वरद हाईट्स, तथागत चौकाजवळ, अंबाजोगाई · मो: ९०६७८०१३३३</p>
                 <p className="text-xs font-bold text-indigo-700 mt-1 uppercase">
-                    Clinical Treatment Record
+                  Clinical Treatment Record
                 </p>
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
                 <div>
                   <p className="text-[10px] font-bold text-slate-500 uppercase">Patient Name:</p>
@@ -2983,11 +2974,11 @@ function WorkdoneClientOnly() {
               </div>
 
               {viewingRecord.toothNo && (
-                 <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 flex items-center gap-2">
-                   <Grid className="size-4 text-blue-600" />
-                   <span className="font-bold text-slate-700">Treated Tooth / Site:</span>
-                   <span className="font-mono font-extrabold text-blue-700">#{viewingRecord.toothNo}</span>
-                 </div>
+                <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 flex items-center gap-2">
+                  <Grid className="size-4 text-blue-600" />
+                  <span className="font-bold text-slate-700">Treated Tooth / Site:</span>
+                  <span className="font-mono font-extrabold text-blue-700">#{viewingRecord.toothNo}</span>
+                </div>
               )}
 
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
@@ -2999,8 +2990,8 @@ function WorkdoneClientOnly() {
                 <div>
                   <p className="text-[10px] font-bold text-slate-500 uppercase">Next Scheduled Appointment</p>
                   <p className="font-bold text-indigo-700">
-                    {viewingRecord.nextAppointmentDate 
-                      ? `${viewingRecord.nextAppointmentDate} at ${viewingRecord.nextAppointmentSlot || "10:00 AM"}` 
+                    {viewingRecord.nextAppointmentDate
+                      ? `${viewingRecord.nextAppointmentDate} at ${viewingRecord.nextAppointmentSlot || "10:00 AM"}`
                       : "Not Scheduled / As Advised"}
                   </p>
                 </div>
@@ -3011,10 +3002,10 @@ function WorkdoneClientOnly() {
                   </p>
                 </div>
               </div>
-              
+
               <div className="pt-6 text-right">
-                 <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
-                 <p className="text-xs font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
+                <p className="text-xs font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
 
