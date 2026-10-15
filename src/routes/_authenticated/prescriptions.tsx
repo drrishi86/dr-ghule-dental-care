@@ -52,6 +52,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
+import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   component: PrescriptionsPage,
@@ -216,6 +217,8 @@ export function PrescriptionsPage() {
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
+  const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
+  const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
   const [printLayoutPreset, setPrintLayoutPreset] = useState<"a4" | "a5_thermal">("a4");
 
   const [patientWeights, setPatientWeights] = useState<Record<string, string>>(() => {
@@ -408,7 +411,7 @@ export function PrescriptionsPage() {
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
       let patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
       let activeEp = patEps.find(e => e.status === "Active");
-      
+
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
       }
@@ -430,7 +433,7 @@ export function PrescriptionsPage() {
           if (typeof upsertEpisodeToCloud === "function") {
             upsertEpisodeToCloud(new1stVisitEp);
           }
-        } catch {}
+        } catch { }
         activeEp = new1stVisitEp;
       }
 
@@ -438,7 +441,7 @@ export function PrescriptionsPage() {
         setCurrentEpisodeId(activeEp.id);
         if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
       }
-      
+
       const existingTodayId = (typeof getSameDayRecordId === "function")
         ? getSameDayRecordId(currentRxs, pId)
         : getSameDayPrescriptionIdFallback(currentRxs, pId);
@@ -1113,12 +1116,32 @@ export function PrescriptionsPage() {
                             setViewingRx(rx);
                             setTimeout(() => window.print(), 200);
                           }}
-                          onShare={() => sendPrescriptionWhatsApp(rx)}
+                          onShare={() => {
+                            const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
+                            let targetPat = safePts.find(
+                              (p) => String(p.id) === String(rx.patientId) ||
+                                (rx.patientId && String(p.registrationId) === String(rx.patientId))
+                            );
+
+                            if (!targetPat) {
+                              targetPat = {
+                                id: rx.patientId || `pat_${Date.now()}`,
+                                name: rx.patientName || "Patient",
+                                registrationId: rx.registrationId || "—",
+                                mobile: "",
+                              } as Patient;
+                            }
+
+                            setActivePatientId(targetPat.id);
+                            localStorage.setItem("clinic_active_patient_id", targetPat.id);
+                            setUniversalWaPatient(targetPat);
+                            setIsUniversalWaOpen(true);
+                          }}
                           onDelete={() => handleDeletePrescription(rx.id)}
                           viewTitle="View / Print Rx Slip"
                           editTitle="Edit Prescription"
                           printTitle="Print Rx"
-                          shareTitle="Share Rx via WhatsApp"
+                          shareTitle="Open WhatsApp Hub"
                           deleteTitle="Delete Rx"
                           deleteDescription={`Deleting prescription for ${pat?.name || rx.patientName || "Patient"} (${rx.date}) is restricted to the clinic owner. Please enter administrator password:`}
                         />
@@ -1966,6 +1989,15 @@ export function PrescriptionsPage() {
           </div>
         </div>
       )}
+      {/* Central Universal WhatsApp Dispatch Hub */}
+      <UniversalWhatsAppHub
+        isOpen={isUniversalWaOpen}
+        onClose={() => {
+          setIsUniversalWaOpen(false);
+          setUniversalWaPatient(null);
+        }}
+        patient={universalWaPatient}
+      />
     </div>
   );
 }
