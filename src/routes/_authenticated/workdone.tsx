@@ -758,7 +758,18 @@ function WorkdoneClientOnly() {
       const recordId = editingRecordId || `wd_${Date.now()}`;
       const latestRow = rowsToSave[rowsToSave.length - 1];
       const aggregatedToothNos = Array.from(new Set(rowsToSave.map(r => r.toothNo).filter(Boolean))).join(", ");
-      
+      let safeEpId = currentEpisodeId;
+    if (!safeEpId && Array.isArray(episodes)) {
+      const patEps = episodes.filter((e) => String(e.patientId) === String(patId));
+      const activeEp = patEps.find((e) => e.status === "Active") || patEps[0];
+      if (activeEp) {
+        safeEpId = activeEp.id;
+      }
+    }
+
+    const newRecord: WorkdoneItem = {
+      id: recordId,
+      episodeId: safeEpId || undefined,
       const newRecord: WorkdoneItem = {
         id: recordId, episodeId: currentEpisodeId || undefined, patientId: patId, patientName: pat.name, registrationId: pat.registrationId, date: latestRow.date || todayIso, toothNo: aggregatedToothNos, procedureDone: combinedProcedures || "Clinical procedure performed", nextAppointmentDate: latestRow.nextAppointmentDate || undefined, nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined, status: treatmentStatus,
       };
@@ -769,7 +780,7 @@ function WorkdoneClientOnly() {
       setWorkdoneRecords(updatedList); localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updatedList));
       
       await supabase.from("workdone").upsert({
-        id: recordId, episode_id: currentEpisodeId || null, patient_id: patId, patient_name: pat.name, registration_id: pat.registrationId, date: newRecord.date, procedure_done: newRecord.procedureDone, tooth_no: newRecord.toothNo || "General", clinical_notes: combinedProcedures, next_appointment_date: newRecord.nextAppointmentDate || "", next_appointment_slot: newRecord.nextAppointmentSlot || "", status: treatmentStatus, performed_by: "Dr. Hrishikesh Ghule",
+        id: recordId, episode_id: safeEpId || null, patient_id: patId, patient_name: pat.name, registration_id: pat.registrationId, date: newRecord.date, procedure_done: newRecord.procedureDone, tooth_no: newRecord.toothNo || "General", clinical_notes: combinedProcedures, next_appointment_date: newRecord.nextAppointmentDate || "", next_appointment_slot: newRecord.nextAppointmentSlot || "", status: treatmentStatus, performed_by: "Dr. Hrishikesh Ghule",
       });
       
       setActivePatientId(patId); localStorage.setItem("clinic_active_patient_id", patId);
