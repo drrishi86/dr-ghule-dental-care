@@ -1531,17 +1531,28 @@ function BillingClientOnly() {
                           <button
                             type="button"
                             onClick={() => {
-                              const targetPat = Array.isArray(patients)
-                                ? patients.find((p) => p && String(p.id) === String(bill.patientId))
-                                : undefined;
-                              if (targetPat) {
-                                setActivePatientId(targetPat.id);
-                                localStorage.setItem("clinic_active_patient_id", targetPat.id);
-                                setUniversalWaPatient(targetPat);
-                                setIsUniversalWaOpen(true);
-                              } else {
-                                alert("Patient profile not found.");
+                              const safePatients = Array.isArray(patients) ? patients.filter(Boolean) : [];
+                              
+                              // १. आधी ID नुसार शोधणे, २. मग Reg ID नुसार शोधणे
+                              let targetPat = safePatients.find(
+                                (p) => String(p.id) === String(bill.patientId) || 
+                                       (bill.registrationId && String(p.registrationId) === String(bill.registrationId))
+                              );
+
+                              // ३. जर तरीही नसेल, तर बिलातील डेटावरून इन्स्टंट व्हॅलिड प्रोफाईल तयार करणे
+                              if (!targetPat) {
+                                targetPat = {
+                                  id: bill.patientId || `pat_${Date.now()}`,
+                                  name: bill.patientName || "Patient",
+                                  registrationId: bill.registrationId || "—",
+                                  mobile: (bill as any).mobile || "",
+                                } as Patient;
                               }
+
+                              setActivePatientId(targetPat.id);
+                              localStorage.setItem("clinic_active_patient_id", targetPat.id);
+                              setUniversalWaPatient(targetPat);
+                              setIsUniversalWaOpen(true);
                             }}
                             title="Open Centralized WhatsApp Dispatch Hub"
                             className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer shadow-2xs hover:scale-105"
