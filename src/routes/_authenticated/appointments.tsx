@@ -139,7 +139,7 @@ export function AppointmentsPage() {
     const saved = localStorage.getItem(BLOCKED_DATES_STORAGE_KEY);
     return saved ? JSON.parse(saved) : [];
   });
-  
+
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] = useState(false);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
@@ -152,7 +152,7 @@ export function AppointmentsPage() {
   // Central Universal WhatsApp Hub State
   const [hubPatient, setHubPatient] = useState<Patient | null>(null);
   const [isHubOpen, setIsHubOpen] = useState(false);
-  
+
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
   const [patientSearchTerm, setPatientSearchTerm] = useState("");
   const [bookDate, setBookDate] = useState(new Date().toISOString().split("T")[0]);
@@ -160,14 +160,14 @@ export function AppointmentsPage() {
   const [bookVisitType, setBookVisitType] = useState("Consultation / Check-up");
   const [bookDoctor, setBookDoctor] = useState(DOCTOR_OPTIONS[0]);
   const [bookNotes, setBookNotes] = useState("");
-  
+
   const [targetRescheduleApp, setTargetRescheduleApp] = useState<AppointmentItem | null>(null);
   const [rescheduleSearchTerm, setRescheduleSearchTerm] = useState("");
-  
+
   const [blockFromDate, setBlockFromDate] = useState(new Date().toISOString().split("T")[0]);
   const [blockToDate, setBlockToDate] = useState(new Date().toISOString().split("T")[0]);
   const [blockReason, setBlockReason] = useState("");
-  
+
   const [searchFilter, setSearchFilter] = useState("");
   const [recallFilter, setRecallFilter] = useState<"all" | "dueToday" | "upcoming" | "overdue">("all");
 
@@ -248,7 +248,7 @@ export function AppointmentsPage() {
   }, []);
 
   const activePatient: Patient | undefined = patients.find((p) => String(p.id) === String(selectedPatientId));
-  
+
   const isDateBlocked = (dateStr: string) => {
     return blockedDates.some((b) => dateStr >= b.fromDate && dateStr <= b.toDate);
   };
@@ -273,7 +273,7 @@ export function AppointmentsPage() {
   }, []);
 
   const toggleTimeSlot = (slot: string) => {
-    setBookTimeSlots((prev) => 
+    setBookTimeSlots((prev) =>
       prev.includes(slot) ? prev.filter((s) => s !== slot) : [...prev, slot].sort((a, b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b))
     );
   };
@@ -386,7 +386,7 @@ export function AppointmentsPage() {
       return;
     }
     const sortedSlots = [...bookTimeSlots].sort((a, b) => TIME_SLOTS_30MIN.indexOf(a) - TIME_SLOTS_30MIN.indexOf(b));
-    
+
     const updatedApp: any = {
       ...targetRescheduleApp,
       date: bookDate,
@@ -403,7 +403,7 @@ export function AppointmentsPage() {
     }));
     let finalApps = appointments.map((a) => (a.id === updatedApp.id ? updatedApp : a));
     finalApps = [...finalApps, ...extraApps];
-    
+
     setAppointments(finalApps);
     setIsRescheduleModalOpen(false);
     const patId = targetRescheduleApp.patientId;
@@ -776,11 +776,10 @@ export function AppointmentsPage() {
             <button
               type="button"
               onClick={() => setActiveTab("calendar")}
-              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                activeTab === "calendar"
+              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === "calendar"
                   ? "bg-white text-blue-700 shadow-xs font-extrabold"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               <Calendar className="size-3.5" />
               <span>Appointment Calendar</span>
@@ -788,11 +787,10 @@ export function AppointmentsPage() {
             <button
               type="button"
               onClick={() => setActiveTab("recallHub")}
-              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                activeTab === "recallHub"
+              className={`rounded-lg px-4 py-1.5 text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${activeTab === "recallHub"
                   ? "bg-white text-blue-700 shadow-xs font-extrabold"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               <Bell className="size-3.5 text-amber-500" />
               <span>2. Due for Recall & Follow-ups</span>
@@ -813,11 +811,10 @@ export function AppointmentsPage() {
                   key={view}
                   type="button"
                   onClick={() => setCalendarView(view)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition-all cursor-pointer ${
-                    calendarView === view
+                  className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition-all cursor-pointer ${calendarView === view
                       ? "bg-white text-blue-700 shadow-xs font-extrabold"
                       : "text-slate-600 hover:text-slate-900"
-                  }`}
+                    }`}
                 >
                   {view}
                 </button>
@@ -844,18 +841,16 @@ export function AppointmentsPage() {
             <button
               type="button"
               onClick={() => setRecallFilter("all")}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer ${
-                recallFilter === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer ${recallFilter === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                }`}
             >
               All Recalls ({harvestedRecalls.length})
             </button>
             <button
               type="button"
               onClick={() => setRecallFilter("dueToday")}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${
-                recallFilter === "dueToday" ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"
-              }`}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${recallFilter === "dueToday" ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"
+                }`}
             >
               <Clock className="size-3" />
               <span>Today ({dueTodayRecalls.length})</span>
@@ -863,9 +858,8 @@ export function AppointmentsPage() {
             <button
               type="button"
               onClick={() => setRecallFilter("upcoming")}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${
-                recallFilter === "upcoming" ? "bg-emerald-600 text-white" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-              }`}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${recallFilter === "upcoming" ? "bg-emerald-600 text-white" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                }`}
             >
               <Hourglass className="size-3" />
               <span>Next 7 Days ({upcomingWeekRecalls.length})</span>
@@ -873,9 +867,8 @@ export function AppointmentsPage() {
             <button
               type="button"
               onClick={() => setRecallFilter("overdue")}
-              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${
-                recallFilter === "overdue" ? "bg-rose-600 text-white font-black" : "bg-rose-50 text-rose-700 hover:bg-rose-100"
-              }`}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs transition cursor-pointer flex items-center gap-1 ${recallFilter === "overdue" ? "bg-rose-600 text-white font-black" : "bg-rose-50 text-rose-700 hover:bg-rose-100"
+                }`}
             >
               <UserX className="size-3" />
               <span>Overdue ({overdueRecalls.length})</span>
@@ -953,11 +946,10 @@ export function AppointmentsPage() {
                               <div>
                                 <div className="flex items-center gap-2">
                                   <p className="font-bold text-slate-900 text-xs sm:text-sm">{app.patientName}</p>
-                                  <span className={`rounded-md text-[9px] px-1.5 py-0.5 font-bold border ${
-                                    app.status === "Confirmed" ? "bg-emerald-100 text-emerald-800 border-emerald-200" :
-                                    app.status === "Completed" ? "bg-blue-100 text-blue-800 border-blue-200" :
-                                    "bg-amber-100 text-amber-800 border-amber-200"
-                                  }`}>
+                                  <span className={`rounded-md text-[9px] px-1.5 py-0.5 font-bold border ${app.status === "Confirmed" ? "bg-emerald-100 text-emerald-800 border-emerald-200" :
+                                      app.status === "Completed" ? "bg-blue-100 text-blue-800 border-blue-200" :
+                                        "bg-amber-100 text-amber-800 border-amber-200"
+                                    }`}>
                                     {app.status}
                                   </span>
                                   <span className="rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[9px] px-1.5 py-0.5 font-bold">
@@ -1067,13 +1059,12 @@ export function AppointmentsPage() {
                   return (
                     <div
                       key={dateStr}
-                      className={`rounded-2xl border p-3 flex flex-col min-h-[250px] shadow-2xs transition-all duration-200 hover:-translate-y-1 ${
-                        isToday
+                      className={`rounded-2xl border p-3 flex flex-col min-h-[250px] shadow-2xs transition-all duration-200 hover:-translate-y-1 ${isToday
                           ? "border-blue-400 border-t-4 border-t-blue-600 bg-gradient-to-b from-blue-50/70 via-white to-white shadow-xs ring-1 ring-blue-200"
                           : blocked
-                          ? "border-rose-200 border-t-4 border-t-rose-400 bg-rose-50/30"
-                          : `border-slate-200/90 border-t-4 border-t-slate-300 bg-gradient-to-b ${colPastelGradients[i % 7]} hover:border-slate-300`
-                      }`}
+                            ? "border-rose-200 border-t-4 border-t-rose-400 bg-rose-50/30"
+                            : `border-slate-200/90 border-t-4 border-t-slate-300 bg-gradient-to-b ${colPastelGradients[i % 7]} hover:border-slate-300`
+                        }`}
                     >
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                         <span className="font-extrabold text-xs uppercase tracking-wider text-slate-600">{dayName}</span>
@@ -1166,13 +1157,12 @@ export function AppointmentsPage() {
                     <div
                       key={cell.dateStr}
                       onClick={() => openBookModal(cell.dateStr)}
-                      className={`h-24 p-2 rounded-xl border flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-2xs ${
-                        isToday
+                      className={`h-24 p-2 rounded-xl border flex flex-col justify-between cursor-pointer transition-all duration-200 hover:-translate-y-0.5 shadow-2xs ${isToday
                           ? "border-blue-400 bg-blue-50/50 font-bold"
                           : blocked
-                          ? "border-rose-200 bg-rose-50/30"
-                          : "border-slate-200/90 bg-white hover:border-sky-300 hover:shadow-xs"
-                      }`}
+                            ? "border-rose-200 bg-rose-50/30"
+                            : "border-slate-200/90 bg-white hover:border-sky-300 hover:shadow-xs"
+                        }`}
                     >
                       <div className="flex justify-between items-center text-xs">
                         <span className={`font-mono font-bold ${isToday ? "text-blue-600" : "text-slate-800"}`}>
@@ -1248,13 +1238,12 @@ export function AppointmentsPage() {
                     return (
                       <tr
                         key={r.id}
-                        className={`transition-colors ${
-                          isOverdue
+                        className={`transition-colors ${isOverdue
                             ? "bg-rose-50/40 hover:bg-rose-50/70"
                             : isToday
-                            ? "bg-blue-50/30 hover:bg-blue-50/60"
-                            : "hover:bg-slate-50/80"
-                        }`}
+                              ? "bg-blue-50/30 hover:bg-blue-50/60"
+                              : "hover:bg-slate-50/80"
+                          }`}
                       >
                         <td className="px-4 py-3.5 font-mono font-bold whitespace-nowrap">
                           {isOverdue ? (
@@ -1292,13 +1281,12 @@ export function AppointmentsPage() {
                         </td>
                         <td className="px-4 py-3.5">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                              r.status === "Completed"
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${r.status === "Completed"
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : isOverdue
-                                ? "bg-rose-100 text-rose-800 border border-rose-300"
-                                : "bg-amber-50 text-amber-700 border border-amber-200"
-                            }`}
+                                  ? "bg-rose-100 text-rose-800 border border-rose-300"
+                                  : "bg-amber-50 text-amber-700 border border-amber-200"
+                              }`}
                           >
                             {r.status === "Completed" ? "Visited ✓" : isOverdue ? "Overdue" : "Pending"}
                           </span>
@@ -1326,11 +1314,10 @@ export function AppointmentsPage() {
                               type="button"
                               onClick={() => handleToggleRecallStatus(r)}
                               title={r.status === "Completed" ? "Revert to Pending" : "Mark Visited"}
-                              className={`p-1.5 rounded-lg transition cursor-pointer ${
-                                r.status === "Completed"
+                              className={`p-1.5 rounded-lg transition cursor-pointer ${r.status === "Completed"
                                   ? "bg-slate-100 text-slate-600 hover:bg-slate-200"
                                   : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
-                              }`}
+                                }`}
                             >
                               <CheckCircle className="size-3.5" />
                             </button>
@@ -1498,13 +1485,12 @@ export function AppointmentsPage() {
                             type="button"
                             disabled={isOccupied}
                             onClick={() => toggleTimeSlot(slot)}
-                            className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
-                              isSelected
+                            className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${isSelected
                                 ? "bg-primary text-primary-foreground border-primary shadow-xs scale-105 z-10"
                                 : isOccupied
-                                ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
-                                : "bg-background border-border text-foreground hover:border-primary"
-                            }`}
+                                  ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
+                                  : "bg-background border-border text-foreground hover:border-primary"
+                              }`}
                             title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
@@ -1528,13 +1514,12 @@ export function AppointmentsPage() {
                             type="button"
                             disabled={isOccupied}
                             onClick={() => toggleTimeSlot(slot)}
-                            className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
-                              isSelected
+                            className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${isSelected
                                 ? "bg-primary text-primary-foreground border-primary shadow-xs scale-105 z-10"
                                 : isOccupied
-                                ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
-                                : "bg-background border-border text-foreground hover:border-primary"
-                            }`}
+                                  ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
+                                  : "bg-background border-border text-foreground hover:border-primary"
+                              }`}
                             title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
@@ -1558,13 +1543,12 @@ export function AppointmentsPage() {
                             type="button"
                             disabled={isOccupied}
                             onClick={() => toggleTimeSlot(slot)}
-                            className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
-                              isSelected
+                            className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${isSelected
                                 ? "bg-primary text-primary-foreground border-primary shadow-xs scale-105 z-10"
                                 : isOccupied
-                                ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
-                                : "bg-background border-border text-foreground hover:border-primary"
-                            }`}
+                                  ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
+                                  : "bg-background border-border text-foreground hover:border-primary"
+                              }`}
                             title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                           >
                             <span>{slot}</span>
@@ -1754,13 +1738,12 @@ export function AppointmentsPage() {
                                 type="button"
                                 disabled={isOccupied}
                                 onClick={() => toggleTimeSlot(slot)}
-                                className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
-                                  isSelected
+                                className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${isSelected
                                     ? "bg-amber-600 text-white border-amber-600 shadow-xs scale-105 z-10"
                                     : isOccupied
-                                    ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
-                                    : "bg-background border-border text-foreground hover:border-amber-500"
-                                }`}
+                                      ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
+                                      : "bg-background border-border text-foreground hover:border-amber-500"
+                                  }`}
                                 title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
@@ -1784,13 +1767,12 @@ export function AppointmentsPage() {
                                 type="button"
                                 disabled={isOccupied}
                                 onClick={() => toggleTimeSlot(slot)}
-                                className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
-                                  isSelected
+                                className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${isSelected
                                     ? "bg-amber-600 text-white border-amber-600 shadow-xs scale-105 z-10"
                                     : isOccupied
-                                    ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
-                                    : "bg-background border-border text-foreground hover:border-amber-500"
-                                }`}
+                                      ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
+                                      : "bg-background border-border text-foreground hover:border-amber-500"
+                                  }`}
                                 title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
@@ -1814,13 +1796,12 @@ export function AppointmentsPage() {
                                 type="button"
                                 disabled={isOccupied}
                                 onClick={() => toggleTimeSlot(slot)}
-                                className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${
-                                  isSelected
+                                className={`py-1.5 px-0.5 flex flex-col items-center justify-center rounded-lg text-center font-mono text-[10px] font-bold border transition-all cursor-pointer ${isSelected
                                     ? "bg-amber-600 text-white border-amber-600 shadow-xs scale-105 z-10"
                                     : isOccupied
-                                    ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
-                                    : "bg-background border-border text-foreground hover:border-amber-500"
-                                }`}
+                                      ? "bg-amber-50 border-amber-300 text-amber-900 opacity-80 cursor-not-allowed"
+                                      : "bg-background border-border text-foreground hover:border-amber-500"
+                                  }`}
                                 title={isOccupied ? `Occupied by another procedure/appointment for ${bookDoctor}` : slot}
                               >
                                 <span>{slot}</span>
@@ -1952,7 +1933,7 @@ export function AppointmentsPage() {
               <p><span className="text-muted-foreground">Time Slot:</span> <span className="font-mono font-bold text-primary">{viewingAppointment.timeSlot}</span></p>
               <p><span className="text-muted-foreground">Purpose:</span> <span>{viewingAppointment.visitType}</span></p>
               <p><span className="text-muted-foreground">Assigned Doctor:</span> <span className="font-bold text-slate-800">{viewingAppointment.assignedDoctor || "Dr. Hrishikesh Ghule"}</span></p>
-              
+
               <div className="flex items-center justify-between pt-1">
                 <span className="text-muted-foreground">Status:</span>
                 <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
@@ -1961,17 +1942,16 @@ export function AppointmentsPage() {
                       key={st}
                       type="button"
                       onClick={() => handleQuickStatusChange(viewingAppointment, st)}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer ${
-                        viewingAppointment.status === st
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition cursor-pointer ${viewingAppointment.status === st
                           ? st === "Completed"
                             ? "bg-blue-600 text-white shadow-2xs"
                             : st === "Confirmed"
-                            ? "bg-emerald-600 text-white shadow-2xs"
-                            : st === "Cancelled"
-                            ? "bg-rose-600 text-white shadow-2xs"
-                            : "bg-amber-600 text-white shadow-2xs"
+                              ? "bg-emerald-600 text-white shadow-2xs"
+                              : st === "Cancelled"
+                                ? "bg-rose-600 text-white shadow-2xs"
+                                : "bg-amber-600 text-white shadow-2xs"
                           : "text-slate-600 hover:text-slate-900"
-                      }`}
+                        }`}
                     >
                       {st}
                     </button>
@@ -1982,7 +1962,7 @@ export function AppointmentsPage() {
                 <p><span className="text-muted-foreground">Notes:</span> <span>{viewingAppointment.notes}</span></p>
               )}
             </div>
-            
+
             <div className="flex flex-col gap-2 pt-2 border-t border-border mt-2">
               {/* ✅ विखुरलेली Confirm/Cancel बटणे काढून एकच Central Hub बटण */}
               <div>
