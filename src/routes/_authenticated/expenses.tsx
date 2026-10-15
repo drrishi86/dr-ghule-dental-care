@@ -198,16 +198,24 @@ export function ExpensesView() {
           }));
           setStaffList(formattedStaff);
           localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(formattedStaff));
+          // Sync Owner Master Password directly from Supabase settings
+          const { data: pwdData } = await supabase
+            .from("clinic_settings")
+            .select("value")
+            .eq("key", "admin_password")
+            .maybeSingle();
+          if (pwdData && typeof pwdData.value === "string") {
+            localStorage.setItem("clinic_admin_password", pwdData.value);
+          }
+        } catch (e) {
+          console.error("Cloud expenses sync error:", e);
+        } finally {
+          setLoading(false);
         }
-      } catch (e) {
-        console.error("Cloud expenses sync error:", e);
-      } finally {
-        setLoading(false);
       }
-    }
 
     loadCloudExpensesData();
-  }, []);
+    }, []);
 
   const categories = [
     "All",
@@ -405,13 +413,25 @@ export function ExpensesView() {
   };
 
   const confirmDelete = async () => {
-  const activeAdminPassword = 
-    localStorage.getItem("clinic_admin_password") || "ADMIN123";
+    let activeAdminPassword = localStorage.getItem("clinic_admin_password") || "ADMIN123";
+    try {
+      const { data } = await supabase
+        .from("clinic_settings")
+        .select("value")
+        .eq("key", "admin_password")
+        .maybeSingle();
+      if (data?.value && typeof data.value === "string") {
+        activeAdminPassword = data.value;
+        localStorage.setItem("clinic_admin_password", data.value);
+      }
+    } catch (err) {
+      console.warn("Using local admin password fallback:", err);
+    }
 
-  if (adminPasswordInput !== activeAdminPassword) {
-    setPasswordError("Incorrect owner password. Authorization failed.");
-    return;
-  }
+    if (adminPasswordInput !== activeAdminPassword) {
+      setPasswordError("Incorrect owner password. Authorization failed.");
+      return;
+    }
 
     if (deleteTargetId) {
       const updated = expenses.filter((e) => e.id !== deleteTargetId);
@@ -589,31 +609,28 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
           <div className="flex rounded-xl bg-slate-100/80 p-1 text-xs font-bold mt-2 gap-1 border border-slate-200/60">
             <button
               onClick={() => setActiveTab("ledger")}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
-                activeTab === "ledger"
+              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "ledger"
                   ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               Ledger
             </button>
             <button
               onClick={() => setActiveTab("payroll")}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
-                activeTab === "payroll"
+              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "payroll"
                   ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               Payroll
             </button>
             <button
               onClick={() => setActiveTab("staff")}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
-                activeTab === "staff"
+              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "staff"
                   ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
                   : "text-slate-600 hover:text-slate-900"
-              }`}
+                }`}
             >
               Staff ({staffList.length})
             </button>
@@ -628,11 +645,10 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                selectedCategory === cat
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${selectedCategory === cat
                   ? "bg-blue-600 text-white shadow-2xs border border-blue-700"
                   : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900"
-              }`}
+                }`}
             >
               {cat}
             </button>
@@ -716,11 +732,10 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                       </td>
                       <td className="px-4 py-3.5 text-center">
                         <span
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
-                            item.status === "Due"
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${item.status === "Due"
                               ? "bg-amber-50 text-amber-700 border-amber-200"
                               : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          }`}
+                            }`}
                         >
                           {item.status || "Paid"}
                         </span>
