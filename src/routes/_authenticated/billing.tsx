@@ -337,7 +337,6 @@ function BillingClientOnly() {
   const [splitDetails, setSplitDetails] = useState<SplitPaymentDetail>({ cash: 0, upi: 0, card: 0, bank: 0 });
   const [showUpiQr, setShowUpiQr] = useState(false);
   
-  // Fast Collect State
   const [fastCollectBill, setFastCollectBill] = useState<BillRecord | null>(null);
   const [fastCollectAmount, setFastCollectAmount] = useState<number | "">("");
   const [fastCollectMode, setFastCollectMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("UPI");
@@ -568,7 +567,6 @@ function BillingClientOnly() {
       }
     }
     
-    // जर पेशंट आयडी असेल तरच त्याचे रेकॉर्ड्स उघडा
     if (patId && patId.trim() !== "") {
       setSelectedPatientId(patId);
       setActivePatientId(patId);
@@ -607,7 +605,6 @@ function BillingClientOnly() {
       setActiveBillId(null);
       populateBillFormForPatient(patId, null, undefined, undefined, undefined, targetEpId);
     } else {
-      // ✅ १००% गॅरंटीड ब्लँक स्टेट: जेव्हा कोणताही रुग्ण लॉक नसेल
       setSelectedPatientId("");
       setEditingBillNo(null);
       setActiveBillId(null);
@@ -621,58 +618,6 @@ function BillingClientOnly() {
       setIsSplitMode(false);
       setShowUpiQr(false);
       setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
-    }
-    setIsModalOpen(true);
-  };
-    if (patId) {
-      setSelectedPatientId(patId);
-      setActivePatientId(patId);
-      try { localStorage.setItem("clinic_active_patient_id", patId); } catch { }
-      const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-      let patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
-      let activeEp = patEps.find((e) => e.status === "Active");
-      if (!activeEp && patEps.length > 0) {
-        activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
-      }
-      if (!activeEp) {
-        const patObj = patients.find(p => String(p.id) === String(patId));
-        activeEp = {
-          id: `ep_1st_${Date.now()}`,
-          patientId: patId,
-          patientName: patObj?.name || "Patient",
-          startDate: patObj?.createdAt || new Date().toISOString(),
-          chiefComplaint: "1st Visit - Initial Consultation",
-          status: "Active"
-        };
-        const updatedEps = [activeEp, ...safeEps];
-        setEpisodes(updatedEps);
-        localStorage.setItem("clinic_episodes_data", JSON.stringify(updatedEps));
-      }
-      const targetEpId = activeEp ? activeEp.id : null;
-      setCurrentEpisodeId(targetEpId);
-      if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(targetEpId);
-      
-      const safeBills = Array.isArray(currentBills) ? currentBills.filter(Boolean) : [];
-      const existingBill = getActiveOrLatestBillForPatient(safeBills, patId, targetEpId);
-      if (existingBill) {
-        loadExistingBillIntoForm(existingBill);
-        return;
-      }
-      setEditingBillNo(null);
-      setActiveBillId(null);
-      populateBillFormForPatient(patId, null, undefined, undefined, undefined, targetEpId);
-    } else {
-      // ✅ नो पेशंट लॉक: घोस्ट अमाऊंट आणि टाइम मशीन पूर्णपणे ब्लॉक
-      setSelectedPatientId("");
-      setEditingBillNo(null);
-      setActiveBillId(null);
-      setCurrentEpisodeId(null);
-      setConsultationFee(0);
-      setIopaFee(0);
-      setBillDiscount(0);
-      setTreatmentRows([]);
-      setHistoricalReceipts([]);
-      setNewPaymentAmount("");
     }
     setIsModalOpen(true);
   };
@@ -870,7 +815,6 @@ function BillingClientOnly() {
     ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
     : 0;
   
-  // ✅ नो ओव्हरपेमेंट / बफर: शिल्लक रकमेपेक्षा १ रुपयाही जास्त स्वीकारला जाणार नाही
   const maxAllowablePayment = Math.max(0, totalAmount - historicalPaidTotal);
   const paymentTodayNum = Number(newPaymentAmount) || 0;
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
@@ -1010,7 +954,6 @@ function BillingClientOnly() {
         outstanding_balance: newBalDue,
         status: newBalDue === 0 ? "Paid" : "Partial",
       }).eq("id", fastCollectBill.id);
-
       setFastCollectBill(null);
       syncCentralWhatsAppDispatch(fastCollectBill.patientId, newBalDue === 0 ? "cleared_receipt" : "due_reminder");
     } catch (e) {
@@ -1285,7 +1228,6 @@ function BillingClientOnly() {
     return bills.filter((b) => b.date === todayStr).length;
   }, [bills]);
 
-  // ✅ सर्व बिल्स तारीख आणि एपिसोडनुसार सुरक्षित लेजरमध्ये
   const safeFilteredBills = useMemo(() => {
     const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
     const todayStr = new Date().toLocaleDateString("en-IN");
@@ -1324,7 +1266,6 @@ function BillingClientOnly() {
       ? newPaymentDate.split("/").reverse().join("-")
       : String(newPaymentDate || "");
 
-  // Time Machine Safety: रुग्ण सिलेक्टेड असतानाच आणि केवळ क्लोज्ड एपिसोड असेल तरच लॉक दाखवा
   const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
   const activeEp = selectedPatientId ? safeEps.find((e) => e?.id === currentEpisodeId) : null;
   const isHistoricalReadOnly = Boolean(selectedPatientId && activeEp?.status === "Closed");
@@ -1438,15 +1379,10 @@ function BillingClientOnly() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                {/* 1st Column: Serial No. */}
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
-                {/* 2nd Column: Patient Profile */}
                 <th className="px-5 py-3.5 min-w-[200px]">Patient Profile</th>
-                {/* 3rd Column: Episode Summary */}
                 <th className="px-4 py-3.5 min-w-[200px]">Episode Summary</th>
-                {/* 4th Column: Bill No. (Fit to Width, Smaller Font) */}
                 <th className="px-3 py-3.5 w-32 whitespace-nowrap">Bill No</th>
-                {/* Remaining Financial Columns */}
                 <th className="px-4 py-3.5 text-right w-24">Total Cost</th>
                 <th className="px-4 py-3.5 text-right w-24">Paid</th>
                 <th className="px-4 py-3.5 text-right w-24">Balance Due</th>
@@ -1494,12 +1430,10 @@ function BillingClientOnly() {
                       key={bill.id || bill.billNo || (bill as any).bill_no || `bill_key_${index}`}
                       className="hover:bg-slate-50/80 transition-colors"
                     >
-                      {/* 1st Column: Serial No. */}
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
 
-                      {/* 2nd Column: Patient Profile (Avatar Removed, Reg ID below name) */}
                       <td className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="font-extrabold text-slate-900 text-xs sm:text-sm">
@@ -1511,12 +1445,10 @@ function BillingClientOnly() {
                         </div>
                       </td>
 
-                      {/* 3rd Column: Episode Summary */}
                       <td className="px-4 py-3.5 text-[11px] font-medium text-slate-700 max-w-xs truncate" title={episodeSummary}>
                         {episodeSummary}
                       </td>
 
-                      {/* 4th Column: Bill No (Smaller Font, Fit to Width) */}
                       <td className="px-3 py-3.5 font-mono text-[11px] font-bold text-blue-700 whitespace-nowrap">
                         <span className="bg-blue-50 px-2 py-0.5 rounded border border-blue-100 block w-fit">
                           {bill.billNo || (bill as any).bill_no}
@@ -1529,7 +1461,6 @@ function BillingClientOnly() {
                         ₹{totalActuallyPaid}
                       </td>
 
-                      {/* ✅ नो ओव्हरपेमेंट बफर */}
                       <td className="px-4 py-3.5 font-mono text-right font-bold tabular-nums">
                         {currentBalance > 0 ? (
                           <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded border border-rose-100">
@@ -1592,14 +1523,10 @@ function BillingClientOnly() {
                             type="button"
                             onClick={() => {
                               const safePatients = Array.isArray(patients) ? patients.filter(Boolean) : [];
-                              
-                              // १. आधी ID नुसार शोधणे, २. मग Reg ID नुसार शोधणे
                               let targetPat = safePatients.find(
                                 (p) => String(p.id) === String(bill.patientId) || 
                                        (bill.registrationId && String(p.registrationId) === String(bill.registrationId))
                               );
-
-                              // ३. जर तरीही नसेल, तर बिलातील डेटावरून इन्स्टंट व्हॅलिड प्रोफाईल तयार करणे
                               if (!targetPat) {
                                 targetPat = {
                                   id: bill.patientId || `pat_${Date.now()}`,
@@ -1608,7 +1535,6 @@ function BillingClientOnly() {
                                   mobile: (bill as any).mobile || "",
                                 } as Patient;
                               }
-
                               setActivePatientId(targetPat.id);
                               localStorage.setItem("clinic_active_patient_id", targetPat.id);
                               setUniversalWaPatient(targetPat);
@@ -1751,7 +1677,6 @@ function BillingClientOnly() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
-            {/* Time Machine Banner (फक्त आणि फक्त रुग्ण लॉक असताना व तो केस क्लोज्ड असतानाच दिसेल) */}
             {isHistoricalReadOnly && (
               <div className="bg-gradient-to-r from-red-600 via-rose-600 to-red-600 border-b-2 border-red-700 px-4 py-2 flex items-center justify-center gap-2.5 text-white shadow-md shrink-0">
                 <Clock className="size-4 shrink-0 text-white animate-pulse" />
@@ -2321,6 +2246,7 @@ function BillingClientOnly() {
           </div>
         </div>
       )}
+
       {/* Central Universal WhatsApp Dispatch Hub */}
       <UniversalWhatsAppHub
         isOpen={isUniversalWaOpen}
