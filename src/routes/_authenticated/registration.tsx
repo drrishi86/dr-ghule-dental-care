@@ -654,7 +654,8 @@ export function RegistrationPage() {
 
     const consultFee = waiveConsultation ? 0 : consultationFee;
     const iopaTotal = waiveIopa ? 0 : iopaCount * 200;
-    const treatCharges = waiveTreatment ? 0 : treatmentCharges;
+    const syncedCost = editingPatient ? fetchPatientTreatmentPlanCost(editingPatient.id) : 0;
+    const treatCharges = waiveTreatment ? 0 : (editingPatient ? syncedCost : 0);
     const totalCharges = consultFee + iopaTotal + treatCharges;
     let totalPaid = editingPatient ? Number((editingPatient as any).totalPaid || 0) : 0;
     if (!editingPatient && !waiveConsultation && collectConsultationNow && consultFee > 0) {
@@ -1944,34 +1945,23 @@ export function RegistrationPage() {
                       Waive
                     </label>
                   </div>
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${waiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between bg-slate-50 border-slate-200 opacity-80`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
-                      <span className={`font-mono font-extrabold ${waiveTreatment ? 'line-through text-slate-400' : 'text-emerald-600'}`}>₹{treatmentCharges}</span>
+                      <span className="font-mono font-extrabold text-emerald-600">₹{treatmentCharges}</span>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
                         type="number"
-                        min={0}
-                        placeholder="Amt"
+                        readOnly
+                        disabled
                         value={treatmentCharges}
-                        onChange={(e) => setTreatmentCharges(Math.max(0, Number(e.target.value) || 0))}
-                        disabled={waiveTreatment}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-primary"
+                        className="w-full rounded-lg border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-mono font-bold text-slate-500 cursor-not-allowed outline-none"
                       />
                     </div>
-                    <div className="text-[9px] text-emerald-700 mt-1 italic">
-                      Synced from Treatment Plan
+                    <div className="text-[9px] text-emerald-700 mt-1 font-semibold italic">
+                      ✓ Doctor's Treatment Plan मधून आपोआप कॅल्क्युलेट होते
                     </div>
-                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-1 border-t border-slate-100 pt-1.5">
-                      <input
-                        type="checkbox"
-                        checked={waiveTreatment}
-                        onChange={(e) => setWaiveTreatment(e.target.checked)}
-                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
-                      />
-                      Waive
-                    </label>
                   </div>
                 </div>
               </div>
