@@ -150,6 +150,7 @@ export function ExpensesView() {
   }, [staffList]);
 
   // Load live expenses and staff from Supabase cloud on mount
+  // Load live expenses and staff from Supabase cloud on mount
   useEffect(() => {
     async function loadCloudExpensesData() {
       try {
@@ -157,7 +158,6 @@ export function ExpensesView() {
           .from("expenses")
           .select("*")
           .order("created_at", { ascending: false });
-
         if (!expError && cloudExpenses) {
           const formatted: ExpenseEntry[] = cloudExpenses.map((e: any) => ({
             id: e.id,
@@ -181,12 +181,10 @@ export function ExpensesView() {
           setExpenses(raw as ExpenseEntry[]);
           saveLocalExpenses(raw as ExpenseRecord[]);
         }
-
         const { data: cloudStaff, error: staffError } = await supabase
           .from("staff")
           .select("*")
           .order("created_at", { ascending: false });
-
         if (!staffError && cloudStaff && cloudStaff.length > 0) {
           const formattedStaff: StaffMember[] = cloudStaff.map((s: any) => ({
             id: s.id,
@@ -198,24 +196,24 @@ export function ExpensesView() {
           }));
           setStaffList(formattedStaff);
           localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(formattedStaff));
-          // Sync Owner Master Password directly from Supabase settings
-          const { data: pwdData } = await supabase
-            .from("clinic_settings")
-            .select("value")
-            .eq("key", "admin_password")
-            .maybeSingle();
-          if (pwdData && typeof pwdData.value === "string") {
-            localStorage.setItem("clinic_admin_password", pwdData.value);
-          }
-        } catch (e) {
-          console.error("Cloud expenses sync error:", e);
-        } finally {
-          setLoading(false);
         }
-      }
 
+        const { data: pwdData } = await supabase
+          .from("clinic_settings")
+          .select("value")
+          .eq("key", "admin_password")
+          .maybeSingle();
+        if (pwdData && typeof pwdData.value === "string") {
+          localStorage.setItem("clinic_admin_password", pwdData.value);
+        }
+      } catch (e) {
+        console.error("Cloud expenses sync error:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
     loadCloudExpensesData();
-    }, []);
+  }, []);
 
   const categories = [
     "All",
@@ -610,8 +608,8 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
             <button
               onClick={() => setActiveTab("ledger")}
               className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "ledger"
-                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
-                  : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                : "text-slate-600 hover:text-slate-900"
                 }`}
             >
               Ledger
@@ -619,8 +617,8 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
             <button
               onClick={() => setActiveTab("payroll")}
               className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "payroll"
-                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
-                  : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                : "text-slate-600 hover:text-slate-900"
                 }`}
             >
               Payroll
@@ -628,8 +626,8 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
             <button
               onClick={() => setActiveTab("staff")}
               className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "staff"
-                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
-                  : "text-slate-600 hover:text-slate-900"
+                ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                : "text-slate-600 hover:text-slate-900"
                 }`}
             >
               Staff ({staffList.length})
@@ -646,8 +644,8 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
               key={cat}
               onClick={() => setSelectedCategory(cat)}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${selectedCategory === cat
-                  ? "bg-blue-600 text-white shadow-2xs border border-blue-700"
-                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                ? "bg-blue-600 text-white shadow-2xs border border-blue-700"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900"
                 }`}
             >
               {cat}
@@ -733,8 +731,8 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                       <td className="px-4 py-3.5 text-center">
                         <span
                           className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${item.status === "Due"
-                              ? "bg-amber-50 text-amber-700 border-amber-200"
-                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
                             }`}
                         >
                           {item.status || "Paid"}
