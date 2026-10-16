@@ -120,6 +120,7 @@ export const DOCTOR_OPTIONS = [
   "Dr. Ashwini Ghule",
   "Consultant - Oral Surgeon",
   "Consultant - Orthodontist",
+  "Consultant - Implantologist",
   "Consultant - Prosthodontist",
   "Consultant - Pedodontist",
   "Consultant - Periodontist",
@@ -387,6 +388,7 @@ export function AppointmentsPage() {
   };
 
   const checkSlotOverlap = (targetDate: string, slot: string, doctor: string, excludeAppId?: string) => {
+    // १. ज्या डॉक्टरसाठी बुक करत आहोत, त्या ठराविक डॉक्टरची त्याच वेळेत आधीच अपॉइंटमेंट आहे का?
     const appConflict = appointments.some(
       (a) =>
         a.date === targetDate &&
@@ -396,27 +398,30 @@ export function AppointmentsPage() {
         a.id !== excludeAppId
     );
     if (appConflict) return true;
+
+    // २. वर्कडन मधून याच डॉक्टरची आधीच नोंद आहे का?
     const wdConflict = getWorkdoneCollisions.some(
       (w) => w.date === targetDate && w.timeSlot === slot && w.assignedDoctor === doctor
     );
     if (wdConflict) return true;
 
-    // जर बुक करणारा डॉक्टर कन्सल्टंट नसेल, तर कन्सल्टंटच्या आरक्षित स्लॉटमध्ये बुकिंग ब्लॉक करणे
+    // ३. जर निवडलेला डॉक्टर स्वतः एक कन्सल्टंट असेल (उदा. Oral Surgeon),
+    // तर त्याच कन्सल्टंट स्लॉटमध्ये इतर दुसऱ्या कन्सल्टंटची वेळ ओव्हरलॅप होऊ नये
     const isConsultantDoctor = doctor.startsWith("Consultant");
-    if (!isConsultantDoctor) {
-      const cSlotConflict = consultantSlots.some((cs) => {
-        if (cs.dateStr !== targetDate) return false;
-        // कन्सल्टंटची वेळ तपासणे (उदा. 09:00 AM किंवा 05:00 PM च्या स्लॉट्स)
-        const slotHour = parseInt(slot);
-        const isPM = slot.includes("PM");
-        const slot24 = isPM && slotHour !== 12 ? slotHour + 12 : (!isPM && slotHour === 12 ? 0 : slotHour);
-        const [cHour] = cs.startTime.split(":").map(Number);
-        const cEndHour = cHour + Math.ceil(cs.durationMinutes / 60);
-        return slot24 >= cHour && slot24 < cEndHour;
-      });
-      if (cSlotConflict) return true;
+    if (isConsultantDoctor) {
+      const otherConsultantConflict = appointments.some(
+        (a) =>
+          a.date === targetDate &&
+          a.timeSlot === slot &&
+          a.assignedDoctor?.startsWith("Consultant") &&
+          a.assignedDoctor !== doctor &&
+          a.status !== "Cancelled" &&
+          a.id !== excludeAppId
+      );
+      if (otherConsultantConflict) return true;
     }
 
+    // टीप: डॉ. ऋषिकेश घुले किंवा डॉ. अश्विनी घुले यांचे पेशंट्स कन्सल्टंटच्या वेळेतही स्वतंत्र चेअरवर बुक होऊ शकतील
     return false;
   };
 

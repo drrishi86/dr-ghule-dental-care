@@ -344,12 +344,13 @@ function TreatmentPlanClientOnly() {
   ]);
   const [patientPreferredDiscount, setPatientPreferredDiscount] = useState<number>(0);
 
-  // कन्सल्टंट डॉक्टर डिडक्शन स्टेट (Consultant Payout & Direct Expenses)
+  // Consultant Case Breakdown State (% or Fixed + Lab + Material)
   const [isConsultantCase, setIsConsultantCase] = useState(false);
   const [consultantDoctorName, setConsultantDoctorName] = useState("Consultant - Oral Surgeon");
+  const [consultantPayoutType, setConsultantPayoutType] = useState<"percentage" | "fixed">("percentage");
   const [consultantSharePercent, setConsultantSharePercent] = useState<number>(35);
+  const [consultantFixedFee, setConsultantFixedFee] = useState<number>(0);
   const [caseLabCost, setCaseLabCost] = useState<number>(0);
-  const [caseLabName, setCaseLabName] = useState("");
   const [caseMaterialCost, setCaseMaterialCost] = useState<number>(0);
 
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
@@ -1678,40 +1679,66 @@ function TreatmentPlanClientOnly() {
                         className="size-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
                       />
                       <span className="font-bold text-xs text-slate-800">
-                        Consultant Case (Fee & Expense Breakdown)
+                        Consultant Case Breakdown (Fee, Lab & Consumables)
                       </span>
                     </label>
                   </div>
 
                   {isConsultantCase && (
                     <div className="space-y-3 pt-2 border-t border-slate-200">
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Doctor</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                        <div className="sm:col-span-1">
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Consultant</label>
                           <select
                             value={consultantDoctorName}
                             onChange={(e) => setConsultantDoctorName(e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600"
                           >
                             <option value="Consultant - Oral Surgeon">Oral Surgeon</option>
                             <option value="Consultant - Orthodontist">Orthodontist</option>
+                            <option value="Consultant - Implantologist">Implantologist</option>
                             <option value="Consultant - Prosthodontist">Prosthodontist</option>
                             <option value="Consultant - Pedodontist">Pedodontist</option>
                             <option value="Consultant - Periodontist">Periodontist</option>
+                            <option value="Consultant - Oral Medicine">Oral Medicine</option>
                           </select>
                         </div>
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Doctor Share (%)</label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={consultantSharePercent}
-                            onChange={(e) => setConsultantSharePercent(Number(e.target.value) || 0)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
-                          />
+                        <div className="sm:col-span-1">
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Fee Type</label>
+                          <select
+                            value={consultantPayoutType}
+                            onChange={(e) => setConsultantPayoutType(e.target.value as "percentage" | "fixed")}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600"
+                          >
+                            <option value="percentage">Percentage (%)</option>
+                            <option value="fixed">Fixed Amount (₹)</option>
+                          </select>
                         </div>
-                        <div>
+                        <div className="sm:col-span-1">
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                            {consultantPayoutType === "percentage" ? "Share (%)" : "Fee (₹)"}
+                          </label>
+                          {consultantPayoutType === "percentage" ? (
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              value={consultantSharePercent}
+                              onChange={(e) => setConsultantSharePercent(Number(e.target.value) || 0)}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
+                            />
+                          ) : (
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="0"
+                              value={consultantFixedFee === 0 ? "" : consultantFixedFee}
+                              onChange={(e) => setConsultantFixedFee(Number(e.target.value) || 0)}
+                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
+                            />
+                          )}
+                        </div>
+                        <div className="sm:col-span-1">
                           <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lab Cost (₹)</label>
                           <input
                             type="number"
@@ -1722,8 +1749,8 @@ function TreatmentPlanClientOnly() {
                             className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
                           />
                         </div>
-                        <div>
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Material Cost (₹)</label>
+                        <div className="sm:col-span-1">
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Material / Implants (₹)</label>
                           <input
                             type="number"
                             min={0}
@@ -1737,7 +1764,9 @@ function TreatmentPlanClientOnly() {
 
                       {(() => {
                         const targetGross = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
-                        const cFee = (targetGross * consultantSharePercent) / 100;
+                        const cFee = consultantPayoutType === "percentage"
+                          ? (targetGross * consultantSharePercent) / 100
+                          : consultantFixedFee;
                         const totalDirectCosts = cFee + caseLabCost + caseMaterialCost;
                         const clinicNetRetained = Math.max(0, targetGross - totalDirectCosts);
 
@@ -1747,7 +1776,7 @@ function TreatmentPlanClientOnly() {
                               Consultant Pay: <strong className="font-mono text-purple-700">₹{cFee}</strong>
                             </span>
                             <span className="text-slate-600">
-                              Lab & Material: <strong className="font-mono text-amber-700">₹{caseLabCost + caseMaterialCost}</strong>
+                              Lab & Consumables: <strong className="font-mono text-amber-700">₹{caseLabCost + caseMaterialCost}</strong>
                             </span>
                             <span className="font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                               Clinic Net: <strong className="font-mono text-emerald-700">₹{clinicNetRetained}</strong>
