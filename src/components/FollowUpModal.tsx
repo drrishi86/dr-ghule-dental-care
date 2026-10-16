@@ -102,6 +102,11 @@ export function FollowUpModal({
       calculateDate: () => addMonths(1),
       defaultNote: "1-Month clinical follow-up & post-endo review",
     },
+    {
+      label: "+75 Days (Prostho)",
+      calculateDate: () => addDays(75),
+      defaultNote: "Post-extraction bone remodeling review for Implant / Fixed Bridge / Denture",
+    },
   ];
 
   const longTermPresets: RecallPreset[] = [

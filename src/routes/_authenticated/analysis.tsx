@@ -836,70 +836,7 @@ export function AnalysisPage() {
         </div>
       </div>
 
-      {/* 2A. 60-90 DAYS POST-EXTRACTION PROSTHETIC RECALL RADAR */}
-      {postExtractionAlerts.length > 0 && (
-        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/60 p-5 space-y-3.5 shadow-xs">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/80 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="size-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center border border-amber-200 shadow-2xs">
-                <AlertCircle className="size-4.5 text-amber-700" />
-              </div>
-              <div>
-                <h3 className="text-sm font-extrabold text-amber-950 flex items-center gap-2">
-                  <span>Post-Extraction Prosthetic Recall Surveillance (60–90 Days Window)</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white">
-                    {postExtractionAlerts.length} Due for Replacement
-                  </span>
-                </h3>
-                <p className="text-[11px] text-amber-800 font-medium">
-                  Patients whose bone has healed post-extraction. Follow-up for Dental Implants, Bridges, or Dentures to prevent arch collapse.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {postExtractionAlerts.slice(0, 6).map((item) => (
-              <div
-                key={`${item.patientId}_${item.treatedToothNo}`}
-                className="p-3.5 rounded-xl border border-amber-200 bg-white shadow-2xs space-y-2.5 flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-slate-900 text-xs">{item.patientName}</span>
-                    <span
-                      className={`px-2 py-0.5 rounded-md text-[9px] font-black border ${
-                        item.status === "Due"
-                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                          : "bg-amber-50 text-amber-800 border-amber-200"
-                      }`}
-                    >
-                      {item.daysPassed} Days Passed ({item.status})
-                    </span>
-                  </div>
-                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">
-                    ID: {item.registrationId} · Tooth: <strong className="text-blue-700">#{item.treatedToothNo}</strong>
-                  </div>
-                  <div className="text-[10px] text-slate-600 font-semibold mt-1 bg-slate-50 p-1.5 rounded-lg border border-slate-100">
-                    Extracted: {item.extractionDate} → Suggested: {item.suggestedRecallDate}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleSendRecallWhatsApp(item)}
-                  className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-2xs transition cursor-pointer"
-                >
-                  <Sparkles className="size-3.5 text-amber-300" />
-                  <span>Send Prosthetic Recall (WhatsApp)</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 2B. CLINICAL PROCEDURE BREAKDOWN & FINANCIAL REVENUE MATRIX */}
+            {/* 2B. CLINICAL PROCEDURE BREAKDOWN & FINANCIAL REVENUE MATRIX */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs space-y-0">
         <div className="p-4.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>

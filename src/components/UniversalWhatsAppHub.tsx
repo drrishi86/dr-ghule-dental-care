@@ -38,7 +38,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
     try {
       const saved = localStorage.getItem("clinic_wa_dispatch_records");
       if (saved) setDispatchedHistory(JSON.parse(saved));
-    } catch {}
+    } catch { }
   }, [isOpen]);
 
   useEffect(() => {
@@ -78,7 +78,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
     const cleanMobile = currentPatient.mobile.replace(/\D/g, "").slice(-10);
     const encoded = encodeURIComponent(rawMessage.trim());
     const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
-    
+
     recordAutomaticDispatch(typeKey);
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -130,6 +130,9 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
       case "follow_up_wa":
         return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour routine preventive dental review is due. Periodic checkups ensure long-term tooth preservation. Call to book: 📞 ${CLINIC_PHONE}`;
 
+      case "prosthetic_recall":
+        return `*${CLINIC_NAME}*\n*दात पुनर्रचना व फॉलो-अप सल्लामसलत*\n\nप्रिय *${name}* (${regId}),\nआपल्या दाताचे निर्जंतुकीकरण व दात काढण्याची शस्त्रक्रिया होऊन २ ते ३ महिने पूर्ण झाले आहेत. ✅\n\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे बरी झाली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे, चावण्यास अडचण व हाड झिजणे अशा समस्या उद्भवू शकतात.\n\n📍 ${CLINIC_ADDRESS}\n📞 तपासणी व अपॉइंटमेंटसाठी संपर्क: ${CLINIC_PHONE}`;
+
       default:
         return "";
     }
@@ -159,6 +162,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
       { key: "cleared_receipt", label: "Payment Settled", desc: "Settled payment voucher with GST exemption tag" },
     ],
     retention: [
+      { key: "prosthetic_recall", label: "Prosthetic Recall (60-90D)", badge: "High Value", desc: "Sent 2-3 months post-extraction for Implants/Bridge" },
       { key: "google_review", label: "Google 5-Star Review", badge: "Mandatory", desc: "Official direct Google review link" },
       { key: "treatment_complete", label: "Treatment Completion Pass", desc: "Procedure discharge note & oral care advice" },
       { key: "recall_wa", label: "Recall", desc: "Post-treatment comfort & recovery check" },
@@ -172,7 +176,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
   return (
     <div className="fixed inset-0 z-[1000] flex items-start justify-center pt-16 sm:pt-20 bg-slate-950/70 backdrop-blur-xs p-4 font-sans select-none">
       <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
-        
+
         {/* ULTRA-CLEAN HEADER */}
         <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -233,11 +237,10 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
-                    active
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${active
                       ? "bg-slate-900 text-white shadow-xs"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                    }`}
                 >
                   <Icon className={`size-3.5 ${active ? "text-emerald-400" : "text-slate-400"}`} />
                   <span>{tab.label}</span>
@@ -263,26 +266,29 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                 return (
                   <div
                     key={item.key}
-                    className={`p-3 rounded-xl border flex flex-col justify-between transition-all ${
-                      sent
+                    className={`p-3 rounded-xl border flex flex-col justify-between transition-all ${sent
                         ? "bg-emerald-50/70 border-emerald-300"
                         : "bg-white border-slate-200 hover:border-slate-300 shadow-2xs"
-                    }`}
+                      }`}
                   >
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xs font-bold text-slate-900 truncate">{item.label}</span>
                         {item.badge && (
-                          <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${
-                            item.badge === "Celebration" 
-                              ? "bg-pink-100 text-pink-900 border-pink-300" 
+                          <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${item.badge === "Celebration"
+                              ? "bg-pink-100 text-pink-900 border-pink-300"
                               : "bg-amber-100 text-amber-900 border-amber-300"
-                          }`}>
+                            }`}>
                             {item.badge}
                           </span>
                         )}
                       </div>
-                      <p className="text-[10px] text-slate-500 leading-snug line-clamp-1">{item.desc}</p>
+                      <textarea
+                        rows={3}
+                        defaultValue={msg}
+                        id={`msg_input_${item.key}`}
+                        className="w-full text-[11px] p-2 rounded-lg border border-slate-200 bg-slate-50 font-sans leading-relaxed text-slate-800 outline-none focus:border-emerald-500 focus:bg-white resize-y"
+                      />
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100/80 mt-1.5">
@@ -299,12 +305,14 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
 
                       <button
                         type="button"
-                        onClick={() => launchWhatsApp(msg, item.key)}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 ${
-                          sent
+                        onClick={() => {
+                          const customText = (document.getElementById(`msg_input_${item.key}`) as HTMLTextAreaElement)?.value || msg;
+                          launchWhatsApp(customText, item.key);
+                        }}
+                        className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 ${sent
                             ? "bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300"
                             : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                        }`}
+                          }`}
                       >
                         <Send className="size-3" />
                         <span>{sent ? "Resend" : "Send"}</span>
