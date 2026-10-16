@@ -521,7 +521,7 @@ function WorkdoneClientOnly() {
         endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" },
         implants: [{ id: `imp_item_${Date.now()}_1`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }],
         nextAppointmentDate: "",
-        nextAppointmentSlot: "10:00 AM",
+        nextAppointmentSlot: "",
         postOpType: "shared",
       },
     ]);
@@ -868,7 +868,7 @@ function WorkdoneClientOnly() {
   };
 
   const handleAddRow = () => {
-    setWorkLogRows([...workLogRows, { id: `wrow_${Date.now()}_${workLogRows.length + 1}`, date: todayIso, toothNo: "", procedureDone: "", endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" }, implants: [{ id: `imp_item_${Date.now()}_${Date.now()}`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }], nextAppointmentDate: "", nextAppointmentSlot: "10:00 AM", postOpType: "extraction" }]);
+    setWorkLogRows([...workLogRows, { id: `wrow_${Date.now()}_${workLogRows.length + 1}`, date: todayIso, toothNo: "", procedureDone: "", endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" }, implants: [{ id: `imp_item_${Date.now()}_${Date.now()}`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }], nextAppointmentDate: "", nextAppointmentSlot: "", postOpType: "extraction" }]);
   };
 
   const handleRemoveRow = (id: string) => {
@@ -2689,10 +2689,11 @@ function WorkdoneClientOnly() {
                                   className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
                                 />
                                 <select
-                                  value={row.nextAppointmentSlot}
+                                  value={row.nextAppointmentSlot || ""}
                                   onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
                                   className="w-full rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
                                 >
+                                  <option value="">-- Time Slot --</option>
                                   {TIME_SLOTS_30MIN.map((slot) => {
                                     const disabled = Boolean(row.nextAppointmentDate && checkSlotOverlap(row.nextAppointmentDate, slot, row.id));
                                     return (
