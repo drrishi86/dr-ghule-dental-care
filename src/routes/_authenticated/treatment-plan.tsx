@@ -1765,14 +1765,14 @@ function TreatmentPlanClientOnly() {
         </div>
       )}
 
-      {/* PRINTABLE SLIP / VIEW MODAL POWERED BY UNIVERSAL PRINT SLIP */}
+      {/* PRINTABLE SLIP / VIEW MODAL */}
       {viewingPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3">
+            <div className="flex items-center justify-between border-b border-border pb-3 no-print">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <FlaskConical className="size-4 text-primary" />
-                Treatment Plan &amp; Cost Estimation Slip
+                Treatment Plan & Cost Estimation Slip
               </h3>
               <button onClick={() => setViewingPlan(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
@@ -1796,7 +1796,6 @@ function TreatmentPlanClientOnly() {
                     />
 
                     <div className="space-y-4 pt-2">
-                      {/* 1. Proposed Plan Section */}
                       <div className="space-y-1.5">
                         <span className="font-bold text-[11px] text-slate-800 uppercase tracking-wider">
                           1. Proposed Clinical Recommendation
@@ -1823,7 +1822,6 @@ function TreatmentPlanClientOnly() {
                         </table>
                       </div>
 
-                      {/* 2. Patient-Accepted Final Section */}
                       <div className="space-y-1.5 pt-2 border-t border-slate-200">
                         <span className="font-bold text-[11px] text-slate-900 uppercase tracking-wider">
                           2. Patient Preferred &amp; Accepted Treatment
@@ -1850,7 +1848,6 @@ function TreatmentPlanClientOnly() {
                         </table>
                       </div>
 
-                      {/* Summary Statement */}
                       <div className="space-y-1 text-right text-xs pt-2 border-t border-slate-300">
                         <p>
                           <span className="text-slate-500">Accepted Total:</span>{" "}
@@ -1892,6 +1889,27 @@ function TreatmentPlanClientOnly() {
                 );
               })()}
             </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border no-print">
+              <button
+                type="button"
+                onClick={() => setViewingPlan(null)}
+                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+              >
+                <Printer className="size-3.5" />
+                Print Estimate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toothModalTargetRowId && (
         <ToothSelectorModal

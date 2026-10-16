@@ -1818,53 +1818,18 @@ export function PrescriptionsPage() {
       {/* 5. VIEW / PRINTABLE RX SLIP MODAL */}
       {viewingRx && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <style>{`
-            @media print {
-              body * { visibility: hidden !important; }
-              #printable-rx-slip, #printable-rx-slip * { visibility: visible !important; }
-              #printable-rx-slip {
-                position: absolute !important;
-                left: 0 !important; top: 0 !important;
-                width: 100% !important;
-                padding: ${printLayoutPreset === "a5_thermal" ? "8mm" : "15mm"} !important;
-                background: white !important;
-                color: black !important;
-                border: none !important;
-                box-shadow: none !important;
-              }
-            }
-          `}</style>
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-border pb-3 gap-2">
+            <div className="flex items-center justify-between border-b border-border pb-3 no-print">
               <div className="flex items-center gap-2">
                 <Pill className="size-4 text-primary" />
                 <h3 className="text-sm font-bold text-foreground">Clinic Prescription Slip</h3>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setPrintLayoutPreset("a4")}
-                    className={`px-2.5 py-1 rounded-lg transition ${printLayoutPreset === "a4" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"}`}
-                  >
-                    A4 Full Page
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPrintLayoutPreset("a5_thermal")}
-                    className={`px-2.5 py-1 rounded-lg transition ${printLayoutPreset === "a5_thermal" ? "bg-white text-blue-700 shadow-2xs" : "text-slate-600 hover:text-slate-900"}`}
-                  >
-                    A5 / Half Slip
-                  </button>
-                </div>
-                <button onClick={() => setViewingRx(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
-                  <X className="size-4" />
-                </button>
-              </div>
+              <button onClick={() => setViewingRx(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+                <X className="size-4" />
+              </button>
             </div>
 
-            <div id="printable-rx-slip" className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"}`}>
-              <div id="printable-slip-wrapper" className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4 shadow-xs">
+            <div id="printable-slip-wrapper" className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4 shadow-xs">
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
                 return (
@@ -1935,30 +1900,28 @@ export function PrescriptionsPage() {
                 );
               })()}
             </div>
-                {isSendingWa === viewingRx.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
-                <span>{isSendingWa === viewingRx.id ? "Sending..." : "Share via WhatsApp"}</span>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-border no-print">
+              <button
+                type="button"
+                onClick={() => setViewingRx(null)}
+                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+              >
+                Close
               </button>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setViewingRx(null)}
-                  className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadPDF}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
-                >
-                  <Printer className="size-3.5" />
-                  Print ({printLayoutPreset === "a5_thermal" ? "A5 Slip" : "A4 Page"})
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+              >
+                <Printer className="size-3.5" />
+                Print Rx
+              </button>
             </div>
           </div>
         </div>
       )}
+
       {/* Central Universal WhatsApp Dispatch Hub */}
       <UniversalWhatsAppHub
         isOpen={isUniversalWaOpen}
