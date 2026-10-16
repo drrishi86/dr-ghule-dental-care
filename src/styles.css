@@ -1,10 +1,8 @@
 /* 1. Google Fonts: Inter (Body & Numbers) + Plus Jakarta Sans (Headings) */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
-
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
-
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -15,7 +13,6 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
-
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -35,7 +32,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-
   --color-brand: var(--brand);
   --color-brand-deep: var(--brand-deep);
   --color-cream: var(--cream);
@@ -45,7 +41,6 @@
   --color-mint: var(--mint);
   --color-peach: var(--peach);
   --color-lilac: var(--lilac);
-
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
   --font-body: "Inter", system-ui, sans-serif;
   --font-sans: "Inter", system-ui, sans-serif;
@@ -54,18 +49,18 @@
 
 :root {
   --radius: 0.85rem;
-
-  /* Modern Frost Slate & Platinum Palette */
-  --brand: #2563eb;
-  --brand-deep: #1d4ed8;
-  --cream: #f8fafc;
-  --surface: #ffffff;
-  --ink: #0f172a;
-  --soft: #64748b;
-  --mint: #10b981;
-  --peach: #ea580c;
-  --lilac: #8b5cf6;
-
+  
+  /* 🌿 LUXURY OCEAN TEAL & MINT HEALTHCARE PALETTE */
+  --brand: #0d776c;            /* Rich Ocean Teal (प्रसन्न आणि विश्वासार्ह) */
+  --brand-deep: #094843;       /* Royal Deep Pine / Dark Teal */
+  --cream: #f4faf8;            /* Ultra-Fresh Mint Mist Background */
+  --surface: #ffffff;          /* Pure Crisp White Card Surface */
+  --ink: #0d2925;              /* Deep Spruce Charcoal Text */
+  --soft: #4b6b66;             /* Muted Sage Slate */
+  --mint: #10b981;             /* Fresh Mint Emerald */
+  --peach: #d97706;            /* Champagne Gold / Warm Amber */
+  --lilac: #0f766e;            /* Soft Cyan Teal */
+  
   --background: var(--cream);
   --foreground: var(--ink);
   --card: var(--surface);
@@ -74,16 +69,16 @@
   --popover-foreground: var(--ink);
   --primary: var(--brand);
   --primary-foreground: #ffffff;
-  --secondary: var(--cream);
-  --secondary-foreground: var(--ink);
-  --muted: var(--cream);
+  --secondary: #e6f4f1;
+  --secondary-foreground: var(--brand-deep);
+  --muted: #edf7f4;
   --muted-foreground: var(--soft);
-  --accent: color-mix(in srgb, var(--brand) 10%, transparent);
+  --accent: #dcf2ec;
   --accent-foreground: var(--brand-deep);
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: #e2e8f0;
+  --border: #d2e8e2;           /* Soft Mint-Tinted Borders */
+  --input: #d2e8e2;
   --ring: var(--brand);
 }
 
@@ -91,7 +86,6 @@
   * {
     border-color: var(--color-border);
   }
-
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
@@ -100,7 +94,6 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
-
   h1,
   h2,
   h3,
@@ -123,52 +116,46 @@
 }
 
 /* =========================================================
-   PRIMARY BUTTON OVERRIDES (Indigo-to-Purple)
+   PRIMARY BUTTON & GRADIENT OVERRIDES (Rich Teal & Gold Touch)
    ========================================================= */
 .from-blue-600 {
-  --tw-gradient-from: #4f46e5 !important;
+  --tw-gradient-from: #0d776c !important;
 }
-
 .to-indigo-600 {
-  --tw-gradient-to: #9333ea !important;
+  --tw-gradient-to: #0f766e !important;
 }
-
 .hover\:from-blue-700:hover {
-  --tw-gradient-from: #4338ca !important;
+  --tw-gradient-from: #094843 !important;
 }
-
 .hover\:to-indigo-700:hover {
-  --tw-gradient-to: #7e22ce !important;
+  --tw-gradient-to: #115e59 !important;
 }
 
 /* =========================================================
-   UNIFIED MODERN FROST SLATE & PLATINUM HEADERS
-   Applies across both Table Headers and Deep Inner Module Cards
+   UNIFIED LUXURY TEAL HEADERS & DESK BARS
    ========================================================= */
-
 /* 1. Global Table Headers */
 thead,
 table th {
-  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
-  color: #334155 !important;
+  background: linear-gradient(180deg, #f0fdfa 0%, #e6f4f1 100%) !important;
+  color: #134e48 !important;
   font-weight: 800 !important;
   font-size: 11px !important;
   letter-spacing: 0.04em !important;
   text-transform: uppercase !important;
-  border-bottom: 2px solid #cbd5e1 !important;
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.03);
+  border-bottom: 2px solid #bbf0e4 !important;
+  box-shadow: inset 0 -1px 0 rgba(13, 119, 108, 0.04);
 }
-
 table th span,
 table th svg {
-  color: #475569 !important;
+  color: #0f766e !important;
 }
 
 /* 2. Deep Inner Card/Desk Header Strips & Subtitle Pill Badges */
 main [class*="bg-blue-50"] {
-  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
-  color: #1e293b !important;
-  border-color: #cbd5e1 !important;
+  background: linear-gradient(180deg, #f0fdfa 0%, #e6f4f1 100%) !important;
+  color: #0f766e !important;
+  border-color: #bbf0e4 !important;
   font-weight: 700 !important;
 }
 
@@ -176,62 +163,51 @@ main [class*="bg-blue-50"] {
 .clay-card>div:first-child:not(:only-child),
 main .rounded-2xl>div.border-b:first-child,
 main .rounded-xl>div.border-b:first-child {
-  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
-  border-bottom: 1.5px solid #cbd5e1;
+  background: linear-gradient(180deg, #f0fdfa 0%, #e6f4f1 100%);
+  border-bottom: 1.5px solid #ccebe3;
 }
 
 /* 4. Active Sidebar Navigation Link */
 aside a[class*="bg-blue-600"],
 header a[class*="bg-blue-600"] {
-  background: #2563eb !important;
+  background: linear-gradient(135deg, #0d776c 0%, #0f766e 100%) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 14px -2px rgba(37, 99, 235, 0.35) !important;
+  box-shadow: 0 4px 14px -2px rgba(13, 119, 108, 0.4) !important;
 }
 
 /* UI Card Styling */
 @utility clay-card {
   background: #ffffff;
-  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
-  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 20px -4px rgba(13, 119, 108, 0.06), 0 1px 3px rgba(13, 119, 108, 0.03);
+  border: 1px solid rgba(210, 232, 226, 0.9);
   transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
-
 @utility clay-chip {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+  background: #f4faf8;
+  border: 1px solid #d2e8e2;
+  box-shadow: 0 1px 2px rgba(13, 119, 108, 0.03);
 }
-
 @utility clay-btn {
-  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.25);
+  box-shadow: 0 4px 12px -2px rgba(13, 119, 108, 0.28);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-
   &:hover {
-    box-shadow: 0 6px 16px -2px rgba(79, 70, 229, 0.35);
+    box-shadow: 0 6px 16px -2px rgba(13, 119, 108, 0.38);
     transform: translateY(-1px);
   }
-
   &:active {
     transform: translateY(1px);
-    box-shadow: 0 2px 4px -1px rgba(79, 70, 229, 0.2);
+    box-shadow: 0 2px 4px -1px rgba(13, 119, 108, 0.2);
   }
 }
-
 @utility clay-input {
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02) inset;
+  border: 1px solid #d2e8e2;
+  box-shadow: 0 1px 2px rgba(13, 119, 108, 0.03) inset;
   transition: all 0.2s ease;
-
   &:focus {
-    border-color: #2563eb;
-    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    border-color: #0d776c;
+    box-shadow: 0 0 0 3px rgba(13, 119, 108, 0.15);
     outline: none;
   }
-}
-
-@page {
-  size: A4;
-  margin: 10mm;
 }
 
 /* ==========================================================================
@@ -239,56 +215,22 @@ header a[class*="bg-blue-600"] {
    ========================================================================== */
 @page {
   size: A4 portrait;
-  margin: 10mm;
-}
-
-/* ==========================================================================
-   PERFECT A4 PRINT ENGINE FOR ALL CLINICAL SLIPS, REPORTS & BILLS
-   ========================================================================== */
-@page {
-  size: A4 portrait;
   margin: 8mm 10mm;
-}
-
-/* ==========================================================================
-   MASTER BULLETPROOF A4 PRINT ENGINE (FOR ALL CLINICAL MODALS & SLIPS)
-   ========================================================================== */
-@page {
-  size: A4 portrait;
-  margin: 8mm 10mm;
-}
-
-/* ==========================================================================
-   UNIVERSAL ISOLATED PRINT ENGINE FOR ALL CLINICAL MODULES & INVOICES
-   ========================================================================== */
-@page {
-  size: A4 portrait;
-  margin: 10mm;
-}
-
-/* ==========================================================================
-   ULTIMATE A4 PRINT ENGINE (COVERS BILLING, PRESCRIPTIONS, CONSENTS, WORKDONE)
-   ========================================================================== */
-@page {
-  size: A4 portrait;
-  margin: 10mm;
 }
 
 @media print {
-  /* १. पाठीमागील सर्व घटक लपवणे (डॅशबोर्डचा टेबल व रिकामी जागा टाळण्यासाठी) */
+  /* १. पाठीमागील सर्व घटक लपवणे */
   body {
     visibility: hidden !important;
     background-color: #ffffff !important;
   }
-
-  /* २. Scrolling / Overflow मुळे येणारे ब्लँक पेज टाळण्यासाठी सर्वत्र Overflow Visible करणे (अत्यंत महत्त्वाचे) */
+  /* २. Overflow Visible करणे */
   html, body {
     overflow: visible !important;
     height: auto !important;
     max-height: none !important;
   }
-
-  /* ३. सर्व मॉड्यूल्सच्या मोडलला दृश्यमान (Visible) करणे */
+  /* ३. सर्व मॉड्यूल्सच्या मोडलला दृश्यमान करणे */
   .fixed, .fixed *,
   .z-40, .z-40 *,
   .z-50, .z-50 *,
@@ -296,8 +238,7 @@ header a[class*="bg-blue-600"] {
   #printable-receipt-card, #printable-receipt-card * {
     visibility: visible !important;
   }
-
-  /* ४. मोडलच्या पाठीमागील काळा पडदा (Backdrop) पूर्ण पानावर सेट करणे */
+  /* ४. मोडलचा काळा पडदा पारदर्शक करणे */
   .fixed, .z-40, .z-50, [role="dialog"] {
     position: absolute !important;
     left: 0 !important;
@@ -312,8 +253,7 @@ header a[class*="bg-blue-600"] {
     background: transparent !important;
     transform: none !important;
   }
-
-  /* ५. प्रत्यक्ष पांढरे कार्ड (ज्यात मजकूर आहे) ते वरच्या कोपऱ्यात लॉक करणे आणि स्क्रोलिंग उघडणे */
+  /* ५. पांढरे कार्ड कागदावर सेट करणे */
   .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div, #printable-receipt-card {
     position: absolute !important;
     left: 0 !important;
@@ -321,8 +261,8 @@ header a[class*="bg-blue-600"] {
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
-    max-height: none !important; /* ब्लँक पेज येण्याचे मुख्य कारण इथे सॉल्व्ह होते */
-    overflow: visible !important; /* कार्डमधील लपलेला मजकूर कागदावर पूर्ण उतरतो */
+    max-height: none !important;
+    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
@@ -330,21 +270,18 @@ header a[class*="bg-blue-600"] {
     background-color: #ffffff !important;
     transform: none !important;
   }
-
-  /* ६. नको असलेले बटन्स आणि मोबाईल बार कायमचे लपवणे */
+  /* ६. नको असलेले बटन्स लपवणे */
   nav, aside, header, footer, button, input,
   .no-print, .print\:hidden,
   [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
     display: none !important;
     visibility: hidden !important;
   }
-
   /* ७. टेबल आणि फॉन्ट सुबक करणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
-
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
