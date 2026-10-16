@@ -2482,3 +2482,169 @@ export function saveLocalConsultantsDirectory(list: ConsultantDoctorProfile[]): 
   localStorage.setItem(KEYS.CONSULTANTS_DIRECTORY, JSON.stringify(list));
   window.dispatchEvent(new Event("clinic_consultants_changed"));
 }
+// ============================================================================
+// CLINICAL PROCEDURE CATEGORIZER & PROLONGED RECALL SURVEILLANCE ENGINE
+// ============================================================================
+
+export type ClinicalProcedureCategory =
+  | "Endodontics"
+  | "Oral Surgery"
+  | "Implantology"
+  | "Prosthodontics"
+  | "Restorative"
+  | "Periodontics"
+  | "Orthodontics"
+  | "Pedodontics"
+  | "Diagnostic & General";
+
+export interface ProcedureClassification {
+  category: ClinicalProcedureCategory;
+  isExtraction: boolean;
+  isImplant: boolean;
+  isProsthetic: boolean;
+}
+
+/**
+ * क्लिनिकल वर्णनावरून प्रोसीजरची अचूक शाखा व स्वरूप ओळखणे
+ */
+export function classifyProcedureText(procedureText: string = ""): ProcedureClassification {
+  const text = (procedureText || "").toLowerCase();
+
+  const isExtraction =
+    text.includes("extraction") ||
+    text.includes("exodontia") ||
+    text.includes("impaction") ||
+    text.includes("surgical removal") ||
+    text.includes("tooth removal") ||
+    text.includes("दात काढणे");
+
+  const isImplant =
+    text.includes("implant") ||
+    text.includes("sinus lift") ||
+    text.includes("bone graft") ||
+    text.includes("gbr") ||
+    text.includes("osseointegrat") ||
+    text.includes("इम्प्लांट");
+
+  const isProsthetic =
+    text.includes("crown") ||
+    text.includes("bridge") ||
+    text.includes("denture") ||
+    text.includes("zirconia") ||
+    text.includes("pfm") ||
+    text.includes("e-max") ||
+    text.includes("कवळी") ||
+    text.includes("कॅप") ||
+    text.includes("दाढ बसवणे");
+
+  let category: ClinicalProcedureCategory = "Diagnostic & General";
+
+  if (isImplant) {
+    category = "Implantology";
+  } else if (text.includes("rct") || text.includes("root canal") || text.includes("obturation") || text.includes("biomechanical") || text.includes("pulpectomy") || text.includes("रूट कॅनाल")) {
+    category = "Endodontics";
+  } else if (isExtraction || text.includes("alveoloplasty") || text.includes("biopsy") || text.includes("frenectomy")) {
+    category = "Oral Surgery";
+  } else if (isProsthetic || text.includes("veneer") || text.includes("inlay") || text.includes("onlay") || text.includes("try-in") || text.includes("cementation")) {
+    category = "Prosthodontics";
+  } else if (text.includes("filling") || text.includes("composite") || text.includes("gic") || text.includes("restoration") || text.includes("सिमेंट")) {
+    category = "Restorative";
+  } else if (text.includes("scaling") || text.includes("curettage") || text.includes("flap surgery") || text.includes("gingiv") || text.includes("दात साफ")) {
+    category = "Periodontics";
+  } else if (text.includes("ortho") || text.includes("bracket") || text.includes("aligner") || text.includes("wire change") || text.includes("दात सरळ")) {
+    category = "Orthodontics";
+  } else if (text.includes("pulpotomy") || text.includes("space maintainer") || text.includes("pediatric")) {
+    category = "Pedodontics";
+  }
+
+  return {
+    category,
+    isExtraction,
+    isImplant,
+    isProsthetic,
+  };
+}
+
+export interface PostExtractionRecallAlert {
+  patientId: string;
+  patientName: string;
+  registrationId: string;
+  mobile?: string;
+  extractionDate: string;
+  suggestedRecallDate: string; // Extraction Date + 75 Days
+  treatedToothNo?: string;
+  daysPassed: number;
+  status: "Due" | "Upcoming" | "Overdue";
+  rehabilitationOptions: string; // "Dental Implant / Bridge / Denture"
+}
+
+/**
+ * वर्कडन लेजरमधून एक्सट्रॅक्शन झालेल्या पेशंट्सचे ६० ते ९० (७५ दिवस) दिवसांचे ऑटो-रिकॉल्स शोधणे
+ */
+export function getPostExtractionRecalls(targetFinancialYear?: string): PostExtractionRecallAlert[] {
+  if (typeof window === "undefined") return [];
+
+  const workdoneList = getLocalWorkdone();
+  const patientsList = getLocalPatients();
+  const today = new Date();
+  const alerts: PostExtractionRecallAlert[] = [];
+
+  // आधीच प्रोस्थेटिक्स/इम्प्लांट बसवलेले पेशंट्स ट्रॅक करण्यासाठी
+  const rehabilitatedPatientsMap = new Set<string>();
+
+  workdoneList.forEach((w) => {
+    const cls = classifyProcedureText(w.procedureDone);
+    if (cls.isImplant || cls.isProsthetic) {
+      rehabilitatedPatientsMap.add(`${w.patientId}_${w.toothNo || "general"}`);
+    }
+  });
+
+  workdoneList.forEach((w) => {
+    const cls = classifyProcedureText(w.procedureDone);
+
+    // फक्त एक्सट्रॅक्शन केसेस तपासणे
+    if (cls.isExtraction && w.date) {
+      // जर त्या दाताच्या जागी नंतर इम्प्लांट किंवा ब्रिज बसवला गेला असेल तर रिकॉल दाखवू नये
+      const alreadyRehabbed = rehabilitatedPatientsMap.has(`${w.patientId}_${w.toothNo || "general"}`);
+      if (alreadyRehabbed) return;
+
+      const extDate = new Date(w.date);
+      if (isNaN(extDate.getTime())) return;
+
+      // ७५ दिवसांनंतरची (साधारण २.५ महिने) तारीख काढणे
+      const recallDate = new Date(extDate);
+      recallDate.setDate(recallDate.getDate() + 75);
+
+      const diffTime = today.getTime() - extDate.getTime();
+      const daysPassed = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+
+      // ६० ते १२० दिवसांच्या दरम्यानचे ॲक्टिव्ह रिकॉल्स ट्रॅक करणे
+      if (daysPassed >= 45) {
+        const pat = findPatientMatch(patientsList, w.patientId);
+        let status: "Due" | "Upcoming" | "Overdue" = "Upcoming";
+
+        if (daysPassed >= 60 && daysPassed <= 90) {
+          status = "Due"; // हा आदर्श कालावधी आहे (Optimal Window)
+        } else if (daysPassed > 90) {
+          status = "Overdue";
+        }
+
+        alerts.push({
+          patientId: w.patientId,
+          patientName: pat?.name || w.patientName || "Patient",
+          registrationId: pat?.registrationId || w.registrationId || "—",
+          mobile: pat?.mobile,
+          extractionDate: w.date,
+          suggestedRecallDate: recallDate.toISOString().split("T")[0],
+          treatedToothNo: w.toothNo || "—",
+          daysPassed,
+          status,
+          rehabilitationOptions: "Dental Implant / CAD-CAM Bridge / Denture",
+        });
+      }
+    }
+  });
+
+  // सर्वात आधी ज्यांचे ६०-९० दिवस पूर्ण झाले आहेत अशा क्रमाने सॉर्ट करणे
+  return alerts.sort((a, b) => b.daysPassed - a.daysPassed);
+}
