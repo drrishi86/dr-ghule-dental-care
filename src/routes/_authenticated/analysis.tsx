@@ -26,21 +26,14 @@ import {
   getLocalPatients,
   getLocalBills,
   getLocalExpenses,
-  getLocalAppointments,
   getLocalWorkdone,
   Patient,
   BillRecord,
-  ExpenseRecord,
-  AppointmentRecord,
   WorkdoneItem,
   syncPatientsFromCloud,
   syncBillsFromCloud,
-  syncExpensesFromCloud,
-  syncAppointmentsFromCloud,
   syncWorkdoneFromCloud,
   classifyProcedureText,
-  getPostExtractionRecalls,
-  PostExtractionRecallAlert,
   ClinicalProcedureCategory,
   exportAllClinicData,
 } from "@/lib/clinicStore";
@@ -184,7 +177,7 @@ export function AnalysisPage() {
     if (typeof window === "undefined") return [];
     try {
       const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : getLocalExpenses();
+      return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
     }
@@ -209,15 +202,6 @@ export function AnalysisPage() {
       return [];
     }
   });
-
-  // ६० ते ९० दिवसांचे पोस्ट-एक्सट्रॅक्शन प्रोस्थेटिक रिकॉल्स
-  const postExtractionAlerts = useMemo<PostExtractionRecallAlert[]>(() => {
-    try {
-      return getPostExtractionRecalls(selectedFY);
-    } catch {
-      return [];
-    }
-  }, [selectedFY, workdoneList]);
 
   // प्रोसीजर कॅटेगरीनुसार केसेस, महसूल आणि येणेबाकीचे वर्गीकरण
   const procedureCategoryMetrics = useMemo(() => {
@@ -274,15 +258,6 @@ export function AnalysisPage() {
 
     return categories;
   }, [workdoneList, bills, patients]);
-
-  const handleSendRecallWhatsApp = (alertItem: PostExtractionRecallAlert) => {
-    const phone = alertItem.mobile ? alertItem.mobile.replace(/\D/g, "") : "";
-    const text = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*फॉलो-अप व दात पुनर्रचना सल्लामसलत*\n\nप्रिय *${alertItem.patientName}* (Reg: ${alertItem.registrationId}),\n\nआपल्या दाताचे निर्जंतुकीकरण व दात काढण्याची शस्त्रक्रिया (${alertItem.extractionDate}) होऊन २ ते ३ महिने पूर्ण झाले आहेत. ✅\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे बरी झाली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे, चावण्यास अडचण व हाड झिजणे अशा समस्या उद्भवू शकतात.\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 अपॉइंटमेंटसाठी संपर्क: +91 90678 01333`;
-    const waUrl = phone
-      ? `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(text)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-  };
 
   useEffect(() => {
     async function loadCloudAnalyticsData() {
@@ -836,125 +811,6 @@ export function AnalysisPage() {
         </div>
       </div>
 
-            {/* =====================================================================================
-          TAB: PROCEDURE-WISE CLINICAL CASES, REVENUE & OUTSTANDING MATRIX
-         ===================================================================================== */}
-      {(activeSectionTab === "procedureMatrix" || activeSectionTab === "all") && (
-        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs space-y-0">
-          <div className="p-4.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                <Stethoscope className="size-4 text-blue-600" />
-                Procedure-Wise Clinical Cases, Revenue & Outstanding Matrix ({selectedFY})
-              </h3>
-              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                Comprehensive performance breakdown across Endodontics, Implants, Extractions, and Prosthetics.
-              </p>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50/80 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600 tracking-wider">
-                <tr>
-                  <th className="px-4 py-3">Specialty / Department</th>
-                  <th className="px-4 py-3 text-center">Total Cases</th>
-                  <th className="px-4 py-3 text-center">Completed</th>
-                  <th className="px-4 py-3 text-center">In-Progress</th>
-                  <th className="px-4 py-3 text-right">Revenue (₹)</th>
-                  <th className="px-4 py-3 text-right">Outstanding (₹)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {Object.entries(procedureCategoryMetrics).map(([catName, m]) => (
-                  <tr key={catName} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-4 py-3 font-bold text-slate-900 flex items-center gap-2">
-                      <span className="size-2 rounded-full bg-blue-600 shrink-0" />
-                      <span>{catName}</span>
-                    </td>
-                    <td className="px-4 py-3 text-center font-mono font-bold text-slate-800">
-                      {m.count}
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-mono font-bold text-[10px] border border-emerald-200">
-                        {m.completedCount}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-center">
-                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-mono font-bold text-[10px] border border-amber-200">
-                        {m.pendingCount}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-extrabold text-slate-900">
-                      ₹{m.revenue.toLocaleString("en-IN")}
-                    </td>
-                    <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">
-                      ₹{m.outstanding.toLocaleString("en-IN")}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-        <div className="p-4.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-              <Stethoscope className="size-4 text-blue-600" />
-              Procedure-Wise Clinical Cases, Revenue & Outstanding Matrix ({selectedFY})
-            </h3>
-            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-              Comprehensive performance breakdown across Endodontics, Implants, Extractions, and Prosthetics.
-            </p>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50/80 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600 tracking-wider">
-              <tr>
-                <th className="px-4 py-3">Specialty / Department</th>
-                <th className="px-4 py-3 text-center">Total Cases</th>
-                <th className="px-4 py-3 text-center">Completed</th>
-                <th className="px-4 py-3 text-center">In-Progress</th>
-                <th className="px-4 py-3 text-right">Revenue (₹)</th>
-                <th className="px-4 py-3 text-right">Outstanding (₹)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {Object.entries(procedureCategoryMetrics).map(([catName, m]) => (
-                <tr key={catName} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="px-4 py-3 font-bold text-slate-900 flex items-center gap-2">
-                    <span className="size-2 rounded-full bg-blue-600 shrink-0" />
-                    <span>{catName}</span>
-                  </td>
-                  <td className="px-4 py-3 text-center font-mono font-bold text-slate-800">
-                    {m.count}
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-mono font-bold text-[10px] border border-emerald-200">
-                      {m.completedCount}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-center">
-                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-mono font-bold text-[10px] border border-amber-200">
-                      {m.pendingCount}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono font-extrabold text-slate-900">
-                    ₹{m.revenue.toLocaleString("en-IN")}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">
-                    ₹{m.outstanding.toLocaleString("en-IN")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
       {/* 2. TOP-LEVEL FINANCIAL HEALTH KPI CARDS */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-emerald-50/50 to-white p-4.5 rounded-2xl border border-emerald-100 shadow-xs flex flex-col justify-between">
@@ -1053,10 +909,11 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={() => setActiveSectionTab("procedureMatrix")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${activeSectionTab === "procedureMatrix"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+              activeSectionTab === "procedureMatrix"
                 ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
+            }`}
           >
             <Stethoscope className="size-3.5" />
             <span>2. Procedure Revenue Matrix</span>
@@ -1072,7 +929,7 @@ export function AnalysisPage() {
             }`}
           >
             <BarChart3 className="size-3.5" />
-            <span>2. Multi-Year Growth (FY 24–27)</span>
+            <span>3. Multi-Year Growth (FY 24–27)</span>
           </button>
 
           <button
@@ -1085,7 +942,7 @@ export function AnalysisPage() {
             }`}
           >
             <Calculator className="size-3.5" />
-            <span>3. Day-End Cash-Close & Reconciliation</span>
+            <span>4. Day-End Cash-Close & Reconciliation</span>
           </button>
 
           <button
@@ -1098,7 +955,7 @@ export function AnalysisPage() {
             }`}
           >
             <Target className="size-3.5" />
-            <span>4. Procedure Pipeline & Conversion</span>
+            <span>5. Procedure Pipeline & Conversion</span>
           </button>
 
           <button
@@ -1111,7 +968,7 @@ export function AnalysisPage() {
             }`}
           >
             <AlertCircle className="size-3.5" />
-            <span>5. Balance Due ({balanceDuePatients.length})</span>
+            <span>6. Balance Due ({balanceDuePatients.length})</span>
           </button>
         </div>
 
@@ -1129,7 +986,9 @@ export function AnalysisPage() {
         </button>
       </div>
 
-      {/* TAB 1: 3-WAY CLINIC COLLECTION */}
+      {/* =====================================================================================
+          TAB 1: 3-WAY CLINIC COLLECTION
+         ===================================================================================== */}
       {(activeSectionTab === "collection" || activeSectionTab === "all") && (
         <div className="space-y-5">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
@@ -1285,7 +1144,72 @@ export function AnalysisPage() {
         </div>
       )}
 
-      {/* TAB 2: MULTI-YEAR COMPARATIVE GROWTH OVERLAY */}
+      {/* =====================================================================================
+          TAB 2: PROCEDURE-WISE CLINICAL CASES, REVENUE & OUTSTANDING MATRIX
+         ===================================================================================== */}
+      {(activeSectionTab === "procedureMatrix" || activeSectionTab === "all") && (
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs space-y-0">
+          <div className="p-4.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <Stethoscope className="size-4 text-blue-600" />
+                Procedure-Wise Clinical Cases, Revenue & Outstanding Matrix ({selectedFY})
+              </h3>
+              <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                Comprehensive performance breakdown across Endodontics, Implants, Extractions, and Prosthetics.
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50/80 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600 tracking-wider">
+                <tr>
+                  <th className="px-4 py-3">Specialty / Department</th>
+                  <th className="px-4 py-3 text-center">Total Cases</th>
+                  <th className="px-4 py-3 text-center">Completed</th>
+                  <th className="px-4 py-3 text-center">In-Progress</th>
+                  <th className="px-4 py-3 text-right">Revenue (₹)</th>
+                  <th className="px-4 py-3 text-right">Outstanding (₹)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {Object.entries(procedureCategoryMetrics).map(([catName, m]) => (
+                  <tr key={catName} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="px-4 py-3 font-bold text-slate-900 flex items-center gap-2">
+                      <span className="size-2 rounded-full bg-blue-600 shrink-0" />
+                      <span>{catName}</span>
+                    </td>
+                    <td className="px-4 py-3 text-center font-mono font-bold text-slate-800">
+                      {m.count}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-mono font-bold text-[10px] border border-emerald-200">
+                        {m.completedCount}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-mono font-bold text-[10px] border border-amber-200">
+                        {m.pendingCount}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono font-extrabold text-slate-900">
+                      ₹{m.revenue.toLocaleString("en-IN")}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">
+                      ₹{m.outstanding.toLocaleString("en-IN")}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================================
+          TAB 3: MULTI-YEAR COMPARATIVE GROWTH OVERLAY
+         ===================================================================================== */}
       {(activeSectionTab === "fyComparison" || activeSectionTab === "all") && (
         <div className="space-y-5">
           <div className="rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/50 via-white to-blue-50/30 p-5 shadow-xs space-y-4">
@@ -1334,7 +1258,9 @@ export function AnalysisPage() {
         </div>
       )}
 
-      {/* TAB 3: DAY-END PRACTICE CASH-CLOSE */}
+      {/* =====================================================================================
+          TAB 4: DAY-END PRACTICE CASH-CLOSE
+         ===================================================================================== */}
       {(activeSectionTab === "cashClose" || activeSectionTab === "all") && (
         <div className="space-y-5">
           <div className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-xs space-y-4">
@@ -1403,7 +1329,9 @@ export function AnalysisPage() {
         </div>
       )}
 
-      {/* TAB 4: PROCEDURE PIPELINE & CONVERSION */}
+      {/* =====================================================================================
+          TAB 5: PROCEDURE PIPELINE & CONVERSION
+         ===================================================================================== */}
       {(activeSectionTab === "clinical" || activeSectionTab === "all") && (
         <div className="space-y-5">
           <div className="rounded-3xl border-2 border-blue-200 bg-gradient-to-br from-blue-50/40 via-white to-indigo-50/30 p-5 shadow-xs space-y-4">
@@ -1462,7 +1390,9 @@ export function AnalysisPage() {
         </div>
       )}
 
-      {/* TAB 5: INCOMPLETE / BALANCE DUE PATIENTS */}
+      {/* =====================================================================================
+          TAB 6: INCOMPLETE / BALANCE DUE PATIENTS
+         ===================================================================================== */}
       {(activeSectionTab === "dues" || activeSectionTab === "all") && (
         <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs space-y-0">
           <div className="p-5 border-b border-slate-100 flex items-center justify-between">
@@ -1511,15 +1441,22 @@ export function AnalysisPage() {
                           {p.registrationId}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 font-bold text-slate-900">{p.name}</td>
-                      <td className="px-4 py-3.5 font-mono text-slate-500">{p.mobile}</td>
-                      <td className="px-4 py-3.5 font-mono text-right text-slate-500">
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="size-8 rounded-xl bg-gradient-to-br from-amber-50 to-orange-100 text-amber-700 font-bold flex items-center justify-center shrink-0 border border-amber-200/60 shadow-2xs">
+                            {p.name.charAt(0).toUpperCase()}
+                          </div>
+                          <span className="font-bold text-slate-900">{p.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono tabular-nums text-slate-500 font-medium">{p.mobile}</td>
+                      <td className="px-4 py-3.5 font-mono tabular-nums text-right text-slate-500 font-medium">
                         ₹{Number(p.totalCharges || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-right text-emerald-600 font-bold">
+                      <td className="px-4 py-3.5 font-mono tabular-nums text-right text-emerald-600 font-bold">
                         ₹{Number(p.totalPaid || 0).toLocaleString("en-IN")}
                       </td>
-                      <td className="px-5 py-3.5 font-mono font-extrabold text-right text-rose-600">
+                      <td className="px-5 py-3.5 font-mono tabular-nums font-extrabold text-right text-rose-600">
                         ₹{Number(p.outstandingBalance || 0).toLocaleString("en-IN")}
                       </td>
                     </tr>
