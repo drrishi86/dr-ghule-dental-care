@@ -218,49 +218,103 @@ header a[class*="bg-blue-600"] {
    MASTER BULLETPROOF ZERO-INK PRINT ENGINE (FOR ALL CLINICAL MODULES)
    ========================================================================== */
 /* ==========================================================================
-   PURE UNIVERSAL PRINT ENGINE: 100% RELIABLE ACROSS ALL MODULES
+   CLEAN & BULLETPROOF PRINT ENGINE (NO OVERLAP, NO BLANK PAGES)
    ========================================================================== */
 @media print {
-  /* १. इतर सर्व काही लपवा */
-  body * {
+  /* १. कागदाचा आकार आणि मार्जिन */
+  @page {
+    size: A4 portrait;
+    margin: 12mm 15mm;
+  }
+
+  /* २. डॅशबोर्ड, मेनू, बटन्स आणि मॉडेल्सचे काळे पडदे कायमचे लपवणे */
+  nav, aside, header, footer, button, input, select,
+  .no-print, .print\:hidden,
+  [class*="backdrop-blur"],
+  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
+    display: none !important;
     visibility: hidden !important;
   }
 
-  /* २. फक्त आणि फक्त युनिव्हर्सल स्लिप दिसू द्या */
-  #printable-slip-wrapper,
-  #printable-slip-wrapper * {
-    visibility: visible !important;
+  /* ३. बॉडी आणि स्क्रोलिंग रीसेट */
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
   }
 
-  #printable-slip-wrapper {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
+  /* ४. ओपन असलेल्या मोडलला नैसर्गिक पृष्ठभागात (Static Document) रूपांतरित करणे */
+  .fixed, [role="dialog"] {
+    position: static !important;
+    display: block !important;
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 10mm 15mm !important;
-    background: #ffffff !important;
+    padding: 0 !important;
+    background: transparent !important;
     box-shadow: none !important;
     border: none !important;
+    transform: none !important;
+    overflow: visible !important;
   }
 
-  /* ३. Zero-Ink: अक्षरांच्या मागे कोणताही रंग येणार नाही */
-  #printable-slip-wrapper * {
+  .fixed > div, [role="dialog"] > div {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  /* ५. ओव्हरलॅपिंग रोखण्यासाठी कंटेनरचा नैसर्गिक फ्लो (Relative Flow) */
+  #printable-slip-wrapper,
+  #printable-rx-slip,
+  #printable-receipt-card,
+  [id*="printable"] {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* ६. Zero-Ink: अक्षरांमागील अनावश्यक शेड्स काढून टाकणे */
+  .fixed *, [role="dialog"] *, #printable-slip-wrapper * {
     background-color: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
 
+  /* ७. टेबल्सचा क्रम खालीलप्रमाणे सुरळीत ठेवणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
+    margin-top: 8px !important;
+    margin-bottom: 8px !important;
   }
 
   table th, table td {
-    border-color: #cbd5e1 !important;
+    border: 1px solid #94a3b8 !important;
     color: #0f172a !important;
+    padding: 6px 8px !important;
+  }
+
+  thead {
+    background-color: #f8fafc !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   * {
