@@ -211,78 +211,101 @@ header a[class*="bg-blue-600"] {
 /* ==========================================================================
    GLOBAL ZERO-INK PLAIN PAPER PRINT ENGINE (ALL MODULES & PRESCRIPTIONS)
    ========================================================================== */
+/* ==========================================================================
+   GLOBAL ZERO-INK PLAIN PAPER PRINT ENGINE (ALL MODULES & PRESCRIPTIONS)
+   ========================================================================== */
 @media print {
+  /* १. पाठीमागील सर्व नको असलेले घटक आणि पार्श्वभूमी पूर्णपणे साफ करणे */
   body {
     visibility: hidden !important;
-    background: #ffffff !important;
+    background: transparent !important;
     background-color: #ffffff !important;
   }
+
   html, body {
     overflow: visible !important;
     height: auto !important;
     max-height: none !important;
   }
-  .fixed, .fixed *,
-  .z-40, .z-40 *,
-  .z-50, .z-50 *,
-  [role="dialog"], [role="dialog"] *,
-  #printable-receipt-card, #printable-receipt-card * {
-    visibility: visible !important;
+
+  /* २. सर्व मोडल टायटल्स (उदा. Treatment Plan & Cost Estimation Slip), नेव्हिगेशन व क्लोज बटन्स कायमचे लपवणे */
+  nav, aside, header, footer, button, input,
+  .no-print, .print\:hidden,
+  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"],
+  .fixed > div > div:first-child:not([id*="printable"]):not([class*="print"]),
+  [role="dialog"] > div > div:first-child:not([id*="printable"]):not([class*="print"]) {
+    display: none !important;
+    visibility: hidden !important;
   }
-  .fixed, .z-40, .z-50, [role="dialog"] {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100vw !important;
-    height: auto !important;
-    min-height: 100vh !important;
-    max-height: none !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: transparent !important;
-    transform: none !important;
-  }
-  .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div, #printable-receipt-card {
+
+  /* ३. मोडलच्या बाहेरील रॅपरची डावी उभी लाईन, बॉर्डर्स आणि शॅडोज १००% नाहीसे करणे */
+  .fixed, .z-40, .z-50, [role="dialog"],
+  .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
-    height: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
     margin: 0 !important;
     padding: 0 !important;
     border: none !important;
+    border-left: none !important;
+    border-right: none !important;
+    border-top: none !important;
+    border-bottom: none !important;
     box-shadow: none !important;
-    background-color: #ffffff !important;
+    outline: none !important;
+    background: transparent !important;
+    background-color: transparent !important;
     transform: none !important;
   }
-  .fixed *, [role="dialog"] *, #printable-receipt-card * {
+
+  /* ४. प्रत्यक्ष प्रिंट कागद (A4 पांढरा पृष्ठभाग) */
+  #printable-receipt-card,
+  [id*="printable"],
+  .fixed [class*="rounded-2xl"]:has(table),
+  [role="dialog"] [class*="rounded-2xl"]:has(table) {
+    visibility: visible !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    background: transparent !important;
+  }
+
+  /* ५. कागदावरील सर्व घटकांना दृश्यमान करणे */
+  #printable-receipt-card *,
+  [id*="printable"] *,
+  .fixed [class*="rounded-2xl"]:has(table) *,
+  [role="dialog"] [class*="rounded-2xl"]:has(table) * {
+    visibility: visible !important;
+  }
+
+  /* ६. अक्षरांच्या मागे कोणताही रंग/बॅकग्राउंड न येणे (Zero-Ink Plain Paper) */
+  .fixed *, [role="dialog"] *, #printable-receipt-card *, [id*="printable"] * {
     background-color: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
+
+  /* ७. टेबलच्या आतील राखाडी पट्टे काढून फक्त स्वच्छ रेषा ठेवणे */
   thead, table th, table td, table tr {
     background-color: transparent !important;
     background-image: none !important;
   }
-  nav, aside, header, footer, button, input,
-  .no-print, .print\:hidden,
-  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
-    display: none !important;
-    visibility: hidden !important;
-  }
+
   table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
+
   table th, table td {
     border-color: #cbd5e1 !important;
     color: #0f172a !important;
   }
+
   * {
     -webkit-print-color-adjust: economy !important;
     print-color-adjust: economy !important;
