@@ -1685,33 +1685,15 @@ export function AppointmentsPage() {
               </div>
               <div>
                 <label className="block font-bold mb-1">Assigned Doctor *</label>
-                <div className="flex items-center gap-1.5">
-                  <select
-                    value={bookDoctor}
-                    onChange={(e) => setBookDoctor(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-slate-700"
-                  >
-                    {allDoctorOptions.map((doc) => (
-                      <option key={doc} value={doc}>{doc}</option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const name = prompt("Enter Consultant Doctor Full Name (e.g. Dr. Rahul Laturiya):");
-                      if (!name) return;
-                      const spec = prompt("Enter Specialty (e.g. Oral Surgery, Prosthodontics, Ortho):", "Oral Surgery") || "Dental Specialist";
-                      const updated = [...consultantsList, { id: `c_${Date.now()}`, name: name.trim(), specialty: spec.trim() }];
-                      setConsultantsList(updated);
-                      saveLocalConsultantsDirectory(updated);
-                      setBookDoctor(`${name.trim()} (${spec.trim()})`);
-                    }}
-                    title="Add New Consultant Doctor"
-                    className="p-2 rounded-xl border border-border bg-slate-50 hover:bg-blue-50 text-blue-700 font-bold text-xs shrink-0 cursor-pointer"
-                  >
-                    + Add
-                  </button>
-                </div>
+                <select
+                  value={bookDoctor}
+                  onChange={(e) => setBookDoctor(e.target.value)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-slate-700 shadow-2xs"
+                >
+                  {allDoctorOptions.map((doc) => (
+                    <option key={doc} value={doc}>{doc}</option>
+                  ))}
+                </select>
               </div>
             </div>
             <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
