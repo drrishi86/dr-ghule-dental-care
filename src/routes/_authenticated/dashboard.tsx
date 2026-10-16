@@ -24,7 +24,8 @@ import {
   Send,
   ExternalLink,
   Cake,
-  Gift
+  Gift,
+  Printer,
 } from "lucide-react";
 import {
   syncPatientsFromCloud,
@@ -50,6 +51,7 @@ import {
   renderWhatsAppTemplate,
 } from "@/lib/clinicStore";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardView,
@@ -569,8 +571,8 @@ export function DashboardView() {
 
   return (
     <div className="space-y-4 font-sans max-w-full overflow-x-hidden">
-      {/* 1. TOP EXECUTIVE HEADER (Clean without redundant action buttons) */}
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 pb-3 border-b border-slate-200">
+      {/* 1. TOP EXECUTIVE HEADER WITH 1-CLICK BLANK LETTERHEAD PRINT */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-1.5 border border-blue-100 shadow-2xs">
             <span className="size-2 rounded-full bg-blue-600 animate-ping" />
@@ -580,6 +582,68 @@ export function DashboardView() {
             <span>Welcome back, {user?.name}</span>
             <Sparkles className="size-4 text-amber-500 animate-pulse" />
           </h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              const modal = document.getElementById("blank-letterhead-modal");
+              if (modal) modal.style.display = "flex";
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-300 hover:border-slate-400 text-slate-700 hover:text-slate-900 text-xs font-bold shadow-2xs transition-all cursor-pointer hover:shadow-xs active:scale-95"
+          >
+            <Printer className="size-3.5 text-blue-600" />
+            <span>Print Blank Letterhead</span>
+          </button>
+        </div>
+      </div>
+
+      {/* HIDDEN MODAL FOR BLANK LETTERHEAD PRINTING */}
+      <div
+        id="blank-letterhead-modal"
+        style={{ display: "none" }}
+        className="fixed inset-0 z-50 items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+      >
+        <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
+            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Printer className="size-4 text-blue-600" />
+              Official Blank Letterhead Preview
+            </h3>
+            <button
+              type="button"
+              onClick={() => {
+                const modal = document.getElementById("blank-letterhead-modal");
+                if (modal) modal.style.display = "none";
+              }}
+              className="text-slate-400 hover:text-slate-700 text-sm font-bold cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <div className="p-2 border border-slate-100 rounded-xl">
+            <ClinicLetterhead blankMode={true} />
+          </div>
+          <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 no-print">
+            <button
+              type="button"
+              onClick={() => {
+                const modal = document.getElementById("blank-letterhead-modal");
+                if (modal) modal.style.display = "none";
+              }}
+              className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-4.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+            >
+              <Printer className="size-3.5" />
+              <span>Print Letterhead</span>
+            </button>
+          </div>
         </div>
       </div>
 
