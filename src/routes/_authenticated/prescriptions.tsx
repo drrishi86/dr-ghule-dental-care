@@ -1864,20 +1864,22 @@ export function PrescriptionsPage() {
             </div>
 
             <div id="printable-rx-slip" className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"}`}>
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              <div id="printable-slip-wrapper" className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4 shadow-xs">
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
                 return (
-                  <ClinicLetterhead>
-                    patient={{
-                      name: pat?.name || viewingRx.patientName,
-                      registrationId: pat?.registrationId || viewingRx.registrationId,
-                      age: pat?.age,
-                      gender: pat?.gender,
-                    }}
-                    issueDate={viewingRx.date}
-                    episodeId={viewingRx.episodeId}
-                  >
+                  <>
+                    <ClinicLetterhead
+                      patient={{
+                        name: pat?.name || viewingRx.patientName,
+                        registrationId: pat?.registrationId || viewingRx.registrationId,
+                        age: pat?.age,
+                        gender: pat?.gender,
+                      }}
+                      issueDate={viewingRx.date}
+                      episodeId={viewingRx.episodeId}
+                    />
+
                     <div className="space-y-3 pt-2">
                       <div className="text-base font-extrabold text-slate-900">℞</div>
                       <table className="w-full text-left text-xs border border-slate-300">
@@ -1915,18 +1917,24 @@ export function PrescriptionsPage() {
                         <p className="text-xs font-semibold"><strong className="text-slate-700">Recall / Next Review:</strong> {viewingRx.nextVisit}</p>
                       )}
                     </div>
-                  </ClinicLetterhead>
+
+                    <div className="pt-6 border-t border-slate-200 flex items-end justify-between text-xs">
+                      <div className="text-[9px] text-slate-400 font-mono">
+                        Printed on {new Date().toLocaleDateString("en-IN")}
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-6">
+                          Doctor's Signature
+                        </p>
+                        <p className="font-extrabold text-slate-900 text-xs">
+                          Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                        </p>
+                      </div>
+                    </div>
+                  </>
                 );
               })()}
             </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                disabled={isSendingWa === viewingRx.id}
-                onClick={() => sendPrescriptionWhatsApp(viewingRx)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
-              >
                 {isSendingWa === viewingRx.id ? <Loader2 className="size-3.5 animate-spin" /> : <Share2 className="size-3.5" />}
                 <span>{isSendingWa === viewingRx.id ? "Sending..." : "Share via WhatsApp"}</span>
               </button>

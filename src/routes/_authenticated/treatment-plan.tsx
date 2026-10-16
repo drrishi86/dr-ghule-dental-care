@@ -1779,21 +1779,24 @@ function TreatmentPlanClientOnly() {
               </button>
             </div>
 
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div id="printable-slip-wrapper" className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4 shadow-xs">
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
                 return (
-                  <ClinicLetterhead>
-                    patient={{
-                      name: pat?.name || viewingPlan.patientName,
-                      registrationId: pat?.registrationId || viewingPlan.registrationId,
-                      age: pat?.age,
-                      gender: pat?.gender,
-                    }}
-                    issueDate={viewingPlan.date}
-                    episodeId={viewingPlan.episodeId}
-                  >
+                  <>
+                    <ClinicLetterhead
+                      patient={{
+                        name: pat?.name || viewingPlan.patientName,
+                        registrationId: pat?.registrationId || viewingPlan.registrationId,
+                        age: pat?.age,
+                        gender: pat?.gender,
+                      }}
+                      issueDate={viewingPlan.date}
+                      episodeId={viewingPlan.episodeId}
+                    />
+
                     <div className="space-y-4 pt-2">
+                      {/* 1. Proposed Plan Section */}
                       <div className="space-y-1.5">
                         <span className="font-bold text-[11px] text-slate-800 uppercase tracking-wider">
                           1. Proposed Clinical Recommendation
@@ -1820,6 +1823,7 @@ function TreatmentPlanClientOnly() {
                         </table>
                       </div>
 
+                      {/* 2. Patient-Accepted Final Section */}
                       <div className="space-y-1.5 pt-2 border-t border-slate-200">
                         <span className="font-bold text-[11px] text-slate-900 uppercase tracking-wider">
                           2. Patient Preferred &amp; Accepted Treatment
@@ -1846,6 +1850,7 @@ function TreatmentPlanClientOnly() {
                         </table>
                       </div>
 
+                      {/* Summary Statement */}
                       <div className="space-y-1 text-right text-xs pt-2 border-t border-slate-300">
                         <p>
                           <span className="text-slate-500">Accepted Total:</span>{" "}
@@ -1869,31 +1874,24 @@ function TreatmentPlanClientOnly() {
                         </p>
                       </div>
                     </div>
-                  </ClinicLetterhead>
+
+                    <div className="pt-6 border-t border-slate-200 flex items-end justify-between text-xs">
+                      <div className="text-[9px] text-slate-400 font-mono">
+                        Printed on {new Date().toLocaleDateString("en-IN")}
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-6">
+                          Doctor's Signature
+                        </p>
+                        <p className="font-extrabold text-slate-900 text-xs">
+                          Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                        </p>
+                      </div>
+                    </div>
+                  </>
                 );
               })()}
             </div>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setViewingPlan(null)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
-              >
-                <Printer className="size-3.5" />
-                Print Estimate
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {toothModalTargetRowId && (
         <ToothSelectorModal
