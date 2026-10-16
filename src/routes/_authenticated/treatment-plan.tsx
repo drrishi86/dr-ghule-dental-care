@@ -44,6 +44,7 @@ import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
+import { UniversalPrintSlip } from "@/components/UniversalPrintSlip";
 
 // ------------------------------------------------------------------
 // 1. ROUTE DEFINITION & SSR HYDRATION SAFETY WRAPPER
@@ -1845,9 +1846,103 @@ function TreatmentPlanClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
-            <div className="rounded-xl border border-border/80 bg-background p-4 space-y-4">
-              <div className="text-center border-b border-border/60 pb-3">
-                <p className="font-extrabold text-base text-foreground">Dr. Ghule Dental Care & Root Canal Centre</p>
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              {(() => {
+                const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
+                return (
+                  <UniversalPrintSlip
+                    patient={{
+                      name: pat?.name || viewingPlan.patientName,
+                      registrationId: pat?.registrationId || viewingPlan.registrationId,
+                      age: pat?.age,
+                      gender: pat?.gender,
+                    }}
+                    issueDate={viewingPlan.date}
+                    episodeId={viewingPlan.episodeId}
+                  >
+                    <div className="space-y-4 pt-2">
+                      {/* 1. Proposed Plan Section */}
+                      <div className="space-y-1.5">
+                        <span className="font-bold text-[11px] text-slate-800 uppercase tracking-wider">
+                          1. Proposed Clinical Recommendation
+                        </span>
+                        <table className="w-full text-left border border-slate-300">
+                          <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-700 border-b border-slate-300">
+                            <tr>
+                              <th className="p-2 w-12 text-center">#</th>
+                              <th className="p-2 w-24">Tooth No.</th>
+                              <th className="p-2">Proposed Treatment</th>
+                              <th className="p-2 text-right">Fee (₹)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 text-xs">
+                            {Array.isArray(viewingPlan.procedures) && viewingPlan.procedures.map((p, i) => (
+                              <tr key={i}>
+                                <td className="p-2 font-mono text-center text-slate-400">{i + 1}</td>
+                                <td className="p-2 font-mono font-bold text-slate-800">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
+                                <td className="p-2 font-semibold text-slate-900">{p.procedure}</td>
+                                <td className="p-2 font-mono text-right font-medium">₹{p.cost}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* 2. Patient-Accepted Final Section */}
+                      <div className="space-y-1.5 pt-2 border-t border-slate-200">
+                        <span className="font-bold text-[11px] text-slate-900 uppercase tracking-wider">
+                          2. Patient Preferred &amp; Accepted Treatment
+                        </span>
+                        <table className="w-full text-left border border-slate-300">
+                          <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-700 border-b border-slate-300">
+                            <tr>
+                              <th className="p-2 w-12 text-center">#</th>
+                              <th className="p-2 w-24">Tooth No.</th>
+                              <th className="p-2">Accepted Treatment</th>
+                              <th className="p-2 text-right">Agreed Charges (₹)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 text-xs">
+                            {(viewingPlan.patientPreferredProcedures || viewingPlan.procedures).map((p, i) => (
+                              <tr key={i}>
+                                <td className="p-2 font-mono text-center text-slate-500 font-bold">{i + 1}</td>
+                                <td className="p-2 font-mono font-bold text-slate-900">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
+                                <td className="p-2 font-semibold text-slate-900">{p.procedure}</td>
+                                <td className="p-2 font-mono text-right font-bold">₹{p.cost}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Summary Statement */}
+                      <div className="space-y-1 text-right text-xs pt-2 border-t border-slate-300">
+                        <p>
+                          <span className="text-slate-500">Accepted Total:</span>{" "}
+                          <span className="font-mono font-bold">
+                            ₹{viewingPlan.patientPreferredEstimatedTotal ?? viewingPlan.estimatedTotal}
+                          </span>
+                        </p>
+                        {(viewingPlan.patientPreferredDiscount ?? viewingPlan.discount) > 0 && (
+                          <p>
+                            <span className="text-slate-500">Discount Applied:</span>{" "}
+                            <span className="font-mono text-rose-600 font-bold">
+                              -₹{viewingPlan.patientPreferredDiscount ?? viewingPlan.discount}
+                            </span>
+                          </p>
+                        )}
+                        <p className="font-bold text-sm">
+                          <span className="text-slate-900">Final Treatment Payable:</span>{" "}
+                          <span className="font-mono text-slate-900 font-black text-base">
+                            ₹{viewingPlan.patientPreferredFinalCost ?? viewingPlan.finalTreatmentCost}
+                          </span>
+                        </p>
+                      </div>
+                    </div>
+                  </UniversalPrintSlip>
+                );
+              })()}
+            </div>
                 <p className="text-[10px] text-muted-foreground">
                   Centre of Excellence for Microdentistry, Root Canal Treatment & Implants
                 </p>

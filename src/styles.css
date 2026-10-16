@@ -217,65 +217,42 @@ header a[class*="bg-blue-600"] {
 /* ==========================================================================
    MASTER BULLETPROOF ZERO-INK PRINT ENGINE (FOR ALL CLINICAL MODULES)
    ========================================================================== */
+/* ==========================================================================
+   PURE UNIVERSAL PRINT ENGINE: 100% RELIABLE ACROSS ALL MODULES
+   ========================================================================== */
 @media print {
-  /* १. पाठीमागील डॅशबोर्ड व अनावश्यक गोष्टी लपवणे */
-  body {
-    visibility: hidden !important;
-    background: transparent !important;
-    background-color: #ffffff !important;
-  }
-
-  html, body {
-    overflow: visible !important;
-    height: auto !important;
-    max-height: none !important;
-  }
-
-  /* २. नको असलेले बटन्स, इनपुट्स आणि मोबाईल बार कायमचे लपवणे */
-  nav, aside, header, footer, button, input, select,
-  .no-print, .print\:hidden,
-  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
-    display: none !important;
+  /* १. इतर सर्व काही लपवा */
+  body * {
     visibility: hidden !important;
   }
 
-  /* ३. मोडलचा काळा पडदा पारदर्शक करणे आणि डावी उभी लाईन/शॅडो पूर्णपणे नष्ट करणे */
-  .fixed, .z-40, .z-50, [role="dialog"],
-  .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div {
+  /* २. फक्त आणि फक्त युनिव्हर्सल स्लिप दिसू द्या */
+  #printable-slip-wrapper,
+  #printable-slip-wrapper * {
+    visibility: visible !important;
+  }
+
+  #printable-slip-wrapper {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
     margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    border-left: none !important;
+    padding: 10mm 15mm !important;
+    background: #ffffff !important;
     box-shadow: none !important;
-    outline: none !important;
-    background: transparent !important;
-    transform: none !important;
+    border: none !important;
   }
 
-  /* ४. मोडलच्या आतील सर्व मूळ मजकूर, क्लिनिकचे नाव व टेबल्स दृश्यमान ठेवणे */
-  .fixed *, .z-40 *, .z-50 *, [role="dialog"] *,
-  #printable-receipt-card, #printable-receipt-card * {
-    visibility: visible !important;
-  }
-
-  /* ५. अक्षरांच्या आणि रकान्यांच्या मागचे सर्व बॅकग्राउंड रंग काढून टाकणे (Clean Plain Paper) */
-  .fixed *, .z-40 *, .z-50 *, [role="dialog"] *,
-  #printable-receipt-card *,
-  thead, table th, table td, table tr,
-  [class*="bg-slate-"], [class*="bg-blue-"], [class*="bg-gray-"], [class*="bg-zinc-"] {
-    background: transparent !important;
+  /* ३. Zero-Ink: अक्षरांच्या मागे कोणताही रंग येणार नाही */
+  #printable-slip-wrapper * {
     background-color: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
 
-  /* ६. टेबल बॉर्डर्स सुबक आणि फॉन्ट गडद ठेवणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
@@ -286,7 +263,6 @@ header a[class*="bg-blue-600"] {
     color: #0f172a !important;
   }
 
-  /* ७. ब्राऊझरला अनावश्यक शाई न वापरण्याची सूचना देणे */
   * {
     -webkit-print-color-adjust: economy !important;
     print-color-adjust: economy !important;

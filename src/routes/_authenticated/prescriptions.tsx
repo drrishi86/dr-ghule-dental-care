@@ -50,7 +50,7 @@ import {
   getWhatsAppDispatchTime,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
-import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { UniversalPrintSlip } from "@/components/UniversalPrintSlip";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
@@ -1864,74 +1864,61 @@ export function PrescriptionsPage() {
             </div>
 
             <div id="printable-rx-slip" className={`rounded-2xl border border-border/80 bg-background space-y-3 shadow-xs ${printLayoutPreset === "a5_thermal" ? "p-3.5 text-[11px]" : "p-5 text-xs"}`}>
-              <ClinicLetterhead compact={printLayoutPreset === "a5_thermal"} />
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
                 return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingRx.patientName || "Unknown"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "—"}</span></p>
-                      {viewingRx.episodeId && (
-                        <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewingRx.episodeId}</span></p>
+                  <UniversalPrintSlip
+                    patient={{
+                      name: pat?.name || viewingRx.patientName,
+                      registrationId: pat?.registrationId || viewingRx.registrationId,
+                      age: pat?.age,
+                      gender: pat?.gender,
+                    }}
+                    issueDate={viewingRx.date}
+                    episodeId={viewingRx.episodeId}
+                  >
+                    <div className="space-y-3 pt-2">
+                      <div className="text-base font-extrabold text-slate-900">℞</div>
+                      <table className="w-full text-left text-xs border border-slate-300">
+                        <thead className="bg-slate-50 border-b border-slate-300 text-[10px] font-bold text-slate-700 uppercase">
+                          <tr>
+                            <th className="p-2 text-center w-8">#</th>
+                            <th className="p-2 w-20">Type</th>
+                            <th className="p-2">Medication</th>
+                            <th className="p-2 w-24">Single Dose</th>
+                            <th className="p-2 w-20">Frequency</th>
+                            <th className="p-2 w-20">Timing</th>
+                            <th className="p-2 w-20">Duration</th>
+                            <th className="p-2">Instructions</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200">
+                          {viewingRx.items?.map((it, idx) => (
+                            <tr key={idx}>
+                              <td className="p-2 font-mono text-center text-slate-500 font-bold">{idx + 1}</td>
+                              <td className="p-2 font-bold text-slate-800">{it.type || "Tablet"}</td>
+                              <td className="p-2 text-slate-900 font-bold">{it.medicineName}</td>
+                              <td className="p-2 font-mono font-semibold">{it.dosage || "—"}</td>
+                              <td className="p-2 font-mono font-bold text-slate-900">{it.frequency}</td>
+                              <td className="p-2 font-semibold text-slate-800">{(it as any).timing || "—"}</td>
+                              <td className="p-2 font-semibold text-slate-800">{it.duration}</td>
+                              <td className="p-2 text-slate-600">{it.instructions || "—"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {viewingRx.instructions && (
+                        <p className="pt-2 text-xs"><strong className="text-slate-700">General / Special Advice:</strong> {viewingRx.instructions}</p>
+                      )}
+                      {viewingRx.nextVisit && (
+                        <p className="text-xs font-semibold"><strong className="text-slate-700">Recall / Next Review:</strong> {viewingRx.nextVisit}</p>
                       )}
                     </div>
-                    <div className="text-right">
-                      <p><span className="text-muted-foreground">Date:</span> {viewingRx.date}</p>
-                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "—"} yrs · {pat?.gender || "—"}</p>
-                    </div>
-                  </div>
+                  </UniversalPrintSlip>
                 );
               })()}
-
-              <div className="space-y-3 pt-1">
-                <div className="text-sm font-bold text-primary">℞</div>
-                <table className="w-full text-left text-xs border border-border/60">
-                  <thead className="bg-muted/40 border-b border-border/60 text-[10px] font-bold text-muted-foreground uppercase">
-                    <tr>
-                      <th className="p-2 text-center w-8">#</th>
-                      <th className="p-2 w-20">Type</th>
-                      <th className="p-2">Medication</th>
-                      <th className="p-2 w-24">Single Dose / Volume</th>
-                      <th className="p-2 w-20">Frequency</th>
-                      <th className="p-2 w-20">Timing</th>
-                      <th className="p-2 w-20">Duration</th>
-                      <th className="p-2">Instructions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {viewingRx.items?.map((it, idx) => (
-                      <tr key={idx}>
-                        <td className="p-2 font-mono text-center text-muted-foreground">{idx + 1}</td>
-                        <td className="p-2 font-bold text-blue-700">{it.type || "Tablet"}</td>
-                        <td className="p-2 text-foreground">
-                          <div className="font-bold">{it.medicineName}</div>
-                          {(it as any).strength && (
-                            <div className="text-[10px] text-muted-foreground font-normal mt-0.5 leading-tight">
-                              {(it as any).strength}
-                            </div>
-                          )}
-                        </td>
-                        <td className="p-2 font-mono font-semibold">{it.dosage || "—"}</td>
-                        <td className="p-2 font-mono font-bold text-primary">{it.frequency}</td>
-                        <td className="p-2 font-semibold text-emerald-700">{(it as any).timing || "—"}</td>
-                        <td className="p-2 font-semibold text-foreground">{it.duration}</td>
-                        <td className="p-2 text-muted-foreground">{it.instructions || "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {viewingRx.instructions && (
-                  <p className="pt-2"><strong className="text-muted-foreground">General / Special Advice:</strong> {viewingRx.instructions}</p>
-                )}
-                {viewingRx.nextVisit && (
-                  <p><strong className="text-muted-foreground">Recall / Next Review:</strong> {viewingRx.nextVisit}</p>
-                )}
-              </div>
-              <div className="pt-6 text-right border-t border-slate-100">
-                <p className="text-[10px] text-muted-foreground">Doctor's Signature</p>
-                <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-              </div>
+            </div>
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
               <button
