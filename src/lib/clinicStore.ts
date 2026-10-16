@@ -2434,3 +2434,51 @@ export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: n
   }
   return generatedSlots;
 }
+/**
+ * Global Overlap Checker for Appointments and Workdone Next Sittings
+ * Checks conflicts across Doctors, Consultants, and Scheduled Appointments
+ */
+export function isSlotConflictingWithConsultant(
+  targetDate: string,
+  timeSlotStr: string
+): { conflict: boolean; reason?: string } {
+  if (typeof window === "undefined" || !targetDate || !timeSlotStr) return { conflict: false };
+
+  try {
+    const rawOverrides = localStorage.getItem("clinic_consultant_overrides");
+    const overrides = rawOverrides ? JSON.parse(rawOverrides) : {};
+    const d = new Date(targetDate);
+    const slots = generateMonthlyConsultantSlots(d.getFullYear(), d.getMonth());
+
+    for (const cs of slots) {
+      const override = overrides[cs.id];
+      if (override?.status === "cancelled") continue;
+
+      const activeDate = override?.newDate || cs.dateStr;
+      if (activeDate !== targetDate) continue;
+
+      const activeTime = override?.newTime || cs.startTime;
+
+      // जर निवडलेली वेळ कन्सल्टंटच्या वेळेत येत असेल
+      const slotHour = parseInt(timeSlotStr);
+      const isPM = timeSlotStr.includes("PM");
+      const slot24 = isPM && slotHour !== 12 ? slotHour + 12 : (!isPM && slotHour === 12 ? 0 : slotHour);
+
+      const cHourRaw = parseInt(activeTime);
+      const cIsPM = activeTime.includes("PM");
+      const cStart24 = cIsPM && cHourRaw !== 12 ? cHourRaw + 12 : (!cIsPM && cHourRaw === 12 ? 0 : cHourRaw);
+      const cEnd24 = cStart24 + Math.ceil(cs.durationMinutes / 60);
+
+      if (slot24 >= cStart24 && slot24 < cEnd24) {
+        return {
+          conflict: true,
+          reason: `Reserved for ${cs.consultantName} (${activeTime})`,
+        };
+      }
+    }
+  } catch (err) {
+    console.error("Conflict checking error:", err);
+  }
+
+  return { conflict: false };
+}

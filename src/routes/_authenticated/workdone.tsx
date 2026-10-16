@@ -16,7 +16,8 @@ import {
   upsertEpisodeToCloud,
   renderWhatsAppTemplate,
   getLocalWhatsAppTemplates,
-  uploadClinicAssetToStorage
+  uploadClinicAssetToStorage,
+  isSlotConflictingWithConsultant
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -692,6 +693,8 @@ function WorkdoneClientOnly() {
 
   const checkSlotOverlap = (targetDate: string, slot: string, rowId: string) => {
     const isBlocked = blockedDates.some(b => targetDate >= b.fromDate && targetDate <= b.toDate); if (isBlocked) return "Blocked";
+    const consultantCheck = isSlotConflictingWithConsultant(targetDate, slot);
+    if (consultantCheck.conflict) return "Consultant";
     const apptConflict = globalAppointments.some(a => a.date === targetDate && a.timeSlot === slot && a.status !== "Cancelled"); if (apptConflict) return "Appointment";
     const wdConflict = workdoneRecords.some(w => w.id !== editingRecordId && w.nextAppointmentDate === targetDate && w.nextAppointmentSlot === slot); if (wdConflict) return "Workdone";
     const currentRowsConflict = workLogRows.some(r => r.id !== rowId && r.nextAppointmentDate === targetDate && r.nextAppointmentSlot === slot); if (currentRowsConflict) return "CurrentRows";
@@ -706,6 +709,11 @@ function WorkdoneClientOnly() {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
           const conflict = checkSlotOverlap(row.nextAppointmentDate, row.nextAppointmentSlot, row.id);
           if (conflict === "Blocked") { alert(`The date ${row.nextAppointmentDate} is currently blocked by the clinic. Please select another date for the next appointment.`); return; }
+          else if (conflict === "Consultant") {
+            const cCheck = isSlotConflictingWithConsultant(row.nextAppointmentDate, row.nextAppointmentSlot);
+            alert(`Consultant Slot Reserved: ${cCheck.reason || "This time is reserved for a consultant visit"}. Please choose another time slot.`);
+            return;
+          }
           else if (conflict) { alert(`Time slot conflict detected! ${row.nextAppointmentDate} at ${row.nextAppointmentSlot} is already booked. Please assign a different slot to avoid double booking.`); return; }
         }
       }

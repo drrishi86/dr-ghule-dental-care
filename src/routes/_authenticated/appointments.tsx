@@ -160,12 +160,29 @@ export function AppointmentsPage() {
     localStorage.setItem("clinic_consultant_overrides", JSON.stringify(updated));
   };
 
-  const handleRescheduleConsultantVisit = (slotId: string, consultantName: string, currentDate: string) => {
-    const newDate = prompt(`${consultantName} यांची व्हिजिट कोणत्या नवीन तारखेला शिफ्ट करायची आहे? (YYYY-MM-DD):`, currentDate);
-    if (!newDate || newDate === currentDate) return;
-    const updated = { ...consultantOverrides, [slotId]: { status: "rescheduled" as const, newDate } };
+  // तारीख आणि वेळ दोन्ही बदलण्याची (Shift Date & Time) सुधारित पद्धत
+  const handleRescheduleConsultantVisit = (
+    slotId: string,
+    consultantName: string,
+    currentDate: string,
+    currentTime: string
+  ) => {
+    const newDate = prompt(`Enter new date for ${consultantName} (YYYY-MM-DD):`, currentDate);
+    if (!newDate) return;
+    const newTime = prompt(`Enter new start time for ${consultantName} (e.g. 10:00 AM, 04:00 PM):`, currentTime);
+    if (!newTime) return;
+
+    const updated = {
+      ...consultantOverrides,
+      [slotId]: {
+        status: "rescheduled" as const,
+        newDate,
+        newTime,
+      },
+    };
     setConsultantOverrides(updated);
     localStorage.setItem("clinic_consultant_overrides", JSON.stringify(updated));
+    window.dispatchEvent(new Event("clinic_consultant_overrides_changed"));
   };
 
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
@@ -1239,9 +1256,15 @@ export function AppointmentsPage() {
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      handleRescheduleConsultantVisit(cs.id, cs.consultantName, dateStr);
+                                      const override = consultantOverrides[cs.id];
+                                      handleRescheduleConsultantVisit(
+                                        cs.id,
+                                        cs.consultantName,
+                                        override?.newDate || dateStr,
+                                        override?.newTime || cs.startTime
+                                      );
                                     }}
-                                    title="व्हिजिट पुढे-मागे (Reschedule) करा"
+                                    title="Shift Date & Time"
                                     className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-white text-purple-800 border border-purple-200 hover:bg-purple-50 shadow-2xs cursor-pointer"
                                   >
                                     🔁 Shift
@@ -1353,7 +1376,30 @@ export function AppointmentsPage() {
                         {blocked && <span className="text-[9px] text-rose-600 font-bold">Blocked</span>}
                       </div>
                       <div className="overflow-hidden space-y-0.5 mt-1">
-                        {dayApps.slice(0, 3).map((a) => (
+                        {/* Monthly View मधील कन्सल्टंट कार्ड्स */}
+                        {consultantSlots
+                          .filter((cs) => {
+                            const override = consultantOverrides[cs.id];
+                            if (override?.status === "cancelled") return false;
+                            if (override?.status === "rescheduled") return override.newDate === cell.dateStr;
+                            return cs.dateStr === cell.dateStr;
+                          })
+                          .map((cs) => {
+                            const override = consultantOverrides[cs.id];
+                            const displayTime = override?.newTime || cs.startTime;
+                            return (
+                              <div
+                                key={cs.id}
+                                className="rounded bg-purple-100 text-purple-900 text-[9px] px-1.5 py-0.5 truncate font-bold border border-purple-200 flex items-center justify-between"
+                                title={`${cs.consultantName} (${displayTime})`}
+                              >
+                                <span className="truncate">👨‍⚕️ {cs.consultantName.replace("Consultant - ", "")}</span>
+                                <span className="font-mono text-[8px] shrink-0 text-purple-700">{displayTime}</span>
+                              </div>
+                            );
+                          })}
+
+                        {dayApps.slice(0, 2).map((a) => (
                           <div
                             key={a.id}
                             className="rounded bg-sky-50 text-sky-800 text-[9px] px-1.5 py-0.5 truncate font-semibold border border-sky-100/60"
