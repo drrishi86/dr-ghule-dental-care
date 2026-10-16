@@ -141,74 +141,7 @@ export function AnalysisPage() {
     new Date().toISOString().substring(0, 7)
   );
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
-  // ६० ते ९० दिवसांचे पोस्ट-एक्सट्रॅक्शन प्रोस्थेटिक रिकॉल्स
-  const postExtractionAlerts = useMemo<PostExtractionRecallAlert[]>(() => {
-    try {
-      return getPostExtractionRecalls(selectedFY);
-    } catch {
-      return [];
-    }
-  }, [workdoneList, selectedFY]);
-
-  // प्रोसीजर कॅटेगरीनुसार केसेस, महसूल आणि येणेबाकीचे वर्गीकरण
-  const procedureCategoryMetrics = useMemo(() => {
-    const categories: Record<
-      ClinicalProcedureCategory,
-      { count: number; completedCount: number; pendingCount: number; revenue: number; outstanding: number }
-    > = {
-      "Endodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-      "Oral Surgery": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-      "Implantology": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-      "Prosthodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-      "Restorative": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-      "Periodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-      "Orthodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-      "Pedodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-      "Diagnostic & General": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
-    };
-
-    // १. वर्कडन नोंदींवरून केसेसची स्थिती मोजणे
-    workdoneList.forEach((w) => {
-      const cls = classifyProcedureText(w.procedureDone);
-      const cat = cls.category;
-      if (categories[cat]) {
-        categories[cat].count += 1;
-        if (w.status === "Completed") {
-          categories[cat].completedCount += 1;
-        } else {
-          categories[cat].pendingCount += 1;
-        }
-      }
-    });
-
-    // २. बिलिंग नोंदींवरून कॅटेगरीनुसार प्रत्यक्ष महसूल मोजणे
-    bills.forEach((b) => {
-      if (Array.isArray(b.items)) {
-        b.items.forEach((item) => {
-          const cls = classifyProcedureText(item.treatmentName);
-          const cat = cls.category;
-          if (categories[cat]) {
-            const itemTotal = Number(item.cost || 0) * Number(item.qty || 1);
-            categories[cat].revenue += itemTotal;
-          }
-        });
-      }
-    });
-
-    // ३. रुग्णांच्या येणेबाकीचा ताळमेळ
-    patients.forEach((p) => {
-      if (p.outstandingBalance && p.outstandingBalance > 0) {
-        const pWork = workdoneList.find((w) => String(w.patientId) === String(p.id));
-        const cat = pWork ? classifyProcedureText(pWork.procedureDone).category : "Diagnostic & General";
-        if (categories[cat]) {
-          categories[cat].outstanding += Number(p.outstandingBalance);
-        }
-      }
-    });
-
-    return categories;
-  }, [workdoneList, bills, patients]);
-
+  
   // प्रोसीजर कॅटेगरीनुसार केसेस, महसूल आणि येणेबाकीचे वर्गीकरण
   const procedureCategoryMetrics = useMemo(() => {
     const categories: Record<
