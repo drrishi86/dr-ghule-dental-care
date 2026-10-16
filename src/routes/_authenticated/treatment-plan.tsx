@@ -44,7 +44,7 @@ import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
-import { UniversalPrintSlip } from "@/components/UniversalPrintSlip";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanWrapper,
@@ -1783,7 +1783,7 @@ function TreatmentPlanClientOnly() {
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
                 return (
-                  <UniversalPrintSlip
+                  <ClinicLetterhead>
                     patient={{
                       name: pat?.name || viewingPlan.patientName,
                       registrationId: pat?.registrationId || viewingPlan.registrationId,
@@ -1869,7 +1869,7 @@ function TreatmentPlanClientOnly() {
                         </p>
                       </div>
                     </div>
-                  </UniversalPrintSlip>
+                  </ClinicLetterhead>
                 );
               })()}
             </div>

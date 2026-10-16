@@ -50,7 +50,7 @@ import {
   getWhatsAppDispatchTime,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
-import { UniversalPrintSlip } from "@/components/UniversalPrintSlip";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
@@ -1868,7 +1868,7 @@ export function PrescriptionsPage() {
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
                 return (
-                  <UniversalPrintSlip
+                  <ClinicLetterhead>
                     patient={{
                       name: pat?.name || viewingRx.patientName,
                       registrationId: pat?.registrationId || viewingRx.registrationId,
@@ -1915,7 +1915,7 @@ export function PrescriptionsPage() {
                         <p className="text-xs font-semibold"><strong className="text-slate-700">Recall / Next Review:</strong> {viewingRx.nextVisit}</p>
                       )}
                     </div>
-                  </UniversalPrintSlip>
+                  </ClinicLetterhead>
                 );
               })()}
             </div>
