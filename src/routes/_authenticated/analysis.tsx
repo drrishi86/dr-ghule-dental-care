@@ -29,17 +29,21 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  getLocalPatients,
+  getLocalBills,
+  getLocalExpenses,
+  getLocalAppointments,
+  getLocalWorkdone,
   Patient,
   BillRecord,
-  TreatmentPlanRecord,
+  ExpenseRecord,
+  AppointmentRecord,
   WorkdoneItem,
   syncPatientsFromCloud,
   syncBillsFromCloud,
-  syncReceiptsFromCloud,
-  syncTreatmentPlansFromCloud,
+  syncExpensesFromCloud,
+  syncAppointmentsFromCloud,
   syncWorkdoneFromCloud,
-  getLocalExpenses,
-  exportAllClinicData,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 
@@ -137,6 +141,84 @@ export function AnalysisPage() {
     new Date().toISOString().substring(0, 7)
   );
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
+  // ६० ते ९० दिवसांचे पोस्ट-एक्सट्रॅक्शन प्रोस्थेटिक रिकॉल्स
+  const postExtractionAlerts = useMemo<PostExtractionRecallAlert[]>(() => {
+    try {
+      return getPostExtractionRecalls(selectedFY);
+    } catch {
+      return [];
+    }
+  }, [workdone, selectedFY]);
+
+  // प्रोसीजर कॅटेगरीनुसार केसेस, महसूल आणि येणेबाकीचे वर्गीकरण
+  const procedureCategoryMetrics = useMemo(() => {
+    const categories: Record<
+      ClinicalProcedureCategory,
+      { count: number; completedCount: number; pendingCount: number; revenue: number; outstanding: number }
+    > = {
+      "Endodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+      "Oral Surgery": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+      "Implantology": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+      "Prosthodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+      "Restorative": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+      "Periodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+      "Orthodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+      "Pedodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+      "Diagnostic & General": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
+    };
+
+    // १. वर्कडन नोंदींवरून केसेसची स्थिती मोजणे
+    workdone.forEach((w) => {
+      const cls = classifyProcedureText(w.procedureDone);
+      const cat = cls.category;
+      if (categories[cat]) {
+        categories[cat].count += 1;
+        if (w.status === "Completed") {
+          categories[cat].completedCount += 1;
+        } else {
+          categories[cat].pendingCount += 1;
+        }
+      }
+    });
+
+    // २. बिलिंग नोंदींवरून कॅटेगरीनुसार प्रत्यक्ष महसूल आणि येणेबाकी मोजणे
+    bills.forEach((b) => {
+      if (Array.isArray(b.items)) {
+        b.items.forEach((item) => {
+          const cls = classifyProcedureText(item.treatmentName);
+          const cat = cls.category;
+          if (categories[cat]) {
+            const itemTotal = Number(item.cost || 0) * Number(item.qty || 1);
+            categories[cat].revenue += itemTotal;
+          }
+        });
+      }
+    });
+
+    // रुग्णांच्या येणेबाकीचा ताळमेळ
+    patients.forEach((p) => {
+      if (p.outstandingBalance && p.outstandingBalance > 0) {
+        // सामान्यतः प्रलंबित कामाचे प्रो-डेटा प्रमाण
+        const pWork = workdone.find((w) => String(w.patientId) === String(p.id));
+        const cat = pWork ? classifyProcedureText(pWork.procedureDone).category : "Diagnostic & General";
+        if (categories[cat]) {
+          categories[cat].outstanding += Number(p.outstandingBalance);
+        }
+      }
+    });
+
+    return categories;
+  }, [workdone, bills, patients]);
+
+  // १-क्लिक WhatsApp रिकॉल मेसेज पाठवणे
+  const handleSendRecallWhatsApp = (alertItem: PostExtractionRecallAlert) => {
+    const phone = alertItem.mobile ? alertItem.mobile.replace(/\D/g, "") : "";
+    const text = `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*\n*फॉलो-अप व दात पुनर्रचना सल्लामसलत*\n\nप्रिय *${alertItem.patientName}* (Reg: ${alertItem.registrationId}),\n\nआपल्या दाताचे निर्जंतुकीकरण व दात काढण्याची शस्त्रक्रिया (${alertItem.extractionDate}) होऊन २ ते ३ महिने पूर्ण झाले आहेत. ✅\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे बरी झाली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे, चावण्यास अडचण व हाड झिजणे अशा समस्या उद्भवू शकतात.\n\n📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई\n📞 अपॉइंटमेंटसाठी संपर्क: +91 90678 01333`;
+    const waUrl = phone
+      ? `https://api.whatsapp.com/send?phone=91${phone}&text=${encodeURIComponent(text)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
 
   // Day-End Cash-Close Date State (Defaults to Today)
   const [cashCloseDate, setCashCloseDate] = useState<string>(() =>
@@ -809,6 +891,128 @@ export function AnalysisPage() {
             <FileSpreadsheet className="size-3.5 text-emerald-600" />
             <span>Export Expenses ({selectedFY})</span>
           </button>
+        </div>
+      </div>
+
+      {/* 2A. 60-90 DAYS POST-EXTRACTION PROSTHETIC RECALL RADAR */}
+      {postExtractionAlerts.length > 0 && (
+        <div className="rounded-2xl border-2 border-amber-300 bg-amber-50/60 p-5 space-y-3.5 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200/80 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="size-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center border border-amber-200 shadow-2xs">
+                <AlertCircle className="size-4.5 text-amber-700" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold text-amber-950 flex items-center gap-2">
+                  <span>Post-Extraction Prosthetic Recall Surveillance (60–90 Days Window)</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500 text-white">
+                    {postExtractionAlerts.length} Due for Replacement
+                  </span>
+                </h3>
+                <p className="text-[11px] text-amber-800 font-medium">
+                  Patients whose bone has healed post-extraction. Follow-up for Dental Implants, Bridges, or Dentures to prevent arch collapse.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {postExtractionAlerts.slice(0, 6).map((item) => (
+              <div
+                key={`${item.patientId}_${item.treatedToothNo}`}
+                className="p-3.5 rounded-xl border border-amber-200 bg-white shadow-2xs space-y-2.5 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-slate-900 text-xs">{item.patientName}</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[9px] font-black border ${
+                        item.status === "Due"
+                          ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                          : "bg-amber-50 text-amber-800 border-amber-200"
+                      }`}
+                    >
+                      {item.daysPassed} Days Passed ({item.status})
+                    </span>
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 mt-0.5">
+                    ID: {item.registrationId} · Tooth: <strong className="text-blue-700">#{item.treatedToothNo}</strong>
+                  </div>
+                  <div className="text-[10px] text-slate-600 font-semibold mt-1 bg-slate-50 p-1.5 rounded-lg border border-slate-100">
+                    Extracted: {item.extractionDate} → Suggested: {item.suggestedRecallDate}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => handleSendRecallWhatsApp(item)}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-lg shadow-2xs transition cursor-pointer"
+                >
+                  <Sparkles className="size-3.5 text-amber-300" />
+                  <span>Send Prosthetic Recall (WhatsApp)</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 2B. CLINICAL PROCEDURE BREAKDOWN & FINANCIAL REVENUE MATRIX */}
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs space-y-0">
+        <div className="p-4.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <Stethoscope className="size-4 text-blue-600" />
+              Procedure-Wise Clinical Cases, Revenue & Outstanding Matrix ({selectedFY})
+            </h3>
+            <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+              Comprehensive performance breakdown across Endodontics, Implants, Extractions, and Prosthetics.
+            </p>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50/80 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600 tracking-wider">
+              <tr>
+                <th className="px-4 py-3">Specialty / Department</th>
+                <th className="px-4 py-3 text-center">Total Cases</th>
+                <th className="px-4 py-3 text-center">Completed</th>
+                <th className="px-4 py-3 text-center">In-Progress</th>
+                <th className="px-4 py-3 text-right">Revenue (₹)</th>
+                <th className="px-4 py-3 text-right">Outstanding (₹)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {Object.entries(procedureCategoryMetrics).map(([catName, m]) => (
+                <tr key={catName} className="hover:bg-slate-50/80 transition-colors">
+                  <td className="px-4 py-3 font-bold text-slate-900 flex items-center gap-2">
+                    <span className="size-2 rounded-full bg-blue-600 shrink-0" />
+                    <span>{catName}</span>
+                  </td>
+                  <td className="px-4 py-3 text-center font-mono font-bold text-slate-800">
+                    {m.count}
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 font-mono font-bold text-[10px] border border-emerald-200">
+                      {m.completedCount}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-center">
+                    <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 font-mono font-bold text-[10px] border border-amber-200">
+                      {m.pendingCount}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono font-extrabold text-slate-900">
+                    ₹{m.revenue.toLocaleString("en-IN")}
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">
+                    ₹{m.outstanding.toLocaleString("en-IN")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
 
