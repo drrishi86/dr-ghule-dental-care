@@ -141,6 +141,70 @@ export function AnalysisPage() {
     new Date().toISOString().substring(0, 7)
   );
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
+  
+
+  // Day-End Cash-Close Date State (Defaults to Today)
+  const [cashCloseDate, setCashCloseDate] = useState<string>(() =>
+    new Date().toISOString().split("T")[0]
+  );
+  const [fyMatrixLayout, setFyMatrixLayout] = useState<"yearsAsRows" | "monthsAsRows">("yearsAsRows");
+  const [fyComparisonSpan, setFyComparisonSpan] = useState<"5yrs" | "all">("5yrs");
+
+  const [loading, setLoading] = useState(true);
+  const [patients, setPatients] = useState<Patient[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [bills, setBills] = useState<BillRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [receipts, setReceipts] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [expenses, setExpenses] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : getLocalExpenses();
+    } catch {
+      return [];
+    }
+  });
+  const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [workdoneList, setWorkdoneList] = useState<WorkdoneItem[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
   // ६० ते ९० दिवसांचे पोस्ट-एक्सट्रॅक्शन प्रोस्थेटिक रिकॉल्स
   const postExtractionAlerts = useMemo<PostExtractionRecallAlert[]>(() => {
     try {
@@ -221,68 +285,6 @@ export function AnalysisPage() {
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
-  // Day-End Cash-Close Date State (Defaults to Today)
-  const [cashCloseDate, setCashCloseDate] = useState<string>(() =>
-    new Date().toISOString().split("T")[0]
-  );
-  const [fyMatrixLayout, setFyMatrixLayout] = useState<"yearsAsRows" | "monthsAsRows">("yearsAsRows");
-  const [fyComparisonSpan, setFyComparisonSpan] = useState<"5yrs" | "all">("5yrs");
-
-  const [loading, setLoading] = useState(true);
-  const [patients, setPatients] = useState<Patient[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [bills, setBills] = useState<BillRecord[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [receipts, setReceipts] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [expenses, setExpenses] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : getLocalExpenses();
-    } catch {
-      return [];
-    }
-  });
-  const [treatmentPlans, setTreatmentPlans] = useState<TreatmentPlanRecord[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [workdoneList, setWorkdoneList] = useState<WorkdoneItem[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch {
-      return [];
-    }
-  });
 
   useEffect(() => {
     async function loadCloudAnalyticsData() {
