@@ -12,7 +12,8 @@ import {
   ExternalLink,
   Cake
 } from "lucide-react";
-import { Patient, getLocalPatients } from "@/lib/clinicStore";
+import { Patient, getLocalPatients, getCurrentUserSession } from "@/lib/clinicStore";
+import { Edit3, Eye, ChevronUp } from "lucide-react";
 
 const CLINIC_NAME = "Dr. Ghule Dental Care & Root Canal Centre";
 const CLINIC_ADDRESS = "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai";
@@ -32,6 +33,13 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
   const [patients, setPatients] = useState<Patient[]>([]);
   const [dispatchedHistory, setDispatchedHistory] = useState<Record<string, string>>({});
   const [activeTab, setActiveTab] = useState<"onboarding" | "appointments" | "billing" | "retention" | "celebrations">("onboarding");
+  // फक्त डॉक्टर/ओनरसाठी एडिटचा अधिकार तपासणे
+  const currentSession = getCurrentUserSession();
+  const isDoctor = currentSession?.role?.toLowerCase() === "dentist";
+
+  // कोणत्या मेसेजचा टेक्स्ट बॉक्स उघडा आहे तो ट्रॅक करणे
+  const [openEditorKey, setOpenEditorKey] = useState<string | null>(null);
+  const [customMessages, setCustomMessages] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setPatients(getLocalPatients());
@@ -271,24 +279,59 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                         : "bg-white border-slate-200 hover:border-slate-300 shadow-2xs"
                       }`}
                   >
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
                         <span className="text-xs font-bold text-slate-900 truncate">{item.label}</span>
-                        {item.badge && (
-                          <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${item.badge === "Celebration"
-                              ? "bg-pink-100 text-pink-900 border-pink-300"
-                              : "bg-amber-100 text-amber-900 border-amber-300"
+                        <div className="flex items-center gap-1.5">
+                          {item.badge && (
+                            <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${
+                              item.badge === "Celebration" 
+                                ? "bg-pink-100 text-pink-900 border-pink-300" 
+                                : "bg-amber-100 text-amber-900 border-amber-300"
                             }`}>
-                            {item.badge}
-                          </span>
-                        )}
+                              {item.badge}
+                            </span>
+                          )}
+                          
+                          {/* फक्त डॉक्टरसाठी उपलब्ध असलेले Edit / View बटण */}
+                          {isDoctor && (
+                            <button
+                              type="button"
+                              onClick={() => setOpenEditorKey(openEditorKey === item.key ? null : item.key)}
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 border transition cursor-pointer ${
+                                openEditorKey === item.key 
+                                  ? "bg-indigo-600 text-white border-indigo-700 shadow-2xs" 
+                                  : "bg-slate-50 text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                              }`}
+                              title="Click to view and edit message text before sending"
+                            >
+                              <Edit3 className="size-2.5" />
+                              <span>{openEditorKey === item.key ? "Close" : "Edit Text"}</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <textarea
-                        rows={3}
-                        defaultValue={msg}
-                        id={`msg_input_${item.key}`}
-                        className="w-full text-[11px] p-2 rounded-lg border border-slate-200 bg-slate-50 font-sans leading-relaxed text-slate-800 outline-none focus:border-emerald-500 focus:bg-white resize-y"
-                      />
+
+                      {/* एरवी फक्त १ ओळीचा सारांश दिसेल */}
+                      {openEditorKey !== item.key && (
+                        <p className="text-[10px] text-slate-500 leading-snug line-clamp-1">{item.desc}</p>
+                      )}
+
+                      {/* डॉक्टरने Edit वर क्लिक केल्यावरच मेसेज बॉक्स उघडेल */}
+                      {openEditorKey === item.key && isDoctor && (
+                        <div className="space-y-1 animate-in fade-in duration-150">
+                          <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
+                            <span>Doctor's Custom Editor:</span>
+                            <span className="text-emerald-700">Edits apply instantly</span>
+                          </div>
+                          <textarea
+                            rows={4}
+                            value={customMessages[item.key] ?? msg}
+                            onChange={(e) => setCustomMessages({ ...customMessages, [item.key]: e.target.value })}
+                            className="w-full text-[11px] p-2 rounded-lg border border-indigo-300 bg-white font-sans leading-relaxed text-slate-800 outline-none focus:ring-1 focus:ring-indigo-500 resize-y shadow-inner"
+                          />
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-slate-100/80 mt-1.5">
@@ -302,17 +345,17 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                           <span className="text-[10px] text-slate-400 font-medium">Not sent</span>
                         )}
                       </div>
-
                       <button
                         type="button"
                         onClick={() => {
-                          const customText = (document.getElementById(`msg_input_${item.key}`) as HTMLTextAreaElement)?.value || msg;
-                          launchWhatsApp(customText, item.key);
+                          const messageToSend = customMessages[item.key] ?? msg;
+                          launchWhatsApp(messageToSend, item.key);
                         }}
-                        className={`px-3 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 ${sent
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-95 ${
+                          sent
                             ? "bg-emerald-100 hover:bg-emerald-200 text-emerald-900 border border-emerald-300"
                             : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                          }`}
+                        }`}
                       >
                         <Send className="size-3" />
                         <span>{sent ? "Resend" : "Send"}</span>
