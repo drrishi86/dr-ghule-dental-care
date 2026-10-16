@@ -1,5 +1,5 @@
-/* 1. Google Fonts: Editorial Luxury Serif (Newsreader, Fraunces) + Ultra Clean Sans (Plus Jakarta Sans, Inter) */
-@import url('https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+/* 1. Google Fonts: Inter (Body & Numbers) + Plus Jakarta Sans (Headings) */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap');
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
@@ -11,9 +11,8 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
-  --radius-3xl: calc(var(--radius) + 14px);
-  --radius-4xl: calc(var(--radius) + 20px);
-
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -42,28 +41,24 @@
   --color-mint: var(--mint);
   --color-peach: var(--peach);
   --color-lilac: var(--lilac);
-
-  /* Fonts Definition */
-  --font-display: "Newsreader", "Fraunces", Georgia, serif;
-  --font-body: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
-  --font-mono: "Newsreader", "Fraunces", Georgia, serif;
+  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "Inter", ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  --radius: 1rem;
-
-  /* 🌿 LUXURY BOTANICAL TEAL & EDITORIAL MINT PALETTE (As per Screenshot) */
-  --brand: #184e46;            /* Deep Forest Spruce Teal */
-  --brand-deep: #0f3630;       /* Royal Deep Pine */
-  --cream: #f4faf7;            /* Ultra-Fresh Mint-Toned Linen Background */
-  --surface: #ffffff;          /* Crisp White Elevated Cards */
-  --ink: #112925;              /* Deep Forest Ink Charcoal */
-  --soft: #5b7570;             /* Muted Eucalyptus Gray-Green */
-  --mint: #1f7a6a;             /* Primary Clinical Emerald */
-  --peach: #d97706;            /* Warm Amber Accent */
-  --lilac: #2a6f62;            /* Mid Sage Slate */
-
+  --radius: 0.85rem;
+  /* Modern Frost Slate & Platinum Palette */
+  --brand: #2563eb;
+  --brand-deep: #1d4ed8;
+  --cream: #f8fafc;
+  --surface: #ffffff;
+  --ink: #0f172a;
+  --soft: #64748b;
+  --mint: #10b981;
+  --peach: #ea580c;
+  --lilac: #8b5cf6;
   --background: var(--cream);
   --foreground: var(--ink);
   --card: var(--surface);
@@ -72,16 +67,16 @@
   --popover-foreground: var(--ink);
   --primary: var(--brand);
   --primary-foreground: #ffffff;
-  --secondary: #e5f2ed;
-  --secondary-foreground: var(--brand-deep);
-  --muted: #edf6f2;
+  --secondary: var(--cream);
+  --secondary-foreground: var(--ink);
+  --muted: var(--cream);
   --muted-foreground: var(--soft);
-  --accent: #d7ebe3;
+  --accent: color-mix(in srgb, var(--brand) 10%, transparent);
   --accent-foreground: var(--brand-deep);
-  --destructive: #dc2626;
+  --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #d4e7e1;           /* Soft Sage Border */
-  --input: #d4e7e1;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
   --ring: var(--brand);
 }
 
@@ -89,7 +84,6 @@
   * {
     border-color: var(--color-border);
   }
-
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
@@ -98,8 +92,6 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
-
-  /* 🏛️ लक्झरी सेरिफ हेडिंग्ज (Editorial Medical Header Look) */
   h1,
   h2,
   h3,
@@ -107,70 +99,62 @@
   h5,
   h6 {
     font-family: var(--font-display) !important;
-    letter-spacing: -0.015em;
-    font-weight: 600;
-  }
-
-  /* 🔢 स्क्रीनशॉटप्रमाणे मोठे आकडे आणि केपीआय मेट्रिक्स लक्झरी सेरिफ फॉन्टमध्ये */
-  .font-mono,
-  [class*="tabular-nums"],
-  .text-2xl,
-  .text-3xl {
-    font-family: var(--font-display), Georgia, serif !important;
-    font-feature-settings: "lnum" 1, "pnum" 1;
-    font-weight: 600 !important;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.02em;
+    font-weight: 800;
   }
 }
 
 @layer utilities {
-  .font-body-sans {
-    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+  .font-mono {
+    font-family: 'Inter', ui-monospace, SFMono-Regular, monospace !important;
+    font-weight: 700 !important;
+    font-feature-settings: "tnum";
+    letter-spacing: -0.01em;
   }
 }
 
 /* =========================================================
-   PRIMARY BUTTON & GRADIENT OVERRIDES (Forest Teal Palette)
+   PRIMARY BUTTON OVERRIDES (Indigo-to-Purple)
    ========================================================= */
 .from-blue-600 {
-  --tw-gradient-from: #184e46 !important;
+  --tw-gradient-from: #4f46e5 !important;
 }
 .to-indigo-600 {
-  --tw-gradient-to: #1f6359 !important;
+  --tw-gradient-to: #9333ea !important;
 }
 .hover\:from-blue-700:hover {
-  --tw-gradient-from: #0f3630 !important;
+  --tw-gradient-from: #4338ca !important;
 }
 .hover\:to-indigo-700:hover {
-  --tw-gradient-to: #184e46 !important;
+  --tw-gradient-to: #7e22ce !important;
 }
 
 /* =========================================================
-   UNIFIED LUXURY TEAL HEADERS & DESK BARS
+   UNIFIED MODERN FROST SLATE & PLATINUM HEADERS
+   Applies across both Table Headers and Deep Inner Module Cards
    ========================================================= */
 /* 1. Global Table Headers */
 thead,
 table th {
-  background: linear-gradient(180deg, #f3faf7 0%, #e6f4ef 100%) !important;
-  color: #13423b !important;
-  font-family: var(--font-body) !important;
-  font-weight: 700 !important;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+  color: #334155 !important;
+  font-weight: 800 !important;
   font-size: 11px !important;
-  letter-spacing: 0.05em !important;
+  letter-spacing: 0.04em !important;
   text-transform: uppercase !important;
-  border-bottom: 2px solid #bde0d6 !important;
-  box-shadow: inset 0 -1px 0 rgba(24, 78, 70, 0.04);
+  border-bottom: 2px solid #cbd5e1 !important;
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.03);
 }
 table th span,
 table th svg {
-  color: #184e46 !important;
+  color: #475569 !important;
 }
 
-/* 2. Deep Inner Card Header Strips */
+/* 2. Deep Inner Card/Desk Header Strips & Subtitle Pill Badges */
 main [class*="bg-blue-50"] {
-  background: linear-gradient(180deg, #f3faf7 0%, #e6f4ef 100%) !important;
-  color: #184e46 !important;
-  border-color: #bde0d6 !important;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
+  color: #1e293b !important;
+  border-color: #cbd5e1 !important;
   font-weight: 700 !important;
 }
 
@@ -178,52 +162,49 @@ main [class*="bg-blue-50"] {
 .clay-card>div:first-child:not(:only-child),
 main .rounded-2xl>div.border-b:first-child,
 main .rounded-xl>div.border-b:first-child {
-  background: linear-gradient(180deg, #f8fcfb 0%, #edf7f3 100%);
-  border-bottom: 1.5px solid #d4e7e1;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  border-bottom: 1.5px solid #cbd5e1;
 }
 
 /* 4. Active Sidebar Navigation Link */
 aside a[class*="bg-blue-600"],
 header a[class*="bg-blue-600"] {
-  background: linear-gradient(135deg, #184e46 0%, #22675d 100%) !important;
+  background: #2563eb !important;
   color: #ffffff !important;
-  box-shadow: 0 6px 16px -3px rgba(24, 78, 70, 0.42) !important;
+  box-shadow: 0 4px 14px -2px rgba(37, 99, 235, 0.35) !important;
 }
 
-/* UI Card Styling (Screenshot Elevation Feel) */
+/* UI Card Styling */
 @utility clay-card {
   background: #ffffff;
-  box-shadow: 0 4px 20px -4px rgba(24, 78, 70, 0.06), 0 1px 3px rgba(24, 78, 70, 0.03);
-  border: 1px solid rgba(212, 231, 225, 0.95);
-  border-radius: var(--radius-2xl);
-  transition: box-shadow 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
 }
 @utility clay-chip {
-  background: #f3faf7;
-  border: 1px solid #d4e7e1;
-  box-shadow: 0 1px 2px rgba(24, 78, 70, 0.03);
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
 }
 @utility clay-btn {
-  box-shadow: 0 4px 14px -2px rgba(24, 78, 70, 0.32);
+  box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.25);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-  border-radius: var(--radius-xl);
   &:hover {
-    box-shadow: 0 6px 18px -2px rgba(24, 78, 70, 0.45);
+    box-shadow: 0 6px 16px -2px rgba(79, 70, 229, 0.35);
     transform: translateY(-1px);
   }
   &:active {
     transform: translateY(1px);
-    box-shadow: 0 2px 4px -1px rgba(24, 78, 70, 0.2);
+    box-shadow: 0 2px 4px -1px rgba(79, 70, 229, 0.2);
   }
 }
 @utility clay-input {
-  border: 1px solid #d4e7e1;
-  box-shadow: 0 1px 2px rgba(24, 78, 70, 0.03) inset;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02) inset;
   transition: all 0.2s ease;
-  border-radius: var(--radius-lg);
   &:focus {
-    border-color: #184e46;
-    box-shadow: 0 0 0 3px rgba(24, 78, 70, 0.16);
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
     outline: none;
   }
 }
@@ -242,7 +223,7 @@ header a[class*="bg-blue-600"] {
     visibility: hidden !important;
     background-color: #ffffff !important;
   }
-  /* २. Overflow Visible करणे */
+  /* २. Scrolling / Overflow मुळे येणारे ब्लँक पेज टाळण्यासाठी सर्वत्र Overflow Visible करणे */
   html, body {
     overflow: visible !important;
     height: auto !important;
@@ -256,7 +237,7 @@ header a[class*="bg-blue-600"] {
   #printable-receipt-card, #printable-receipt-card * {
     visibility: visible !important;
   }
-  /* ४. मोडलचा काळा पडदा पारदर्शक करणे */
+  /* ४. मोडलच्या पाठीमागील काळा पडदा पारदर्शक करणे */
   .fixed, .z-40, .z-50, [role="dialog"] {
     position: absolute !important;
     left: 0 !important;
@@ -271,7 +252,7 @@ header a[class*="bg-blue-600"] {
     background: transparent !important;
     transform: none !important;
   }
-  /* ५. पांढरे कार्ड कागदावर सेट करणे */
+  /* ५. प्रत्यक्ष पांढरे कार्ड कागदावर लॉक करणे */
   .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div, #printable-receipt-card {
     position: absolute !important;
     left: 0 !important;
@@ -288,7 +269,7 @@ header a[class*="bg-blue-600"] {
     background-color: #ffffff !important;
     transform: none !important;
   }
-  /* ६. नको असलेले बटन्स लपवणे */
+  /* ६. नको असलेले बटन्स आणि मोबाईल बार कायमचे लपवणे */
   nav, aside, header, footer, button, input,
   .no-print, .print\:hidden,
   [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
