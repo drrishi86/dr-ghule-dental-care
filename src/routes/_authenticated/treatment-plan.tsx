@@ -36,6 +36,9 @@ import {
   getActiveEpisodeId,
   setActiveEpisodeId,
   syncEpisodesFromCloud,
+  getLocalConsultantsDirectory,
+  saveLocalConsultantsDirectory,
+  ConsultantDoctorProfile,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -291,6 +294,8 @@ function TreatmentPlanClientOnly() {
       return [];
     }
   });
+  // Centralized Consultant Doctors Master List
+  const [consultantsList, setConsultantsList] = useState<ConsultantDoctorProfile[]>(() => getLocalConsultantsDirectory());
 
   const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>(() => {
     try {
@@ -1688,19 +1693,34 @@ function TreatmentPlanClientOnly() {
                     <div className="space-y-3 pt-2 border-t border-slate-200">
                       <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
                         <div className="sm:col-span-1">
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Consultant</label>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="text-[10px] font-bold uppercase text-slate-500">Consultant</label>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const name = prompt("Enter Consultant Doctor Full Name (e.g. Dr. Rahul Laturiya):");
+                                if (!name) return;
+                                const spec = prompt("Enter Specialty (e.g. Oral Surgery, Prosthodontics):", "Oral Surgery") || "Dental Specialist";
+                                const updated = [...consultantsList, { id: `c_${Date.now()}`, name: name.trim(), specialty: spec.trim() }];
+                                setConsultantsList(updated);
+                                saveLocalConsultantsDirectory(updated);
+                                setConsultantDoctorName(`${name.trim()} (${spec.trim()})`);
+                              }}
+                              className="text-[9px] font-bold text-blue-600 hover:underline cursor-pointer"
+                            >
+                              + New
+                            </button>
+                          </div>
                           <select
                             value={consultantDoctorName}
                             onChange={(e) => setConsultantDoctorName(e.target.value)}
                             className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600"
                           >
-                            <option value="Consultant - Oral Surgeon">Oral Surgeon</option>
-                            <option value="Consultant - Orthodontist">Orthodontist</option>
-                            <option value="Consultant - Implantologist">Implantologist</option>
-                            <option value="Consultant - Prosthodontist">Prosthodontist</option>
-                            <option value="Consultant - Pedodontist">Pedodontist</option>
-                            <option value="Consultant - Periodontist">Periodontist</option>
-                            <option value="Consultant - Oral Medicine">Oral Medicine</option>
+                            {consultantsList.map((c) => (
+                              <option key={c.id} value={`${c.name} (${c.specialty})`}>
+                                {c.name} ({c.specialty})
+                              </option>
+                            ))}
                           </select>
                         </div>
                         <div className="sm:col-span-1">

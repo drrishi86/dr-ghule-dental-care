@@ -45,6 +45,9 @@ import {
   getWhatsAppDispatchTime,
   generateMonthlyConsultantSlots,
   syncConsultantSchedulesFromCloud,
+  getLocalConsultantsDirectory,
+  saveLocalConsultantsDirectory,
+  ConsultantDoctorProfile,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -142,6 +145,13 @@ export function AppointmentsPage() {
     const saved = localStorage.getItem(BLOCKED_DATES_STORAGE_KEY);
     return saved ? JSON.parse(saved) : [];
   });
+  const [consultantsList, setConsultantsList] = useState<ConsultantDoctorProfile[]>(() => getLocalConsultantsDirectory());
+
+  const allDoctorOptions = useMemo(() => {
+    const primary = ["Dr. Hrishikesh Ghule", "Dr. Ashwini Ghule"];
+    const consultants = consultantsList.map((c) => `${c.name} (${c.specialty})`);
+    return [...primary, ...consultants];
+  }, [consultantsList]);
 
   // विशिष्ट दिवशी कन्सल्टंट व्हिजिट स्किप किंवा रीशेड्यूल करण्यासाठीच्या ओव्हरराइड्स
   const [consultantOverrides, setConsultantOverrides] = useState<Record<string, { status: "cancelled" | "rescheduled"; newDate?: string }>>(() => {
@@ -1675,15 +1685,33 @@ export function AppointmentsPage() {
               </div>
               <div>
                 <label className="block font-bold mb-1">Assigned Doctor *</label>
-                <select
-                  value={bookDoctor}
-                  onChange={(e) => setBookDoctor(e.target.value)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-slate-700"
-                >
-                  {DOCTOR_OPTIONS.map((doc) => (
-                    <option key={doc} value={doc}>{doc}</option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={bookDoctor}
+                    onChange={(e) => setBookDoctor(e.target.value)}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-slate-700"
+                  >
+                    {allDoctorOptions.map((doc) => (
+                      <option key={doc} value={doc}>{doc}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const name = prompt("Enter Consultant Doctor Full Name (e.g. Dr. Rahul Laturiya):");
+                      if (!name) return;
+                      const spec = prompt("Enter Specialty (e.g. Oral Surgery, Prosthodontics, Ortho):", "Oral Surgery") || "Dental Specialist";
+                      const updated = [...consultantsList, { id: `c_${Date.now()}`, name: name.trim(), specialty: spec.trim() }];
+                      setConsultantsList(updated);
+                      saveLocalConsultantsDirectory(updated);
+                      setBookDoctor(`${name.trim()} (${spec.trim()})`);
+                    }}
+                    title="Add New Consultant Doctor"
+                    className="p-2 rounded-xl border border-border bg-slate-50 hover:bg-blue-50 text-blue-700 font-bold text-xs shrink-0 cursor-pointer"
+                  >
+                    + Add
+                  </button>
+                </div>
               </div>
             </div>
             <div className="space-y-2.5 rounded-xl border border-border bg-muted/20 p-3.5">
