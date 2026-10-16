@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+
 // ---------------------------------------------------------
 // SAFE STORAGE HELPER (IndexedDB / LocalStorage Fallback)
 // ---------------------------------------------------------
@@ -7,7 +8,6 @@ function safeSetItem(key: string, value: string): void {
     localStorage.setItem(key, value);
   } catch (e: any) {
     console.warn(`LocalStorage quota exceeded for key "${key}". Preserving in IndexedDB/Memory.`);
-    // भविष्यातील QuotaExceededError रोखण्यासाठी सुरक्षित हँडलिंग
   }
 }
 
@@ -65,7 +65,7 @@ export interface AppointmentRecord {
   status: "Scheduled" | "Completed" | "Cancelled";
   notes?: string;
   isRecurring?: boolean;
-  repeatEveryYears?: number; // उदा. 1, 2, 3, 4
+  repeatEveryYears?: number;
 }
 
 export interface BillItem {
@@ -242,6 +242,7 @@ export interface WorkdoneItem {
   nextAppointmentSlot?: string;
   status?: "Pending" | "Completed";
   performedBy?: string;
+  implants?: any[];
 }
 
 export interface ExpenseRecord {
@@ -275,7 +276,7 @@ export interface LabOrderRecord {
 }
 
 // =========================================================
-// CONSULTANT PAYOUTS & RECURRING SCHEDULE RECORDS
+// CONSULTANT PAYOUTS, SCHEDULES & DIRECTORY MASTER
 // =========================================================
 export interface ConsultantPayoutRecord {
   id: string;
@@ -285,7 +286,7 @@ export interface ConsultantPayoutRecord {
   consultantName: string;
   totalTreatmentFee: number;
   payoutType: "percentage" | "fixed";
-  payoutRate: number; // उदा. 35 (%) किंवा फिक्स रक्कम
+  payoutRate: number;
   consultantFee: number;
   labCost?: number;
   labName?: string;
@@ -301,17 +302,22 @@ export interface ConsultantScheduleRecord {
   id: string;
   consultantName: string;
   specialty: string;
-  recurrenceRule: string; // '1st_and_3rd_thursday', '3rd_thursday', etc.
-  startTime: string; // उदा. '09:00'
-  durationMinutes: number; // उदा. 180
+  recurrenceRule: string;
+  startTime: string;
+  durationMinutes: number;
   colorCode: string;
   isActive: boolean;
   notes?: string;
 }
 
-// ---------------------------------------------------------
-// DRUG FORMULARY & CLINICAL MASTER RECORD
-// ---------------------------------------------------------
+export interface ConsultantDoctorProfile {
+  id: string;
+  name: string;
+  specialty: string;
+  mobile?: string;
+  defaultSharePercent?: number;
+}
+
 export interface MasterMedicineRecord {
   id: string;
   name: string;
@@ -333,6 +339,8 @@ export interface MasterMedicineRecord {
   calcVolumeMl?: number;
   customFields?: Record<string, string>;
 }
+
+export type MedicineMasterItem = MasterMedicineRecord;
 
 export interface ConsentRecord {
   id: string;
@@ -426,7 +434,6 @@ export const MASTER_PROCEDURES: string[] = [
 ];
 
 export type WhatsAppTemplateKey = string;
-
 export interface WhatsAppTemplateConfig {
   key: string;
   title: string;
@@ -730,6 +737,7 @@ const KEYS = {
   WHATSAPP_TEMPLATES: "clinic_whatsapp_templates_data",
   CONSULTANT_PAYOUTS: "clinic_consultant_payouts_data",
   CONSULTANT_SCHEDULES: "clinic_consultant_schedules_data",
+  CONSULTANTS_DIRECTORY: "clinic_consultants_directory",
 };
 
 function dedupeById<T extends { id?: string }>(items: T[]): T[] {
@@ -810,6 +818,7 @@ export function getLocalEpisodes(): EpisodeRecord[] {
   const raw = localStorage.getItem(KEYS.EPISODES);
   return raw ? dedupeById(JSON.parse(raw)) : [];
 }
+
 export function saveLocalEpisodes(episodes: EpisodeRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(episodes);
@@ -818,12 +827,10 @@ export function saveLocalEpisodes(episodes: EpisodeRecord[]): void {
 
 export async function syncEpisodesFromCloud(): Promise<EpisodeRecord[]> {
   try {
-    // थेट Supabase मधील episodes टेबलवरून डेटा फेच करणे
     const { data, error } = await supabase
       .from("episodes")
       .select("*")
       .order("start_date", { ascending: false });
-
     if (!error && data) {
       const formatted: EpisodeRecord[] = data.map((d: any) => ({
         id: d.id,
@@ -850,14 +857,12 @@ export async function upsertEpisodeToCloud(episode: EpisodeRecord): Promise<void
   if (idx >= 0) current[idx] = episode;
   else current.unshift(episode);
   saveLocalEpisodes(current);
-
   try {
-    // थेट Supabase मधील मुख्य episodes टेबलमध्ये सेव्ह/अपडेट करणे
     await supabase.from("episodes").upsert({
       id: episode.id,
       patient_id: episode.patientId,
       chief_complaint: episode.chiefComplaint,
-      status: episode.status.toLowerCase(), // 'active' किंवा 'closed'
+      status: episode.status.toLowerCase(),
       start_date: episode.startDate,
       notes: episode.notes || "",
       updated_at: new Date().toISOString(),
@@ -995,7 +1000,6 @@ export function generateReceiptNo(): string {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const prefix = `REC-${year}-${month}-`;
-
   let max = 0;
   if (typeof window !== "undefined") {
     try {
@@ -1015,7 +1019,6 @@ export function generateReceiptNo(): string {
       console.error("Receipt number generator error:", e);
     }
   }
-
   return `${prefix}${String(max + 1).padStart(4, "0")}`;
 }
 
@@ -1024,7 +1027,6 @@ export function generateBillNo(): string {
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const prefix = `BILL-${year}-${month}-`;
-
   let max = 0;
   if (typeof window !== "undefined") {
     try {
@@ -1044,7 +1046,6 @@ export function generateBillNo(): string {
       console.error("Bill number generator error:", e);
     }
   }
-
   return `${prefix}${String(max + 1).padStart(4, "0")}`;
 }
 
@@ -1170,8 +1171,6 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
 
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
   if (!patientId) return;
-
-  // १. क्लाउडवरून सर्व संलग्न डेटा डिलीट करणे
   try {
     await Promise.allSettled([
       supabase.from("patients").delete().eq("id", patientId),
@@ -1190,8 +1189,6 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
   } catch (err) {
     console.error("Cascade cloud deletion error:", err);
   }
-
-  // २. स्थानिक लोकल स्टोरेजमधूनही सुरक्षित कॅस्केड क्लीनअप करणे
   if (typeof window !== "undefined") {
     try {
       const purgeList = (key: string, matchKey: string = "patientId") => {
@@ -1204,7 +1201,6 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
           }
         }
       };
-
       purgeList("clinic_patients_data", "id");
       purgeList("clinic_bills_data");
       purgeList("clinic_receipts_data");
@@ -1217,7 +1213,6 @@ export async function deletePatientFromCloud(patientId: string): Promise<void> {
       purgeList("clinic_appointments_data");
       purgeList("clinic_reports_data");
       purgeList("clinic_lab_orders_data");
-
       const activeId = localStorage.getItem("clinic_active_patient_id");
       if (String(activeId) === String(patientId)) {
         localStorage.removeItem("clinic_active_patient_id");
@@ -1951,7 +1946,6 @@ export async function syncConsentsFromCloud(): Promise<ConsentRecord[]> {
 }
 
 export async function upsertConsentToCloud(consent: ConsentRecord): Promise<void> {
-  // स्थानिक मेमरीमध्ये तात्काळ सेव्ह करणे
   if (typeof window !== "undefined") {
     try {
       const raw = localStorage.getItem("clinic_consents_data");
@@ -1962,8 +1956,6 @@ export async function upsertConsentToCloud(consent: ConsentRecord): Promise<void
       console.error("Failed to save consent locally:", err);
     }
   }
-
-  // सुपॅबेसवर पाठवणे
   try {
     await supabase.from("consents").upsert({
       id: consent.id,
@@ -2003,9 +1995,6 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   return existing ? existing.id : null;
 }
 
-// ---------------------------------------------------------
-// WHATSAPP DISPATCH TIMESTAMP TRACKER
-// ---------------------------------------------------------
 export function recordWhatsAppDispatch(referenceId: string): void {
   if (typeof window === "undefined" || !referenceId) return;
   try {
@@ -2030,46 +2019,36 @@ export function getWhatsAppDispatchTime(referenceId: string): string | null {
     const raw = localStorage.getItem("clinic_wa_dispatch_records");
     if (!raw) return null;
     const records = JSON.parse(raw);
-    const timeFormatted = records[referenceId] || null;
-    return timeFormatted;
+    return records[referenceId] || null;
   } catch (err) {
     console.error("Failed to get WhatsApp dispatch timestamp:", err);
     return null;
   }
 }
-// ---------------------------------------------------------
-// SUPABASE STORAGE ASSET UPLOADER
-// ---------------------------------------------------------
+
 export async function uploadClinicAssetToStorage(
   file: File | Blob,
   folder: "iopa" | "shades" | "consents" = "iopa"
 ): Promise<string | null> {
   if (typeof window === "undefined") return null;
-
   try {
     const fileExt = file instanceof File && file.name.includes(".") 
       ? file.name.split(".").pop() 
       : "png";
     const fileName = `${folder}/${Date.now()}_${Math.random().toString(36).substring(2, 7)}.${fileExt}`;
-
-    // Supabase Storage Bucket मध्ये थेट फाईल अपलोड करणे
-    const { data, error } = await supabase.storage
+    const { error } = await supabase.storage
       .from("clinic-assets")
       .upload(fileName, file, {
         cacheControl: "3600",
         upsert: false,
       });
-
     if (error) {
       console.warn("Supabase Storage upload warning, fallback available:", error.message);
       return null;
     }
-
-    // फाईलची पब्लिक URL मिळवणे
     const { data: publicUrlData } = supabase.storage
       .from("clinic-assets")
       .getPublicUrl(fileName);
-
     return publicUrlData?.publicUrl || null;
   } catch (err) {
     console.error("Asset storage upload exception:", err);
@@ -2132,7 +2111,6 @@ export function restoreAllClinicData(jsonString: string): boolean {
     return false;
   }
 }
-
 // =========================================================
 // DEFAULT MASTER MEDICINES (Extensive Library)
 // =========================================================
@@ -2221,6 +2199,7 @@ export const DEFAULT_MASTER_MEDICINES: MasterMedicineRecord[] = [
   { id: "m82", name: "Meftagesic-P Suspension", type: "Syrup", dosage: "Standard", strength: "Mefenamic Acid 50 mg + Paracetamol 125 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Discontinue immediately if diarrhea or skin rashes develop.", therapeuticCategory: "Analgesic / Anti-inflammatory (Pediatric)", baseDosePerKg: "5 mg/kg/dose (Mefenamic acid component)", maximumDose: "30 mg/kg/day (Mefenamic acid)", drugInteractions: "Anticoagulants, lithium, furosemide", calcDosePerKg: 15, calcContentMg: 50, calcVolumeMl: 5, customFields: { sideEffects: "Diarrhea, skin rash, abdominal pain, drowsiness" } },
   { id: "m83", name: "Flagyl 200 Suspension", type: "Syrup", dosage: "Standard", strength: "Metronidazole 200 mg / 5 mL", freq: "1-1-1", duration: "5 days", timing: "After Food", specificInstructions: "Avoid alcohol entirely during treatment and for 48 hours post-completion.", therapeuticCategory: "Antibiotic / Antiprotozoal (Pediatric)", baseDosePerKg: "7.5 to 15 mg/kg/dose every 8 hours", maximumDose: "30 to 40 mg/kg/day", drugInteractions: "Alcohol, lithium, warfarin", calcDosePerKg: 30, calcContentMg: 200, calcVolumeMl: 5, customFields: { sideEffects: "Metallic taste, nausea, dry mouth, headache" } },
 ];
+
 export function sortMedicinesAlphabetically(list: MedicineMasterItem[]): MedicineMasterItem[] {
   return [...list].sort((a, b) =>
     (a.name || "").localeCompare(b.name || "", undefined, { sensitivity: "base" })
@@ -2262,6 +2241,7 @@ export function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
     customFields: custom,
   };
 }
+
 // =========================================================
 // CONSULTANT PAYOUTS - LOCAL & CLOUD HANDLERS
 // =========================================================
@@ -2319,7 +2299,6 @@ export async function upsertConsultantPayoutToCloud(payout: ConsultantPayoutReco
   if (idx >= 0) current[idx] = payout;
   else current.unshift(payout);
   saveLocalConsultantPayouts(current);
-
   try {
     await supabase.from("consultant_payouts").upsert({
       id: payout.id,
@@ -2391,7 +2370,7 @@ export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: n
   id: string;
   consultantName: string;
   specialty: string;
-  dateStr: string; // YYYY-MM-DD
+  dateStr: string;
   startTime: string;
   durationMinutes: number;
   colorCode: string;
@@ -2399,7 +2378,6 @@ export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: n
   const schedules = getLocalConsultantSchedules();
   const generatedSlots: any[] = [];
   const daysInMonth = new Date(year, monthZeroIndexed + 1, 0).getDate();
-
   let thursdayCounter = 0;
   for (let day = 1; day <= daysInMonth; day++) {
     const currentDate = new Date(year, monthZeroIndexed, day);
@@ -2407,7 +2385,6 @@ export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: n
       thursdayCounter++;
       const isFirstThursday = thursdayCounter === 1;
       const isThirdThursday = thursdayCounter === 3;
-
       schedules.forEach((sch) => {
         let isMatch = false;
         if (sch.recurrenceRule === "1st_and_3rd_thursday" && (isFirstThursday || isThirdThursday)) {
@@ -2415,7 +2392,6 @@ export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: n
         } else if (sch.recurrenceRule === "3rd_thursday" && isThirdThursday) {
           isMatch = true;
         }
-
         if (isMatch) {
           const formattedDay = String(day).padStart(2, "0");
           const formattedMonth = String(monthZeroIndexed + 1).padStart(2, "0");
@@ -2434,41 +2410,33 @@ export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: n
   }
   return generatedSlots;
 }
+
 /**
  * Global Overlap Checker for Appointments and Workdone Next Sittings
- * Checks conflicts across Doctors, Consultants, and Scheduled Appointments
  */
 export function isSlotConflictingWithConsultant(
   targetDate: string,
   timeSlotStr: string
 ): { conflict: boolean; reason?: string } {
   if (typeof window === "undefined" || !targetDate || !timeSlotStr) return { conflict: false };
-
   try {
     const rawOverrides = localStorage.getItem("clinic_consultant_overrides");
     const overrides = rawOverrides ? JSON.parse(rawOverrides) : {};
     const d = new Date(targetDate);
     const slots = generateMonthlyConsultantSlots(d.getFullYear(), d.getMonth());
-
     for (const cs of slots) {
       const override = overrides[cs.id];
       if (override?.status === "cancelled") continue;
-
       const activeDate = override?.newDate || cs.dateStr;
       if (activeDate !== targetDate) continue;
-
       const activeTime = override?.newTime || cs.startTime;
-
-      // जर निवडलेली वेळ कन्सल्टंटच्या वेळेत येत असेल
       const slotHour = parseInt(timeSlotStr);
       const isPM = timeSlotStr.includes("PM");
       const slot24 = isPM && slotHour !== 12 ? slotHour + 12 : (!isPM && slotHour === 12 ? 0 : slotHour);
-
       const cHourRaw = parseInt(activeTime);
       const cIsPM = activeTime.includes("PM");
       const cStart24 = cIsPM && cHourRaw !== 12 ? cHourRaw + 12 : (!cIsPM && cHourRaw === 12 ? 0 : cHourRaw);
       const cEnd24 = cStart24 + Math.ceil(cs.durationMinutes / 60);
-
       if (slot24 >= cStart24 && slot24 < cEnd24) {
         return {
           conflict: true,
@@ -2479,20 +2447,12 @@ export function isSlotConflictingWithConsultant(
   } catch (err) {
     console.error("Conflict checking error:", err);
   }
-
   return { conflict: false };
 }
-// =========================================================
-// CONSULTANT DOCTOR DIRECTORY MASTER (Single Source of Truth)
-// =========================================================
-export interface ConsultantDoctorProfile {
-  id: string;
-  name: string;
-  specialty: string;
-  mobile?: string;
-  defaultSharePercent?: number;
-}
 
+// =========================================================
+// CONSULTANT DOCTOR DIRECTORY MASTER (Single Source of Truth - Once Only)
+// =========================================================
 export const DEFAULT_CONSULTANTS_LIST: ConsultantDoctorProfile[] = [
   { id: "c1", name: "Dr. Rahul Laturiya", specialty: "Oral & Maxillofacial Surgery" },
   { id: "c2", name: "Dr. Anand Mandlecha", specialty: "Oral & Maxillofacial Surgery" },
@@ -2508,7 +2468,7 @@ export const DEFAULT_CONSULTANTS_LIST: ConsultantDoctorProfile[] = [
 export function getLocalConsultantsDirectory(): ConsultantDoctorProfile[] {
   if (typeof window === "undefined") return DEFAULT_CONSULTANTS_LIST;
   try {
-    const raw = localStorage.getItem("clinic_consultants_directory");
+    const raw = localStorage.getItem(KEYS.CONSULTANTS_DIRECTORY);
     if (!raw) return DEFAULT_CONSULTANTS_LIST;
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CONSULTANTS_LIST;
@@ -2519,46 +2479,6 @@ export function getLocalConsultantsDirectory(): ConsultantDoctorProfile[] {
 
 export function saveLocalConsultantsDirectory(list: ConsultantDoctorProfile[]): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem("clinic_consultants_directory", JSON.stringify(list));
-  window.dispatchEvent(new Event("clinic_consultants_changed"));
-}
-// =========================================================
-// CONSULTANT DOCTOR DIRECTORY MASTER (Single Source of Truth)
-// =========================================================
-export interface ConsultantDoctorProfile {
-  id: string;
-  name: string;
-  specialty: string;
-  mobile?: string;
-  defaultSharePercent?: number;
-}
-
-export const DEFAULT_CONSULTANTS_LIST: ConsultantDoctorProfile[] = [
-  { id: "c1", name: "Dr. Rahul Laturiya", specialty: "Oral & Maxillofacial Surgery" },
-  { id: "c2", name: "Dr. Anand Mandlecha", specialty: "Oral & Maxillofacial Surgery" },
-  { id: "c3", name: "Dr. Shivkumar Mule", specialty: "Prosthodontics" },
-  { id: "c4", name: "Dr. Ashwin Kodgi", specialty: "Prosthodontics" },
-  { id: "c5", name: "Consultant - Orthodontist", specialty: "Orthodontics" },
-  { id: "c6", name: "Consultant - Implantologist", specialty: "Implantology" },
-  { id: "c7", name: "Consultant - Pedodontist", specialty: "Pedodontics" },
-  { id: "c8", name: "Consultant - Periodontist", specialty: "Periodontics" },
-  { id: "c9", name: "Consultant - Oral Medicine", specialty: "Oral Medicine & Radiology" },
-];
-
-export function getLocalConsultantsDirectory(): ConsultantDoctorProfile[] {
-  if (typeof window === "undefined") return DEFAULT_CONSULTANTS_LIST;
-  try {
-    const raw = localStorage.getItem("clinic_consultants_directory");
-    if (!raw) return DEFAULT_CONSULTANTS_LIST;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CONSULTANTS_LIST;
-  } catch {
-    return DEFAULT_CONSULTANTS_LIST;
-  }
-}
-
-export function saveLocalConsultantsDirectory(list: ConsultantDoctorProfile[]): void {
-  if (typeof window === "undefined") return;
-  localStorage.setItem("clinic_consultants_directory", JSON.stringify(list));
+  localStorage.setItem(KEYS.CONSULTANTS_DIRECTORY, JSON.stringify(list));
   window.dispatchEvent(new Event("clinic_consultants_changed"));
 }
