@@ -30,6 +30,10 @@ import {
   saveLocalExpenses,
   ExpenseRecord,
   getCurrentUserSession,
+  getLocalConsultantPayouts,
+  syncConsultantPayoutsFromCloud,
+  upsertConsultantPayoutToCloud,
+  ConsultantPayoutRecord,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -154,12 +158,16 @@ export function ExpensesView() {
   useEffect(() => {
     async function loadCloudExpensesData() {
       try {
-        const { data: cloudExpenses, error: expError } = await supabase
-          .from("expenses")
-          .select("*")
-          .order("created_at", { ascending: false });
-        if (!expError && cloudExpenses) {
-          const formatted: ExpenseEntry[] = cloudExpenses.map((e: any) => ({
+        // क्लाउडवरून कन्सल्टंट पेआऊट्स आणि नियमित एक्सपेंसेस दोन्ही सिंक करणे
+        const [cloudExpensesRes, cloudPayouts] = await Promise.all([
+          supabase.from("expenses").select("*").order("created_at", { ascending: false }),
+          syncConsultantPayoutsFromCloud().catch(() => getLocalConsultantPayouts()),
+        ]);
+
+        let combinedExpenses: ExpenseEntry[] = [];
+
+        if (!cloudExpensesRes.error && cloudExpensesRes.data) {
+          combinedExpenses = cloudExpensesRes.data.map((e: any) => ({
             id: e.id,
             date: e.date,
             description: e.description,
@@ -172,15 +180,33 @@ export function ExpensesView() {
             advanceDeducted: Number(e.advance_deducted || 0),
             baseSalary: Number(e.base_salary || 0),
           }));
-          setExpenses(formatted);
-          saveLocalExpenses(formatted as ExpenseRecord[]);
         } else {
           const raw = getLocalExpenses().filter(
             (e: any) => !["exp-1", "exp-2", "exp-3", "exp-4"].includes(e.id)
           );
-          setExpenses(raw as ExpenseEntry[]);
-          saveLocalExpenses(raw as ExpenseRecord[]);
+          combinedExpenses = raw as ExpenseEntry[];
         }
+
+        // कन्सल्टंट पेआऊट्सचे ऑटोमॅटिक एक्सपेंस व्हॉउचर्स तयार करून समाविष्ट करणे
+        if (Array.isArray(cloudPayouts)) {
+          cloudPayouts.forEach((p) => {
+            if (p.consultantFee > 0) {
+              combinedExpenses.push({
+                id: `payout-${p.id}`,
+                date: p.settledDate || new Date(p.createdAt || Date.now()).toLocaleDateString("en-GB"),
+                description: `Consultant Share (${p.consultantName}) - ${p.patientName || "Patient Case"}`,
+                category: "Consultant doctor fees",
+                recipient: p.consultantName,
+                paymentMode: "Bank Transfer",
+                amount: p.consultantFee,
+                status: p.paymentStatus === "settled" ? "Paid" : "Due",
+              });
+            }
+          });
+        }
+
+        setExpenses(combinedExpenses);
+        saveLocalExpenses(combinedExpenses as ExpenseRecord[]);
         const { data: cloudStaff, error: staffError } = await supabase
           .from("staff")
           .select("*")
@@ -217,6 +243,7 @@ export function ExpensesView() {
 
   const categories = [
     "All",
+    "Consultant doctor fees",
     "Salary of staff",
     "Salary Advance",
     "Lab bill",
@@ -1316,6 +1343,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white outline-none focus:border-blue-600 shadow-2xs"
                   >
+                    <option value="Consultant doctor fees">Consultant doctor fees</option>
                     <option value="Salary of staff">Salary of staff</option>
                     <option value="Salary Advance">Salary Advance</option>
                     <option value="Lab bill">Lab bill</option>

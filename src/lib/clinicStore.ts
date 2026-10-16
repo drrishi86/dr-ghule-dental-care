@@ -274,6 +274,41 @@ export interface LabOrderRecord {
   notes?: string;
 }
 
+// =========================================================
+// CONSULTANT PAYOUTS & RECURRING SCHEDULE RECORDS
+// =========================================================
+export interface ConsultantPayoutRecord {
+  id: string;
+  episodeId?: string;
+  patientId: string;
+  patientName?: string;
+  consultantName: string;
+  totalTreatmentFee: number;
+  payoutType: "percentage" | "fixed";
+  payoutRate: number; // उदा. 35 (%) किंवा फिक्स रक्कम
+  consultantFee: number;
+  labCost?: number;
+  labName?: string;
+  materialCost?: number;
+  clinicRetainedAmount: number;
+  paymentStatus: "pending" | "settled";
+  settledDate?: string;
+  notes?: string;
+  createdAt?: string;
+}
+
+export interface ConsultantScheduleRecord {
+  id: string;
+  consultantName: string;
+  specialty: string;
+  recurrenceRule: string; // '1st_and_3rd_thursday', '3rd_thursday', etc.
+  startTime: string; // उदा. '09:00'
+  durationMinutes: number; // उदा. 180
+  colorCode: string;
+  isActive: boolean;
+  notes?: string;
+}
+
 // ---------------------------------------------------------
 // DRUG FORMULARY & CLINICAL MASTER RECORD
 // ---------------------------------------------------------
@@ -693,6 +728,8 @@ const KEYS = {
   LAB_ORDERS: "clinic_lab_orders_data",
   CONSENTS: "clinic_consents_data",
   WHATSAPP_TEMPLATES: "clinic_whatsapp_templates_data",
+  CONSULTANT_PAYOUTS: "clinic_consultant_payouts_data",
+  CONSULTANT_SCHEDULES: "clinic_consultant_schedules_data",
 };
 
 function dedupeById<T extends { id?: string }>(items: T[]): T[] {
@@ -953,27 +990,62 @@ export function generateRegistrationId(): string {
   return `${year}-${month}-${random}`;
 }
 
-export function generateBillNo(index?: number): string {
-  const d = new Date();
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  if (typeof index === "number") {
-    const seq = String(index + 1).padStart(4, "0");
-    return `BILL-${year}-${seq}`;
+export function generateReceiptNo(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const prefix = `REC-${year}-${month}-`;
+
+  let max = 0;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("clinic_receipts_data");
+      const list = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(list)) {
+        list.forEach((r: any) => {
+          const rNo = String(r?.receiptNo || r?.receipt_no || "");
+          if (rNo.startsWith(prefix)) {
+            const numStr = rNo.replace(prefix, "");
+            const num = parseInt(numStr, 10);
+            if (!isNaN(num) && num > max) max = num;
+          }
+        });
+      }
+    } catch (e) {
+      console.error("Receipt number generator error:", e);
+    }
   }
-  const random = Math.floor(1000 + Math.random() * 9000);
-  return `INV-${year}${month}-${random}`;
+
+  return `${prefix}${String(max + 1).padStart(4, "0")}`;
 }
 
-export function generateReceiptNo(index?: number): string {
-  const d = new Date();
-  const year = d.getFullYear();
-  if (typeof index === "number") {
-    const seq = String(index + 1).padStart(4, "0");
-    return `REC-${year}-${seq}`;
+export function generateBillNo(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const prefix = `BILL-${year}-${month}-`;
+
+  let max = 0;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("clinic_bills_data");
+      const list = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(list)) {
+        list.forEach((b: any) => {
+          const bNo = String(b?.billNo || b?.bill_no || "");
+          if (bNo.startsWith(prefix)) {
+            const numStr = bNo.replace(prefix, "");
+            const num = parseInt(numStr, 10);
+            if (!isNaN(num) && num > max) max = num;
+          }
+        });
+      }
+    } catch (e) {
+      console.error("Bill number generator error:", e);
+    }
   }
-  const random = Math.floor(1000 + Math.random() * 9000);
-  return `REC-${year}-${random}`;
+
+  return `${prefix}${String(max + 1).padStart(4, "0")}`;
 }
 
 export function generateLabSlipNo(): string {
@@ -2189,4 +2261,176 @@ export function normalizeMasterMed(raw: any, idx: number): MedicineMasterItem {
     calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : undefined,
     customFields: custom,
   };
+}
+// =========================================================
+// CONSULTANT PAYOUTS - LOCAL & CLOUD HANDLERS
+// =========================================================
+export function getLocalConsultantPayouts(): ConsultantPayoutRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.CONSULTANT_PAYOUTS);
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalConsultantPayouts(payouts: ConsultantPayoutRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(payouts);
+  safeSetItem(KEYS.CONSULTANT_PAYOUTS, JSON.stringify(deduped));
+}
+
+export async function syncConsultantPayoutsFromCloud(): Promise<ConsultantPayoutRecord[]> {
+  try {
+    const { data, error } = await supabase
+      .from("consultant_payouts")
+      .select("*")
+      .order("created_at", { ascending: false });
+    if (!error && data) {
+      const formatted: ConsultantPayoutRecord[] = data.map((d: any) => ({
+        id: d.id,
+        episodeId: d.episode_id || "",
+        patientId: d.patient_id || "",
+        patientName: d.patient_name || "",
+        consultantName: d.consultant_name || "",
+        totalTreatmentFee: Number(d.total_treatment_fee || 0),
+        payoutType: d.payout_type || "percentage",
+        payoutRate: Number(d.payout_rate || 0),
+        consultantFee: Number(d.consultant_fee || 0),
+        labCost: Number(d.lab_cost || 0),
+        labName: d.lab_name || "",
+        materialCost: Number(d.material_cost || 0),
+        clinicRetainedAmount: Number(d.clinic_retained_amount || 0),
+        paymentStatus: d.payment_status || "pending",
+        settledDate: d.settled_date || "",
+        notes: d.notes || "",
+        createdAt: d.created_at || "",
+      }));
+      const deduped = dedupeById(formatted);
+      saveLocalConsultantPayouts(deduped);
+      return deduped;
+    }
+  } catch (e) {
+    console.warn("Cloud consultant payouts sync offline:", e);
+  }
+  return getLocalConsultantPayouts();
+}
+
+export async function upsertConsultantPayoutToCloud(payout: ConsultantPayoutRecord): Promise<void> {
+  const current = getLocalConsultantPayouts();
+  const idx = current.findIndex((p) => p.id === payout.id);
+  if (idx >= 0) current[idx] = payout;
+  else current.unshift(payout);
+  saveLocalConsultantPayouts(current);
+
+  try {
+    await supabase.from("consultant_payouts").upsert({
+      id: payout.id,
+      episode_id: payout.episodeId || null,
+      patient_id: payout.patientId,
+      consultant_name: payout.consultantName,
+      total_treatment_fee: payout.totalTreatmentFee,
+      payout_type: payout.payoutType,
+      payout_rate: payout.payoutRate,
+      consultant_fee: payout.consultantFee,
+      lab_cost: payout.labCost || 0,
+      lab_name: payout.labName || "",
+      material_cost: payout.materialCost || 0,
+      clinic_retained_amount: payout.clinicRetainedAmount,
+      payment_status: payout.paymentStatus,
+      settled_date: payout.settledDate || null,
+      notes: payout.notes || "",
+      updated_at: new Date().toISOString(),
+    });
+  } catch (e) {
+    console.error("Cloud upsert consultant payout failed:", e);
+  }
+}
+
+// =========================================================
+// CONSULTANT SCHEDULES & CALENDAR OVERLAP LOGIC
+// =========================================================
+export function getLocalConsultantSchedules(): ConsultantScheduleRecord[] {
+  if (typeof window === "undefined") return [];
+  const raw = localStorage.getItem(KEYS.CONSULTANT_SCHEDULES);
+  return raw ? dedupeById(JSON.parse(raw)) : [];
+}
+
+export function saveLocalConsultantSchedules(schedules: ConsultantScheduleRecord[]): void {
+  if (typeof window === "undefined") return;
+  const deduped = dedupeById(schedules);
+  localStorage.setItem(KEYS.CONSULTANT_SCHEDULES, JSON.stringify(deduped));
+}
+
+export async function syncConsultantSchedulesFromCloud(): Promise<ConsultantScheduleRecord[]> {
+  try {
+    const { data, error } = await supabase.from("consultant_schedules").select("*").eq("is_active", true);
+    if (!error && data) {
+      const formatted: ConsultantScheduleRecord[] = data.map((d: any) => ({
+        id: d.id,
+        consultantName: d.consultant_name || "",
+        specialty: d.specialty || "",
+        recurrenceRule: d.recurrence_rule || "1st_and_3rd_thursday",
+        startTime: (d.start_time || "09:00").slice(0, 5),
+        durationMinutes: Number(d.duration_minutes || 120),
+        colorCode: d.color_code || "#8b5cf6",
+        isActive: Boolean(d.is_active ?? true),
+        notes: d.notes || "",
+      }));
+      const deduped = dedupeById(formatted);
+      saveLocalConsultantSchedules(deduped);
+      return deduped;
+    }
+  } catch (e) {
+    console.warn("Cloud consultant schedules sync offline:", e);
+  }
+  return getLocalConsultantSchedules();
+}
+
+/**
+ * दिलेल्या वर्षाच्या आणि महिन्याच्या कॅलेंडरसाठी कन्सल्टंटचे रिकरिंग स्लॉट्स तयार करणे
+ */
+export function generateMonthlyConsultantSlots(year: number, monthZeroIndexed: number): Array<{
+  id: string;
+  consultantName: string;
+  specialty: string;
+  dateStr: string; // YYYY-MM-DD
+  startTime: string;
+  durationMinutes: number;
+  colorCode: string;
+}> {
+  const schedules = getLocalConsultantSchedules();
+  const generatedSlots: any[] = [];
+  const daysInMonth = new Date(year, monthZeroIndexed + 1, 0).getDate();
+
+  let thursdayCounter = 0;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const currentDate = new Date(year, monthZeroIndexed, day);
+    if (currentDate.getDay() === 4) { // 4 = गुरुवार (Thursday)
+      thursdayCounter++;
+      const isFirstThursday = thursdayCounter === 1;
+      const isThirdThursday = thursdayCounter === 3;
+
+      schedules.forEach((sch) => {
+        let isMatch = false;
+        if (sch.recurrenceRule === "1st_and_3rd_thursday" && (isFirstThursday || isThirdThursday)) {
+          isMatch = true;
+        } else if (sch.recurrenceRule === "3rd_thursday" && isThirdThursday) {
+          isMatch = true;
+        }
+
+        if (isMatch) {
+          const formattedDay = String(day).padStart(2, "0");
+          const formattedMonth = String(monthZeroIndexed + 1).padStart(2, "0");
+          generatedSlots.push({
+            id: `sch_${sch.id}_${year}-${formattedMonth}-${formattedDay}`,
+            consultantName: sch.consultantName,
+            specialty: sch.specialty,
+            dateStr: `${year}-${formattedMonth}-${formattedDay}`,
+            startTime: sch.startTime,
+            durationMinutes: sch.durationMinutes,
+            colorCode: sch.colorCode,
+          });
+        }
+      });
+    }
+  }
+  return generatedSlots;
 }

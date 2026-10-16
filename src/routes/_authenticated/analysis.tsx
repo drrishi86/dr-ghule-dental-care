@@ -640,8 +640,8 @@ export function AnalysisPage() {
           data.advisedCount > 0
             ? Math.round((data.completedCount / data.advisedCount) * 100)
             : data.completedCount > 0
-            ? 100
-            : 0,
+              ? 100
+              : 0,
       }))
       .sort((a, b) => b.advisedVal - a.advisedVal);
 
@@ -856,9 +856,8 @@ export function AnalysisPage() {
             </span>
           </div>
           <p
-            className={`font-mono tabular-nums text-2xl font-extrabold mt-2 ${
-              netClinicMargin >= 0 ? "text-emerald-600" : "text-rose-600"
-            }`}
+            className={`font-mono tabular-nums text-2xl font-extrabold mt-2 ${netClinicMargin >= 0 ? "text-emerald-600" : "text-rose-600"
+              }`}
           >
             ₹{netClinicMargin.toLocaleString("en-IN")}
           </p>
@@ -895,11 +894,10 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={() => setActiveSectionTab("collection")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              activeSectionTab === "collection"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${activeSectionTab === "collection"
                 ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            }`}
+              }`}
           >
             <IndianRupee className="size-3.5" />
             <span>1. Collection & 3-Way Split</span>
@@ -907,11 +905,10 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={() => setActiveSectionTab("fyComparison")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              activeSectionTab === "fyComparison"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${activeSectionTab === "fyComparison"
                 ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            }`}
+              }`}
           >
             <BarChart3 className="size-3.5" />
             <span>2. Multi-Year Growth (FY 24–27)</span>
@@ -919,11 +916,10 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={() => setActiveSectionTab("cashClose")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              activeSectionTab === "cashClose"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${activeSectionTab === "cashClose"
                 ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-xs"
                 : "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
-            }`}
+              }`}
           >
             <Calculator className="size-3.5" />
             <span>3. Day-End Cash-Close & Reconciliation</span>
@@ -931,11 +927,10 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={() => setActiveSectionTab("clinical")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              activeSectionTab === "clinical"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${activeSectionTab === "clinical"
                 ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            }`}
+              }`}
           >
             <Target className="size-3.5" />
             <span>4. Procedure Pipeline & Conversion</span>
@@ -943,11 +938,10 @@ export function AnalysisPage() {
           <button
             type="button"
             onClick={() => setActiveSectionTab("dues")}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-              activeSectionTab === "dues"
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${activeSectionTab === "dues"
                 ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
                 : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-            }`}
+              }`}
           >
             <AlertCircle className="size-3.5" />
             <span>5. Balance Due ({balanceDuePatients.length})</span>
@@ -956,11 +950,10 @@ export function AnalysisPage() {
         <button
           type="button"
           onClick={() => setActiveSectionTab("all")}
-          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold border transition-all cursor-pointer ${
-            activeSectionTab === "all"
+          className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold border transition-all cursor-pointer ${activeSectionTab === "all"
               ? "bg-slate-900 text-white border-slate-900 shadow-xs"
               : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-          }`}
+            }`}
         >
           <Layers className="size-3.5" />
           <span>Show All on One Page</span>
@@ -1008,22 +1001,20 @@ export function AnalysisPage() {
                   <button
                     type="button"
                     onClick={() => setPeriodMode("month")}
-                    className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      periodMode === "month"
+                    className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${periodMode === "month"
                         ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     Monthly
                   </button>
                   <button
                     type="button"
                     onClick={() => setPeriodMode("financialYear")}
-                    className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      periodMode === "financialYear"
+                    className={`px-3.5 py-1.5 rounded-lg transition-all cursor-pointer ${periodMode === "financialYear"
                         ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     Financial Yearly
                   </button>
@@ -1240,22 +1231,20 @@ export function AnalysisPage() {
                   <button
                     type="button"
                     onClick={() => setFyComparisonSpan("5yrs")}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      fyComparisonSpan === "5yrs"
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${fyComparisonSpan === "5yrs"
                         ? "bg-white text-indigo-700 shadow-2xs border border-slate-200"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     2024–2029 (5 Yrs)
                   </button>
                   <button
                     type="button"
                     onClick={() => setFyComparisonSpan("all")}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      fyComparisonSpan === "all"
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${fyComparisonSpan === "all"
                         ? "bg-white text-indigo-700 shadow-2xs border border-slate-200"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     All Years (to 2036)
                   </button>
@@ -1264,22 +1253,20 @@ export function AnalysisPage() {
                   <button
                     type="button"
                     onClick={() => setFyMatrixLayout("yearsAsRows")}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      fyMatrixLayout === "yearsAsRows"
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${fyMatrixLayout === "yearsAsRows"
                         ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     Years as Rows
                   </button>
                   <button
                     type="button"
                     onClick={() => setFyMatrixLayout("monthsAsRows")}
-                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
-                      fyMatrixLayout === "monthsAsRows"
+                    className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${fyMatrixLayout === "monthsAsRows"
                         ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
                         : "text-slate-600 hover:text-slate-900"
-                    }`}
+                      }`}
                   >
                     Months as Rows
                   </button>
@@ -1310,9 +1297,8 @@ export function AnalysisPage() {
                       return (
                         <tr
                           key={fyKey}
-                          className={`hover:bg-slate-50/70 transition-colors ${
-                            isCurrentSelectedFY ? "bg-blue-50/30" : ""
-                          }`}
+                          className={`hover:bg-slate-50/70 transition-colors ${isCurrentSelectedFY ? "bg-blue-50/30" : ""
+                            }`}
                         >
                           <td className="px-4 py-3.5 font-mono tabular-nums font-bold text-blue-700 whitespace-nowrap sticky left-0 bg-white border-r border-slate-200 shadow-2xs">
                             FY {fyKey}
@@ -1322,11 +1308,10 @@ export function AnalysisPage() {
                             return (
                               <td
                                 key={m.monthNum}
-                                className={`px-3 py-3.5 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${
-                                  val > 0
+                                className={`px-3 py-3.5 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${val > 0
                                     ? "font-extrabold text-emerald-600"
                                     : "text-slate-300 font-medium"
-                                }`}
+                                  }`}
                               >
                                 ₹{val.toLocaleString("en-IN")}
                               </td>
@@ -1348,9 +1333,8 @@ export function AnalysisPage() {
                       {fyComparisonYearsList.map((fyKey) => (
                         <th
                           key={fyKey}
-                          className={`px-3 py-3.5 text-right border-r border-slate-100 last:border-r-0 ${
-                            fyKey === selectedFY ? "text-blue-700 font-extrabold bg-blue-50/40" : ""
-                          }`}
+                          className={`px-3 py-3.5 text-right border-r border-slate-100 last:border-r-0 ${fyKey === selectedFY ? "text-blue-700 font-extrabold bg-blue-50/40" : ""
+                            }`}
                         >
                           FY {fyKey}
                         </th>
@@ -1368,11 +1352,10 @@ export function AnalysisPage() {
                           return (
                             <td
                               key={fyKey}
-                              className={`px-3 py-3 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${
-                                val > 0
+                              className={`px-3 py-3 font-mono tabular-nums text-right whitespace-nowrap border-r border-slate-100 last:border-r-0 ${val > 0
                                   ? "font-extrabold text-emerald-600"
                                   : "text-slate-300 font-medium"
-                              }`}
+                                }`}
                             >
                               ₹{val.toLocaleString("en-IN")}
                             </td>
@@ -1738,13 +1721,12 @@ export function AnalysisPage() {
                           <td className="px-3 py-3 text-center font-mono font-bold text-emerald-600">{p.completedCount}</td>
                           <td className="px-4 py-3 text-right">
                             <span
-                              className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-extrabold ${
-                                p.velocityPercent >= 75
+                              className={`px-2 py-0.5 rounded-md font-mono text-[10px] font-extrabold ${p.velocityPercent >= 75
                                   ? "bg-emerald-100 text-emerald-800"
                                   : p.velocityPercent >= 40
-                                  ? "bg-amber-100 text-amber-800"
-                                  : "bg-slate-100 text-slate-600"
-                              }`}
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-slate-100 text-slate-600"
+                                }`}
                             >
                               {p.velocityPercent}%
                             </span>

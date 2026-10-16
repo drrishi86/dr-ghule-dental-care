@@ -344,6 +344,14 @@ function TreatmentPlanClientOnly() {
   ]);
   const [patientPreferredDiscount, setPatientPreferredDiscount] = useState<number>(0);
 
+  // कन्सल्टंट डॉक्टर डिडक्शन स्टेट (Consultant Payout & Direct Expenses)
+  const [isConsultantCase, setIsConsultantCase] = useState(false);
+  const [consultantDoctorName, setConsultantDoctorName] = useState("Consultant - Oral Surgeon");
+  const [consultantSharePercent, setConsultantSharePercent] = useState<number>(35);
+  const [caseLabCost, setCaseLabCost] = useState<number>(0);
+  const [caseLabName, setCaseLabName] = useState("");
+  const [caseMaterialCost, setCaseMaterialCost] = useState<number>(0);
+
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
   const [activePrefDropdownRowId, setActivePrefDropdownRowId] = useState<string | null>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
@@ -1651,15 +1659,112 @@ function TreatmentPlanClientOnly() {
                       </strong>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 text-[11px] text-emerald-800 font-medium pt-1 border-t border-emerald-200/80">
+                 <div className="flex items-center gap-2 text-[11px] text-emerald-800 font-medium pt-1 border-t border-emerald-200/80">
                     <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
                     <span>
                       Clicking Save automatically updates <strong>Treatment Charges</strong> in Registration, Episodes, and Master Billing to <strong>₹{preferredFinalCost}</strong>.
                     </span>
                   </div>
                 </div>
-              </div>
 
+                {/* 3. कन्सल्टंट मानधन, लॅब व मटेरियल डिडक्शन कार्ड */}
+                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={isConsultantCase}
+                        onChange={(e) => setIsConsultantCase(e.target.checked)}
+                        className="size-4 rounded text-indigo-600 border-indigo-300 focus:ring-indigo-500 cursor-pointer"
+                      />
+                      <span className="font-extrabold text-xs text-indigo-950 flex items-center gap-1.5">
+                        👨‍⚕️ ही ट्रीटमेंट कन्सल्टंट डॉक्टरांकडून केली जाणार आहे का? (Consultant Case Breakdown)
+                      </span>
+                    </label>
+                    {isConsultantCase && (
+                      <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full">
+                        Deduction Mode Active
+                      </span>
+                    )}
+                  </div>
+
+                  {isConsultantCase && (
+                    <div className="space-y-3 pt-2 border-t border-indigo-100">
+                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-600 mb-1">कन्सल्टंट डॉक्टर</label>
+                          <select
+                            value={consultantDoctorName}
+                            onChange={(e) => setConsultantDoctorName(e.target.value)}
+                            className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none"
+                          >
+                            <option value="Consultant - Oral Surgeon">Consultant - Oral Surgeon</option>
+                            <option value="Consultant - Orthodontist">Consultant - Orthodontist</option>
+                            <option value="Consultant - Prosthodontist">Consultant - Prosthodontist</option>
+                            <option value="Consultant - Pedodontist">Consultant - Pedodontist</option>
+                            <option value="Consultant - Periodontist">Consultant - Periodontist</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-600 mb-1">कन्सल्टंट शेअर (%)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={consultantSharePercent}
+                            onChange={(e) => setConsultantSharePercent(Number(e.target.value) || 0)}
+                            className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-600 mb-1">लॅब खर्च (₹)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="0"
+                            value={caseLabCost === 0 ? "" : caseLabCost}
+                            onChange={(e) => setCaseLabCost(Number(e.target.value) || 0)}
+                            className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-600 mb-1">मटेरियल खर्च (इम्प्लांट/इ.) (₹)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            placeholder="0"
+                            value={caseMaterialCost === 0 ? "" : caseMaterialCost}
+                            onChange={(e) => setCaseMaterialCost(Number(e.target.value) || 0)}
+                            className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right"
+                          />
+                        </div>
+                      </div>
+
+                      {/* कॅल्क्युलेशन समरी पट्टी */}
+                      {(() => {
+                        const targetGross = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
+                        const cFee = (targetGross * consultantSharePercent) / 100;
+                        const totalDirectCosts = cFee + caseLabCost + caseMaterialCost;
+                        const clinicNetRetained = Math.max(0, targetGross - totalDirectCosts);
+
+                        return (
+                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-indigo-200 text-xs">
+                            <span className="text-slate-600">
+                              कन्सल्टंट देय: <strong className="font-mono text-purple-700">₹{cFee}</strong>
+                            </span>
+                            <span className="text-slate-600">
+                              लॅब + मटेरियल: <strong className="font-mono text-amber-700">₹{caseLabCost + caseMaterialCost}</strong>
+                            </span>
+                            <span className="font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                              क्लिनिक निव्वळ नफा (Net Retained): <strong className="font-mono text-emerald-700 font-extrabold">₹{clinicNetRetained}</strong>
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </div>
+              </div>
               {/* Action Buttons */}
               <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
                 <button

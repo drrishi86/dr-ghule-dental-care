@@ -43,6 +43,8 @@ import {
   renderWhatsAppTemplate,
   recordWhatsAppDispatch,
   getWhatsAppDispatchTime,
+  generateMonthlyConsultantSlots,
+  syncConsultantSchedulesFromCloud,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -140,6 +142,32 @@ export function AppointmentsPage() {
     return saved ? JSON.parse(saved) : [];
   });
 
+  // विशिष्ट दिवशी कन्सल्टंट व्हिजिट स्किप किंवा रीशेड्यूल करण्यासाठीच्या ओव्हरराइड्स
+  const [consultantOverrides, setConsultantOverrides] = useState<Record<string, { status: "cancelled" | "rescheduled"; newDate?: string }>>(() => {
+    if (typeof window === "undefined") return {};
+    try {
+      const saved = localStorage.getItem("clinic_consultant_overrides");
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const handleSkipConsultantVisit = (slotId: string, consultantName: string, dateStr: string) => {
+    if (!confirm(`या दिवशी (${dateStr}) ${consultantName} यांची व्हिजिट रद्द (Skip) करायची आहे का? यामुळे त्या वेळेतील स्लॉट्स मोकळे होतील.`)) return;
+    const updated = { ...consultantOverrides, [slotId]: { status: "cancelled" as const } };
+    setConsultantOverrides(updated);
+    localStorage.setItem("clinic_consultant_overrides", JSON.stringify(updated));
+  };
+
+  const handleRescheduleConsultantVisit = (slotId: string, consultantName: string, currentDate: string) => {
+    const newDate = prompt(`${consultantName} यांची व्हिजिट कोणत्या नवीन तारखेला शिफ्ट करायची आहे? (YYYY-MM-DD):`, currentDate);
+    if (!newDate || newDate === currentDate) return;
+    const updated = { ...consultantOverrides, [slotId]: { status: "rescheduled" as const, newDate } };
+    setConsultantOverrides(updated);
+    localStorage.setItem("clinic_consultant_overrides", JSON.stringify(updated));
+  };
+
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [isRescheduleModalOpen, setIsRescheduleModalOpen] = useState(false);
   const [isBlockModalOpen, setIsBlockModalOpen] = useState(false);
@@ -203,11 +231,24 @@ export function AppointmentsPage() {
     setIsFollowUpModalOpen(true);
   };
 
-  const reloadData = async () => {
+  import {
+  getActivePatientId,
+  setActivePatientId,
+  getLocalPatients,
+  Patient,
+  syncPatientsFromCloud,
+  syncAppointmentsFromCloud,
+  upsertAppointmentToCloud,
+  upsertPatientToCloud,
+  renderWhatsAppTemplate,
+  recordWhatsAppDispatch,
+  getWhatsAppDispatchTime,
+  generateMonthlyCconst reloadData = async () => {
     try {
       const [cloudPts, cloudApps] = await Promise.all([
         syncPatientsFromCloud(),
         syncAppointmentsFromCloud(),
+        syncConsultantSchedulesFromCloud(),
       ]);
       if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
       setAppointments((cloudApps as any) || []);
@@ -217,6 +258,18 @@ export function AppointmentsPage() {
       setLoading(false);
     }
   };
+
+  // निवडलेल्या महिन्यासाठी कन्सल्टंटचे रिकरिंग स्लॉट्स (उदा. 1st & 3rd Thursday)
+  const consultantSlots = useMemo(() => {
+    try {
+      const d = new Date(selectedDate);
+      return generateMonthlyConsultantSlots(d.getFullYear(), d.getMonth());
+    } catch {
+      return [];
+    }
+  }, [selectedDate]);onsultantSlots,
+  syncConsultantSchedulesFromCloud,
+} from "@/lib/clinicStore";
 
   useEffect(() => {
     reloadData();
@@ -291,7 +344,25 @@ export function AppointmentsPage() {
     const wdConflict = getWorkdoneCollisions.some(
       (w) => w.date === targetDate && w.timeSlot === slot && w.assignedDoctor === doctor
     );
-    return wdConflict;
+    if (wdConflict) return true;
+
+    // जर बुक करणारा डॉक्टर कन्सल्टंट नसेल, तर कन्सल्टंटच्या आरक्षित स्लॉटमध्ये बुकिंग ब्लॉक करणे
+    const isConsultantDoctor = doctor.startsWith("Consultant");
+    if (!isConsultantDoctor) {
+      const cSlotConflict = consultantSlots.some((cs) => {
+        if (cs.dateStr !== targetDate) return false;
+        // कन्सल्टंटची वेळ तपासणे (उदा. 09:00 AM किंवा 05:00 PM च्या स्लॉट्स)
+        const slotHour = parseInt(slot);
+        const isPM = slot.includes("PM");
+        const slot24 = isPM && slotHour !== 12 ? slotHour + 12 : (!isPM && slotHour === 12 ? 0 : slotHour);
+        const [cHour] = cs.startTime.split(":").map(Number);
+        const cEndHour = cHour + Math.ceil(cs.durationMinutes / 60);
+        return slot24 >= cHour && slot24 < cEndHour;
+      });
+      if (cSlotConflict) return true;
+    }
+
+    return false;
   };
 
   const handleQuickStatusChange = async (app: AppointmentItem, newStatus: AppointmentItem["status"]) => {
@@ -1079,6 +1150,63 @@ export function AppointmentsPage() {
                         </div>
                       ) : (
                         <div className="flex-1 space-y-1.5 pt-2 overflow-y-auto max-h-64 pr-0.5">
+                          {/* कन्सल्टंट व्हिजिट कार्ड (Skip & Reschedule सुविधेसह) */}
+                          {consultantSlots
+                            .filter((cs) => {
+                              const override = consultantOverrides[cs.id];
+                              // जर स्लॉट कॅन्सल केला असेल तर दाखवू नका
+                              if (override?.status === "cancelled") return false;
+                              // जर स्लॉट रीशेड्यूल केला असेल तर मूळ तारखेला दाखवू नका, नवीन तारखेला दाखवा
+                              if (override?.status === "rescheduled") return override.newDate === dateStr;
+                              return cs.dateStr === dateStr;
+                            })
+                            .map((cs) => (
+                              <div
+                                key={cs.id}
+                                className="rounded-xl border border-purple-300 bg-gradient-to-r from-purple-100 to-indigo-50 p-2 text-purple-950 shadow-2xs space-y-1"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="font-extrabold text-[10px] text-purple-900 truncate">
+                                    👨‍⚕️ {cs.consultantName}
+                                  </span>
+                                  <span className="text-[8px] bg-purple-200/80 text-purple-900 px-1 rounded font-bold">
+                                    Consultant
+                                  </span>
+                                </div>
+                                <div className="text-[9px] font-mono font-bold text-purple-700">
+                                  {cs.startTime} ({cs.durationMinutes} mins)
+                                </div>
+                                <div className="text-[8px] text-purple-800 font-semibold truncate">
+                                  {cs.specialty}
+                                </div>
+                                {/* ॲक्शन बटणे: Skip आणि Reschedule */}
+                                <div className="flex items-center justify-end gap-1 pt-1 border-t border-purple-200/60">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleRescheduleConsultantVisit(cs.id, cs.consultantName, dateStr);
+                                    }}
+                                    title="व्हिजिट पुढे-मागे (Reschedule) करा"
+                                    className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-white text-purple-800 border border-purple-200 hover:bg-purple-50 shadow-2xs cursor-pointer"
+                                  >
+                                    🔁 Shift
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleSkipConsultantVisit(cs.id, cs.consultantName, dateStr);
+                                    }}
+                                    title="या दिवशी पेशंट नसल्यास व्हिजिट रद्द करा"
+                                    className="px-1.5 py-0.5 rounded text-[8px] font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 shadow-2xs cursor-pointer"
+                                  >
+                                    ✕ Skip
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+
                           {dayApps.map((app) => (
                             <div
                               key={app.id}
