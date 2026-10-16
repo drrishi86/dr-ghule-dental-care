@@ -293,20 +293,19 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                             </span>
                           )}
                           
-                          {/* फक्त डॉक्टरसाठी उपलब्ध असलेले Edit / View बटण */}
+                          {/* फक्त डॉक्टरसाठी उपलब्ध असलेला कॉम्पॅक्ट Edit Icon */}
                           {isDoctor && (
                             <button
                               type="button"
                               onClick={() => setOpenEditorKey(openEditorKey === item.key ? null : item.key)}
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 border transition cursor-pointer ${
+                              className={`p-1 rounded-lg border transition cursor-pointer shadow-2xs ${
                                 openEditorKey === item.key 
-                                  ? "bg-indigo-600 text-white border-indigo-700 shadow-2xs" 
-                                  : "bg-slate-50 text-indigo-700 border-indigo-200 hover:bg-indigo-50"
+                                  ? "bg-indigo-600 text-white border-indigo-700" 
+                                  : "bg-slate-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100"
                               }`}
-                              title="Click to view and edit message text before sending"
+                              title={openEditorKey === item.key ? "Close Editor" : "Edit Message Text"}
                             >
-                              <Edit3 className="size-2.5" />
-                              <span>{openEditorKey === item.key ? "Close" : "Edit Text"}</span>
+                              <Edit3 className="size-3" />
                             </button>
                           )}
                         </div>
