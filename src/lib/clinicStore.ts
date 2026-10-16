@@ -2482,3 +2482,83 @@ export function isSlotConflictingWithConsultant(
 
   return { conflict: false };
 }
+// =========================================================
+// CONSULTANT DOCTOR DIRECTORY MASTER (Single Source of Truth)
+// =========================================================
+export interface ConsultantDoctorProfile {
+  id: string;
+  name: string;
+  specialty: string;
+  mobile?: string;
+  defaultSharePercent?: number;
+}
+
+export const DEFAULT_CONSULTANTS_LIST: ConsultantDoctorProfile[] = [
+  { id: "c1", name: "Dr. Rahul Laturiya", specialty: "Oral & Maxillofacial Surgery" },
+  { id: "c2", name: "Dr. Anand Mandlecha", specialty: "Oral & Maxillofacial Surgery" },
+  { id: "c3", name: "Dr. Shivkumar Mule", specialty: "Prosthodontics" },
+  { id: "c4", name: "Dr. Ashwin Kodgi", specialty: "Prosthodontics" },
+  { id: "c5", name: "Consultant - Orthodontist", specialty: "Orthodontics" },
+  { id: "c6", name: "Consultant - Implantologist", specialty: "Implantology" },
+  { id: "c7", name: "Consultant - Pedodontist", specialty: "Pedodontics" },
+  { id: "c8", name: "Consultant - Periodontist", specialty: "Periodontics" },
+  { id: "c9", name: "Consultant - Oral Medicine", specialty: "Oral Medicine & Radiology" },
+];
+
+export function getLocalConsultantsDirectory(): ConsultantDoctorProfile[] {
+  if (typeof window === "undefined") return DEFAULT_CONSULTANTS_LIST;
+  try {
+    const raw = localStorage.getItem("clinic_consultants_directory");
+    if (!raw) return DEFAULT_CONSULTANTS_LIST;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CONSULTANTS_LIST;
+  } catch {
+    return DEFAULT_CONSULTANTS_LIST;
+  }
+}
+
+export function saveLocalConsultantsDirectory(list: ConsultantDoctorProfile[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem("clinic_consultants_directory", JSON.stringify(list));
+  window.dispatchEvent(new Event("clinic_consultants_changed"));
+}
+// =========================================================
+// CONSULTANT DOCTOR DIRECTORY MASTER (Single Source of Truth)
+// =========================================================
+export interface ConsultantDoctorProfile {
+  id: string;
+  name: string;
+  specialty: string;
+  mobile?: string;
+  defaultSharePercent?: number;
+}
+
+export const DEFAULT_CONSULTANTS_LIST: ConsultantDoctorProfile[] = [
+  { id: "c1", name: "Dr. Rahul Laturiya", specialty: "Oral & Maxillofacial Surgery" },
+  { id: "c2", name: "Dr. Anand Mandlecha", specialty: "Oral & Maxillofacial Surgery" },
+  { id: "c3", name: "Dr. Shivkumar Mule", specialty: "Prosthodontics" },
+  { id: "c4", name: "Dr. Ashwin Kodgi", specialty: "Prosthodontics" },
+  { id: "c5", name: "Consultant - Orthodontist", specialty: "Orthodontics" },
+  { id: "c6", name: "Consultant - Implantologist", specialty: "Implantology" },
+  { id: "c7", name: "Consultant - Pedodontist", specialty: "Pedodontics" },
+  { id: "c8", name: "Consultant - Periodontist", specialty: "Periodontics" },
+  { id: "c9", name: "Consultant - Oral Medicine", specialty: "Oral Medicine & Radiology" },
+];
+
+export function getLocalConsultantsDirectory(): ConsultantDoctorProfile[] {
+  if (typeof window === "undefined") return DEFAULT_CONSULTANTS_LIST;
+  try {
+    const raw = localStorage.getItem("clinic_consultants_directory");
+    if (!raw) return DEFAULT_CONSULTANTS_LIST;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_CONSULTANTS_LIST;
+  } catch {
+    return DEFAULT_CONSULTANTS_LIST;
+  }
+}
+
+export function saveLocalConsultantsDirectory(list: ConsultantDoctorProfile[]): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem("clinic_consultants_directory", JSON.stringify(list));
+  window.dispatchEvent(new Event("clinic_consultants_changed"));
+}
