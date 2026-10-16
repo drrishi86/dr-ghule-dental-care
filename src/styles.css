@@ -220,6 +220,9 @@ header a[class*="bg-blue-600"] {
 /* ==========================================================================
    CLEAN & BULLETPROOF PRINT ENGINE (NO OVERLAP, NO BLANK PAGES)
    ========================================================================== */
+/* ==========================================================================
+   MASTER BULLETPROOF PRINT ENGINE (SOLVES ALL OVERLAPS & BLANK PAGES)
+   ========================================================================== */
 @media print {
   /* १. कागदाचा आकार आणि मार्जिन */
   @page {
@@ -227,7 +230,11 @@ header a[class*="bg-blue-600"] {
     margin: 12mm 15mm;
   }
 
-  /* २. डॅशबोर्ड, मेनू, बटन्स आणि मॉडेल्सचे काळे पडदे कायमचे लपवणे */
+  /* २. बॅकग्राउंड लपवणे: डॅशबोर्ड, मेनू, आणि अनावश्यक घटक */
+  body > *:not(#root) {
+    display: none !important;
+  }
+  
   nav, aside, header, footer, button, input, select,
   .no-print, .print\:hidden,
   [class*="backdrop-blur"],
@@ -236,21 +243,27 @@ header a[class*="bg-blue-600"] {
     visibility: hidden !important;
   }
 
-  /* ३. बॉडी आणि स्क्रोलिंग रीसेट */
-  html, body {
+  /* ३. बॉडी आणि HTML ला प्रिंटसाठी तयार करणे */
+  html, body, #root {
     background: #ffffff !important;
     color: #000000 !important;
     overflow: visible !important;
     height: auto !important;
     max-height: none !important;
+    width: 100% !important;
+    position: static !important;
   }
 
-  /* ४. ओपन असलेल्या मोडलला नैसर्गिक पृष्ठभागात (Static Document) रूपांतरित करणे */
-  .fixed, [role="dialog"] {
-    position: static !important;
+  /* ४. सर्व प्रकारचे मोडल (Dialogs/Popups) कागदावर नैसर्गिकरित्या (Normal Flow) आणणे */
+  /* हे नियम ब्लँक पेज आणि मागे-पुढे पेज दिसण्याचा प्रॉब्लेम सोडवतात */
+  .fixed, .absolute, [role="dialog"] {
+    position: relative !important; /* Static ऐवजी Relative वापरल्याने फ्लो टिकून राहतो */
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
+    height: auto !important;
+    min-height: auto !important;
+    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
     background: transparent !important;
@@ -258,23 +271,11 @@ header a[class*="bg-blue-600"] {
     border: none !important;
     transform: none !important;
     overflow: visible !important;
+    z-index: 1 !important;
   }
 
-  .fixed > div, [role="dialog"] > div {
-    position: static !important;
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    border: none !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
-
-  /* ५. ओव्हरलॅपिंग रोखण्यासाठी कंटेनरचा नैसर्गिक फ्लो (Relative Flow) */
+  /* ५. मोडलच्या आतील कंटेनर्स (ज्यामुळे ओव्हरलॅपिंग होत होते ते थांबवणे) */
+  .fixed > div, [role="dialog"] > div,
   #printable-slip-wrapper,
   #printable-rx-slip,
   #printable-receipt-card,
@@ -282,14 +283,19 @@ header a[class*="bg-blue-600"] {
     position: relative !important;
     display: block !important;
     width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
     margin: 0 auto !important;
     padding: 0 !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
+    overflow: visible !important;
+    float: none !important;
+    page-break-inside: avoid !important; /* पेज ब्रेकमुळे मजकूर तुटणे थांबवणे */
   }
 
-  /* ६. Zero-Ink: अक्षरांमागील अनावश्यक शेड्स काढून टाकणे */
+  /* ६. Zero-Ink: अक्षरांमागील अनावश्यक शेड्स आणि रंगांचा प्रभाव काढणे */
   .fixed *, [role="dialog"] *, #printable-slip-wrapper * {
     background-color: transparent !important;
     background-image: none !important;
@@ -297,28 +303,33 @@ header a[class*="bg-blue-600"] {
     text-shadow: none !important;
   }
 
-  /* ७. टेबल्सचा क्रम खालीलप्रमाणे सुरळीत ठेवणे */
+  /* ७. टेबल्सचा क्रम आणि बॉर्डर्स सुबक ठेवणे (टेबल आणि हेडर एकावर एक चढणार नाहीत) */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
-    margin-top: 8px !important;
-    margin-bottom: 8px !important;
+    margin-top: 15px !important; /* हेडर आणि टेबलमध्ये सुरक्षित अंतर */
+    margin-bottom: 15px !important;
+    position: relative !important;
+    display: table !important;
   }
 
   table th, table td {
     border: 1px solid #94a3b8 !important;
     color: #0f172a !important;
-    padding: 6px 8px !important;
+    padding: 8px !important;
+    background-color: transparent !important;
   }
 
   thead {
-    background-color: #f8fafc !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
+    display: table-header-group !important; /* नवीन पानावर गेल्यावर हेडर पुन्हा दिसावे */
+  }
+
+  tr {
+    page-break-inside: avoid !important; /* टेबलची ओळ दोन पानांमध्ये तुटू नये */
   }
 
   * {
-    -webkit-print-color-adjust: economy !important;
-    print-color-adjust: economy !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 }
