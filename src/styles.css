@@ -226,89 +226,80 @@ header a[class*="bg-blue-600"] {
 /* ==========================================================================
    ULTIMATE PRINT ENGINE (FIXES BLANK PAGES & OVERLAPPING FOREVER)
    ========================================================================== */
+/* ==========================================================================
+   ULTIMATE PRINT ENGINE: ZERO OVERLAP, NO BLANK PAGES (USING CSS :has)
+   ========================================================================== */
 @media print {
+  /* १. कागदाचा आकार आणि मार्जिन सेट करणे */
   @page {
     size: A4 portrait;
-    margin: 10mm 15mm;
+    margin: 12mm 15mm;
   }
 
-  /* 1. पाठीमागील सर्व डॅशबोर्ड आणि अनावश्यक गोष्टी लपवणे */
-  body * {
-    visibility: hidden !important;
+  /* २. जादूई नियम (The Magic Rule): 
+     ज्या घटकांमध्ये '#printable-slip-wrapper' नाही, ते सर्व घटक पूर्णपणे लपवा.
+     यामुळे डॅशबोर्ड, मेनू आणि अनावश्यक गोष्टी कागदावरून गायब होऊन 'कोरे पान' येणे थांबेल. */
+  body *:not(:has(#printable-slip-wrapper)):not(#printable-slip-wrapper):not(#printable-slip-wrapper *) {
+    display: none !important;
   }
 
-  /* 2. स्क्रोलिंगमुळे येणारे ब्लँक पेजेस थांबवण्यासाठी बॉडी रिसेट */
-  html, body {
-    background: #ffffff !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: visible !important;
-  }
-
-  /* 3. TARGET ONLY OPEN MODAL: 
-     लपवलेले मोडल इग्नोर करून फक्त 'ओपन' असलेले मोडल शोधणे. यामुळे 'डबल प्रिंट/ओव्हरलॅप' कायमचा थांबेल. */
-  .fixed:not([style*="display: none"]) {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100vw !important;
-    height: auto !important;
-    display: block !important; /* <--- Flex Center बंद केल्यामुळे समोर ब्लँक पेज येणार नाही */
+  /* ३. मोडलच्या पाठीमागील अडथळे दूर करणे:
+     मोडलला मध्यभागी ठेवणारे नियम (Flex/Center) काढून त्याला नैसर्गिकरित्या कागदाच्या वरच्या बाजूला आणणे. */
+  html, body, #root, body *:has(#printable-slip-wrapper) {
+    display: block !important;
+    position: static !important;
     background: transparent !important;
     margin: 0 !important;
     padding: 0 !important;
-    z-index: 9999 !important;
-  }
-
-  /* 4. मोडल बॉक्सला पूर्ण रुंदी देणे */
-  .fixed:not([style*="display: none"]) > div {
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    box-shadow: none !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     border: none !important;
+    box-shadow: none !important;
+    transform: none !important;
+  }
+
+  /* ४. मुख्य प्रिंटिंग एरियाची सेटिंग */
+  #printable-slip-wrapper {
     display: block !important;
-  }
-
-  /* 5. केवळ प्रिंट होणाऱ्या स्लिपला दृश्यमान (Visible) करणे */
-  .fixed:not([style*="display: none"]) #printable-slip-wrapper,
-  .fixed:not([style*="display: none"]) #printable-slip-wrapper * {
-    visibility: visible !important;
-  }
-
-  /* 6. स्लिपला कागदाच्या अगदी वरच्या डाव्या कोपऱ्यात लॉक करणे */
-  .fixed:not([style*="display: none"]) #printable-slip-wrapper {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
     width: 100% !important;
+    max-width: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    background: #ffffff !important;
   }
 
-  /* 7. Zero-Ink: बॅकग्राउंड शेड्स काढून प्लेन पेपर प्रिंट करणे */
-  .fixed:not([style*="display: none"]) #printable-slip-wrapper * {
+  /* ५. Zero-Ink: शाई वाचवण्यासाठी सर्व बॅकग्राउंड रंग काढून टाकणे */
+  #printable-slip-wrapper * {
     background-color: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
 
-  /* 8. टेबल्सची रचना व बटन्स लपवणे */
+  /* ६. प्रिंटसाठी अनावश्यक बटन्स लपवणे */
+  button, .no-print {
+    display: none !important;
+  }
+
+  /* ७. टेबल्सची सुरक्षित रचना (टेबल तुटू नये किंवा ओव्हरलॅप होऊ नये म्हणून) */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
-    margin-top: 15px !important;
-    margin-bottom: 15px !important;
+    margin: 15px 0 !important;
+    page-break-inside: auto !important;
   }
-  table th, table td {
+  tr {
+    page-break-inside: avoid !important;
+  }
+  th, td {
     border: 1px solid #94a3b8 !important;
+    padding: 6px 8px !important;
     color: #0f172a !important;
-    padding: 8px !important;
   }
-  button, .no-print {
-    display: none !important;
+  thead {
+    display: table-header-group !important;
   }
 
   * {
