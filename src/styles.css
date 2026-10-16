@@ -223,109 +223,92 @@ header a[class*="bg-blue-600"] {
 /* ==========================================================================
    MASTER BULLETPROOF PRINT ENGINE (SOLVES ALL OVERLAPS & BLANK PAGES)
    ========================================================================== */
+/* ==========================================================================
+   ULTIMATE PRINT ENGINE (FIXES BLANK PAGES & OVERLAPPING FOREVER)
+   ========================================================================== */
 @media print {
-  /* १. कागदाचा आकार आणि मार्जिन */
   @page {
     size: A4 portrait;
-    margin: 12mm 15mm;
+    margin: 10mm 15mm;
   }
 
-  /* २. बॅकग्राउंड लपवणे: डॅशबोर्ड, मेनू, आणि अनावश्यक घटक */
-  body > *:not(#root) {
-    display: none !important;
-  }
-  
-  nav, aside, header, footer, button, input, select,
-  .no-print, .print\:hidden,
-  [class*="backdrop-blur"],
-  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
-    display: none !important;
+  /* 1. पाठीमागील सर्व डॅशबोर्ड आणि अनावश्यक गोष्टी लपवणे */
+  body * {
     visibility: hidden !important;
   }
 
-  /* ३. बॉडी आणि HTML ला प्रिंटसाठी तयार करणे */
-  html, body, #root {
+  /* 2. स्क्रोलिंगमुळे येणारे ब्लँक पेजेस थांबवण्यासाठी बॉडी रिसेट */
+  html, body {
     background: #ffffff !important;
-    color: #000000 !important;
-    overflow: visible !important;
-    height: auto !important;
-    max-height: none !important;
-    width: 100% !important;
-    position: static !important;
-  }
-
-  /* ४. सर्व प्रकारचे मोडल (Dialogs/Popups) कागदावर नैसर्गिकरित्या (Normal Flow) आणणे */
-  /* हे नियम ब्लँक पेज आणि मागे-पुढे पेज दिसण्याचा प्रॉब्लेम सोडवतात */
-  .fixed, .absolute, [role="dialog"] {
-    position: relative !important; /* Static ऐवजी Relative वापरल्याने फ्लो टिकून राहतो */
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
-    min-height: auto !important;
-    max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    border: none !important;
-    transform: none !important;
     overflow: visible !important;
-    z-index: 1 !important;
   }
 
-  /* ५. मोडलच्या आतील कंटेनर्स (ज्यामुळे ओव्हरलॅपिंग होत होते ते थांबवणे) */
-  .fixed > div, [role="dialog"] > div,
-  #printable-slip-wrapper,
-  #printable-rx-slip,
-  #printable-receipt-card,
-  [id*="printable"] {
-    position: relative !important;
-    display: block !important;
-    width: 100% !important;
+  /* 3. TARGET ONLY OPEN MODAL: 
+     लपवलेले मोडल इग्नोर करून फक्त 'ओपन' असलेले मोडल शोधणे. यामुळे 'डबल प्रिंट/ओव्हरलॅप' कायमचा थांबेल. */
+  .fixed:not([style*="display: none"]) {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100vw !important;
     height: auto !important;
-    max-height: none !important;
-    margin: 0 auto !important;
-    padding: 0 !important;
+    display: block !important; /* <--- Flex Center बंद केल्यामुळे समोर ब्लँक पेज येणार नाही */
     background: transparent !important;
-    border: none !important;
-    box-shadow: none !important;
-    overflow: visible !important;
-    float: none !important;
-    page-break-inside: avoid !important; /* पेज ब्रेकमुळे मजकूर तुटणे थांबवणे */
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 9999 !important;
   }
 
-  /* ६. Zero-Ink: अक्षरांमागील अनावश्यक शेड्स आणि रंगांचा प्रभाव काढणे */
-  .fixed *, [role="dialog"] *, #printable-slip-wrapper * {
+  /* 4. मोडल बॉक्सला पूर्ण रुंदी देणे */
+  .fixed:not([style*="display: none"]) > div {
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    display: block !important;
+  }
+
+  /* 5. केवळ प्रिंट होणाऱ्या स्लिपला दृश्यमान (Visible) करणे */
+  .fixed:not([style*="display: none"]) #printable-slip-wrapper,
+  .fixed:not([style*="display: none"]) #printable-slip-wrapper * {
+    visibility: visible !important;
+  }
+
+  /* 6. स्लिपला कागदाच्या अगदी वरच्या डाव्या कोपऱ्यात लॉक करणे */
+  .fixed:not([style*="display: none"]) #printable-slip-wrapper {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  /* 7. Zero-Ink: बॅकग्राउंड शेड्स काढून प्लेन पेपर प्रिंट करणे */
+  .fixed:not([style*="display: none"]) #printable-slip-wrapper * {
     background-color: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
 
-  /* ७. टेबल्सचा क्रम आणि बॉर्डर्स सुबक ठेवणे (टेबल आणि हेडर एकावर एक चढणार नाहीत) */
+  /* 8. टेबल्सची रचना व बटन्स लपवणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
-    margin-top: 15px !important; /* हेडर आणि टेबलमध्ये सुरक्षित अंतर */
+    margin-top: 15px !important;
     margin-bottom: 15px !important;
-    position: relative !important;
-    display: table !important;
   }
-
   table th, table td {
     border: 1px solid #94a3b8 !important;
     color: #0f172a !important;
     padding: 8px !important;
-    background-color: transparent !important;
   }
-
-  thead {
-    display: table-header-group !important; /* नवीन पानावर गेल्यावर हेडर पुन्हा दिसावे */
-  }
-
-  tr {
-    page-break-inside: avoid !important; /* टेबलची ओळ दोन पानांमध्ये तुटू नये */
+  button, .no-print {
+    display: none !important;
   }
 
   * {
