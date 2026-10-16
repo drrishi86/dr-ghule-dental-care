@@ -141,6 +141,15 @@ export function AnalysisPage() {
     new Date().toISOString().substring(0, 7)
   );
   const [selectedFY, setSelectedFY] = useState<string>("2026-2027");
+  // ६० ते ९० दिवसांचे पोस्ट-एक्सट्रॅक्शन प्रोस्थेटिक रिकॉल्स
+  const postExtractionAlerts = useMemo<PostExtractionRecallAlert[]>(() => {
+    try {
+      return getPostExtractionRecalls(selectedFY);
+    } catch {
+      return [];
+    }
+  }, [selectedFY]);
+
   
   // प्रोसीजर कॅटेगरीनुसार केसेस, महसूल आणि येणेबाकीचे वर्गीकरण
   const procedureCategoryMetrics = useMemo(() => {
@@ -200,7 +209,7 @@ export function AnalysisPage() {
     });
 
     return categories;
-  }, [workdone, bills, patients]);
+  }, [workdoneList, bills, patients]);
 
   // १-क्लिक WhatsApp रिकॉल मेसेज पाठवणे
   const handleSendRecallWhatsApp = (alertItem: PostExtractionRecallAlert) => {
