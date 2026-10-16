@@ -694,12 +694,24 @@ function WorkdoneClientOnly() {
   };
 
   const checkSlotOverlap = (targetDate: string, slot: string, rowId: string) => {
-    const isBlocked = blockedDates.some(b => targetDate >= b.fromDate && targetDate <= b.toDate); if (isBlocked) return "Blocked";
+    // तारीख निवडलेली नसेल तर स्लॉट कधीही 'Booked' दाखवू नये
+    if (!targetDate || targetDate.trim() === "") return null;
+
+    const isBlocked = blockedDates.some(b => targetDate >= b.fromDate && targetDate <= b.toDate); 
+    if (isBlocked) return "Blocked";
+
     const consultantCheck = isSlotConflictingWithConsultant(targetDate, slot);
     if (consultantCheck.conflict) return "Consultant";
-    const apptConflict = globalAppointments.some(a => a.date === targetDate && a.timeSlot === slot && a.status !== "Cancelled"); if (apptConflict) return "Appointment";
-    const wdConflict = workdoneRecords.some(w => w.id !== editingRecordId && w.nextAppointmentDate === targetDate && w.nextAppointmentSlot === slot); if (wdConflict) return "Workdone";
-    const currentRowsConflict = workLogRows.some(r => r.id !== rowId && r.nextAppointmentDate === targetDate && r.nextAppointmentSlot === slot); if (currentRowsConflict) return "CurrentRows";
+
+    const apptConflict = globalAppointments.some(a => a.date === targetDate && a.timeSlot === slot && a.status !== "Cancelled"); 
+    if (apptConflict) return "Appointment";
+
+    const wdConflict = workdoneRecords.some(w => w.id !== editingRecordId && w.nextAppointmentDate === targetDate && w.nextAppointmentSlot === slot); 
+    if (wdConflict) return "Workdone";
+
+    const currentRowsConflict = workLogRows.some(r => r.id !== rowId && r.nextAppointmentDate === targetDate && r.nextAppointmentSlot === slot); 
+    if (currentRowsConflict) return "CurrentRows";
+
     return null;
   };
 
@@ -2682,7 +2694,7 @@ function WorkdoneClientOnly() {
                                   className="w-full rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
                                 >
                                   {TIME_SLOTS_30MIN.map((slot) => {
-                                    const disabled = !!checkSlotOverlap(row.nextAppointmentDate, slot, row.id);
+                                    const disabled = Boolean(row.nextAppointmentDate && checkSlotOverlap(row.nextAppointmentDate, slot, row.id));
                                     return (
                                       <option key={slot} value={slot} disabled={disabled}>
                                         {slot} {disabled ? "(Booked)" : ""}
