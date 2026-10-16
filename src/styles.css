@@ -214,8 +214,11 @@ header a[class*="bg-blue-600"] {
 /* ==========================================================================
    GLOBAL ZERO-INK PLAIN PAPER PRINT ENGINE (ALL MODULES & PRESCRIPTIONS)
    ========================================================================== */
+/* ==========================================================================
+   MASTER BULLETPROOF ZERO-INK PRINT ENGINE (FOR ALL CLINICAL MODULES)
+   ========================================================================== */
 @media print {
-  /* १. पाठीमागील सर्व नको असलेले घटक आणि पार्श्वभूमी पूर्णपणे साफ करणे */
+  /* १. पाठीमागील डॅशबोर्ड व अनावश्यक गोष्टी लपवणे */
   body {
     visibility: hidden !important;
     background: transparent !important;
@@ -228,17 +231,15 @@ header a[class*="bg-blue-600"] {
     max-height: none !important;
   }
 
-  /* २. सर्व मोडल टायटल्स (उदा. Treatment Plan & Cost Estimation Slip), नेव्हिगेशन व क्लोज बटन्स कायमचे लपवणे */
-  nav, aside, header, footer, button, input,
+  /* २. नको असलेले बटन्स, इनपुट्स आणि मोबाईल बार कायमचे लपवणे */
+  nav, aside, header, footer, button, input, select,
   .no-print, .print\:hidden,
-  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"],
-  .fixed > div > div:first-child:not([id*="printable"]):not([class*="print"]),
-  [role="dialog"] > div > div:first-child:not([id*="printable"]):not([class*="print"]) {
+  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
     display: none !important;
     visibility: hidden !important;
   }
 
-  /* ३. मोडलच्या बाहेरील रॅपरची डावी उभी लाईन, बॉर्डर्स आणि शॅडोज १००% नाहीसे करणे */
+  /* ३. मोडलचा काळा पडदा पारदर्शक करणे आणि डावी उभी लाईन/शॅडो पूर्णपणे नष्ट करणे */
   .fixed, .z-40, .z-50, [role="dialog"],
   .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div {
     position: absolute !important;
@@ -250,52 +251,31 @@ header a[class*="bg-blue-600"] {
     padding: 0 !important;
     border: none !important;
     border-left: none !important;
-    border-right: none !important;
-    border-top: none !important;
-    border-bottom: none !important;
     box-shadow: none !important;
     outline: none !important;
     background: transparent !important;
-    background-color: transparent !important;
     transform: none !important;
   }
 
-  /* ४. प्रत्यक्ष प्रिंट कागद (A4 पांढरा पृष्ठभाग) */
-  #printable-receipt-card,
-  [id*="printable"],
-  .fixed [class*="rounded-2xl"]:has(table),
-  [role="dialog"] [class*="rounded-2xl"]:has(table) {
+  /* ४. मोडलच्या आतील सर्व मूळ मजकूर, क्लिनिकचे नाव व टेबल्स दृश्यमान ठेवणे */
+  .fixed *, .z-40 *, .z-50 *, [role="dialog"] *,
+  #printable-receipt-card, #printable-receipt-card * {
     visibility: visible !important;
-    border: none !important;
-    box-shadow: none !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 100% !important;
-    background: transparent !important;
   }
 
-  /* ५. कागदावरील सर्व घटकांना दृश्यमान करणे */
+  /* ५. अक्षरांच्या आणि रकान्यांच्या मागचे सर्व बॅकग्राउंड रंग काढून टाकणे (Clean Plain Paper) */
+  .fixed *, .z-40 *, .z-50 *, [role="dialog"] *,
   #printable-receipt-card *,
-  [id*="printable"] *,
-  .fixed [class*="rounded-2xl"]:has(table) *,
-  [role="dialog"] [class*="rounded-2xl"]:has(table) * {
-    visibility: visible !important;
-  }
-
-  /* ६. अक्षरांच्या मागे कोणताही रंग/बॅकग्राउंड न येणे (Zero-Ink Plain Paper) */
-  .fixed *, [role="dialog"] *, #printable-receipt-card *, [id*="printable"] * {
+  thead, table th, table td, table tr,
+  [class*="bg-slate-"], [class*="bg-blue-"], [class*="bg-gray-"], [class*="bg-zinc-"] {
+    background: transparent !important;
     background-color: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
 
-  /* ७. टेबलच्या आतील राखाडी पट्टे काढून फक्त स्वच्छ रेषा ठेवणे */
-  thead, table th, table td, table tr {
-    background-color: transparent !important;
-    background-image: none !important;
-  }
-
+  /* ६. टेबल बॉर्डर्स सुबक आणि फॉन्ट गडद ठेवणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
@@ -306,6 +286,7 @@ header a[class*="bg-blue-600"] {
     color: #0f172a !important;
   }
 
+  /* ७. ब्राऊझरला अनावश्यक शाई न वापरण्याची सूचना देणे */
   * {
     -webkit-print-color-adjust: economy !important;
     print-color-adjust: economy !important;
