@@ -1667,80 +1667,74 @@ function TreatmentPlanClientOnly() {
                   </div>
                 </div>
 
-                {/* 3. कन्सल्टंट मानधन, लॅब व मटेरियल डिडक्शन कार्ड */}
-                <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3 shadow-xs">
+                {/* 3. Consultant Payout & Direct Case Expenses */}
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3 shadow-2xs">
                   <div className="flex items-center justify-between">
-                    <label className="flex items-center gap-2 cursor-pointer">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
                       <input
                         type="checkbox"
                         checked={isConsultantCase}
                         onChange={(e) => setIsConsultantCase(e.target.checked)}
-                        className="size-4 rounded text-indigo-600 border-indigo-300 focus:ring-indigo-500 cursor-pointer"
+                        className="size-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
                       />
-                      <span className="font-extrabold text-xs text-indigo-950 flex items-center gap-1.5">
-                        👨‍⚕️ ही ट्रीटमेंट कन्सल्टंट डॉक्टरांकडून केली जाणार आहे का? (Consultant Case Breakdown)
+                      <span className="font-bold text-xs text-slate-800">
+                        Consultant Case (Fee & Expense Breakdown)
                       </span>
                     </label>
-                    {isConsultantCase && (
-                      <span className="text-[10px] font-bold text-indigo-700 bg-indigo-100 px-2 py-0.5 rounded-full">
-                        Deduction Mode Active
-                      </span>
-                    )}
                   </div>
 
                   {isConsultantCase && (
-                    <div className="space-y-3 pt-2 border-t border-indigo-100">
+                    <div className="space-y-3 pt-2 border-t border-slate-200">
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 mb-1">कन्सल्टंट डॉक्टर</label>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Doctor</label>
                           <select
                             value={consultantDoctorName}
                             onChange={(e) => setConsultantDoctorName(e.target.value)}
-                            className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600"
                           >
-                            <option value="Consultant - Oral Surgeon">Consultant - Oral Surgeon</option>
-                            <option value="Consultant - Orthodontist">Consultant - Orthodontist</option>
-                            <option value="Consultant - Prosthodontist">Consultant - Prosthodontist</option>
-                            <option value="Consultant - Pedodontist">Consultant - Pedodontist</option>
-                            <option value="Consultant - Periodontist">Consultant - Periodontist</option>
+                            <option value="Consultant - Oral Surgeon">Oral Surgeon</option>
+                            <option value="Consultant - Orthodontist">Orthodontist</option>
+                            <option value="Consultant - Prosthodontist">Prosthodontist</option>
+                            <option value="Consultant - Pedodontist">Pedodontist</option>
+                            <option value="Consultant - Periodontist">Periodontist</option>
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 mb-1">कन्सल्टंट शेअर (%)</label>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Doctor Share (%)</label>
                           <input
                             type="number"
                             min={0}
                             max={100}
                             value={consultantSharePercent}
                             onChange={(e) => setConsultantSharePercent(Number(e.target.value) || 0)}
-                            className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 mb-1">लॅब खर्च (₹)</label>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lab Cost (₹)</label>
                           <input
                             type="number"
                             min={0}
                             placeholder="0"
                             value={caseLabCost === 0 ? "" : caseLabCost}
                             onChange={(e) => setCaseLabCost(Number(e.target.value) || 0)}
-                            className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
                           />
                         </div>
                         <div>
-                          <label className="block text-[10px] font-bold text-slate-600 mb-1">मटेरियल खर्च (इम्प्लांट/इ.) (₹)</label>
+                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Material Cost (₹)</label>
                           <input
                             type="number"
                             min={0}
                             placeholder="0"
                             value={caseMaterialCost === 0 ? "" : caseMaterialCost}
                             onChange={(e) => setCaseMaterialCost(Number(e.target.value) || 0)}
-                            className="w-full rounded-xl border border-indigo-200 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right"
+                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
                           />
                         </div>
                       </div>
 
-                      {/* कॅल्क्युलेशन समरी पट्टी */}
                       {(() => {
                         const targetGross = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
                         const cFee = (targetGross * consultantSharePercent) / 100;
@@ -1748,15 +1742,15 @@ function TreatmentPlanClientOnly() {
                         const clinicNetRetained = Math.max(0, targetGross - totalDirectCosts);
 
                         return (
-                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-indigo-200 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200 text-xs">
                             <span className="text-slate-600">
-                              कन्सल्टंट देय: <strong className="font-mono text-purple-700">₹{cFee}</strong>
+                              Consultant Pay: <strong className="font-mono text-purple-700">₹{cFee}</strong>
                             </span>
                             <span className="text-slate-600">
-                              लॅब + मटेरियल: <strong className="font-mono text-amber-700">₹{caseLabCost + caseMaterialCost}</strong>
+                              Lab & Material: <strong className="font-mono text-amber-700">₹{caseLabCost + caseMaterialCost}</strong>
                             </span>
                             <span className="font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                              क्लिनिक निव्वळ नफा (Net Retained): <strong className="font-mono text-emerald-700 font-extrabold">₹{clinicNetRetained}</strong>
+                              Clinic Net: <strong className="font-mono text-emerald-700">₹{clinicNetRetained}</strong>
                             </span>
                           </div>
                         );

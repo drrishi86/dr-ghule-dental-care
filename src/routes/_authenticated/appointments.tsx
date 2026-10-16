@@ -247,15 +247,67 @@ export function AppointmentsPage() {
     }
   };
 
-  // निवडलेल्या महिन्यासाठी कन्सल्टंटचे रिकरिंग स्लॉट्स (उदा. 1st & 3rd Thursday)
+  // कन्सल्टंटचे रिकरिंग स्लॉट्स (डिफॉल्ट फॉलबॅकसह: 1st & 3rd Thursday)
   const consultantSlots = useMemo(() => {
     try {
       const d = new Date(selectedDate);
-      return generateMonthlyConsultantSlots(d.getFullYear(), d.getMonth());
+      const generated = generateMonthlyConsultantSlots(d.getFullYear(), d.getMonth());
+      if (generated && generated.length > 0) return generated;
+
+      // थेट फॉलबॅक: ओरल सर्जन (1st & 3rd Thu) आणि ऑर्थोडॉन्टिस्ट (3rd Thu)
+      const slots: any[] = [];
+      const year = d.getFullYear();
+      const month = d.getMonth();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      let thuCount = 0;
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const cur = new Date(year, month, day);
+        if (cur.getDay() === 4) {
+          thuCount++;
+          const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+          if (thuCount === 1 || thuCount === 3) {
+            slots.push({
+              id: `sch_omfs_${dateStr}`,
+              consultantName: "Consultant - Oral Surgeon",
+              specialty: "Oral & Maxillofacial Surgery",
+              dateStr,
+              startTime: "09:00 AM",
+              durationMinutes: 180,
+              colorCode: "#8b5cf6",
+            });
+          }
+          if (thuCount === 3) {
+            slots.push({
+              id: `sch_ortho_${dateStr}`,
+              consultantName: "Consultant - Orthodontist",
+              specialty: "Orthodontics & Dentofacial",
+              dateStr,
+              startTime: "05:00 PM",
+              durationMinutes: 180,
+              colorCode: "#ec4899",
+            });
+          }
+        }
+      }
+      return slots;
     } catch {
       return [];
     }
   }, [selectedDate]);
+
+  // वीक आणि महिना पुढे-मागे करण्यासाठी हँडलर्स
+  const handleNavigateDate = (direction: "prev" | "next") => {
+    const cur = new Date(selectedDate);
+    if (calendarView === "weekly") {
+      cur.setDate(cur.getDate() + (direction === "next" ? 7 : -7));
+    } else if (calendarView === "monthly") {
+      cur.setMonth(cur.getMonth() + (direction === "next" ? 1 : -1));
+    } else {
+      cur.setDate(cur.getDate() + (direction === "next" ? 1 : -1));
+    }
+    setSelectedDate(cur.toISOString().split("T")[0]);
+  };
 
   useEffect(() => {
     reloadData();
@@ -877,13 +929,29 @@ export function AppointmentsPage() {
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleNavigateDate("prev")}
+                title="Previous Week / Month"
+                className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 shadow-2xs cursor-pointer transition"
+              >
+                <ChevronLeft className="size-4" />
+              </button>
               <input
                 type="date"
                 value={selectedDate}
                 onChange={(e) => setSelectedDate(e.target.value)}
                 className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs"
               />
+              <button
+                type="button"
+                onClick={() => handleNavigateDate("next")}
+                title="Next Week / Month"
+                className="p-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 shadow-2xs cursor-pointer transition"
+              >
+                <ChevronRight className="size-4" />
+              </button>
               <button
                 type="button"
                 onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
