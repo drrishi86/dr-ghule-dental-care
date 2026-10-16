@@ -231,19 +231,7 @@ export function AppointmentsPage() {
     setIsFollowUpModalOpen(true);
   };
 
-  import {
-  getActivePatientId,
-  setActivePatientId,
-  getLocalPatients,
-  Patient,
-  syncPatientsFromCloud,
-  syncAppointmentsFromCloud,
-  upsertAppointmentToCloud,
-  upsertPatientToCloud,
-  renderWhatsAppTemplate,
-  recordWhatsAppDispatch,
-  getWhatsAppDispatchTime,
-  generateMonthlyCconst reloadData = async () => {
+  const reloadData = async () => {
     try {
       const [cloudPts, cloudApps] = await Promise.all([
         syncPatientsFromCloud(),
@@ -267,9 +255,7 @@ export function AppointmentsPage() {
     } catch {
       return [];
     }
-  }, [selectedDate]);onsultantSlots,
-  syncConsultantSchedulesFromCloud,
-} from "@/lib/clinicStore";
+  }, [selectedDate]);
 
   useEffect(() => {
     reloadData();
