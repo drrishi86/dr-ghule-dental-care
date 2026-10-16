@@ -17,7 +17,9 @@ import {
   renderWhatsAppTemplate,
   getLocalWhatsAppTemplates,
   uploadClinicAssetToStorage,
-  isSlotConflictingWithConsultant
+  isSlotConflictingWithConsultant,
+  classifyProcedureText,
+  upsertPatientToCloud
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -799,6 +801,50 @@ function WorkdoneClientOnly() {
       await supabase.from("workdone").upsert({
         id: recordId, episode_id: safeEpId || null, patient_id: patId, patient_name: pat.name, registration_id: pat.registrationId, date: newRecord.date, procedure_done: newRecord.procedureDone, tooth_no: newRecord.toothNo || "General", clinical_notes: combinedProcedures, next_appointment_date: newRecord.nextAppointmentDate || "", next_appointment_slot: newRecord.nextAppointmentSlot || "", status: treatmentStatus, performed_by: "Dr. Hrishikesh Ghule",
       });
+
+      // -------------------------------------------------------------
+      // AUTOMATIC 75-DAY PROSTHETIC RECALL SCHEDULER FOR EXTRACTIONS
+      // -------------------------------------------------------------
+      const hasExtraction = rowsToSave.some((r) => {
+        const cls = classifyProcedureText(r.procedureDone);
+        return cls.isExtraction;
+      });
+
+      if (hasExtraction) {
+        try {
+          const extDate = new Date(newRecord.date || todayIso);
+          const recallDateObj = new Date(extDate);
+          recallDateObj.setDate(recallDateObj.getDate() + 75); // 75 Days (2.5 Months Optimal Healing Window)
+          const autoRecallDate = recallDateObj.toISOString().split("T")[0];
+
+          const autoApptId = `appt_rehab_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+          const prostheticAppt: AppointmentRecord = {
+            id: autoApptId,
+            patientId: pat.id,
+            patientName: pat.name,
+            registrationId: pat.registrationId,
+            date: autoRecallDate,
+            timeSlot: "10:30 AM",
+            visitType: "Prosthetic Recall (60-90D)",
+            status: "Scheduled",
+            notes: `Auto-scheduled post-extraction review for tooth #${newRecord.toothNo || "site"}. Bone remodeling check for Dental Implant / Fixed Bridge / Denture.`,
+          };
+
+          await upsertAppointmentToCloud(prostheticAppt);
+
+          // Update patient object with automated follow-up metadata
+          const updatedPatientObj: any = {
+            ...pat,
+            followUpDate: autoRecallDate,
+            followUpNotes: `Post-extraction prosthetic evaluation (Implant / Bridge / Denture) for tooth #${newRecord.toothNo || "site"}`,
+            followUpStatus: "Scheduled",
+          };
+          await upsertPatientToCloud(updatedPatientObj);
+          await syncPatientsFromCloud();
+        } catch (err) {
+          console.error("Auto post-extraction scheduler error:", err);
+        }
+      }
 
       setActivePatientId(patId); localStorage.setItem("clinic_active_patient_id", patId);
     }
