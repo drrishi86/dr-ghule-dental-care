@@ -131,9 +131,7 @@
 
 /* =========================================================
    UNIFIED MODERN FROST SLATE & PLATINUM HEADERS
-   Applies across both Table Headers and Deep Inner Module Cards
    ========================================================= */
-/* 1. Global Table Headers */
 thead,
 table th {
   background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
@@ -150,7 +148,6 @@ table th svg {
   color: #475569 !important;
 }
 
-/* 2. Deep Inner Card/Desk Header Strips & Subtitle Pill Badges */
 main [class*="bg-blue-50"] {
   background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%) !important;
   color: #1e293b !important;
@@ -158,7 +155,6 @@ main [class*="bg-blue-50"] {
   font-weight: 700 !important;
 }
 
-/* 3. Deep Card Section Top Ribbons & Card Headers */
 .clay-card>div:first-child:not(:only-child),
 main .rounded-2xl>div.border-b:first-child,
 main .rounded-xl>div.border-b:first-child {
@@ -166,7 +162,6 @@ main .rounded-xl>div.border-b:first-child {
   border-bottom: 1.5px solid #cbd5e1;
 }
 
-/* 4. Active Sidebar Navigation Link */
 aside a[class*="bg-blue-600"],
 header a[class*="bg-blue-600"] {
   background: #2563eb !important;
@@ -174,7 +169,6 @@ header a[class*="bg-blue-600"] {
   box-shadow: 0 4px 14px -2px rgba(37, 99, 235, 0.35) !important;
 }
 
-/* UI Card Styling */
 @utility clay-card {
   background: #ffffff;
   box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
@@ -209,30 +203,25 @@ header a[class*="bg-blue-600"] {
   }
 }
 
-/* ==========================================================================
-   GLOBAL BULLETPROOF PRINT ENGINE (FOR ALL CLINICAL MODULES & INVOICES)
-   ========================================================================== */
 @page {
   size: A4 portrait;
   margin: 8mm 10mm;
 }
 
+/* ==========================================================================
+   GLOBAL ZERO-INK PLAIN PAPER PRINT ENGINE (ALL MODULES & PRESCRIPTIONS)
+   ========================================================================== */
 @media print {
-  /* १. पाठीमागील सर्व घटक लपवणे आणि पार्श्वभूमी पूर्ण पांढरी करणे */
   body {
     visibility: hidden !important;
     background: #ffffff !important;
     background-color: #ffffff !important;
   }
-
-  /* २. स्क्रोलिंग व ब्लँक पेज टाळण्यासाठी Overflow Visible */
   html, body {
     overflow: visible !important;
     height: auto !important;
     max-height: none !important;
   }
-
-  /* ३. सर्व मॉड्यूल्सच्या मोडलला दृश्यमान करणे */
   .fixed, .fixed *,
   .z-40, .z-40 *,
   .z-50, .z-50 *,
@@ -240,8 +229,6 @@ header a[class*="bg-blue-600"] {
   #printable-receipt-card, #printable-receipt-card * {
     visibility: visible !important;
   }
-
-  /* ४. मोडलचा काळा पडदा पारदर्शक करणे */
   .fixed, .z-40, .z-50, [role="dialog"] {
     position: absolute !important;
     left: 0 !important;
@@ -256,8 +243,6 @@ header a[class*="bg-blue-600"] {
     background: transparent !important;
     transform: none !important;
   }
-
-  /* ५. प्रत्यक्ष पांढरे कार्ड कागदावर सेट करणे */
   .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div, #printable-receipt-card {
     position: absolute !important;
     left: 0 !important;
@@ -274,114 +259,32 @@ header a[class*="bg-blue-600"] {
     background-color: #ffffff !important;
     transform: none !important;
   }
-
-  /* ६. 🚫 अक्षरांच्या मागचा सर्व बॅकग्राउंड कलर पूर्णपणे काढून टाकणे (Plain Paper Clean Print) */
   .fixed *, [role="dialog"] *, #printable-receipt-card * {
-    background: transparent !important;
     background-color: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
-
-  /* ७. टेबल हेडर्स, पेशंट इन्फो पट्ट्या व ॲड्रेस स्ट्रिप्स पूर्ण पांढऱ्या/पारदर्शक करणे */
-  thead, table th, table td, table tr,
-  [class*="bg-slate-"], [class*="bg-blue-"], [class*="bg-gray-"], [class*="bg-zinc-"] {
-    background: transparent !important;
+  thead, table th, table td, table tr {
     background-color: transparent !important;
     background-image: none !important;
   }
-
-  /* ८. नको असलेले बटन्स लपवणे */
   nav, aside, header, footer, button, input,
   .no-print, .print\:hidden,
   [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
     display: none !important;
     visibility: hidden !important;
   }
-
-  /* ९. टेबलच्या बॉर्डर्स स्पष्ट आणि फॉन्ट गडद काळा (Crisp Black) ठेवणे */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
   }
-
   table th, table td {
     border-color: #cbd5e1 !important;
     color: #0f172a !important;
   }
-
-  /* १०. ब्राऊझरला बॅकग्राउंड रंग न छापण्याची सक्ती करणे */
   * {
     -webkit-print-color-adjust: economy !important;
     print-color-adjust: economy !important;
-  }
-}
-  /* १. पाठीमागील सर्व घटक लपवणे */
-  body {
-    visibility: hidden !important;
-    background-color: #ffffff !important;
-  }
-  /* २. Scrolling / Overflow मुळे येणारे ब्लँक पेज टाळण्यासाठी सर्वत्र Overflow Visible करणे */
-  html, body {
-    overflow: visible !important;
-    height: auto !important;
-    max-height: none !important;
-  }
-  /* ३. सर्व मॉड्यूल्सच्या मोडलला दृश्यमान करणे */
-  .fixed, .fixed *,
-  .z-40, .z-40 *,
-  .z-50, .z-50 *,
-  [role="dialog"], [role="dialog"] *,
-  #printable-receipt-card, #printable-receipt-card * {
-    visibility: visible !important;
-  }
-  /* ४. मोडलच्या पाठीमागील काळा पडदा पारदर्शक करणे */
-  .fixed, .z-40, .z-50, [role="dialog"] {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100vw !important;
-    height: auto !important;
-    min-height: 100vh !important;
-    max-height: none !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: transparent !important;
-    transform: none !important;
-  }
-  /* ५. प्रत्यक्ष पांढरे कार्ड कागदावर लॉक करणे */
-  .fixed > div, .z-40 > div, .z-50 > div, [role="dialog"] > div, #printable-receipt-card {
-    position: absolute !important;
-    left: 0 !important;
-    top: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
-    background-color: #ffffff !important;
-    transform: none !important;
-  }
-  /* ६. नको असलेले बटन्स आणि मोबाईल बार कायमचे लपवणे */
-  nav, aside, header, footer, button, input,
-  .no-print, .print\:hidden,
-  [class*="bottom-0"], [class*="bottom-nav"], [class*="fixed bottom"] {
-    display: none !important;
-    visibility: hidden !important;
-  }
-  /* ७. टेबल आणि फॉन्ट सुबक करणे */
-  table {
-    width: 100% !important;
-    border-collapse: collapse !important;
-  }
-  * {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
 }
