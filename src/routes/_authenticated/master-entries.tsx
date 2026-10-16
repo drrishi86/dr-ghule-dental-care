@@ -11,8 +11,10 @@ import {
   LetterheadConfig, WhatsAppTemplateConfig, DEFAULT_WHATSAPP_TEMPLATES,
   getLocalWhatsAppTemplates, saveLocalWhatsAppTemplates, syncWhatsAppTemplatesFromCloud,
   upsertWhatsAppTemplatesToCloud, renderWhatsAppTemplate,
-  DEFAULT_MASTER_MEDICINES, MasterMedicineRecord
+  DEFAULT_MASTER_MEDICINES, MasterMedicineRecord,
+  ConsultantDoctorProfile, getLocalConsultantsDirectory, saveLocalConsultantsDirectory
 } from "@/lib/clinicStore";
+import { UserCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -101,7 +103,75 @@ function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
 }
 
 export function MasterEntriesPage() {
-  const [activeTab, setActiveTab] = useState<"dentalLabs" | "implantLibrary" | "letterhead" | "whatsappTemplates" | "procedures" | "medicines" | "conditions" | "medical" | "security">("medicines");
+  const [activeTab, setActiveTab] = useState<"consultants" | "dentalLabs" | "implantLibrary" | "letterhead" | "whatsappTemplates" | "procedures" | "medicines" | "conditions" | "medical" | "security">("consultants");
+
+  // CONSULTANT DOCTORS DIRECTORY STATE
+  const [consultants, setConsultants] = useState<ConsultantDoctorProfile[]>(() => {
+    return getLocalConsultantsDirectory();
+  });
+  const [newConsultantName, setNewConsultantName] = useState("");
+  const [newConsultantSpecialty, setNewConsultantSpecialty] = useState("Oral & Maxillofacial Surgery");
+  const [newConsultantMobile, setNewConsultantMobile] = useState("");
+  const [newConsultantShare, setNewConsultantShare] = useState<number>(35);
+  const [editingConsultantId, setEditingConsultantId] = useState<string | null>(null);
+
+  const SPECIALTY_OPTIONS = [
+    "Oral & Maxillofacial Surgery",
+    "Orthodontics",
+    "Implantology",
+    "Prosthodontics",
+    "Pedodontics",
+    "Periodontics",
+    "Endodontics",
+    "Oral Medicine & Radiology"
+  ];
+
+  const handleSaveConsultant = async () => {
+    if (!newConsultantName.trim()) {
+      alert("Please enter Consultant Doctor's Name.");
+      return;
+    }
+    const item: ConsultantDoctorProfile = {
+      id: editingConsultantId || `c_${Date.now()}`,
+      name: newConsultantName.trim(),
+      specialty: newConsultantSpecialty.trim(),
+      mobile: newConsultantMobile.trim() || undefined,
+      defaultSharePercent: Number(newConsultantShare) || 35,
+    };
+
+    let updated: ConsultantDoctorProfile[];
+    if (editingConsultantId) {
+      updated = consultants.map((c) => (c.id === editingConsultantId ? item : c));
+    } else {
+      updated = [...consultants, item];
+    }
+    setConsultants(updated);
+    saveLocalConsultantsDirectory(updated);
+    await syncSettingToCloud("consultants_directory", updated);
+
+    // Reset Form
+    setNewConsultantName("");
+    setNewConsultantSpecialty(SPECIALTY_OPTIONS[0]);
+    setNewConsultantMobile("");
+    setNewConsultantShare(35);
+    setEditingConsultantId(null);
+  };
+
+  const handleStartEditConsultant = (c: ConsultantDoctorProfile) => {
+    setEditingConsultantId(c.id);
+    setNewConsultantName(c.name);
+    setNewConsultantSpecialty(c.specialty);
+    setNewConsultantMobile(c.mobile || "");
+    setNewConsultantShare(c.defaultSharePercent || 35);
+  };
+
+  const handleDeleteConsultant = async (id: string) => {
+    if (!confirm("Are you sure you want to remove this consultant doctor?")) return;
+    const updated = consultants.filter((c) => c.id !== id);
+    setConsultants(updated);
+    saveLocalConsultantsDirectory(updated);
+    await syncSettingToCloud("consultants_directory", updated);
+  };
 
   // DENTAL LABS MASTER STATE
   const [dentalLabs, setDentalLabs] = useState<DentalLabMasterItem[]>(() => {
@@ -1031,6 +1101,17 @@ export function MasterEntriesPage() {
       {/* 2. Elevated Sub-Module Tab Navigator */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <button
+          onClick={() => setActiveTab("consultants")}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
+            activeTab === "consultants"
+              ? "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-xs"
+              : "bg-purple-50 border border-purple-200 text-purple-900 hover:bg-purple-100"
+          }`}
+        >
+          <UserCheck className="size-3.5" />
+          <span>Consultant Doctors ({consultants.length})</span>
+        </button>
+        <button
           onClick={() => setActiveTab("dentalLabs")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
             activeTab === "dentalLabs"
@@ -1131,6 +1212,174 @@ export function MasterEntriesPage() {
           <span>Security & Access</span>
         </button>
       </div>
+      {/* TAB 0: CONSULTANT DOCTORS DIRECTORY (Add, View, Edit, Delete) */}
+      {activeTab === "consultants" && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-purple-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center border border-purple-100 shadow-2xs">
+                  <UserCheck className="size-4" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900">
+                    Consultant Doctors Master Directory
+                  </h2>
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    Manage multiple consultant doctors across specialties (Oral Surgery, Ortho, Prostho, etc.) without altering code.
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs font-bold text-purple-800 bg-purple-50 px-3 py-1 rounded-xl border border-purple-100 shadow-2xs">
+                {consultants.length} Active Consultants
+              </span>
+            </div>
+
+            {/* Add / Edit Consultant Form */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3.5 shadow-2xs">
+              <span className="font-extrabold text-xs text-slate-800 block">
+                {editingConsultantId ? "Edit Consultant Doctor Profile" : "+ Register New Consultant Doctor"}
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="sm:col-span-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Doctor Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Dr. Rahul Laturiya"
+                    value={newConsultantName}
+                    onChange={(e) => setNewConsultantName(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-purple-600 shadow-2xs"
+                  />
+                </div>
+                <div className="sm:col-span-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Faculty / Specialty *
+                  </label>
+                  <select
+                    value={newConsultantSpecialty}
+                    onChange={(e) => setNewConsultantSpecialty(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-purple-600 shadow-2xs"
+                  >
+                    {SPECIALTY_OPTIONS.map((spec) => (
+                      <option key={spec} value={spec}>{spec}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sm:col-span-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Contact Mobile (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 9822011223"
+                    value={newConsultantMobile}
+                    onChange={(e) => setNewConsultantMobile(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-purple-600 shadow-2xs"
+                  />
+                </div>
+                <div className="sm:col-span-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                    Default Share (%)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={newConsultantShare}
+                      onChange={(e) => setNewConsultantShare(Number(e.target.value) || 0)}
+                      className="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-right outline-none focus:border-purple-600 shadow-2xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveConsultant}
+                      className="flex-1 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition"
+                    >
+                      {editingConsultantId ? "Update" : "+ Save"}
+                    </button>
+                    {editingConsultantId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingConsultantId(null);
+                          setNewConsultantName("");
+                          setNewConsultantMobile("");
+                          setNewConsultantShare(35);
+                        }}
+                        className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer shadow-2xs"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Consultant Directory Table */}
+            <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 w-12 text-center">#</th>
+                    <th className="px-4 py-3">Consultant Doctor Name</th>
+                    <th className="px-4 py-3">Specialty / Department</th>
+                    <th className="px-4 py-3">Mobile</th>
+                    <th className="px-4 py-3 text-center">Default Share</th>
+                    <th className="px-5 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {consultants.map((c, idx) => (
+                    <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-4 py-3 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                      <td className="px-4 py-3 font-bold text-slate-900 text-xs">
+                        <div className="flex items-center gap-2">
+                          <span className="size-6 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center font-bold text-[10px]">
+                            {c.name.charAt(0)}
+                          </span>
+                          <span>{c.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="px-2.5 py-0.5 rounded-md font-bold text-[11px] bg-purple-50 text-purple-800 border border-purple-200/80">
+                          {c.specialty}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-600">{c.mobile || "—"}</td>
+                      <td className="px-4 py-3 text-center font-mono font-bold text-emerald-700">
+                        {c.defaultSharePercent ? `${c.defaultSharePercent}%` : "35%"}
+                      </td>
+                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditConsultant(c)}
+                            title="Edit Doctor Details"
+                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer shadow-2xs transition"
+                          >
+                            <Edit2 className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteConsultant(c.id)}
+                            title="Remove Doctor"
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer shadow-2xs transition"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
       {/* NEW TAB: MASTER WHATSAPP TEMPLATES STUDIO */}
       {activeTab === "whatsappTemplates" && (
         <div className="space-y-6">
