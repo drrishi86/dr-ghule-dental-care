@@ -46,9 +46,6 @@ import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { UniversalPrintSlip } from "@/components/UniversalPrintSlip";
 
-// ------------------------------------------------------------------
-// 1. ROUTE DEFINITION & SSR HYDRATION SAFETY WRAPPER
-// ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanWrapper,
   errorComponent: TreatmentPlanErrorFallback,
@@ -76,7 +73,7 @@ function TreatmentPlanErrorFallback({ error, reset }: { error: any; reset: () =>
           className="inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer transition-all"
         >
           <RefreshCw className="size-3.5" />
-          <span>Reset Cache & Reload</span>
+          <span>Reset Cache &amp; Reload</span>
         </button>
       </div>
     </div>
@@ -107,7 +104,6 @@ function TreatmentPlanWrapper() {
   useEffect(() => {
     setIsClient(true);
   }, []);
-
   if (!isClient) {
     return (
       <div className="flex items-center justify-center min-h-[500px]">
@@ -125,9 +121,6 @@ function TreatmentPlanWrapper() {
   );
 }
 
-// ------------------------------------------------------------------
-// 2. CONSTANTS & INTERFACES
-// ------------------------------------------------------------------
 export interface LocalProcedureRow {
   id: string;
   toothNo: string;
@@ -146,7 +139,6 @@ export interface LocalTreatmentPlanRecord {
   estimatedTotal: number;
   discount: number;
   finalTreatmentCost: number;
-  // Patient-Preferred Final Accepted Plan
   patientPreferredProcedures?: LocalProcedureRow[];
   patientPreferredEstimatedTotal?: number;
   patientPreferredDiscount?: number;
@@ -273,13 +265,9 @@ const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
   { name: "Follow-Up", cost: 0 },
 ];
 
-// ------------------------------------------------------------------
-// 3. MAIN COMPONENT (CLIENT ONLY)
-// ------------------------------------------------------------------
 function TreatmentPlanClientOnly() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
-
   useEffect(() => {
     if (currentSession?.role?.toLowerCase() === "receptionist") {
       alert("Access Denied: Treatment Planning is restricted to the Dentist.");
@@ -295,9 +283,8 @@ function TreatmentPlanClientOnly() {
       return [];
     }
   });
-  // Centralized Consultant Doctors Master List
-  const [consultantsList, setConsultantsList] = useState<ConsultantDoctorProfile[]>(() => getLocalConsultantsDirectory());
 
+  const [consultantsList, setConsultantsList] = useState<ConsultantDoctorProfile[]>(() => getLocalConsultantsDirectory());
   const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>(() => {
     try {
       const saved = localStorage.getItem(TREATMENT_PLANS_KEY);
@@ -307,10 +294,8 @@ function TreatmentPlanClientOnly() {
       return [];
     }
   });
-
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
-
   const [proceduresMaster, setProceduresMaster] = useState<{ name: string; cost: number }[]>(() => {
     try {
       const saved = localStorage.getItem(PROCEDURES_MASTER_KEY);
@@ -328,6 +313,7 @@ function TreatmentPlanClientOnly() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
+
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     try {
       return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
@@ -335,22 +321,18 @@ function TreatmentPlanClientOnly() {
       return "";
     }
   });
-
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => getActiveEpisodeId());
 
-  // Doctor Proposed Matrix Rows
   const [procedureRows, setProcedureRows] = useState<LocalProcedureRow[]>([
     { id: "proc_init", toothNo: "", procedure: "", cost: 0 },
   ]);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
 
-  // Patient-Preferred Final Accepted Matrix Rows
   const [patientPreferredRows, setPatientPreferredRows] = useState<LocalProcedureRow[]>([
     { id: "pref_init", toothNo: "", procedure: "", cost: 0 },
   ]);
   const [patientPreferredDiscount, setPatientPreferredDiscount] = useState<number>(0);
 
-  // Consultant Case Breakdown State (% or Fixed + Lab + Material)
   const [isConsultantCase, setIsConsultantCase] = useState(false);
   const [consultantDoctorName, setConsultantDoctorName] = useState("Consultant - Oral Surgeon");
   const [consultantPayoutType, setConsultantPayoutType] = useState<"percentage" | "fixed">("percentage");
@@ -363,6 +345,7 @@ function TreatmentPlanClientOnly() {
   const [activePrefDropdownRowId, setActivePrefDropdownRowId] = useState<string | null>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const prefContainerRef = useRef<HTMLDivElement>(null);
+
   const [toothModalTargetRowId, setToothModalTargetRowId] = useState<string | null>(null);
   const [toothModalIsPreferred, setToothModalIsPreferred] = useState<boolean>(false);
 
@@ -476,29 +459,24 @@ function TreatmentPlanClientOnly() {
     setEditingPlanId(plan.id);
     setSelectedPatientId(plan.patientId);
     setActivePatientId(plan.patientId);
-
     setCurrentEpisodeId(plan.episodeId || null);
     setActiveEpisodeId(plan.episodeId || null);
     try {
       localStorage.setItem("clinic_active_patient_id", plan.patientId);
     } catch { }
-
     setProcedureRows(plan.procedures && plan.procedures.length > 0 ? plan.procedures : [
       { id: `proc_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
     ]);
     setDiscountAmount(plan.discount || 0);
-
     if (plan.patientPreferredProcedures && plan.patientPreferredProcedures.length > 0) {
       setPatientPreferredRows(plan.patientPreferredProcedures);
       setPatientPreferredDiscount(plan.patientPreferredDiscount || 0);
     } else {
-      // Fallback: Clone proposed rows
       setPatientPreferredRows(plan.procedures || [
         { id: `pref_${Date.now()}_1`, toothNo: "", procedure: "", cost: 0 },
       ]);
       setPatientPreferredDiscount(plan.discount || 0);
     }
-
     setIsModalOpen(true);
   };
 
@@ -508,15 +486,12 @@ function TreatmentPlanClientOnly() {
     setActivePatientId(pId);
     if (pId) {
       try { localStorage.setItem("clinic_active_patient_id", pId); } catch { }
-
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
       let patEps = safeEps.filter((e) => e && String(e.patientId) === String(pId));
       let activeEp = patEps.find((e) => e.status === "Active");
-
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
       }
-
       if (!activeEp) {
         const patObj = patients.find((p) => String(p.id) === String(pId));
         const new1stVisitEp: EpisodeRecord = {
@@ -531,13 +506,19 @@ function TreatmentPlanClientOnly() {
         setEpisodes(updatedEps);
         try {
           localStorage.setItem("clinic_episodes_data", JSON.stringify(updatedEps));
-          if (typeof upsertEpisodeToCloud === "function") {
-            upsertEpisodeToCloud(new1stVisitEp);
+          if (typeof upsertTreatmentPlanToCloud === "function") {
+            supabase.from("episodes").upsert({
+              id: new1stVisitEp.id,
+              patient_id: patIdToUse || pId,
+              patient_name: new1stVisitEp.patientName,
+              chief_complaint: new1stVisitEp.chiefComplaint,
+              start_date: new1stVisitEp.startDate,
+              status: "Active"
+            }).then();
           }
         } catch { }
         activeEp = new1stVisitEp;
       }
-
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         setActiveEpisodeId(activeEp.id);
@@ -666,7 +647,6 @@ function TreatmentPlanClientOnly() {
     };
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     window.addEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
-
     return () => {
       window.removeEventListener("clinic_trigger_treatment_plan_modal", handleTrigger);
       window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
@@ -681,16 +661,13 @@ function TreatmentPlanClientOnly() {
     try {
       localStorage.setItem("clinic_active_patient_id", patId);
     } catch { }
-
     if (patId) {
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
       let patEps = safeEps.filter((e) => e && String(e.patientId) === String(patId));
       let activeEp = patEps.find((e) => e.status === "Active");
-
       if (!activeEp && patEps.length > 0) {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
       }
-
       if (!activeEp) {
         const patObj = patients.find((p) => String(p.id) === String(patId));
         const new1stVisitEp: EpisodeRecord = {
@@ -718,7 +695,6 @@ function TreatmentPlanClientOnly() {
         } catch { }
         activeEp = new1stVisitEp;
       }
-
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         setActiveEpisodeId(activeEp.id);
@@ -727,26 +703,22 @@ function TreatmentPlanClientOnly() {
       setCurrentEpisodeId(null);
       setActiveEpisodeId(null);
     }
-
     if (patId && !editingPlanId) {
       populateRowsFromOdontogram(patId);
     }
   };
 
-  // Matrix Manipulation Handlers (Proposed Plan)
   const handleAddRow = () => {
     setProcedureRows([
       ...procedureRows,
       { id: `proc_${Date.now()}_${procedureRows.length + 1}`, toothNo: "", procedure: "", cost: 0 },
     ]);
   };
-
   const handleRemoveRow = (id: string) => {
     if (procedureRows.length > 1) {
       setProcedureRows(procedureRows.filter((r) => r.id !== id));
     }
   };
-
   const handleProcedureChange = (id: string, text: string) => {
     const safeText = text || "";
     const matched = proceduresMaster.find(
@@ -758,7 +730,6 @@ function TreatmentPlanClientOnly() {
       )
     );
   };
-
   const handleProcedureSelect = (id: string, item: { name: string; cost: number }) => {
     setProcedureRows(
       procedureRows.map((r) =>
@@ -767,34 +738,29 @@ function TreatmentPlanClientOnly() {
     );
     setActiveDropdownRowId(null);
   };
-
   const handleCostChange = (id: string, rawVal: string) => {
     const parsed = rawVal === "" ? 0 : Number(rawVal.replace(/^0+/, "") || 0);
     setProcedureRows(
       procedureRows.map((r) => (r.id === id ? { ...r, cost: parsed } : r))
     );
   };
-
   const handleToothNoChange = (id: string, toothNo: string) => {
     setProcedureRows(
       procedureRows.map((r) => (r.id === id ? { ...r, toothNo } : r))
     );
   };
 
-  // Matrix Manipulation Handlers (Patient-Preferred Accepted Plan)
   const handleAddPrefRow = () => {
     setPatientPreferredRows([
       ...patientPreferredRows,
       { id: `pref_${Date.now()}_${patientPreferredRows.length + 1}`, toothNo: "", procedure: "", cost: 0 },
     ]);
   };
-
   const handleRemovePrefRow = (id: string) => {
     if (patientPreferredRows.length > 1) {
       setPatientPreferredRows(patientPreferredRows.filter((r) => r.id !== id));
     }
   };
-
   const handlePrefProcedureChange = (id: string, text: string) => {
     const safeText = text || "";
     const matched = proceduresMaster.find(
@@ -806,7 +772,6 @@ function TreatmentPlanClientOnly() {
       )
     );
   };
-
   const handlePrefProcedureSelect = (id: string, item: { name: string; cost: number }) => {
     setPatientPreferredRows(
       patientPreferredRows.map((r) =>
@@ -815,28 +780,23 @@ function TreatmentPlanClientOnly() {
     );
     setActivePrefDropdownRowId(null);
   };
-
   const handlePrefCostChange = (id: string, rawVal: string) => {
     const parsed = rawVal === "" ? 0 : Number(rawVal.replace(/^0+/, "") || 0);
     setPatientPreferredRows(
       patientPreferredRows.map((r) => (r.id === id ? { ...r, cost: parsed } : r))
     );
   };
-
   const handlePrefToothNoChange = (id: string, toothNo: string) => {
     setPatientPreferredRows(
       patientPreferredRows.map((r) => (r.id === id ? { ...r, toothNo } : r))
     );
   };
 
-  // Mathematical Totals
   const estimatedTotalCost = procedureRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
   const finalTreatmentCost = Math.max(0, estimatedTotalCost - (Number(discountAmount) || 0));
-
   const preferredEstimatedTotal = patientPreferredRows.reduce((sum, item) => sum + (Number(item.cost) || 0), 0);
   const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(patientPreferredDiscount) || 0));
 
-  // Save & Cloud Ledger Sync
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
     const patId = selectedPatientId || getActivePatientId() || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
@@ -844,14 +804,12 @@ function TreatmentPlanClientOnly() {
       alert("Please select a valid patient first.");
       return;
     }
-
     try {
       const validRows = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
       const rowsToSave = validRows.length > 0 ? validRows : procedureRows;
       const validPrefRows = patientPreferredRows.filter((r) => (r.procedure || "").trim().length > 0);
       const prefRowsToSave = validPrefRows.length > 0 ? validPrefRows : rowsToSave;
 
-      // १. प्रोसिजर मास्टर अपडेट करणे
       let updatedMaster = [...proceduresMaster];
       [...validRows, ...validPrefRows].forEach((r) => {
         const trimmedName = (r.procedure || "").trim();
@@ -896,7 +854,6 @@ function TreatmentPlanClientOnly() {
       setTreatmentPlans(updatedList);
       localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
 
-      // २. सुपॅबेस क्लाउडवर सुरक्षितपणे वाट पाहणे (Await)
       const { error } = await supabase.from("treatment_plans").upsert({
         id: planId,
         episode_id: currentEpisodeId || null,
@@ -915,12 +872,10 @@ function TreatmentPlanClientOnly() {
         patient_preferred_final_cost: preferredFinalCost,
         notes: "",
       });
-
       if (error) {
         console.error("Supabase treatment plan upsert error:", error);
       }
 
-      // ३. पेशंट लेजर चार्जेस सिंक करणे
       const effectiveTreatmentCharge = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
@@ -973,7 +928,6 @@ function TreatmentPlanClientOnly() {
     }
   };
 
-  // Filter out empty treatment plans & sort strictly by Date and Episode
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
   const validPlans = useMemo(() => {
     return treatmentPlans
@@ -981,7 +935,6 @@ function TreatmentPlanClientOnly() {
         const hasProposed = Array.isArray(tp.procedures) && tp.procedures.some((p) => (p.procedure || "").trim().length > 0 || (Number(p.cost) || 0) > 0);
         const hasPreferred = Array.isArray(tp.patientPreferredProcedures) && tp.patientPreferredProcedures.some((p) => (p.procedure || "").trim().length > 0 || (Number(p.cost) || 0) > 0);
         const hasCost = (Number(tp.estimatedTotal) || 0) > 0 || (Number(tp.finalTreatmentCost) || 0) > 0;
-        // रिकामा प्लॅन लेजरमध्ये दिसणार नाही
         return hasProposed || hasPreferred || hasCost;
       })
       .sort((a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
@@ -1013,10 +966,10 @@ function TreatmentPlanClientOnly() {
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <ClipboardList className="size-3 text-blue-600" />
-            Treatment Estimation & Sequencing
+            Treatment Estimation &amp; Sequencing
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Treatment Plans & Estimations</span>
+            <span>Treatment Plans &amp; Estimations</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
@@ -1046,7 +999,6 @@ function TreatmentPlanClientOnly() {
         )}
       </div>
 
-      {/* Ledger Table */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1081,7 +1033,6 @@ function TreatmentPlanClientOnly() {
                   const prefProcs = Array.isArray(plan.patientPreferredProcedures) ? plan.patientPreferredProcedures : planProcs;
                   const acceptedCost = plan.patientPreferredFinalCost ?? plan.finalTreatmentCost;
                   const matchedEpisode = episodes.find((e) => e.id === plan.episodeId);
-
                   return (
                     <tr key={plan.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold whitespace-nowrap">
@@ -1090,8 +1041,6 @@ function TreatmentPlanClientOnly() {
                           <span>{plan.date}</span>
                         </div>
                       </td>
-
-                      {/* Combined Patient Profile (Avatar Removed) */}
                       <td className="px-5 py-3.5">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -1102,7 +1051,6 @@ function TreatmentPlanClientOnly() {
                               ({pat?.age ? `${pat.age}y` : ""} {pat?.gender ? `· ${pat.gender.charAt(0)}` : ""})
                             </span>
                           </div>
-
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-1.5 py-0.2 rounded shadow-2xs">
                               ID: {pat?.registrationId || plan.registrationId || "—"}
@@ -1122,7 +1070,6 @@ function TreatmentPlanClientOnly() {
                           </div>
                         </div>
                       </td>
-
                       <td className="px-4 py-3.5">
                         <div className="flex flex-wrap gap-1 max-w-xs">
                           {planProcs.map((item: any) => (
@@ -1161,7 +1108,6 @@ function TreatmentPlanClientOnly() {
                               (p) => String(p.id) === String(plan.patientId) ||
                                 (plan.patientId && String(p.registrationId) === String(plan.patientId))
                             );
-
                             if (!targetPat) {
                               targetPat = {
                                 id: plan.patientId || `pat_${Date.now()}`,
@@ -1170,7 +1116,6 @@ function TreatmentPlanClientOnly() {
                                 mobile: "",
                               } as Patient;
                             }
-
                             setActivePatientId(targetPat.id);
                             localStorage.setItem("clinic_active_patient_id", targetPat.id);
                             setUniversalWaPatient(targetPat);
@@ -1194,7 +1139,6 @@ function TreatmentPlanClientOnly() {
         </div>
       </div>
 
-      {/* MODAL: ADD / EDIT TREATMENT PLAN */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-5xl rounded-3xl bg-white shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden text-xs">
@@ -1215,16 +1159,14 @@ function TreatmentPlanClientOnly() {
                   <h2 className="text-sm font-extrabold text-slate-900">
                     {editingPlanId ? "Edit Treatment Plan & Estimation" : "Add Treatment Plan & Estimation"}
                   </h2>
-                  <p className="text-[10px] text-slate-500 font-medium">Doctor proposed assessment & Patient preferred accepted schedule</p>
+                  <p className="text-[10px] text-slate-500 font-medium">Doctor proposed assessment &amp; Patient preferred accepted schedule</p>
                 </div>
               </div>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100">
                 <X className="size-4" />
               </button>
             </div>
-
             <div className={`p-5 space-y-5 overflow-y-auto ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
-              {/* Patient and Episode Bar */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full max-w-xl">
                   <div className="flex-1">
@@ -1274,14 +1216,13 @@ function TreatmentPlanClientOnly() {
                 )}
               </div>
 
-              {/* Protocol Presets Toolbar */}
               <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-blue-900 flex items-center gap-1.5 uppercase tracking-wider">
                     <Zap className="size-3.5 text-blue-600" />
                     Chairside Protocol Presets (1-Click Fill):
                   </span>
-                  <span className="text-[10px] text-blue-700 font-medium">Click to populate treatment & standard charges</span>
+                  <span className="text-[10px] text-blue-700 font-medium">Click to populate treatment &amp; standard charges</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {PROTOCOL_PRESETS.map((preset) => (
@@ -1298,7 +1239,6 @@ function TreatmentPlanClientOnly() {
                 </div>
               </div>
 
-              {/* MATRIX 1: DOCTOR'S PROPOSED TREATMENT MATRIX */}
               <div className="space-y-3" ref={tableContainerRef}>
                 <div className="flex items-center justify-between">
                   <div>
@@ -1446,7 +1386,6 @@ function TreatmentPlanClientOnly() {
                   </table>
                 </div>
 
-                {/* Proposed Financial Footer */}
                 <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                   <div>
                     <span className="text-slate-500 font-bold uppercase text-[10px] mr-1.5">Proposed Total:</span>
@@ -1473,7 +1412,6 @@ function TreatmentPlanClientOnly() {
                 </div>
               </div>
 
-              {/* MATRIX 2: PATIENT PREFERRED FINAL TREATMENT PLAN */}
               <div className="space-y-3 pt-4 border-t-2 border-dashed border-emerald-200" ref={prefContainerRef}>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
@@ -1482,7 +1420,7 @@ function TreatmentPlanClientOnly() {
                       2. Patient Preferred Final Treatment Plan ({patientPreferredRows.length})
                     </span>
                     <p className="text-[10px] text-emerald-700 font-medium">
-                      Accepted procedures chosen by patient • <strong className="underline">This amount directly syncs with Treatment Charges in Ledger & Billing</strong>
+                      Accepted procedures chosen by patient • <strong className="underline">This amount directly syncs with Treatment Charges in Ledger &amp; Billing</strong>
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1504,7 +1442,6 @@ function TreatmentPlanClientOnly() {
                     </button>
                   </div>
                 </div>
-
                 <div className="rounded-2xl border border-emerald-300 overflow-visible bg-white shadow-xs">
                   <table className="w-full text-left">
                     <thead className="bg-emerald-50/70 border-b border-emerald-200 text-[10px] uppercase font-bold text-emerald-900">
@@ -1634,7 +1571,6 @@ function TreatmentPlanClientOnly() {
                   </table>
                 </div>
 
-                {/* Final Synchronized Billing Card */}
                 <div className="rounded-2xl border border-emerald-300 bg-emerald-50/60 p-4 space-y-3 shadow-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div>
@@ -1666,7 +1602,7 @@ function TreatmentPlanClientOnly() {
                       </strong>
                     </div>
                   </div>
-                 <div className="flex items-center gap-2 text-[11px] text-emerald-800 font-medium pt-1 border-t border-emerald-200/80">
+                  <div className="flex items-center gap-2 text-[11px] text-emerald-800 font-medium pt-1 border-t border-emerald-200/80">
                     <CheckCircle2 className="size-3.5 text-emerald-600 shrink-0" />
                     <span>
                       Clicking Save automatically updates <strong>Treatment Charges</strong> in Registration, Episodes, and Master Billing to <strong>₹{preferredFinalCost}</strong>.
@@ -1674,7 +1610,6 @@ function TreatmentPlanClientOnly() {
                   </div>
                 </div>
 
-                {/* 3. Consultant Payout & Direct Case Expenses */}
                 <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3 shadow-2xs">
                   <div className="flex items-center justify-between">
                     <label className="flex items-center gap-2 cursor-pointer select-none">
@@ -1685,11 +1620,10 @@ function TreatmentPlanClientOnly() {
                         className="size-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
                       />
                       <span className="font-bold text-xs text-slate-800">
-                        Consultant Case Breakdown (Fee, Lab & Consumables)
+                        Consultant Case Breakdown (Fee, Lab &amp; Consumables)
                       </span>
                     </label>
                   </div>
-
                   {isConsultantCase && (
                     <div className="space-y-3 pt-2 border-t border-slate-200">
                       <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
@@ -1765,7 +1699,6 @@ function TreatmentPlanClientOnly() {
                           />
                         </div>
                       </div>
-
                       {(() => {
                         const targetGross = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
                         const cFee = consultantPayoutType === "percentage"
@@ -1773,14 +1706,13 @@ function TreatmentPlanClientOnly() {
                           : consultantFixedFee;
                         const totalDirectCosts = cFee + caseLabCost + caseMaterialCost;
                         const clinicNetRetained = Math.max(0, targetGross - totalDirectCosts);
-
                         return (
                           <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200 text-xs">
                             <span className="text-slate-600">
                               Consultant Pay: <strong className="font-mono text-purple-700">₹{cFee}</strong>
                             </span>
                             <span className="text-slate-600">
-                              Lab & Consumables: <strong className="font-mono text-amber-700">₹{caseLabCost + caseMaterialCost}</strong>
+                              Lab &amp; Consumables: <strong className="font-mono text-amber-700">₹{caseLabCost + caseMaterialCost}</strong>
                             </span>
                             <span className="font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                               Clinic Net: <strong className="font-mono text-emerald-700">₹{clinicNetRetained}</strong>
@@ -1792,7 +1724,7 @@ function TreatmentPlanClientOnly() {
                   )}
                 </div>
               </div>
-              {/* Action Buttons */}
+
               <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-4 gap-3">
                 <button
                   type="button"
@@ -1817,7 +1749,7 @@ function TreatmentPlanClientOnly() {
                         onClick={() => handleSaveTreatmentPlan(true)}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer"
                       >
-                        Save & Proceed to Digital Consent →
+                        Save &amp; Proceed to Digital Consent →
                       </button>
                     </>
                   ) : (
@@ -1833,19 +1765,20 @@ function TreatmentPlanClientOnly() {
         </div>
       )}
 
-      {/* PRINTABLE SLIP / VIEW MODAL */}
+      {/* PRINTABLE SLIP / VIEW MODAL POWERED BY UNIVERSAL PRINT SLIP */}
       {viewingPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <FlaskConical className="size-4 text-primary" />
-                Treatment Plan & Cost Estimation Slip
+                Treatment Plan &amp; Cost Estimation Slip
               </h3>
               <button onClick={() => setViewingPlan(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X className="size-4" />
               </button>
             </div>
+
             <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
@@ -1861,7 +1794,6 @@ function TreatmentPlanClientOnly() {
                     episodeId={viewingPlan.episodeId}
                   >
                     <div className="space-y-4 pt-2">
-                      {/* 1. Proposed Plan Section */}
                       <div className="space-y-1.5">
                         <span className="font-bold text-[11px] text-slate-800 uppercase tracking-wider">
                           1. Proposed Clinical Recommendation
@@ -1888,7 +1820,6 @@ function TreatmentPlanClientOnly() {
                         </table>
                       </div>
 
-                      {/* 2. Patient-Accepted Final Section */}
                       <div className="space-y-1.5 pt-2 border-t border-slate-200">
                         <span className="font-bold text-[11px] text-slate-900 uppercase tracking-wider">
                           2. Patient Preferred &amp; Accepted Treatment
@@ -1915,7 +1846,6 @@ function TreatmentPlanClientOnly() {
                         </table>
                       </div>
 
-                      {/* Summary Statement */}
                       <div className="space-y-1 text-right text-xs pt-2 border-t border-slate-300">
                         <p>
                           <span className="text-slate-500">Accepted Total:</span>{" "}
@@ -1942,117 +1872,6 @@ function TreatmentPlanClientOnly() {
                   </UniversalPrintSlip>
                 );
               })()}
-            </div>
-                <p className="text-[10px] text-muted-foreground">
-                  Centre of Excellence for Microdentistry, Root Canal Treatment & Implants
-                </p>
-                <p className="text-[10px] text-muted-foreground">
-                  1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai · Ph: 9067801333
-                </p>
-              </div>
-              {(() => {
-                const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
-                return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || viewingPlan.patientName || "Unknown"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || viewingPlan.registrationId || "—"}</span></p>
-                      {viewingPlan.episodeId && (
-                        <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewingPlan.episodeId}</span></p>
-                      )}
-                    </div>
-                    <div className="text-right">
-                      <p><span className="text-muted-foreground">Date:</span> {viewingPlan.date}</p>
-                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "—"} yrs · {pat?.gender || "—"}</p>
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* 1. Proposed Plan Section on Printout */}
-              <div className="space-y-1.5">
-                <span className="font-bold text-[11px] text-slate-700 uppercase">1. Proposed Clinical Recommendation</span>
-                <table className="w-full text-left border border-border/60">
-                  <thead className="bg-muted/50 text-[10px] uppercase font-bold text-muted-foreground border-b border-border/60">
-                    <tr>
-                      <th className="p-2 w-12 text-center">#</th>
-                      <th className="p-2 w-24">Tooth No.</th>
-                      <th className="p-2">Proposed Treatment</th>
-                      <th className="p-2 text-right">Fee (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60 text-xs">
-                    {Array.isArray(viewingPlan.procedures) && viewingPlan.procedures.map((p, i) => (
-                      <tr key={i}>
-                        <td className="p-2 font-mono text-center text-slate-400">{i + 1}</td>
-                        <td className="p-2 font-mono font-bold text-blue-700">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
-                        <td className="p-2 font-semibold text-slate-900">{p.procedure}</td>
-                        <td className="p-2 font-mono text-right font-medium">₹{p.cost}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* 2. Patient-Accepted Final Section on Printout */}
-              <div className="space-y-1.5 pt-2 border-t border-slate-200">
-                <span className="font-bold text-[11px] text-emerald-800 uppercase">2. Patient Preferred & Accepted Treatment</span>
-                <table className="w-full text-left border border-emerald-200">
-                  <thead className="bg-emerald-50 text-[10px] uppercase font-bold text-emerald-900 border-b border-emerald-200">
-                    <tr>
-                      <th className="p-2 w-12 text-center">#</th>
-                      <th className="p-2 w-24">Tooth No.</th>
-                      <th className="p-2">Accepted Treatment</th>
-                      <th className="p-2 text-right">Agreed Charges (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-emerald-100 text-xs">
-                    {(viewingPlan.patientPreferredProcedures || viewingPlan.procedures).map((p, i) => (
-                      <tr key={i}>
-                        <td className="p-2 font-mono text-center text-emerald-600">{i + 1}</td>
-                        <td className="p-2 font-mono font-bold text-emerald-700">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
-                        <td className="p-2 font-semibold text-slate-900">{p.procedure}</td>
-                        <td className="p-2 font-mono text-right font-bold">₹{p.cost}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Summary Statement */}
-              <div className="space-y-1 text-right text-xs pt-2 border-t border-border/60">
-                <p>
-                  <span className="text-muted-foreground">Accepted Total:</span>{" "}
-                  <span className="font-mono font-bold">
-                    ₹{viewingPlan.patientPreferredEstimatedTotal ?? viewingPlan.estimatedTotal}
-                  </span>
-                </p>
-                {(viewingPlan.patientPreferredDiscount ?? viewingPlan.discount) > 0 && (
-                  <p>
-                    <span className="text-muted-foreground">Discount Applied:</span>{" "}
-                    <span className="font-mono text-destructive font-bold">
-                      -₹{viewingPlan.patientPreferredDiscount ?? viewingPlan.discount}
-                    </span>
-                  </p>
-                )}
-                <p className="font-bold text-sm">
-                  <span className="text-foreground">Final Treatment Payable:</span>{" "}
-                  <span className="font-mono text-emerald-600 font-extrabold text-base">
-                    ₹{viewingPlan.patientPreferredFinalCost ?? viewingPlan.finalTreatmentCost}
-                  </span>
-                </p>
-              </div>
-
-              <div className="pt-6 grid grid-cols-2 text-xs border-t border-slate-100">
-                <div>
-                  <p className="text-[10px] text-muted-foreground">Patient's Acceptance</p>
-                  <p className="text-[11px] font-bold text-foreground">Signature / Consent</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-[10px] text-muted-foreground">Consulting Dental Surgeon</p>
-                  <p className="text-[11px] font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-                </div>
-              </div>
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
@@ -2096,7 +1915,7 @@ function TreatmentPlanClientOnly() {
           }}
         />
       )}
-      {/* Central Universal WhatsApp Dispatch Hub */}
+
       <UniversalWhatsAppHub
         isOpen={isUniversalWaOpen}
         onClose={() => {
