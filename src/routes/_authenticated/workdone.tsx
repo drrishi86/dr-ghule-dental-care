@@ -2617,7 +2617,7 @@ function WorkdoneClientOnly() {
                               </div>
 
                               {/* ---------------------------------------------------- */}
-                              {/* 1. ENDO MASTER SUITE POPUP (8 COMPLETE SEGMENTS)     */}
+                              {/* 1. ENDO MASTER SUITE POPUP (COMPLETE SEGMENTS)       */}
                               {/* ---------------------------------------------------- */}
                               {isEndoOpen && (
                                 <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-purple-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
@@ -2738,7 +2738,7 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
-                                    {/* 4. Working Length with DIRECT INLINE INPUTS */}
+                                    {/* 4. Working Length Determination */}
                                     <div className="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 space-y-2">
                                       <span className="text-[10px] font-extrabold text-indigo-950 uppercase block">4. Working Length Determination (Direct Inline mm):</span>
                                       <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
@@ -2866,9 +2866,48 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
-                                    {/* 7. Obturation & Sealer */}
+                                    {/* 7. Interim & Temporary Dressing (NEW PLACEMENT) */}
+                                    <div className="bg-teal-50/50 p-2.5 rounded-xl border border-teal-200 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-teal-950 uppercase block">7. Intracanal / Temporary Dressing:</span>
+                                      <div className="space-y-1">
+                                        <div className="flex flex-wrap items-center gap-1">
+                                          <span className="text-[10px] font-bold text-teal-900 mr-1">Interim Dressing:</span>
+                                          {["7 days", "15 days", "1 month"].map(period => {
+                                            const phrase = `Interim Dressing: Aqueous Calcium Hydroxide Dressing given. Recalled after ${period}.`;
+                                            const isSel = (row.procedureDone || "").includes(phrase);
+                                            return (
+                                              <button
+                                                key={period}
+                                                type="button"
+                                                onClick={() => handleToggleDescriptionNote(row.id, phrase)}
+                                                className={`px-2 py-0.5 rounded border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
+                                              >
+                                                {isSel ? "✓ " : "+ "}Aqueous Ca(OH)2 ({period})
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                        <div className="pt-0.5">
+                                          {(() => {
+                                            const phrase = "Temporary Dressing: Orifices covered with sterile Teflon and Resin-reinforced ZnOE dressing placed.";
+                                            const isSel = (row.procedureDone || "").includes(phrase);
+                                            return (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleToggleDescriptionNote(row.id, phrase)}
+                                                className={`px-2 py-1 rounded-lg border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
+                                              >
+                                                {isSel ? "✓ " : "+ "}Temporary Dressing: Sterile Teflon + Resin-reinforced ZnOE
+                                              </button>
+                                            );
+                                          })()}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* 8. Obturation & Sealer */}
                                     <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-purple-950 uppercase block">7. Obturation &amp; Sealer:</span>
+                                      <span className="text-[10px] font-extrabold text-purple-950 uppercase block">8. Obturation &amp; Sealer:</span>
                                       <div className="flex flex-wrap gap-1">
                                         {(() => {
                                           const text = "Pulp chamber thoroughly cleaned with Iso-Propyl Alcohol (IPA) to clear sealer remnants";
@@ -2896,6 +2935,32 @@ function WorkdoneClientOnly() {
                                             </button>
                                           );
                                         })()}
+                                        {(() => {
+                                          const text = "Obturation with single cone GP with Downpack & Backfill";
+                                          const isSel = (row.procedureDone || "").includes(text);
+                                          return (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
+                                            >
+                                              {isSel ? "✓ " : "+ "}Single Cone GP (Downpack &amp; Backfill)
+                                            </button>
+                                          );
+                                        })()}
+                                        {(() => {
+                                          const text = "MTA Putty Obturation / Root-end Barrier placed";
+                                          const isSel = (row.procedureDone || "").includes(text);
+                                          return (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
+                                            >
+                                              {isSel ? "✓ " : "+ "}MTA Putty
+                                            </button>
+                                          );
+                                        })()}
                                         {ENDO_SEALERS.map(s => {
                                           const isSel = (row.procedureDone || "").includes(s);
                                           return (
@@ -2912,9 +2977,9 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
-                                    {/* 8. Post-Endo Restoration & DME */}
+                                    {/* 9. Post-Endo Restoration & DME */}
                                     <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-2">
-                                      <span className="text-[10px] font-extrabold text-amber-950 uppercase block">8. Post-Endo Restoration &amp; DME:</span>
+                                      <span className="text-[10px] font-extrabold text-amber-950 uppercase block">9. Post-Endo Restoration &amp; DME:</span>
                                       <div className="space-y-1.5">
                                         <div className="flex flex-wrap gap-1">
                                           {["RF Cautery Gingivectomy", "AlCl3 Hemostatic Liquid for DME"].map(t => {
@@ -3010,7 +3075,7 @@ function WorkdoneClientOnly() {
                               {/* 2. RE-RCT MASTER SUITE POPUP                         */}
                               {/* ---------------------------------------------------- */}
                               {openReRctRowId === row.id && (
-                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[520px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-indigo-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-indigo-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
                                   <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
                                     <div className="flex items-center gap-2">
                                       <RotateCcw className="size-4 text-indigo-600" />
@@ -3081,9 +3146,122 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
+                                    {/* 4. Interim & Temporary Dressing in Re-RCT */}
+                                    <div className="bg-teal-50/50 p-2.5 rounded-xl border border-teal-200 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-teal-950 uppercase block">4. Intracanal / Temporary Dressing:</span>
+                                      <div className="space-y-1">
+                                        <div className="flex flex-wrap items-center gap-1">
+                                          <span className="text-[10px] font-bold text-teal-900 mr-1">Interim Dressing:</span>
+                                          {["7 days", "15 days", "1 month"].map(period => {
+                                            const phrase = `Interim Dressing: Aqueous Calcium Hydroxide Dressing given. Recalled after ${period}.`;
+                                            const isSel = (row.procedureDone || "").includes(phrase);
+                                            return (
+                                              <button
+                                                key={period}
+                                                type="button"
+                                                onClick={() => handleToggleDescriptionNote(row.id, phrase)}
+                                                className={`px-2 py-0.5 rounded border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
+                                              >
+                                                {isSel ? "✓ " : "+ "}Ca(OH)2 ({period})
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                        <div className="pt-0.5">
+                                          {(() => {
+                                            const phrase = "Temporary Dressing: Orifices covered with sterile Teflon and Resin-reinforced ZnOE dressing placed.";
+                                            const isSel = (row.procedureDone || "").includes(phrase);
+                                            return (
+                                              <button
+                                                type="button"
+                                                onClick={() => handleToggleDescriptionNote(row.id, phrase)}
+                                                className={`px-2 py-1 rounded-lg border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
+                                              >
+                                                {isSel ? "✓ " : "+ "}Temporary Dressing: Sterile Teflon + Resin-reinforced ZnOE
+                                              </button>
+                                            );
+                                          })()}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* 5. Obturation & Sealer Options in Re-RCT */}
+                                    <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-purple-950 uppercase block">5. Obturation &amp; Sealer:</span>
+                                      <div className="flex flex-wrap gap-1">
+                                        {(() => {
+                                          const text = "Pulp chamber thoroughly cleaned with Iso-Propyl Alcohol (IPA) to clear sealer remnants";
+                                          const isSel = (row.procedureDone || "").includes(text);
+                                          return (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer shadow-2xs transition ${isSel ? "bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-300" : "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"}`}
+                                            >
+                                              {isSel ? "✓ " : "+ "}IPA Chamber Clean
+                                            </button>
+                                          );
+                                        })()}
+                                        {(() => {
+                                          const text = "Canals dried with sterile paper points";
+                                          const isSel = (row.procedureDone || "").includes(text);
+                                          return (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
+                                              className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"}`}
+                                            >
+                                              {isSel ? "✓ " : "+ "}Dry Paper Points
+                                            </button>
+                                          );
+                                        })()}
+                                        {(() => {
+                                          const text = "Obturation with single cone GP with Downpack & Backfill";
+                                          const isSel = (row.procedureDone || "").includes(text);
+                                          return (
+                                            <button
+                                              key="re_downpack"
+                                              type="button"
+                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
+                                            >
+                                              {isSel ? "✓ " : "+ "}Single Cone GP (Downpack &amp; Backfill)
+                                            </button>
+                                          );
+                                        })()}
+                                        {(() => {
+                                          const text = "MTA Putty Obturation / Root-end Barrier placed";
+                                          const isSel = (row.procedureDone || "").includes(text);
+                                          return (
+                                            <button
+                                              key="re_mta"
+                                              type="button"
+                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
+                                            >
+                                              {isSel ? "✓ " : "+ "}MTA Putty
+                                            </button>
+                                          );
+                                        })()}
+                                        {ENDO_SEALERS.map(s => {
+                                          const isSel = (row.procedureDone || "").includes(s);
+                                          return (
+                                            <button
+                                              key={s}
+                                              type="button"
+                                              onClick={() => handleToggleDescriptionNote(row.id, `Obturation with ${s}`)}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-700 text-white border-purple-800 ring-2 ring-purple-300" : "bg-white border-purple-200 text-purple-800 hover:bg-purple-100"}`}
+                                            >
+                                              {isSel ? "✓ " : "+ "}{s}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+
                                     {/* Smart Switcher: Closes Re-RCT and elevates Endo Suite */}
                                     <div className="pt-2 border-t border-indigo-100 flex items-center justify-between">
-                                      <span className="text-[10px] font-bold text-slate-500">Need full canal prep &amp; obturation?</span>
+                                      <span className="text-[10px] font-bold text-slate-500">Need full canal prep &amp; instrumentation?</span>
                                       <button
                                         type="button"
                                         onClick={() => {
@@ -3110,7 +3288,7 @@ function WorkdoneClientOnly() {
                               )}
 
                               {/* ---------------------------------------------------- */}
-                              {/* 3. BROKEN FILE RETRIEVAL SUITE (ARRANGED LIKE ENDO)  */}
+                              {/* 3. BROKEN FILE RETRIEVAL SUITE (WITH ENDO SWITCHER)  */}
                               {/* ---------------------------------------------------- */}
                               {isFileRetOpen && (
                                 <div className="absolute right-0 top-full z-[80] mt-1.5 w-[520px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-rose-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
@@ -3198,6 +3376,21 @@ function WorkdoneClientOnly() {
                                           );
                                         })}
                                       </div>
+                                    </div>
+
+                                    {/* Smart Switcher: Open Full Endo Suite after Retrieval */}
+                                    <div className="pt-2 border-t border-rose-100 flex items-center justify-between">
+                                      <span className="text-[10px] font-bold text-slate-500">File retrieved? Proceed to complete RCT:</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setOpenFileRetrievalRowId(null);
+                                          setOpenEndoRowId(row.id);
+                                        }}
+                                        className="px-3 py-1 bg-purple-600 text-white rounded-lg font-bold text-[10px] hover:bg-purple-700 shadow-sm cursor-pointer"
+                                      >
+                                        Open Full Endo Suite →
+                                      </button>
                                     </div>
                                   </div>
 
