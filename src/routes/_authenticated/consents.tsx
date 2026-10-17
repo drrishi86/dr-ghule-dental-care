@@ -14,6 +14,9 @@ import {
   UserCheck,
   Loader2,
   Download,
+  Users,
+  ShieldCheck,
+  Stethoscope,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -50,10 +53,16 @@ const PROCEDURE_FORMS = [
 
 const CONSENTS_STORAGE_KEY = "clinic_consents_data";
 
-// मूळ पीडीएफवर थेट स्वाक्षरी व तारीख एम्बेड करणारे इंजिन
+interface MultiSignatures {
+  patient: string;
+  guardian: string;
+  doctor: string;
+}
+
+// मूळ पीडीएफवर तिन्ही स्वाक्षऱ्या त्यांच्या जागेवर एम्बेड करणारे इंजिन
 async function generateSignedPdfUrl(
   pdfFileName: string,
-  signatureDataUrl: string,
+  signatures: MultiSignatures,
   signDate: string
 ): Promise<string> {
   const pdfUrl = `/consents/${encodeURIComponent(pdfFileName)}`;
@@ -63,19 +72,54 @@ async function generateSignedPdfUrl(
   });
 
   const pdfDoc = await PDFDocument.load(existingPdfBytes);
-  const signatureImage = await pdfDoc.embedPng(signatureDataUrl);
-
   const pages = pdfDoc.getPages();
-  const targetPage = pages[pages.length - 1]; // शेवटच्या पानावर स्वाक्षरी रकाना असतो
+  const targetPage = pages[pages.length - 1]; // शेवटच्या पानावर तिन्ही स्वाक्षऱ्यांचे रकाने आहेत
   const { width } = targetPage.getSize();
 
-  // "रुग्ण / पालकाची स्वाक्षरी" च्या जागी स्वाक्षरी प्रतिमा एम्बेड करणे
-  targetPage.drawImage(signatureImage, {
-    x: width / 2 - 60,
-    y: 35,
-    width: 125,
-    height: 40,
-  });
+  // १. डॉक्टर स्वाक्षरी (डावीकडे - x: ~80)
+  if (signatures.doctor) {
+    try {
+      const docImg = await pdfDoc.embedPng(signatures.doctor);
+      targetPage.drawImage(docImg, {
+        x: 60,
+        y: 35,
+        width: 100,
+        height: 35,
+      });
+    } catch (e) {
+      console.warn("Doctor sign embed failed", e);
+    }
+  }
+
+  // २. रुग्ण स्वाक्षरी (मध्यभागी - x: Center)
+  if (signatures.patient) {
+    try {
+      const patImg = await pdfDoc.embedPng(signatures.patient);
+      targetPage.drawImage(patImg, {
+        x: width / 2 - 50,
+        y: 35,
+        width: 110,
+        height: 38,
+      });
+    } catch (e) {
+      console.warn("Patient sign embed failed", e);
+    }
+  }
+
+  // ३. पालक / साक्षीदार स्वाक्षरी (उजवीकडे - x: ~Width - 170)
+  if (signatures.guardian) {
+    try {
+      const guardImg = await pdfDoc.embedPng(signatures.guardian);
+      targetPage.drawImage(guardImg, {
+        x: width - 175,
+        y: 35,
+        width: 105,
+        height: 35,
+      });
+    } catch (e) {
+      console.warn("Guardian sign embed failed", e);
+    }
+  }
 
   const pdfBytes = await pdfDoc.save();
   const blob = new Blob([pdfBytes as any], { type: "application/pdf" });
@@ -127,11 +171,18 @@ export function ConsentsPage() {
   const [embeddedPdfUrl, setEmbeddedPdfUrl] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
 
+  // तिहेरी स्वाक्षऱ्यांची स्टेट
+  const [activeSignRole, setActiveSignRole] = useState<"patient" | "guardian" | "doctor">("patient");
+  const [signatures, setSignatures] = useState<MultiSignatures>({
+    patient: "",
+    guardian: "",
+    doctor: "",
+  });
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [isDrawing, setIsDrawing] = useState(false);
-  const [hasSignature, setHasSignature] = useState(false);
 
-  // Sync Logic (Cloud + LocalStorage Fail-Safe)
+  // Sync Data
   useEffect(() => {
     async function fetchData() {
       try {
@@ -154,6 +205,7 @@ export function ConsentsPage() {
             procedureName: c.procedure_name || c.procedureName || "",
             pdfFileName: c.pdf_file_name || c.pdfFileName || "",
             signatureData: c.signature_data || c.signatureData || "",
+            customFields: c.custom_fields || c.customFields || {},
           }));
           setConsents(formatted);
           localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(formatted));
@@ -166,19 +218,40 @@ export function ConsentsPage() {
         }
       } catch (e) {
         console.error("Consent sync error:", e);
-        const localSaved = localStorage.getItem(CONSENTS_STORAGE_KEY);
-        if (localSaved) {
-          try {
-            const parsed = JSON.parse(localSaved);
-            if (Array.isArray(parsed) && parsed.length > 0) setConsents(parsed);
-          } catch (_) {}
-        }
       } finally {
         setLoading(false);
       }
     }
     fetchData();
   }, []);
+
+  // कॅनव्हास रिफ्रेश व स्वाक्षरी लोड करणे
+  const loadSignatureOnCanvas = (dataUrl: string) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!dataUrl) return;
+    const img = new Image();
+    img.onload = () => {
+      ctx.drawImage(img, 0, 0);
+    };
+    img.src = dataUrl;
+  };
+
+  const handleRoleChange = (role: "patient" | "guardian" | "doctor") => {
+    // चालू स्वाक्षरी सेव्ह करणे
+    if (canvasRef.current) {
+      const currentCanvasData = canvasRef.current.toDataURL("image/png");
+      setSignatures((prev) => ({ ...prev, [activeSignRole]: currentCanvasData }));
+    }
+    setActiveSignRole(role);
+    // नवीन रोलची आधीची स्वाक्षरी कॅनव्हासवर आणणे
+    setTimeout(() => {
+      loadSignatureOnCanvas(signatures[role]);
+    }, 50);
+  };
 
   const handleOpenNewConsent = () => {
     setEditingConsentId(null);
@@ -219,17 +292,22 @@ export function ConsentsPage() {
       }
     }
     setSelectedForm(PROCEDURE_FORMS[0]);
+    setActiveSignRole("patient");
+    setSignatures({ patient: "", guardian: "", doctor: "" });
     setIsModalOpen(true);
-    setTimeout(clearSignature, 100);
+    setTimeout(() => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }, 100);
   };
 
   const handleEditConsent = (consent: ConsentRecord) => {
     setEditingConsentId(consent.id);
     setSelectedPatientId(consent.patientId);
     setActivePatientId(consent.patientId);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("clinic_active_patient_id", consent.patientId);
-    }
     setCurrentEpisodeId(consent.episodeId || null);
 
     const matchedForm = PROCEDURE_FORMS.find(
@@ -237,41 +315,22 @@ export function ConsentsPage() {
     );
     if (matchedForm) setSelectedForm(matchedForm);
 
+    const extraSigns = (consent as any).customFields?.signatures || {};
+    const loadedSigns: MultiSignatures = {
+      patient: consent.signatureData || "",
+      guardian: extraSigns.guardian || "",
+      doctor: extraSigns.doctor || "",
+    };
+    setSignatures(loadedSigns);
+    setActiveSignRole("patient");
     setIsModalOpen(true);
 
-    if (consent.signatureData) {
-      setTimeout(() => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        const img = new Image();
-        img.onload = () => {
-          ctx.clearRect(0, 0, canvas.width, canvas.height);
-          ctx.drawImage(img, 0, 0);
-          setHasSignature(true);
-        };
-        img.src = consent.signatureData;
-      }, 150);
-    }
+    setTimeout(() => {
+      loadSignatureOnCanvas(loadedSigns.patient);
+    }, 150);
   };
 
-  useEffect(() => {
-    if (!loading && typeof window !== "undefined") {
-      const autoOpen = localStorage.getItem("clinic_auto_open_consent");
-      if (autoOpen === "true") {
-        localStorage.removeItem("clinic_auto_open_consent");
-        handleOpenNewConsent();
-      }
-    }
-  }, [loading]);
-
-  useEffect(() => {
-    const handleTrigger = () => handleOpenNewConsent();
-    window.addEventListener("clinic_trigger_consent_modal", handleTrigger);
-    return () => window.removeEventListener("clinic_trigger_consent_modal", handleTrigger);
-  }, []);
-
+  // कॅनव्हास ड्रॉईंग इव्हेंट्स
   const getCanvasPoint = (e: any) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
@@ -300,7 +359,7 @@ export function ConsentsPage() {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    ctx.strokeStyle = "#0f172a";
+    ctx.strokeStyle = activeSignRole === "doctor" ? "#1e40af" : "#0f172a";
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
@@ -320,7 +379,6 @@ export function ConsentsPage() {
     const pt = getCanvasPoint(e);
     ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
-    setHasSignature(true);
   };
 
   const stopDrawing = () => {
@@ -330,14 +388,17 @@ export function ConsentsPage() {
     const ctx = canvas.getContext("2d");
     if (ctx) ctx.closePath();
     setIsDrawing(false);
+    // स्वाक्षरी स्टेटमध्ये अपडेट करणे
+    const data = canvas.toDataURL("image/png");
+    setSignatures((prev) => ({ ...prev, [activeSignRole]: data }));
   };
 
-  const clearSignature = () => {
+  const clearCurrentSignature = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-    setHasSignature(false);
+    setSignatures((prev) => ({ ...prev, [activeSignRole]: "" }));
   };
 
   const handleSaveConsent = async (proceedToWorkdone: boolean = false) => {
@@ -346,10 +407,20 @@ export function ConsentsPage() {
       alert("Please select a registered patient.");
       return;
     }
-    if (!hasSignature || !canvasRef.current) {
-      alert("Please obtain the patient's signature before saving.");
+
+    // शेवटच्या कॅनव्हासची स्वाक्षरी नक्की नोंदवणे
+    let finalSignatures = { ...signatures };
+    if (canvasRef.current) {
+      const activeData = canvasRef.current.toDataURL("image/png");
+      finalSignatures[activeSignRole] = activeData;
+    }
+
+    if (!finalSignatures.patient) {
+      alert("रुग्णाची स्वाक्षरी (Patient Signature) असणे आवश्यक आहे.");
+      setActiveSignRole("patient");
       return;
     }
+
     setIsSaving(true);
     try {
       const pat = patients.find((p) => String(p.id) === String(selectedPatientId));
@@ -357,7 +428,6 @@ export function ConsentsPage() {
         alert("Patient profile not found.");
         return;
       }
-      const signatureData = canvasRef.current.toDataURL("image/png");
       const consentId = editingConsentId || `consent_${Date.now()}`;
       const newConsent: ConsentRecord = {
         id: consentId,
@@ -368,7 +438,10 @@ export function ConsentsPage() {
         date: new Date().toISOString().split("T")[0],
         procedureName: selectedForm.name,
         pdfFileName: selectedForm.filename,
-        signatureData,
+        signatureData: finalSignatures.patient,
+        customFields: {
+          signatures: finalSignatures,
+        },
       };
 
       const existing = consents.filter((c) => c.id !== consentId);
@@ -386,7 +459,8 @@ export function ConsentsPage() {
           date: newConsent.date,
           procedure_name: selectedForm.name,
           pdf_file_name: selectedForm.filename,
-          signature_data: signatureData,
+          signature_data: finalSignatures.patient,
+          custom_fields: { signatures: finalSignatures },
         });
       } catch (supaErr) {
         console.warn("Supabase upsert warning:", supaErr);
@@ -420,9 +494,16 @@ export function ConsentsPage() {
     setIsGeneratingPdf(true);
     setEmbeddedPdfUrl(null);
     try {
+      const extraSigns = (consent as any).customFields?.signatures || {};
+      const fullSignatures: MultiSignatures = {
+        patient: consent.signatureData || "",
+        guardian: extraSigns.guardian || "",
+        doctor: extraSigns.doctor || "",
+      };
+
       const url = await generateSignedPdfUrl(
         consent.pdfFileName,
-        consent.signatureData,
+        fullSignatures,
         consent.date
       );
       setEmbeddedPdfUrl(url);
@@ -538,7 +619,7 @@ export function ConsentsPage() {
                 <th className="px-4 py-3.5 w-28">Date Signed</th>
                 <th className="px-5 py-3.5 min-w-[200px]">Patient Profile</th>
                 <th className="px-5 py-3.5">Procedure Consent</th>
-                <th className="px-4 py-3.5 text-center">Signature Status</th>
+                <th className="px-4 py-3.5 text-center">Signatures</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
@@ -558,6 +639,10 @@ export function ConsentsPage() {
               ) : (
                 filteredConsents.map((consent, idx) => {
                   const pat = patients.find((p) => String(p.id) === String(consent.patientId));
+                  const extraSigns = (consent as any).customFields?.signatures || {};
+                  const hasGuardian = Boolean(extraSigns.guardian);
+                  const hasDoctor = Boolean(extraSigns.doctor);
+
                   return (
                     <tr key={consent.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold whitespace-nowrap">
@@ -593,9 +678,15 @@ export function ConsentsPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3.5 text-center">
-                        <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-1 rounded-md text-[10px] font-bold border border-emerald-200 shadow-2xs">
-                          <CheckCircle2 className="size-3" /> Digitally Signed
-                        </span>
+                        <div className="inline-flex flex-col items-center gap-1">
+                          <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded text-[10px] font-bold border border-emerald-200">
+                            <CheckCircle2 className="size-2.5" /> Patient Signed
+                          </span>
+                          <div className="flex items-center gap-1 text-[9px] text-slate-500 font-semibold">
+                            {hasGuardian && <span className="bg-slate-100 px-1 rounded">+ Guardian</span>}
+                            {hasDoctor && <span className="bg-blue-50 text-blue-700 px-1 rounded">+ Doctor</span>}
+                          </div>
+                        </div>
                       </td>
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
@@ -623,7 +714,7 @@ export function ConsentsPage() {
         </div>
       </div>
 
-      {/* 4. MODAL: CREATE / EDIT CONSENT */}
+      {/* 4. MODAL: CREATE / EDIT CONSENT (WITH 3-PARTY SIGNATURE TABS) */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-5xl rounded-2xl bg-card shadow-2xl border border-border flex flex-col max-h-[96vh] overflow-hidden text-xs font-sans">
@@ -637,7 +728,7 @@ export function ConsentsPage() {
                     {editingConsentId ? "Edit Digital Consent" : "Digital Touch Consent"}
                   </h2>
                   <p className="text-[11px] text-muted-foreground font-medium">
-                    Dr. Ghule Dental Care · Review PDF and sign below
+                    Dr. Ghule Dental Care · Multi-Party Digital Signatures (Patient / Guardian / Doctor)
                   </p>
                 </div>
               </div>
@@ -672,7 +763,7 @@ export function ConsentsPage() {
                   <select
                     value={selectedForm.id}
                     onChange={(e) => {
-                      const form = PROCEDURE_FORMS.find((f) => f.id === e.target.value);
+                      const form = PROCEDURE_FORMS.find(f => f.id === e.target.value);
                       if (form) setSelectedForm(form);
                     }}
                     className="w-full rounded-xl border border-slate-300 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-900 outline-none focus:border-blue-500 shadow-2xs"
@@ -684,9 +775,10 @@ export function ConsentsPage() {
                 </div>
               </div>
 
-              <div className="flex-1 min-h-[320px] rounded-xl border-2 border-slate-200 overflow-hidden shadow-inner bg-slate-100 flex flex-col relative">
+              {/* PDF Document Viewer */}
+              <div className="flex-1 min-h-[300px] rounded-xl border-2 border-slate-200 overflow-hidden shadow-inner bg-slate-100 flex flex-col relative">
                 <div className="bg-slate-800 text-white px-4 py-2 text-[10px] font-bold tracking-widest uppercase flex items-center justify-between">
-                  <span>Document Viewer</span>
+                  <span>Official Consent PDF (Marathi)</span>
                   <span className="text-slate-400 font-mono lowercase">/consents/{selectedForm.filename}</span>
                 </div>
                 <iframe
@@ -696,27 +788,74 @@ export function ConsentsPage() {
                 />
               </div>
 
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/30 p-4 space-y-2 shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <label className="font-extrabold text-sm text-emerald-900 flex items-center gap-2">
-                    <UserCheck className="size-4 text-emerald-600" />
-                    Patient Digital Signature
-                  </label>
-                  {hasSignature && (
-                    <button
-                      type="button"
-                      onClick={clearSignature}
-                      disabled={isSaving}
-                      className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer disabled:opacity-50"
-                    >
-                      Clear Signature
-                    </button>
-                  )}
+              {/* 3-Party Digital Signature Box */}
+              <div className="rounded-xl border border-indigo-200 bg-slate-50/70 p-4 space-y-3 shadow-2xs">
+                {/* Signatory Selection Tabs */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] font-bold text-slate-700 uppercase">स्वाक्षरीकर्ता निवडा:</span>
+                    <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleRoleChange("patient")}
+                        className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                          activeSignRole === "patient"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <UserCheck className="size-3.5 text-emerald-600" />
+                        <span>१. रुग्ण (Patient) *</span>
+                        {signatures.patient && <span className="size-1.5 rounded-full bg-emerald-500" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRoleChange("guardian")}
+                        className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                          activeSignRole === "guardian"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <Users className="size-3.5 text-indigo-600" />
+                        <span>२. पालक / साक्षीदार (Guardian)</span>
+                        {signatures.guardian && <span className="size-1.5 rounded-full bg-indigo-500" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRoleChange("doctor")}
+                        className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                          activeSignRole === "doctor"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <Stethoscope className="size-3.5 text-blue-600" />
+                        <span>३. डॉक्टर (Doctor)</span>
+                        {signatures.doctor && <span className="size-1.5 rounded-full bg-blue-500" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={clearCurrentSignature}
+                    className="text-[10px] font-bold text-rose-600 hover:underline cursor-pointer"
+                  >
+                    सध्याची सही क्लिअर करा ({activeSignRole})
+                  </button>
                 </div>
-                <p className="text-[10px] text-slate-500 font-medium pb-2">
-                  Please use your finger or stylus to sign inside the box below to acknowledge the consent document.
+
+                <p className="text-[10px] text-slate-500 font-medium">
+                  {activeSignRole === "patient" && "👉 रुग्णाने खालील बॉक्समध्ये बोट किंवा स्टायलसने सही करावी (मध्यभागी रकाना)."}
+                  {activeSignRole === "guardian" && "👉 रुग्ण लहान असल्यास किंवा साक्षीदार म्हणून पालकाने येथे सही करावी (उजवीकडील रकाना)."}
+                  {activeSignRole === "doctor" && "👉 उपस्थित डॉक्टरांनी खालील बॉक्समध्ये सही करावी (डावीकडील रकाना)."}
                 </p>
-                <div className="relative rounded-xl border-2 border-dashed border-emerald-300 bg-white overflow-hidden shadow-inner w-full flex justify-center">
+
+                {/* Digital Signature Canvas */}
+                <div className="relative rounded-xl border-2 border-dashed border-indigo-300 bg-white overflow-hidden shadow-inner w-full flex justify-center">
                   <canvas
                     ref={canvasRef}
                     width={1000}
@@ -731,11 +870,26 @@ export function ConsentsPage() {
                     onTouchMove={draw}
                     onTouchEnd={stopDrawing}
                   />
-                  {!hasSignature && (
+                  {!signatures[activeSignRole] && (
                     <div className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-30">
-                      <span className="text-xl font-bold text-slate-300 italic">Sign Here</span>
+                      <span className="text-xl font-bold text-slate-300 italic">
+                        Sign Here ({activeSignRole.toUpperCase()})
+                      </span>
                     </div>
                   )}
+                </div>
+
+                {/* Status Badges */}
+                <div className="flex items-center gap-3 pt-1 text-[10px] text-slate-600 font-semibold">
+                  <span className={signatures.patient ? "text-emerald-700 font-bold" : "text-amber-700"}>
+                    • रुग्ण सही: {signatures.patient ? "✓ भरली आहे" : "बाकी (Required)"}
+                  </span>
+                  <span className={signatures.guardian ? "text-emerald-700 font-bold" : "text-slate-400"}>
+                    • पालक सही: {signatures.guardian ? "✓ भरली आहे" : "ऐच्छिक"}
+                  </span>
+                  <span className={signatures.doctor ? "text-blue-700 font-bold" : "text-slate-400"}>
+                    • डॉक्टर सही: {signatures.doctor ? "✓ भरली आहे" : "ऐच्छिक"}
+                  </span>
                 </div>
               </div>
             </div>
@@ -752,7 +906,7 @@ export function ConsentsPage() {
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
-                  disabled={!hasSignature || !selectedPatientId || isSaving}
+                  disabled={!selectedPatientId || isSaving}
                   onClick={() => handleSaveConsent(false)}
                   className="rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs disabled:opacity-50 disabled:grayscale transition-all inline-flex items-center"
                 >
@@ -761,7 +915,7 @@ export function ConsentsPage() {
                 </button>
                 <button
                   type="button"
-                  disabled={!hasSignature || !selectedPatientId || isSaving}
+                  disabled={!selectedPatientId || isSaving}
                   onClick={() => handleSaveConsent(true)}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer disabled:opacity-50 disabled:grayscale transition-all"
                 >
@@ -774,7 +928,7 @@ export function ConsentsPage() {
         </div>
       )}
 
-      {/* 5. MODAL: VIEW SIGNED ORIGINAL PDF (WITH REAL SIGNATURE OVERLAY) */}
+      {/* 5. MODAL: VIEW SIGNED ORIGINAL PDF (WITH ALL 3 EMBEDDED SIGNATURES) */}
       {viewingConsent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3">
           <div className="w-full max-w-5xl h-[94vh] rounded-2xl bg-white shadow-2xl border border-slate-300 flex flex-col overflow-hidden text-xs">
@@ -833,7 +987,7 @@ export function ConsentsPage() {
               {isGeneratingPdf ? (
                 <div className="flex flex-col items-center gap-3 text-slate-600">
                   <Loader2 className="size-8 animate-spin text-blue-600" />
-                  <p className="font-bold text-xs">Embedding digital signature on official PDF template...</p>
+                  <p className="font-bold text-xs">Embedding signatures onto exact template positions...</p>
                 </div>
               ) : embeddedPdfUrl ? (
                 <iframe
