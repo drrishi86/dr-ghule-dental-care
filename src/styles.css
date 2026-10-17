@@ -230,28 +230,25 @@ header a[class*="bg-blue-600"] {
    ULTIMATE PRINT ENGINE: ZERO OVERLAP, NO BLANK PAGES (USING CSS :has)
    ========================================================================== */
 @media print {
-  /* १. कागदाचा आकार आणि मार्जिन सेट करणे */
+  /* १. कागदाचा आकार आणि संतुलित मार्जिन्स (A4 Center) */
   @page {
     size: A4 portrait;
-    margin: 12mm 15mm;
+    margin: 14mm 16mm 14mm 16mm;
   }
 
-  /* २. जादूई नियम (The Magic Rule): 
-     ज्या घटकांमध्ये '#printable-slip-wrapper' नाही, ते सर्व घटक पूर्णपणे लपवा.
-     यामुळे डॅशबोर्ड, मेनू आणि अनावश्यक गोष्टी कागदावरून गायब होऊन 'कोरे पान' येणे थांबेल. */
+  /* २. सर्व अनावश्यक घटक लपवणे */
   body *:not(:has(#printable-slip-wrapper)):not(#printable-slip-wrapper):not(#printable-slip-wrapper *) {
     display: none !important;
   }
 
-  /* ३. मोडलच्या पाठीमागील अडथळे दूर करणे:
-     मोडलला मध्यभागी ठेवणारे नियम (Flex/Center) काढून त्याला नैसर्गिकरित्या कागदाच्या वरच्या बाजूला आणणे. */
+  /* ३. मोडल अडथळे काढून सेंटर आणि फ्लो नैसर्गिक करणे */
   html, body, #root, body *:has(#printable-slip-wrapper) {
     display: block !important;
     position: static !important;
     background: transparent !important;
-    margin: 0 !important;
+    margin: 0 auto !important;
     padding: 0 !important;
-    width: auto !important;
+    width: 100% !important;
     height: auto !important;
     max-height: none !important;
     min-height: 0 !important;
@@ -261,47 +258,45 @@ header a[class*="bg-blue-600"] {
     transform: none !important;
   }
 
-  /* ४. मुख्य प्रिंटिंग एरियाची सेटिंग */
+  /* ४. मुख्य प्रिंटिंग लेटरहेड सेंटरिंग व रुंदी */
   #printable-slip-wrapper {
     display: block !important;
     width: 100% !important;
-    max-width: none !important;
-    margin: 0 !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
     padding: 0 !important;
+    box-sizing: border-box !important;
   }
 
-  /* ५. Zero-Ink: शाई वाचवण्यासाठी सर्व बॅकग्राउंड रंग काढून टाकणे */
+  /* ५. Zero-Ink: अनावश्यक बॅकग्राउंड रंग काढणे */
   #printable-slip-wrapper * {
-    background-color: transparent !important;
-    background-image: none !important;
     box-shadow: none !important;
     text-shadow: none !important;
   }
 
-  /* ६. प्रिंटसाठी अनावश्यक बटन्स लपवणे */
+  /* ६. बटन्स लपवणे */
   button, .no-print {
     display: none !important;
   }
 
-  /* ७. टेबल्सची सुरक्षित रचना (टेबल तुटू नये किंवा ओव्हरलॅप होऊ नये म्हणून) */
+  /* ७. टेबल फॉरमॅटिंग */
   table {
     width: 100% !important;
     border-collapse: collapse !important;
-    margin: 15px 0 !important;
+    margin: 12px 0 !important;
     page-break-inside: auto !important;
   }
   tr {
     page-break-inside: avoid !important;
   }
   th, td {
-    border: 1px solid #94a3b8 !important;
-    padding: 6px 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 6px 10px !important;
     color: #0f172a !important;
   }
   thead {
     display: table-header-group !important;
   }
-
   * {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
