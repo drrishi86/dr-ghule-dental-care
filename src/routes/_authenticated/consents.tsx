@@ -790,39 +790,12 @@ export function ConsentsPage() {
 
               {/* 3-Party Digital Signature Box */}
               <div className="rounded-xl border border-indigo-200 bg-slate-50/70 p-4 space-y-3 shadow-2xs">
-                {/* Signatory Selection Tabs */}
+                {/* Signatory Selection Tabs - Sequence: 1. Doctor -> 2. Patient -> 3. Guardian */}
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
                   <div className="flex items-center gap-1.5">
                     <span className="text-[11px] font-bold text-slate-700 uppercase">स्वाक्षरीकर्ता निवडा:</span>
                     <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5">
-                      <button
-                        type="button"
-                        onClick={() => handleRoleChange("patient")}
-                        className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                          activeSignRole === "patient"
-                            ? "bg-white text-slate-900 shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        <UserCheck className="size-3.5 text-emerald-600" />
-                        <span>१. रुग्ण (Patient) *</span>
-                        {signatures.patient && <span className="size-1.5 rounded-full bg-emerald-500" />}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleRoleChange("guardian")}
-                        className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
-                          activeSignRole === "guardian"
-                            ? "bg-white text-slate-900 shadow-xs"
-                            : "text-slate-600 hover:text-slate-900"
-                        }`}
-                      >
-                        <Users className="size-3.5 text-indigo-600" />
-                        <span>२. पालक / साक्षीदार (Guardian)</span>
-                        {signatures.guardian && <span className="size-1.5 rounded-full bg-indigo-500" />}
-                      </button>
-
+                      {/* 1. DOCTOR */}
                       <button
                         type="button"
                         onClick={() => handleRoleChange("doctor")}
@@ -833,8 +806,38 @@ export function ConsentsPage() {
                         }`}
                       >
                         <Stethoscope className="size-3.5 text-blue-600" />
-                        <span>३. डॉक्टर (Doctor)</span>
+                        <span>१. डॉक्टर (Doctor)</span>
                         {signatures.doctor && <span className="size-1.5 rounded-full bg-blue-500" />}
+                      </button>
+
+                      {/* 2. PATIENT */}
+                      <button
+                        type="button"
+                        onClick={() => handleRoleChange("patient")}
+                        className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                          activeSignRole === "patient"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <UserCheck className="size-3.5 text-emerald-600" />
+                        <span>२. रुग्ण (Patient) *</span>
+                        {signatures.patient && <span className="size-1.5 rounded-full bg-emerald-500" />}
+                      </button>
+
+                      {/* 3. GUARDIAN / WITNESS */}
+                      <button
+                        type="button"
+                        onClick={() => handleRoleChange("guardian")}
+                        className={`px-3 py-1 rounded-md text-[11px] font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                          activeSignRole === "guardian"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-600 hover:text-slate-900"
+                        }`}
+                      >
+                        <Users className="size-3.5 text-indigo-600" />
+                        <span>३. पालक / साक्षीदार (Guardian)</span>
+                        {signatures.guardian && <span className="size-1.5 rounded-full bg-indigo-500" />}
                       </button>
                     </div>
                   </div>
@@ -849,9 +852,9 @@ export function ConsentsPage() {
                 </div>
 
                 <p className="text-[10px] text-slate-500 font-medium">
+                  {activeSignRole === "doctor" && "👉 उपस्थित डॉक्टरांनी खालील बॉक्समध्ये सही करावी (डावीकडील रकाना)."}
                   {activeSignRole === "patient" && "👉 रुग्णाने खालील बॉक्समध्ये बोट किंवा स्टायलसने सही करावी (मध्यभागी रकाना)."}
                   {activeSignRole === "guardian" && "👉 रुग्ण लहान असल्यास किंवा साक्षीदार म्हणून पालकाने येथे सही करावी (उजवीकडील रकाना)."}
-                  {activeSignRole === "doctor" && "👉 उपस्थित डॉक्टरांनी खालील बॉक्समध्ये सही करावी (डावीकडील रकाना)."}
                 </p>
 
                 {/* Digital Signature Canvas */}
@@ -878,6 +881,20 @@ export function ConsentsPage() {
                     </div>
                   )}
                 </div>
+
+                {/* Status Badges - Matching Sequence */}
+                <div className="flex items-center gap-3 pt-1 text-[10px] text-slate-600 font-semibold">
+                  <span className={signatures.doctor ? "text-blue-700 font-bold" : "text-slate-400"}>
+                    • १. डॉक्टर सही: {signatures.doctor ? "✓ भरली आहे" : "ऐच्छिक"}
+                  </span>
+                  <span className={signatures.patient ? "text-emerald-700 font-bold" : "text-amber-700"}>
+                    • २. रुग्ण सही: {signatures.patient ? "✓ भरली आहे" : "बाकी (Required)"}
+                  </span>
+                  <span className={signatures.guardian ? "text-emerald-700 font-bold" : "text-slate-400"}>
+                    • ३. पालक/साक्षीदार सही: {signatures.guardian ? "✓ भरली आहे" : "ऐच्छिक"}
+                  </span>
+                </div>
+              </div>
 
                 {/* Status Badges */}
                 <div className="flex items-center gap-3 pt-1 text-[10px] text-slate-600 font-semibold">
