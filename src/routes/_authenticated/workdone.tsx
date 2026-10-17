@@ -1105,8 +1105,23 @@ function WorkdoneClientOnly() {
       setWorkdoneRecords(updatedList); localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updatedList));
 
       await supabase.from("workdone").upsert({
-        id: recordId, episode_id: safeEpId || null, patient_id: patId, patient_name: pat.name, registration_id: pat.registrationId, date: newRecord.date, procedure_done: newRecord.procedureDone, tooth_no: newRecord.toothNo || "General", clinical_notes: combinedProcedures, next_appointment_date: newRecord.nextAppointmentDate || "", next_appointment_slot: newRecord.nextAppointmentSlot || "", status: treatmentStatus, performed_by: "Dr. Hrishikesh Ghule",
-      });
+  id: recordId,
+  episode_id: safeEpId || null,
+  patient_id: patId,
+  patient_name: pat.name,
+  registration_id: pat.registrationId || "",
+  date: newRecord.date,
+  tooth_no: newRecord.toothNo || "General",
+  procedure_done: newRecord.procedureDone || "",
+  clinical_notes: newRecord.clinicalNotes || "",
+  next_appointment_date: newRecord.nextAppointmentDate || null,
+  next_appointment_slot: newRecord.nextAppointmentsSlot || null,
+  status: newRecord.status || "Completed",
+  performed_by: newRecord.performedBy || "Dr. Hrishikesh Ghule",
+  work_log_rows: rowsToSave,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString()
+});
 
       const hasExtraction = rowsToSave.some((r) => {
         const cls = classifyProcedureText(r.procedureDone);
