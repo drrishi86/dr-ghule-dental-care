@@ -487,26 +487,40 @@ function WorkdoneClientOnly() {
           });
         }
 
-        const { data: workData, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false });
-        if (!error && workData && Array.isArray(workData)) {
-          const formatted: WorkdoneItem[] = workData.map((d: any) => ({
-            id: d.id,
-            episodeId: d.episode_id || d.episodeId || undefined,
-            patientId: d.patient_id || d.patientId || "",
-            patientName: d.patient_name || d.patientName || "",
-            registrationId: d.registration_id || d.registrationId || "",
-            date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
-            toothNo: d.tooth_no || d.toothNo || "General",
-            procedureDone: d.procedure_done || d.procedureDone || "",
-            clinicalNotes: d.clinical_notes || d.clinicalNotes || "",
-            nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
-            nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
-            status: d.status || "Completed",
-            performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
-            workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
-          }));
-          setWorkdoneRecords(formatted);
-          localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(formatted));
+        try {
+          const { data: workData, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false });
+          if (!error && workData && Array.isArray(workData) && workData.length > 0) {
+            const formatted: WorkdoneItem[] = workData.map((d: any) => ({
+              id: d.id,
+              episodeId: d.episode_id || d.episodeId || undefined,
+              patientId: d.patient_id || d.patientId || "",
+              patientName: d.patient_name || d.patientName || "",
+              registrationId: d.registration_id || d.registrationId || "",
+              date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
+              toothNo: d.tooth_no || d.toothNo || "General",
+              procedureDone: d.procedure_done || d.procedureDone || "",
+              clinicalNotes: d.clinical_notes || d.clinicalNotes || "",
+              nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
+              nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
+              status: d.status || "Completed",
+              performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
+              workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
+            }));
+            setWorkdoneRecords(formatted);
+            localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(formatted));
+          } else {
+            // जर क्लाऊडवरून काही मिळाले नाही, तर LocalStorage मधील डेटा तसाच जिवंत ठेवा
+            const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+            if (localSaved) {
+              const parsed = JSON.parse(localSaved);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                setWorkdoneRecords(parsed);
+              }
+            }
+          }
+        } catch (fetchErr) {
+          console.warn("Retaining local workdone cache due to fetch issue:", fetchErr);
+        }
         }
       } catch (e) {
         console.error("Cloud sync error in workdone:", e);
@@ -3569,19 +3583,22 @@ function WorkdoneClientOnly() {
 
       {/* 8. REFINED CLINICAL VIEWER FOR WORKDONE RECORD */}
       {viewingRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible">
-            <div className="no-print flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:p-0 print:static print:bg-white print:block">
+          <div
+            id="printable-slip-wrapper"
+            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+          >
+            <div className="no-print flex items-center justify-between border-b border-slate-200 pb-3">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
-                  <CheckCircle2 className="size-4" />
+                  <Check className="size-4" />
                 </span>
                 Operative Workdone Record
               </h3>
               <button
                 type="button"
                 onClick={() => setViewingRecord(null)}
-                className="text-muted-foreground hover:text-foreground cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
               >
                 <X className="size-4" />
               </button>
@@ -3647,18 +3664,18 @@ function WorkdoneClientOnly() {
               </div>
             </ClinicLetterhead>
 
-            <div className="no-print flex items-center justify-between pt-2 border-t border-border mt-4">
+            <div className="no-print flex items-center justify-between pt-2 border-t border-slate-200 mt-4">
               <button
                 type="button"
                 onClick={() => setViewingRecord(null)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Close
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print Record
