@@ -27,6 +27,7 @@ import { FollowUpModal } from "@/components/FollowUpModal";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 // ------------------------------------------------------------------
 // 1. SSR BYPASS WRAPPER
@@ -3540,81 +3541,96 @@ function WorkdoneClientOnly() {
 
       {/* 8. REFINED CLINICAL VIEWER FOR WORKDONE RECORD */}
       {viewingRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-5 print:p-0 print:bg-transparent print:static print:inset-auto">
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[92vh] overflow-y-auto text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
-            <div className="print:hidden flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                <Activity className="size-4 text-primary" />
-                Clinical Workdone Record
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
+            <div className="no-print flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
+                  <CheckCircle2 className="size-4" />
+                </span>
+                Operative Workdone Record
               </h3>
-              <button onClick={() => setViewingRecord(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setViewingRecord(null)}
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
+              >
                 <X className="size-4" />
               </button>
             </div>
-            <div id="printable-workdone-log" className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4 shadow-xs print:shadow-none print:border-none">
-              <div className="text-center pb-3 border-b border-slate-100">
-                <h1 className="font-extrabold text-base sm:text-lg">डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर</h1>
-                <p className="text-[10px] text-slate-500">वरद हाईट्स, तथागत चौकाजवळ, अंबाजोगाई · मो: ९०६७८०१३३३</p>
-                <p className="text-xs font-bold text-indigo-700 mt-1 uppercase">
-                  Clinical Treatment Record
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                <div>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase">Patient Name:</p>
-                  <p className="font-extrabold text-sm text-slate-900">{viewingRecord.patientName || "—"}</p>
-                  <p className="text-[10px] font-mono text-slate-500">Reg ID: {viewingRecord.registrationId || "—"}</p>
-                  {viewingRecord.episodeId && (
-                    <p className="text-[10px] font-mono font-bold text-amber-700">Case/Episode ID: {viewingRecord.episodeId}</p>
-                  )}
+
+            {/* Standardized Master ClinicLetterhead */}
+            <ClinicLetterhead
+              patient={{
+                name: viewingRecord.patientName,
+                registrationId: viewingRecord.registrationId,
+              }}
+              issueDate={viewingRecord.date}
+              episodeId={viewingRecord.episodeId}
+            >
+              <div className="space-y-3 pt-2 text-xs text-slate-850">
+                <div className="py-1 bg-slate-100 border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
+                  Operative Work Done &amp; Treatment Summary
                 </div>
-                <div className="text-right">
-                  <p className="text-[10px] font-bold text-slate-500 uppercase">Date of Procedure:</p>
-                  <p className="font-extrabold text-sm text-slate-900">{viewingRecord.date || "—"}</p>
-                </div>
-              </div>
-              {viewingRecord.toothNo && (
-                <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 flex items-center gap-2">
-                  <Grid className="size-4 text-blue-600" />
-                  <span className="font-bold text-slate-700">Treated Tooth / Site:</span>
-                  <span className="font-mono font-extrabold text-blue-700">#{viewingRecord.toothNo}</span>
-                </div>
-              )}
-              <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
-                <p className="text-[10px] font-bold text-slate-500 uppercase mb-1.5 border-b border-slate-100 pb-1">Procedure Description</p>
-                <p className="font-medium text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{viewingRecord.procedureDone || "—"}</p>
-              </div>
-              <div className="flex justify-between items-center pt-3 border-t border-slate-100">
-                <div>
-                  <p className="text-[10px] font-bold text-slate-500 uppercase">Next Scheduled Appointment</p>
-                  <p className="font-bold text-indigo-700">
-                    {viewingRecord.nextAppointmentDate
-                      ? `${viewingRecord.nextAppointmentDate} at ${viewingRecord.nextAppointmentSlot || "10:00 AM"}`
-                      : "Not Scheduled / As Advised"}
+
+                <div className="space-y-2 py-1 text-slate-800">
+                  <p>
+                    <strong className="text-slate-900 font-bold">Tooth / Region:</strong>{" "}
+                    <span className="font-mono font-bold text-blue-800">
+                      {viewingRecord.toothNo ? `#${viewingRecord.toothNo}` : "General / Multiple"}
+                    </span>
                   </p>
+                  <div>
+                    <strong className="text-slate-900 font-bold block mb-1">
+                      Procedure Performed &amp; Clinical Notes:
+                    </strong>
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 whitespace-pre-wrap leading-relaxed font-medium">
+                      {viewingRecord.procedureDone || "—"}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-[10px] font-bold text-slate-500 uppercase">Treatment Status</p>
-                  <p className={`font-extrabold uppercase text-[11px] ${viewingRecord.status === 'Completed' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    {viewingRecord.status || "Pending"}
-                  </p>
+
+                <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-2 text-xs">
+                  <div>
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Next Scheduled Appointment:</p>
+                    <p className="font-bold text-indigo-700">
+                      {viewingRecord.nextAppointmentDate
+                        ? `${viewingRecord.nextAppointmentDate} at ${viewingRecord.nextAppointmentsSlot || "10:00 AM"}`
+                        : "Not Scheduled / As Advised"}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] font-bold text-slate-500 uppercase">Treatment Status:</p>
+                    <p className="font-extrabold uppercase text-[11px] text-emerald-600">
+                      {viewingRecord.status || "Completed"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="pt-8 flex justify-between items-end border-t border-slate-200 mt-6 text-[10px]">
+                  <div className="text-slate-400">
+                    Generated from Clinic Sparkle Operative Suite
+                  </div>
+                  <div className="text-right">
+                    <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                    <p className="text-slate-500">Authorized Signature &amp; Stamp</p>
+                  </div>
                 </div>
               </div>
-              <div className="pt-6 text-right">
-                <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
-                <p className="text-xs font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-              </div>
-            </div>
-            <div className="print:hidden flex justify-end gap-2 pt-2">
+            </ClinicLetterhead>
+
+            <div className="no-print flex items-center justify-between pt-2 border-t border-border mt-4">
               <button
+                type="button"
                 onClick={() => setViewingRecord(null)}
                 className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Close
               </button>
               <button
+                type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print Record
