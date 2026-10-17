@@ -3060,7 +3060,7 @@ function ClinicalRecordsClientOnly() {
                   episodeId={viewRecord.episodeId}
                 >
                   <div className="space-y-2.5 text-slate-800 text-xs pt-2">
-                    <div className="py-1 bg-slate-100 border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
+                    <div className="py-1  border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
                       Clinical Examination &amp; Diagnostic Findings
                     </div>
 
@@ -3101,15 +3101,12 @@ function ClinicalRecordsClientOnly() {
                       )}
                     </div>
 
-                    <div className="pt-8 flex justify-between items-end border-t border-slate-200 mt-6 text-[10px]">
-                      <div className="text-slate-400">
-                        Generated from Clinic Sparkle Diagnostic Suite
-                      </div>
-                      <div className="text-right">
-                        <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-                        <p className="text-slate-500">Authorized Signature &amp; Stamp</p>
-                      </div>
-                    </div>
+                    <div className="pt-8 flex justify-end items-end border-t border-slate-300 mt-6 text-[10px]">
+              <div className="text-right">
+                <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                <p className="text-slate-600 font-medium">Authorized Signature &amp; Stamp</p>
+              </div>
+            </div>
                   </div>
                 </ClinicLetterhead>
               );

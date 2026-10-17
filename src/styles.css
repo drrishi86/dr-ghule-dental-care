@@ -336,3 +336,15 @@ header a[class*="bg-blue-600"] {
     visibility: visible !important;
   }
 }
+@media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  
+  #printable-slip-wrapper,
+  #printable-slip-wrapper * {
+    background-color: transparent !important;
+    box-shadow: none !important;
+  }
+}

@@ -3593,7 +3593,7 @@ function WorkdoneClientOnly() {
               episodeId={viewingRecord.episodeId}
             >
               <div className="space-y-3 pt-2 text-xs text-slate-850">
-                <div className="py-1 bg-slate-100 border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
+                <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent"> text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
                   Operative Work Done &amp; Treatment Summary
                 </div>
 
@@ -3608,7 +3608,7 @@ function WorkdoneClientOnly() {
                     <strong className="text-slate-900 font-bold block mb-1">
                       Procedure Performed &amp; Clinical Notes:
                     </strong>
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 whitespace-pre-wrap leading-relaxed font-medium">
+                    <div className="p-3 border border-slate-300 rounded-lg whitespace-pre-wrap leading-relaxed font-medium bg-transparent text-slate-900"> whitespace-pre-wrap leading-relaxed font-medium">
                       {viewingRecord.procedureDone || "—"}
                     </div>
                   </div>
@@ -3631,13 +3631,10 @@ function WorkdoneClientOnly() {
                   </div>
                 </div>
 
-                <div className="pt-8 flex justify-between items-end border-t border-slate-200 mt-6 text-[10px]">
-                  <div className="text-slate-400">
-                    Generated from Clinic Sparkle Operative Suite
-                  </div>
+                <div className="pt-8 flex justify-end items-end border-t border-slate-300 mt-6 text-[10px]">
                   <div className="text-right">
                     <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-                    <p className="text-slate-500">Authorized Signature &amp; Stamp</p>
+                    <p className="text-slate-600 font-medium">Authorized Signature &amp; Stamp</p>
                   </div>
                 </div>
               </div>
