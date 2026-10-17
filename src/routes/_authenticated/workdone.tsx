@@ -5,7 +5,7 @@ import {
   Activity, ChevronDown, FileText, Loader2, Wrench, Layers, Trash2, Scissors,
   Sparkles, Grid, Zap, Truck, Palette, Image as ImageIcon, Check, PenTool,
   RotateCcw, Lock, Upload, Type, MousePointer, Paintbrush, Minus, MoveRight,
-  Maximize2, Square, Circle, Crop, Clock, FolderOpen, Edit2, BookmarkPlus
+  Maximize2, Square, Circle, Crop, Clock, FolderOpen, Edit2, BookmarkPlus, CheckCircle2
 } from "lucide-react";
 import {
   getActivePatientId, setActivePatientId, Patient, WorkdoneItem, syncPatientsFromCloud,
