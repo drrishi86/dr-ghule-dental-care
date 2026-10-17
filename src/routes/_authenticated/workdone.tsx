@@ -2241,8 +2241,8 @@ function WorkdoneClientOnly() {
                               <textarea
                                 rows={4}
                                 placeholder="e.g. Access opening done, biomechanical preparation (BMP), working length determined, irrigation, dressing given..."
-                                value={entryDescription} // किंवा तुमच्या फाईलमध्ये जे व्हेरिएबल नाव असेल ते (उदा. workDescription / row.description)
-                                onChange={(e) => setEntryDescription(e.target.value)}
+                                value={row.description}
+                                onChange={(e) => handleUpdateRow(row.id, "description", e.target.value)}
                                 className="w-full min-h-[95px] rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 shadow-2xs resize-y"
                               />
                             </td>
