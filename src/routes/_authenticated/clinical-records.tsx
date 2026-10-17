@@ -3343,5 +3343,5 @@ return (
       patient={universalWaPatient}
     />
   </div>
-);
+  );
 }
