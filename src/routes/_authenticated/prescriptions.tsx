@@ -1820,7 +1820,7 @@ export function PrescriptionsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
           <div
             id="printable-slip-wrapper"
-            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-3 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-2 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
               <div className="flex items-center gap-2">
@@ -1839,7 +1839,7 @@ export function PrescriptionsPage() {
             {(() => {
               const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
               return (
-                <div className="space-y-3 print:space-y-2">
+                <div className="space-y-1.5 print:space-y-1 print:px-6">
                   <ClinicLetterhead
                     patient={{
                       name: pat?.name || viewingRx.patientName,
@@ -1851,46 +1851,46 @@ export function PrescriptionsPage() {
                     episodeId={viewingRx.episodeId}
                   />
 
-                  {/* Standardized 2-Line Header Matching Workdone & Clinical Records */}
-                  <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent">
-                    MEDICAL PRESCRIPTION &amp; PHARMACOTHERAPY
+                  {/* Standardized Title Bar */}
+                  <div className="py-0.5 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-white">
+                    MEDICAL PRESCRIPTION
                   </div>
 
-                  <div className="space-y-2 pt-0.5">
+                  <div className="space-y-1 pt-0">
                     <div className="text-sm font-serif font-black text-slate-900 leading-none">℞</div>
 
-                    {/* Compact Table with crisp borders and no grey shading */}
-                    <table className="w-full text-left text-xs border border-slate-400 bg-transparent">
-                      <thead className="bg-transparent border-b border-slate-900 text-[10px] font-black text-slate-900 uppercase">
+                    {/* Compact White-Header Table with Margins for Punching */}
+                    <table className="w-full text-left text-xs border border-slate-400 bg-white">
+                      <thead className="bg-white border-b border-slate-900 text-[10px] font-black text-slate-900 uppercase">
                         <tr>
-                          <th className="p-1.5 text-center w-7 border-r border-slate-300">#</th>
-                          <th className="p-1.5 w-16 border-r border-slate-300">Type</th>
-                          <th className="p-1.5 border-r border-slate-300">Medication</th>
-                          <th className="p-1.5 w-20 border-r border-slate-300">Dose</th>
-                          <th className="p-1.5 w-16 text-center border-r border-slate-300">Freq</th>
-                          <th className="p-1.5 w-16 text-center border-r border-slate-300">Timing</th>
-                          <th className="p-1.5 w-16 text-center border-r border-slate-300">Duration</th>
-                          <th className="p-1.5">Instructions</th>
+                          <th className="p-1.5 text-center w-7 border-r border-slate-300 bg-white">#</th>
+                          <th className="p-1.5 w-16 border-r border-slate-300 bg-white">Type</th>
+                          <th className="p-1.5 border-r border-slate-300 bg-white">Medication</th>
+                          <th className="p-1.5 w-20 border-r border-slate-300 bg-white">Dose</th>
+                          <th className="p-1.5 w-16 text-center border-r border-slate-300 bg-white">Freq</th>
+                          <th className="p-1.5 w-16 text-center border-r border-slate-300 bg-white">Timing</th>
+                          <th className="p-1.5 w-16 text-center border-r border-slate-300 bg-white">Duration</th>
+                          <th className="p-1.5 bg-white">Instructions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-300 text-slate-900">
+                      <tbody className="divide-y divide-slate-300 text-slate-900 bg-white">
                         {viewingRx.items?.map((it, idx) => (
-                          <tr key={idx} className="bg-transparent">
-                            <td className="p-1.5 font-mono text-center text-slate-700 font-bold border-r border-slate-300">{idx + 1}</td>
-                            <td className="p-1.5 font-bold text-slate-900 border-r border-slate-300">{it.type || "Tablet"}</td>
-                            <td className="p-1.5 text-slate-950 font-bold border-r border-slate-300">{it.medicineName}</td>
-                            <td className="p-1.5 font-mono font-semibold text-slate-900 border-r border-slate-300">{it.dosage || "—"}</td>
-                            <td className="p-1.5 font-mono font-black text-center text-slate-900 border-r border-slate-300">{it.frequency}</td>
-                            <td className="p-1.5 font-medium text-center text-slate-900 border-r border-slate-300">{(it as any).timing || "—"}</td>
-                            <td className="p-1.5 font-semibold text-center text-slate-900 border-r border-slate-300">{it.duration}</td>
-                            <td className="p-1.5 text-slate-800 font-medium">{it.instructions || "—"}</td>
+                          <tr key={idx} className="bg-white">
+                            <td className="p-1.5 font-mono text-center text-slate-700 font-bold border-r border-slate-300 bg-white">{idx + 1}</td>
+                            <td className="p-1.5 font-bold text-slate-900 border-r border-slate-300 bg-white">{it.type || "Tablet"}</td>
+                            <td className="p-1.5 text-slate-950 font-bold border-r border-slate-300 bg-white">{it.medicineName}</td>
+                            <td className="p-1.5 font-mono font-semibold text-slate-900 border-r border-slate-300 bg-white">{it.dosage || "—"}</td>
+                            <td className="p-1.5 font-mono font-black text-center text-slate-900 border-r border-slate-300 bg-white">{it.frequency}</td>
+                            <td className="p-1.5 font-medium text-center text-slate-900 border-r border-slate-300 bg-white">{(it as any).timing || "—"}</td>
+                            <td className="p-1.5 font-semibold text-center text-slate-900 border-r border-slate-300 bg-white">{it.duration}</td>
+                            <td className="p-1.5 text-slate-800 font-medium bg-white">{it.instructions || "—"}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
 
                     {viewingRx.instructions && (
-                      <div className="pt-1.5 text-xs text-slate-900">
+                      <div className="pt-1 text-xs text-slate-900">
                         <strong className="text-slate-950 font-bold">General / Special Advice:</strong>{" "}
                         <span className="font-medium">{viewingRx.instructions}</span>
                       </div>
@@ -1904,7 +1904,7 @@ export function PrescriptionsPage() {
                     )}
                   </div>
 
-                  <div className="pt-8 border-t border-slate-300 flex items-end justify-end text-xs mt-6">
+                  <div className="pt-8 border-t border-slate-300 flex items-end justify-end text-xs mt-4">
                     <div className="text-right">
                       <p className="font-extrabold text-slate-900 text-xs">
                         Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
