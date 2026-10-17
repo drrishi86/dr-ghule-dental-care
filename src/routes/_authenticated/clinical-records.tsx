@@ -423,50 +423,7 @@ function ClinicalRecordsClientOnly() {
     window.dispatchEvent(new Event("clinic_charted_teeth_changed"));
   };
 
-  const [listeningField, setListeningField] = useState<string | null>(null);
-  const recognitionRef = useRef<any>(null);
-
-  useEffect(() => {
-    return () => {
-      if (recognitionRef.current) recognitionRef.current.stop();
-    };
-  }, []);
-
-  const toggleDictation = (field: string) => {
-    if (listeningField === field) {
-      if (recognitionRef.current) recognitionRef.current.stop();
-      setListeningField(null);
-      return;
-    }
-    if (recognitionRef.current) recognitionRef.current.stop();
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      alert("Voice dictation is not supported in this browser. Please use Chrome or Edge.");
-      return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.continuous = true;
-    recognition.interimResults = false;
-    recognition.lang = 'en-IN';
-    recognition.onstart = () => setListeningField(field);
-    recognition.onresult = (event: any) => {
-      let transcript = '';
-      for (let i = event.resultIndex; i < event.results.length; ++i) {
-        if (event.results[i].isFinal) transcript += event.results[i][0].transcript;
-      }
-      if (transcript) {
-        const text = transcript.trim();
-        if (field === 'chiefComplaint') setChiefComplaint(prev => prev ? `${prev} ${text}` : text);
-        else if (field === 'hpi') setHistoryOfPresentIllness(prev => prev ? `${prev} ${text}` : text);
-        else if (field === 'clinicalNotes') setClinicalNotes(prev => prev ? `${prev} ${text}` : text);
-      }
-    };
-    recognition.onerror = () => setListeningField(null);
-    recognition.onend = () => setListeningField(null);
-    recognitionRef.current = recognition;
-    try { recognition.start(); } catch (e) { }
-  };
-
+  
   const handleShareRecordWhatsApp = (rec: ClinicalRecord) => {
     if (!rec) return;
     const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
@@ -1779,20 +1736,8 @@ return (
                             <Settings className="size-3" />
                             <span>Edit Pills</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => toggleDictation('chiefComplaint')}
-                            className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${listeningField === 'chiefComplaint'
-                                ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
-                                : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
-                              }`}
-                            title="Dictate Chief Complaint"
-                          >
-                            <Mic className="size-3.5" />
-                          </button>
                         </div>
                       </div>
-
                       {/* CC Quick-Pills */}
                       <div className="mb-2">
                         <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
@@ -1821,7 +1766,6 @@ return (
                           ))}
                         </div>
                       </div>
-
                       <textarea
                         required
                         placeholder="e.g. Pain in lower right back tooth since 3 days, unable to chew..."
@@ -1831,6 +1775,62 @@ return (
                       />
                     </div>
                   </div>
+                  {/* HoPI Box with Quick-Pills */}
+                  <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="block font-bold text-foreground">History of Present Illness (HoPI)</label>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setNewPillType("hopi");
+                              setIsManagingPills(!isManagingPills);
+                            }}
+                            className="px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[10px] font-bold text-slate-600 flex items-center gap-1 cursor-pointer"
+                            title="Add or Edit HoPI Pills"
+                          >
+                            <Settings className="size-3" />
+                            <span>Edit Pills</span>
+                          </button>
+                        </div>
+                      </div>
+                      <div className="mb-2">
+                        <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                          {hopiPills.map((pill: any) => (
+                            <span key={pill.id} className="inline-flex items-center rounded-lg bg-indigo-50 border border-indigo-200 overflow-hidden shadow-2xs">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setHistoryOfPresentIllness((prev) => prev ? `${prev}, ${pill.text}` : pill.text);
+                                }}
+                                className="px-2 py-0.5 text-indigo-800 text-[10px] font-bold hover:bg-indigo-100 cursor-pointer"
+                              >
+                                + {pill.label}
+                              </button>
+                              {isManagingPills && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeletePill("hopi", pill.id)}
+                                  className="px-1 text-rose-500 hover:bg-rose-100 font-extrabold cursor-pointer"
+                                  title="Delete pill"
+                                >
+                                  ×
+                                </button>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                      <textarea
+                        placeholder="Onset, duration, intensity, radiating pain, triggers, night pain..."
+                        value={historyOfPresentIllness}
+                        onChange={(e) => setHistoryOfPresentIllness(e.target.value)}
+                        className="w-full min-h-[90px] rounded-xl border border-border bg-slate-50 p-3 outline-none focus:border-primary font-medium resize-none text-xs"
+                      />
+                    </div>
+                  </div>
+                </div>
 
                   {/* HoPI Box with Quick-Pills */}
                   <div className="rounded-2xl border border-border bg-white p-4 flex flex-col justify-between shadow-xs">
@@ -3174,19 +3174,8 @@ return (
                 </div>
 
                 <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
-                  <div className="flex items-center justify-between mb-1.5">
+                  <div className="mb-1.5">
                     <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">Overall Clinical Notes / Instructions</label>
-                    <button
-                      type="button"
-                      onClick={() => toggleDictation('clinicalNotes')}
-                      className={`p-1.5 rounded-lg transition-colors shadow-2xs cursor-pointer ${listeningField === 'clinicalNotes'
-                          ? "bg-red-100 text-red-600 animate-pulse border border-red-200"
-                          : "bg-white text-slate-500 hover:bg-blue-50 hover:text-blue-600 border border-slate-200"
-                        }`}
-                      title="Dictate Clinical Notes"
-                    >
-                      <Mic className="size-3.5" />
-                    </button>
                   </div>
                   <input
                     type="text"
