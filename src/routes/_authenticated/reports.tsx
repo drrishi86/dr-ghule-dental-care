@@ -38,6 +38,7 @@ import {
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/reports")({
   component: ReportsPage,
@@ -786,84 +787,113 @@ export function ReportsPage() {
 
       {/* 5. VIEW / PRINT REPORT DOSSIER MODAL */}
       {viewingReport && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <FolderArchive className="size-4 text-primary" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div
+            id="printable-slip-wrapper"
+            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <FolderArchive className="size-4 text-blue-600" />
                 Diagnostic Report Details
               </h3>
-              <button onClick={() => setViewingReport(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setViewingReport(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+              >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="rounded-2xl border border-border/80 bg-background p-5 space-y-4 shadow-xs">
-              <div className="text-center border-b border-border/60 pb-3">
-                <p className="font-extrabold text-base text-foreground">Dr. Ghule Dental Care & Root Canal Centre</p>
-                <p className="text-[10px] text-muted-foreground">
-                  1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai
-                </p>
-              </div>
+            {(() => {
+              const pat = patients.find((p) => String(p.id) === String(viewingReport.patientId)) || patients[0];
+              return (
+                <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
+                  <ClinicLetterhead
+                    patient={{
+                      name: pat?.name || viewingReport.patientName,
+                      registrationId: pat?.registrationId || viewingReport.registrationId,
+                      age: pat?.age,
+                      gender: pat?.gender,
+                    }}
+                    issueDate={viewingReport.date}
+                    episodeId={viewingReport.episodeId}
+                  />
 
-              {(() => {
-                const pat = patients.find((p) => String(p.id) === String(viewingReport.patientId)) || patients[0];
-                return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 text-[11px] bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Dr. Ghule Patient"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "2026-09-0001"}</span></p>
-                      {viewingReport.episodeId && (
-                        <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewingReport.episodeId}</span></p>
-                      )}
+                  {/* Standardized 2-Line Header Matching Clinical Records */}
+                  <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                    <span>PATIENT DIAGNOSTIC REPORT &amp; IMAGING</span>
+                    <span className="font-mono font-bold">TYPE: {viewingReport.reportType}</span>
+                  </div>
+
+                  {/* Diagnostic Findings & Radiographic Notes */}
+                  <div className="border border-slate-400 p-2.5 text-xs mb-3 space-y-1">
+                    <p className="font-bold text-slate-900 uppercase text-[10px] tracking-wider border-b border-slate-200 pb-1 mb-1">
+                      Diagnostic Findings / Radiographic Observations:
+                    </p>
+                    <p className="text-slate-800 text-[11px] leading-relaxed whitespace-pre-wrap">
+                      {viewingReport.notes || "No detailed observation notes recorded."}
+                    </p>
+                  </div>
+
+                  {/* Attached Scans / Radiographs */}
+                  {viewingReport.fileUrls && viewingReport.fileUrls.length > 0 ? (
+                    <div className="space-y-2">
+                      <p className="font-bold text-slate-900 uppercase text-[10px] tracking-wider">
+                        Attached Radiographs / Diagnostic Scans ({viewingReport.fileUrls.length}):
+                      </p>
+                      <div className="grid grid-cols-2 gap-3">
+                        {viewingReport.fileUrls.map((url, i) => (
+                          <div key={i} className="border border-slate-300 rounded p-1 flex items-center justify-center bg-white">
+                            <img
+                              src={url}
+                              alt={`Diagnostic scan ${i + 1}`}
+                              className="max-h-60 w-full object-contain"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="p-3 border border-slate-300 text-slate-500 italic text-[11px]">
+                      Clinical observation entry only. No image scans or laboratory files attached to this record.
+                    </p>
+                  )}
+
+                  {/* Doctor Signature & Stamp */}
+                  <div className="pt-6 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
+                    <div className="text-[10px] text-slate-500 font-mono">
+                      <span>Verified Record: {viewingReport.date}</span>
                     </div>
                     <div className="text-right">
-                      <p><span className="text-muted-foreground">Date:</span> {viewingReport.date}</p>
-                      <p><span className="text-muted-foreground">Type:</span> <strong>{viewingReport.reportType}</strong></p>
+                      <p className="font-extrabold text-slate-900 text-xs">
+                        Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                      </p>
+                      <p className="text-[10px] text-slate-600 font-medium">
+                        Authorized Clinic Stamp &amp; Attestation
+                      </p>
                     </div>
                   </div>
-                );
-              })()}
+                </div>
+              );
+            })()}
 
-              <div className="space-y-3">
-                <p><strong>Findings / Notes:</strong> {viewingReport.notes || "No notes recorded."}</p>
-                {viewingReport.fileUrls && viewingReport.fileUrls.length > 0 ? (
-                  <div>
-                    <strong className="block mb-2">Attached Scans / Files:</strong>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {viewingReport.fileUrls.map((url, i) => (
-                        <img
-                          key={i}
-                          src={url}
-                          alt="Diagnostic scan"
-                          className="rounded-xl border border-slate-200 max-h-48 w-full object-contain bg-slate-50 p-1 shadow-2xs"
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500 italic">
-                    Clinical observation entry only. No image scans or laboratory PDF files were attached to this record.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 no-print mt-4">
               <button
                 type="button"
                 onClick={() => setViewingReport(null)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Close
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
               >
                 <Printer className="size-3.5" />
-                Print / Save PDF
+                Print Diagnostic Report
               </button>
             </div>
           </div>
