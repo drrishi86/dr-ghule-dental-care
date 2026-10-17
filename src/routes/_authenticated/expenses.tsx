@@ -59,6 +59,7 @@ export interface StaffMember {
   joiningDate?: string;
 }
 
+const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
 const STAFF_STORAGE_KEY = "clinic_staff_directory";
 
 const MONTHS = [
@@ -86,7 +87,17 @@ const DEFAULT_STAFF: StaffMember[] = [
 ];
 
 export function ExpensesView() {
-  const [expenses, setExpenses] = useState<ExpenseEntry[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseEntry[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(EXPENSES_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [staffList, setStaffList] = useState<StaffMember[]>(() => {
     if (typeof window === "undefined") return DEFAULT_STAFF;
     try {
@@ -153,12 +164,10 @@ export function ExpensesView() {
     }
   }, [staffList]);
 
-  // Load live expenses and staff from Supabase cloud on mount
-  // Load live expenses and staff from Supabase cloud on mount
+  // Robust Sync Engine with Resilient LocalStorage Fallback (Never vanishes on refresh)
   useEffect(() => {
     async function loadCloudExpensesData() {
       try {
-        // क्लाउडवरून कन्सल्टंट पेआऊट्स आणि नियमित एक्सपेंसेस दोन्ही सिंक करणे
         const [cloudExpensesRes, cloudPayouts] = await Promise.all([
           supabase.from("expenses").select("*").order("created_at", { ascending: false }),
           syncConsultantPayoutsFromCloud().catch(() => getLocalConsultantPayouts()),
@@ -166,7 +175,7 @@ export function ExpensesView() {
 
         let combinedExpenses: ExpenseEntry[] = [];
 
-        if (!cloudExpensesRes.error && cloudExpensesRes.data) {
+        if (!cloudExpensesRes.error && Array.isArray(cloudExpensesRes.data) && cloudExpensesRes.data.length > 0) {
           combinedExpenses = cloudExpensesRes.data.map((e: any) => ({
             id: e.id,
             date: e.date,
@@ -181,36 +190,53 @@ export function ExpensesView() {
             baseSalary: Number(e.base_salary || 0),
           }));
         } else {
-          const raw = getLocalExpenses().filter(
-            (e: any) => !["exp-1", "exp-2", "exp-3", "exp-4"].includes(e.id)
-          );
-          combinedExpenses = raw as ExpenseEntry[];
+          // Fallback to local storage if cloud table is empty or error
+          const localSaved = localStorage.getItem(EXPENSES_STORAGE_KEY);
+          if (localSaved) {
+            try {
+              const parsed = JSON.parse(localSaved);
+              if (Array.isArray(parsed) && parsed.length > 0) combinedExpenses = parsed;
+            } catch (_) {}
+          }
+          if (combinedExpenses.length === 0) {
+            const raw = getLocalExpenses().filter(
+              (e: any) => !["exp-1", "exp-2", "exp-3", "exp-4"].includes(e.id)
+            );
+            combinedExpenses = raw as ExpenseEntry[];
+          }
         }
 
-        // कन्सल्टंट पेआऊट्सचे ऑटोमॅटिक एक्सपेंस व्हॉउचर्स तयार करून समाविष्ट करणे
+        // Merge Consultant Payout Vouchers
         if (Array.isArray(cloudPayouts)) {
           cloudPayouts.forEach((p) => {
             if (p.consultantFee > 0) {
-              combinedExpenses.push({
-                id: `payout-${p.id}`,
-                date: p.settledDate || new Date(p.createdAt || Date.now()).toLocaleDateString("en-GB"),
-                description: `Consultant Share (${p.consultantName}) - ${p.patientName || "Patient Case"}`,
-                category: "Consultant doctor fees",
-                recipient: p.consultantName,
-                paymentMode: "Bank Transfer",
-                amount: p.consultantFee,
-                status: p.paymentStatus === "settled" ? "Paid" : "Due",
-              });
+              const payoutId = `payout-${p.id}`;
+              if (!combinedExpenses.some((e) => e.id === payoutId)) {
+                combinedExpenses.push({
+                  id: payoutId,
+                  date: p.settledDate || new Date(p.createdAt || Date.now()).toLocaleDateString("en-GB"),
+                  description: `Consultant Share (${p.consultantName}) - ${p.patientName || "Patient Case"}`,
+                  category: "Consultant doctor fees",
+                  recipient: p.consultantName,
+                  paymentMode: "Bank Transfer",
+                  amount: p.consultantFee,
+                  status: p.paymentStatus === "settled" ? "Paid" : "Due",
+                });
+              }
             }
           });
         }
 
         setExpenses(combinedExpenses);
+        localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(combinedExpenses));
         saveLocalExpenses(combinedExpenses as ExpenseRecord[]);
+
+        // Sync Staff Directory
         const { data: cloudStaff, error: staffError } = await supabase
           .from("staff")
           .select("*")
           .order("created_at", { ascending: false });
+
         if (!staffError && cloudStaff && cloudStaff.length > 0) {
           const formattedStaff: StaffMember[] = cloudStaff.map((s: any) => ({
             id: s.id,
@@ -233,7 +259,14 @@ export function ExpensesView() {
           localStorage.setItem("clinic_admin_password", pwdData.value);
         }
       } catch (e) {
-        console.error("Cloud expenses sync error:", e);
+        console.error("Cloud expenses sync fallback triggered:", e);
+        const localSaved = localStorage.getItem(EXPENSES_STORAGE_KEY);
+        if (localSaved) {
+          try {
+            const parsed = JSON.parse(localSaved);
+            if (Array.isArray(parsed) && parsed.length > 0) setExpenses(parsed);
+          } catch (_) {}
+        }
       } finally {
         setLoading(false);
       }
@@ -255,21 +288,18 @@ export function ExpensesView() {
   ];
 
   const filteredExpenses = expenses.filter((item) => {
-    const matchCat =
-      selectedCategory === "All" || item.category === selectedCategory;
+    const matchCat = selectedCategory === "All" || item.category === selectedCategory;
     const matchSearch =
       (item.description || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.recipient || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.category || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.date || "").includes(searchQuery);
-
     if (activeTab === "payroll") {
       return (
         matchSearch &&
         (item.category === "Salary of staff" || item.category === "Salary Advance")
       );
     }
-
     return matchCat && matchSearch;
   });
 
@@ -281,7 +311,6 @@ export function ExpensesView() {
     .filter((e) => e.status !== "Due")
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-  // Calculate pending advance taken by a staff member for a specific month
   const getStaffAdvanceForMonth = (staffName: string, monthName: string) => {
     return expenses
       .filter(
@@ -309,7 +338,7 @@ export function ExpensesView() {
 
   const openEditExpense = (item: ExpenseEntry) => {
     setEditingExpenseId(item.id);
-    setDate(item.date || new Date().toISOString().slice(0, 10));
+    setDate(item.date ? item.date.split("/").reverse().join("-") : new Date().toISOString().slice(0, 10));
     setTitle(item.description);
     setCategory(item.category);
     setRecipient(item.recipient || "");
@@ -327,15 +356,12 @@ export function ExpensesView() {
       alert("Please fill in title and amount.");
       return;
     }
-
     const recDate = date
       ? new Date(date).toLocaleDateString("en-GB")
       : new Date().toLocaleDateString("en-GB");
     const numAmount = parseFloat(amount) || 0;
     const expRecipient = recipient || "Vendor / Staff";
-
     const recordId = editingExpenseId || `exp-${Date.now()}`;
-
     const matchedStaff = staffList.find((s) => s.name === expRecipient);
     const baseSal = category === "Salary of staff" ? (matchedStaff?.monthlySalary || numAmount) : undefined;
 
@@ -353,17 +379,19 @@ export function ExpensesView() {
       baseSalary: baseSal,
     };
 
+    // १. LocalStorage मध्ये त्वरित कायमस्वरूपी सेव्ह (हार्ड रिफ्रेशवर सुरक्षित)
     let updated: ExpenseEntry[];
     if (editingExpenseId) {
       updated = expenses.map((exp) => (exp.id === editingExpenseId ? newRecord : exp));
     } else {
       updated = [newRecord, ...expenses];
     }
-
     setExpenses(updated);
+    localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(updated));
     saveLocalExpenses(updated as ExpenseRecord[]);
     setShowAddModal(false);
 
+    // २. क्लाउड सिंक
     try {
       await supabase.from("expenses").upsert({
         id: recordId,
@@ -379,7 +407,7 @@ export function ExpensesView() {
         base_salary: newRecord.baseSalary,
       });
     } catch (err) {
-      console.error("Cloud expense upsert failed:", err);
+      console.warn("Cloud expense upsert notice:", err);
     }
   };
 
@@ -389,7 +417,6 @@ export function ExpensesView() {
       alert("Please enter Staff Name and Monthly Salary.");
       return;
     }
-
     const newStaff: StaffMember = {
       id: `staff-${Date.now()}`,
       name: newStaffName.trim(),
@@ -398,17 +425,14 @@ export function ExpensesView() {
       contactNumber: newStaffContact.trim() || undefined,
       joiningDate: new Date().toISOString().slice(0, 10),
     };
-
     const updated = [...staffList, newStaff];
     setStaffList(updated);
     localStorage.setItem(STAFF_STORAGE_KEY, JSON.stringify(updated));
-
     setNewStaffName("");
     setNewStaffRole("");
     setNewStaffSalary("");
     setNewStaffContact("");
     setShowAddStaffModal(false);
-
     try {
       await supabase.from("staff").upsert({
         id: newStaff.id,
@@ -419,7 +443,7 @@ export function ExpensesView() {
         joining_date: newStaff.joiningDate || null,
       });
     } catch (err) {
-      console.error("Cloud staff upsert failed:", err);
+      console.warn("Cloud staff upsert warning:", err);
     }
   };
 
@@ -452,15 +476,14 @@ export function ExpensesView() {
     } catch (err) {
       console.warn("Using local admin password fallback:", err);
     }
-
     if (adminPasswordInput !== activeAdminPassword) {
       setPasswordError("Incorrect owner password. Authorization failed.");
       return;
     }
-
     if (deleteTargetId) {
       const updated = expenses.filter((e) => e.id !== deleteTargetId);
       setExpenses(updated);
+      localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(updated));
       saveLocalExpenses(updated as ExpenseRecord[]);
       try {
         await supabase.from("expenses").delete().eq("id", deleteTargetId);
@@ -479,16 +502,13 @@ export function ExpensesView() {
       }
       setDeleteStaffId(null);
     }
-
     setAdminPasswordInput("");
     setPasswordError("");
   };
 
-  // Launch salary payout with automatic advance deduction
   const recordSalaryForStaff = (staff: StaffMember, m: string) => {
     const advanceTaken = getStaffAdvanceForMonth(staff.name, m);
     const netSalaryPayable = Math.max(0, staff.monthlySalary - advanceTaken);
-
     setEditingExpenseId(null);
     setDate(new Date().toISOString().slice(0, 10));
     setTitle(`Monthly Salary for ${m} - ${staff.name}`);
@@ -502,7 +522,6 @@ export function ExpensesView() {
     setShowAddModal(true);
   };
 
-  // Record Mid-Month Advance Salary
   const recordAdvanceForStaff = (staff: StaffMember, m: string) => {
     setEditingExpenseId(null);
     setDate(new Date().toISOString().slice(0, 10));
@@ -517,7 +536,6 @@ export function ExpensesView() {
     setShowAddModal(true);
   };
 
-  // Open Detailed Salary Slip
   const openSalarySlip = (staff: StaffMember, m: string, expRecord: ExpenseEntry) => {
     const adv = expRecord.advanceDeducted || getStaffAdvanceForMonth(staff.name, m);
     const base = expRecord.baseSalary || staff.monthlySalary;
@@ -552,7 +570,6 @@ export function ExpensesView() {
 ---------------------------------------
 *Dr. Hrishikesh Ghule / Dr. Ashwini Ghule*
 Tathagat Chowk, Ambajogai · +91 90678 01333`;
-
     const waUrl = phone
       ? `https://api.whatsapp.com/send?phone=91${phone.replace(/\D/g, "")}&text=${encodeURIComponent(text)}`
       : `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
@@ -562,14 +579,14 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE HEADER */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 no-print">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <TrendingDown className="size-3 text-blue-600" />
-            Financial Ledger & Clinic Staff Payroll Management
+            Financial Ledger &amp; Clinic Staff Payroll Management
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Clinic Expenses & Staff Payroll</span>
+            <span>Clinic Expenses &amp; Staff Payroll</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
@@ -607,7 +624,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
       </div>
 
       {/* 2. STAT CARDS & QUICK SWITCHER */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 no-print">
         <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-colors">
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Filtered Expenses</p>
           <div className="text-2xl font-extrabold text-slate-900 mt-1.5 font-mono tabular-nums">
@@ -634,28 +651,31 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
           <div className="flex rounded-xl bg-slate-100/80 p-1 text-xs font-bold mt-2 gap-1 border border-slate-200/60">
             <button
               onClick={() => setActiveTab("ledger")}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "ledger"
-                ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
-                : "text-slate-600 hover:text-slate-900"
-                }`}
+              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                activeTab === "ledger"
+                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
               Ledger
             </button>
             <button
               onClick={() => setActiveTab("payroll")}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "payroll"
-                ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
-                : "text-slate-600 hover:text-slate-900"
-                }`}
+              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                activeTab === "payroll"
+                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
               Payroll
             </button>
             <button
               onClick={() => setActiveTab("staff")}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${activeTab === "staff"
-                ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
-                : "text-slate-600 hover:text-slate-900"
-                }`}
+              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                activeTab === "staff"
+                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
             >
               Staff ({staffList.length})
             </button>
@@ -665,15 +685,16 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
 
       {/* 3. CATEGORY FILTER CHIPS (Ledger View) */}
       {activeTab === "ledger" && (
-        <div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-none no-print">
           {categories.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${selectedCategory === cat
-                ? "bg-blue-600 text-white shadow-2xs border border-blue-700"
-                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900"
-                }`}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                selectedCategory === cat
+                  ? "bg-blue-600 text-white shadow-2xs border border-blue-700"
+                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+              }`}
             >
               {cat}
             </button>
@@ -682,7 +703,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
       )}
 
       {/* 4. GLOBAL SEARCH BAR */}
-      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors no-print">
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
@@ -703,14 +724,14 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
 
       {/* TAB 1: MAIN EXPENSES & SALARY LEDGER */}
       {activeTab === "ledger" && (
-        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
+        <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors no-print">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="px-4 py-3.5 w-24">Date</th>
                   <th className="px-5 py-3.5 min-w-[200px]">Expense Details</th>
-                  <th className="px-4 py-3.5 min-w-[160px]">Recipient & Mode</th>
+                  <th className="px-4 py-3.5 min-w-[160px]">Recipient &amp; Mode</th>
                   <th className="px-4 py-3.5 text-right w-32">Amount (₹)</th>
                   <th className="px-4 py-3.5 text-center w-28">Status</th>
                   <th className="px-5 py-3.5 text-right w-32">Actions</th>
@@ -757,10 +778,11 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                       </td>
                       <td className="px-4 py-3.5 text-center">
                         <span
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${item.status === "Due"
-                            ? "bg-amber-50 text-amber-700 border-amber-200"
-                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            }`}
+                          className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border ${
+                            item.status === "Due"
+                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          }`}
                         >
                           {item.status || "Paid"}
                         </span>
@@ -809,7 +831,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                           <button
                             type="button"
                             onClick={() => promptDeleteExpense(item.id)}
-                            title="Delete Record (ADMIN123 Required)"
+                            title="Delete Record (Password Protected)"
                             className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
                           >
                             <Trash2 className="size-3.5" />
@@ -827,12 +849,12 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
 
       {/* TAB 2: STAFF SALARY PAID MONTH-WISE MATRIX & SALARY SLIPS */}
       {activeTab === "payroll" && (
-        <div className="space-y-4">
+        <div className="space-y-4 no-print">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs gap-3">
             <div>
               <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
                 <ReceiptText className="size-4 text-blue-600" />
-                Staff Salary Month-Wise Distribution & Slips
+                Staff Salary Month-Wise Distribution &amp; Slips
               </h2>
               <p className="text-[11px] text-slate-500 font-medium mt-0.5">
                 Manage monthly base salaries, deduct staff advances automatically, and generate salary slips for WhatsApp/Print.
@@ -861,14 +883,13 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
               </div>
             </div>
           </div>
-
           <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[10px] tracking-wider">
                   <tr>
                     <th className="py-3.5 px-4 min-w-56 sticky left-0 bg-slate-50 z-10 border-r border-slate-200">
-                      Staff Member & Base Pay
+                      Staff Member &amp; Base Pay
                     </th>
                     {MONTHS.map((m) => (
                       <th key={m} className="py-3.5 px-2 text-center min-w-32 border-r border-slate-200 last:border-r-0">
@@ -893,9 +914,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                             (exp.recipient === staff.name || exp.description?.includes(staff.name)) &&
                             (exp.month === m || exp.description?.toLowerCase().includes(m.toLowerCase()))
                         );
-
                         const advanceTaken = getStaffAdvanceForMonth(staff.name, m);
-
                         return (
                           <td key={m} className="py-2.5 px-2 text-center border-r border-slate-100 last:border-r-0 align-top">
                             {paidEntry ? (
@@ -959,7 +978,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
 
       {/* TAB 3: STAFF DIRECTORY MANAGEMENT */}
       {activeTab === "staff" && (
-        <div className="space-y-4">
+        <div className="space-y-4 no-print">
           <div className="flex items-center justify-between bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs">
             <div>
               <h2 className="text-sm font-extrabold text-slate-900">Clinic Staff Directory</h2>
@@ -976,7 +995,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
               <span>Add Staff</span>
             </button>
           </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
             {staffList.map((s) => (
               <div key={s.id} className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-all space-y-3.5">
@@ -1032,11 +1050,11 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
         </div>
       )}
 
-      {/* PRINTABLE SALARY SLIP MODAL */}
+      {/* 5. PRINTABLE SALARY SLIP MODAL (WITH 2-LINE HEADER & NO GREY SHADING) */}
       {viewingSalarySlip && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div className="w-full max-w-xl rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-100">
                   <BadgeIndianRupee className="size-4" />
@@ -1048,72 +1066,82 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
               <button
                 type="button"
                 onClick={() => setViewingSalarySlip(null)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 p-5 space-y-4 bg-white shadow-inner">
-              <ClinicLetterhead compact={true} />
+            <div id="printable-slip-wrapper" className="bg-white p-2 sm:p-4 space-y-3 print:p-0 print:border-none">
+              <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
+                <ClinicLetterhead compact={true} />
 
-              <div className="flex justify-between items-center text-[11px] border-b border-slate-100 pb-2">
-                <span className="font-mono tabular-nums font-bold text-blue-700">Slip No: {viewingSalarySlip.voucherId}</span>
-                <span className="text-slate-500 font-mono tabular-nums">Date: {viewingSalarySlip.paymentDate}</span>
-              </div>
+                {/* Standardized 2-Line Header */}
+                <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                  <span>OFFICIAL STAFF SALARY DISBURSEMENT SLIP</span>
+                  <span className="font-mono font-bold">MONTH: {viewingSalarySlip.month.toUpperCase()} {viewingSalarySlip.year}</span>
+                </div>
 
-              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-100">
-                <div>
-                  <span className="text-slate-400 block text-[10px] font-bold uppercase">Employee Name</span>
-                  <strong className="text-slate-900 text-sm">{viewingSalarySlip.staff.name}</strong>
-                  <span className="text-slate-500 block text-[11px] mt-0.5">{viewingSalarySlip.staff.role}</span>
-                </div>
-                <div className="text-right">
-                  <span className="text-slate-400 block text-[10px] font-bold uppercase">Salary Month</span>
-                  <strong className="text-blue-700 text-sm">{viewingSalarySlip.month} {viewingSalarySlip.year}</strong>
-                  <span className="text-slate-500 block text-[10px] mt-0.5">Mode: {viewingSalarySlip.paymentMode}</span>
-                </div>
-              </div>
-
-              {/* Breakdown */}
-              <div className="space-y-2 border-t border-slate-100 pt-2 text-xs">
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-600 font-medium">Gross Monthly Base Salary:</span>
-                  <span className="font-mono tabular-nums font-bold text-slate-900">
-                    ₹{viewingSalarySlip.baseSalary.toLocaleString("en-IN")}
-                  </span>
-                </div>
-                {viewingSalarySlip.advanceDeducted > 0 && (
-                  <div className="flex justify-between items-center text-amber-800">
-                    <span className="font-medium">Less: Mid-Month Advance Deduction:</span>
-                    <span className="font-mono tabular-nums font-bold text-amber-700">
-                      -₹{viewingSalarySlip.advanceDeducted.toLocaleString("en-IN")}
-                    </span>
+                <div className="border border-slate-400 p-2.5 space-y-2 mb-3 bg-white text-xs">
+                  <div className="grid grid-cols-2 gap-2 border-b border-slate-200 pb-2">
+                    <div>
+                      <span className="text-slate-500 block text-[10px] font-bold uppercase">Staff Employee</span>
+                      <strong className="text-slate-900 text-sm">{viewingSalarySlip.staff.name}</strong>
+                      <span className="text-slate-600 block text-[11px] font-medium">{viewingSalarySlip.staff.role}</span>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-slate-500 block text-[10px] font-bold uppercase">Disbursement Details</span>
+                      <strong className="text-slate-900 text-xs font-mono">Date: {viewingSalarySlip.paymentDate}</strong>
+                      <span className="text-slate-600 block text-[10px] font-medium">Mode: {viewingSalarySlip.paymentMode}</span>
+                      <span className="text-slate-500 font-mono text-[9px] block">Ref: {viewingSalarySlip.voucherId}</span>
+                    </div>
                   </div>
-                )}
-                <div className="flex justify-between items-center border-t-2 border-slate-200 pt-2 text-sm">
-                  <span className="font-black text-slate-900">Net Disbursed Take-Home Pay:</span>
-                  <span className="font-mono tabular-nums font-black text-emerald-600 text-base">
-                    ₹{viewingSalarySlip.netPaid.toLocaleString("en-IN")}
-                  </span>
-                </div>
-              </div>
 
-              <div className="pt-4 flex justify-between items-end border-t border-slate-100">
-                <div>
-                  <p className="text-[10px] text-slate-400 font-medium">Employee Signature</p>
-                  <div className="h-6 w-24 border-b border-dashed border-slate-300 mt-1" />
+                  <div className="space-y-1.5 pt-1 text-xs">
+                    <div className="flex justify-between items-center py-1 border-b border-slate-200">
+                      <span className="text-slate-700 font-semibold">1. Gross Monthly Base Salary:</span>
+                      <span className="font-mono font-bold text-slate-900">
+                        ₹{viewingSalarySlip.baseSalary.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    {viewingSalarySlip.advanceDeducted > 0 && (
+                      <div className="flex justify-between items-center py-1 border-b border-slate-200 text-rose-700 font-bold">
+                        <span>2. Less: Mid-Month Salary Advance Deducted:</span>
+                        <span className="font-mono">
+                          -₹{viewingSalarySlip.advanceDeducted.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center pt-2 font-black text-slate-900 text-sm">
+                      <span>Net Disbursed Take-Home Salary:</span>
+                      <span className="font-mono text-base font-black text-slate-900">
+                        ₹{viewingSalarySlip.netPaid.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-[10px] text-slate-400 font-medium">Authorized Signatory</p>
-                  <p className="text-[11px] font-bold text-slate-800 mt-1">
-                    Dr. Ghule Dental Care & Root Canal Centre
-                  </p>
+
+                {/* Signatures */}
+                <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
+                  <div>
+                    <div className="h-10 border-b border-slate-400 w-36 mb-1" />
+                    <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                      Employee Signature
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-extrabold text-slate-900 text-xs">
+                      Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                    </p>
+                    <p className="text-[10px] text-slate-600 font-medium">
+                      Authorized Clinic Stamp &amp; Attestation
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-between items-center gap-2 pt-2 border-t border-slate-100">
+            <div className="flex justify-between items-center gap-2 pt-3 border-t border-slate-200 no-print">
               <button
                 type="button"
                 onClick={() => sendSalarySlipWhatsApp(viewingSalarySlip)}
@@ -1122,7 +1150,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                 <Share2 className="size-3.5" />
                 <span>Send via WhatsApp</span>
               </button>
-
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1137,7 +1164,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                   className="inline-flex items-center gap-1.5 px-4.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition cursor-pointer"
                 >
                   <Printer className="size-3.5" />
-                  Print Slip / PDF
+                  Print Salary Slip
                 </button>
               </div>
             </div>
@@ -1145,78 +1172,92 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
         </div>
       )}
 
-      {/* PRINTABLE EXPENSE VOUCHER MODAL */}
+      {/* 6. PRINTABLE EXPENSE VOUCHER MODAL (LAB BILLS, CONSULTANTS, PURCHASES) */}
       {viewingExpense && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100">
                   <FileText className="size-4" />
                 </div>
                 <h3 className="text-sm font-extrabold text-slate-900">
-                  Clinic Payment & Expense Voucher
+                  Clinic Payment &amp; Expense Voucher
                 </h3>
               </div>
               <button
                 onClick={() => setViewingExpense(null)}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
               >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div className="rounded-xl border border-slate-200 p-4 space-y-3.5 bg-white shadow-inner">
-              <ClinicLetterhead compact={true} />
+            <div id="printable-slip-wrapper" className="bg-white p-2 sm:p-4 space-y-3 print:p-0 print:border-none">
+              <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
+                <ClinicLetterhead compact={true} />
 
-              <div className="flex justify-between items-center text-[11px] border-b border-slate-100 pb-2">
-                <span className="font-mono tabular-nums font-bold text-blue-700">Voucher: {viewingExpense.id}</span>
-                <span className="text-slate-500 font-mono tabular-nums">Date: {viewingExpense.date}</span>
-              </div>
+                {/* Standardized 2-Line Header */}
+                <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                  <span>CLINIC EXPENSE &amp; PAYMENT VOUCHER</span>
+                  <span className="font-mono font-bold">DATE: {viewingExpense.date}</span>
+                </div>
 
-              <div className="space-y-1.5 text-xs">
-                <p>
-                  <span className="text-slate-400 font-medium">Payment Made To / Recipient:</span>{" "}
-                  <strong>{viewingExpense.recipient || "—"}</strong>
-                </p>
-                <p>
-                  <span className="text-slate-400 font-medium">Description / Particulars:</span>{" "}
-                  <strong>{viewingExpense.description}</strong>
-                </p>
-                <p>
-                  <span className="text-slate-400 font-medium">Category:</span>{" "}
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-bold border border-slate-200">
-                    {viewingExpense.category}
-                  </span>
-                </p>
-                <p>
-                  <span className="text-slate-400 font-medium">Mode of Payment:</span>{" "}
-                  <strong>{viewingExpense.paymentMode}</strong>
-                </p>
-                {viewingExpense.month && (
-                  <p>
-                    <span className="text-slate-400 font-medium">For Month of:</span>{" "}
-                    <strong>{viewingExpense.month}</strong>
-                  </p>
-                )}
-              </div>
+                <div className="border border-slate-400 p-3 space-y-2.5 mb-3 bg-white text-xs">
+                  <div className="flex justify-between items-center border-b border-slate-200 pb-1.5 font-bold">
+                    <span>Voucher No: <span className="font-mono text-slate-900 font-extrabold">{viewingExpense.id}</span></span>
+                    <span className="font-mono text-slate-600">Category: {viewingExpense.category}</span>
+                  </div>
 
-              <div className="flex justify-between items-center border-t border-b border-slate-100 py-3">
-                <span className="font-extrabold text-slate-800 text-xs">Amount Settled:</span>
-                <span className="font-mono tabular-nums font-extrabold text-emerald-600 text-base">
-                  ₹{Number(viewingExpense.amount).toLocaleString("en-IN")}
-                </span>
-              </div>
+                  <div className="space-y-1.5 leading-relaxed text-xs">
+                    <p>
+                      <span className="text-slate-500 font-bold uppercase text-[10px]">Payment Made To / Payee:</span>{" "}
+                      <strong className="text-slate-900">{viewingExpense.recipient || "—"}</strong>
+                    </p>
+                    <p>
+                      <span className="text-slate-500 font-bold uppercase text-[10px]">Particulars / Description:</span>{" "}
+                      <span className="font-semibold text-slate-900">{viewingExpense.description}</span>
+                    </p>
+                    <p>
+                      <span className="text-slate-500 font-bold uppercase text-[10px]">Payment Mode:</span>{" "}
+                      <strong className="text-slate-900">{viewingExpense.paymentMode}</strong>
+                    </p>
+                    {viewingExpense.month && (
+                      <p>
+                        <span className="text-slate-500 font-bold uppercase text-[10px]">For Period / Month:</span>{" "}
+                        <strong>{viewingExpense.month}</strong>
+                      </p>
+                    )}
+                  </div>
 
-              <div className="pt-2 text-right">
-                <p className="text-[10px] text-slate-400 font-medium">Doctor's Signature</p>
-                <p className="text-[11px] font-bold text-slate-800">
-                  Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
-                </p>
+                  <div className="flex justify-between items-center border-t-2 border-slate-300 pt-2.5 mt-2">
+                    <span className="font-black text-slate-900 text-xs uppercase">Amount Settled &amp; Paid:</span>
+                    <span className="font-mono font-black text-slate-900 text-base">
+                      ₹{Number(viewingExpense.amount).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
+                  <div>
+                    <div className="h-10 border-b border-slate-400 w-36 mb-1" />
+                    <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                      Payee / Receiver
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-extrabold text-slate-900 text-xs">
+                      Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                    </p>
+                    <p className="text-[10px] text-slate-600 font-medium">
+                      Authorized Clinic Stamp &amp; Attestation
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
+            <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200 no-print">
               <button
                 type="button"
                 onClick={() => setViewingExpense(null)}
@@ -1227,10 +1268,10 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4.5 py-2 text-xs font-bold rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4.5 py-2 text-xs font-bold rounded-xl bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition cursor-pointer"
               >
                 <Printer className="size-3.5" />
-                Print Voucher / PDF
+                Print Voucher
               </button>
             </div>
           </div>
@@ -1239,7 +1280,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
 
       {/* DELETE RECORD PASSWORD AUTHENTICATION MODAL */}
       {(deleteTargetId || deleteStaffId) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print">
           <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
             <div className="flex items-center gap-3">
               <div className="size-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center border border-rose-100">
@@ -1252,7 +1293,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                 </p>
               </div>
             </div>
-
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-slate-700">Enter Owner Password</label>
               <input
@@ -1270,7 +1310,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                 <p className="text-[11px] text-rose-600 font-bold">{passwordError}</p>
               )}
             </div>
-
             <div className="flex items-center gap-2 pt-2">
               <button
                 type="button"
@@ -1296,7 +1335,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
 
       {/* RECORD / EDIT EXPENSE MODAL */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4 border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-extrabold text-slate-900">
@@ -1310,7 +1349,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                 ✕
               </button>
             </div>
-
             <form onSubmit={handleSaveExpense} className="space-y-3.5">
               <div>
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Date of Payment</label>
@@ -1322,7 +1360,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                   required
                 />
               </div>
-
               <div>
                 <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Title / Description</label>
                 <input
@@ -1334,7 +1371,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                   required
                 />
               </div>
-
               <div className="grid grid-cols-2 gap-2.5">
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Category</label>
@@ -1392,7 +1428,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                   )}
                 </div>
               </div>
-
               {(category === "Salary of staff" || category === "Salary Advance") && (
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">For Month of</label>
@@ -1419,14 +1454,12 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                   </select>
                 </div>
               )}
-
               {category === "Salary of staff" && advanceDeductedAmount > 0 && (
                 <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 flex justify-between items-center text-xs">
                   <span className="font-bold text-amber-800">Prior Advance Deducted:</span>
                   <span className="font-mono font-bold text-amber-900">-₹{advanceDeductedAmount}</span>
                 </div>
               )}
-
               <div className="grid grid-cols-3 gap-2.5">
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block mb-1">Amount (₹)</label>
@@ -1465,7 +1498,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                   </select>
                 </div>
               </div>
-
               <div className="flex items-center gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
@@ -1488,7 +1520,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
 
       {/* ADD NEW STAFF MODAL */}
       {showAddStaffModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print">
           <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 space-y-4 border border-slate-200">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
@@ -1503,7 +1535,6 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                 ✕
               </button>
             </div>
-
             <form onSubmit={handleSaveStaff} className="space-y-3.5 text-xs">
               <div>
                 <label className="font-bold text-slate-700 block mb-1">Staff Full Name *</label>
