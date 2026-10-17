@@ -754,7 +754,7 @@ export function ConsentsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
           <div
             id="printable-slip-wrapper"
-            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+            className="w-full max-w-4xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[92vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -773,7 +773,7 @@ export function ConsentsPage() {
             {(() => {
               const pat = patients.find((p) => String(p.id) === String(viewingConsent.patientId));
               return (
-                <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
+                <div style={{ maxWidth: "195mm", margin: "0 auto", padding: "0 4mm" }} className="text-slate-900 leading-normal text-[11px]">
                   <ClinicLetterhead
                     patient={{
                       name: viewingConsent.patientName,
@@ -785,55 +785,99 @@ export function ConsentsPage() {
                     episodeId={viewingConsent.episodeId}
                   />
 
-                  {/* Standardized 2-Line Header Matching All Modules */}
-                  <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
-                    <span>INFORMED CONSENT &amp; MEDICO-LEGAL UNDERTAKING</span>
-                    <span className="font-mono font-bold">DOC: {viewingConsent.pdfFileName}</span>
+                  {/* Title Bar */}
+                  <div className="-mt-3 mb-2 py-1 border-y-2 border-slate-900 text-center font-black uppercase tracking-wider text-xs bg-transparent flex justify-between px-2">
+                    <span>माहितीपूर्ण संमती पत्र | {viewingConsent.procedureName}</span>
+                    <span className="font-mono text-[10px]">DOC: {viewingConsent.pdfFileName}</span>
                   </div>
 
-                  {/* Clean Procedure Detail Strip */}
-                  <div className="border border-slate-400 p-2 text-xs mb-3 space-y-1">
-                    <p className="font-bold text-slate-900">
-                      <strong>Procedure / Treatment Authorized:</strong>{" "}
-                      <span className="text-blue-900 underline font-black">{viewingConsent.procedureName}</span>
+                  {/* RCT Full Detailed Medico-Legal Body from PDF */}
+                  <div className="space-y-2 text-justify">
+                    <p className="font-medium">
+                      दाताचा गाभा हा रक्तवाहिन्या, मज्जातंतू, पेशी यांनी बनलेला असतो. रूट कॅनाल उपचारादरम्यान जंतूसंसर्ग झालेला हा भाग सूक्ष्म सुई, जंतुनाशक औषधे वापरून निर्जंतुक केला जातो व कृत्रिम नस (Gutta Percha) आणि सिमेंट वापरून स्थायी स्वरुपात भरला जातो.
                     </p>
-                  </div>
 
-                  {/* Consent Legal Declarations */}
-                  <div className="text-[11px] text-slate-800 text-justify space-y-2.5 leading-relaxed pt-1">
-                    <p>
-                      १. मी, खाली स्वाक्षरी करणारा/करणारी, प्रमाणित करतो/करते की मला <strong>{viewingConsent.procedureName}</strong> या उपचाराबद्दल, त्याचे फायदे, संभाव्य धोके (Risks) आणि पर्यायी उपचार पद्धतींबद्दल मला समजणाऱ्या भाषेत (मराठी/इंग्रजी) पूर्ण माहिती समजावून सांगण्यात आली आहे.
-                    </p>
-                    <p>
-                      २. मी या उपचाराचे प्राथमिक संमती दस्तऐवज (<span className="font-mono font-semibold">{viewingConsent.pdfFileName}</span>) काळजीपूर्वक वाचले आहे (किंवा मला वाचून दाखवले आहे) आणि माझ्या सर्व शंकांचे डॉ. ऋषिकेश घुले / डॉ. अश्विनी घुले यांनी पूर्ण निरसन केले आहे.
-                    </p>
-                    <p>
-                      ३. उपचारादरम्यान आवश्यकतेनुसार स्थानिक भूल (Local Anesthesia), क्ष-किरण (X-Rays) किंवा औषधोपचार करण्यास मी स्वखुशीने माझी पूर्ण संमती देत आहे.
-                    </p>
-                  </div>
-
-                  {/* Patient Signature Block */}
-                  <div className="pt-6 mt-4 border-t border-slate-300 flex justify-between items-end text-xs">
-                    <div className="text-[10px] text-slate-500 font-mono">
-                      <span>Digitally Authenticated: {viewingConsent.date}</span>
+                    <div className="border-l-2 border-slate-800 pl-2 py-0.5 space-y-1 font-semibold text-[10.5px]">
+                      <p>
+                        • रूट कॅनाल ही एक अत्यंत सूक्ष्म व जटील शरीररचना असून सदरील उपचार हा दात वाचवण्याचा अंतिम प्रयत्न आहे. रूट कॅनाल उपचारानंतरही संबंधित दात दुखल्यास / जंतुसंसर्ग झाल्यास काढावा लागू शकतो याची माहिती मला दिलेली आहे.
+                      </p>
+                      <p>
+                        • इतर सर्व शस्त्रक्रियांप्रमाणेच, दंतोपचारांमध्येही सर्वसाधारण निरोगी व्यक्तीसही काही संभाव्य धोके/गुंतागुंत (complication) असू शकतात. जरी असे धोके दुर्मिळ असतील तरी त्यांची शक्यता नाकारता येत नाही.
+                      </p>
                     </div>
 
+                    {/* अंतर्निहित अडचणी */}
+                    <div className="pt-1">
+                      <p className="font-bold underline uppercase text-[11px]">उपरोक्त उपचारातील अंतर्निहित अडचणी:</p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-0.5 pt-1 text-[10px] leading-tight">
+                        <p>१. कोविड कॉम्प्लीकेशंसमुळे ऑस्टिओमायलायटिस, म्युकोरमायकॉसिस बळावणे.</p>
+                        <p>२. कीड/जुनी फिलिंग/वयानुरूप बदलांमुळे नसा पूर्णपणे/अर्धवट बंद (Block) असणे.</p>
+                        <p>३. मुळातील जटील रचनेमुळे सूक्ष्म सुई (एन्डोडोंटीक फाईल) तुटणे व बाधा येणे.</p>
+                        <p>४. सदरील परिस्थितीत दात काढण्याची गरज उद्भवणे.</p>
+                        <p>५. रूट कॅनाल फिलिंग किंवा तुटलेली सूक्ष्म सुई मुळाबाहेर जाणे.</p>
+                        <p>६. कीड काढल्यानंतर उर्वरित दात कमकुवत असणे.</p>
+                        <p>७. उपचारादरम्यान किंवा उपचारानंतर दात/मूळ तुटणे.</p>
+                        <p>८. उपचारादरम्यान / उपचारानंतर दुखणे किंवा सूज येणे.</p>
+                        <p>९. कॅप काढताना दात तुटणे.</p>
+                        <p>१०. जुनी कॅप काढल्यानंतर उर्वरित दात किडलेला असल्यामुळे उपचार शक्य नसणे.</p>
+                        <p>११. खालच्या दाढेच्या उपचारात ओठ/जीभ यांना तात्पुरता/कायमस्वरूपी बधीरपणा.</p>
+                        <p>१२. काही काळासाठी तोंड कमी उघडणे.</p>
+                        <p>१३. भूलेच्या औषधास/दिलेल्या औषधोपचारास अनपेक्षित ॲलर्जी/प्रतिसाद येणे.</p>
+                        <p>१४. भूल दिलेल्या ठिकाणी चावले जाणे / अल्सर येणे.</p>
+                        <p className="sm:col-span-2 font-semibold">१५. उपचार पूर्णपणे असफल होणे (५ ते १०% शक्यता).</p>
+                      </div>
+                    </div>
+
+                    {/* पर्यायी उपचार */}
+                    <div className="pt-1">
+                      <p className="font-bold underline uppercase text-[11px]">पर्यायी उपचार:</p>
+                      <p className="text-[10px] leading-relaxed">
+                        १. Re-RCT (रूट कॅनालचा दुसरा प्रयत्न) · २. Apicoectomy शस्त्रक्रिया · ३. दात काढणे व डेंटल इम्प्लांट/ब्रिज बसवणे · ४. दात काढणे व न बसवणे (याने इतर दात हलतात) · ५. काहीही उपचार न करणे (याने संसर्ग वाढतो) · ६. उपचार नाही.
+                      </p>
+                    </div>
+
+                    {/* Post-RCT & Crown Undertaking */}
+                    <div className="border border-slate-400 p-1.5 rounded space-y-1 text-[10px] font-medium">
+                      <p>
+                        • RCT उपचारानंतर संबंधित दात पक्के सिमेंट / कॅप (Crown) द्वारा त्वरित (१५ दिवसांच्या आत) सुरक्षित करणे आवश्यक आहे. वेळेवर कॅप न बसवल्यास दात तुटणे किंवा संसर्ग होण्याची पूर्ण जबाबदारी रुग्णाची राहील.
+                      </p>
+                      <p>
+                        • उपचारांच्या १००% सफल होण्याची कुठलीही हमी / गॅरंटी देण्यात आलेली नाही. उपचार पूर्ण न केल्यामुळे होणाऱ्या गुंतागुंतीस रुग्णालय जबाबदार राहणार नाही.
+                      </p>
+                    </div>
+
+                    {/* Patient Undertaking */}
+                    <p className="text-[10px] italic">
+                      मी, <strong>{viewingConsent.patientName}</strong>, स्वखुशीने डॉ. हृषीकेश घुले / डॉ. अश्विनी घुले व त्यांच्या टीमला उपचारास संमती देत आहे. माझे सर्व पूर्व व सद्य आजार मी स्पष्ट सांगितले असून कुठलीही माहिती दडवलेली नाही.
+                    </p>
+                  </div>
+
+                  {/* Signatures Footer */}
+                  <div className="pt-4 mt-2 border-t border-slate-300 flex justify-between items-end text-xs">
+                    <div>
+                      <div className="text-[10px] text-slate-600 font-mono">
+                        दिनांक: {viewingConsent.date}
+                      </div>
+                      <div className="text-[9px] text-slate-400">
+                        डिजिटली ऑथेंटिकेटेड · Dr. Ghule Dental Care
+                      </div>
+                    </div>
+
+                    {/* Patient Digital Signature */}
                     <div className="text-center">
-                      <div className="h-16 w-44 border-b border-slate-900 flex items-end justify-center mb-1 bg-transparent">
+                      <div className="h-14 w-44 border-b border-slate-900 flex items-end justify-center mb-0.5 bg-transparent">
                         <img
                           src={viewingConsent.signatureData}
                           alt="Patient Signature"
                           className="max-h-full max-w-full object-contain"
                         />
                       </div>
-                      <p className="text-[10px] font-extrabold text-slate-900 uppercase tracking-wider">
-                        Patient / Guardian Signature
+                      <p className="text-[10px] font-extrabold text-slate-900 uppercase">
+                        रुग्ण / पालकाची स्वाक्षरी
                       </p>
                     </div>
-                  </div>
 
-                  {/* Doctor Signature Block */}
-                  <div className="pt-6 border-t border-slate-300 flex items-end justify-end text-xs mt-6">
+                    {/* Doctor Stamp */}
                     <div className="text-right">
                       <p className="font-extrabold text-slate-900 text-xs">
                         Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
@@ -861,7 +905,7 @@ export function ConsentsPage() {
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
               >
                 <Printer className="size-3.5" />
-                Print Certificate
+                Print Legal Consent
               </button>
             </div>
           </div>
