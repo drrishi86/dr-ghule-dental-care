@@ -35,6 +35,8 @@ import {
 } from "@/lib/clinicStore";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { supabase } from "@/lib/supabase";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/consents")({
   component: ConsentsPage,
@@ -57,8 +59,18 @@ export function ConsentsPage() {
   const navigate = useNavigate();
   const currentSession = getCurrentUserSession();
   const isReceptionist = currentSession?.role === "receptionist";
+  const CONSENTS_STORAGE_KEY = "clinic_consents_data";
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
-  const [consents, setConsents] = useState<ConsentRecord[]>([]);
+  const [consents, setConsents] = useState<ConsentRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem("clinic_consents_data");
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
+    } catch {
+      return [];
+    }
+  });
   const [loading, setLoading] = useState(true);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
@@ -91,11 +103,16 @@ export function ConsentsPage() {
     async function fetchData() {
       try {
         const [cloudPts, cloudConsents] = await Promise.all([
-          syncPatientsFromCloud(),
-          syncConsentsFromCloud(),
+          syncPatientsFromCloud().catch(() => getLocalPatients()),
+          syncConsentsFromCloud().catch(() => []),
         ]);
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
-        if (cloudConsents && cloudConsents.length > 0) setConsents(cloudConsents);
+        if (cloudConsents && cloudConsents.length > 0) {
+          setConsents(cloudConsents);
+          try {
+            localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(cloudConsents));
+          } catch (_) {}
+        }
       } catch (e) {
         console.error("Failed to sync consents:", e);
       } finally {
@@ -262,25 +279,40 @@ export function ConsentsPage() {
         episodeId: currentEpisodeId || undefined,
         patientId: pat.id,
         patientName: pat.name,
-        registrationId: pat.registrationId,
+        registrationId: pat.registrationId || "—",
         date: new Date().toISOString().split("T")[0],
         procedureName: selectedForm.name,
         pdfFileName: selectedForm.filename,
         signatureData,
       };
 
-      // १. स्थानिक मेमरी व स्टेट अपडेट करणे
-      setConsents((prev) => [newConsent, ...prev]);
-
-      // २. क्लाउडवर डेटा पूर्णपणे सिंक होण्याची खात्री करणे (Await Guaranteed)
+      // १. स्थानिक मेमरी व LocalStorage त्वरित अपडेट करणे
+      const updatedList = [newConsent, ...consents.filter((c) => c.id !== newConsent.id)];
+      setConsents(updatedList);
       try {
-        await upsertConsentToCloud(newConsent);
-      } catch (cloudErr) {
-        console.error("Cloud sync warning for consent:", cloudErr);
+        localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(updatedList));
+      } catch (_) {}
+
+      // २. Supabase क्लाउडवर थेट व Await सह सेव्ह करणे
+      try {
+        await supabase.from("consents").upsert({
+          id: newConsent.id,
+          episode_id: currentEpisodeId || null,
+          patient_id: pat.id,
+          patient_name: pat.name,
+          registration_id: pat.registrationId || "",
+          date: newConsent.date,
+          procedure_name: selectedForm.name,
+          pdf_file_name: selectedForm.filename,
+          signature_data: signatureData,
+        });
+      } catch (supaErr) {
+        console.warn("Direct supabase upsert fallback:", supaErr);
       }
 
-      setIsModalOpen(false);
+      await upsertConsentToCloud(newConsent);
 
+      setIsModalOpen(false);
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
         if (typeof window !== "undefined") {
@@ -646,92 +678,114 @@ export function ConsentsPage() {
 
       {/* 5. VIEW SIGNED CONSENT RECORD MODAL */}
       {viewingConsent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <style>{`
-            @media print {
-              body * { visibility: hidden !important; }
-              #printable-consent, #printable-consent * { visibility: visible !important; }
-              #printable-consent {
-                position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important;
-                padding: 15mm !important; background: white !important; color: black !important;
-                border: none !important; box-shadow: none !important;
-              }
-            }
-          `}</style>
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div
+            id="printable-slip-wrapper"
+            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <FileText className="size-4 text-emerald-600" />
                 Verified Legal Consent Record
               </h3>
-              <button onClick={() => setViewingConsent(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setViewingConsent(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+              >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div id="printable-consent" className="rounded-2xl border border-border/80 bg-white space-y-4 p-5 shadow-xs">
-              <div className="text-center border-b border-slate-200 pb-3">
-                <h2 className="font-extrabold text-lg text-slate-900">Dr. Ghule Dental Care & Root Canal Centre</h2>
-                <p className="text-xs font-bold text-slate-600">Digital Consent & Legal Agreement</p>
-                <p className="text-[10px] font-mono text-slate-400 mt-1">Record ID: {viewingConsent.id}</p>
-              </div>
+            {(() => {
+              const pat = patients.find((p) => String(p.id) === String(viewingConsent.patientId));
+              return (
+                <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
+                  <ClinicLetterhead
+                    patient={{
+                      name: viewingConsent.patientName,
+                      registrationId: viewingConsent.registrationId || pat?.registrationId || "—",
+                      age: pat?.age,
+                      gender: pat?.gender,
+                    }}
+                    issueDate={viewingConsent.date}
+                    episodeId={viewingConsent.episodeId}
+                  />
 
-              <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
-                <div>
-                  <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Patient Name</p>
-                  <p className="font-extrabold text-slate-900 text-sm">{viewingConsent.patientName}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Registration ID</p>
-                  <p className="font-mono font-bold text-blue-700">{viewingConsent.registrationId}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Date Authorized</p>
-                  <p className="font-mono font-semibold text-slate-800">{viewingConsent.date}</p>
-                </div>
-                <div>
-                  <p className="text-slate-500 font-bold uppercase text-[9px] mb-0.5">Procedure Consent</p>
-                  <p className="font-bold text-emerald-700">{viewingConsent.procedureName}</p>
-                </div>
-              </div>
-
-              <div className="pt-2 text-[11px] text-slate-600 text-justify space-y-2 leading-relaxed">
-                <p>
-                  I, the undersigned, acknowledge that I have been fully informed regarding the procedure <strong>{viewingConsent.procedureName}</strong>.
-                  The associated risks, benefits, and alternative treatment options have been explained to me in a language I understand (Marathi / English).
-                </p>
-                <p>
-                  I confirm that I have read (or had read to me) the primary consent document (<span className="font-mono">{viewingConsent.pdfFileName}</span>)
-                  and all my questions have been answered to my satisfaction by Dr. Hrishikesh Ghule / Dr. Ashwini Ghule.
-                </p>
-                <p>
-                  By affixing my digital signature below, I voluntarily give my formal consent to proceed with the treatment.
-                </p>
-              </div>
-
-              <div className="pt-6 flex justify-end">
-                <div className="text-center">
-                  <div className="h-20 w-48 border-b border-slate-400 flex items-end justify-center mb-1 bg-slate-50/50 rounded-t-lg">
-                    <img src={viewingConsent.signatureData} alt="Patient Signature" className="max-h-full max-w-full object-contain" />
+                  {/* Standardized 2-Line Header Matching All Modules */}
+                  <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                    <span>INFORMED CONSENT &amp; MEDICO-LEGAL UNDERTAKING</span>
+                    <span className="font-mono font-bold">DOC: {viewingConsent.pdfFileName}</span>
                   </div>
-                  <p className="text-[10px] font-bold text-slate-800 uppercase tracking-wider">Patient Signature</p>
-                  <p className="text-[9px] text-slate-400 font-mono mt-0.5">{viewingConsent.date}</p>
-                </div>
-              </div>
-            </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  {/* Clean Procedure Detail Strip */}
+                  <div className="border border-slate-400 p-2 text-xs mb-3 space-y-1">
+                    <p className="font-bold text-slate-900">
+                      <strong>Procedure / Treatment Authorized:</strong>{" "}
+                      <span className="text-blue-900 underline font-black">{viewingConsent.procedureName}</span>
+                    </p>
+                  </div>
+
+                  {/* Consent Legal Declarations */}
+                  <div className="text-[11px] text-slate-800 text-justify space-y-2.5 leading-relaxed pt-1">
+                    <p>
+                      १. मी, खाली स्वाक्षरी करणारा/करणारी, प्रमाणित करतो/करते की मला <strong>{viewingConsent.procedureName}</strong> या उपचाराबद्दल, त्याचे फायदे, संभाव्य धोके (Risks) आणि पर्यायी उपचार पद्धतींबद्दल मला समजणाऱ्या भाषेत (मराठी/इंग्रजी) पूर्ण माहिती समजावून सांगण्यात आली आहे.
+                    </p>
+                    <p>
+                      २. मी या उपचाराचे प्राथमिक संमती दस्तऐवज (<span className="font-mono font-semibold">{viewingConsent.pdfFileName}</span>) काळजीपूर्वक वाचले आहे (किंवा मला वाचून दाखवले आहे) आणि माझ्या सर्व शंकांचे डॉ. ऋषिकेश घुले / डॉ. अश्विनी घुले यांनी पूर्ण निरसन केले आहे.
+                    </p>
+                    <p>
+                      ३. उपचारादरम्यान आवश्यकतेनुसार स्थानिक भूल (Local Anesthesia), क्ष-किरण (X-Rays) किंवा औषधोपचार करण्यास मी स्वखुशीने माझी पूर्ण संमती देत आहे.
+                    </p>
+                  </div>
+
+                  {/* Patient Signature Block */}
+                  <div className="pt-6 mt-4 border-t border-slate-300 flex justify-between items-end text-xs">
+                    <div className="text-[10px] text-slate-500 font-mono">
+                      <span>Digitally Authenticated: {viewingConsent.date}</span>
+                    </div>
+
+                    <div className="text-center">
+                      <div className="h-16 w-44 border-b border-slate-900 flex items-end justify-center mb-1 bg-transparent">
+                        <img
+                          src={viewingConsent.signatureData}
+                          alt="Patient Signature"
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </div>
+                      <p className="text-[10px] font-extrabold text-slate-900 uppercase tracking-wider">
+                        Patient / Guardian Signature
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Doctor Signature Block */}
+                  <div className="pt-6 border-t border-slate-300 flex items-end justify-end text-xs mt-6">
+                    <div className="text-right">
+                      <p className="font-extrabold text-slate-900 text-xs">
+                        Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                      </p>
+                      <p className="text-[10px] text-slate-600 font-medium">
+                        Authorized Clinic Stamp &amp; Attestation
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 no-print mt-4">
               <button
                 type="button"
                 onClick={() => setViewingConsent(null)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Close
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-900 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print Certificate
