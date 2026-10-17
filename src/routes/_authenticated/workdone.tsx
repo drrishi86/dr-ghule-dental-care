@@ -121,6 +121,36 @@ const RERCT_STAGING = [
   "Working length re-confirmed with IOPA Radiograph",
   "Routine Chemo-Mechanical Prep & Obturation followed"
 ];
+// EMAX (LiDiSi) ONLAY / VENEER BONDING PRESETS
+const EMAX_TRY_IN = [
+  "Dry fit Try-in checked for marginal adaptation & contacts"
+];
+const EMAX_ISOLATION = [
+  "Strict Rubber Dam Isolation applied for adhesive bonding"
+];
+const EMAX_RESTORATION_PREP = [
+  "Cleaned with Ivoclean, washed & air-dried",
+  "Etched with 5% buffered HF Acid for 20 sec",
+  "Etched with 10% buffered HF Acid for 10 sec",
+  "Cleaned with 37% Phosphoric Acid for 60 sec to clear salts, washed & dried",
+  "Silane Coupling Agent applied & air-dried"
+];
+const EMAX_TOOTH_PREP = [
+  "Tooth cleaned with pumice & prophy cup",
+  "Air-blasted with Aluminium Tri-Hydroxide",
+  "Etching with 37% Phosphoric Acid, washed & air-dried",
+  "Silane applied & air-dried on exposed ceramic/tooth",
+  "Dual-cure bonding agent mixed & applied",
+  "Light-cure adhesive bond applied & air-thinned"
+];
+const EMAX_BONDING_FINISH = [
+  "Bonding with Dual Cure Resin Cement",
+  "Bonding with Light Cure Veneer Resin",
+  "Interdental cleaning done with dental floss",
+  "Light-cured all surfaces (Facial, Lingual, Occlusal) for 60 sec each",
+  "Excess resin removed with sharp #12 BP blade & dental floss",
+  "Finishing & polishing completed with fine diamond burs & polishing paste"
+];
 
 // CLINICAL BROKEN FILE RETRIEVAL PRESETS
 const FILE_RETRIEVAL_DEFAULT_STEPS = [
@@ -283,6 +313,7 @@ function WorkdoneClientOnly() {
   const [openFileRetrievalRowId, setOpenFileRetrievalRowId] = useState<string | null>(null);
   const [openCompositeDmeRowId, setOpenCompositeDmeRowId] = useState<string | null>(null);
   const [openReRctRowId, setOpenReRctRowId] = useState<string | null>(null);
+  const [openEmaxRowId, setOpenEmaxRowId] = useState<string | null>(null);
   const [openCustomModuleId, setOpenCustomModuleId] = useState<{ rowId: string; moduleId: string } | null>(null);
   const [isCreatingNewModule, setIsCreatingNewModule] = useState(false);
   const [newModuleName, setNewModuleName] = useState("");
@@ -2253,84 +2284,70 @@ function WorkdoneClientOnly() {
               return activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
             })()
               }`}>
-              {/* Patient Header Card */}
-              <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                <div className="flex-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground block mb-0.5">
-                    Selected Patient Profile
+              {/* COMPACT & CONCISE PATIENT & EPISODE STRIP (SAVES 70% SCREEN SPACE) */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Patient:</span>
+                  <span className="font-extrabold text-slate-900">{activePatient?.name || "No Patient"}</span>
+                  <span className="font-mono text-[10px] font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                    {activePatient?.registrationId || "—"}
                   </span>
-                  {activePatient ? (
-                    <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="font-extrabold text-base text-primary">{activePatient.name}</span>
-                      <span className="font-mono text-muted-foreground text-xs bg-white px-2 py-0.5 rounded-md border border-border/80">
-                        Reg: {activePatient.registrationId}
-                      </span>
-                      <span className="text-slate-600 font-semibold text-xs">
-                        · {activePatient.age} yrs · {activePatient.gender}
-                      </span>
-                    </div>
-                  ) : (
-                    <p className="text-destructive font-bold">No patient locked in.</p>
-                  )}
+                  <span className="text-[11px] text-slate-500 font-semibold">
+                    ({activePatient?.age || "—"}y · {activePatient?.gender || "—"})
+                  </span>
                 </div>
-                <div className="w-full sm:w-72">
-                  <div>
-                    <label className="block text-[10px] font-bold uppercase text-muted-foreground mb-1">
-                      Change Patient
-                    </label>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <select
+                    value={selectedPatientId}
+                    onChange={(e) => {
+                      setSelectedPatientId(e.target.value);
+                      setActivePatientId(e.target.value);
+                      if (typeof window !== "undefined") {
+                        localStorage.setItem("clinic_active_patient_id", e.target.value);
+                      }
+                      const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+                      const patEps = safeEps.filter(ep => String(ep?.patientId) === String(e.target.value));
+                      const activeEp = patEps.find(ep => ep.status === "Active") ||
+                        (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
+                      if (activeEp) {
+                        setCurrentEpisodeId(activeEp.id);
+                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
+                      } else {
+                        setCurrentEpisodeId(null);
+                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
+                      }
+                      loadPlannedProceduresForPatient(e.target.value);
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs"
+                  >
+                    <option value="">-- Change Patient --</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.registrationId})
+                      </option>
+                    ))}
+                  </select>
+
+                  {selectedPatientId && (
                     <select
-                      value={selectedPatientId}
+                      value={currentEpisodeId || ""}
                       onChange={(e) => {
-                        setSelectedPatientId(e.target.value);
-                        setActivePatientId(e.target.value);
-                        if (typeof window !== "undefined") {
-                          localStorage.setItem("clinic_active_patient_id", e.target.value);
-                        }
-                        const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-                        const patEps = safeEps.filter(ep => String(ep?.patientId) === String(e.target.value));
-                        const activeEp = patEps.find(ep => ep.status === "Active") ||
-                          (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b?.startDate || 0).getTime() - new Date(a?.startDate || 0).getTime())[0] : undefined);
-                        if (activeEp) {
-                          setCurrentEpisodeId(activeEp.id);
-                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
-                        } else {
-                          setCurrentEpisodeId(null);
-                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
-                        }
-                        loadPlannedProceduresForPatient(e.target.value);
+                        setCurrentEpisodeId(e.target.value);
+                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
                       }}
-                      className="w-full rounded-xl border border-border bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-primary shadow-2xs pointer-events-auto"
+                      className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-bold outline-none text-amber-900 shadow-2xs max-w-[200px] truncate"
                     >
-                      <option value="">-- Choose Patient --</option>
-                      {patients.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.registrationId})
+                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                        <option value="">🟢 ACTIVE: 1st Visit</option>
+                      )}
+                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
+                        <option key={ep.id} value={ep.id}>
+                          {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit").substring(0, 22)}
                         </option>
                       ))}
+                      <option value="">-- Legacy File --</option>
                     </select>
-                  </div>
-                  {selectedPatientId && (
-                    <div className="mt-2">
-                      <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
-                      <select
-                        value={currentEpisodeId || ""}
-                        onChange={(e) => {
-                          setCurrentEpisodeId(e.target.value);
-                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
-                        }}
-                        className="w-full rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-bold outline-none focus:border-amber-400 text-amber-900 shadow-2xs pointer-events-auto"
-                      >
-                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                          <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
-                        )}
-                        {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
-                          <option key={ep.id} value={ep.id}>
-                            {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit Record").substring(0, 35)} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
-                          </option>
-                        ))}
-                        <option value="">-- Legacy / Global File --</option>
-                      </select>
-                    </div>
                   )}
                 </div>
               </div>
@@ -2478,25 +2495,23 @@ function WorkdoneClientOnly() {
 
                             {/* CLINICAL SUITES BUTTON MATRIX */}
                             <td className="p-2.5 relative align-top">
-                              <div className="grid grid-cols-2 gap-1.5 w-48">
+                              <div className="grid grid-cols-3 gap-1 w-52">
                                 {/* 1. ENDO MASTER SUITE */}
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenEndoRowId(isEndoOpen ? null : row.id);
                                     setOpenReRctRowId(null);
+                                    setOpenEmaxRowId(null);
                                     setOpenFileRetrievalRowId(null);
                                     setOpenCompositeDmeRowId(null);
                                     setOpenCustomModuleId(null);
                                     setOpenImplantRowId(null);
                                   }}
-                                  className={`inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${isEndoOpen ? "bg-purple-600 text-white border-purple-700 shadow-sm" : "bg-purple-50 text-purple-900 border-purple-200 hover:bg-purple-100"}`}
+                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isEndoOpen ? "bg-purple-600 text-white border-purple-700" : "bg-purple-50 text-purple-900 border-purple-200 hover:bg-purple-100"}`}
                                 >
-                                  <span className="flex items-center gap-1 truncate">
-                                    <Activity className="size-3 text-purple-600" />
-                                    Endo
-                                  </span>
-                                  <ChevronDown className={`size-3 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
+                                  <span>Endo</span>
+                                  <ChevronDown className={`size-2.5 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
                                 </button>
 
                                 {/* 2. RE-RCT MASTER SUITE */}
@@ -2505,83 +2520,93 @@ function WorkdoneClientOnly() {
                                   onClick={() => {
                                     setOpenReRctRowId(openReRctRowId === row.id ? null : row.id);
                                     setOpenEndoRowId(null);
+                                    setOpenEmaxRowId(null);
                                     setOpenFileRetrievalRowId(null);
                                     setOpenCompositeDmeRowId(null);
                                     setOpenCustomModuleId(null);
                                     setOpenImplantRowId(null);
                                   }}
-                                  className={`inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${openReRctRowId === row.id ? "bg-indigo-600 text-white border-indigo-700 shadow-sm" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100"}`}
+                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${openReRctRowId === row.id ? "bg-indigo-600 text-white border-indigo-700" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100"}`}
                                 >
-                                  <span className="flex items-center gap-1 truncate">
-                                    <RotateCcw className="size-3 text-indigo-600" />
-                                    Re-RCT
-                                  </span>
-                                  <ChevronDown className={`size-3 transition-transform ${openReRctRowId === row.id ? "rotate-180" : ""}`} />
+                                  <span>Re-RCT</span>
+                                  <ChevronDown className={`size-2.5 transition-transform ${openReRctRowId === row.id ? "rotate-180" : ""}`} />
                                 </button>
 
-                                {/* 3. FILE RETRIEVAL SUITE */}
+                                {/* 3. EMAX (LiDiSi) BONDING SUITE */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenEmaxRowId(openEmaxRowId === row.id ? null : row.id);
+                                    setOpenEndoRowId(null);
+                                    setOpenReRctRowId(null);
+                                    setOpenFileRetrievalRowId(null);
+                                    setOpenCompositeDmeRowId(null);
+                                    setOpenCustomModuleId(null);
+                                    setOpenImplantRowId(null);
+                                  }}
+                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${openEmaxRowId === row.id ? "bg-cyan-600 text-white border-cyan-700" : "bg-cyan-50 text-cyan-900 border-cyan-200 hover:bg-cyan-100"}`}
+                                >
+                                  <span>EMax</span>
+                                  <ChevronDown className={`size-2.5 transition-transform ${openEmaxRowId === row.id ? "rotate-180" : ""}`} />
+                                </button>
+
+                                {/* 4. FILE RETRIEVAL SUITE */}
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenFileRetrievalRowId(isFileRetOpen ? null : row.id);
                                     setOpenEndoRowId(null);
                                     setOpenReRctRowId(null);
+                                    setOpenEmaxRowId(null);
                                     setOpenCompositeDmeRowId(null);
                                     setOpenCustomModuleId(null);
                                     setOpenImplantRowId(null);
                                   }}
-                                  className={`inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${isFileRetOpen ? "bg-rose-600 text-white border-rose-700 shadow-sm" : "bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100"}`}
+                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isFileRetOpen ? "bg-rose-600 text-white border-rose-700" : "bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100"}`}
                                 >
-                                  <span className="flex items-center gap-1 truncate">
-                                    <Scissors className="size-3 text-rose-600" />
-                                    File Ret.
-                                  </span>
-                                  <ChevronDown className={`size-3 transition-transform ${isFileRetOpen ? "rotate-180" : ""}`} />
+                                  <span>File Ret</span>
+                                  <ChevronDown className={`size-2.5 transition-transform ${isFileRetOpen ? "rotate-180" : ""}`} />
                                 </button>
 
-                                {/* 4. COMPOSITE & DME SUITE */}
+                                {/* 5. COMPOSITE & DME SUITE */}
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenCompositeDmeRowId(isCompDmeOpen ? null : row.id);
                                     setOpenEndoRowId(null);
                                     setOpenReRctRowId(null);
+                                    setOpenEmaxRowId(null);
                                     setOpenFileRetrievalRowId(null);
                                     setOpenCustomModuleId(null);
                                     setOpenImplantRowId(null);
                                   }}
-                                  className={`inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${isCompDmeOpen ? "bg-amber-600 text-white border-amber-700 shadow-sm" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"}`}
+                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isCompDmeOpen ? "bg-amber-600 text-white border-amber-700" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"}`}
                                 >
-                                  <span className="flex items-center gap-1 truncate">
-                                    <Sparkles className="size-3 text-amber-600" />
-                                    Composite
-                                  </span>
-                                  <ChevronDown className={`size-3 transition-transform ${isCompDmeOpen ? "rotate-180" : ""}`} />
+                                  <span>Comp/DME</span>
+                                  <ChevronDown className={`size-2.5 transition-transform ${isCompDmeOpen ? "rotate-180" : ""}`} />
                                 </button>
 
-                                {/* 5. IMPLANT SUITE */}
+                                {/* 6. IMPLANT SUITE */}
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenImplantRowId(isImplantOpen ? null : row.id);
                                     setOpenEndoRowId(null);
                                     setOpenReRctRowId(null);
+                                    setOpenEmaxRowId(null);
                                     setOpenFileRetrievalRowId(null);
                                     setOpenCompositeDmeRowId(null);
                                     setOpenCustomModuleId(null);
                                   }}
-                                  className={`col-span-2 inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${hasImplantData ? "bg-sky-50 text-sky-800 border-sky-300 font-extrabold" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}
+                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${hasImplantData ? "bg-sky-50 text-sky-800 border-sky-300 font-extrabold" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}
                                 >
-                                  <span className="flex items-center gap-1 truncate">
-                                    <Wrench className="size-3 text-sky-600" />
-                                    {hasImplantData ? `Implant (${impList.length} Sites)` : "Implant Protocol"}
-                                  </span>
-                                  <ChevronDown className={`size-3 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
+                                  <span>{hasImplantData ? `Imp (${impList.length})` : "Implant"}</span>
+                                  <ChevronDown className={`size-2.5 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
                                 </button>
                               </div>
 
                               {/* DYNAMIC CUSTOM MODULES ROW */}
-                              <div className="flex flex-wrap gap-1 mt-1.5 w-48">
+                              <div className="flex flex-wrap gap-1 mt-1.5 w-52">
                                 {customModules.map(mod => (
                                   <button
                                     key={mod.id}
@@ -2593,22 +2618,23 @@ function WorkdoneClientOnly() {
                                         setOpenCustomModuleId({ rowId: row.id, moduleId: mod.id });
                                         setOpenEndoRowId(null);
                                         setOpenReRctRowId(null);
+                                        setOpenEmaxRowId(null);
                                         setOpenFileRetrievalRowId(null);
                                         setOpenCompositeDmeRowId(null);
                                         setOpenImplantRowId(null);
                                       }
                                     }}
-                                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition shadow-2xs cursor-pointer flex items-center gap-1 ${openCustomModuleId?.rowId === row.id && openCustomModuleId.moduleId === mod.id ? "bg-teal-700 text-white" : mod.badgeColor}`}
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold border transition shadow-2xs cursor-pointer flex items-center gap-0.5 ${openCustomModuleId?.rowId === row.id && openCustomModuleId.moduleId === mod.id ? "bg-teal-700 text-white" : mod.badgeColor}`}
                                   >
                                     <BookmarkPlus className="size-2.5" />
-                                    <span className="truncate max-w-[65px]">{mod.name}</span>
+                                    <span className="truncate max-w-[60px]">{mod.name}</span>
                                   </button>
                                 ))}
 
                                 <button
                                   type="button"
                                   onClick={() => setIsCreatingNewModule(true)}
-                                  className="px-2 py-0.5 rounded-lg text-[10px] font-bold border border-dashed border-indigo-300 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100 flex items-center gap-1 cursor-pointer"
+                                  className="px-1.5 py-0.5 rounded text-[9px] font-bold border border-dashed border-indigo-300 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100 flex items-center gap-0.5 cursor-pointer"
                                   title="Create a new custom clinical suite"
                                 >
                                   <Plus className="size-2.5" />
@@ -2617,7 +2643,7 @@ function WorkdoneClientOnly() {
                               </div>
 
                               {/* ---------------------------------------------------- */}
-                              {/* 1. ENDO MASTER SUITE POPUP (COMPLETE SEGMENTS)       */}
+                              {/* 1. ENDO MASTER SUITE POPUP                           */}
                               {/* ---------------------------------------------------- */}
                               {isEndoOpen && (
                                 <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-purple-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
@@ -2866,12 +2892,12 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
-                                    {/* 7. Interim & Temporary Dressing (NEW PLACEMENT) */}
+                                    {/* 7. Interim & Temporary Dressing */}
                                     <div className="bg-teal-50/50 p-2.5 rounded-xl border border-teal-200 space-y-1.5">
                                       <span className="text-[10px] font-extrabold text-teal-950 uppercase block">7. Intracanal / Temporary Dressing:</span>
                                       <div className="space-y-1">
                                         <div className="flex flex-wrap items-center gap-1">
-                                          <span className="text-[10px] font-bold text-teal-900 mr-1">Interim Dressing:</span>
+                                          <span className="text-[10px] font-bold text-teal-900 mr-1">Interim:</span>
                                           {["7 days", "15 days", "1 month"].map(period => {
                                             const phrase = `Interim Dressing: Aqueous Calcium Hydroxide Dressing given. Recalled after ${period}.`;
                                             const isSel = (row.procedureDone || "").includes(phrase);
@@ -2882,7 +2908,7 @@ function WorkdoneClientOnly() {
                                                 onClick={() => handleToggleDescriptionNote(row.id, phrase)}
                                                 className={`px-2 py-0.5 rounded border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
                                               >
-                                                {isSel ? "✓ " : "+ "}Aqueous Ca(OH)2 ({period})
+                                                {isSel ? "✓ " : "+ "}Ca(OH)2 ({period})
                                               </button>
                                             );
                                           })}
@@ -3146,12 +3172,11 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
-                                    {/* 4. Interim & Temporary Dressing in Re-RCT */}
                                     <div className="bg-teal-50/50 p-2.5 rounded-xl border border-teal-200 space-y-1.5">
                                       <span className="text-[10px] font-extrabold text-teal-950 uppercase block">4. Intracanal / Temporary Dressing:</span>
                                       <div className="space-y-1">
                                         <div className="flex flex-wrap items-center gap-1">
-                                          <span className="text-[10px] font-bold text-teal-900 mr-1">Interim Dressing:</span>
+                                          <span className="text-[10px] font-bold text-teal-900 mr-1">Interim:</span>
                                           {["7 days", "15 days", "1 month"].map(period => {
                                             const phrase = `Interim Dressing: Aqueous Calcium Hydroxide Dressing given. Recalled after ${period}.`;
                                             const isSel = (row.procedureDone || "").includes(phrase);
@@ -3185,7 +3210,6 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
-                                    {/* 5. Obturation & Sealer Options in Re-RCT */}
                                     <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
                                       <span className="text-[10px] font-extrabold text-purple-950 uppercase block">5. Obturation &amp; Sealer:</span>
                                       <div className="flex flex-wrap gap-1">
@@ -3220,7 +3244,6 @@ function WorkdoneClientOnly() {
                                           const isSel = (row.procedureDone || "").includes(text);
                                           return (
                                             <button
-                                              key="re_downpack"
                                               type="button"
                                               onClick={() => handleToggleDescriptionNote(row.id, text)}
                                               className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
@@ -3234,7 +3257,6 @@ function WorkdoneClientOnly() {
                                           const isSel = (row.procedureDone || "").includes(text);
                                           return (
                                             <button
-                                              key="re_mta"
                                               type="button"
                                               onClick={() => handleToggleDescriptionNote(row.id, text)}
                                               className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
@@ -3259,7 +3281,7 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
-                                    {/* Smart Switcher: Closes Re-RCT and elevates Endo Suite */}
+                                    {/* Smart Switcher */}
                                     <div className="pt-2 border-t border-indigo-100 flex items-center justify-between">
                                       <span className="text-[10px] font-bold text-slate-500">Need full canal prep &amp; instrumentation?</span>
                                       <button
@@ -3288,40 +3310,35 @@ function WorkdoneClientOnly() {
                               )}
 
                               {/* ---------------------------------------------------- */}
-                              {/* 3. BROKEN FILE RETRIEVAL SUITE (WITH ENDO SWITCHER)  */}
+                              {/* 3. EMAX (LiDiSi) ONLAY / VENEER BONDING SUITE        */}
                               {/* ---------------------------------------------------- */}
-                              {isFileRetOpen && (
-                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[520px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-rose-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
-                                  <div className="flex items-center justify-between border-b border-rose-100 pb-2">
+                              {openEmaxRowId === row.id && (
+                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-cyan-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                  <div className="flex items-center justify-between border-b border-cyan-100 pb-2">
                                     <div className="flex items-center gap-2">
-                                      <Scissors className="size-4 text-rose-600" />
-                                      <span className="font-extrabold text-xs text-rose-950 uppercase tracking-wider">
-                                        Broken File Retrieval Suite (Row #{idx + 1})
+                                      <Sparkles className="size-4 text-cyan-600" />
+                                      <span className="font-extrabold text-xs text-cyan-950 uppercase tracking-wider">
+                                        EMax (LiDiSi) Onlay / Veneer Bonding Suite (Row #{idx + 1})
                                       </span>
                                     </div>
-                                    <button type="button" onClick={() => setOpenFileRetrievalRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
+                                    <button type="button" onClick={() => setOpenEmaxRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
                                       <X className="size-4" />
                                     </button>
                                   </div>
 
                                   <div className="space-y-3 text-xs">
-                                    <div className="bg-rose-50/50 p-2.5 rounded-xl border border-rose-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-rose-900 uppercase block">1. Coronal Access &amp; Staging:</span>
+                                    {/* 1. Try-in & Isolation */}
+                                    <div className="bg-cyan-50/50 p-2.5 rounded-xl border border-cyan-100 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-cyan-950 uppercase block">1. Try-in &amp; Isolation:</span>
                                       <div className="flex flex-wrap gap-1">
-                                        {[
-                                          "Old Crown / Restoration Removed",
-                                          "GP Removed w/ H-Files / Rotary (w/ Solvent)",
-                                          "GP Removed (Without Solvent)",
-                                          "Canal coronal enlargement done",
-                                          "Modified GG Drills used to expose head of broken file"
-                                        ].map(t => {
+                                        {[...EMAX_TRY_IN, ...EMAX_ISOLATION].map(t => {
                                           const isSel = (row.procedureDone || "").includes(t);
                                           return (
                                             <button
                                               key={t}
                                               type="button"
                                               onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-rose-700 text-white border-rose-800 ring-2 ring-rose-300" : "bg-white border-rose-200 text-rose-900 hover:bg-rose-100"}`}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-cyan-700 text-white border-cyan-800 ring-2 ring-cyan-300" : "bg-white border-cyan-200 text-cyan-900 hover:bg-cyan-100"}`}
                                             >
                                               {isSel ? "✓ " : "+ "}{t}
                                             </button>
@@ -3330,20 +3347,38 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
+                                    {/* 2. Onlay / Veneer Restoration Surface Prep */}
+                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">2. Onlay / Veneer Surface Preparation (Intaglio):</span>
+                                      <div className="flex flex-wrap gap-1">
+                                        {EMAX_RESTORATION_PREP.map(t => {
+                                          const isSel = (row.procedureDone || "").includes(t);
+                                          return (
+                                            <button
+                                              key={t}
+                                              type="button"
+                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-slate-100"}`}
+                                            >
+                                              {isSel ? "✓ " : "+ "}{t}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+
+                                    {/* 3. Tooth Surface Preparation */}
                                     <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-blue-900 uppercase block">2. Irrigation &amp; Debris Clearance:</span>
+                                      <span className="text-[10px] font-extrabold text-blue-950 uppercase block">3. Tooth Surface Conditioning &amp; Bonding:</span>
                                       <div className="flex flex-wrap gap-1">
-                                        {[
-                                          "5% NaOCl + 17% EDTA + Saline Irrigation to clear debris",
-                                          "Discharge / Debris flushed out"
-                                        ].map(t => {
+                                        {EMAX_TOOTH_PREP.map(t => {
                                           const isSel = (row.procedureDone || "").includes(t);
                                           return (
                                             <button
                                               key={t}
                                               type="button"
                                               onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-900 hover:bg-blue-100"}`}
+                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-900 hover:bg-blue-50"}`}
                                             >
                                               {isSel ? "✓ " : "+ "}{t}
                                             </button>
@@ -3352,17 +3387,11 @@ function WorkdoneClientOnly() {
                                       </div>
                                     </div>
 
+                                    {/* 4. Resin Luting & Finishing */}
                                     <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-amber-950 uppercase block">3. Ultrasonic Loosening &amp; Retrieval:</span>
+                                      <span className="text-[10px] font-extrabold text-amber-950 uppercase block">4. Adhesive Luting, Cure &amp; Finishing:</span>
                                       <div className="flex flex-wrap gap-1">
-                                        {[
-                                          "Attempted to bypass broken file with manual #08 & #10 K-files",
-                                          "Ultrasonic tips used under DOM to loosen broken file segment",
-                                          "Broken file retrieval device (Loop / Extractor) engaged on exposed tip",
-                                          "Broken file successfully retrieved from canal",
-                                          "Confirmed with IOPA Radiograph",
-                                          "Routine Chemo-Mechanical Prep & Hermetic Obturation followed"
-                                        ].map(t => {
+                                        {EMAX_BONDING_FINISH.map(t => {
                                           const isSel = (row.procedureDone || "").includes(t);
                                           return (
                                             <button
@@ -3377,159 +3406,13 @@ function WorkdoneClientOnly() {
                                         })}
                                       </div>
                                     </div>
-
-                                    {/* Smart Switcher: Open Full Endo Suite after Retrieval */}
-                                    <div className="pt-2 border-t border-rose-100 flex items-center justify-between">
-                                      <span className="text-[10px] font-bold text-slate-500">File retrieved? Proceed to complete RCT:</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenFileRetrievalRowId(null);
-                                          setOpenEndoRowId(row.id);
-                                        }}
-                                        className="px-3 py-1 bg-purple-600 text-white rounded-lg font-bold text-[10px] hover:bg-purple-700 shadow-sm cursor-pointer"
-                                      >
-                                        Open Full Endo Suite →
-                                      </button>
-                                    </div>
                                   </div>
 
-                                  <div className="flex justify-end pt-2 border-t border-rose-100">
+                                  <div className="flex justify-end pt-2 border-t border-cyan-100">
                                     <button
                                       type="button"
-                                      onClick={() => setOpenFileRetrievalRowId(null)}
-                                      className="rounded-xl bg-rose-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer shadow-xs"
-                                    >
-                                      Done
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* ---------------------------------------------------- */}
-                              {/* 4. COMPOSITE & DME SUITE (ARRANGED LIKE ENDO)        */}
-                              {/* ---------------------------------------------------- */}
-                              {isCompDmeOpen && (
-                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[520px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-amber-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
-                                  <div className="flex items-center justify-between border-b border-amber-100 pb-2">
-                                    <div className="flex items-center gap-2">
-                                      <Sparkles className="size-4 text-amber-600" />
-                                      <span className="font-extrabold text-xs text-amber-950 uppercase tracking-wider">
-                                        Direct Composite &amp; DME Suite (Row #{idx + 1})
-                                      </span>
-                                    </div>
-                                    <button type="button" onClick={() => setOpenCompositeDmeRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
-                                      <X className="size-4" />
-                                    </button>
-                                  </div>
-
-                                  <div className="space-y-3 text-xs">
-                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">1. Excavation &amp; Disinfection:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {[
-                                          "Caries excavated under DOM magnification",
-                                          "Caries excavated under 3x Loupes magnification",
-                                          "Deep caries excavated with sharp spoon excavator",
-                                          "Cavity disinfected with 2% CHX solution",
-                                          "Pulp Capping with TheraCal LC",
-                                          "Pulp Capping with MTA"
-                                        ].map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-slate-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-emerald-950 uppercase block">2. Isolation &amp; DME Hemostasis:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {[
-                                          "Strict Rubber Dam Isolation applied",
-                                          "RF Cautery Gingivectomy for DME",
-                                          "AlCl3 Hemostatic Liquid Applied"
-                                        ].map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-300" : "bg-white border-emerald-200 text-emerald-900 hover:bg-emerald-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-amber-950 uppercase block">3. Matrixing &amp; Stratification:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {[
-                                          "Sectional Matrix Band + Anatomic Wedge + Teflon",
-                                          "Tofflemire + Custom SS Band",
-                                          "Palodent V3 Ring adapted",
-                                          "Purple Flow on Floor",
-                                          "3M Z350 XT Flow",
-                                          "GC EverX Flow",
-                                          "Shofu Bulkfill",
-                                          "3M Z350 XT A2B"
-                                        ].map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-amber-700 text-white border-amber-800 ring-2 ring-amber-300" : "bg-white border-amber-200 text-amber-900 hover:bg-amber-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">4. Occlusal Finishing:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {[
-                                          "High points checked with 40-micron articulating paper & relieved",
-                                          "Finishing and polishing completed",
-                                          "Post-operative instructions delivered"
-                                        ].map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-slate-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="flex justify-end pt-2 border-t border-amber-100">
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenCompositeDmeRowId(null)}
-                                      className="rounded-xl bg-amber-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer shadow-xs"
+                                      onClick={() => setOpenEmaxRowId(null)}
+                                      className="rounded-xl bg-cyan-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-cyan-700 cursor-pointer shadow-xs"
                                     >
                                       Done
                                     </button>
@@ -4024,63 +3907,35 @@ function WorkdoneClientOnly() {
                 </div>
               )}
 
-              {/* 1-CLICK DYNAMIC POST-OP WHATSAPP CARE INSTRUCTIONS DISPATCHER */}
-              <div className="rounded-2xl border-2 border-amber-400 bg-amber-50/80 p-4 shadow-sm space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="size-10 rounded-xl bg-amber-200 text-amber-800 flex items-center justify-center font-bold shadow-inner shrink-0">
-                      <FileText className="size-5" />
-                    </div>
-                    <div>
-                      <span className="font-extrabold text-amber-950 block text-sm flex items-center gap-2">
-                        <span>Post-Op Care Instructions &amp; Dispatcher</span>
-                        <Sparkles className="size-3.5 text-amber-600 animate-pulse" />
-                      </span>
-                      <span className="text-xs text-amber-800 font-medium">
-                        Dispatch pre-drafted instructions directly to the patient&apos;s WhatsApp with 1 click.
-                      </span>
-                    </div>
+              {/* CONCISE 1-CLICK POST-OP WHATSAPP DISPATCHER (NO TAB CONFLICTS) */}
+              <div className="rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
+                <div className="flex items-center gap-2">
+                  <div className="size-7 rounded-lg bg-amber-200 text-amber-900 flex items-center justify-center font-bold shrink-0">
+                    <FileText className="size-3.5" />
                   </div>
+                  <span className="font-extrabold text-amber-950 text-xs">Post-Op Care WhatsApp Dispatcher:</span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/80">
-                  <div className="inline-flex rounded-xl bg-white border border-amber-300 p-1 gap-1 shadow-2xs">
-                    {postOpTemplates.slice(0, 3).map(t => (
-                      <button
-                        key={t.key}
-                        type="button"
-                        onClick={() => setSelectedPostOpKey(t.key)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${selectedPostOpKey === t.key
-                          ? "bg-amber-600 text-white shadow-xs font-extrabold"
-                          : "text-amber-900 hover:bg-amber-50"
-                          }`}
-                      >
+                <div className="flex items-center gap-2 flex-wrap">
+                  <select
+                    value={selectedPostOpKey}
+                    onChange={(e) => setSelectedPostOpKey(e.target.value)}
+                    className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-900 outline-none shadow-2xs cursor-pointer max-w-[240px]"
+                  >
+                    {postOpTemplates.map(t => (
+                      <option key={t.key} value={t.key}>
                         {t.title}
-                      </button>
+                      </option>
                     ))}
-                    {postOpTemplates.length > 3 && (
-                      <select
-                        value={selectedPostOpKey}
-                        onChange={(e) => setSelectedPostOpKey(e.target.value)}
-                        className={`px-2 py-1.5 rounded-lg text-xs font-bold outline-none cursor-pointer border transition ${postOpTemplates.findIndex(t => t.key === selectedPostOpKey) >= 3
-                          ? "bg-amber-600 text-white border-amber-600"
-                          : "bg-white text-amber-900 border-amber-200 hover:bg-amber-50"
-                          }`}
-                      >
-                        <option value="" disabled>More Instructions...</option>
-                        {postOpTemplates.map(t => (
-                          <option key={t.key} value={t.key}>{t.title}</option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
+                  </select>
+
                   <button
                     type="button"
                     onClick={() => handleSendPostOpWhatsApp(selectedPostOpKey)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-xl shadow-sm hover:shadow transition-all cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-2xs cursor-pointer transition-all"
                   >
-                    <Share2 className="size-3.5" />
-                    <span>Send {postOpTemplates.find(t => t.key === selectedPostOpKey)?.title || "Instructions"} via WhatsApp</span>
+                    <Share2 className="size-3" />
+                    <span>Send via WhatsApp</span>
                   </button>
                 </div>
               </div>
