@@ -75,6 +75,7 @@ export function ConsentsPage() {
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
   const [isSaving, setIsSaving] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingConsentId, setEditingConsentId] = useState<string | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
