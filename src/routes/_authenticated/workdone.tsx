@@ -1530,7 +1530,7 @@ function WorkdoneClientOnly() {
                               onEdit={() => loadExistingWorkdoneIntoForm(record)}
                               onPrint={() => {
                                 setViewingRecord(record);
-                                setTimeout(() => window.print(), 200);
+                                setTimeout(() => window.print(), 500);
                               }}
                               onShare={() => {
                                 const patName = pat?.name || record.patientName || "Patient";
