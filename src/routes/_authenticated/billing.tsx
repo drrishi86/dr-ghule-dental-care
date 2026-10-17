@@ -56,6 +56,7 @@ import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 
 export const Route = createFileRoute("/_authenticated/billing")({
   component: BillingPageWrapper,
@@ -1445,21 +1446,20 @@ function BillingClientOnly() {
                       </td>
 
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                        <div className="inline-flex items-center gap-2">
                           {currentBalance > 0 && (
                             <button
                               type="button"
                               onClick={() => openFastCollectDrawer(bill)}
                               title={`Instant Collect ₹${currentBalance}`}
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-extrabold shadow-2xs transition flex items-center gap-1 cursor-pointer"
+                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-extrabold shadow-2xs transition flex items-center gap-1 cursor-pointer mr-1"
                             >
                               <HandCoins className="size-3" />
                               <span>Collect ₹{currentBalance}</span>
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => {
+                          <ActionSuiteButtons
+                            onView={() => {
                               setViewingBill({
                                 ...bill,
                                 paidAmount: totalActuallyPaid,
@@ -1467,22 +1467,17 @@ function BillingClientOnly() {
                                 receipts: (episodeReceipts && episodeReceipts.length > 0) ? episodeReceipts : (bill.receipts || []),
                               } as any);
                             }}
-                            title="View Bill & Receipts"
-                            className="p-1.5 rounded-lg text-blue-600 bg-blue-50 hover:bg-blue-100 transition cursor-pointer"
-                          >
-                            <Eye className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => loadExistingBillIntoForm(bill)}
-                            title="Update Ledger / Add Payment"
-                            className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                          >
-                            <Edit className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
+                            onEdit={() => loadExistingBillIntoForm(bill)}
+                            onPrint={() => {
+                              setViewingBill({
+                                ...bill,
+                                paidAmount: totalActuallyPaid,
+                                balanceDue: currentBalance,
+                                receipts: (episodeReceipts && episodeReceipts.length > 0) ? episodeReceipts : (bill.receipts || []),
+                              } as any);
+                              setTimeout(() => window.print(), 200);
+                            }}
+                            onShare={() => {
                               const safePatients = Array.isArray(patients) ? patients.filter(Boolean) : [];
                               let targetPat = safePatients.find(
                                 (p) => String(p.id) === String(bill.patientId) || 
@@ -1501,19 +1496,14 @@ function BillingClientOnly() {
                               setUniversalWaPatient(targetPat);
                               setIsUniversalWaOpen(true);
                             }}
-                            title="Open Centralized WhatsApp Dispatch Hub"
-                            className="p-1.5 rounded-lg text-emerald-600 bg-emerald-50 hover:bg-emerald-100 transition cursor-pointer shadow-2xs hover:scale-105"
-                          >
-                            <WhatsAppIcon className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
-                            title={isReceptionist ? "Deletion restricted to Dentist" : "Delete Bill"}
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
+                            onDelete={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
+                            viewTitle="View Bill &amp; Receipts"
+                            editTitle="Update Ledger / Add Payment"
+                            printTitle="Print Official Invoice / Receipt"
+                            shareTitle="Open WhatsApp Hub"
+                            deleteTitle="Delete Invoice"
+                            deleteDescription={`Deleting invoice #${bill.billNo || (bill as any).bill_no} is restricted to the clinic owner. Please enter administrator password:`}
+                          />
                         </div>
                       </td>
                     </tr>
