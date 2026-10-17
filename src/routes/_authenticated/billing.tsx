@@ -2159,63 +2159,163 @@ function BillingClientOnly() {
 
       {/* 6. MASTER BILL RECEIPT MODAL */}
       {viewingBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 print:p-0 print:static print:bg-white print:block">
-          <div id="printable-receipt-card" className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl print:shadow-none print:w-full print:max-w-none print:p-0">
-            <div className="text-center pb-4 border-b border-slate-200">
-              <h2 className="text-xl font-bold text-blue-700">Dr. Ghule Dental Care & Root Canal Centre</h2>
-              <p className="text-xs text-slate-500">Centre of Excellence for Microdentistry, Root Canal Treatment & Implants</p>
-              <p className="text-[11px] text-slate-400 mt-0.5">Beside Thorat Hospital, Tathagat Chowk, Ambajogai</p>
-            </div>
-            <div className="my-4 p-3 bg-slate-50 rounded-lg text-xs space-y-1">
-              <div className="flex justify-between font-bold">
-                <span>Patient: {(viewingBill as any).patientName || "N/A"}</span>
-                <span>Bill No: {(viewingBill as any).billNo || "N/A"}</span>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div
+            id="printable-slip-wrapper"
+            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
+              <div className="flex items-center gap-2">
+                <Receipt className="size-4 text-blue-600" />
+                <h3 className="text-sm font-bold text-slate-900">Treatment Invoice &amp; Payment Receipt</h3>
               </div>
-              <div className="flex justify-between text-slate-600">
-                <span>Reg ID: {(viewingBill as any).patientId || "N/A"}</span>
-                <span>Date: {(viewingBill as any).date || new Date().toLocaleDateString("en-GB")}</span>
-              </div>
-            </div>
-            <div className="border border-slate-200 rounded-lg overflow-hidden my-4">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
-                  <tr>
-                    <th className="p-2.5">Total Charges</th>
-                    <th className="p-2.5">Amount Paid</th>
-                    <th className="p-2.5">Balance Due</th>
-                    <th className="p-2.5">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr className="border-b border-slate-100 font-semibold">
-                    <td className="p-2.5">₹{(viewingBill as any).totalAmount || (viewingBill as any).totalCost || 0}</td>
-                    <td className="p-2.5 text-emerald-600">₹{(viewingBill as any).paidAmount || 0}</td>
-                    <td className="p-2.5 text-rose-600">₹{(viewingBill as any).balanceDue || 0}</td>
-                    <td className="p-2.5">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] bg-blue-50 text-blue-700 font-bold">
-                        {(viewingBill as any).status || "Recorded"}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div className="flex justify-end gap-2 mt-6 print:hidden">
               <button
                 type="button"
                 onClick={() => setViewingBill(null)}
-                className="px-4 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const pat = Array.isArray(patients)
+                ? patients.find((p) => p && String(p.id) === String(viewingBill.patientId))
+                : undefined;
+              const billItems = Array.isArray(viewingBill.items) ? viewingBill.items : [];
+              const billTot = Number(viewingBill.totalAmount || (viewingBill as any).totalCost || 0);
+              const paidTot = Number(viewingBill.paidAmount || 0);
+              const balDue = Number(viewingBill.balanceDue || 0);
+
+              return (
+                <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
+                  <ClinicLetterhead
+                    patient={{
+                      name: pat?.name || viewingBill.patientName,
+                      registrationId: pat?.registrationId || viewingBill.registrationId,
+                      age: pat?.age,
+                      gender: pat?.gender,
+                    }}
+                    issueDate={viewingBill.date || new Date().toISOString().split("T")[0]}
+                    episodeId={viewingBill.episodeId}
+                  />
+
+                  {/* Standardized 2-Line Header Matching Clinical Records & Workdone */}
+                  <div className="-mt-3 mb-2 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                    <span>OFFICIAL TREATMENT INVOICE &amp; RECEIPT</span>
+                    <span className="font-mono font-bold">BILL NO: {viewingBill.billNo || (viewingBill as any).bill_no}</span>
+                  </div>
+
+                  {/* Clean Itemized Services Table */}
+                  <div className="pt-1">
+                    <table
+                      className="w-full text-left text-[11px] border-collapse border border-slate-400"
+                      style={{ backgroundColor: "transparent" }}
+                    >
+                      <thead>
+                        <tr style={{ backgroundColor: "#ffffff" }}>
+                          <th className="p-1.5 text-center w-8 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>#</th>
+                          <th className="p-1.5 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>SERVICE / TREATMENT DESCRIPTION</th>
+                          <th className="p-1.5 w-28 text-center border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>PHASE</th>
+                          <th className="p-1.5 w-24 text-right border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>AMOUNT (₹)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="text-slate-900">
+                        {viewingBill.consultationFee ? (
+                          <tr style={{ backgroundColor: "#ffffff" }}>
+                            <td className="p-1.5 font-mono text-center text-slate-700 font-bold border border-slate-400">1</td>
+                            <td className="p-1.5 font-bold text-slate-900 border border-slate-400">Consultation &amp; Clinical Examination</td>
+                            <td className="p-1.5 text-center border border-slate-400 font-medium">Diagnostic</td>
+                            <td className="p-1.5 font-mono font-bold text-right border border-slate-400">₹{viewingBill.consultationFee}</td>
+                          </tr>
+                        ) : null}
+
+                        {viewingBill.iopaFee ? (
+                          <tr style={{ backgroundColor: "#ffffff" }}>
+                            <td className="p-1.5 font-mono text-center text-slate-700 font-bold border border-slate-400">
+                              {viewingBill.consultationFee ? 2 : 1}
+                            </td>
+                            <td className="p-1.5 font-bold text-slate-900 border border-slate-400">Digital Radiograph (IOPA X-Ray)</td>
+                            <td className="p-1.5 text-center border border-slate-400 font-medium">Diagnostic</td>
+                            <td className="p-1.5 font-mono font-bold text-right border border-slate-400">₹{viewingBill.iopaFee}</td>
+                          </tr>
+                        ) : null}
+
+                        {billItems.map((it: any, idx: number) => {
+                          const baseIdx = (viewingBill.consultationFee ? 1 : 0) + (viewingBill.iopaFee ? 1 : 0) + idx + 1;
+                          return (
+                            <tr key={it.id || idx} style={{ backgroundColor: "#ffffff" }}>
+                              <td className="p-1.5 font-mono text-center text-slate-700 font-bold border border-slate-400">{baseIdx}</td>
+                              <td className="p-1.5 font-bold text-slate-950 border border-slate-400">{it.treatmentName || it.treatment || "Dental Procedure"}</td>
+                              <td className="p-1.5 text-center border border-slate-400 font-medium">{it.phase || "Full Package"}</td>
+                              <td className="p-1.5 font-mono font-bold text-right border border-slate-400">₹{Number(it.cost || it.charges || 0)}</td>
+                            </tr>
+                          );
+                        })}
+
+                        {viewingBill.discount ? (
+                          <tr style={{ backgroundColor: "#ffffff" }}>
+                            <td colSpan={3} className="p-1.5 font-bold text-right border border-slate-400 text-rose-700">Special Clinic Concession / Discount:</td>
+                            <td className="p-1.5 font-mono font-bold text-right border border-slate-400 text-rose-700">- ₹{viewingBill.discount}</td>
+                          </tr>
+                        ) : null}
+                      </tbody>
+                    </table>
+
+                    {/* Summary Balance Statement */}
+                    <div className="mt-3 flex justify-end">
+                      <div className="w-64 border border-slate-400 text-[11px]">
+                        <div className="flex justify-between p-1.5 border-b border-slate-300 font-bold">
+                          <span>Total Billed Value:</span>
+                          <span className="font-mono">₹{billTot}</span>
+                        </div>
+                        <div className="flex justify-between p-1.5 border-b border-slate-300 text-emerald-800 font-bold">
+                          <span>Total Amount Paid:</span>
+                          <span className="font-mono">₹{paidTot}</span>
+                        </div>
+                        <div className="flex justify-between p-1.5 font-black text-slate-900 bg-transparent">
+                          <span>Balance Due:</span>
+                          <span className={`font-mono text-xs ${balDue > 0 ? "text-rose-700" : "text-emerald-700"}`}>
+                            {balDue > 0 ? `₹${balDue}` : "NIL (SETTLED)"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Doctor Signature & Stamp */}
+                  <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
+                    <div className="text-[10px] text-slate-500 italic">
+                      Exempted from GST under Healthcare Services (SAC 999312).
+                    </div>
+                    <div className="text-right">
+                      <p className="font-extrabold text-slate-900 text-xs">
+                        Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                      </p>
+                      <p className="text-[10px] text-slate-600 font-medium">
+                        Authorized Signature &amp; Stamp
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 no-print mt-4">
+              <button
+                type="button"
+                onClick={() => setViewingBill(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Close
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  window.print();
-                }}
-                className="px-4 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition shadow-xs cursor-pointer"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
               >
-                Print Receipt
+                <Printer className="size-3.5" />
+                Print Bill &amp; Receipt
               </button>
             </div>
           </div>
