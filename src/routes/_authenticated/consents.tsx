@@ -75,7 +75,7 @@ export function ConsentsPage() {
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
 
   const [isSaving, setIsSaving] = useState(false);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingConsentId, setEditingConsentId] = useState<string | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
@@ -123,7 +123,9 @@ export function ConsentsPage() {
   }, []);
 
   const handleOpenNewConsent = () => {
-    let lockedId = "";
+    setIsModalOpen(false);
+      setEditingConsentId(null);
+    let lockedId = "";``
     if (typeof window !== "undefined") {
       lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
     }
@@ -165,6 +167,42 @@ export function ConsentsPage() {
     setSelectedForm(PROCEDURE_FORMS[0]);
     setIsModalOpen(true);
     setTimeout(clearSignature, 100);
+  };
+
+  const handleEditConsent = (consent: ConsentRecord) => {
+    setEditingConsentId(consent.id);
+    setSelectedPatientId(consent.patientId);
+    setActivePatientId(consent.patientId);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", consent.patientId);
+    }
+    setCurrentEpisodeId(consent.episodeId || null);
+
+    const matchedForm = PROCEDURE_FORMS.find(
+      (f) => f.name === consent.procedureName || f.filename === consent.pdfFileName
+    );
+    if (matchedForm) {
+      setSelectedForm(matchedForm);
+    }
+
+    setIsModalOpen(true);
+
+    // जुनी स्वाक्षरी कॅनव्हासवर परत रेंडर करणे
+    if (consent.signatureData) {
+      setTimeout(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const img = new Image();
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          setHasSignature(true);
+        };
+        img.src = consent.signatureData;
+      }, 150);
+    }
   };
 
   useEffect(() => {
@@ -274,8 +312,9 @@ export function ConsentsPage() {
         return;
       }
       const signatureData = canvasRef.current.toDataURL("image/png");
+      const consentId = editingConsentId || `consent_${Date.now()}`;
       const newConsent: ConsentRecord = {
-        id: `consent_${Date.now()}`,
+        id: consentId,
         episodeId: currentEpisodeId || undefined,
         patientId: pat.id,
         patientName: pat.name,
@@ -285,6 +324,12 @@ export function ConsentsPage() {
         pdfFileName: selectedForm.filename,
         signatureData,
       };
+
+      const updatedList = [newConsent, ...consents.filter((c) => c.id !== consentId)];
+      setConsents(updatedList);
+      try {
+        localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(updatedList));
+      } catch (_) {}
 
       // १. स्थानिक मेमरी व LocalStorage त्वरित अपडेट करणे
       const updatedList = [newConsent, ...consents.filter((c) => c.id !== newConsent.id)];
@@ -502,6 +547,7 @@ export function ConsentsPage() {
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingConsent(consent)}
+                          onEdit={() => handleEditConsent(consent)}
                           onPrint={() => {
                             setViewingConsent(consent);
                             setTimeout(() => window.print(), 200);
@@ -512,6 +558,7 @@ export function ConsentsPage() {
                           canDelete={!isReceptionist}
                           deleteDescription={`Deleting legal consent record for ${consent.patientName} (${consent.procedureName}) is restricted to the clinic owner. Please enter administrator password:`}
                           viewTitle="View Signed Consent"
+                          editTitle="Edit / Re-sign Consent"
                           printTitle="Print Consent Certificate"
                           shareTitle="Share Consent Confirmation via WhatsApp"
                           deleteTitle="Delete Consent Record"
