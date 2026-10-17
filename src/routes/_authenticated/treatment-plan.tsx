@@ -1767,23 +1767,30 @@ function TreatmentPlanClientOnly() {
 
       {/* PRINTABLE SLIP / VIEW MODAL */}
       {viewingPlan && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3 no-print">
-              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-                <FlaskConical className="size-4 text-primary" />
-                Treatment Plan & Cost Estimation Slip
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <FlaskConical className="size-4 text-blue-600" />
+                Treatment Plan &amp; Cost Estimation Slip
               </h3>
-              <button onClick={() => setViewingPlan(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setViewingPlan(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+              >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div id="printable-slip-wrapper" className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4 shadow-xs">
+            <div
+              id="printable-slip-wrapper"
+              className="bg-white p-2 sm:p-4 space-y-3 print:p-0 print:border-none"
+            >
               {(() => {
                 const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
                 return (
-                  <>
+                  <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
                     <ClinicLetterhead
                       patient={{
                         name: pat?.name || viewingPlan.patientName,
@@ -1795,116 +1802,137 @@ function TreatmentPlanClientOnly() {
                       episodeId={viewingPlan.episodeId}
                     />
 
-                    <div className="space-y-4 pt-2">
+                    {/* Standardized 2-Line Header Matching Clinical Records & Workdone */}
+                    <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                      <span>TREATMENT PLAN &amp; COST ESTIMATION SLIP</span>
+                      <span className="font-mono font-bold">DATE: {viewingPlan.date}</span>
+                    </div>
+
+                    <div className="space-y-4 pt-1">
+                      {/* 1. Proposed Clinical Recommendation */}
                       <div className="space-y-1.5">
-                        <span className="font-bold text-[11px] text-slate-800 uppercase tracking-wider">
-                          1. Proposed Clinical Recommendation
+                        <span className="font-black text-[10.5px] text-slate-900 uppercase tracking-wider block">
+                          1. Proposed Clinical Recommendation Matrix
                         </span>
-                        <table className="w-full text-left border border-slate-300">
-                          <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-700 border-b border-slate-300">
-                            <tr>
-                              <th className="p-2 w-12 text-center">#</th>
-                              <th className="p-2 w-24">Tooth No.</th>
-                              <th className="p-2">Proposed Treatment</th>
-                              <th className="p-2 text-right">Fee (₹)</th>
+                        <table
+                          className="w-full text-left text-[11px] border-collapse border border-slate-400"
+                          style={{ backgroundColor: "#ffffff" }}
+                        >
+                          <thead>
+                            <tr style={{ backgroundColor: "#ffffff" }}>
+                              <th className="p-1.5 w-10 text-center border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>#</th>
+                              <th className="p-1.5 w-24 text-center border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>Tooth No.</th>
+                              <th className="p-1.5 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>Proposed Treatment Procedure</th>
+                              <th className="p-1.5 w-28 text-right border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>Standard Fee (₹)</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200 text-xs">
+                          <tbody className="text-slate-900">
                             {Array.isArray(viewingPlan.procedures) && viewingPlan.procedures.map((p, i) => (
-                              <tr key={i}>
-                                <td className="p-2 font-mono text-center text-slate-400">{i + 1}</td>
-                                <td className="p-2 font-mono font-bold text-slate-800">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
-                                <td className="p-2 font-semibold text-slate-900">{p.procedure}</td>
-                                <td className="p-2 font-mono text-right font-medium">₹{p.cost}</td>
+                              <tr key={i} style={{ backgroundColor: "#ffffff" }}>
+                                <td className="p-1.5 font-mono text-center text-slate-700 font-bold border border-slate-400">{i + 1}</td>
+                                <td className="p-1.5 font-mono font-bold text-center text-slate-900 border border-slate-400">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
+                                <td className="p-1.5 font-bold text-slate-900 border border-slate-400">{p.procedure}</td>
+                                <td className="p-1.5 font-mono font-bold text-right border border-slate-400">₹{p.cost}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
 
-                      <div className="space-y-1.5 pt-2 border-t border-slate-200">
-                        <span className="font-bold text-[11px] text-slate-900 uppercase tracking-wider">
-                          2. Patient Preferred &amp; Accepted Treatment
+                      {/* 2. Patient Preferred & Accepted Treatment */}
+                      <div className="space-y-1.5 pt-2">
+                        <span className="font-black text-[10.5px] text-slate-900 uppercase tracking-wider block">
+                          2. Patient Preferred &amp; Accepted Treatment Schedule
                         </span>
-                        <table className="w-full text-left border border-slate-300">
-                          <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-700 border-b border-slate-300">
-                            <tr>
-                              <th className="p-2 w-12 text-center">#</th>
-                              <th className="p-2 w-24">Tooth No.</th>
-                              <th className="p-2">Accepted Treatment</th>
-                              <th className="p-2 text-right">Agreed Charges (₹)</th>
+                        <table
+                          className="w-full text-left text-[11px] border-collapse border border-slate-400"
+                          style={{ backgroundColor: "#ffffff" }}
+                        >
+                          <thead>
+                            <tr style={{ backgroundColor: "#ffffff" }}>
+                              <th className="p-1.5 w-10 text-center border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>#</th>
+                              <th className="p-1.5 w-24 text-center border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>Tooth No.</th>
+                              <th className="p-1.5 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>Accepted Treatment Procedure</th>
+                              <th className="p-1.5 w-28 text-right border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>Agreed Fee (₹)</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-200 text-xs">
+                          <tbody className="text-slate-900">
                             {(viewingPlan.patientPreferredProcedures || viewingPlan.procedures).map((p, i) => (
-                              <tr key={i}>
-                                <td className="p-2 font-mono text-center text-slate-500 font-bold">{i + 1}</td>
-                                <td className="p-2 font-mono font-bold text-slate-900">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
-                                <td className="p-2 font-semibold text-slate-900">{p.procedure}</td>
-                                <td className="p-2 font-mono text-right font-bold">₹{p.cost}</td>
+                              <tr key={i} style={{ backgroundColor: "#ffffff" }}>
+                                <td className="p-1.5 font-mono text-center text-slate-700 font-bold border border-slate-400">{i + 1}</td>
+                                <td className="p-1.5 font-mono font-bold text-center text-slate-900 border border-slate-400">{p.toothNo ? `#${p.toothNo}` : "—"}</td>
+                                <td className="p-1.5 font-bold text-slate-950 border border-slate-400">{p.procedure}</td>
+                                <td className="p-1.5 font-mono font-bold text-right border border-slate-400">₹{p.cost}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
 
-                      <div className="space-y-1 text-right text-xs pt-2 border-t border-slate-300">
-                        <p>
-                          <span className="text-slate-500">Accepted Total:</span>{" "}
-                          <span className="font-mono font-bold">
-                            ₹{viewingPlan.patientPreferredEstimatedTotal ?? viewingPlan.estimatedTotal}
-                          </span>
-                        </p>
-                        {(viewingPlan.patientPreferredDiscount ?? viewingPlan.discount) > 0 && (
-                          <p>
-                            <span className="text-slate-500">Discount Applied:</span>{" "}
-                            <span className="font-mono text-rose-600 font-bold">
-                              -₹{viewingPlan.patientPreferredDiscount ?? viewingPlan.discount}
+                      {/* Summary Cost Statement */}
+                      <div className="mt-3 flex justify-end">
+                        <div className="w-64 border border-slate-400 text-[11px]">
+                          <div className="flex justify-between p-1.5 border-b border-slate-300 font-bold">
+                            <span>Accepted Subtotal:</span>
+                            <span className="font-mono">
+                              ₹{viewingPlan.patientPreferredEstimatedTotal ?? viewingPlan.estimatedTotal}
                             </span>
-                          </p>
-                        )}
-                        <p className="font-bold text-sm">
-                          <span className="text-slate-900">Final Treatment Payable:</span>{" "}
-                          <span className="font-mono text-slate-900 font-black text-base">
-                            ₹{viewingPlan.patientPreferredFinalCost ?? viewingPlan.finalTreatmentCost}
-                          </span>
-                        </p>
+                          </div>
+                          {(viewingPlan.patientPreferredDiscount ?? viewingPlan.discount) > 0 && (
+                            <div className="flex justify-between p-1.5 border-b border-slate-300 text-rose-700 font-bold">
+                              <span>Special Concession / Discount:</span>
+                              <span className="font-mono">
+                                -₹{viewingPlan.patientPreferredDiscount ?? viewingPlan.discount}
+                              </span>
+                            </div>
+                          )}
+                          <div className="flex justify-between p-1.5 font-black text-slate-900 bg-transparent">
+                            <span>Final Estimated Payable:</span>
+                            <span className="font-mono text-xs font-black">
+                              ₹{viewingPlan.patientPreferredFinalCost ?? viewingPlan.finalTreatmentCost}
+                            </span>
+                          </div>
+                        </div>
                       </div>
                     </div>
 
-                    <div className="pt-6 border-t border-slate-200 flex items-end justify-between text-xs">
-                      <div className="text-[9px] text-slate-400 font-mono">
-                        Printed on {new Date().toLocaleDateString("en-IN")}
+                    {/* Patient & Doctor Signatures */}
+                    <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
+                      <div className="text-left">
+                        <div className="h-10 border-b border-slate-400 w-40 mb-1" />
+                        <p className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                          Patient / Guardian Acceptance
+                        </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-6">
-                          Doctor's Signature
-                        </p>
                         <p className="font-extrabold text-slate-900 text-xs">
                           Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
                         </p>
+                        <p className="text-[10px] text-slate-600 font-medium">
+                          Authorized Clinic Stamp &amp; Attestation
+                        </p>
                       </div>
                     </div>
-                  </>
+                  </div>
                 );
               })()}
             </div>
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-border no-print">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 no-print mt-4">
               <button
                 type="button"
                 onClick={() => setViewingPlan(null)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Close
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
               >
                 <Printer className="size-3.5" />
-                Print Estimate
+                Print Estimate Slip
               </button>
             </div>
           </div>
