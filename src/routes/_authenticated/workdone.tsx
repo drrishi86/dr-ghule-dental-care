@@ -1159,6 +1159,7 @@ function WorkdoneClientOnly() {
   const handleUpdateEndoField = (rowId: string, field: keyof EndoDetails, value: any) => { setWorkLogRows(workLogRows.map((r) => { if (r.id === rowId) { const currentEndo = r.endo || {}; return { ...r, endo: { ...currentEndo, [field]: value } }; } return r; })); };
 
   // Toggle Clinical Text directly into the main workdone description box (Add if absent, Remove if present)
+  // Toggle Clinical Text & Auto-scroll textarea to bottom so latest entry is always visible
   const handleToggleDescriptionNote = (rowId: string, textToToggle: string) => {
     setWorkLogRows(workLogRows.map(r => {
       if (r.id === rowId) {
@@ -1168,12 +1169,21 @@ function WorkdoneClientOnly() {
         
         let updatedLines: string[];
         if (lines.includes(bulletItem) || lines.includes(clean)) {
-          // Deselect: आधीपासून असेल तर काढून टाका
           updatedLines = lines.filter(l => l !== bulletItem && l !== clean);
         } else {
-          // Select: नवीन जोडा
           updatedLines = [...lines, bulletItem];
         }
+        
+        // Auto-scroll textarea after state update
+        setTimeout(() => {
+          const textareas = document.querySelectorAll("textarea");
+          textareas.forEach(ta => {
+            if (ta.placeholder?.includes("Access opening")) {
+              ta.scrollTop = ta.scrollHeight;
+            }
+          });
+        }, 50);
+
         return { ...r, procedureDone: updatedLines.join("\n") };
       }
       return r;
@@ -1943,37 +1953,65 @@ function WorkdoneClientOnly() {
                         </div>
                         <div className="space-y-2.5 col-span-1">
                           <div>
-                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">Instructions &amp; Notes</label>
-                            <div className="flex flex-wrap gap-1.5 mb-1.5 max-h-12 overflow-y-auto">
-                              {labInstructionsList.map((inst) => (
-                                <span
-                                  key={inst}
-                                  onClick={() => handleUpdateLabRow(row._tempId, "labNotes", row.labNotes ? `${row.labNotes}, ${inst}` : inst)}
-                                  className="text-[9px] bg-slate-200/60 hover:bg-indigo-100 px-1.5 py-0.5 rounded-full cursor-pointer flex items-center gap-1 font-semibold text-slate-700 transition"
-                                >
-                                  {inst}
-                                  <X
-                                    size={10}
-                                    className="text-rose-500 hover:text-rose-700"
-                                    onClick={(e) => { e.stopPropagation(); handleRemoveCustomInstruction(inst); }}
-                                  />
-                                </span>
-                              ))}
-                              <span
+                            <div className="flex items-center justify-between mb-1.5">
+                              <label className="block text-[10px] font-bold uppercase text-slate-700">
+                                Instructions &amp; Presets (Click to Add/Remove):
+                              </label>
+                              <button
+                                type="button"
                                 onClick={() => {
-                                  const val = prompt("Add new custom instruction preset:");
+                                  const val = prompt("Enter new custom lab instruction preset:");
                                   if (val) handleAddCustomInstruction(val);
                                 }}
-                                className="text-[9px] bg-indigo-50 text-indigo-600 px-1.5 py-0.5 rounded-full cursor-pointer font-bold border border-indigo-200"
+                                className="text-[10px] font-extrabold text-indigo-600 hover:underline cursor-pointer"
                               >
-                                + Add New
-                              </span>
+                                + Add Preset
+                              </button>
                             </div>
+                            
+                            {/* Toggleable Pills with Visual Color Change (Endo Style) */}
+                            <div className="flex flex-wrap gap-1.5 mb-2 max-h-24 overflow-y-auto p-1.5 bg-slate-50 rounded-xl border border-slate-200">
+                              {labInstructionsList.map((inst) => {
+                                const isSelected = (row.labNotes || "").includes(inst);
+                                return (
+                                  <button
+                                    key={inst}
+                                    type="button"
+                                    onClick={() => {
+                                      const currentNotes = (row.labNotes || "").split(", ").map(s => s.trim()).filter(Boolean);
+                                      let updated: string[];
+                                      if (currentNotes.includes(inst)) {
+                                        updated = currentNotes.filter(s => s !== inst);
+                                      } else {
+                                        updated = [...currentNotes, inst];
+                                      }
+                                      handleUpdateLabRow(row._tempId, "labNotes", updated.join(", "));
+                                    }}
+                                    onContextMenu={(e) => {
+                                      e.preventDefault();
+                                      if (confirm(`Do you want to permanently delete preset "${inst}" from list?`)) {
+                                        handleRemoveCustomInstruction(inst);
+                                      }
+                                    }}
+                                    title="Click to toggle note in box | Right-click to delete preset"
+                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition shadow-2xs flex items-center gap-1 cursor-pointer ${
+                                      isSelected
+                                        ? "bg-indigo-600 text-white border border-indigo-700 ring-2 ring-indigo-300"
+                                        : "bg-white text-slate-700 border border-slate-200 hover:bg-indigo-50 hover:text-indigo-900"
+                                    }`}
+                                  >
+                                    <span>{isSelected ? "✓" : "+"}</span>
+                                    <span>{inst}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            
                             <textarea
-                              placeholder="e.g. Custom notes..."
+                              placeholder="Instructions auto-populate here on clicking above pills, or type custom notes..."
                               value={row.labNotes}
                               onChange={(e) => handleUpdateLabRow(row._tempId, "labNotes", e.target.value)}
-                              className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-1.5 text-[11px] outline-none focus:border-indigo-600 focus:bg-white shadow-inner font-medium resize-none h-16"
+                              className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-[11px] outline-none focus:border-indigo-600 shadow-inner font-medium resize-y min-h-[70px]"
                             />
                           </div>
                         </div>
