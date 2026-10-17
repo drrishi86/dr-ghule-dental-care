@@ -3608,7 +3608,7 @@ function WorkdoneClientOnly() {
                     <strong className="text-slate-900 font-bold block mb-1">
                       Procedure Performed &amp; Clinical Notes:
                     </strong>
-                    <div className="p-3 border border-slate-300 rounded-lg whitespace-pre-wrap leading-relaxed font-medium bg-transparent text-slate-900"> whitespace-pre-wrap leading-relaxed font-medium">
+                    <div className="p-3 border border-slate-300 rounded-lg whitespace-pre-wrap leading-relaxed font-medium bg-transparent text-slate-900">
                       {viewingRecord.procedureDone || "—"}
                     </div>
                   </div>
