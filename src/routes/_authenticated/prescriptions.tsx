@@ -1817,102 +1817,118 @@ export function PrescriptionsPage() {
 
       {/* 5. VIEW / PRINTABLE RX SLIP MODAL */}
       {viewingRx && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
-            <div className="flex items-center justify-between border-b border-border pb-3 no-print">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div
+            id="printable-slip-wrapper"
+            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
               <div className="flex items-center gap-2">
                 <Pill className="size-4 text-primary" />
                 <h3 className="text-sm font-bold text-foreground">Clinic Prescription Slip</h3>
               </div>
-              <button onClick={() => setViewingRx(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
+              <button
+                type="button"
+                onClick={() => setViewingRx(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+              >
                 <X className="size-4" />
               </button>
             </div>
 
-            <div id="printable-slip-wrapper" className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 space-y-4 shadow-xs">
-              {(() => {
-                const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
-                return (
-                  <>
-                    <ClinicLetterhead
-                      patient={{
-                        name: pat?.name || viewingRx.patientName,
-                        registrationId: pat?.registrationId || viewingRx.registrationId,
-                        age: pat?.age,
-                        gender: pat?.gender,
-                      }}
-                      issueDate={viewingRx.date}
-                      episodeId={viewingRx.episodeId}
-                    />
+            {(() => {
+              const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
+              return (
+                <div className="space-y-4">
+                  <ClinicLetterhead
+                    patient={{
+                      name: pat?.name || viewingRx.patientName,
+                      registrationId: pat?.registrationId || viewingRx.registrationId,
+                      age: pat?.age,
+                      gender: pat?.gender,
+                    }}
+                    issueDate={viewingRx.date}
+                    episodeId={viewingRx.episodeId}
+                  />
 
-                    <div className="space-y-3 pt-2">
-                      <div className="text-base font-extrabold text-slate-900">℞</div>
-                      <table className="w-full text-left text-xs border border-slate-300">
-                        <thead className="bg-slate-50 border-b border-slate-300 text-[10px] font-bold text-slate-700 uppercase">
-                          <tr>
-                            <th className="p-2 text-center w-8">#</th>
-                            <th className="p-2 w-20">Type</th>
-                            <th className="p-2">Medication</th>
-                            <th className="p-2 w-24">Single Dose</th>
-                            <th className="p-2 w-20">Frequency</th>
-                            <th className="p-2 w-20">Timing</th>
-                            <th className="p-2 w-20">Duration</th>
-                            <th className="p-2">Instructions</th>
+                  <div className="space-y-3 pt-1">
+                    <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1">
+                      <span className="text-lg font-serif font-black text-slate-900">℞</span>
+                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-700">
+                        Medical Prescription
+                      </span>
+                    </div>
+
+                    <table className="w-full text-left text-xs border border-slate-300">
+                      <thead className="bg-transparent border-b border-slate-900 text-[10px] font-extrabold text-slate-900 uppercase">
+                        <tr>
+                          <th className="p-2 text-center w-8">#</th>
+                          <th className="p-2 w-20">Type</th>
+                          <th className="p-2">Medication</th>
+                          <th className="p-2 w-24">Single Dose</th>
+                          <th className="p-2 w-20">Frequency</th>
+                          <th className="p-2 w-20">Timing</th>
+                          <th className="p-2 w-20">Duration</th>
+                          <th className="p-2">Instructions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 text-slate-900">
+                        {viewingRx.items?.map((it, idx) => (
+                          <tr key={idx}>
+                            <td className="p-2 font-mono text-center text-slate-600 font-bold">{idx + 1}</td>
+                            <td className="p-2 font-bold text-slate-900">{it.type || "Tablet"}</td>
+                            <td className="p-2 text-slate-900 font-bold">{it.medicineName}</td>
+                            <td className="p-2 font-mono font-semibold">{it.dosage || "—"}</td>
+                            <td className="p-2 font-mono font-black text-slate-900">{it.frequency}</td>
+                            <td className="p-2 font-semibold text-slate-900">{(it as any).timing || "—"}</td>
+                            <td className="p-2 font-semibold text-slate-900">{it.duration}</td>
+                            <td className="p-2 text-slate-800 font-medium">{it.instructions || "—"}</td>
                           </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-200">
-                          {viewingRx.items?.map((it, idx) => (
-                            <tr key={idx}>
-                              <td className="p-2 font-mono text-center text-slate-500 font-bold">{idx + 1}</td>
-                              <td className="p-2 font-bold text-slate-800">{it.type || "Tablet"}</td>
-                              <td className="p-2 text-slate-900 font-bold">{it.medicineName}</td>
-                              <td className="p-2 font-mono font-semibold">{it.dosage || "—"}</td>
-                              <td className="p-2 font-mono font-bold text-slate-900">{it.frequency}</td>
-                              <td className="p-2 font-semibold text-slate-800">{(it as any).timing || "—"}</td>
-                              <td className="p-2 font-semibold text-slate-800">{it.duration}</td>
-                              <td className="p-2 text-slate-600">{it.instructions || "—"}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      {viewingRx.instructions && (
-                        <p className="pt-2 text-xs"><strong className="text-slate-700">General / Special Advice:</strong> {viewingRx.instructions}</p>
-                      )}
-                      {viewingRx.nextVisit && (
-                        <p className="text-xs font-semibold"><strong className="text-slate-700">Recall / Next Review:</strong> {viewingRx.nextVisit}</p>
-                      )}
-                    </div>
+                        ))}
+                      </tbody>
+                    </table>
 
-                    <div className="pt-6 border-t border-slate-200 flex items-end justify-between text-xs">
-                      <div className="text-[9px] text-slate-400 font-mono">
-                        Printed on {new Date().toLocaleDateString("en-IN")}
+                    {viewingRx.instructions && (
+                      <div className="pt-2 text-xs text-slate-900">
+                        <strong className="text-slate-950 font-bold">General / Special Advice:</strong>{" "}
+                        <span className="font-medium">{viewingRx.instructions}</span>
                       </div>
-                      <div className="text-right">
-                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-6">
-                          Doctor's Signature
-                        </p>
-                        <p className="font-extrabold text-slate-900 text-xs">
-                          Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
-                        </p>
-                      </div>
-                    </div>
-                  </>
-                );
-              })()}
-            </div>
+                    )}
 
-            <div className="flex justify-end gap-2 pt-2 border-t border-border no-print">
+                    {viewingRx.nextVisit && (
+                      <div className="text-xs font-semibold text-slate-900">
+                        <strong className="text-slate-950 font-bold">Recall / Next Review:</strong>{" "}
+                        <span className="font-mono font-bold text-indigo-900">{viewingRx.nextVisit}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-8 border-t border-slate-300 flex items-end justify-end text-xs mt-6">
+                    <div className="text-right">
+                      <p className="font-extrabold text-slate-900 text-xs">
+                        Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                      </p>
+                      <p className="text-[10px] text-slate-600 font-medium">
+                        Authorized Signature &amp; Stamp
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 no-print">
               <button
                 type="button"
                 onClick={() => setViewingRx(null)}
-                className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
                 Close
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
               >
                 <Printer className="size-3.5" />
                 Print Rx
