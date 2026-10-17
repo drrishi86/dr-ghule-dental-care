@@ -1820,7 +1820,7 @@ export function PrescriptionsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
           <div
             id="printable-slip-wrapper"
-            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-2 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
               <div className="flex items-center gap-2">
@@ -1839,7 +1839,7 @@ export function PrescriptionsPage() {
             {(() => {
               const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
               return (
-                <div className="space-y-1.5 print:space-y-1 print:px-6">
+                <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
                   <ClinicLetterhead
                     patient={{
                       name: pat?.name || viewingRx.patientName,
@@ -1851,60 +1851,63 @@ export function PrescriptionsPage() {
                     episodeId={viewingRx.episodeId}
                   />
 
-                  {/* Standardized Title Bar */}
-                  <div className="py-0.5 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-white">
+                  {/* वरची रिकामी जागा बंद करण्यासाठी -mt-4 ने थेट वर खेचले आहे */}
+                  <div className="-mt-3 mb-1 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent">
                     MEDICAL PRESCRIPTION
                   </div>
 
-                  <div className="space-y-1 pt-0">
-                    <div className="text-sm font-serif font-black text-slate-900 leading-none">℞</div>
+                  <div className="pt-0">
+                    <div className="text-xs font-serif font-black text-slate-900 leading-none mb-1">℞</div>
 
-                    {/* Compact White-Header Table with Margins for Punching */}
-                    <table className="w-full text-left text-xs border border-slate-400 bg-white">
-                      <thead className="bg-white border-b border-slate-900 text-[10px] font-black text-slate-900 uppercase">
-                        <tr>
-                          <th className="p-1.5 text-center w-7 border-r border-slate-300 bg-white">#</th>
-                          <th className="p-1.5 w-16 border-r border-slate-300 bg-white">Type</th>
-                          <th className="p-1.5 border-r border-slate-300 bg-white">Medication</th>
-                          <th className="p-1.5 w-20 border-r border-slate-300 bg-white">Dose</th>
-                          <th className="p-1.5 w-16 text-center border-r border-slate-300 bg-white">Freq</th>
-                          <th className="p-1.5 w-16 text-center border-r border-slate-300 bg-white">Timing</th>
-                          <th className="p-1.5 w-16 text-center border-r border-slate-300 bg-white">Duration</th>
-                          <th className="p-1.5 bg-white">Instructions</th>
+                    {/* कॉम्पॅक्ट टेबल: कोणत्याही ग्रे शेडशिवाय (Pure White) आणि पंचिंगसाठी समास */}
+                    <table 
+                      className="w-full text-left text-[11px] border-collapse border border-slate-400"
+                      style={{ backgroundColor: "transparent" }}
+                    >
+                      <thead>
+                        <tr style={{ backgroundColor: "#ffffff" }}>
+                          <th className="p-1 text-center w-6 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>#</th>
+                          <th className="p-1 w-14 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>TYPE</th>
+                          <th className="p-1 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>MEDICATION</th>
+                          <th className="p-1 w-16 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>DOSE</th>
+                          <th className="p-1 w-14 text-center border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>FREQ</th>
+                          <th className="p-1 w-14 text-center border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>TIMING</th>
+                          <th className="p-1 w-14 text-center border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>DURATION</th>
+                          <th className="p-1 border border-slate-400 font-black text-slate-900" style={{ backgroundColor: "#ffffff" }}>INSTRUCTIONS</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-300 text-slate-900 bg-white">
+                      <tbody className="text-slate-900">
                         {viewingRx.items?.map((it, idx) => (
-                          <tr key={idx} className="bg-white">
-                            <td className="p-1.5 font-mono text-center text-slate-700 font-bold border-r border-slate-300 bg-white">{idx + 1}</td>
-                            <td className="p-1.5 font-bold text-slate-900 border-r border-slate-300 bg-white">{it.type || "Tablet"}</td>
-                            <td className="p-1.5 text-slate-950 font-bold border-r border-slate-300 bg-white">{it.medicineName}</td>
-                            <td className="p-1.5 font-mono font-semibold text-slate-900 border-r border-slate-300 bg-white">{it.dosage || "—"}</td>
-                            <td className="p-1.5 font-mono font-black text-center text-slate-900 border-r border-slate-300 bg-white">{it.frequency}</td>
-                            <td className="p-1.5 font-medium text-center text-slate-900 border-r border-slate-300 bg-white">{(it as any).timing || "—"}</td>
-                            <td className="p-1.5 font-semibold text-center text-slate-900 border-r border-slate-300 bg-white">{it.duration}</td>
-                            <td className="p-1.5 text-slate-800 font-medium bg-white">{it.instructions || "—"}</td>
+                          <tr key={idx} style={{ backgroundColor: "#ffffff" }}>
+                            <td className="p-1 font-mono text-center text-slate-700 font-bold border border-slate-400">{idx + 1}</td>
+                            <td className="p-1 font-bold text-slate-900 border border-slate-400">{it.type || "Tablet"}</td>
+                            <td className="p-1 text-slate-950 font-bold border border-slate-400">{it.medicineName}</td>
+                            <td className="p-1 font-mono font-semibold text-slate-900 border border-slate-400">{it.dosage || "—"}</td>
+                            <td className="p-1 font-mono font-black text-center text-slate-900 border border-slate-400">{it.frequency}</td>
+                            <td className="p-1 font-medium text-center text-slate-900 border border-slate-400">{(it as any).timing || "—"}</td>
+                            <td className="p-1 font-semibold text-center text-slate-900 border border-slate-400">{it.duration}</td>
+                            <td className="p-1 text-slate-800 font-medium border border-slate-400">{it.instructions || "—"}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
 
                     {viewingRx.instructions && (
-                      <div className="pt-1 text-xs text-slate-900">
+                      <div className="pt-1 text-[11px] text-slate-900">
                         <strong className="text-slate-950 font-bold">General / Special Advice:</strong>{" "}
                         <span className="font-medium">{viewingRx.instructions}</span>
                       </div>
                     )}
 
                     {viewingRx.nextVisit && (
-                      <div className="text-xs font-semibold text-slate-900">
+                      <div className="text-[11px] font-semibold text-slate-900 pt-0.5">
                         <strong className="text-slate-950 font-bold">Recall / Next Review:</strong>{" "}
                         <span className="font-mono font-bold text-indigo-900">{viewingRx.nextVisit}</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="pt-8 border-t border-slate-300 flex items-end justify-end text-xs mt-4">
+                  <div className="pt-6 border-t border-slate-300 flex items-end justify-end text-xs mt-4">
                     <div className="text-right">
                       <p className="font-extrabold text-slate-900 text-xs">
                         Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
