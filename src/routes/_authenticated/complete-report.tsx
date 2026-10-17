@@ -614,296 +614,311 @@ export function CompleteReportPage() {
             {/* Printable Dossier Sheet */}
             <div
               id="printable-dossier"
-              className="rounded-2xl border border-border/80 bg-background p-6 space-y-6 shadow-xs [text-decoration:none] print:border-none print:p-2 print:shadow-none"
+              className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-xs print:border-none print:p-0 print:shadow-none print:w-full"
             >
-              <ClinicLetterhead />
-              <div className="bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-800 flex justify-between items-center print:border-slate-400">
-                <span>
-                  📂 File Scope: {currentEpisodeId
-                    ? `Episode Case: ${episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}`
-                    : "Complete Consolidated Clinical History (All Visits)"}
-                </span>
-                {currentEpisodeId && (
-                  <span className="font-mono text-[10px] text-slate-500 font-bold">{currentEpisodeId}</span>
+              <div style={{ maxWidth: "190mm", margin: "0 auto", padding: "0 4mm" }} className="text-slate-900 leading-normal">
+                <ClinicLetterhead
+                  patient={{
+                    name: viewingPatient.name,
+                    registrationId: viewingPatient.registrationId,
+                    age: viewingPatient.age,
+                    gender: viewingPatient.gender,
+                  }}
+                  issueDate={new Date().toISOString().split("T")[0]}
+                  episodeId={currentEpisodeId || undefined}
+                />
+
+                {/* Standardized 2-Line Header Matching All Modules */}
+                <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                  <span>COMPREHENSIVE PATIENT MEDICAL DOSSIER &amp; CLINICAL ARCHIVE</span>
+                  <span className="font-mono font-bold">DATE: {new Date().toLocaleDateString("en-IN")}</span>
+                </div>
+
+                {/* File Scope Banner */}
+                <div className="border border-slate-400 px-3 py-1.5 text-xs font-bold text-slate-900 flex justify-between items-center mb-3 bg-white">
+                  <span>
+                    📂 File Scope: {currentEpisodeId
+                      ? `Episode Case: ${episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}`
+                      : "Complete Consolidated Clinical History (All Encounters)"}
+                  </span>
+                  {currentEpisodeId && (
+                    <span className="font-mono text-[10px] text-slate-600 font-bold">{currentEpisodeId}</span>
+                  )}
+                </div>
+
+                {/* 1. Demographics Section */}
+                {printConfig.demographics && (
+                  <div className="border border-slate-400 p-3 bg-white space-y-2 mb-3">
+                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                      <User className="size-3.5" />
+                      1. Patient Registration &amp; Demographic Profile
+                    </h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                      <p><span className="text-slate-500">Reg ID:</span> <strong className="font-mono font-bold text-slate-900">{viewingPatient.registrationId}</strong></p>
+                      <p><span className="text-slate-500">Patient Name:</span> <strong className="font-bold text-slate-900">{viewingPatient.name}</strong></p>
+                      <p><span className="text-slate-500">Mobile:</span> <span className="font-mono font-semibold">{viewingPatient.mobile}</span></p>
+                      <p><span className="text-slate-500">Age / Gender:</span> {viewingPatient.age} yrs · {viewingPatient.gender}</p>
+                      {viewingPatient.address && (
+                        <p className="col-span-2"><span className="text-slate-500">Address:</span> {viewingPatient.address}</p>
+                      )}
+                      {viewingPatient.referredBy && (
+                        <p className="col-span-2">
+                          <span className="text-slate-500">Referred By:</span> {viewingPatient.referredBy} {viewingPatient.doctorName ? `(Dr. ${viewingPatient.doctorName})` : ""}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 )}
-              </div>
 
-              {/* 1. Demographics Section */}
-              {printConfig.demographics && (
-                <div className="rounded-2xl border border-slate-200 p-4 bg-slate-50/60 space-y-2.5 shadow-2xs">
-                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
-                    <User className="size-3.5" />
-                    Patient Registration Details
-                  </h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                    <p><span className="text-muted-foreground">Reg ID:</span> <strong className="font-mono font-bold text-primary">{viewingPatient.registrationId}</strong></p>
-                    <p><span className="text-muted-foreground">Patient Name:</span> <strong className="font-bold text-slate-900">{viewingPatient.name}</strong></p>
-                    <p><span className="text-muted-foreground">Mobile:</span> <span className="font-mono font-medium">{viewingPatient.mobile}</span></p>
-                    <p><span className="text-muted-foreground">Age / Gender:</span> {viewingPatient.age} yrs · {viewingPatient.gender}</p>
-                    {viewingPatient.address && (
-                      <p className="col-span-2"><span className="text-muted-foreground">Address:</span> {viewingPatient.address}</p>
-                    )}
-                    {viewingPatient.referredBy && (
-                      <p className="col-span-2">
-                        <span className="text-muted-foreground">Referred By:</span> {viewingPatient.referredBy} {viewingPatient.doctorName ? `(Dr. ${viewingPatient.doctorName})` : ""}
-                      </p>
-                    )}
+                {/* 2. Clinical Examination */}
+                {printConfig.clinicalExam && targetExam && (
+                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                      <Stethoscope className="size-3.5" />
+                      2. Clinical Examination &amp; Diagnostics
+                    </h3>
+                    <div className="space-y-1 text-xs leading-relaxed">
+                      {targetExam.chiefComplaint && (
+                        <p><strong>Chief Complaint:</strong> {targetExam.chiefComplaint}</p>
+                      )}
+                      {targetExam.historyOfPresentIllness && (
+                        <p><strong>History of Present Illness:</strong> {targetExam.historyOfPresentIllness}</p>
+                      )}
+                      {targetExam.pastMedicalHistory && targetExam.pastMedicalHistory.length > 0 && (
+                        <p><strong>Medical History:</strong> {targetExam.pastMedicalHistory.join(", ")}</p>
+                      )}
+                      {targetExam.medications && (
+                        <p><strong>Current Medications:</strong> {targetExam.medications}</p>
+                      )}
+                      {targetExam.pastDentalHistory && (
+                        <p><strong>Dental History:</strong> {targetExam.pastDentalHistory}</p>
+                      )}
+                      {targetExam.extraoralExamination && (
+                        <p><strong>Extraoral Examination:</strong> {targetExam.extraoralExamination}</p>
+                      )}
+                      {targetExam.periodontalStatus && (
+                        <p><strong>Periodontal Status:</strong> {targetExam.periodontalStatus}</p>
+                      )}
+                      {targetExam.occlusion && (
+                        <p><strong>Occlusion:</strong> {targetExam.occlusion}</p>
+                      )}
+                      {targetExam.orthodonticFindings && targetExam.orthodonticFindings.length > 0 && (
+                        <p><strong>Orthodontic Findings:</strong> {targetExam.orthodonticFindings.join(", ")}</p>
+                      )}
+                      {targetExam.diagnosis && targetExam.diagnosis.length > 0 && (
+                        <p><strong>Clinical Diagnosis:</strong> <span className="font-bold text-slate-900">{targetExam.diagnosis.join(", ")}</span></p>
+                      )}
+                      {targetExam.clinicalNotes && (
+                        <p><strong>Clinical Notes:</strong> {targetExam.clinicalNotes}</p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* 2. Clinical Examination */}
-              {printConfig.clinicalExam && targetExam && (
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
-                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
-                    <Stethoscope className="size-3.5" />
-                    Clinical Examination & Findings
-                  </h3>
-                  <div className="space-y-1.5 text-xs leading-relaxed">
-                    {targetExam.chiefComplaint && (
-                      <p><strong>Chief Complaint:</strong> {targetExam.chiefComplaint}</p>
-                    )}
-                    {targetExam.historyOfPresentIllness && (
-                      <p><strong>History of Present Illness:</strong> {targetExam.historyOfPresentIllness}</p>
-                    )}
-                    {targetExam.pastMedicalHistory && targetExam.pastMedicalHistory.length > 0 && (
-                      <p><strong>Medical History:</strong> {targetExam.pastMedicalHistory.join(", ")}</p>
-                    )}
-                    {targetExam.medications && (
-                      <p><strong>Current Medications:</strong> {targetExam.medications}</p>
-                    )}
-                    {targetExam.pastDentalHistory && (
-                      <p><strong>Dental History:</strong> {targetExam.pastDentalHistory}</p>
-                    )}
-                    {targetExam.extraoralExamination && (
-                      <p><strong>Extraoral Examination:</strong> {targetExam.extraoralExamination}</p>
-                    )}
-                    {targetExam.periodontalStatus && (
-                      <p><strong>Periodontal Status:</strong> {targetExam.periodontalStatus}</p>
-                    )}
-                    {targetExam.occlusion && (
-                      <p><strong>Occlusion:</strong> {targetExam.occlusion}</p>
-                    )}
-                    {targetExam.orthodonticFindings && targetExam.orthodonticFindings.length > 0 && (
-                      <p><strong>Orthodontic Findings:</strong> {targetExam.orthodonticFindings.join(", ")}</p>
-                    )}
-                    {targetExam.diagnosis && targetExam.diagnosis.length > 0 && (
-                      <p><strong>Diagnosis:</strong> {targetExam.diagnosis.join(", ")}</p>
-                    )}
-                    {targetExam.recallPeriod && targetExam.recallPeriod !== "Not Specified" && (
-                      <p><strong>Recall Period:</strong> {targetExam.recallPeriod}</p>
-                    )}
-                    {targetExam.clinicalNotes && (
-                      <p><strong>Clinical Notes:</strong> {targetExam.clinicalNotes}</p>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* 3. Diagnostic Reports & Scans */}
-              {printConfig.investigations && targetReports.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
-                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
-                    <FolderArchive className="size-3.5" />
-                    Diagnostic Investigations & Scans
-                  </h3>
-                  <div className="space-y-3">
-                    {targetReports.map((rep, i) => (
-                      <div key={i} className="text-xs space-y-1.5 bg-slate-50/60 p-3 rounded-xl border border-slate-200">
-                        <div className="flex justify-between font-bold">
-                          <span>Report Type: {rep.reportType}</span>
-                          <span className="font-mono text-muted-foreground">{rep.date}</span>
-                        </div>
-                        {rep.notes && <p className="text-slate-600 font-medium">{rep.notes}</p>}
-                        {rep.fileUrls && rep.fileUrls.length > 0 && (
-                          <div className="grid grid-cols-4 gap-2 pt-1">
-                            {rep.fileUrls.map((url, imgIdx) => (
-                              <img
-                                key={imgIdx}
-                                src={url}
-                                alt="Diagnostic scan"
-                                className="h-20 w-full object-cover rounded-xl border border-slate-200 shadow-2xs"
-                              />
-                            ))}
+                {/* 3. Diagnostic Reports & Scans */}
+                {printConfig.investigations && targetReports.length > 0 && (
+                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                      <FolderArchive className="size-3.5" />
+                      3. Diagnostic Investigations &amp; Scans
+                    </h3>
+                    <div className="space-y-2.5">
+                      {targetReports.map((rep, i) => (
+                        <div key={i} className="text-xs space-y-1.5 p-2 border border-slate-300 bg-white">
+                          <div className="flex justify-between font-bold border-b border-slate-200 pb-0.5">
+                            <span>Investigation Type: {rep.reportType}</span>
+                            <span className="font-mono text-slate-600">{rep.date}</span>
                           </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* 4. Prescriptions (Rx) */}
-              {printConfig.prescriptions && targetPrescriptions.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
-                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
-                    <FileText className="size-3.5" />
-                    Prescriptions (Rx)
-                  </h3>
-                  {targetPrescriptions.map((pres, i) => {
-                    const items = pres.items || (pres as any).medicines || [];
-                    return (
-                      <div key={i} className="space-y-2">
-                        <p className="font-bold text-[11px] text-muted-foreground">Issued on: {pres.date}</p>
-                        <table className="w-full text-left border border-slate-200 text-xs rounded-xl overflow-hidden">
-                          <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-600">
-                            <tr>
-                              <th className="p-2 w-10 text-center">#</th>
-                              <th className="p-2">Medicine</th>
-                              <th className="p-2">Frequency</th>
-                              <th className="p-2">Instructions</th>
-                              <th className="p-2">Duration</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {items.map((it: any, idx: number) => (
-                              <tr key={idx}>
-                                <td className="p-2 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
-                                <td className="p-2 font-bold text-slate-900">
-                                  {it.medicineName || it.name} {it.dosage ? `(${it.dosage})` : ""}
-                                </td>
-                                <td className="p-2 font-mono font-bold text-blue-700">{it.frequency}</td>
-                                <td className="p-2 text-slate-600">{it.instructions || it.timing || "—"}</td>
-                                <td className="p-2 font-semibold text-slate-700">{it.duration}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* 5. Treatment Plan & Procedures */}
-              {printConfig.treatmentPlan && targetPlans.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
-                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
-                    <FlaskConical className="size-3.5" />
-                    Treatment Plan & Procedures
-                  </h3>
-                  {targetPlans.map((tp, i) => {
-                    const procs = tp.procedures || tp.items || [];
-                    return (
-                      <div key={i} className="space-y-2">
-                        <div className="flex justify-between text-xs font-semibold">
-                          <span>Plan Date: {tp.date}</span>
-                          <span className="font-mono text-emerald-700 font-bold">
-                            Final Cost: ₹{tp.finalTreatmentCost ?? tp.netTotal ?? tp.totalAmount ?? 0}
-                          </span>
+                          {rep.notes && <p className="text-slate-800 font-medium">{rep.notes}</p>}
+                          {rep.fileUrls && rep.fileUrls.length > 0 && (
+                            <div className="grid grid-cols-4 gap-2 pt-1">
+                              {rep.fileUrls.map((url, imgIdx) => (
+                                <img
+                                  key={imgIdx}
+                                  src={url}
+                                  alt="Diagnostic scan"
+                                  className="h-20 w-full object-contain border border-slate-300 bg-white p-0.5"
+                                />
+                              ))}
+                            </div>
+                          )}
                         </div>
-                        <table className="w-full text-left border border-slate-200 text-xs rounded-xl overflow-hidden">
-                          <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-600">
-                            <tr>
-                              <th className="p-2 w-12 text-center">#</th>
-                              <th className="p-2 w-24">Tooth No.</th>
-                              <th className="p-2">Procedure</th>
-                              <th className="p-2 text-right w-28">Cost</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100">
-                            {procs.map((p: any, pIdx: number) => (
-                              <tr key={pIdx}>
-                                <td className="p-2 font-mono text-center text-slate-400 font-bold">{pIdx + 1}</td>
-                                <td className="p-2 font-mono font-bold text-blue-700">
-                                  {p.toothNo || p.tooth ? `#${p.toothNo || p.tooth}` : "—"}
-                                </td>
-                                <td className="p-2 font-semibold text-slate-900">{p.procedure || p.procedureName}</td>
-                                <td className="p-2 font-mono text-right font-medium">₹{p.cost}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* 6. Workdone Log */}
-              {printConfig.workdone && targetWorkdone.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs bg-white">
-                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
-                    <CheckSquare className="size-3.5" />
-                    Workdone Clinical Log
-                  </h3>
-                  <table className="w-full text-left border border-slate-200 text-xs rounded-xl overflow-hidden">
-                    <thead className="bg-slate-50 text-[10px] uppercase font-bold text-slate-600">
-                      <tr>
-                        <th className="p-2 w-28">Date</th>
-                        <th className="p-2">Procedures Performed</th>
-                        <th className="p-2 w-28">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {targetWorkdone.map((w, i) => (
-                        <tr key={i}>
-                          <td className="p-2 font-mono text-slate-500 font-medium">{w.date}</td>
-                          <td className="p-2 font-semibold text-slate-900">{(w as any).procedures || (w as any).procedureDone || (w as any).procedureName || "—"}</td>
-                          <td className="p-2 font-bold text-emerald-700">{w.status}</td>
-                        </tr>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                    </div>
+                  </div>
+                )}
 
-              {/* 7. Billing & Receipts */}
-              {printConfig.billing && (
-                <div className="rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs bg-white">
-                  <h3 className="font-extrabold text-xs text-primary uppercase tracking-wider border-b border-slate-200/80 pb-1.5 flex items-center gap-1.5">
-                    <Receipt className="size-3.5" />
-                    Billing & Receipts Ledger
-                  </h3>
-                  {targetBills.length > 0 ? (
-                    targetBills.map((b, i) => {
-                      const billTot = b.totalAmount || (b as any).total_amount || 0;
-                      const billPaid = b.paidAmount || (b as any).paid_amount || 0;
-                      const billBal = b.balanceDue ?? (b as any).outstanding_balance ?? (b as any).outstandingBalance ?? 0;
+                {/* 4. Prescriptions (Rx) */}
+                {printConfig.prescriptions && targetPrescriptions.length > 0 && (
+                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                      <FileText className="size-3.5" />
+                      4. Prescriptions Log (Rx)
+                    </h3>
+                    {targetPrescriptions.map((pres, i) => {
+                      const items = pres.items || (pres as any).medicines || [];
                       return (
-                        <div key={i} className="text-xs space-y-1.5 bg-slate-50/60 p-3 rounded-xl border border-slate-200">
-                          <div className="flex justify-between font-bold">
-                            <span>Invoice #{b.billNo || (b as any).bill_no}</span>
-                            <span className="font-mono text-muted-foreground">{b.date}</span>
-                          </div>
-                          <div className="grid grid-cols-3 gap-2 py-1.5 text-xs border-t border-slate-200">
-                            <p>Total Bill: <strong className="font-mono text-slate-900">₹{billTot}</strong></p>
-                            <p>Amount Paid: <strong className="font-mono text-emerald-700 font-bold">₹{billPaid}</strong></p>
-                            <p>Balance Due: <strong className="font-mono text-rose-600 font-bold">₹{billBal}</strong></p>
-                          </div>
+                        <div key={i} className="space-y-1.5">
+                          <p className="font-bold text-[10px] text-slate-600 uppercase">Issued on: {pres.date}</p>
+                          <table className="w-full text-left border-collapse border border-slate-400 text-xs">
+                            <thead>
+                              <tr style={{ backgroundColor: "#ffffff" }}>
+                                <th className="p-1.5 w-8 text-center border border-slate-400 font-bold text-slate-900">#</th>
+                                <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Medicine &amp; Dosage</th>
+                                <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Frequency</th>
+                                <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Instructions</th>
+                                <th className="p-1.5 w-20 border border-slate-400 font-bold text-slate-900">Duration</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {items.map((it: any, idx: number) => (
+                                <tr key={idx} style={{ backgroundColor: "#ffffff" }}>
+                                  <td className="p-1.5 font-mono text-center text-slate-600 border border-slate-400">{idx + 1}</td>
+                                  <td className="p-1.5 font-bold text-slate-900 border border-slate-400">
+                                    {it.medicineName || it.name} {it.dosage ? `(${it.dosage})` : ""}
+                                  </td>
+                                  <td className="p-1.5 font-mono font-bold text-slate-900 border border-slate-400">{it.frequency}</td>
+                                  <td className="p-1.5 text-slate-800 border border-slate-400">{it.instructions || it.timing || "—"}</td>
+                                  <td className="p-1.5 font-semibold text-slate-900 border border-slate-400">{it.duration}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       );
-                    })
-                  ) : (
-                    <div className="grid grid-cols-3 gap-2 py-2 text-xs border-b border-slate-200 bg-slate-50 p-2.5 rounded-xl border">
-                      <p>Total Charges: <strong className="font-mono text-slate-900">₹{viewingPatient.totalCharges || 0}</strong></p>
-                      <p>Amount Paid: <strong className="font-mono text-emerald-700 font-bold">₹{viewingPatient.totalPaid || 0}</strong></p>
-                      <p>Balance Due: <strong className="font-mono text-rose-600 font-bold">₹{viewingPatient.outstandingBalance || 0}</strong></p>
-                    </div>
-                  )}
+                    })}
+                  </div>
+                )}
 
-                  {targetReceipts.length > 0 && (
-                    <div className="pt-2">
-                      <span className="font-bold text-[11px] block mb-1.5 uppercase text-slate-500 tracking-wider">
-                        All Payment Receipts & Deposits ({targetReceipts.length}):
-                      </span>
-                      <div className="rounded-xl border border-slate-200 overflow-hidden text-[10px]">
-                        <table className="w-full text-left">
-                          <thead className="bg-slate-50 text-slate-600 uppercase font-bold">
-                            <tr>
-                              <th className="p-2">Receipt No</th>
-                              <th className="p-2">Date</th>
-                              <th className="p-2">Mode</th>
-                              <th className="p-2 text-right">Amount</th>
+                {/* 5. Treatment Plan & Procedures */}
+                {printConfig.treatmentPlan && targetPlans.length > 0 && (
+                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                      <FlaskConical className="size-3.5" />
+                      5. Treatment Plans &amp; Estimations
+                    </h3>
+                    {targetPlans.map((tp, i) => {
+                      const procs = tp.patientPreferredProcedures || tp.procedures || tp.items || [];
+                      return (
+                        <div key={i} className="space-y-1.5">
+                          <div className="flex justify-between text-xs font-bold border-b border-slate-200 pb-0.5">
+                            <span>Plan Date: {tp.date}</span>
+                            <span className="font-mono text-slate-900">
+                              Estimated Cost: ₹{tp.patientPreferredFinalCost ?? tp.finalTreatmentCost ?? tp.netTotal ?? 0}
+                            </span>
+                          </div>
+                          <table className="w-full text-left border-collapse border border-slate-400 text-xs">
+                            <thead>
+                              <tr style={{ backgroundColor: "#ffffff" }}>
+                                <th className="p-1.5 w-10 text-center border border-slate-400 font-bold text-slate-900">#</th>
+                                <th className="p-1.5 w-24 text-center border border-slate-400 font-bold text-slate-900">Tooth No.</th>
+                                <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Procedure Details</th>
+                                <th className="p-1.5 text-right w-28 border border-slate-400 font-bold text-slate-900">Fee (₹)</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {procs.map((p: any, pIdx: number) => (
+                                <tr key={pIdx} style={{ backgroundColor: "#ffffff" }}>
+                                  <td className="p-1.5 font-mono text-center text-slate-600 border border-slate-400">{pIdx + 1}</td>
+                                  <td className="p-1.5 font-mono font-bold text-center text-slate-900 border border-slate-400">
+                                    {p.toothNo || p.tooth ? `#${p.toothNo || p.tooth}` : "—"}
+                                  </td>
+                                  <td className="p-1.5 font-semibold text-slate-900 border border-slate-400">{p.procedure || p.procedureName}</td>
+                                  <td className="p-1.5 font-mono text-right font-bold text-slate-900 border border-slate-400">₹{p.cost}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* 6. Workdone Log */}
+                {printConfig.workdone && targetWorkdone.length > 0 && (
+                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                      <CheckSquare className="size-3.5" />
+                      6. Workdone &amp; Clinical Procedures Performed
+                    </h3>
+                    <table className="w-full text-left border-collapse border border-slate-400 text-xs">
+                      <thead>
+                        <tr style={{ backgroundColor: "#ffffff" }}>
+                          <th className="p-1.5 w-28 border border-slate-400 font-bold text-slate-900">Date</th>
+                          <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Clinical Procedures Executed</th>
+                          <th className="p-1.5 w-28 text-center border border-slate-400 font-bold text-slate-900">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {targetWorkdone.map((w, i) => (
+                          <tr key={i} style={{ backgroundColor: "#ffffff" }}>
+                            <td className="p-1.5 font-mono text-slate-700 font-medium border border-slate-400">{w.date}</td>
+                            <td className="p-1.5 font-semibold text-slate-900 border border-slate-400">
+                              {(w as any).procedures || (w as any).procedureDone || (w as any).procedureName || "—"}
+                            </td>
+                            <td className="p-1.5 font-bold text-center text-slate-900 border border-slate-400">{w.status}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* 7. Billing & Receipts */}
+                {printConfig.billing && (
+                  <div className="border border-slate-400 p-3 space-y-2.5 mb-3 bg-white">
+                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
+                      <Receipt className="size-3.5" />
+                      7. Financial Statement &amp; Receipts Ledger
+                    </h3>
+                    {targetBills.length > 0 ? (
+                      targetBills.map((b, i) => {
+                        const billTot = b.totalAmount || (b as any).total_amount || 0;
+                        const billPaid = b.paidAmount || (b as any).paid_amount || 0;
+                        const billBal = b.balanceDue ?? (b as any).outstanding_balance ?? (b as any).outstandingBalance ?? 0;
+                        return (
+                          <div key={i} className="text-xs space-y-1 p-2 border border-slate-300 bg-white">
+                            <div className="flex justify-between font-bold border-b border-slate-200 pb-0.5">
+                              <span>Invoice #{b.billNo || (b as any).bill_no}</span>
+                              <span className="font-mono text-slate-600">{b.date}</span>
+                            </div>
+                            <div className="grid grid-cols-3 gap-2 py-1 text-xs">
+                              <p>Total Bill: <strong className="font-mono text-slate-900">₹{billTot}</strong></p>
+                              <p>Amount Paid: <strong className="font-mono text-slate-900 font-bold">₹{billPaid}</strong></p>
+                              <p>Balance Due: <strong className="font-mono text-slate-900 font-bold">₹{billBal}</strong></p>
+                            </div>
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="grid grid-cols-3 gap-2 py-1.5 text-xs border border-slate-300 p-2 bg-white">
+                        <p>Total Charges: <strong className="font-mono text-slate-900">₹{viewingPatient.totalCharges || 0}</strong></p>
+                        <p>Amount Paid: <strong className="font-mono text-slate-900 font-bold">₹{viewingPatient.totalPaid || 0}</strong></p>
+                        <p>Balance Due: <strong className="font-mono text-slate-900 font-bold">₹{viewingPatient.outstandingBalance || 0}</strong></p>
+                      </div>
+                    )}
+                    {targetReceipts.length > 0 && (
+                      <div className="pt-1">
+                        <span className="font-bold text-[10px] block mb-1 uppercase text-slate-600 tracking-wider">
+                          Receipts &amp; Payments Acknowledged ({targetReceipts.length}):
+                        </span>
+                        <table className="w-full text-left border-collapse border border-slate-400 text-xs">
+                          <thead>
+                            <tr style={{ backgroundColor: "#ffffff" }}>
+                              <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Receipt No</th>
+                              <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Date</th>
+                              <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Payment Mode</th>
+                              <th className="p-1.5 text-right border border-slate-400 font-bold text-slate-900">Amount (₹)</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100">
+                          <tbody>
                             {targetReceipts.map((rec, i) => (
-                              <tr key={i} className="hover:bg-slate-50/50">
-                                <td className="p-2 font-mono font-bold text-primary">{rec.receiptNo || rec.receipt_no}</td>
-                                <td className="p-2 font-mono">{rec.date}</td>
-                                <td className="p-2">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
-                                <td className="p-2 font-mono text-right font-bold text-emerald-700">
+                              <tr key={i} style={{ backgroundColor: "#ffffff" }}>
+                                <td className="p-1.5 font-mono font-bold text-slate-900 border border-slate-400">{rec.receiptNo || rec.receipt_no}</td>
+                                <td className="p-1.5 font-mono text-slate-700 border border-slate-400">{rec.date}</td>
+                                <td className="p-1.5 text-slate-800 border border-slate-400">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
+                                <td className="p-1.5 font-mono text-right font-bold text-slate-900 border border-slate-400">
                                   ₹{rec.amount}
                                 </td>
                               </tr>
@@ -911,16 +926,24 @@ export function CompleteReportPage() {
                           </tbody>
                         </table>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    )}
+                  </div>
+                )}
 
-              <div className="pt-6 flex justify-between items-end text-xs border-t border-slate-100">
-                <p className="text-[10px] text-muted-foreground">Generated from Dr. Ghule Dental Care Practice Manager</p>
-                <div className="text-right">
-                  <p className="border-t border-slate-300 pt-1 font-bold">Doctor's Signature</p>
-                  <p className="text-[10px] text-muted-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                {/* Doctor Attestation Footer */}
+                <div className="pt-6 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
+                  <div className="text-left text-[10px] text-slate-500 font-mono">
+                    <p>Generated: {new Date().toLocaleDateString("en-IN")}</p>
+                    <p>Official Patient Medical Record Dossier</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-extrabold text-slate-900 text-xs">
+                      Dr. Hrishikesh Ghule / Dr. Ashwini Ghule
+                    </p>
+                    <p className="text-[10px] text-slate-600 font-medium">
+                      Authorized Clinic Stamp &amp; Attestation
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
