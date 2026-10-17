@@ -325,12 +325,7 @@ export function ConsentsPage() {
         signatureData,
       };
 
-      const updatedList = [newConsent, ...consents.filter((c) => c.id !== consentId)];
-      setConsents(updatedList);
-      try {
-        localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(updatedList));
-      } catch (_) {}
-
+      
       // १. स्थानिक मेमरी व LocalStorage त्वरित अपडेट करणे
       const updatedList = [newConsent, ...consents.filter((c) => c.id !== newConsent.id)];
       setConsents(updatedList);
