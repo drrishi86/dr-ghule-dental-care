@@ -1820,7 +1820,7 @@ export function PrescriptionsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
           <div
             id="printable-slip-wrapper"
-            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
+            className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-3 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full"
           >
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 no-print">
               <div className="flex items-center gap-2">
@@ -1839,7 +1839,7 @@ export function PrescriptionsPage() {
             {(() => {
               const pat = patients.find((p) => String(p.id) === String(viewingRx.patientId));
               return (
-                <div className="space-y-4">
+                <div className="space-y-3 print:space-y-2">
                   <ClinicLetterhead
                     patient={{
                       name: pat?.name || viewingRx.patientName,
@@ -1851,45 +1851,46 @@ export function PrescriptionsPage() {
                     episodeId={viewingRx.episodeId}
                   />
 
-                  <div className="space-y-3 pt-1">
-                    <div className="flex items-center justify-between border-b-2 border-slate-900 pb-1">
-                      <span className="text-lg font-serif font-black text-slate-900">℞</span>
-                      <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-700">
-                        Medical Prescription
-                      </span>
-                    </div>
+                  {/* Standardized 2-Line Header Matching Workdone & Clinical Records */}
+                  <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent">
+                    MEDICAL PRESCRIPTION &amp; PHARMACOTHERAPY
+                  </div>
 
-                    <table className="w-full text-left text-xs border border-slate-300">
-                      <thead className="bg-transparent border-b border-slate-900 text-[10px] font-extrabold text-slate-900 uppercase">
+                  <div className="space-y-2 pt-0.5">
+                    <div className="text-sm font-serif font-black text-slate-900 leading-none">℞</div>
+
+                    {/* Compact Table with crisp borders and no grey shading */}
+                    <table className="w-full text-left text-xs border border-slate-400 bg-transparent">
+                      <thead className="bg-transparent border-b border-slate-900 text-[10px] font-black text-slate-900 uppercase">
                         <tr>
-                          <th className="p-2 text-center w-8">#</th>
-                          <th className="p-2 w-20">Type</th>
-                          <th className="p-2">Medication</th>
-                          <th className="p-2 w-24">Single Dose</th>
-                          <th className="p-2 w-20">Frequency</th>
-                          <th className="p-2 w-20">Timing</th>
-                          <th className="p-2 w-20">Duration</th>
-                          <th className="p-2">Instructions</th>
+                          <th className="p-1.5 text-center w-7 border-r border-slate-300">#</th>
+                          <th className="p-1.5 w-16 border-r border-slate-300">Type</th>
+                          <th className="p-1.5 border-r border-slate-300">Medication</th>
+                          <th className="p-1.5 w-20 border-r border-slate-300">Dose</th>
+                          <th className="p-1.5 w-16 text-center border-r border-slate-300">Freq</th>
+                          <th className="p-1.5 w-16 text-center border-r border-slate-300">Timing</th>
+                          <th className="p-1.5 w-16 text-center border-r border-slate-300">Duration</th>
+                          <th className="p-1.5">Instructions</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 text-slate-900">
+                      <tbody className="divide-y divide-slate-300 text-slate-900">
                         {viewingRx.items?.map((it, idx) => (
-                          <tr key={idx}>
-                            <td className="p-2 font-mono text-center text-slate-600 font-bold">{idx + 1}</td>
-                            <td className="p-2 font-bold text-slate-900">{it.type || "Tablet"}</td>
-                            <td className="p-2 text-slate-900 font-bold">{it.medicineName}</td>
-                            <td className="p-2 font-mono font-semibold">{it.dosage || "—"}</td>
-                            <td className="p-2 font-mono font-black text-slate-900">{it.frequency}</td>
-                            <td className="p-2 font-semibold text-slate-900">{(it as any).timing || "—"}</td>
-                            <td className="p-2 font-semibold text-slate-900">{it.duration}</td>
-                            <td className="p-2 text-slate-800 font-medium">{it.instructions || "—"}</td>
+                          <tr key={idx} className="bg-transparent">
+                            <td className="p-1.5 font-mono text-center text-slate-700 font-bold border-r border-slate-300">{idx + 1}</td>
+                            <td className="p-1.5 font-bold text-slate-900 border-r border-slate-300">{it.type || "Tablet"}</td>
+                            <td className="p-1.5 text-slate-950 font-bold border-r border-slate-300">{it.medicineName}</td>
+                            <td className="p-1.5 font-mono font-semibold text-slate-900 border-r border-slate-300">{it.dosage || "—"}</td>
+                            <td className="p-1.5 font-mono font-black text-center text-slate-900 border-r border-slate-300">{it.frequency}</td>
+                            <td className="p-1.5 font-medium text-center text-slate-900 border-r border-slate-300">{(it as any).timing || "—"}</td>
+                            <td className="p-1.5 font-semibold text-center text-slate-900 border-r border-slate-300">{it.duration}</td>
+                            <td className="p-1.5 text-slate-800 font-medium">{it.instructions || "—"}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
 
                     {viewingRx.instructions && (
-                      <div className="pt-2 text-xs text-slate-900">
+                      <div className="pt-1.5 text-xs text-slate-900">
                         <strong className="text-slate-950 font-bold">General / Special Advice:</strong>{" "}
                         <span className="font-medium">{viewingRx.instructions}</span>
                       </div>
@@ -1936,7 +1937,7 @@ export function PrescriptionsPage() {
             </div>
           </div>
         </div>
-      )}
+      )}  
 
       {/* Central Universal WhatsApp Dispatch Hub */}
       <UniversalWhatsAppHub
