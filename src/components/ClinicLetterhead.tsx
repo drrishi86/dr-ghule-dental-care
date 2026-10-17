@@ -55,86 +55,84 @@ export function ClinicLetterhead({
       id="printable-slip-wrapper"
       className={`font-sans text-slate-900 bg-white mx-auto w-full max-w-[780px] p-6 space-y-4 print:p-0 print:max-w-none print:w-full ${className}`}
     >
-      {/* 1. TOP: Clinic Name & Professional Subtitle */}
-      <div className="text-center space-y-1 border-b-2 border-slate-900 pb-2.5">
-        <h1 className="font-black tracking-tight uppercase text-slate-950 text-xl sm:text-2xl font-serif">
+{/* 1. TOP: Clinic Name & Professional Subtitle (Original Classic Font & Title Case) */}
+      <div className="text-center space-y-1 border-b border-slate-900 pb-2">
+        <h1 className="font-extrabold tracking-normal text-slate-900 text-xl sm:text-2xl">
           {activeConfig.clinicName || "Dr. Ghule Dental Care & Root Canal Centre"}
         </h1>
-        <p className="font-bold text-slate-800 text-xs tracking-wide">
+        <p className="font-bold text-slate-850 text-[11.5px] tracking-normal">
           {activeConfig.tagline || "Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants"}
         </p>
-        <p className="text-slate-600 font-medium text-[10.5px]">
+        <p className="text-slate-650 font-medium text-[10px]">
           {activeConfig.address || "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai"}
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-x-4 text-slate-700 font-semibold text-[10px] pt-0.5">
-          <span><strong>Phone:</strong> {activeConfig.phone || "+91 90678 01333"}</span>
-          <span>•</span>
-          <span><strong>Email:</strong> {activeConfig.email || "drghuledentalcare@gmail.com"}</span>
-          <span>•</span>
-          <span><strong>Timings:</strong> {activeConfig.timings || "10:00 AM – 07:00 PM (Sunday Closed)"}</span>
+        <div className="flex flex-wrap items-center justify-center gap-x-3 text-slate-700 font-semibold text-[9.5px]">
+          <span>Phone: {activeConfig.phone || "+91 90678 01333"}</span>
+          <span>Email: {activeConfig.email || "drghuledentalcare@gmail.com"}</span>
+          <span>Timings: {activeConfig.timings || "Morning: 10:00:00 PM - 07:00 PM (Sunday Closed)"}</span>
         </div>
       </div>
 
-      {/* 2. DUAL DENTISTS PANEL */}
-      <div className="flex items-start justify-between border-b border-slate-300 pb-2.5 text-xs leading-snug">
+      {/* 2. DUAL DENTISTS PANEL (Classic Clean Alignment) */}
+      <div className="flex items-start justify-between border-b border-slate-300 pb-2 text-xs leading-snug">
         <div className="text-left space-y-0.5">
           <p className="font-extrabold text-slate-900 text-sm">
             {activeConfig.doctor1Name || "Dr. Hrishikesh Ghule"}
           </p>
-          <p className="font-semibold text-slate-700 text-[11px]">
-            {activeConfig.doctor1Qualifications || "M.D.S. (Root Canal Specialist & Implantologist)"}
+          <p className="font-semibold text-slate-700 text-[10.5px]">
+            {activeConfig.doctor1Qualifications || "MDS (Root Canal Specialist & Implantologist)"}
           </p>
-          <p className="font-mono text-slate-500 font-bold text-[10px]">
-            {activeConfig.doctor1RegNo || "Reg. No: MSDC-A-16133"}
+          <p className="font-mono text-slate-500 font-bold text-[9.5px]">
+            {activeConfig.doctor1RegNo || "MSDC-A-16133"}
           </p>
         </div>
         <div className="text-right space-y-0.5">
           <p className="font-extrabold text-slate-900 text-sm">
             {activeConfig.doctor2Name || "Dr. Ashwini Shep Ghule"}
           </p>
-          <p className="font-semibold text-slate-700 text-[11px]">
-            {activeConfig.doctor2Qualifications || "B.D.S. (Chief Dental Surgeon)"}
+          <p className="font-semibold text-slate-700 text-[10.5px]">
+            {activeConfig.doctor2Qualifications || "BDS (Chief Dental Surgeon)"}
           </p>
-          <p className="font-mono text-slate-500 font-bold text-[10px]">
-            {activeConfig.doctor2RegNo || "Reg. No: MSDC-A-35976"}
+          <p className="font-mono text-slate-500 font-bold text-[9.5px]">
+            {activeConfig.doctor2RegNo || "MSDC-A-35976"}
           </p>
         </div>
       </div>
 
-      {/* 3. OPTIONAL PATIENT STRIP */}
+      {/* 3. OPTIONAL PATIENT STRIP (Classic Minimal Layout matching Prescription Slip) */}
       {!blankMode && patient && (
-        <div className="grid grid-cols-2 gap-3 bg-slate-50/80 p-2.5 rounded-xl border border-slate-200 text-xs">
-          <div className="space-y-1">
+        <div className="grid grid-cols-2 gap-2 border-b border-slate-300 py-2 text-xs">
+          <div className="space-y-0.5">
             <p>
-              <span className="text-slate-500 font-bold uppercase text-[9.5px]">Patient:</span>{" "}
-              <strong className="text-slate-900 text-xs uppercase">{patient.name || "—"}</strong>
+              <span className="text-slate-500 font-medium text-[11px]">Patient:</span>{" "}
+              <strong className="text-slate-900 font-extrabold text-xs">{patient.name || "—"}</strong>
             </p>
             <p>
-              <span className="text-slate-500 font-bold uppercase text-[9.5px]">Reg ID:</span>{" "}
-              <span className="font-mono font-bold text-blue-800 bg-white px-2 py-0.5 rounded border border-slate-200 text-[10.5px]">
+              <span className="text-slate-500 font-medium text-[11px]">Reg ID:</span>{" "}
+              <span className="font-mono font-bold text-slate-800 bg-slate-50 px-1.5 py-0.2 rounded border border-slate-200 text-[10.5px]">
                 {patient.registrationId || "—"}
               </span>
             </p>
             {episodeId && (
               <p>
-                <span className="text-slate-500 font-bold uppercase text-[9.5px]">Case / Episode ID:</span>{" "}
-                <span className="font-mono font-semibold text-slate-700 text-[10px]">{episodeId}</span>
+                <span className="text-slate-500 font-medium text-[10px]">Case ID:</span>{" "}
+                <span className="font-mono text-slate-700 text-[10px]">{episodeId}</span>
               </p>
             )}
           </div>
-          <div className="text-right space-y-1">
+          <div className="text-right space-y-0.5">
             <p>
-              <span className="text-slate-500 font-bold uppercase text-[9.5px]">Date:</span>{" "}
+              <span className="text-slate-500 font-medium text-[11px]">Date:</span>{" "}
               <strong className="font-mono text-slate-900 text-xs">{currentDate}</strong>
             </p>
             {billNo && (
               <p>
-                <span className="text-slate-500 font-bold uppercase text-[9.5px]">Bill No:</span>{" "}
+                <span className="text-slate-500 font-medium text-[11px]">Bill No:</span>{" "}
                 <strong className="font-mono text-slate-900 text-xs">{billNo}</strong>
               </p>
             )}
             <p>
-              <span className="text-slate-500 font-bold uppercase text-[9.5px]">Age / Gender:</span>{" "}
+              <span className="text-slate-500 font-medium text-[11px]">Age / Gender:</span>{" "}
               <span className="font-medium text-slate-800 text-[11px]">
                 {patient.age ? `${patient.age} yrs` : "—"} · {patient.gender || "—"}
               </span>
@@ -142,8 +140,6 @@ export function ClinicLetterhead({
           </div>
         </div>
       )}
-
-      {/* 4. BLANK WORKSPACE OR CLINICAL CHILDREN */}
       {blankMode ? (
         <div className="h-[620px] w-full border border-dashed border-slate-200 rounded-2xl flex items-center justify-center text-slate-300 font-bold text-xs uppercase tracking-widest no-print">
           (Official Blank Letterhead Workspace - Ready for Print)
