@@ -302,3 +302,38 @@ header a[class*="bg-blue-600"] {
     print-color-adjust: exact !important;
   }
 }
+/* WORKDONE PRINT OVERRIDE - FORCES VISIBILITY ON PRINT */
+@media print {
+  body {
+    background: white !important;
+  }
+  
+  /* Ensure workdone modal backdrop does not obscure or hide content */
+  .fixed.inset-0:has(#printable-slip-wrapper) {
+    position: static !important;
+    background: transparent !important;
+    display: block !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  #printable-slip-wrapper {
+    display: block !important;
+    visibility: visible !important;
+    position: relative !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  #printable-slip-wrapper * {
+    visibility: visible !important;
+  }
+}
