@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState, useEffect } from "react";
 import {
   ClipboardList,
@@ -20,7 +20,8 @@ import {
   ArrowRight,
   CheckCircle2,
   User,
-  Clock
+  Clock,
+  Edit,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -42,8 +43,6 @@ import {
   syncBillsFromCloud,
   syncReceiptsFromCloud,
   deletePatientFromCloud,
-  getSameDayRecordId,
-  // Phase 4 Episode Imports
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
@@ -78,6 +77,7 @@ interface PrintSectionsConfig {
 }
 
 export function CompleteReportPage() {
+  const navigate = useNavigate();
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [clinicalRecords, setClinicalRecords] = useState<ClinicalRecord[]>(() => {
@@ -143,7 +143,6 @@ export function CompleteReportPage() {
       return [];
     }
   });
-
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => getActivePatientId() || "");
@@ -154,7 +153,6 @@ export function CompleteReportPage() {
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
-
   const [printConfig, setPrintConfig] = useState<PrintSectionsConfig>({
     demographics: true,
     clinicalExam: true,
@@ -229,20 +227,28 @@ export function CompleteReportPage() {
     window.addEventListener("clinic_trigger_dossier_modal", handleTrigger);
     return () => window.removeEventListener("clinic_trigger_dossier_modal", handleTrigger);
   }, [patients]);
+
   const activePatient = findPatientMatch(patients, selectedPatientId);
 
   const togglePrintSection = (key: keyof PrintSectionsConfig) => {
     setPrintConfig((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleEditPatient = (patient: Patient) => {
+    setActivePatientId(patient.id);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", patient.id);
+    }
+    navigate({ to: "/registration" });
+  };
+
   const handleDeletePatient = async (patientId: string) => {
+    if (!confirm("Are you sure you want to delete this patient profile and all linked records?")) return;
     await deletePatientFromCloud(patientId);
     const updated = await syncPatientsFromCloud();
     setPatients(updated);
   };
 
-
-  // Official Centralized Universal WhatsApp Hub Trigger
   const handleSharePatientWhatsApp = (patient: Patient) => {
     setActivePatientId(patient.id);
     localStorage.setItem("clinic_active_patient_id", patient.id);
@@ -298,34 +304,13 @@ export function CompleteReportPage() {
   const targetReceipts = filterByEpisode(receipts);
 
   return (
-    <div className="space-y-6 font-sans text-xs [text-decoration:none]">
-      <style>{`
-        @media print {
-          body * {
-            visibility: hidden;
-          }
-          #printable-dossier, #printable-dossier * {
-            visibility: visible;
-          }
-          #printable-dossier {
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            margin: 0;
-            padding: 12px;
-            box-shadow: none !important;
-            border: none !important;
-          }
-        }
-      `}</style>
-
+    <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE HEADER */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 print:hidden">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200 no-print">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <ClipboardList className="size-3 text-blue-600" />
-            Consolidated Medical Dossier & Archives
+            Consolidated Medical Dossier &amp; Archives
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
             <span>Complete Patient Report Hub</span>
@@ -334,6 +319,7 @@ export function CompleteReportPage() {
         </div>
         {targetPatient && (
           <button
+            type="button"
             onClick={() => setViewingPatient(targetPatient)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
           >
@@ -344,7 +330,7 @@ export function CompleteReportPage() {
       </div>
 
       {/* 2. GLOBAL SEARCH BAR */}
-      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors print:hidden">
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors no-print">
         <Search className="size-4 text-slate-400" />
         <input
           type="text"
@@ -361,7 +347,7 @@ export function CompleteReportPage() {
       </div>
 
       {/* 3. DIRECTORY DOSSIER SELECTION LEDGER TABLE */}
-      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors print:hidden">
+      <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors no-print">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
@@ -432,15 +418,17 @@ export function CompleteReportPage() {
                             setActivePatientId(p.id);
                             setViewingPatient(p);
                           }}
+                          onEdit={() => handleEditPatient(p)}
                           onPrint={() => {
                             setSelectedPatientId(p.id);
                             setActivePatientId(p.id);
                             setViewingPatient(p);
-                            setTimeout(() => window.print(), 300);
+                            setTimeout(() => window.print(), 250);
                           }}
                           onShare={() => handleSharePatientWhatsApp(p)}
                           onDelete={() => handleDeletePatient(p.id)}
                           viewTitle="View Complete Dossier"
+                          editTitle="Edit Patient Profile"
                           printTitle="Print Complete Dossier"
                           shareTitle="Share Dossier via WhatsApp"
                           deleteTitle="Delete Patient Dossier"
@@ -458,20 +446,19 @@ export function CompleteReportPage() {
 
       {/* 4. COMPREHENSIVE PATIENT DOSSIER MODAL */}
       {viewingPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 print:p-0 print:bg-transparent print:static print:inset-auto">
-          <div className="w-full max-w-5xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border max-h-[95vh] overflow-y-auto space-y-5 text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0">
-
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-2 sm:p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
+          <div className="w-full max-w-5xl rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 max-h-[95vh] overflow-y-auto space-y-5 text-xs font-sans print:max-h-none print:overflow-visible print:border-none print:shadow-none print:p-0 print:w-full">
             {/* Modal Header Toolbar */}
-            <div className="print:hidden flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-border pb-3.5 gap-2">
+            <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-3.5 gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
                   <ClipboardList className="size-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-extrabold text-foreground">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
                     Complete Patient Dossier: {viewingPatient.name}
                   </h2>
-                  <p className="text-[10px] text-muted-foreground font-medium">
+                  <p className="text-[10px] text-slate-500 font-medium">
                     Consolidated clinical history, diagnostics, prescriptions, treatments, and billing ledger.
                   </p>
                 </div>
@@ -488,14 +475,15 @@ export function CompleteReportPage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
                 >
                   <Printer className="size-3.5" />
                   Print Selected Sections
                 </button>
                 <button
+                  type="button"
                   onClick={() => setViewingPatient(null)}
-                  className="rounded-xl border border-border p-1.5 text-muted-foreground hover:text-foreground cursor-pointer hover:bg-slate-100"
+                  className="rounded-xl border border-slate-200 p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer hover:bg-slate-100"
                 >
                   <X className="size-4" />
                 </button>
@@ -503,7 +491,7 @@ export function CompleteReportPage() {
             </div>
 
             {/* Episode Tabs & Folder Navigator Bar */}
-            <div className="print:hidden rounded-2xl border border-indigo-200 bg-gradient-to-r from-blue-50/60 via-indigo-50/40 to-slate-50 p-4 space-y-3 shadow-2xs">
+            <div className="no-print rounded-2xl border border-indigo-200 bg-gradient-to-r from-blue-50/60 via-indigo-50/40 to-slate-50 p-4 space-y-3 shadow-2xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-indigo-100 pb-2.5">
                 <div className="flex items-center gap-2">
                   <div className="size-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-2xs">
@@ -511,7 +499,7 @@ export function CompleteReportPage() {
                   </div>
                   <div>
                     <h3 className="font-extrabold text-xs text-indigo-950 uppercase tracking-wider">
-                      Episode & Case History Navigator
+                      Episode &amp; Case History Navigator
                     </h3>
                     <p className="text-[10px] text-indigo-700 font-medium">
                       Select an independent visit folder or view the consolidated full timeline.
@@ -524,23 +512,19 @@ export function CompleteReportPage() {
                     : "Viewing: Consolidated (All Records)"}
                 </span>
               </div>
-
-              {/* Interactive Folder / Tab Buttons */}
               <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-                {/* 1. All Records Tab */}
                 <button
                   type="button"
                   onClick={() => setCurrentEpisodeId(null)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-1.5 ${currentEpisodeId === null
+                  className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-1.5 ${
+                    currentEpisodeId === null
                       ? "bg-slate-900 text-white shadow-md scale-102"
                       : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                    }`}
+                  }`}
                 >
                   <FolderArchive className="size-3.5 text-blue-400" />
                   <span>All Episodes (Full Timeline)</span>
                 </button>
-
-                {/* 2. Patient's Specific Episode Folders */}
                 {episodes
                   .filter((ep) => String(ep.patientId) === String(viewingPatient.id))
                   .map((ep, idx) => {
@@ -548,25 +532,23 @@ export function CompleteReportPage() {
                     const isActive = ep.status === "Active" || ep.status === "active";
                     const epDateFormatted = ep.startDate
                       ? new Date(ep.startDate).toLocaleDateString("en-IN", {
-                        month: "short",
-                        year: "numeric",
-                      })
+                          month: "short",
+                          year: "numeric",
+                        })
                       : "—";
-
                     return (
                       <button
                         key={ep.id}
                         type="button"
                         onClick={() => setCurrentEpisodeId(ep.id)}
-                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-2 border ${isSelected
+                        className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-2 border ${
+                          isSelected
                             ? "bg-indigo-600 text-white border-indigo-700 shadow-md scale-102 font-extrabold"
                             : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50"
-                          }`}
+                        }`}
                       >
                         <span className={`size-2 rounded-full ${isActive ? "bg-emerald-400 animate-pulse" : "bg-slate-400"}`} />
-                        <span>
-                          Episode {idx + 1} ({epDateFormatted})
-                        </span>
+                        <span>Episode {idx + 1} ({epDateFormatted})</span>
                         <span className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"}`}>
                           {isActive ? "Active" : "Closed"}
                         </span>
@@ -577,9 +559,9 @@ export function CompleteReportPage() {
             </div>
 
             {/* Section-Wise Print Controls */}
-            <div className="print:hidden rounded-2xl border border-border bg-slate-50/80 p-3.5 space-y-2 select-none shadow-2xs">
+            <div className="no-print rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2 select-none shadow-2xs">
               <span className="font-extrabold text-slate-800 flex items-center gap-1.5 text-[11px] uppercase tracking-wider">
-                <SlidersHorizontal className="size-3.5 text-primary" />
+                <SlidersHorizontal className="size-3.5 text-blue-600" />
                 Section-Wise Print Controls:
               </span>
               <div className="flex flex-wrap gap-2">
@@ -598,10 +580,11 @@ export function CompleteReportPage() {
                       key={sec.key}
                       type="button"
                       onClick={() => togglePrintSection(sec.key as keyof PrintSectionsConfig)}
-                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all cursor-pointer select-none shadow-2xs ${isChecked
+                      className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold border transition-all cursor-pointer select-none shadow-2xs ${
+                        isChecked
                           ? "bg-blue-600 text-white border-blue-700 shadow-xs"
                           : "border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
-                        }`}
+                      }`}
                     >
                       {isChecked ? <Check className="size-3.5" /> : <X className="size-3.5" />}
                       {sec.label}
@@ -611,10 +594,10 @@ export function CompleteReportPage() {
               </div>
             </div>
 
-            {/* Printable Dossier Sheet */}
+            {/* Printable Slip Container - Connected to Master Print Style */}
             <div
-              id="printable-dossier"
-              className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-xs print:border-none print:p-0 print:shadow-none print:w-full"
+              id="printable-slip-wrapper"
+              className="bg-white p-2 sm:p-4 space-y-4 print:p-0 print:border-none print:shadow-none print:block print:w-full"
             >
               <div style={{ maxWidth: "190mm", margin: "0 auto", padding: "0 4mm" }} className="text-slate-900 leading-normal">
                 <ClinicLetterhead
@@ -949,7 +932,7 @@ export function CompleteReportPage() {
             </div>
 
             {/* Modal Bottom Actions */}
-            <div className="print:hidden flex justify-between items-center pt-3 border-t border-slate-200">
+            <div className="no-print flex justify-between items-center pt-3 border-t border-slate-200">
               <button
                 type="button"
                 onClick={() => handleSharePatientWhatsApp(viewingPatient)}
@@ -969,7 +952,7 @@ export function CompleteReportPage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2.5 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4.5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-blue-700 cursor-pointer"
                 >
                   <Printer className="size-3.5" />
                   Print Selected Sections
@@ -980,7 +963,7 @@ export function CompleteReportPage() {
         </div>
       )}
 
-      {/* अधिकृत सेंट्रल युनिव्हर्सल व्हॉट्सॲप डिस्पॅच हब */}
+      {/* Central Universal WhatsApp Dispatch Hub */}
       <UniversalWhatsAppHub
         isOpen={isUniversalWaOpen}
         onClose={() => {
