@@ -888,21 +888,71 @@ function WorkdoneClientOnly() {
     for (const row of labOrderRows) {
       if (row.labDispatchDate < todayIso) { alert(`Backdated dispatch date is not permitted. Check row with tooth ${row.toothNo || 'General'}.`); return; }
     }
+
+    // ADJACENT TEETH SPLINTING CHECK
+    for (const row of labOrderRows) {
+      const teethArr = (row.toothNo || "")
+        .replace(/[^0-9, -]/g, "")
+        .split(/[,-]/)
+        .map(t => parseInt(t.trim(), 10))
+        .filter(t => !isNaN(t))
+        .sort((a, b) => a - b);
+
+      let isAdjacent = false;
+      if (teethArr.length === 2 && Math.abs(teethArr[0] - teethArr[1]) === 1) {
+        isAdjacent = true;
+      }
+
+      if (isAdjacent && !row.labNotes.includes("Splinted") && !row.labNotes.includes("Isolated/Separate")) {
+        const choice = confirm(
+          `Adjacent teeth detected (#${row.toothNo})!\n\nDo you want these 2 adjacent units SPLINTED together?\n\n• Click OK for SPLINTED TOGETHER\n• Click Cancel for ISOLATED / SEPARATE UNITS`
+        );
+        const splintStatus = choice ? "[Units: SPLINTED TOGETHER]" : "[Units: ISOLATED / SEPARATE]";
+        row.labNotes = row.labNotes ? `${splintStatus} | ${row.labNotes}` : splintStatus;
+      }
+    }
+
     const promises = labOrderRows.map(row => {
       let compiledNotes = row.labNotes || "";
-      if (row.isBridge) { compiledNotes = `[Multi-Unit Bridge] ` + compiledNotes; }
-      if (shadeNotes.trim() || drawnShadeDataUrl) {
-        const shadeMapText = `[Shade Map Attached | Details: ${shadeNotes}]`; compiledNotes = compiledNotes ? `${compiledNotes} | ${shadeMapText}` : shadeMapText;
+      
+      // Mandatory Noticeable Glazed Tissue Surface Note for All & Multi-Unit Prosthesis
+      const glazedNotice = "✨ [TISSUE SURFACE: HIGHLY GLAZED & POLISHED (MANDATORY)]";
+      if (!compiledNotes.includes("GLAZED")) {
+        compiledNotes = compiledNotes ? `${glazedNotice} | ${compiledNotes}` : glazedNotice;
       }
+
+      if (row.isBridge) {
+        compiledNotes = `🌉 [MULTI-UNIT BRIDGE DOCKET: #${row.toothNo}] | ` + compiledNotes;
+      }
+
+      if (shadeNotes.trim() || drawnShadeDataUrl) {
+        const shadeMapText = `[Shade Map Attached | Details: ${shadeNotes}]`;
+        compiledNotes = compiledNotes ? `${compiledNotes} | ${shadeMapText}` : shadeMapText;
+      }
+
       const isEditing = editingLabOrderId && labOrderRows.length === 1 && row._tempId === editingLabOrderId;
       const idToUse = isEditing ? editingLabOrderId : `lab_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
       const existingSlipNo = isEditing ? labOrders.find(o => o.id === editingLabOrderId)?.slipNo : null;
       return upsertLabOrderToCloud({
-        id: idToUse, slipNo: existingSlipNo || generateLabSlipNo(), patientId: activePatient.id, patientName: activePatient.name, registrationId: activePatient.registrationId, toothNo: row.toothNo || "General", labName: row.selectedLabName || labListMaster[0] || "Commercial Lab", prosthesisType: row.selectedProsthesis || prosthListMaster[0] || "Dental Prosthesis", shade: row.selectedShade || "A2", dispatchDate: row.labDispatchDate, expectedDate: row.labExpectedDate, status: (row.labStatus as any) || "Impression Sent", notes: compiledNotes,
+        id: idToUse,
+        slipNo: existingSlipNo || generateLabSlipNo(),
+        patientId: activePatient.id,
+        patientName: activePatient.name,
+        registrationId: activePatient.registrationId,
+        toothNo: row.toothNo || "General",
+        labName: row.selectedLabName || labListMaster[0] || "Commercial Lab",
+        prosthesisType: row.selectedProsthesis || prosthListMaster[0] || "Dental Prosthesis",
+        shade: row.selectedShade || "A2",
+        dispatchDate: row.labDispatchDate,
+        expectedDate: row.labExpectedDate,
+        status: (row.labStatus as any) || "Impression Sent",
+        notes: compiledNotes,
       });
     });
     await Promise.all(promises);
-    const refreshed = await syncLabOrdersFromCloud(); setLabOrders(Array.isArray(refreshed) ? refreshed : []); setIsLabOrderModalOpen(false);
+    const refreshed = await syncLabOrdersFromCloud();
+    setLabOrders(Array.isArray(refreshed) ? refreshed : []);
+    setIsLabOrderModalOpen(false);
   };
 
   const handleQuickUpdateLabStatus = async (order: LabOrderRecord, nextStatus: LabOrderRecord["status"]) => {
@@ -2240,10 +2290,10 @@ function WorkdoneClientOnly() {
         </div>
       )}
 
-      {/* 7. REFINED WORKDONE FORM MODAL */}
+      {/* 7. REFINED WORKDONE FORM MODAL (MAXIMIZED OPERATIVE WORKSPACE) */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
-          <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[720px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans flex flex-col">
+          <div className="w-full max-w-7xl rounded-2xl bg-card p-4 sm:p-5 shadow-2xl border border-border h-[96vh] max-h-[96vh] overflow-hidden text-xs font-sans flex flex-col justify-between">
             {/* Time Machine Banner */}
             {(() => {
               const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
@@ -2251,7 +2301,7 @@ function WorkdoneClientOnly() {
               const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
               if (isHistoricalReadOnly) {
                 return (
-                  <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-t-2xl shrink-0 -mx-6 -mt-6 mb-2">
+                  <div className="bg-amber-100 border-b border-amber-200 px-4 py-2 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-t-2xl shrink-0 -mx-5 -mt-5 mb-2">
                     <Clock className="size-4 shrink-0" />
                     <span className="text-[11px] font-extrabold uppercase tracking-wider">
                       Time Machine Mode: You are viewing a historical or closed episode. This record is locked (Read-Only) to prevent overwriting past data.
@@ -2262,9 +2312,10 @@ function WorkdoneClientOnly() {
               return null;
             })()}
 
-            <div className="flex items-center justify-between border-b border-border pb-3 shrink-0">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-border pb-2.5 shrink-0">
               <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
+                <div className="size-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
                   <CheckSquare className="size-4" />
                 </div>
                 <div>
@@ -2278,26 +2329,22 @@ function WorkdoneClientOnly() {
               </button>
             </div>
 
-            <div className={`flex-1 overflow-y-auto space-y-4 ${(() => {
-              const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-              const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
-              return activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
-            })()
-              }`}>
-              {/* COMPACT & CONCISE PATIENT & EPISODE STRIP (SAVES 70% SCREEN SPACE) */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Patient:</span>
-                  <span className="font-extrabold text-slate-900">{activePatient?.name || "No Patient"}</span>
-                  <span className="font-mono text-[10px] font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">
-                    {activePatient?.registrationId || "—"}
-                  </span>
-                  <span className="text-[11px] text-slate-500 font-semibold">
-                    ({activePatient?.age || "—"}y · {activePatient?.gender || "—"})
-                  </span>
-                </div>
+            {/* TOP COMPACT PATIENT & EPISODE STRIP WITH 'Change Patient:' LABEL */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs shrink-0 mt-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Patient:</span>
+                <span className="font-extrabold text-slate-900">{activePatient?.name || "No Patient"}</span>
+                <span className="font-mono text-[10px] font-bold text-blue-700 bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                  {activePatient?.registrationId || "—"}
+                </span>
+                <span className="text-[11px] text-slate-500 font-semibold">
+                  ({activePatient?.age || "—"}y · {activePatient?.gender || "—"})
+                </span>
+              </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded-lg border border-slate-300">
+                  <span className="text-[10px] font-extrabold uppercase text-slate-600 whitespace-nowrap">Change Patient:</span>
                   <select
                     value={selectedPatientId}
                     onChange={(e) => {
@@ -2319,1757 +2366,1064 @@ function WorkdoneClientOnly() {
                       }
                       loadPlannedProceduresForPatient(e.target.value);
                     }}
-                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs"
+                    className="bg-transparent text-[11px] font-semibold outline-none focus:border-blue-600 cursor-pointer"
                   >
-                    <option value="">-- Change Patient --</option>
+                    <option value="">-- Choose Patient --</option>
                     {patients.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({p.registrationId})
                       </option>
                     ))}
                   </select>
-
-                  {selectedPatientId && (
-                    <select
-                      value={currentEpisodeId || ""}
-                      onChange={(e) => {
-                        setCurrentEpisodeId(e.target.value);
-                        if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
-                      }}
-                      className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-bold outline-none text-amber-900 shadow-2xs max-w-[200px] truncate"
-                    >
-                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
-                        <option value="">🟢 ACTIVE: 1st Visit</option>
-                      )}
-                      {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
-                        <option key={ep.id} value={ep.id}>
-                          {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit").substring(0, 22)}
-                        </option>
-                      ))}
-                      <option value="">-- Legacy File --</option>
-                    </select>
-                  )}
-                </div>
-              </div>
-
-              {/* Protocols Bar */}
-              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1.5 shadow-2xs">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1.5 uppercase tracking-wider">
-                    <Zap className="size-3.5 text-indigo-600" />
-                    Chairside Clinical Protocols (1-Click Fill &amp; Endo Setup):
-                  </span>
-                  <span className="text-[10px] text-indigo-700 font-medium">Autofills procedure, endo checklist, &amp; assigns post-op sheet</span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {WORKDONE_PROTOCOLS.map((prot) => (
-                    <button
-                      key={prot.name}
-                      type="button"
-                      onClick={() => applyWorkdoneProtocol(prot)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-indigo-100 border border-indigo-200 text-indigo-900 font-bold text-xs shadow-2xs transition-all hover:scale-102 cursor-pointer"
-                    >
-                      <span>⚡ {prot.name}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Planned Procedures */}
-              {plannedProcedures.length > 0 && (
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-1.5 shadow-2xs">
-                  <span className="text-[10px] font-extrabold text-slate-500 uppercase tracking-wider block">
-                    Planned Procedures for this Patient (Click to populate):
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {plannedProcedures.map((proc, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => {
-                          const targetRowId = workLogRows[0]?.id;
-                          if (targetRowId) {
-                            handleUpdateRow(targetRowId, "procedureDone", proc);
-                          }
-                        }}
-                        className="rounded-xl border border-blue-200 bg-white hover:bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700 transition cursor-pointer shadow-2xs"
-                      >
-                        + {proc}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Work Log Rows Table */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
-                    Workdone Operative Entries ({workLogRows.length})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleAddRow}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 px-3 py-1.5 text-xs font-bold shadow-2xs transition-all cursor-pointer"
-                  >
-                    <Plus className="size-3.5" />
-                    + Add Row
-                  </button>
-                </div>
-                
-                <div className="rounded-2xl border border-slate-200 overflow-visible bg-white shadow-xs">
-                  <table className="w-full text-left">
-                    <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
-                      <tr>
-                        <th className="p-2.5 w-10 text-center">#</th>
-                        <th className="p-2.5 w-28">Date</th>
-                        <th className="p-2.5 w-24">Tooth #</th>
-                        <th className="p-2.5">Workdone Description</th>
-                        <th className="p-2.5 w-44 text-center">Clinical Operative Suites</th>
-                        <th className="p-2.5 w-36">Next Appointment</th>
-                        <th className="p-2.5 w-10 text-right"></th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 text-slate-700">
-                      {workLogRows.map((row, idx) => {
-                        const isEndoOpen = openEndoRowId === row.id;
-                        const isFileRetOpen = openFileRetrievalRowId === row.id;
-                        const isCompDmeOpen = openCompositeDmeRowId === row.id;
-                        const isImplantOpen = openImplantRowId === row.id;
-                        const activeCustomMod = openCustomModuleId?.rowId === row.id ? customModules.find(m => m.id === openCustomModuleId.moduleId) : null;
-
-                        const impList = row.implants || [];
-                        const hasImplantData = impList.some(
-                          (imp) =>
-                            imp.toothNo ||
-                            imp.companyName ||
-                            imp.implantSystem ||
-                            imp.size ||
-                            imp.abutmentType ||
-                            imp.prosthesisType ||
-                            imp.boneGraft ||
-                            imp.membrane ||
-                            imp.sutureMaterial ||
-                            imp.otherNotes
-                        );
-
-                        return (
-                          <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
-                            <td className="p-2.5 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
-                            <td className="p-2.5">
-                              <input
-                                type="date"
-                                value={row.date}
-                                onChange={(e) => handleUpdateRow(row.id, "date", e.target.value)}
-                                className="w-28 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
-                              />
-                            </td>
-                            <td className="p-2.5">
-                              <div className="flex items-center gap-1">
-                                <input
-                                  type="text"
-                                  placeholder="#"
-                                  value={row.toothNo || ""}
-                                  onChange={(e) => handleUpdateRow(row.id, "toothNo", e.target.value)}
-                                  className="w-12 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-center"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => setWorkdoneToothTarget(row.id)}
-                                  title="Arch Selector"
-                                  className="p-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer shadow-2xs"
-                                >
-                                  <Grid className="size-3.5 text-indigo-600" />
-                                </button>
-                              </div>
-                            </td>
-                            <td className="p-2.5">
-                              <textarea
-                                rows={4}
-                                placeholder="Access opening done, BMP, irrigation, dressing given, composites placed..."
-                                value={row.procedureDone}
-                                onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
-                                className="w-full min-h-[105px] rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 shadow-2xs resize-y leading-relaxed"
-                              />
-                            </td>
-
-                            {/* CLINICAL SUITES BUTTON MATRIX */}
-                            <td className="p-2.5 relative align-top">
-                              <div className="grid grid-cols-3 gap-1 w-52">
-                                {/* 1. ENDO MASTER SUITE */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenEndoRowId(isEndoOpen ? null : row.id);
-                                    setOpenReRctRowId(null);
-                                    setOpenEmaxRowId(null);
-                                    setOpenFileRetrievalRowId(null);
-                                    setOpenCompositeDmeRowId(null);
-                                    setOpenCustomModuleId(null);
-                                    setOpenImplantRowId(null);
-                                  }}
-                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isEndoOpen ? "bg-purple-600 text-white border-purple-700" : "bg-purple-50 text-purple-900 border-purple-200 hover:bg-purple-100"}`}
-                                >
-                                  <span>Endo</span>
-                                  <ChevronDown className={`size-2.5 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
-                                </button>
-
-                                {/* 2. RE-RCT MASTER SUITE */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenReRctRowId(openReRctRowId === row.id ? null : row.id);
-                                    setOpenEndoRowId(null);
-                                    setOpenEmaxRowId(null);
-                                    setOpenFileRetrievalRowId(null);
-                                    setOpenCompositeDmeRowId(null);
-                                    setOpenCustomModuleId(null);
-                                    setOpenImplantRowId(null);
-                                  }}
-                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${openReRctRowId === row.id ? "bg-indigo-600 text-white border-indigo-700" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100"}`}
-                                >
-                                  <span>Re-RCT</span>
-                                  <ChevronDown className={`size-2.5 transition-transform ${openReRctRowId === row.id ? "rotate-180" : ""}`} />
-                                </button>
-
-                                {/* 3. EMAX (LiDiSi) BONDING SUITE */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenEmaxRowId(openEmaxRowId === row.id ? null : row.id);
-                                    setOpenEndoRowId(null);
-                                    setOpenReRctRowId(null);
-                                    setOpenFileRetrievalRowId(null);
-                                    setOpenCompositeDmeRowId(null);
-                                    setOpenCustomModuleId(null);
-                                    setOpenImplantRowId(null);
-                                  }}
-                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${openEmaxRowId === row.id ? "bg-cyan-600 text-white border-cyan-700" : "bg-cyan-50 text-cyan-900 border-cyan-200 hover:bg-cyan-100"}`}
-                                >
-                                  <span>EMax</span>
-                                  <ChevronDown className={`size-2.5 transition-transform ${openEmaxRowId === row.id ? "rotate-180" : ""}`} />
-                                </button>
-
-                                {/* 4. FILE RETRIEVAL SUITE */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenFileRetrievalRowId(isFileRetOpen ? null : row.id);
-                                    setOpenEndoRowId(null);
-                                    setOpenReRctRowId(null);
-                                    setOpenEmaxRowId(null);
-                                    setOpenCompositeDmeRowId(null);
-                                    setOpenCustomModuleId(null);
-                                    setOpenImplantRowId(null);
-                                  }}
-                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isFileRetOpen ? "bg-rose-600 text-white border-rose-700" : "bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100"}`}
-                                >
-                                  <span>File Ret</span>
-                                  <ChevronDown className={`size-2.5 transition-transform ${isFileRetOpen ? "rotate-180" : ""}`} />
-                                </button>
-
-                                {/* 5. COMPOSITE & DME SUITE */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenCompositeDmeRowId(isCompDmeOpen ? null : row.id);
-                                    setOpenEndoRowId(null);
-                                    setOpenReRctRowId(null);
-                                    setOpenEmaxRowId(null);
-                                    setOpenFileRetrievalRowId(null);
-                                    setOpenCustomModuleId(null);
-                                    setOpenImplantRowId(null);
-                                  }}
-                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isCompDmeOpen ? "bg-amber-600 text-white border-amber-700" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"}`}
-                                >
-                                  <span>Comp/DME</span>
-                                  <ChevronDown className={`size-2.5 transition-transform ${isCompDmeOpen ? "rotate-180" : ""}`} />
-                                </button>
-
-                                {/* 6. IMPLANT SUITE */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenImplantRowId(isImplantOpen ? null : row.id);
-                                    setOpenEndoRowId(null);
-                                    setOpenReRctRowId(null);
-                                    setOpenEmaxRowId(null);
-                                    setOpenFileRetrievalRowId(null);
-                                    setOpenCompositeDmeRowId(null);
-                                    setOpenCustomModuleId(null);
-                                  }}
-                                  className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${hasImplantData ? "bg-sky-50 text-sky-800 border-sky-300 font-extrabold" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}
-                                >
-                                  <span>{hasImplantData ? `Imp (${impList.length})` : "Implant"}</span>
-                                  <ChevronDown className={`size-2.5 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
-                                </button>
-                              </div>
-
-                              {/* DYNAMIC CUSTOM MODULES ROW */}
-                              <div className="flex flex-wrap gap-1 mt-1.5 w-52">
-                                {customModules.map(mod => (
-                                  <button
-                                    key={mod.id}
-                                    type="button"
-                                    onClick={() => {
-                                      if (openCustomModuleId?.rowId === row.id && openCustomModuleId.moduleId === mod.id) {
-                                        setOpenCustomModuleId(null);
-                                      } else {
-                                        setOpenCustomModuleId({ rowId: row.id, moduleId: mod.id });
-                                        setOpenEndoRowId(null);
-                                        setOpenReRctRowId(null);
-                                        setOpenEmaxRowId(null);
-                                        setOpenFileRetrievalRowId(null);
-                                        setOpenCompositeDmeRowId(null);
-                                        setOpenImplantRowId(null);
-                                      }
-                                    }}
-                                    className={`px-1.5 py-0.5 rounded text-[9px] font-bold border transition shadow-2xs cursor-pointer flex items-center gap-0.5 ${openCustomModuleId?.rowId === row.id && openCustomModuleId.moduleId === mod.id ? "bg-teal-700 text-white" : mod.badgeColor}`}
-                                  >
-                                    <BookmarkPlus className="size-2.5" />
-                                    <span className="truncate max-w-[60px]">{mod.name}</span>
-                                  </button>
-                                ))}
-
-                                <button
-                                  type="button"
-                                  onClick={() => setIsCreatingNewModule(true)}
-                                  className="px-1.5 py-0.5 rounded text-[9px] font-bold border border-dashed border-indigo-300 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100 flex items-center gap-0.5 cursor-pointer"
-                                  title="Create a new custom clinical suite"
-                                >
-                                  <Plus className="size-2.5" />
-                                  <span>+ Custom</span>
-                                </button>
-                              </div>
-
-                              {/* ---------------------------------------------------- */}
-                              {/* 1. ENDO MASTER SUITE POPUP                           */}
-                              {/* ---------------------------------------------------- */}
-                              {isEndoOpen && (
-                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-purple-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
-                                  <div className="flex items-center justify-between border-b border-purple-100 pb-2">
-                                    <div className="flex items-center gap-2">
-                                      <Activity className="size-4 text-purple-600" />
-                                      <span className="font-extrabold text-xs text-purple-950 uppercase tracking-wider">
-                                        Endodontic Operative Suite (Row #{idx + 1})
-                                      </span>
-                                    </div>
-                                    <button type="button" onClick={() => setOpenEndoRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
-                                      <X className="size-4" />
-                                    </button>
-                                  </div>
-
-                                  <div className="space-y-3 text-xs">
-                                    {/* 1. Local Anesthesia */}
-                                    <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-purple-900 uppercase block">1. Local Anesthesia &amp; Mode:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {ENDO_LA_DRUGS.map(d => {
-                                          const isSel = (row.procedureDone || "").includes(d);
-                                          return (
-                                            <button
-                                              key={d}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, `LA: ${d}`)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer shadow-2xs transition ${isSel ? "bg-purple-700 text-white border-purple-800 ring-2 ring-purple-300" : "bg-white border-purple-200 text-purple-900 hover:bg-purple-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{d}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                      <div className="flex flex-wrap gap-1 pt-1">
-                                        {ENDO_LA_MODES.map(m => {
-                                          const isSel = (row.procedureDone || "").includes(m);
-                                          return (
-                                            <button
-                                              key={m}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, `LA Mode: ${m}`)}
-                                              className={`px-2 py-0.5 rounded-md border font-semibold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-600 text-white border-purple-700 ring-1 ring-purple-300" : "bg-white border-slate-200 text-slate-700 hover:bg-purple-50"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{m}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 2. Rubber Dam Isolation */}
-                                    <div className="bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-emerald-950 uppercase block">2. Isolation &amp; Pre-Endo Build-up:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {ENDO_RUBBER_DAM.map(rd => {
-                                          const isSel = (row.procedureDone || "").includes(rd);
-                                          return (
-                                            <button
-                                              key={rd}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, rd)}
-                                              className={`px-2.5 py-1 rounded-lg border font-bold text-[10px] cursor-pointer shadow-2xs transition ${isSel ? "bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-300" : "bg-white border-emerald-200 text-emerald-900 hover:bg-emerald-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{rd}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 3. Access Opening & Magnification */}
-                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">3. Access Opening &amp; Magnification:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {ENDO_MAGNIFICATIONS.map(mag => {
-                                          const isSel = (row.procedureDone || "").includes(mag);
-                                          return (
-                                            <button
-                                              key={mag}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, `Conservative access opening done under ${mag}`)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-indigo-50"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{mag}
-                                            </button>
-                                          );
-                                        })}
-                                        {(() => {
-                                          const text = "Pulp chamber calcification removed with ultrasonics";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-amber-600 text-white border-amber-700 ring-2 ring-amber-300" : "bg-white border-amber-300 text-amber-800 hover:bg-amber-50"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}Ultrasonic Calcification Removal
-                                            </button>
-                                          );
-                                        })()}
-                                      </div>
-                                      <div className="flex flex-wrap items-center gap-1 pt-1">
-                                        <span className="text-[10px] font-bold text-slate-400">Canals Located:</span>
-                                        {ENDO_CANALS_NUMBERS.map(cn => {
-                                          const isSel = (row.procedureDone || "").includes(cn);
-                                          return (
-                                            <button
-                                              key={cn}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, `${cn} located and negotiated`)}
-                                              className={`px-2 py-0.5 rounded-md font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-700 text-white ring-1 ring-purple-300" : "bg-purple-100 text-purple-900 hover:bg-purple-200"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{cn}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 4. Working Length Determination */}
-                                    <div className="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 space-y-2">
-                                      <span className="text-[10px] font-extrabold text-indigo-950 uppercase block">4. Working Length Determination (Direct Inline mm):</span>
-                                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-                                        {ENDO_CANAL_NAMES.map(c => {
-                                          const match = (row.procedureDone || "").match(new RegExp(`WL ${c}:\\s*([0-9.]+)\\s*mm`));
-                                          const currentVal = match ? match[1] : "";
-                                          const isSet = Boolean(currentVal);
-                                          return (
-                                            <div key={c} className={`flex items-center gap-1 rounded-lg border p-1 bg-white ${isSet ? "border-indigo-500 ring-1 ring-indigo-300 bg-indigo-50/30" : "border-slate-200"}`}>
-                                              <span className="font-bold text-[10px] text-indigo-900 w-8 text-center">{c}</span>
-                                              <input
-                                                type="number"
-                                                step="0.5"
-                                                placeholder="mm"
-                                                value={currentVal}
-                                                onChange={(e) => {
-                                                  const val = e.target.value.trim();
-                                                  const lines = (row.procedureDone || "").split("\n").filter(l => !l.includes(`WL ${c}:`));
-                                                  if (val) {
-                                                    lines.push(`• WL ${c}: ${val}mm`);
-                                                  }
-                                                  handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
-                                                }}
-                                                className="w-12 rounded border border-slate-300 px-1 py-0.5 text-xs font-mono font-bold text-slate-800 outline-none focus:border-indigo-600 bg-white"
-                                              />
-                                            </div>
-                                          );
-                                        })}
-                                      </div>
-                                      <div className="flex flex-wrap gap-1 pt-1 border-t border-indigo-100">
-                                        <span className="text-[10px] font-bold text-slate-400 mr-1">Ref Point:</span>
-                                        {ENDO_REF_POINTS.map(rf => {
-                                          const isSel = (row.procedureDone || "").includes(rf);
-                                          return (
-                                            <button
-                                              key={rf}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, `Ref: ${rf}`)}
-                                              className={`px-1.5 py-0.5 rounded border text-[9px] cursor-pointer transition ${isSel ? "bg-slate-700 text-white border-slate-800" : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{rf}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 5. BMP & Glide Path */}
-                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">5. Chemo-Mechanical BMP:</span>
-                                      <div className="flex flex-wrap gap-1 mb-1">
-                                        {ENDO_GLIDE_PATH.map(gp => {
-                                          const isSel = (row.procedureDone || "").includes(gp);
-                                          return (
-                                            <button
-                                              key={gp}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, gp)}
-                                              className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-amber-600 text-white border-amber-700 ring-2 ring-amber-300" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{gp}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                      <div className="space-y-1">
-                                        <div className="flex flex-wrap items-center gap-1">
-                                          <span className="text-[10px] font-bold text-slate-500 w-12">4% Taper:</span>
-                                          {ENDO_FILES_4.map(f => {
-                                            const isSel = (row.procedureDone || "").includes(`Prep to file ${f}`);
-                                            return (
-                                              <button
-                                                key={f}
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, `Prep to file ${f}`)}
-                                                className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900" : "bg-white border-slate-200 text-slate-800 hover:bg-slate-100"}`}
-                                              >
-                                                {f}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                        <div className="flex flex-wrap items-center gap-1">
-                                          <span className="text-[10px] font-bold text-slate-500 w-12">6% Taper:</span>
-                                          {ENDO_FILES_6.map(f => {
-                                            const isSel = (row.procedureDone || "").includes(`Prep to file ${f}`);
-                                            return (
-                                              <button
-                                                key={f}
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, `Prep to file ${f}`)}
-                                                className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-indigo-700 text-white border-indigo-800" : "bg-white border-slate-200 text-indigo-700 hover:bg-indigo-50"}`}
-                                              >
-                                                {f}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    {/* 6. Irrigation Protocol */}
-                                    <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-blue-950 uppercase block">6. Irrigation Protocol:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {[
-                                          "5% Sod. Hypochlorite (5ml/canal)",
-                                          "17% Liquid EDTA Solution (1ml/canal)",
-                                          "Saline irrigation per canal",
-                                          "Intra-canal heating (3 cycles) with sonic activation 1min/canal",
-                                          "Discharge / Exudate noted from canal"
-                                        ].map(ir => {
-                                          const isSel = (row.procedureDone || "").includes(ir);
-                                          return (
-                                            <button
-                                              key={ir}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, ir)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-800 hover:bg-blue-50"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{ir}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 7. Interim & Temporary Dressing */}
-                                    <div className="bg-teal-50/50 p-2.5 rounded-xl border border-teal-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-teal-950 uppercase block">7. Intracanal / Temporary Dressing:</span>
-                                      <div className="space-y-1">
-                                        <div className="flex flex-wrap items-center gap-1">
-                                          <span className="text-[10px] font-bold text-teal-900 mr-1">Interim:</span>
-                                          {["7 days", "15 days", "1 month"].map(period => {
-                                            const phrase = `Interim Dressing: Aqueous Calcium Hydroxide Dressing given. Recalled after ${period}.`;
-                                            const isSel = (row.procedureDone || "").includes(phrase);
-                                            return (
-                                              <button
-                                                key={period}
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, phrase)}
-                                                className={`px-2 py-0.5 rounded border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
-                                              >
-                                                {isSel ? "✓ " : "+ "}Ca(OH)2 ({period})
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                        <div className="pt-0.5">
-                                          {(() => {
-                                            const phrase = "Temporary Dressing: Orifices covered with sterile Teflon and Resin-reinforced ZnOE dressing placed.";
-                                            const isSel = (row.procedureDone || "").includes(phrase);
-                                            return (
-                                              <button
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, phrase)}
-                                                className={`px-2 py-1 rounded-lg border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
-                                              >
-                                                {isSel ? "✓ " : "+ "}Temporary Dressing: Sterile Teflon + Resin-reinforced ZnOE
-                                              </button>
-                                            );
-                                          })()}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    {/* 8. Obturation & Sealer */}
-                                    <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-purple-950 uppercase block">8. Obturation &amp; Sealer:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {(() => {
-                                          const text = "Pulp chamber thoroughly cleaned with Iso-Propyl Alcohol (IPA) to clear sealer remnants";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer shadow-2xs transition ${isSel ? "bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-300" : "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}1. IPA Chamber Clean
-                                            </button>
-                                          );
-                                        })()}
-                                        {(() => {
-                                          const text = "Canals dried with sterile paper points";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}Dry Paper Points
-                                            </button>
-                                          );
-                                        })()}
-                                        {(() => {
-                                          const text = "Obturation with single cone GP with Downpack & Backfill";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}Single Cone GP (Downpack &amp; Backfill)
-                                            </button>
-                                          );
-                                        })()}
-                                        {(() => {
-                                          const text = "MTA Putty Obturation / Root-end Barrier placed";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}MTA Putty
-                                            </button>
-                                          );
-                                        })()}
-                                        {ENDO_SEALERS.map(s => {
-                                          const isSel = (row.procedureDone || "").includes(s);
-                                          return (
-                                            <button
-                                              key={s}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, `Obturation with ${s}`)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-700 text-white border-purple-800 ring-2 ring-purple-300" : "bg-white border-purple-200 text-purple-800 hover:bg-purple-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{s}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 9. Post-Endo Restoration & DME */}
-                                    <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-2">
-                                      <span className="text-[10px] font-extrabold text-amber-950 uppercase block">9. Post-Endo Restoration &amp; DME:</span>
-                                      <div className="space-y-1.5">
-                                        <div className="flex flex-wrap gap-1">
-                                          {["RF Cautery Gingivectomy", "AlCl3 Hemostatic Liquid for DME"].map(t => {
-                                            const isSel = (row.procedureDone || "").includes(t);
-                                            return (
-                                              <button
-                                                key={t}
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                                className={`px-2 py-0.5 rounded border text-[10px] font-medium transition cursor-pointer ${isSel ? "bg-amber-700 text-white border-amber-800 ring-1 ring-amber-300" : "bg-white border-amber-200 text-amber-900 hover:bg-amber-100"}`}
-                                              >
-                                                {isSel ? "✓ " : "+ "}{t}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                        <div className="flex flex-wrap gap-1">
-                                          {[
-                                            "Sectional Band + Anatomic Wedge + Teflon",
-                                            "Customised SS band with Tofflemire Retainer",
-                                            "Palodent V3 Ring adapted"
-                                          ].map(t => {
-                                            const isSel = (row.procedureDone || "").includes(t);
-                                            return (
-                                              <button
-                                                key={t}
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, `Matrixing: ${t}`)}
-                                                className={`px-2 py-0.5 rounded border text-[10px] font-medium transition cursor-pointer ${isSel ? "bg-amber-700 text-white border-amber-800 ring-1 ring-amber-300" : "bg-white border-amber-200 text-amber-900 hover:bg-amber-100"}`}
-                                              >
-                                                {isSel ? "✓ " : "+ "}{t}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                        <div className="flex flex-wrap gap-1">
-                                          {[
-                                            "Purple Flow on Floor",
-                                            "3M Z350 XT Flow",
-                                            "GC EverX Flow",
-                                            "Shofu Bulkfill",
-                                            "3M Z350 XT A2B"
-                                          ].map(t => {
-                                            const isSel = (row.procedureDone || "").includes(t);
-                                            return (
-                                              <button
-                                                key={t}
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, `Composite: ${t}`)}
-                                                className={`px-2 py-0.5 rounded border text-[10px] font-medium transition cursor-pointer ${isSel ? "bg-amber-700 text-white border-amber-800 ring-1 ring-amber-300" : "bg-white border-amber-200 text-amber-900 hover:bg-amber-100"}`}
-                                              >
-                                                {isSel ? "✓ " : "+ "}{t}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                        <div className="flex flex-wrap gap-1">
-                                          {[
-                                            "High Points Checked & Relieved",
-                                            "Post-operative instructions Delivered",
-                                            "Recalled after 3-4 days for Crown/Onlay Prep"
-                                          ].map(t => {
-                                            const isSel = (row.procedureDone || "").includes(t);
-                                            return (
-                                              <button
-                                                key={t}
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                                className={`px-2 py-0.5 rounded border text-[10px] font-medium transition cursor-pointer ${isSel ? "bg-slate-800 text-white border-slate-900 ring-1 ring-slate-400" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"}`}
-                                              >
-                                                {isSel ? "✓ " : "+ "}{t}
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="flex justify-end pt-2 border-t border-purple-100">
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenEndoRowId(null)}
-                                      className="rounded-xl bg-purple-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-purple-700 cursor-pointer shadow-xs"
-                                    >
-                                      Done / Close
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* ---------------------------------------------------- */}
-                              {/* 2. RE-RCT MASTER SUITE POPUP                         */}
-                              {/* ---------------------------------------------------- */}
-                              {openReRctRowId === row.id && (
-                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-indigo-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
-                                  <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
-                                    <div className="flex items-center gap-2">
-                                      <RotateCcw className="size-4 text-indigo-600" />
-                                      <span className="font-extrabold text-xs text-indigo-950 uppercase tracking-wider">
-                                        Re-Treatment (Re-RCT) Operative Suite (Row #{idx + 1})
-                                      </span>
-                                    </div>
-                                    <button type="button" onClick={() => setOpenReRctRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
-                                      <X className="size-4" />
-                                    </button>
-                                  </div>
-
-                                  <div className="space-y-3 text-xs">
-                                    <div className="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-indigo-950 uppercase block">1. Access &amp; De-obturation:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {RERCT_DEOBTURATION.map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-indigo-700 text-white border-indigo-800 ring-2 ring-indigo-300" : "bg-white border-indigo-200 text-indigo-900 hover:bg-indigo-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-blue-950 uppercase block">2. Irrigation &amp; Debris Clearance:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {RERCT_IRRIGATION.map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-900 hover:bg-blue-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">3. Staging &amp; Re-Preparation:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {RERCT_STAGING.map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-200 text-slate-800 hover:bg-slate-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-teal-50/50 p-2.5 rounded-xl border border-teal-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-teal-950 uppercase block">4. Intracanal / Temporary Dressing:</span>
-                                      <div className="space-y-1">
-                                        <div className="flex flex-wrap items-center gap-1">
-                                          <span className="text-[10px] font-bold text-teal-900 mr-1">Interim:</span>
-                                          {["7 days", "15 days", "1 month"].map(period => {
-                                            const phrase = `Interim Dressing: Aqueous Calcium Hydroxide Dressing given. Recalled after ${period}.`;
-                                            const isSel = (row.procedureDone || "").includes(phrase);
-                                            return (
-                                              <button
-                                                key={period}
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, phrase)}
-                                                className={`px-2 py-0.5 rounded border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
-                                              >
-                                                {isSel ? "✓ " : "+ "}Ca(OH)2 ({period})
-                                              </button>
-                                            );
-                                          })}
-                                        </div>
-                                        <div className="pt-0.5">
-                                          {(() => {
-                                            const phrase = "Temporary Dressing: Orifices covered with sterile Teflon and Resin-reinforced ZnOE dressing placed.";
-                                            const isSel = (row.procedureDone || "").includes(phrase);
-                                            return (
-                                              <button
-                                                type="button"
-                                                onClick={() => handleToggleDescriptionNote(row.id, phrase)}
-                                                className={`px-2 py-1 rounded-lg border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}
-                                              >
-                                                {isSel ? "✓ " : "+ "}Temporary Dressing: Sterile Teflon + Resin-reinforced ZnOE
-                                              </button>
-                                            );
-                                          })()}
-                                        </div>
-                                      </div>
-                                    </div>
-
-                                    <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-purple-950 uppercase block">5. Obturation &amp; Sealer:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {(() => {
-                                          const text = "Pulp chamber thoroughly cleaned with Iso-Propyl Alcohol (IPA) to clear sealer remnants";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer shadow-2xs transition ${isSel ? "bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-300" : "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}IPA Chamber Clean
-                                            </button>
-                                          );
-                                        })()}
-                                        {(() => {
-                                          const text = "Canals dried with sterile paper points";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}Dry Paper Points
-                                            </button>
-                                          );
-                                        })()}
-                                        {(() => {
-                                          const text = "Obturation with single cone GP with Downpack & Backfill";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}Single Cone GP (Downpack &amp; Backfill)
-                                            </button>
-                                          );
-                                        })()}
-                                        {(() => {
-                                          const text = "MTA Putty Obturation / Root-end Barrier placed";
-                                          const isSel = (row.procedureDone || "").includes(text);
-                                          return (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, text)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}MTA Putty
-                                            </button>
-                                          );
-                                        })()}
-                                        {ENDO_SEALERS.map(s => {
-                                          const isSel = (row.procedureDone || "").includes(s);
-                                          return (
-                                            <button
-                                              key={s}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, `Obturation with ${s}`)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-700 text-white border-purple-800 ring-2 ring-purple-300" : "bg-white border-purple-200 text-purple-800 hover:bg-purple-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{s}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* Smart Switcher */}
-                                    <div className="pt-2 border-t border-indigo-100 flex items-center justify-between">
-                                      <span className="text-[10px] font-bold text-slate-500">Need full canal prep &amp; instrumentation?</span>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenReRctRowId(null);
-                                          setOpenEndoRowId(row.id);
-                                        }}
-                                        className="px-3 py-1 bg-purple-600 text-white rounded-lg font-bold text-[10px] hover:bg-purple-700 shadow-sm cursor-pointer"
-                                      >
-                                        Open Full Endo Suite →
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  <div className="flex justify-end pt-1 border-t border-indigo-100">
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenReRctRowId(null)}
-                                      className="rounded-xl bg-indigo-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 cursor-pointer shadow-xs"
-                                    >
-                                      Done
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* ---------------------------------------------------- */}
-                              {/* 3. EMAX (LiDiSi) ONLAY / VENEER BONDING SUITE        */}
-                              {/* ---------------------------------------------------- */}
-                              {openEmaxRowId === row.id && (
-                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-cyan-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
-                                  <div className="flex items-center justify-between border-b border-cyan-100 pb-2">
-                                    <div className="flex items-center gap-2">
-                                      <Sparkles className="size-4 text-cyan-600" />
-                                      <span className="font-extrabold text-xs text-cyan-950 uppercase tracking-wider">
-                                        EMax (LiDiSi) Onlay / Veneer Bonding Suite (Row #{idx + 1})
-                                      </span>
-                                    </div>
-                                    <button type="button" onClick={() => setOpenEmaxRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
-                                      <X className="size-4" />
-                                    </button>
-                                  </div>
-
-                                  <div className="space-y-3 text-xs">
-                                    {/* 1. Try-in & Isolation */}
-                                    <div className="bg-cyan-50/50 p-2.5 rounded-xl border border-cyan-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-cyan-950 uppercase block">1. Try-in &amp; Isolation:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {[...EMAX_TRY_IN, ...EMAX_ISOLATION].map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-cyan-700 text-white border-cyan-800 ring-2 ring-cyan-300" : "bg-white border-cyan-200 text-cyan-900 hover:bg-cyan-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 2. Onlay / Veneer Restoration Surface Prep */}
-                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">2. Onlay / Veneer Surface Preparation (Intaglio):</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {EMAX_RESTORATION_PREP.map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-slate-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 3. Tooth Surface Preparation */}
-                                    <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-blue-950 uppercase block">3. Tooth Surface Conditioning &amp; Bonding:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {EMAX_TOOTH_PREP.map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-900 hover:bg-blue-50"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-
-                                    {/* 4. Resin Luting & Finishing */}
-                                    <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-1.5">
-                                      <span className="text-[10px] font-extrabold text-amber-950 uppercase block">4. Adhesive Luting, Cure &amp; Finishing:</span>
-                                      <div className="flex flex-wrap gap-1">
-                                        {EMAX_BONDING_FINISH.map(t => {
-                                          const isSel = (row.procedureDone || "").includes(t);
-                                          return (
-                                            <button
-                                              key={t}
-                                              type="button"
-                                              onClick={() => handleToggleDescriptionNote(row.id, t)}
-                                              className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-amber-700 text-white border-amber-800 ring-2 ring-amber-300" : "bg-white border-amber-300 text-amber-900 hover:bg-amber-100"}`}
-                                            >
-                                              {isSel ? "✓ " : "+ "}{t}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  <div className="flex justify-end pt-2 border-t border-cyan-100">
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenEmaxRowId(null)}
-                                      className="rounded-xl bg-cyan-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-cyan-700 cursor-pointer shadow-xs"
-                                    >
-                                      Done
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* ---------------------------------------------------- */}
-                              {/* 5. DYNAMIC USER-DEFINED CUSTOM MODULE POPUP        */}
-                              {/* ---------------------------------------------------- */}
-                              {activeCustomMod && (
-                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[500px] max-h-[82vh] overflow-y-auto rounded-2xl border-2 border-teal-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
-                                  <div className="flex items-center justify-between border-b border-teal-100 pb-2">
-                                    <div className="flex items-center gap-2">
-                                      <BookmarkPlus className="size-4 text-teal-600" />
-                                      <span className="font-extrabold text-xs text-teal-950 uppercase tracking-wider">
-                                        {activeCustomMod.name} Suite (Row #{idx + 1})
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDeleteCustomModule(activeCustomMod.id)}
-                                        className="text-slate-400 hover:text-rose-600 text-xs font-semibold p-1"
-                                        title="Delete this entire module"
-                                      >
-                                        Delete Module
-                                      </button>
-                                      <button type="button" onClick={() => setOpenCustomModuleId(null)} className="text-slate-400 hover:text-slate-700 p-1">
-                                        <X className="size-4" />
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
-                                    {activeCustomMod.steps.map((step, sIdx) => {
-                                      const isSelected = (row.procedureDone || "").includes(step);
-                                      return (
-                                        <div
-                                          key={sIdx}
-                                          className={`flex items-center justify-between gap-2 p-2 rounded-xl border transition-all text-xs ${isSelected ? "bg-teal-50 border-teal-400 shadow-2xs ring-1 ring-teal-300" : "bg-white border-slate-200 hover:border-teal-200"}`}
-                                        >
-                                          <button
-                                            type="button"
-                                            onClick={() => handleToggleDescriptionNote(row.id, step)}
-                                            className="flex-1 text-left font-medium text-slate-800 cursor-pointer leading-tight flex items-center gap-2"
-                                          >
-                                            <span className={`size-4 rounded-md border flex items-center justify-center text-[10px] font-black shrink-0 ${isSelected ? "bg-teal-600 text-white border-teal-600" : "bg-white border-slate-300"}`}>
-                                              {isSelected ? "✓" : "+"}
-                                            </span>
-                                            <span>{step}</span>
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleDeleteStepFromCustomModule(activeCustomMod.id, sIdx)}
-                                            className="text-slate-300 hover:text-rose-600 p-1 cursor-pointer shrink-0"
-                                            title="Delete step"
-                                          >
-                                            <Trash2 className="size-3" />
-                                          </button>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-
-                                  <div className="flex items-center gap-1.5 pt-2 border-t border-teal-100">
-                                    <input
-                                      type="text"
-                                      placeholder={`+ Add step to ${activeCustomMod.name}...`}
-                                      id="newCustomStepInput"
-                                      className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs outline-none focus:border-teal-500"
-                                      onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                          e.preventDefault();
-                                          const val = (e.target as HTMLInputElement).value.trim();
-                                          if (val) {
-                                            handleAddStepToCustomModule(activeCustomMod.id, val);
-                                            (e.target as HTMLInputElement).value = "";
-                                          }
-                                        }
-                                      }}
-                                    />
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const el = document.getElementById("newCustomStepInput") as HTMLInputElement;
-                                        if (el && el.value.trim()) {
-                                          handleAddStepToCustomModule(activeCustomMod.id, el.value.trim());
-                                          el.value = "";
-                                        }
-                                      }}
-                                      className="px-3 py-1 bg-teal-600 text-white rounded-xl text-xs font-bold hover:bg-teal-700 cursor-pointer"
-                                    >
-                                      Add
-                                    </button>
-                                  </div>
-
-                                  <div className="flex justify-end pt-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenCustomModuleId(null)}
-                                      className="rounded-xl bg-teal-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-teal-700 cursor-pointer shadow-xs"
-                                    >
-                                      Done
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* 6. IMPLANT DROPDOWN */}
-                              {isImplantOpen && (
-                                <div className="absolute right-0 top-full z-[80] mt-1.5 w-[600px] max-h-[85vh] overflow-y-auto rounded-2xl border border-sky-300 bg-white p-4.5 shadow-2xl space-y-4 text-left">
-                                  <div className="flex items-center justify-between border-b border-sky-100 pb-2.5">
-                                    <div className="flex items-center gap-2">
-                                      <span className="font-extrabold text-sm text-sky-900 flex items-center gap-1.5">
-                                        <Wrench className="size-4 text-sky-600" />
-                                        Implant Clinical Specifications
-                                      </span>
-                                      <span className="text-[10px] font-bold bg-sky-100 text-sky-800 px-2 py-0.5 rounded-full">
-                                        {impList.length} Site(s)
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleAddImplantSubEntry(row.id)}
-                                        className="inline-flex items-center gap-1 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-3 py-1.5 text-xs font-bold cursor-pointer shadow-2xs"
-                                      >
-                                        <Plus className="size-3.5" />
-                                        Add Site
-                                      </button>
-                                      <button onClick={() => setOpenImplantRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
-                                        <X className="size-4" />
-                                      </button>
-                                    </div>
-                                  </div>
-                                  <div className="space-y-4">
-                                    {impList.map((impSub, subIdx) => {
-                                      const allCompanies = Array.from(new Set(implantLibraries.map(l => l.companyName).filter(Boolean)));
-                                      const sysList = Array.from(new Set(implantLibraries.filter(l => l.companyName === impSub.companyName).map(l => l.implantSystem).filter(Boolean)));
-                                      const matchedSys = implantLibraries.find(l => l.companyName === impSub.companyName && l.implantSystem === impSub.implantSystem);
-                                      const sizeList = Array.from(new Set((matchedSys?.sizes || "").split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)));
-                                      const abutList = Array.from(new Set((matchedSys?.abutmentTypes || "").split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)));
-                                      const bgList = boneGrafts.map(g => g.brand || g.name || g).filter(Boolean);
-                                      const memList = membranes.map(m => m.brand || m.name || m).filter(Boolean);
-                                      const sutList = sutures.map(s => s.name || s).filter(Boolean);
-                                      return (
-                                        <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-3 shadow-2xs">
-                                          <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
-                                            <span className="font-extrabold text-xs text-sky-900">
-                                              Site #{subIdx + 1} {impSub.toothNo ? `— Tooth #${impSub.toothNo}` : ""}
-                                            </span>
-                                            {impList.length > 1 && (
-                                              <button
-                                                type="button"
-                                                onClick={() => handleRemoveImplantSubEntry(row.id, impSub.id)}
-                                                className="text-rose-600 hover:text-rose-700 text-xs font-bold flex items-center gap-1 cursor-pointer"
-                                              >
-                                                <Trash2 className="size-3" />
-                                                Remove
-                                              </button>
-                                            )}
-                                          </div>
-                                          <div className="rounded-xl bg-white p-2 border border-slate-200 shadow-2xs flex items-center gap-2">
-                                            <span className="text-[10px] font-extrabold uppercase text-slate-700 shrink-0">
-                                              Tooth/Site #:
-                                            </span>
-                                            <input
-                                              type="text"
-                                              placeholder="e.g. 46, 36, 11..."
-                                              value={impSub.toothNo || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "toothNo", e.target.value)}
-                                              className="w-full rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-mono font-bold outline-none focus:border-sky-600 text-slate-900"
-                                            />
-                                            <button
-                                              type="button"
-                                              onClick={() => setImplantToothTarget({ rowId: row.id, subId: impSub.id })}
-                                              title="Pick from Dental Arch Selector"
-                                              className="p-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-sky-50 text-slate-600 hover:text-sky-700 cursor-pointer shadow-2xs shrink-0"
-                                            >
-                                              <Grid className="size-3.5" />
-                                            </button>
-                                          </div>
-                                          <div className="grid grid-cols-2 gap-2.5">
-                                            <div>
-                                              <div className="flex items-center justify-between mb-0.5">
-                                                <label className="text-[10px] font-bold uppercase text-slate-500">Company</label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => { const val = prompt("New Company Name:"); if (val) handleAddCustomImplantField('company', val); }}
-                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                                >
-                                                  + New
-                                                </button>
-                                              </div>
-                                              <select
-                                                value={impSub.companyName || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "companyName", e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-sky-600 shadow-2xs"
-                                              >
-                                                <option value="">--Select--</option>
-                                                {allCompanies.map(c => <option key={c as string} value={c as string}>{c as string}</option>)}
-                                              </select>
-                                            </div>
-                                            <div>
-                                              <div className="flex items-center justify-between mb-0.5">
-                                                <label className="text-[10px] font-bold uppercase text-sky-800">Implant System</label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => {
-                                                    if (!impSub.companyName) return alert("Select a Company first.");
-                                                    const val = prompt(`New System for ${impSub.companyName}:`);
-                                                    if (val) handleAddCustomImplantField('system', val, { company: impSub.companyName });
-                                                  }}
-                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                                >
-                                                  + New
-                                                </button>
-                                              </div>
-                                              <select
-                                                value={impSub.implantSystem || ""}
-                                                disabled={!impSub.companyName}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "implantSystem", e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-sky-700 outline-none focus:border-sky-600 shadow-2xs"
-                                              >
-                                                <option value="">--Select--</option>
-                                                {sysList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                              </select>
-                                            </div>
-                                          </div>
-                                          <div className="grid grid-cols-2 gap-2.5">
-                                            <div>
-                                              <div className="flex items-center justify-between mb-0.5">
-                                                <label className="text-[10px] font-bold uppercase text-slate-500">Size</label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => {
-                                                    if (!impSub.implantSystem) return alert("Select an Implant System first.");
-                                                    const val = prompt(`New Size for ${impSub.implantSystem}:`);
-                                                    if (val) handleAddCustomImplantField('size', val, { company: impSub.companyName, system: impSub.implantSystem });
-                                                  }}
-                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                                >
-                                                  + New
-                                                </button>
-                                              </div>
-                                              <select
-                                                value={impSub.size || ""}
-                                                disabled={!impSub.implantSystem}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "size", e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold outline-none focus:border-sky-600 shadow-2xs"
-                                              >
-                                                <option value="">--Select--</option>
-                                                {sizeList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                              </select>
-                                            </div>
-                                            <div>
-                                              <div className="flex items-center justify-between mb-0.5">
-                                                <label className="text-[10px] font-bold uppercase text-slate-500">Suture Material</label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => { const val = prompt("New Suture Material:"); if (val) handleAddCustomImplantField('suture', val); }}
-                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                                >
-                                                  + New
-                                                </button>
-                                              </div>
-                                              <select
-                                                value={impSub.sutureMaterial || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "sutureMaterial", e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                              >
-                                                <option value="">--Select--</option>
-                                                {sutList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                              </select>
-                                            </div>
-                                          </div>
-                                          <div className="grid grid-cols-2 gap-2.5">
-                                            <div>
-                                              <div className="flex items-center justify-between mb-0.5">
-                                                <label className="text-[10px] font-bold uppercase text-slate-500">Abutment Type</label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => {
-                                                    if (!impSub.implantSystem) return alert("Select an Implant System first.");
-                                                    const val = prompt(`New Abutment Type for ${impSub.implantSystem}:`);
-                                                    if (val) handleAddCustomImplantField('abutment', val, { company: impSub.companyName, system: impSub.implantSystem });
-                                                  }}
-                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                                >
-                                                  + New
-                                                </button>
-                                              </div>
-                                              <select
-                                                value={impSub.abutmentType || ""}
-                                                disabled={!impSub.implantSystem}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "abutmentType", e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                              >
-                                                <option value="">--Select--</option>
-                                                {abutList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                              </select>
-                                            </div>
-                                            <div>
-                                              <div className="flex items-center justify-between mb-0.5">
-                                                <label className="text-[10px] font-bold uppercase text-slate-500">Prosthesis Type</label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => { const val = prompt("New Prosthesis Type:"); if (val) handleAddCustomImplantField('prosthesis', val); }}
-                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                                >
-                                                  + New
-                                                </button>
-                                              </div>
-                                              <select
-                                                value={impSub.prosthesisType || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "prosthesisType", e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold outline-none focus:border-sky-600 shadow-2xs"
-                                              >
-                                                <option value="">--Select--</option>
-                                                {implantProsthesisList.map((pr) => <option key={pr} value={pr}>{pr}</option>)}
-                                              </select>
-                                            </div>
-                                          </div>
-                                          <div className="grid grid-cols-2 gap-2.5">
-                                            <div>
-                                              <div className="flex items-center justify-between mb-0.5">
-                                                <label className="text-[10px] font-bold uppercase text-slate-500">Bone Graft</label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => { const val = prompt("New Bone Graft Brand:"); if (val) handleAddCustomImplantField('boneGraft', val); }}
-                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                                >
-                                                  + New
-                                                </button>
-                                              </div>
-                                              <select
-                                                value={impSub.boneGraft || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "boneGraft", e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                              >
-                                                <option value="">--Select--</option>
-                                                {bgList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                              </select>
-                                            </div>
-                                            <div>
-                                              <div className="flex items-center justify-between mb-0.5">
-                                                <label className="text-[10px] font-bold uppercase text-slate-500">Membrane</label>
-                                                <button
-                                                  type="button"
-                                                  onClick={() => { const val = prompt("New Membrane Brand:"); if (val) handleAddCustomImplantField('membrane', val); }}
-                                                  className="text-[9px] text-sky-600 font-bold hover:underline cursor-pointer"
-                                                >
-                                                  + New
-                                                </button>
-                                              </div>
-                                              <select
-                                                value={impSub.membrane || ""}
-                                                onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "membrane", e.target.value)}
-                                                className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                              >
-                                                <option value="">--Select--</option>
-                                                {memList.map(s => <option key={s as string} value={s as string}>{s as string}</option>)}
-                                              </select>
-                                            </div>
-                                          </div>
-                                          <div>
-                                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
-                                              Surgical Notes / Torque
-                                            </label>
-                                            <input
-                                              type="text"
-                                              placeholder="Torque 35 Ncm, GBR done..."
-                                              value={impSub.otherNotes || ""}
-                                              onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "otherNotes", e.target.value)}
-                                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
-                                            />
-                                          </div>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                  <div className="flex justify-end pt-1 border-t border-slate-200">
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenImplantRowId(null)}
-                                      className="px-4 py-1.5 bg-sky-600 text-white rounded-xl font-bold text-xs hover:bg-sky-700 shadow-xs cursor-pointer"
-                                    >
-                                      Done
-                                    </button>
-                                  </div>
-                                </div>
-                              )}
-                            </td>
-
-                            <td className="p-2.5">
-                              <div className="flex flex-col gap-1.5 w-32">
-                                <input
-                                  type="date"
-                                  min={todayIso}
-                                  value={row.nextAppointmentDate}
-                                  onChange={(e) => handleUpdateRow(row.id, "nextAppointmentDate", e.target.value)}
-                                  className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
-                                />
-                                <select
-                                  value={row.nextAppointmentSlot || ""}
-                                  onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
-                                  className="w-full rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
-                                >
-                                  <option value="">-- Time Slot --</option>
-                                  {TIME_SLOTS_30MIN.map((slot) => {
-                                    const disabled = Boolean(row.nextAppointmentDate && checkSlotOverlap(row.nextAppointmentDate, slot, row.id));
-                                    return (
-                                      <option key={slot} value={slot} disabled={disabled}>
-                                        {slot} {disabled ? "(Booked)" : ""}
-                                      </option>
-                                    );
-                                  })}
-                                </select>
-                              </div>
-                            </td>
-                            <td className="p-2.5 text-right">
-                              {workLogRows.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveRow(row.id)}
-                                  title="Remove row"
-                                  className="text-rose-600 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 cursor-pointer transition-colors"
-                                >
-                                  <X className="size-4" />
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {/* MODAL TO CREATE A BRAND NEW CLINICAL MODULE DYNAMICALLY */}
-              {isCreatingNewModule && (
-                <div className="p-4 bg-teal-50 border-2 border-teal-300 rounded-2xl space-y-3 animate-in fade-in">
-                  <div className="flex items-center justify-between">
-                    <span className="font-extrabold text-xs text-teal-950 uppercase tracking-wider flex items-center gap-1.5">
-                      <BookmarkPlus className="size-4 text-teal-700" />
-                      Create New Custom Clinical Module (e.g. Gingivectomy, Ortho Alignment, Crown Prep)
-                    </span>
-                    <button type="button" onClick={() => setIsCreatingNewModule(false)} className="text-slate-400 hover:text-slate-700">
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase text-teal-900 mb-1">Module Name *</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Bleaching / Crown Prep / Ortho Review"
-                        value={newModuleName}
-                        onChange={(e) => setNewModuleName(e.target.value)}
-                        className="w-full rounded-xl border border-teal-300 bg-white px-3 py-1.5 text-xs font-bold outline-none focus:border-teal-600"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase text-teal-900 mb-1">First Standard Step / Phrase</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Gingival barrier placed &amp; light cured"
-                        value={newModuleFirstStep}
-                        onChange={(e) => setNewModuleFirstStep(e.target.value)}
-                        className="w-full rounded-xl border border-teal-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-teal-600"
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setIsCreatingNewModule(false)}
-                      className="px-3 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-xs"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCreateNewModule}
-                      className="px-4 py-1.5 bg-teal-700 text-white font-bold rounded-xl text-xs hover:bg-teal-800 shadow-sm"
-                    >
-                      + Save &amp; Add Module Button
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* CONCISE 1-CLICK POST-OP WHATSAPP DISPATCHER (NO TAB CONFLICTS) */}
-              <div className="rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs text-xs">
-                <div className="flex items-center gap-2">
-                  <div className="size-7 rounded-lg bg-amber-200 text-amber-900 flex items-center justify-center font-bold shrink-0">
-                    <FileText className="size-3.5" />
-                  </div>
-                  <span className="font-extrabold text-amber-950 text-xs">Post-Op Care WhatsApp Dispatcher:</span>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap">
+                {selectedPatientId && (
                   <select
-                    value={selectedPostOpKey}
-                    onChange={(e) => setSelectedPostOpKey(e.target.value)}
-                    className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-bold text-amber-900 outline-none shadow-2xs cursor-pointer max-w-[240px]"
+                    value={currentEpisodeId || ""}
+                    onChange={(e) => {
+                      setCurrentEpisodeId(e.target.value);
+                      if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(e.target.value);
+                    }}
+                    className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-[11px] font-bold outline-none text-amber-900 shadow-2xs max-w-[200px] truncate"
                   >
-                    {postOpTemplates.map(t => (
-                      <option key={t.key} value={t.key}>
-                        {t.title}
+                    {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).length === 0 && (
+                      <option value="">🟢 ACTIVE: 1st Visit</option>
+                    )}
+                    {Array.isArray(episodes) && episodes.filter(ep => String(ep?.patientId) === String(selectedPatientId)).map(ep => (
+                      <option key={ep.id} value={ep.id}>
+                        {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {(ep.chiefComplaint || "1st Visit").substring(0, 22)}
                       </option>
                     ))}
+                    <option value="">-- Legacy File --</option>
                   </select>
-
-                  <button
-                    type="button"
-                    onClick={() => handleSendPostOpWhatsApp(selectedPostOpKey)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-2xs cursor-pointer transition-all"
-                  >
-                    <Share2 className="size-3" />
-                    <span>Send via WhatsApp</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Treatment Status Section */}
-              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
-                <div>
-                  <span className="font-extrabold text-slate-900 block text-xs">Treatment Status</span>
-                  <span className="text-[11px] text-slate-500 font-medium">
-                    Treatment Pending syncs with Dashboard Pending Patients counter.
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setTreatmentStatus("Pending")}
-                    className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${treatmentStatus === "Pending"
-                      ? "bg-amber-500 text-white border-amber-600 shadow-xs"
-                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                      }`}
-                  >
-                    Treatment Pending
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => openFollowUp()}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white border border-blue-700 px-4 py-2 text-xs font-bold shadow-xs transition cursor-pointer"
-                  >
-                    <CalendarCheck className="size-3.5" />
-                    <span>Schedule Follow Up</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (
-                        confirm(
-                          "⚠️ CASE COMPLETION NOTICE:\n\nHitting this button will finalize your clinical work, mark the Total Treatment as Completed, and AUTOMATICALLY END (CLOSE) the current Episode of Care, locking past records into Time Machine archive mode.\n\nDo you want to proceed and close this case?"
-                        )
-                      ) {
-                        if (
-                          confirm(
-                            "Double Confirmation: Are you 100% sure you wish to close and archive this episode now?"
-                          )
-                        ) {
-                          setTreatmentStatus("Completed");
-                          try {
-                            const activeEpId = currentEpisodeId || (typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null);
-                            if (activeEpId) {
-                              const rawEps = localStorage.getItem("clinic_episodes_data");
-                              const eps = rawEps ? JSON.parse(rawEps) : [];
-                              const updated = eps.map((ep: any) =>
-                                ep.id === activeEpId ? { ...ep, status: "Closed" } : ep
-                              );
-                              localStorage.setItem("clinic_episodes_data", JSON.stringify(updated));
-                              const targetEp = updated.find((ep: any) => ep.id === activeEpId);
-                              if (targetEp && typeof upsertEpisodeToCloud === "function") {
-                                upsertEpisodeToCloud(targetEp);
-                              }
-                              if (typeof setActiveEpisodeId === "function") {
-                                setActiveEpisodeId(null);
-                              }
-                              setCurrentEpisodeId(null);
-                            }
-                          } catch (err) {
-                            console.error("Auto-close episode error:", err);
-                          }
-                          alert("Treatment completed and Episode successfully closed & archived!");
-                        }
-                      }
-                    }}
-                    className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${treatmentStatus === "Completed"
-                      ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
-                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
-                      }`}
-                  >
-                    Total Treatment Completed
-                  </button>
-                </div>
+                )}
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-between border-t border-slate-200 pt-3 gap-3 shrink-0">
-              <button
-                type="button"
-                onClick={() => {
-                  if (activePatient) setActivePatientId(activePatient.id);
-                  navigate({ to: "/treatment-plan" });
-                }}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
-              >
-                <ArrowLeft className="size-3.5" />
-                Back to Treatment Plan
-              </button>
-              <div className="flex items-center gap-2.5 flex-wrap">
+            {/* PROTOCOLS & PLANNED STRIP */}
+            <div className="flex items-center gap-2 overflow-x-auto py-1 shrink-0">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">⚡ Protocols:</span>
+              {WORKDONE_PROTOCOLS.map((prot) => (
+                <button
+                  key={prot.name}
+                  type="button"
+                  onClick={() => applyWorkdoneProtocol(prot)}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-[10px] hover:bg-indigo-100 whitespace-nowrap cursor-pointer shadow-2xs"
+                >
+                  {prot.name}
+                </button>
+              ))}
+              {plannedProcedures.map((proc, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    const targetRowId = workLogRows[0]?.id;
+                    if (targetRowId) handleUpdateRow(targetRowId, "procedureDone", proc);
+                  }}
+                  className="px-2.5 py-1 rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 font-bold text-[10px] whitespace-nowrap cursor-pointer shadow-2xs"
+                >
+                  + {proc}
+                </button>
+              ))}
+            </div>
+
+            {/* MAXIMIZED MAIN OPERATIVE ENTRIES WORKSPACE */}
+            <div className="flex-1 overflow-y-auto space-y-2 border border-slate-200 rounded-2xl p-2.5 bg-white shadow-inner">
+              <div className="flex items-center justify-between pb-1">
+                <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
+                  Workdone Operative Entries ({workLogRows.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={handleAddRow}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 px-3 py-1 text-xs font-bold shadow-2xs cursor-pointer"
+                >
+                  <Plus className="size-3.5" />
+                  + Add Row
+                </button>
+              </div>
+
+              <div className="overflow-visible">
+                <table className="w-full text-left">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
+                    <tr>
+                      <th className="p-2 w-8 text-center">#</th>
+                      <th className="p-2 w-28">Date</th>
+                      <th className="p-2 w-24">Tooth #</th>
+                      <th className="p-2">Workdone Description (Expanded Multiline Notes)</th>
+                      <th className="p-2 w-52 text-center">Clinical Operative Suites</th>
+                      <th className="p-2 w-32">Next Appointment</th>
+                      <th className="p-2 w-8 text-right"></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {workLogRows.map((row, idx) => {
+                      const isEndoOpen = openEndoRowId === row.id;
+                      const isFileRetOpen = openFileRetrievalRowId === row.id;
+                      const isCompDmeOpen = openCompositeDmeRowId === row.id;
+                      const isEmaxOpen = openEmaxRowId === row.id;
+                      const isImplantOpen = openImplantRowId === row.id;
+                      const activeCustomMod = openCustomModuleId?.rowId === row.id ? customModules.find(m => m.id === openCustomModuleId.moduleId) : null;
+
+                      const impList = row.implants || [];
+                      const hasImplantData = impList.some(
+                        (imp) => imp.toothNo || imp.companyName || imp.implantSystem || imp.size || imp.abutmentType || imp.prosthesisType || imp.boneGraft || imp.membrane || imp.sutureMaterial || imp.otherNotes
+                      );
+
+                      return (
+                        <tr key={row.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="p-2 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                          <td className="p-2">
+                            <input
+                              type="date"
+                              value={row.date}
+                              onChange={(e) => handleUpdateRow(row.id, "date", e.target.value)}
+                              className="w-28 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
+                            />
+                          </td>
+                          <td className="p-2">
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                placeholder="#"
+                                value={row.toothNo || ""}
+                                onChange={(e) => handleUpdateRow(row.id, "toothNo", e.target.value)}
+                                className="w-12 rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs text-center"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setWorkdoneToothTarget(row.id)}
+                                title="Arch Selector"
+                                className="p-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer shadow-2xs"
+                              >
+                                <Grid className="size-3.5 text-indigo-600" />
+                              </button>
+                            </div>
+                          </td>
+                          <td className="p-2">
+                            <textarea
+                              rows={5}
+                              placeholder="Access opening done, BMP, irrigation, dressing given, composites placed..."
+                              value={row.procedureDone}
+                              onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
+                              className="w-full min-h-[125px] rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 shadow-2xs resize-y leading-relaxed"
+                            />
+                          </td>
+
+                          {/* CLINICAL SUITES BUTTON MATRIX */}
+                          <td className="p-2 relative align-top">
+                            <div className="grid grid-cols-3 gap-1 w-52">
+                              {/* 1. ENDO MASTER SUITE */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenEndoRowId(isEndoOpen ? null : row.id);
+                                  setOpenReRctRowId(null);
+                                  setOpenEmaxRowId(null);
+                                  setOpenFileRetrievalRowId(null);
+                                  setOpenCompositeDmeRowId(null);
+                                  setOpenCustomModuleId(null);
+                                  setOpenImplantRowId(null);
+                                }}
+                                className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isEndoOpen ? "bg-purple-600 text-white border-purple-700" : "bg-purple-50 text-purple-900 border-purple-200 hover:bg-purple-100"}`}
+                              >
+                                <span>Endo</span>
+                                <ChevronDown className={`size-2.5 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
+                              </button>
+
+                              {/* 2. RE-RCT MASTER SUITE */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenReRctRowId(openReRctRowId === row.id ? null : row.id);
+                                  setOpenEndoRowId(null);
+                                  setOpenEmaxRowId(null);
+                                  setOpenFileRetrievalRowId(null);
+                                  setOpenCompositeDmeRowId(null);
+                                  setOpenCustomModuleId(null);
+                                  setOpenImplantRowId(null);
+                                }}
+                                className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${openReRctRowId === row.id ? "bg-indigo-600 text-white border-indigo-700" : "bg-indigo-50 text-indigo-900 border-indigo-200 hover:bg-indigo-100"}`}
+                              >
+                                <span>Re-RCT</span>
+                                <ChevronDown className={`size-2.5 transition-transform ${openReRctRowId === row.id ? "rotate-180" : ""}`} />
+                              </button>
+
+                              {/* 3. EMAX (LiDiSi) BONDING SUITE */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenEmaxRowId(isEmaxOpen ? null : row.id);
+                                  setOpenEndoRowId(null);
+                                  setOpenReRctRowId(null);
+                                  setOpenFileRetrievalRowId(null);
+                                  setOpenCompositeDmeRowId(null);
+                                  setOpenCustomModuleId(null);
+                                  setOpenImplantRowId(null);
+                                }}
+                                className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isEmaxOpen ? "bg-cyan-600 text-white border-cyan-700" : "bg-cyan-50 text-cyan-900 border-cyan-200 hover:bg-cyan-100"}`}
+                              >
+                                <span>EMax</span>
+                                <ChevronDown className={`size-2.5 transition-transform ${isEmaxOpen ? "rotate-180" : ""}`} />
+                              </button>
+
+                              {/* 4. FILE RETRIEVAL SUITE (NOW 100% OPERATIONAL) */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenFileRetrievalRowId(isFileRetOpen ? null : row.id);
+                                  setOpenEndoRowId(null);
+                                  setOpenReRctRowId(null);
+                                  setOpenEmaxRowId(null);
+                                  setOpenCompositeDmeRowId(null);
+                                  setOpenCustomModuleId(null);
+                                  setOpenImplantRowId(null);
+                                }}
+                                className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isFileRetOpen ? "bg-rose-600 text-white border-rose-700" : "bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100"}`}
+                              >
+                                <span>File Ret</span>
+                                <ChevronDown className={`size-2.5 transition-transform ${isFileRetOpen ? "rotate-180" : ""}`} />
+                              </button>
+
+                              {/* 5. COMPOSITE & DME SUITE (NOW 100% OPERATIONAL) */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenCompositeDmeRowId(isCompDmeOpen ? null : row.id);
+                                  setOpenEndoRowId(null);
+                                  setOpenReRctRowId(null);
+                                  setOpenEmaxRowId(null);
+                                  setOpenFileRetrievalRowId(null);
+                                  setOpenCustomModuleId(null);
+                                  setOpenImplantRowId(null);
+                                }}
+                                className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${isCompDmeOpen ? "bg-amber-600 text-white border-amber-700" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"}`}
+                              >
+                                <span>Comp/DME</span>
+                                <ChevronDown className={`size-2.5 transition-transform ${isCompDmeOpen ? "rotate-180" : ""}`} />
+                              </button>
+
+                              {/* 6. IMPLANT SUITE */}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setOpenImplantRowId(isImplantOpen ? null : row.id);
+                                  setOpenEndoRowId(null);
+                                  setOpenReRctRowId(null);
+                                  setOpenEmaxRowId(null);
+                                  setOpenFileRetrievalRowId(null);
+                                  setOpenCompositeDmeRowId(null);
+                                  setOpenCustomModuleId(null);
+                                }}
+                                className={`inline-flex items-center justify-between gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold transition cursor-pointer shadow-2xs ${hasImplantData ? "bg-sky-50 text-sky-800 border-sky-300 font-extrabold" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}
+                              >
+                                <span>{hasImplantData ? `Imp (${impList.length})` : "Implant"}</span>
+                                <ChevronDown className={`size-2.5 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
+                              </button>
+                            </div>
+
+                            {/* DYNAMIC CUSTOM MODULES ROW */}
+                            <div className="flex flex-wrap gap-1 mt-1.5 w-52">
+                              {customModules.map(mod => (
+                                <button
+                                  key={mod.id}
+                                  type="button"
+                                  onClick={() => {
+                                    if (openCustomModuleId?.rowId === row.id && openCustomModuleId.moduleId === mod.id) {
+                                      setOpenCustomModuleId(null);
+                                    } else {
+                                      setOpenCustomModuleId({ rowId: row.id, moduleId: mod.id });
+                                      setOpenEndoRowId(null);
+                                      setOpenReRctRowId(null);
+                                      setOpenEmaxRowId(null);
+                                      setOpenFileRetrievalRowId(null);
+                                      setOpenCompositeDmeRowId(null);
+                                      setOpenImplantRowId(null);
+                                    }
+                                  }}
+                                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold border transition shadow-2xs cursor-pointer flex items-center gap-0.5 ${openCustomModuleId?.rowId === row.id && openCustomModuleId.moduleId === mod.id ? "bg-teal-700 text-white" : mod.badgeColor}`}
+                                >
+                                  <BookmarkPlus className="size-2.5" />
+                                  <span className="truncate max-w-[60px]">{mod.name}</span>
+                                </button>
+                              ))}
+
+                              <button
+                                type="button"
+                                onClick={() => setIsCreatingNewModule(true)}
+                                className="px-1.5 py-0.5 rounded text-[9px] font-bold border border-dashed border-indigo-300 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100 flex items-center gap-0.5 cursor-pointer"
+                                title="Create custom clinical suite"
+                              >
+                                <Plus className="size-2.5" />
+                                <span>+ Custom</span>
+                              </button>
+                            </div>
+
+                            {/* POPUPS RENDERING (Endo, Re-RCT, EMax, File Retrieval, Composite, Implant) */}
+                            {/* 1. ENDO MASTER SUITE */}
+                            {isEndoOpen && (
+                              <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-purple-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                <div className="flex items-center justify-between border-b border-purple-100 pb-2">
+                                  <div className="flex items-center gap-2">
+                                    <Activity className="size-4 text-purple-600" />
+                                    <span className="font-extrabold text-xs text-purple-950 uppercase tracking-wider">Endodontic Operative Suite</span>
+                                  </div>
+                                  <button type="button" onClick={() => setOpenEndoRowId(null)} className="text-slate-400 hover:text-slate-700 p-1"><X className="size-4" /></button>
+                                </div>
+                                <div className="space-y-3 text-xs">
+                                  {/* 1. Local Anesthesia */}
+                                  <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-purple-900 uppercase block">1. Local Anesthesia &amp; Mode:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {ENDO_LA_DRUGS.map(d => {
+                                        const isSel = (row.procedureDone || "").includes(d);
+                                        return (
+                                          <button key={d} type="button" onClick={() => handleToggleDescriptionNote(row.id, `LA: ${d}`)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer shadow-2xs transition ${isSel ? "bg-purple-700 text-white border-purple-800 ring-2 ring-purple-300" : "bg-white border-purple-200 text-purple-900 hover:bg-purple-100"}`}>
+                                            {isSel ? "✓ " : "+ "}{d}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1 pt-1">
+                                      {ENDO_LA_MODES.map(m => {
+                                        const isSel = (row.procedureDone || "").includes(m);
+                                        return (
+                                          <button key={m} type="button" onClick={() => handleToggleDescriptionNote(row.id, `LA Mode: ${m}`)} className={`px-2 py-0.5 rounded-md border font-semibold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-600 text-white border-purple-700 ring-1 ring-purple-300" : "bg-white border-slate-200 text-slate-700 hover:bg-purple-50"}`}>
+                                            {isSel ? "✓ " : "+ "}{m}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* 2. Isolation */}
+                                  <div className="bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-emerald-950 uppercase block">2. Isolation &amp; Pre-Endo Build-up:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {ENDO_RUBBER_DAM.map(rd => {
+                                        const isSel = (row.procedureDone || "").includes(rd);
+                                        return (
+                                          <button key={rd} type="button" onClick={() => handleToggleDescriptionNote(row.id, rd)} className={`px-2.5 py-1 rounded-lg border font-bold text-[10px] cursor-pointer shadow-2xs transition ${isSel ? "bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-300" : "bg-white border-emerald-200 text-emerald-900 hover:bg-emerald-100"}`}>
+                                            {isSel ? "✓ " : "+ "}{rd}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* 3. Access Opening */}
+                                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-slate-700 uppercase block">3. Access Opening &amp; Magnification:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {ENDO_MAGNIFICATIONS.map(mag => {
+                                        const isSel = (row.procedureDone || "").includes(mag);
+                                        return (
+                                          <button key={mag} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Conservative access opening done under ${mag}`)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-indigo-50"}`}>
+                                            {isSel ? "✓ " : "+ "}{mag}
+                                          </button>
+                                        );
+                                      })}
+                                      {(() => {
+                                        const text = "Pulp chamber calcification removed with ultrasonics";
+                                        const isSel = (row.procedureDone || "").includes(text);
+                                        return (
+                                          <button key="calc" type="button" onClick={() => handleToggleDescriptionNote(row.id, text)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-amber-600 text-white border-amber-700 ring-2 ring-amber-300" : "bg-white border-amber-300 text-amber-800 hover:bg-amber-50"}`}>
+                                            {isSel ? "✓ " : "+ "}Ultrasonic Calcification Removal
+                                          </button>
+                                        );
+                                      })()}
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-1 pt-1">
+                                      <span className="text-[10px] font-bold text-slate-400">Canals Located:</span>
+                                      {ENDO_CANALS_NUMBERS.map(cn => {
+                                        const isSel = (row.procedureDone || "").includes(cn);
+                                        return (
+                                          <button key={cn} type="button" onClick={() => handleToggleDescriptionNote(row.id, `${cn} located and negotiated`)} className={`px-2 py-0.5 rounded-md font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-700 text-white ring-1 ring-purple-300" : "bg-purple-100 text-purple-900 hover:bg-purple-200"}`}>
+                                            {isSel ? "✓ " : "+ "}{cn}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* 4. WL Matrix with Direct Inline Inputs */}
+                                  <div className="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 space-y-2">
+                                    <span className="text-[10px] font-extrabold text-indigo-950 uppercase block">4. Working Length Determination (Direct Inline mm):</span>
+                                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                                      {ENDO_CANAL_NAMES.map(c => {
+                                        const match = (row.procedureDone || "").match(new RegExp(`WL ${c}:\\s*([0-9.]+)\\s*mm`));
+                                        const currentVal = match ? match[1] : "";
+                                        const isSet = Boolean(currentVal);
+                                        return (
+                                          <div key={c} className={`flex items-center gap-1 rounded-lg border p-1 bg-white ${isSet ? "border-indigo-500 ring-1 ring-indigo-300 bg-indigo-50/30" : "border-slate-200"}`}>
+                                            <span className="font-bold text-[10px] text-indigo-900 w-8 text-center">{c}</span>
+                                            <input
+                                              type="number"
+                                              step="0.5"
+                                              placeholder="mm"
+                                              value={currentVal}
+                                              onChange={(e) => {
+                                                const val = e.target.value.trim();
+                                                const lines = (row.procedureDone || "").split("\n").filter(l => !l.includes(`WL ${c}:`));
+                                                if (val) lines.push(`• WL ${c}: ${val}mm`);
+                                                handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
+                                              }}
+                                              className="w-12 rounded border border-slate-300 px-1 py-0.5 text-xs font-mono font-bold text-slate-800 outline-none focus:border-indigo-600 bg-white"
+                                            />
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                    <div className="flex flex-wrap gap-1 pt-1 border-t border-indigo-100">
+                                      <span className="text-[10px] font-bold text-slate-400 mr-1">Ref Point:</span>
+                                      {ENDO_REF_POINTS.map(rf => {
+                                        const isSel = (row.procedureDone || "").includes(rf);
+                                        return (
+                                          <button key={rf} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Ref: ${rf}`)} className={`px-1.5 py-0.5 rounded border text-[9px] cursor-pointer transition ${isSel ? "bg-slate-700 text-white border-slate-800" : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"}`}>
+                                            {isSel ? "✓ " : "+ "}{rf}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* 5. BMP & Glide Path */}
+                                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-slate-700 uppercase block">5. Chemo-Mechanical BMP:</span>
+                                    <div className="flex flex-wrap gap-1 mb-1">
+                                      {ENDO_GLIDE_PATH.map(gp => {
+                                        const isSel = (row.procedureDone || "").includes(gp);
+                                        return (
+                                          <button key={gp} type="button" onClick={() => handleToggleDescriptionNote(row.id, gp)} className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-amber-600 text-white border-amber-700 ring-2 ring-amber-300" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"}`}>
+                                            {isSel ? "✓ " : "+ "}{gp}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                    <div className="space-y-1">
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <span className="text-[10px] font-bold text-slate-500 w-12">4% Taper:</span>
+                                        {ENDO_FILES_4.map(f => {
+                                          const isSel = (row.procedureDone || "").includes(`Prep to file ${f}`);
+                                          return (
+                                            <button key={f} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Prep to file ${f}`)} className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900" : "bg-white border-slate-200 text-slate-800 hover:bg-slate-100"}`}>
+                                              {f}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <span className="text-[10px] font-bold text-slate-500 w-12">6% Taper:</span>
+                                        {ENDO_FILES_6.map(f => {
+                                          const isSel = (row.procedureDone || "").includes(`Prep to file ${f}`);
+                                          return (
+                                            <button key={f} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Prep to file ${f}`)} className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-indigo-700 text-white border-indigo-800" : "bg-white border-slate-200 text-indigo-700 hover:bg-indigo-50"}`}>
+                                              {f}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* 6. Irrigation Protocol */}
+                                  <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-blue-950 uppercase block">6. Irrigation Protocol:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[
+                                        "5% Sod. Hypochlorite (5ml/canal)",
+                                        "17% Liquid EDTA Solution (1ml/canal)",
+                                        "Saline irrigation per canal",
+                                        "Intra-canal heating (3 cycles) with sonic activation 1min/canal",
+                                        "Discharge / Exudate noted from canal"
+                                      ].map(ir => {
+                                        const isSel = (row.procedureDone || "").includes(ir);
+                                        return (
+                                          <button key={ir} type="button" onClick={() => handleToggleDescriptionNote(row.id, ir)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-800 hover:bg-blue-50"}`}>
+                                            {isSel ? "✓ " : "+ "}{ir}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* 7. Interim & Temporary Dressing */}
+                                  <div className="bg-teal-50/50 p-2.5 rounded-xl border border-teal-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-teal-950 uppercase block">7. Intracanal / Temporary Dressing:</span>
+                                    <div className="space-y-1">
+                                      <div className="flex flex-wrap items-center gap-1">
+                                        <span className="text-[10px] font-bold text-teal-900 mr-1">Interim:</span>
+                                        {["7 days", "15 days", "1 month"].map(period => {
+                                          const phrase = `Interim Dressing: Aqueous Calcium Hydroxide Dressing given. Recalled after ${period}.`;
+                                          const isSel = (row.procedureDone || "").includes(phrase);
+                                          return (
+                                            <button key={period} type="button" onClick={() => handleToggleDescriptionNote(row.id, phrase)} className={`px-2 py-0.5 rounded border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}>
+                                              {isSel ? "✓ " : "+ "}Ca(OH)2 ({period})
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                      <div className="pt-0.5">
+                                        {(() => {
+                                          const phrase = "Temporary Dressing: Orifices covered with sterile Teflon and Resin-reinforced ZnOE dressing placed.";
+                                          const isSel = (row.procedureDone || "").includes(phrase);
+                                          return (
+                                            <button type="button" onClick={() => handleToggleDescriptionNote(row.id, phrase)} className={`px-2 py-1 rounded-lg border text-[10px] font-bold transition cursor-pointer ${isSel ? "bg-teal-700 text-white border-teal-800 ring-2 ring-teal-300" : "bg-white border-teal-300 text-teal-900 hover:bg-teal-100"}`}>
+                                              {isSel ? "✓ " : "+ "}Temporary Dressing: Sterile Teflon + Resin-reinforced ZnOE
+                                            </button>
+                                          );
+                                        })()}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* 8. Obturation & Sealer */}
+                                  <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-purple-950 uppercase block">8. Obturation &amp; Sealer:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {(() => {
+                                        const text = "Pulp chamber thoroughly cleaned with Iso-Propyl Alcohol (IPA) to clear sealer remnants";
+                                        const isSel = (row.procedureDone || "").includes(text);
+                                        return (
+                                          <button type="button" onClick={() => handleToggleDescriptionNote(row.id, text)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer shadow-2xs transition ${isSel ? "bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-300" : "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100"}`}>
+                                            {isSel ? "✓ " : "+ "}1. IPA Chamber Clean
+                                          </button>
+                                        );
+                                      })()}
+                                      {(() => {
+                                        const text = "Canals dried with sterile paper points";
+                                        const isSel = (row.procedureDone || "").includes(text);
+                                        return (
+                                          <button type="button" onClick={() => handleToggleDescriptionNote(row.id, text)} className={`px-2 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"}`}>
+                                            {isSel ? "✓ " : "+ "}Dry Paper Points
+                                          </button>
+                                        );
+                                      })()}
+                                      {(() => {
+                                        const text = "Obturation with single cone GP with Downpack & Backfill";
+                                        const isSel = (row.procedureDone || "").includes(text);
+                                        return (
+                                          <button key="sc_gp" type="button" onClick={() => handleToggleDescriptionNote(row.id, text)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}>
+                                            {isSel ? "✓ " : "+ "}Single Cone GP (Downpack &amp; Backfill)
+                                          </button>
+                                        );
+                                      })()}
+                                      {(() => {
+                                        const text = "MTA Putty Obturation / Root-end Barrier placed";
+                                        const isSel = (row.procedureDone || "").includes(text);
+                                        return (
+                                          <button key="mta_p" type="button" onClick={() => handleToggleDescriptionNote(row.id, text)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-800 text-white border-purple-900 ring-2 ring-purple-300" : "bg-white border-purple-300 text-purple-900 hover:bg-purple-100"}`}>
+                                            {isSel ? "✓ " : "+ "}MTA Putty
+                                          </button>
+                                        );
+                                      })()}
+                                      {ENDO_SEALERS.map(s => {
+                                        const isSel = (row.procedureDone || "").includes(s);
+                                        return (
+                                          <button key={s} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Obturation with ${s}`)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-purple-700 text-white border-purple-800 ring-2 ring-purple-300" : "bg-white border-purple-200 text-purple-800 hover:bg-purple-100"}`}>
+                                            {isSel ? "✓ " : "+ "}{s}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  {/* 9. Post-Endo Restoration & DME */}
+                                  <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-2">
+                                    <span className="text-[10px] font-extrabold text-amber-950 uppercase block">9. Post-Endo Restoration &amp; DME:</span>
+                                    <div className="space-y-1.5">
+                                      <div className="flex flex-wrap gap-1">
+                                        {["RF Cautery Gingivectomy", "AlCl3 Hemostatic Liquid for DME"].map(t => {
+                                          const isSel = (row.procedureDone || "").includes(t);
+                                          return (
+                                            <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-0.5 rounded border text-[10px] font-medium transition cursor-pointer ${isSel ? "bg-amber-700 text-white border-amber-800 ring-1 ring-amber-300" : "bg-white border-amber-200 text-amber-900 hover:bg-amber-100"}`}>
+                                              {isSel ? "✓ " : "+ "}{t}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                      <div className="flex flex-wrap gap-1">
+                                        {["Sectional Band + Anatomic Wedge + Teflon", "Customised SS band with Tofflemire Retainer", "Palodent V3 Ring adapted"].map(t => {
+                                          const isSel = (row.procedureDone || "").includes(t);
+                                          return (
+                                            <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Matrixing: ${t}`)} className={`px-2 py-0.5 rounded border text-[10px] font-medium transition cursor-pointer ${isSel ? "bg-amber-700 text-white border-amber-800 ring-1 ring-amber-300" : "bg-white border-amber-200 text-amber-900 hover:bg-amber-100"}`}>
+                                              {isSel ? "✓ " : "+ "}{t}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                      <div className="flex flex-wrap gap-1">
+                                        {["Purple Flow on Floor", "3M Z350 XT Flow", "GC EverX Flow", "Shofu Bulkfill", "3M Z350 XT A2B"].map(t => {
+                                          const isSel = (row.procedureDone || "").includes(t);
+                                          return (
+                                            <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Composite: ${t}`)} className={`px-2 py-0.5 rounded border text-[10px] font-medium transition cursor-pointer ${isSel ? "bg-amber-700 text-white border-amber-800 ring-1 ring-amber-300" : "bg-white border-amber-200 text-amber-900 hover:bg-amber-100"}`}>
+                                              {isSel ? "✓ " : "+ "}{t}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                      <div className="flex flex-wrap gap-1">
+                                        {["High Points Checked & Relieved", "Post-operative instructions Delivered", "Recalled after 3-4 days for Crown/Onlay Prep"].map(t => {
+                                          const isSel = (row.procedureDone || "").includes(t);
+                                          return (
+                                            <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-0.5 rounded border text-[10px] font-medium transition cursor-pointer ${isSel ? "bg-slate-800 text-white border-slate-900 ring-1 ring-slate-400" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"}`}>
+                                              {isSel ? "✓ " : "+ "}{t}
+                                            </button>
+                                          );
+                                        })}
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex justify-end pt-2 border-t border-purple-100">
+                                  <button type="button" onClick={() => setOpenEndoRowId(null)} className="rounded-xl bg-purple-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-purple-700 cursor-pointer shadow-xs">Done / Close</button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* 2. RE-RCT MASTER SUITE */}
+                            {openReRctRowId === row.id && (
+                              <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-indigo-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                <div className="flex items-center justify-between border-b border-indigo-100 pb-2">
+                                  <div className="flex items-center gap-2">
+                                    <RotateCcw className="size-4 text-indigo-600" />
+                                    <span className="font-extrabold text-xs text-indigo-950 uppercase tracking-wider">Re-Treatment (Re-RCT) Suite</span>
+                                  </div>
+                                  <button type="button" onClick={() => setOpenReRctRowId(null)} className="text-slate-400 hover:text-slate-700 p-1"><X className="size-4" /></button>
+                                </div>
+                                <div className="space-y-3 text-xs">
+                                  <div className="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-indigo-950 uppercase block">1. Access &amp; De-obturation:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {RERCT_DEOBTURATION.map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-indigo-700 text-white border-indigo-800 ring-2 ring-indigo-300" : "bg-white border-indigo-200 text-indigo-900 hover:bg-indigo-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                  <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-blue-950 uppercase block">2. Irrigation &amp; Debris Clearance:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {RERCT_IRRIGATION.map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-900 hover:bg-blue-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-slate-700 uppercase block">3. Staging &amp; Re-Preparation:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {RERCT_STAGING.map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-200 text-slate-800 hover:bg-slate-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                  <div className="pt-2 border-t border-indigo-100 flex items-center justify-between">
+                                    <span className="text-[10px] font-bold text-slate-500">Need full canal instrumentation?</span>
+                                    <button type="button" onClick={() => { setOpenReRctRowId(null); setOpenEndoRowId(row.id); }} className="px-3 py-1 bg-purple-600 text-white rounded-lg font-bold text-[10px] hover:bg-purple-700 shadow-sm cursor-pointer">Open Full Endo Suite →</button>
+                                  </div>
+                                </div>
+                                <div className="flex justify-end pt-1 border-t border-indigo-100">
+                                  <button type="button" onClick={() => setOpenReRctRowId(null)} className="rounded-xl bg-indigo-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 cursor-pointer shadow-xs">Done</button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* 3. EMAX (LiDiSi) BONDING SUITE */}
+                            {isEmaxOpen && (
+                              <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-cyan-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                <div className="flex items-center justify-between border-b border-cyan-100 pb-2">
+                                  <div className="flex items-center gap-2">
+                                    <Sparkles className="size-4 text-cyan-600" />
+                                    <span className="font-extrabold text-xs text-cyan-950 uppercase tracking-wider">EMax (LiDiSi) Onlay / Veneer Bonding Suite</span>
+                                  </div>
+                                  <button type="button" onClick={() => setOpenEmaxRowId(null)} className="text-slate-400 hover:text-slate-700 p-1"><X className="size-4" /></button>
+                                </div>
+                                <div className="space-y-3 text-xs">
+                                  <div className="bg-cyan-50/50 p-2.5 rounded-xl border border-cyan-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-cyan-950 uppercase block">1. Try-in &amp; Isolation:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[...EMAX_TRY_IN, ...EMAX_ISOLATION].map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-cyan-700 text-white border-cyan-800 ring-2 ring-cyan-300" : "bg-white border-cyan-200 text-cyan-900 hover:bg-cyan-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-slate-700 uppercase block">2. Onlay / Veneer Surface Preparation (Intaglio):</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {EMAX_RESTORATION_PREP.map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-slate-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                  <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-blue-950 uppercase block">3. Tooth Surface Conditioning &amp; Bonding:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {EMAX_TOOTH_PREP.map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-900 hover:bg-blue-50"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                  <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-amber-950 uppercase block">4. Adhesive Luting, Cure &amp; Finishing:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {EMAX_BONDING_FINISH.map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-amber-700 text-white border-amber-800 ring-2 ring-amber-300" : "bg-white border-amber-300 text-amber-900 hover:bg-amber-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex justify-end pt-2 border-t border-cyan-100">
+                                  <button type="button" onClick={() => setOpenEmaxRowId(null)} className="rounded-xl bg-cyan-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-cyan-700 cursor-pointer shadow-xs">Done</button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* 4. BROKEN FILE RETRIEVAL SUITE (EXACTLY ARRANGED LIKE ENDO) */}
+                            {isFileRetOpen && (
+                              <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-rose-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                <div className="flex items-center justify-between border-b border-rose-100 pb-2">
+                                  <div className="flex items-center gap-2">
+                                    <Scissors className="size-4 text-rose-600" />
+                                    <span className="font-extrabold text-xs text-rose-950 uppercase tracking-wider">Broken File Retrieval Suite</span>
+                                  </div>
+                                  <button type="button" onClick={() => setOpenFileRetrievalRowId(null)} className="text-slate-400 hover:text-slate-700 p-1"><X className="size-4" /></button>
+                                </div>
+                                <div className="space-y-3 text-xs">
+                                  <div className="bg-rose-50/50 p-2.5 rounded-xl border border-rose-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-rose-900 uppercase block">1. Coronal Access &amp; Staging:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[
+                                        "Old Crown / Restoration Removed",
+                                        "GP Removed w/ H-Files / Rotary (w/ Solvent)",
+                                        "GP Removed (Without Solvent)",
+                                        "Canal coronal enlargement done",
+                                        "Modified GG Drills used to expose head of broken file"
+                                      ].map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-rose-700 text-white border-rose-800 ring-2 ring-rose-300" : "bg-white border-rose-200 text-rose-900 hover:bg-rose-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-blue-900 uppercase block">2. Irrigation &amp; Debris Clearance:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[
+                                        "5% NaOCl + 17% EDTA + Saline Irrigation to clear debris",
+                                        "Discharge / Debris flushed out"
+                                      ].map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-blue-700 text-white border-blue-800 ring-2 ring-blue-300" : "bg-white border-blue-200 text-blue-900 hover:bg-blue-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-amber-950 uppercase block">3. Ultrasonic Loosening &amp; Retrieval:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[
+                                        "Attempted to bypass broken file with manual #08 & #10 K-files",
+                                        "Ultrasonic tips used under DOM to loosen broken file segment",
+                                        "Broken file retrieval device (Loop / Extractor) engaged on exposed tip",
+                                        "Broken file successfully retrieved from canal",
+                                        "Confirmed with IOPA Radiograph",
+                                        "Routine Chemo-Mechanical Prep & Hermetic Obturation followed"
+                                      ].map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-amber-700 text-white border-amber-800 ring-2 ring-amber-300" : "bg-white border-amber-300 text-amber-900 hover:bg-amber-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  <div className="pt-2 border-t border-rose-100 flex items-center justify-between">
+                                    <span className="text-[10px] font-bold text-slate-500">File retrieved? Proceed to complete RCT:</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenFileRetrievalRowId(null);
+                                        setOpenEndoRowId(row.id);
+                                      }}
+                                      className="px-3 py-1 bg-purple-600 text-white rounded-lg font-bold text-[10px] hover:bg-purple-700 shadow-sm cursor-pointer"
+                                    >
+                                      Open Full Endo Suite →
+                                    </button>
+                                  </div>
+                                </div>
+                                <div className="flex justify-end pt-2 border-t border-rose-100">
+                                  <button type="button" onClick={() => setOpenFileRetrievalRowId(null)} className="rounded-xl bg-rose-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer shadow-xs">Done</button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* 5. COMPOSITE & DME SUITE (EXACTLY ARRANGED LIKE ENDO) */}
+                            {isCompDmeOpen && (
+                              <div className="absolute right-0 top-full z-[80] mt-1.5 w-[540px] max-h-[84vh] overflow-y-auto rounded-2xl border-2 border-amber-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+                                  <div className="flex items-center gap-2">
+                                    <Sparkles className="size-4 text-amber-600" />
+                                    <span className="font-extrabold text-xs text-amber-950 uppercase tracking-wider">Direct Composite &amp; DME Suite</span>
+                                  </div>
+                                  <button type="button" onClick={() => setOpenCompositeDmeRowId(null)} className="text-slate-400 hover:text-slate-700 p-1"><X className="size-4" /></button>
+                                </div>
+                                <div className="space-y-3 text-xs">
+                                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-slate-700 uppercase block">1. Excavation &amp; Disinfection:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[
+                                        "Caries excavated under DOM magnification",
+                                        "Caries excavated under 3x Loupes magnification",
+                                        "Deep caries excavated with sharp spoon excavator",
+                                        "Cavity disinfected with 2% CHX solution",
+                                        "Pulp Capping with TheraCal LC",
+                                        "Pulp Capping with MTA"
+                                      ].map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-slate-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-emerald-50/50 p-2.5 rounded-xl border border-emerald-100 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-emerald-950 uppercase block">2. Isolation &amp; DME Hemostasis:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[
+                                        "Strict Rubber Dam Isolation applied",
+                                        "RF Cautery Gingivectomy for DME",
+                                        "AlCl3 Hemostatic Liquid Applied"
+                                      ].map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-emerald-700 text-white border-emerald-800 ring-2 ring-emerald-300" : "bg-white border-emerald-200 text-emerald-900 hover:bg-emerald-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-amber-50/50 p-2.5 rounded-xl border border-amber-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-amber-950 uppercase block">3. Matrixing &amp; Stratification:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[
+                                        "Sectional Matrix Band + Anatomic Wedge + Teflon",
+                                        "Tofflemire + Custom SS Band",
+                                        "Palodent V3 Ring adapted",
+                                        "Purple Flow on Floor",
+                                        "3M Z350 XT Flow",
+                                        "GC EverX Flow",
+                                        "Shofu Bulkfill",
+                                        "3M Z350 XT A2B"
+                                      ].map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-amber-700 text-white border-amber-800 ring-2 ring-amber-300" : "bg-white border-amber-200 text-amber-900 hover:bg-amber-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+
+                                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                    <span className="text-[10px] font-extrabold text-slate-700 uppercase block">4. Occlusal Finishing:</span>
+                                    <div className="flex flex-wrap gap-1">
+                                      {[
+                                        "High points checked with 40-micron articulating paper & relieved",
+                                        "Finishing and polishing completed",
+                                        "Post-operative instructions delivered"
+                                      ].map(t => {
+                                        const isSel = (row.procedureDone || "").includes(t);
+                                        return (
+                                          <button key={t} type="button" onClick={() => handleToggleDescriptionNote(row.id, t)} className={`px-2 py-1 rounded-lg border font-bold text-[10px] cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900 ring-2 ring-slate-400" : "bg-white border-slate-300 text-slate-800 hover:bg-slate-100"}`}>{isSel ? "✓ " : "+ "}{t}</button>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="flex justify-end pt-2 border-t border-amber-100">
+                                  <button type="button" onClick={() => setOpenCompositeDmeRowId(null)} className="rounded-xl bg-amber-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer shadow-xs">Done</button>
+                                </div>
+                              </div>
+                            )}
+
+                            {/* 6. IMPLANT DROPDOWN */}
+                            {isImplantOpen && (
+                              <div className="absolute right-0 top-full z-[80] mt-1.5 w-[600px] max-h-[85vh] overflow-y-auto rounded-2xl border border-sky-300 bg-white p-4.5 shadow-2xl space-y-4 text-left">
+                                <div className="flex items-center justify-between border-b border-sky-100 pb-2.5">
+                                  <div className="flex items-center gap-2">
+                                    <Wrench className="size-4 text-sky-600" />
+                                    <span className="font-extrabold text-sm text-sky-900">Implant Clinical Specifications</span>
+                                  </div>
+                                  <button onClick={() => setOpenImplantRowId(null)} className="text-slate-400 hover:text-slate-700 p-1"><X className="size-4" /></button>
+                                </div>
+                                <div className="space-y-4">
+                                  {impList.map((impSub, subIdx) => (
+                                    <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-2">
+                                      <span className="font-bold text-xs text-sky-900 block">Site #{subIdx + 1}</span>
+                                      <input
+                                        type="text"
+                                        placeholder="Torque 35 Ncm, GBR done, implant notes..."
+                                        value={impSub.otherNotes || ""}
+                                        onChange={(e) => handleUpdateImplantSubField(row.id, impSub.id, "otherNotes", e.target.value)}
+                                        className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-sky-600 shadow-2xs"
+                                      />
+                                    </div>
+                                  ))}
+                                </div>
+                                <div className="flex justify-end pt-1 border-t border-slate-200">
+                                  <button type="button" onClick={() => setOpenImplantRowId(null)} className="px-4 py-1.5 bg-sky-600 text-white rounded-xl font-bold text-xs hover:bg-sky-700 shadow-xs cursor-pointer">Done</button>
+                                </div>
+                              </div>
+                            )}
+                          </td>
+
+                          <td className="p-2">
+                            <div className="flex flex-col gap-1 w-32">
+                              <input
+                                type="date"
+                                min={todayIso}
+                                value={row.nextAppointmentDate}
+                                onChange={(e) => handleUpdateRow(row.id, "nextAppointmentDate", e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs font-mono"
+                              />
+                              <select
+                                value={row.nextAppointmentSlot || ""}
+                                onChange={(e) => handleUpdateRow(row.id, "nextAppointmentSlot", e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-[10px] outline-none focus:border-blue-600 font-mono font-bold shadow-2xs"
+                              >
+                                <option value="">-- Time Slot --</option>
+                                {TIME_SLOTS_30MIN.map((slot) => {
+                                  const disabled = Boolean(row.nextAppointmentDate && checkSlotOverlap(row.nextAppointmentDate, slot, row.id));
+                                  return (
+                                    <option key={slot} value={slot} disabled={disabled}>
+                                      {slot} {disabled ? "(Booked)" : ""}
+                                    </option>
+                                  );
+                                })}
+                              </select>
+                            </div>
+                          </td>
+                          <td className="p-2 text-right">
+                            {workLogRows.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveRow(row.id)}
+                                title="Remove row"
+                                className="text-rose-600 hover:text-rose-700 p-1.5 rounded-lg hover:bg-rose-50 cursor-pointer transition-colors"
+                              >
+                                <X className="size-4" />
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* INTEGRATED BOTTOM ACTION SUITE: POST-OP DISPATCHER, STATUS & FINAL SAVE (NO MORE LARGE BLOCKS) */}
+            <div className="border-t border-slate-200 pt-2.5 mt-2 flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0 bg-slate-50/80 p-2.5 rounded-xl">
+              {/* Left: Compact WhatsApp Dispatcher */}
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] font-extrabold uppercase text-amber-900 flex items-center gap-1">
+                  <FileText className="size-3 text-amber-600" /> Post-Op Dispatch:
+                </span>
+                <select
+                  value={selectedPostOpKey}
+                  onChange={(e) => setSelectedPostOpKey(e.target.value)}
+                  className="rounded-lg border border-amber-300 bg-white px-2 py-1 text-[11px] font-bold text-amber-900 outline-none shadow-2xs cursor-pointer max-w-[180px]"
+                >
+                  {postOpTemplates.map(t => (
+                    <option key={t.key} value={t.key}>{t.title}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => handleSendPostOpWhatsApp(selectedPostOpKey)}
+                  className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-lg shadow-2xs cursor-pointer"
+                >
+                  <Share2 className="size-3" />
+                  <span>Send WA</span>
+                </button>
+              </div>
+
+              {/* Middle: Treatment Status Toggles */}
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setTreatmentStatus("Pending")}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${treatmentStatus === "Pending" ? "bg-amber-500 text-white border-amber-600" : "border-slate-300 bg-white text-slate-700"}`}
+                >
+                  Pending
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openFollowUp()}
+                  className="inline-flex items-center gap-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 text-[11px] font-bold shadow-2xs transition cursor-pointer"
+                >
+                  <CalendarCheck className="size-3" />
+                  <span>Follow-Up</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTreatmentStatus("Completed")}
+                  className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${treatmentStatus === "Completed" ? "bg-emerald-600 text-white border-emerald-700" : "border-slate-300 bg-white text-slate-700"}`}
+                >
+                  Completed
+                </button>
+              </div>
+
+              {/* Right: Save Actions */}
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
                 >
                   Cancel
                 </button>
-                {(() => {
-                  const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-                  const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
-                  const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
-                  if (!isHistoricalReadOnly) {
-                    return (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleSaveWorkdone(false)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-4.5 py-2.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
-                        >
-                          <Save className="size-3.5" />
-                          Save Workdone
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleSaveWorkdone(true)}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
-                        >
-                          Save &amp; Proceed to Billing →
-                        </button>
-                      </>
-                    );
-                  }
-                  return (
-                    <div className="px-5 py-2.5 bg-slate-100 text-slate-500 rounded-xl text-xs font-bold border border-slate-200 flex items-center gap-2">
-                      <FolderOpen className="size-4" />
-                      Record Locked (Historical Archive)
-                    </div>
-                  );
-                })()}
+                <button
+                  type="button"
+                  onClick={() => handleSaveWorkdone(false)}
+                  className="inline-flex items-center gap-1 rounded-xl bg-slate-800 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-slate-900 cursor-pointer shadow-xs"
+                >
+                  <Save className="size-3.5" />
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveWorkdone(true)}
+                  className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-1.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
+                >
+                  Save &amp; Bill →
+                </button>
               </div>
             </div>
           </div>
