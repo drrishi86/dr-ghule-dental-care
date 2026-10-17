@@ -697,19 +697,19 @@ function WorkdoneClientOnly() {
     // तारीख निवडलेली नसेल तर स्लॉट कधीही 'Booked' दाखवू नये
     if (!targetDate || targetDate.trim() === "") return null;
 
-    const isBlocked = blockedDates.some(b => targetDate >= b.fromDate && targetDate <= b.toDate); 
+    const isBlocked = blockedDates.some(b => targetDate >= b.fromDate && targetDate <= b.toDate);
     if (isBlocked) return "Blocked";
 
     const consultantCheck = isSlotConflictingWithConsultant(targetDate, slot);
     if (consultantCheck.conflict) return "Consultant";
 
-    const apptConflict = globalAppointments.some(a => a.date === targetDate && a.timeSlot === slot && a.status !== "Cancelled"); 
+    const apptConflict = globalAppointments.some(a => a.date === targetDate && a.timeSlot === slot && a.status !== "Cancelled");
     if (apptConflict) return "Appointment";
 
-    const wdConflict = workdoneRecords.some(w => w.id !== editingRecordId && w.nextAppointmentDate === targetDate && w.nextAppointmentSlot === slot); 
+    const wdConflict = workdoneRecords.some(w => w.id !== editingRecordId && w.nextAppointmentDate === targetDate && w.nextAppointmentSlot === slot);
     if (wdConflict) return "Workdone";
 
-    const currentRowsConflict = workLogRows.some(r => r.id !== rowId && r.nextAppointmentDate === targetDate && r.nextAppointmentSlot === slot); 
+    const currentRowsConflict = workLogRows.some(r => r.id !== rowId && r.nextAppointmentDate === targetDate && r.nextAppointmentSlot === slot);
     if (currentRowsConflict) return "CurrentRows";
 
     return null;
@@ -1070,8 +1070,8 @@ function WorkdoneClientOnly() {
           type="button"
           onClick={() => setActiveWorkdoneTab("workdone")}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${activeWorkdoneTab === "workdone"
-              ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
-              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+            ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-xs"
+            : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
         >
           <CheckSquare className="size-3.5" />
@@ -1081,8 +1081,8 @@ function WorkdoneClientOnly() {
           type="button"
           onClick={() => setActiveWorkdoneTab("labTracker")}
           className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${activeWorkdoneTab === "labTracker"
-              ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs"
-              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+            ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-xs"
+            : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
         >
           <Truck className="size-3.5" />
@@ -1179,8 +1179,8 @@ function WorkdoneClientOnly() {
                         <td className="px-4 py-3.5 text-center">
                           <span
                             className={`rounded-lg px-2.5 py-1 text-[10px] font-extrabold border uppercase tracking-wider ${record.status === "Completed"
-                                ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                                : "bg-amber-50 text-amber-800 border-amber-200"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : "bg-amber-50 text-amber-800 border-amber-200"
                               }`}
                           >
                             {record.status === "Completed" ? "Completed" : "Pending"}
@@ -1287,10 +1287,10 @@ function WorkdoneClientOnly() {
                             value={order.status || "Impression Sent"}
                             onChange={(e) => handleQuickUpdateLabStatus(order, e.target.value as any)}
                             className={`rounded-lg px-2 py-1 text-[11px] font-extrabold border outline-none shadow-2xs cursor-pointer ${order.status === "Ready for Cementation"
-                                ? "bg-emerald-50 text-emerald-800 border-emerald-300"
-                                : order.status === "Completed"
-                                  ? "bg-slate-100 text-slate-600 border-slate-300"
-                                  : "bg-amber-50 text-amber-800 border-amber-300"
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                              : order.status === "Completed"
+                                ? "bg-slate-100 text-slate-600 border-slate-300"
+                                : "bg-amber-50 text-amber-800 border-amber-300"
                               }`}
                           >
                             {initialStagesList.map((st) => (
@@ -1932,12 +1932,12 @@ function WorkdoneClientOnly() {
                 onTouchMove={handleCanvasMouseMove}
                 onTouchEnd={handleCanvasMouseUp}
                 className={`relative z-10 bg-transparent w-full max-w-full ${activeTool === "crop"
-                    ? "cursor-crosshair"
-                    : activeTool === "text"
-                      ? "cursor-text"
-                      : activeTool === "select"
-                        ? "cursor-default"
-                        : "cursor-crosshair"
+                  ? "cursor-crosshair"
+                  : activeTool === "text"
+                    ? "cursor-text"
+                    : activeTool === "select"
+                      ? "cursor-default"
+                      : "cursor-crosshair"
                   }`}
                 style={{ touchAction: 'none' }}
               />
@@ -2014,10 +2014,10 @@ function WorkdoneClientOnly() {
             </div>
 
             <div className={`flex-1 overflow-y-auto space-y-4 ${(() => {
-                const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
-                const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
-                return activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
-              })()
+              const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
+              const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
+              return activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId) ? "pointer-events-none opacity-90" : "";
+            })()
               }`}>
               {/* Patient Header Card */}
               <div className="rounded-2xl border border-primary/30 bg-gradient-to-r from-primary/5 via-indigo-50/20 to-transparent p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
@@ -2238,12 +2238,12 @@ function WorkdoneClientOnly() {
                               </div>
                             </td>
                             <td className="p-2.5">
-                              <input
-                                type="text"
-                                placeholder="e.g. root canal biomechanical preparation completed..."
-                                value={row.procedureDone}
-                                onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
-                                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium outline-none focus:border-blue-600 shadow-2xs text-slate-900 placeholder:text-slate-400"
+                              <textarea
+                                rows={4}
+                                placeholder="e.g. Access opening done, biomechanical preparation (BMP), working length determined, irrigation, dressing given..."
+                                value={entryDescription} // किंवा तुमच्या फाईलमध्ये जे व्हेरिएबल नाव असेल ते (उदा. workDescription / row.description)
+                                onChange={(e) => setEntryDescription(e.target.value)}
+                                className="w-full min-h-[95px] rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 shadow-2xs resize-y"
                               />
                             </td>
                             <td className="p-2.5 relative align-top">
@@ -2255,8 +2255,8 @@ function WorkdoneClientOnly() {
                                     if (!isEndoOpen) setOpenImplantRowId(null);
                                   }}
                                   className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${hasEndoData
-                                      ? "bg-purple-50 text-purple-800 border-purple-300"
-                                      : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                                    ? "bg-purple-50 text-purple-800 border-purple-300"
+                                    : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                                     }`}
                                 >
                                   <span className="flex items-center gap-1 truncate">
@@ -2273,8 +2273,8 @@ function WorkdoneClientOnly() {
                                     if (!isImplantOpen) setOpenEndoRowId(null);
                                   }}
                                   className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${hasImplantData
-                                      ? "bg-sky-50 text-sky-800 border-sky-300"
-                                      : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+                                    ? "bg-sky-50 text-sky-800 border-sky-300"
+                                    : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
                                     }`}
                                 >
                                   <span className="flex items-center gap-1 truncate">
@@ -2340,8 +2340,8 @@ function WorkdoneClientOnly() {
                                               type="button"
                                               onClick={() => handleToggleIrrigationSolution(row.id, sol)}
                                               className={`rounded-lg px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer shadow-2xs ${isSelected
-                                                  ? "bg-purple-600 text-white border-purple-700"
-                                                  : "border-slate-300 bg-slate-50 text-slate-600 hover:bg-white"
+                                                ? "bg-purple-600 text-white border-purple-700"
+                                                : "border-slate-300 bg-slate-50 text-slate-600 hover:bg-white"
                                                 }`}
                                             >
                                               {isSelected ? "✓ " : "+ "}
@@ -2754,8 +2754,8 @@ function WorkdoneClientOnly() {
                         type="button"
                         onClick={() => setSelectedPostOpKey(t.key)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${selectedPostOpKey === t.key
-                            ? "bg-amber-600 text-white shadow-xs font-extrabold"
-                            : "text-amber-900 hover:bg-amber-50"
+                          ? "bg-amber-600 text-white shadow-xs font-extrabold"
+                          : "text-amber-900 hover:bg-amber-50"
                           }`}
                       >
                         {t.title}
@@ -2768,8 +2768,8 @@ function WorkdoneClientOnly() {
                         value={selectedPostOpKey}
                         onChange={(e) => setSelectedPostOpKey(e.target.value)}
                         className={`px-2 py-1.5 rounded-lg text-xs font-bold outline-none cursor-pointer border transition ${postOpTemplates.findIndex(t => t.key === selectedPostOpKey) >= 3
-                            ? "bg-amber-600 text-white border-amber-600"
-                            : "bg-white text-amber-900 border-amber-200 hover:bg-amber-50"
+                          ? "bg-amber-600 text-white border-amber-600"
+                          : "bg-white text-amber-900 border-amber-200 hover:bg-amber-50"
                           }`}
                       >
                         <option value="" disabled>More Instructions...</option>
@@ -2804,8 +2804,8 @@ function WorkdoneClientOnly() {
                     type="button"
                     onClick={() => setTreatmentStatus("Pending")}
                     className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${treatmentStatus === "Pending"
-                        ? "bg-amber-500 text-white border-amber-600 shadow-xs"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                      ? "bg-amber-500 text-white border-amber-600 shadow-xs"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                       }`}
                   >
                     Treatment Pending
@@ -2860,8 +2860,8 @@ function WorkdoneClientOnly() {
                       }
                     }}
                     className={`rounded-xl px-4 py-2 text-xs font-bold border transition cursor-pointer shadow-2xs ${treatmentStatus === "Completed"
-                        ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                      ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
                       }`}
                   >
                     Total Treatment Completed
