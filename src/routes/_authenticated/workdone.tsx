@@ -5,7 +5,7 @@ import {
   Activity, ChevronDown, FileText, Loader2, Wrench, Layers, Trash2, Scissors,
   Sparkles, Grid, Zap, Truck, Palette, Image as ImageIcon, Check, PenTool,
   RotateCcw, Lock, Upload, Type, MousePointer, Paintbrush, Minus, MoveRight,
-  Maximize2, Square, Circle, Crop, Clock, FolderOpen
+  Maximize2, Square, Circle, Crop, Clock, FolderOpen, Edit2, BookmarkPlus
 } from "lucide-react";
 import {
   getActivePatientId, setActivePatientId, Patient, WorkdoneItem, syncPatientsFromCloud,
@@ -29,7 +29,7 @@ import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
 
 // ------------------------------------------------------------------
-// 1. SSR BYPASS WRAPPER (Prevents Vercel Hydration Crashes)
+// 1. SSR BYPASS WRAPPER
 // ------------------------------------------------------------------
 export const Route = createFileRoute("/_authenticated/workdone")({
   component: WorkdonePageWrapper,
@@ -54,7 +54,7 @@ function WorkdonePageWrapper() {
 }
 
 // ------------------------------------------------------------------
-// 2. CONSTANTS, PRESETS & LIBRARIES (Compacted for brevity)
+// 2. CONSTANTS, PRESETS & LIBRARIES
 // ------------------------------------------------------------------
 const PATIENTS_STORAGE_KEY = "clinic_patients_data";
 const WORKDONE_STORAGE_KEY = "clinic_workdone_data";
@@ -62,29 +62,151 @@ const APPOINTMENTS_STORAGE_KEY = "clinic_appointments_data";
 const TREATMENT_PLANS_KEY = "clinic_treatment_plans_data";
 const BLOCKED_DATES_STORAGE_KEY = "clinic_blocked_dates_data";
 const LAB_ORDERS_KEY = "clinic_lab_orders_data";
+const DYNAMIC_CLINICAL_MODULES_KEY = "clinic_dynamic_custom_modules";
 
-export const TIME_SLOTS_30MIN = ["09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM", "12:00 PM", "12:30 PM", "01:00 PM", "01:30 PM", "02:00 PM", "02:30 PM", "03:00 PM", "03:30 PM", "04:00 PM", "04:30 PM", "05:00 PM", "05:30 PM", "06:00 PM", "06:30 PM", "07:00 PM", "07:30 PM", "08:00 PM"];
+export const TIME_SLOTS_30MIN = [
+  "09:00 AM", "09:30 AM", "10:00 AM", "10:30 AM", "11:00 AM", "11:30 AM",
+  "12:00 PM", "12:30 PM", "01:00 PM", "01:30 PM", "02:00 PM", "02:30 PM",
+  "03:00 PM", "03:30 PM", "04:00 PM", "04:30 PM", "05:00 PM", "05:30 PM",
+  "06:00 PM", "06:30 PM", "07:00 PM", "07:30 PM", "08:00 PM"
+];
+
 const VITA_CLASSIC = ["A1", "A2", "A3", "A3.5", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D2", "D3", "D4"];
 const VITA_3D_MASTER = ["1M1", "1M2", "2L1.5", "2M1", "2M2", "2M3", "2R1.5", "2R2.5", "3L1.5", "3L2.5", "3M1", "3M2", "3M3", "3R1.5", "3R2.5", "4L1.5", "4L2.5", "4M1", "4M2", "4M3", "4R1.5", "4R2.5", "5M1", "5M2", "5M3", "0M1", "0M2", "0M3"];
 const DEFAULT_INSTRUCTIONS = ["Lingual metal collar", "Palatal metal collar", "Convex", "Polished", "Broad Contact Points", "Polished Tissue Surface", "Glazed Tissue Surface"];
+
 const WORKDONE_PROTOCOLS = [
-  { name: "Molar RCT (Full Protocol)", desc: "Single-Sitting RCT completed with biomechanical preparation & hermetic seal", endo: { accessOpening: "Trapezoidal molar access", workingLength: "MB: 21mm, ML: 21mm, D: 20.5mm", irrigationSolutions: ["5% Sod. Hypochlorite", "EDTA Solution", "Saline"], irrigation: "Passive ultrasonic activation (PUI)", obturation: "Warm vertical condensation with AH Plus sealer" } },
+  { name: "Molar RCT (Full Protocol)", desc: "Single-Sitting RCT completed with biomechanical preparation & hermetic seal", endo: { accessOpening: "Trapezoidal molar access under DOM", workingLength: "MB: 21mm, ML: 21mm, D: 20.5mm", irrigationSolutions: ["5% Sod. Hypochlorite", "17% Liquid EDTA", "Saline"], irrigation: "Intracanal heating 3 cycles with sonic activation 1min/canal", obturation: "Warm vertical condensation with AH Plus sealer" } },
   { name: "Routine Extraction", desc: "Atraumatic extraction done under 2% Lignocaine with 1:80000 adrenaline" },
-  { name: "Posterior Composite", desc: "Class II cavity prep, selective etching, universal bond, nano-hybrid composite placed & polished" },
+  { name: "Posterior Composite", desc: "Caries excavated under DOM, 2% CHX cavity disinfection, Palodent V3 matrix, EverX Flow base + 3M Z350 XT A2B restored and polished" },
   { name: "Ultrasonic Scaling", desc: "Full mouth supra and subgingival ultrasonic scaling with betadine irrigation & polish" },
   { name: "Crown Cementation", desc: "Zirconia crown try-in checked for marginal fit, occlusion adjusted, cemented with resin-modified GIC" },
   { name: "Periodontal Flap Surgery", desc: "Full thickness mucoperiosteal flap reflected, debridement done, sutured with 3-0 Vicryl" }
 ];
+
 const DEFAULT_DENTAL_LABS = ["DentCare Dental Lab", "Katana CAD/CAM Milling Centre", "Illusion Dental Laboratory", "Local Prosthetics Lab"];
 const DEFAULT_PROSTHESIS_TYPES = ["Zirconia Monolithic Crown (Multi-Layer)", "Zirconia Ultra-Translucent Anterior Crown", "DMLS PFM Crown (Cobalt-Chrome)", "E-max Ceramic Veneer / Laminate", "E-max Ceramic Inlay / Onlay", "Implant Screw-Retained Crown with Ti-Base", "Cast Partial Denture (Bego / Wironit)", "Lucitone Complete Denture", "Clear Aligners Stage Setup"];
 const DEFAULT_IMPLANT_PROSTHESIS = ["Screw-Retained Zirconia Crown", "Cement-Retained Zirconia Crown", "Screw-Retained PFM Crown", "Cement-Retained PFM Crown", "Implant Supported Overdenture (Ball/Locator)", "Hybrid Denture (Milled Bar/All-on-X)", "MUA Supported Full Arch Prosthesis", "Custom Titanium Abutment + Crown", "Ti-Base Supported Crown", "Temporary PMMA Crown", "Cast Partial Denture over Implants"];
 const DEFAULT_INITIAL_STAGES = ["Impression Sent", "Metal Try-in", "Bisque Try-in", "Ready for Cementation", "Completed"];
-const DEFAULT_IRRIGATION_SOLUTIONS = ["5% Sod. Hypochlorite", "EDTA Solution", "Saline"];
 
-interface EndoDetails { accessOpening?: string; workingLength?: string; irrigation?: string; irrigationSolutions?: string[]; obturation?: string; }
-export interface ImplantSubEntry { id: string; toothNo?: string; rehabTypes?: string[]; companyName?: string; implantSystem?: string; implantType?: string; size?: string; abutmentType?: string; prosthesisType?: string; boneGraft?: string; membrane?: string; sutureMaterial?: string; otherNotes?: string; }
-interface WorkLogEntry { id: string; date: string; toothNo?: string; procedureDone: string; endo?: EndoDetails; implants?: ImplantSubEntry[]; nextAppointmentDate: string; nextAppointmentSlot: string; postOpType?: string; }
-interface DraftLabOrder { _tempId: string; toothNo: string; isBridge: boolean; selectedLabName: string; selectedProsthesis: string; selectedShade: string; labDispatchDate: string; labExpectedDate: string; labStatus: string; labNotes: string; }
+// CLINICAL ENDO PROTOCOL PRESETS
+const ENDO_LA_DRUGS = ["Lignocaine 2% with 1:80,000 Adrenaline", "Articaine 4% with 1:1,00,000 Adrenaline"];
+const ENDO_LA_MODES = ["Injex", "Infiltration", "IANB", "Mental Nerve Block", "Infraorbital Nerve Block", "PSA Nerve Block", "Nasopalatine Nerve Block", "No LA"];
+const ENDO_MAGNIFICATIONS = ["Dental Operating Microscope (DOM)", "Loupes 3.5x", "Loupes 2.5x", "Direct Vision"];
+const ENDO_CANALS_NUMBERS = ["1 canal", "2 canals", "3 canals", "4 canals (inc. MB2)", "5 canals", "6 canals"];
+const ENDO_CANAL_NAMES = ["MB", "MB1", "MB2", "ML", "MM", "D", "DB", "DL", "MD", "P", "B", "L"];
+const ENDO_REF_POINTS = ["MB CSM", "MMR CSM", "DB CSM", "DMR CSM", "P CSM", "Incisal Edge"];
+const ENDO_FILES_4 = ["15/04", "20/04", "25/04", "30/04", "35/04", "40/04", "45/04", "50/04", "55/04"];
+const ENDO_FILES_6 = ["20/06", "25/06", "30/06", "35/06", "40/06", "45/06", "50/06", "55/06"];
+const ENDO_SEALERS = ["Resin-based Sealer (AH Plus)", "Bioceramic Sealer", "MTA-based Sealer"];
+
+// CLINICAL BROKEN FILE RETRIEVAL PRESETS
+const FILE_RETRIEVAL_DEFAULT_STEPS = [
+  "Old Crown / Restoration removed",
+  "Gutta Percha (GP) removed from canal with H-Files & Rotary Files with solvent",
+  "Gutta Percha (GP) removed from canal without solvent",
+  "Irrigation with 5% Sod. Hypochlorite, 17% EDTA Solution & Saline to clear debris",
+  "Canal coronal preparation enlarged",
+  "Modified Gates Glidden (GG) Drills used to expose head of broken file segment",
+  "Attempted to bypass broken file with manual #08 & #10 K-files",
+  "Ultrasonic tips used under DOM to loosen broken file segment",
+  "Broken file retrieval device (Loop / Extractor) engaged on exposed tip",
+  "Broken file successfully retrieved from canal",
+  "Confirmation radiograph (IOPA) taken",
+  "Routine chemo-mechanical preparation & hermetic obturation protocol completed"
+];
+
+// CLINICAL COMPOSITE & DME PRESETS
+const COMPOSITE_DME_DEFAULT_STEPS = [
+  "Caries excavated under magnification with Dental Operating Microscope (DOM)",
+  "Caries excavated under 3x Loupes magnification",
+  "Deep caries excavated with sharp spoon excavator",
+  "Cavity thoroughly disinfected with 2% Chlorhexidine (CHX) solution",
+  "Direct/Indirect pulp capping done with TheraCal LC",
+  "Direct/Indirect pulp capping done with MTA",
+  "DME / Hemostasis: RF Cautery gingivectomy + Aluminium Chloride liquid",
+  "Strict Rubber Dam Isolation applied",
+  "Matrixing: Sectional matrix band adapted with anatomical wedge and sterile Teflon",
+  "Matrixing: Customised SS band with Tofflemire retainer",
+  "Matrixing: Palodent V3 ring with sectional matrix band",
+  "Matrixing: Mylar strip with wooden wedge",
+  "Purple Flowable composite placed on pulp chamber floor",
+  "Stratification: 3M Filtek Z350 XT Flowable base",
+  "Stratification: GC EverX Flow (Short-Fiber Reinforced) base",
+  "Stratification: Shofu Beautifil-Bulk Fill composite",
+  "Stratification: 3M Filtek Z350 XT A2B composite enamel/body build-up",
+  "High points checked with 40-micron articulating paper and relieved",
+  "Finishing & polishing completed with fine diamond burs and polishing discs",
+  "Post-operative instructions delivered. Recalled after 3-4 days for evaluation"
+];
+
+export interface CustomClinicalModule {
+  id: string;
+  name: string;
+  badgeColor: string;
+  steps: string[];
+}
+
+interface EndoDetails {
+  laDrug?: string;
+  laModes?: string[];
+  magnification?: string;
+  canalsLocated?: string;
+  accessOpening?: string;
+  workingLength?: string;
+  filesUsed?: string;
+  handFiles?: string;
+  irrigation?: string;
+  irrigationSolutions?: string[];
+  activationMode?: string;
+  sealerType?: string;
+  obturation?: string;
+  postEndoRestoration?: string;
+}
+
+export interface ImplantSubEntry {
+  id: string;
+  toothNo?: string;
+  rehabTypes?: string[];
+  companyName?: string;
+  implantSystem?: string;
+  implantType?: string;
+  size?: string;
+  abutmentType?: string;
+  prosthesisType?: string;
+  boneGraft?: string;
+  membrane?: string;
+  sutureMaterial?: string;
+  otherNotes?: string;
+}
+
+interface WorkLogEntry {
+  id: string;
+  date: string;
+  toothNo?: string;
+  procedureDone: string;
+  endo?: EndoDetails;
+  fileRetrievalSteps?: string[];
+  compositeDmeSteps?: string[];
+  customModuleSteps?: Record<string, string[]>;
+  implants?: ImplantSubEntry[];
+  nextAppointmentDate: string;
+  nextAppointmentSlot: string;
+  postOpType?: string;
+}
+
+interface DraftLabOrder {
+  _tempId: string;
+  toothNo: string;
+  isBridge: boolean;
+  selectedLabName: string;
+  selectedProsthesis: string;
+  selectedShade: string;
+  labDispatchDate: string;
+  labExpectedDate: string;
+  labStatus: string;
+  labNotes: string;
+}
 
 // ------------------------------------------------------------------
 // 3. MAIN COMPONENT (Executes Only on Client after Mount)
@@ -116,22 +238,41 @@ function WorkdoneClientOnly() {
       return Array.isArray(parsed) ? parsed.filter(Boolean) : [];
     } catch { return []; }
   });
+
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>(() => {
     try {
       const saved = localStorage.getItem("clinic_episodes_data");
       return saved ? JSON.parse(saved) : [];
     } catch { return []; }
   });
+
+  // Dynamic Custom Modules Master List (Stored in localStorage / Supabase)
+  const [customModules, setCustomModules] = useState<CustomClinicalModule[]>(() => {
+    try {
+      const saved = localStorage.getItem(DYNAMIC_CLINICAL_MODULES_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+
+  // Interactive Clinical Module UI States
+  const [fileRetrievalMasterSteps, setFileRetrievalMasterSteps] = useState<string[]>(FILE_RETRIEVAL_DEFAULT_STEPS);
+  const [compositeDmeMasterSteps, setCompositeDmeMasterSteps] = useState<string[]>(COMPOSITE_DME_DEFAULT_STEPS);
+  const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
+  const [openFileRetrievalRowId, setOpenFileRetrievalRowId] = useState<string | null>(null);
+  const [openCompositeDmeRowId, setOpenCompositeDmeRowId] = useState<string | null>(null);
+  const [openCustomModuleId, setOpenCustomModuleId] = useState<{ rowId: string; moduleId: string } | null>(null);
+  const [isCreatingNewModule, setIsCreatingNewModule] = useState(false);
+  const [newModuleName, setNewModuleName] = useState("");
+  const [newModuleFirstStep, setNewModuleFirstStep] = useState("");
+
   const [isWaHubOpen, setIsWaHubOpen] = useState(false);
   const [waHubPatient, setWaHubPatient] = useState<Patient | null>(null);
-
   const [globalAppointments, setGlobalAppointments] = useState<AppointmentRecord[]>([]);
   const [blockedDates, setBlockedDates] = useState<any[]>(() => {
     if (typeof window === "undefined") return [];
     const saved = localStorage.getItem(BLOCKED_DATES_STORAGE_KEY);
     return saved ? JSON.parse(saved) : [];
   });
-
   const [loading, setLoading] = useState(true);
 
   // Modals & Navigation State
@@ -142,11 +283,7 @@ function WorkdoneClientOnly() {
   const [viewingLabOrder, setViewingLabOrder] = useState<LabOrderRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Popups State
-  const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openImplantRowId, setOpenImplantRowId] = useState<string | null>(null);
-
-  // Tooth Selectors State
   const [implantToothTarget, setImplantToothTarget] = useState<{ rowId: string; subId: string } | null>(null);
   const [workdoneToothTarget, setWorkdoneToothTarget] = useState<string | null>(null);
   const [labOrderToothTarget, setLabOrderToothTarget] = useState<string | null>(null);
@@ -189,7 +326,6 @@ function WorkdoneClientOnly() {
   const [sutures, setSutures] = useState<any[]>([]);
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
-
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     if (typeof window === "undefined") return "";
     return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
@@ -198,16 +334,13 @@ function WorkdoneClientOnly() {
     if (typeof window === "undefined") return null;
     return typeof getActiveEpisodeId === "function" ? getActiveEpisodeId() : null;
   });
-
   const [workLogRows, setWorkLogRows] = useState<WorkLogEntry[]>([]);
   const [treatmentStatus, setTreatmentStatus] = useState<"Pending" | "Completed">("Pending");
   const [plannedProcedures, setPlannedProcedures] = useState<string[]>([]);
 
-  // --- DYNAMIC POST-OP INSTRUCTIONS ENGINE ---
+  // Post-Op Templates
   const waTemplates = getLocalWhatsAppTemplates();
   const postOpTemplates = Object.values(waTemplates).filter(t => t.category === "Post-Op");
-
-  // Set default to first available post-op template, fallback to general
   const defaultPostOpKey = postOpTemplates.length > 0 ? postOpTemplates[0].key : "postop_general";
   const [selectedPostOpKey, setSelectedPostOpKey] = useState<string>(defaultPostOpKey);
 
@@ -215,7 +348,6 @@ function WorkdoneClientOnly() {
   const activePatient = safePts.find((p) => String(p?.id) === String(selectedPatientId));
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
 
-  // Filter out empty workdone and sort strictly by Episode & Date
   const validWorkdoneRecords = useMemo(() => {
     return (Array.isArray(workdoneRecords) ? workdoneRecords.filter(Boolean) : [])
       .filter((w) => Boolean(w.procedureDone && w.procedureDone.trim().length > 0))
@@ -239,7 +371,6 @@ function WorkdoneClientOnly() {
     );
   });
 
-  // Filter out empty lab dockets
   const validLabOrders = useMemo(() => {
     return (Array.isArray(labOrders) ? labOrders.filter(Boolean) : [])
       .filter((o) => Boolean(o.prosthesisType || o.labName || o.toothNo))
@@ -256,6 +387,11 @@ function WorkdoneClientOnly() {
       (order.slipNo || "").toLowerCase().includes(safeSearchTerm)
     );
   });
+
+  // Sync custom modules to localStorage
+  useEffect(() => {
+    localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(customModules));
+  }, [customModules]);
 
   // Init Data Effect
   useEffect(() => {
@@ -274,7 +410,6 @@ function WorkdoneClientOnly() {
           syncAppointmentsFromCloud().catch(() => []),
           typeof syncEpisodesFromCloud === "function" ? syncEpisodesFromCloud().catch(() => []) : Promise.resolve([]),
         ]);
-
         if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
         if (cloudLabs && Array.isArray(cloudLabs)) setLabOrders(cloudLabs);
         if (cloudAppts && Array.isArray(cloudAppts)) setGlobalAppointments(cloudAppts);
@@ -293,8 +428,10 @@ function WorkdoneClientOnly() {
             if (row.key === "bone_graft_library" && Array.isArray(row.value)) setBoneGrafts(row.value);
             if (row.key === "membrane_library" && Array.isArray(row.value)) setMembranes(row.value);
             if (row.key === "suture_library" && Array.isArray(row.value)) setSutures(row.value);
+            if (row.key === "dynamic_custom_modules" && Array.isArray(row.value)) setCustomModules(row.value);
           });
         }
+
         const { data: workData, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false });
         if (!error && workData && Array.isArray(workData)) {
           const formatted: WorkdoneItem[] = workData.map((d: any) => ({
@@ -326,11 +463,9 @@ function WorkdoneClientOnly() {
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
       openNewWorkdone(lockedId || "");
     };
-
     const handlePatientChange = () => {
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
     };
-
     window.addEventListener("clinic_trigger_workdone_modal", handleTrigger);
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     return () => {
@@ -397,8 +532,6 @@ function WorkdoneClientOnly() {
         return r;
       })
     );
-
-    // Auto-select category for post-op WhatsApp dispatcher
     const protNameLower = protocol.name.toLowerCase();
     if (protNameLower.includes("rct") || protocol.endo) {
       const key = postOpTemplates.find(t => t.key.includes("endo") || t.key.includes("rct"))?.key;
@@ -416,14 +549,14 @@ function WorkdoneClientOnly() {
     setEditingRecordId(rec.id);
     setSelectedPatientId(rec.patientId);
     setActivePatientId(rec.patientId);
-
     setCurrentEpisodeId(rec.episodeId || null);
     if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(rec.episodeId || null);
-
     setOpenEndoRowId(null);
+    setOpenFileRetrievalRowId(null);
+    setOpenCompositeDmeRowId(null);
+    setOpenCustomModuleId(null);
     setOpenImplantRowId(null);
 
-    // Smart auto-select Post-Op category
     const procLower = (rec.procedureDone || "").toLowerCase();
     if (procLower.includes("rct") || procLower.includes("root canal")) {
       setSelectedPostOpKey(postOpTemplates.find(t => t.key.includes("endo"))?.key || defaultPostOpKey);
@@ -448,6 +581,9 @@ function WorkdoneClientOnly() {
         toothNo: rec.toothNo || "",
         procedureDone: rec.procedureDone || "",
         endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" },
+        fileRetrievalSteps: [],
+        compositeDmeSteps: [],
+        customModuleSteps: {},
         implants: rec.implants && rec.implants.length > 0 ? rec.implants : [{ id: `imp_item_${Date.now()}_1`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }],
         nextAppointmentDate: rec.nextAppointmentDate || "",
         nextAppointmentSlot: rec.nextAppointmentSlot || "10:00 AM",
@@ -468,19 +604,12 @@ function WorkdoneClientOnly() {
       setSelectedPatientId(pId);
       setActivePatientId(pId);
       try { localStorage.setItem("clinic_active_patient_id", pId); } catch { }
-
       const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
       let patEps = safeEps.filter(e => e && String(e.patientId) === String(pId));
-
-      // ✅ 1ST VISIT RECORD AUTO-RESOLVER (कधीही Legacy File वर जाणार नाही)
       let activeEp = patEps.find(e => e.status === "Active");
-
       if (!activeEp && patEps.length > 0) {
-        // जुन्या नोंदींमधून 1st Visit किंवा सर्वात पहिला व्हिजिट रेकॉर्ड शोधणे
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
       }
-
-      // जर डेटाबेसमध्ये या पेशंटचा पहिला व्हिजिट रेकॉर्ड नसेल, तर त्वरित Auto-Generate करणे
       if (!activeEp) {
         const patObj = safePts.find(p => String(p.id) === String(pId));
         const new1stVisitEp: EpisodeRecord = {
@@ -501,15 +630,16 @@ function WorkdoneClientOnly() {
         } catch { }
         activeEp = new1stVisitEp;
       }
-
       if (activeEp) {
         setCurrentEpisodeId(activeEp.id);
         if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(activeEp.id);
       }
     }
-
     setEditingRecordId(null);
     setOpenEndoRowId(null);
+    setOpenFileRetrievalRowId(null);
+    setOpenCompositeDmeRowId(null);
+    setOpenCustomModuleId(null);
     setOpenImplantRowId(null);
     setSelectedPostOpKey(defaultPostOpKey);
     setWorkLogRows([
@@ -519,6 +649,9 @@ function WorkdoneClientOnly() {
         toothNo: "",
         procedureDone: "",
         endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" },
+        fileRetrievalSteps: [],
+        compositeDmeSteps: [],
+        customModuleSteps: {},
         implants: [{ id: `imp_item_${Date.now()}_1`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }],
         nextAppointmentDate: "",
         nextAppointmentSlot: "",
@@ -529,16 +662,12 @@ function WorkdoneClientOnly() {
     if (pId) loadPlannedProceduresForPatient(pId);
     setIsModalOpen(true);
   };
-
   const openFollowUp = (pat?: Patient) => {
     const target = pat || safePts.find((p) => String(p.id) === String(selectedPatientId)) || (safePts.length > 0 ? safePts[0] : null);
     setFollowUpPatient(target);
     setIsFollowUpModalOpen(true);
   };
 
-  // ----------------------------------------------------
-  // 1-CLICK DYNAMIC POST-OP WHATSAPP CARE INSTRUCTIONS DISPATCHER
-  // ----------------------------------------------------
   const handleSendPostOpWhatsApp = (_templateKey?: string) => {
     if (!activePatient) {
       alert("Please select and lock a patient first.");
@@ -554,7 +683,6 @@ function WorkdoneClientOnly() {
   const openNewLabOrder = () => {
     const pId = selectedPatientId || getActivePatientId() || "";
     if (!pId) { alert("Please select and lock a patient on the Dashboard first."); return; }
-
     setEditingLabOrderId(null); setLabIssueDate(todayIso); setDrawnShadeDataUrl(null); setShadeNotes(""); setCanvasTextPrompt(""); setCropBox(null); setActiveTool("pencil");
     const d = new Date(); d.setDate(d.getDate() + 4); const expDate = d.toISOString().split("T")[0];
     setLabOrderRows([{ _tempId: Date.now().toString(), toothNo: "", isBridge: false, selectedLabName: labListMaster[0] || "DentCare Dental Lab", selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)", selectedShade: "A2", labDispatchDate: todayIso, labExpectedDate: expDate, labStatus: "Impression Sent", labNotes: "" }]);
@@ -575,7 +703,6 @@ function WorkdoneClientOnly() {
     const trimmed = customName.trim(); if (!trimmed || labListMaster.includes(trimmed)) return;
     const updated = [...labListMaster, trimmed]; setLabListMaster(updated); await supabase.from("clinic_settings").upsert({ key: "dental_labs", value: updated });
   };
-
   const handleRemoveCustomLab = async (nameToRemove: string) => {
     const updated = labListMaster.filter((l) => l !== nameToRemove); setLabListMaster(updated); await supabase.from("clinic_settings").upsert({ key: "dental_labs", value: updated });
   };
@@ -584,7 +711,6 @@ function WorkdoneClientOnly() {
     const trimmed = customName.trim(); if (!trimmed || prosthListMaster.includes(trimmed)) return;
     const updated = [...prosthListMaster, trimmed]; setProsthListMaster(updated); await supabase.from("clinic_settings").upsert({ key: "prosthesis_types", value: updated });
   };
-
   const handleRemoveCustomProsthesis = async (nameToRemove: string) => {
     const updated = prosthListMaster.filter((p) => p !== nameToRemove); setProsthListMaster(updated); await supabase.from("clinic_settings").upsert({ key: "prosthesis_types", value: updated });
   };
@@ -593,7 +719,6 @@ function WorkdoneClientOnly() {
     const trimmed = customName.trim(); if (!trimmed || shadeListMaster.includes(trimmed) || VITA_CLASSIC.includes(trimmed) || VITA_3D_MASTER.includes(trimmed)) return;
     const updated = [...shadeListMaster, trimmed]; setShadeListMaster(updated); await supabase.from("clinic_settings").upsert({ key: "shade_guide", value: updated });
   };
-
   const handleRemoveCustomShade = async (shadeToRemove: string) => {
     const updated = shadeListMaster.filter((s) => s !== shadeToRemove); setShadeListMaster(updated); await supabase.from("clinic_settings").upsert({ key: "shade_guide", value: updated });
   };
@@ -604,7 +729,6 @@ function WorkdoneClientOnly() {
     if (!initialStagesList.includes(trimmed)) { setInitialStagesList(updated); await supabase.from("clinic_settings").upsert({ key: "lab_stages", value: updated }); }
     handleUpdateLabRow(id, "labStatus", trimmed);
   };
-
   const handleRemoveCustomStage = async (stageToRemove: string) => {
     const updated = initialStagesList.filter((s) => s !== stageToRemove); setInitialStagesList(updated); await supabase.from("clinic_settings").upsert({ key: "lab_stages", value: updated });
   };
@@ -613,7 +737,6 @@ function WorkdoneClientOnly() {
     const trimmed = newInst.trim(); if (!trimmed || labInstructionsList.includes(trimmed)) return;
     const updated = [...labInstructionsList, trimmed]; setLabInstructionsList(updated); await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
   };
-
   const handleRemoveCustomInstruction = async (instToRemove: string) => {
     const updated = labInstructionsList.filter((i) => i !== instToRemove); setLabInstructionsList(updated); await supabase.from("clinic_settings").upsert({ key: "lab_instructions", value: updated });
   };
@@ -655,6 +778,57 @@ function WorkdoneClientOnly() {
     } catch (e) { console.error(`Failed to add custom ${category}:`, e); }
   };
 
+  // DYNAMIC MODULE CREATION LOGIC
+  const handleCreateNewModule = async () => {
+    if (!newModuleName.trim()) { alert("Please provide a name for the new clinical module."); return; }
+    const newMod: CustomClinicalModule = {
+      id: `cmod_${Date.now()}`,
+      name: newModuleName.trim(),
+      badgeColor: "bg-teal-50 text-teal-800 border-teal-300",
+      steps: newModuleFirstStep.trim() ? [newModuleFirstStep.trim()] : ["Step 1 observation/prep done"]
+    };
+    const updated = [...customModules, newMod];
+    setCustomModules(updated);
+    localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(updated));
+    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated }).catch(() => {});
+    setNewModuleName("");
+    setNewModuleFirstStep("");
+    setIsCreatingNewModule(false);
+  };
+
+  const handleDeleteCustomModule = async (moduleId: string) => {
+    if (!confirm("Are you sure you want to delete this custom module template?")) return;
+    const updated = customModules.filter(m => m.id !== moduleId);
+    setCustomModules(updated);
+    localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(updated));
+    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated }).catch(() => {});
+  };
+
+  const handleAddStepToCustomModule = async (moduleId: string, stepText: string) => {
+    if (!stepText.trim()) return;
+    const updated = customModules.map(m => {
+      if (m.id === moduleId && !m.steps.includes(stepText.trim())) {
+        return { ...m, steps: [...m.steps, stepText.trim()] };
+      }
+      return m;
+    });
+    setCustomModules(updated);
+    localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(updated));
+    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated }).catch(() => {});
+  };
+
+  const handleDeleteStepFromCustomModule = async (moduleId: string, stepIndex: number) => {
+    const updated = customModules.map(m => {
+      if (m.id === moduleId) {
+        return { ...m, steps: m.steps.filter((_, idx) => idx !== stepIndex) };
+      }
+      return m;
+    });
+    setCustomModules(updated);
+    localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(updated));
+    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated }).catch(() => {});
+  };
+
   const handleSaveLabOrder = async () => {
     if (!activePatient) { alert("Please lock a registered patient profile on the dashboard first."); return; }
     for (const row of labOrderRows) {
@@ -694,24 +868,17 @@ function WorkdoneClientOnly() {
   };
 
   const checkSlotOverlap = (targetDate: string, slot: string, rowId: string) => {
-    // तारीख निवडलेली नसेल तर स्लॉट कधीही 'Booked' दाखवू नये
     if (!targetDate || targetDate.trim() === "") return null;
-
     const isBlocked = blockedDates.some(b => targetDate >= b.fromDate && targetDate <= b.toDate);
     if (isBlocked) return "Blocked";
-
     const consultantCheck = isSlotConflictingWithConsultant(targetDate, slot);
     if (consultantCheck.conflict) return "Consultant";
-
     const apptConflict = globalAppointments.some(a => a.date === targetDate && a.timeSlot === slot && a.status !== "Cancelled");
     if (apptConflict) return "Appointment";
-
     const wdConflict = workdoneRecords.some(w => w.id !== editingRecordId && w.nextAppointmentDate === targetDate && w.nextAppointmentSlot === slot);
     if (wdConflict) return "Workdone";
-
     const currentRowsConflict = workLogRows.some(r => r.id !== rowId && r.nextAppointmentDate === targetDate && r.nextAppointmentSlot === slot);
     if (currentRowsConflict) return "CurrentRows";
-
     return null;
   };
 
@@ -734,7 +901,6 @@ function WorkdoneClientOnly() {
       const validRows = workLogRows.filter((r) => r.procedureDone.trim().length > 0);
       if (validRows.length === 0) { alert("Please enter a workdone description before saving."); return; }
       const rowsToSave = validRows.length > 0 ? validRows : workLogRows;
-
       const appointmentPromises = rowsToSave.map((row) => {
         if (row.nextAppointmentDate && row.nextAppointmentSlot) {
           const apptId = `appt_wd_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
@@ -747,12 +913,37 @@ function WorkdoneClientOnly() {
       const combinedProcedures = rowsToSave.map((r) => {
         let desc = r.procedureDone;
         const e = r.endo; const endoParts: string[] = [];
+        if (e?.laDrug) endoParts.push(`LA: ${e.laDrug}`);
+        if (e?.laModes && e.laModes.length > 0) endoParts.push(`Mode: ${e.laModes.join(", ")}`);
+        if (e?.magnification) endoParts.push(`Mag: ${e.magnification}`);
         if (e?.accessOpening) endoParts.push(`Access: ${e.accessOpening}`);
+        if (e?.canalsLocated) endoParts.push(`Canals: ${e.canalsLocated}`);
         if (e?.workingLength) endoParts.push(`WL: ${e.workingLength}`);
+        if (e?.filesUsed) endoParts.push(`Rotary: ${e.filesUsed}`);
+        if (e?.handFiles) endoParts.push(`Hand: ${e.handFiles}`);
         if (e?.irrigationSolutions && e.irrigationSolutions.length > 0) endoParts.push(`Irrigation: ${e.irrigationSolutions.join(", ")}`);
-        if (e?.irrigation) endoParts.push(`Notes: ${e.irrigation}`);
+        if (e?.activationMode) endoParts.push(`Activation: ${e.activationMode}`);
+        if (e?.sealerType) endoParts.push(`Sealer: ${e.sealerType}`);
         if (e?.obturation) endoParts.push(`Obt-: ${e.obturation}`);
+        if (e?.postEndoRestoration) endoParts.push(`Post-Endo: ${e.postEndoRestoration}`);
         if (endoParts.length > 0) desc = desc ? `${desc} [Endo: ${endoParts.join(" | ")}]` : `Endo: ${endoParts.join(" | ")}`;
+
+        if (r.fileRetrievalSteps && r.fileRetrievalSteps.length > 0) {
+          desc = desc ? `${desc} [File Retrieval: ${r.fileRetrievalSteps.join("; ")}]` : `File Retrieval: ${r.fileRetrievalSteps.join("; ")}`;
+        }
+
+        if (r.compositeDmeSteps && r.compositeDmeSteps.length > 0) {
+          desc = desc ? `${desc} [Composite/DME: ${r.compositeDmeSteps.join("; ")}]` : `Composite/DME: ${r.compositeDmeSteps.join("; ")}`;
+        }
+
+        if (r.customModuleSteps) {
+          Object.entries(r.customModuleSteps).forEach(([modName, steps]) => {
+            if (steps && steps.length > 0) {
+              desc = desc ? `${desc} [${modName}: ${steps.join("; ")}]` : `${modName}: ${steps.join("; ")}`;
+            }
+          });
+        }
+
         const impList = r.implants || [];
         const activeImplants = impList.filter((imp) => imp.toothNo || imp.companyName || imp.implantSystem || imp.size || imp.abutmentType || imp.prosthesisType || imp.boneGraft || imp.membrane || imp.sutureMaterial || imp.otherNotes);
         if (activeImplants.length > 0) {
@@ -780,13 +971,12 @@ function WorkdoneClientOnly() {
       const recordId = editingRecordId || `wd_${Date.now()}`;
       const latestRow = rowsToSave[rowsToSave.length - 1];
       const aggregatedToothNos = Array.from(new Set(rowsToSave.map(r => r.toothNo).filter(Boolean))).join(", ");
+
       let safeEpId = currentEpisodeId;
       if (!safeEpId && Array.isArray(episodes)) {
         const patEps = episodes.filter((e) => String(e.patientId) === String(patId));
         const activeEp = patEps.find((e) => e.status === "Active") || patEps[0];
-        if (activeEp) {
-          safeEpId = activeEp.id;
-        }
+        if (activeEp) safeEpId = activeEp.id;
       }
 
       const newRecord: WorkdoneItem = {
@@ -795,61 +985,41 @@ function WorkdoneClientOnly() {
         patientId: patId,
         patientName: pat.name,
         registrationId: pat.registrationId,
-        date: recordDate,
-        toothNos: aggregatedToothNos,
-        procedures: combinedProcedures,
-        implantsCount: activeImplants.length,
-        implantCompany: latestRow?.implantCompany || "",
-        implantDiameter: latestRow?.implantDiameter || "",
-        implantLength: latestRow?.implantLength || "",
-        notes: notes.trim(),
+        date: latestRow.date || todayIso,
+        toothNo: aggregatedToothNos || "General",
+        procedureDone: combinedProcedures,
+        clinicalNotes: combinedProcedures,
+        nextAppointmentDate: latestRow.nextAppointmentDate || undefined,
+        nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined,
+        status: treatmentStatus,
+        performedBy: "Dr. Hrishikesh Ghule"
       };
 
       let updatedList: WorkdoneItem[];
       if (editingRecordId) { updatedList = workdoneRecords.map((w) => (w.id === editingRecordId ? newRecord : w)); } else { updatedList = [newRecord, ...workdoneRecords]; }
-
       setWorkdoneRecords(updatedList); localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updatedList));
 
       await supabase.from("workdone").upsert({
         id: recordId, episode_id: safeEpId || null, patient_id: patId, patient_name: pat.name, registration_id: pat.registrationId, date: newRecord.date, procedure_done: newRecord.procedureDone, tooth_no: newRecord.toothNo || "General", clinical_notes: combinedProcedures, next_appointment_date: newRecord.nextAppointmentDate || "", next_appointment_slot: newRecord.nextAppointmentSlot || "", status: treatmentStatus, performed_by: "Dr. Hrishikesh Ghule",
       });
 
-      // -------------------------------------------------------------
-      // AUTOMATIC 75-DAY PROSTHETIC RECALL SCHEDULER FOR EXTRACTIONS
-      // -------------------------------------------------------------
       const hasExtraction = rowsToSave.some((r) => {
         const cls = classifyProcedureText(r.procedureDone);
         return cls.isExtraction;
       });
-
       if (hasExtraction) {
         try {
           const extDate = new Date(newRecord.date || todayIso);
           const recallDateObj = new Date(extDate);
-          recallDateObj.setDate(recallDateObj.getDate() + 75); // 75 Days (2.5 Months Optimal Healing Window)
+          recallDateObj.setDate(recallDateObj.getDate() + 75);
           const autoRecallDate = recallDateObj.toISOString().split("T")[0];
-
           const autoApptId = `appt_rehab_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
           const prostheticAppt: AppointmentRecord = {
-            id: autoApptId,
-            patientId: pat.id,
-            patientName: pat.name,
-            registrationId: pat.registrationId,
-            date: autoRecallDate,
-            timeSlot: "10:30 AM",
-            visitType: "Prosthetic Recall (60-90D)",
-            status: "Scheduled",
-            notes: `Auto-scheduled post-extraction review for tooth #${newRecord.toothNo || "site"}. Bone remodeling check for Dental Implant / Fixed Bridge / Denture.`,
+            id: autoApptId, patientId: pat.id, patientName: pat.name, registrationId: pat.registrationId, date: autoRecallDate, timeSlot: "10:30 AM", visitType: "Prosthetic Recall (60-90D)", status: "Scheduled", notes: `Auto-scheduled post-extraction review for tooth #${newRecord.toothNo || "site"}. Bone remodeling check for Dental Implant / Fixed Bridge / Denture.`,
           };
-
           await upsertAppointmentToCloud(prostheticAppt);
-
-          // Update patient object with automated follow-up metadata
           const updatedPatientObj: any = {
-            ...pat,
-            followUpDate: autoRecallDate,
-            followUpNotes: `Post-extraction prosthetic evaluation (Implant / Bridge / Denture) for tooth #${newRecord.toothNo || "site"}`,
-            followUpStatus: "Scheduled",
+            ...pat, followUpDate: autoRecallDate, followUpNotes: `Post-extraction prosthetic evaluation (Implant / Bridge / Denture) for tooth #${newRecord.toothNo || "site"}`, followUpStatus: "Scheduled",
           };
           await upsertPatientToCloud(updatedPatientObj);
           await syncPatientsFromCloud();
@@ -857,7 +1027,6 @@ function WorkdoneClientOnly() {
           console.error("Auto post-extraction scheduler error:", err);
         }
       }
-
       setActivePatientId(patId); localStorage.setItem("clinic_active_patient_id", patId);
     }
     setIsModalOpen(false);
@@ -868,20 +1037,68 @@ function WorkdoneClientOnly() {
   };
 
   const handleAddRow = () => {
-    setWorkLogRows([...workLogRows, { id: `wrow_${Date.now()}_${workLogRows.length + 1}`, date: todayIso, toothNo: "", procedureDone: "", endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" }, implants: [{ id: `imp_item_${Date.now()}_${Date.now()}`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }], nextAppointmentDate: "", nextAppointmentSlot: "", postOpType: "extraction" }]);
+    setWorkLogRows([...workLogRows, { id: `wrow_${Date.now()}_${workLogRows.length + 1}`, date: todayIso, toothNo: "", procedureDone: "", endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" }, fileRetrievalSteps: [], compositeDmeSteps: [], customModuleSteps: {}, implants: [{ id: `imp_item_${Date.now()}_${Date.now()}`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }], nextAppointmentDate: "", nextAppointmentSlot: "", postOpType: "extraction" }]);
   };
 
   const handleRemoveRow = (id: string) => {
     if (workLogRows.length > 1) {
       setWorkLogRows(workLogRows.filter((r) => r.id !== id));
       if (openEndoRowId === id) setOpenEndoRowId(null);
+      if (openFileRetrievalRowId === id) setOpenFileRetrievalRowId(null);
+      if (openCompositeDmeRowId === id) setOpenCompositeDmeRowId(null);
+      if (openCustomModuleId?.rowId === id) setOpenCustomModuleId(null);
       if (openImplantRowId === id) setOpenImplantRowId(null);
     }
   };
 
   const handleUpdateRow = (id: string, field: keyof WorkLogEntry, value: any) => { setWorkLogRows(workLogRows.map((r) => (r.id === id ? { ...r, [field]: value } : r))); };
-
   const handleUpdateEndoField = (rowId: string, field: keyof EndoDetails, value: any) => { setWorkLogRows(workLogRows.map((r) => { if (r.id === rowId) { const currentEndo = r.endo || {}; return { ...r, endo: { ...currentEndo, [field]: value } }; } return r; })); };
+
+  // Append Clinical Text directly to the main workdone description box
+  const handleAppendToDescription = (rowId: string, textToAppend: string) => {
+    setWorkLogRows(workLogRows.map(r => {
+      if (r.id === rowId) {
+        const clean = textToAppend.trim();
+        const updatedDesc = r.procedureDone ? `${r.procedureDone}\n• ${clean}` : `• ${clean}`;
+        return { ...r, procedureDone: updatedDesc };
+      }
+      return r;
+    }));
+  };
+
+  const handleToggleFileRetrievalStep = (rowId: string, step: string) => {
+    setWorkLogRows(workLogRows.map(r => {
+      if (r.id === rowId) {
+        const current = r.fileRetrievalSteps || [];
+        const updated = current.includes(step) ? current.filter(s => s !== step) : [...current, step];
+        return { ...r, fileRetrievalSteps: updated };
+      }
+      return r;
+    }));
+  };
+
+  const handleToggleCompositeDmeStep = (rowId: string, step: string) => {
+    setWorkLogRows(workLogRows.map(r => {
+      if (r.id === rowId) {
+        const current = r.compositeDmeSteps || [];
+        const updated = current.includes(step) ? current.filter(s => s !== step) : [...current, step];
+        return { ...r, compositeDmeSteps: updated };
+      }
+      return r;
+    }));
+  };
+
+  const handleToggleCustomModuleStep = (rowId: string, moduleName: string, step: string) => {
+    setWorkLogRows(workLogRows.map(r => {
+      if (r.id === rowId) {
+        const currentMods = r.customModuleSteps || {};
+        const currentSteps = currentMods[moduleName] || [];
+        const updatedSteps = currentSteps.includes(step) ? currentSteps.filter(s => s !== step) : [...currentSteps, step];
+        return { ...r, customModuleSteps: { ...currentMods, [moduleName]: updatedSteps } };
+      }
+      return r;
+    }));
+  };
 
   const handleToggleIrrigationSolution = (rowId: string, sol: string) => {
     setWorkLogRows(workLogRows.map((r) => {
@@ -895,9 +1112,7 @@ function WorkdoneClientOnly() {
   };
 
   const handleAddImplantSubEntry = (rowId: string) => { setWorkLogRows(workLogRows.map((r) => { if (r.id === rowId) { const currentImplants = r.implants || []; return { ...r, implants: [...currentImplants, { id: `imp_item_${Date.now()}_${currentImplants.length + 1}`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }] }; } return r; })); };
-
   const handleRemoveImplantSubEntry = (rowId: string, impSubId: string) => { setWorkLogRows(workLogRows.map((r) => { if (r.id === rowId) { const currentImplants = r.implants || []; if (currentImplants.length <= 1) return r; return { ...r, implants: currentImplants.filter((item) => item.id !== impSubId) }; } return r; })); };
-
   const handleUpdateImplantSubField = (rowId: string, impSubId: string, field: keyof ImplantSubEntry, value: any) => {
     setWorkLogRows(workLogRows.map((r) => {
       if (r.id === rowId) {
@@ -947,7 +1162,6 @@ function WorkdoneClientOnly() {
     const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext("2d"); if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height); setCropBox(null);
   };
-
   useEffect(() => { if (isShadeMapModalOpen) { setTimeout(() => handleCanvasClear(), 50); } }, [isShadeMapModalOpen]);
 
   const getCanvasPoint = (e: any) => {
@@ -1021,7 +1235,6 @@ function WorkdoneClientOnly() {
     }
     setIsShadeMapModalOpen(false);
   };
-
   return (
     <div className="space-y-6 font-sans text-xs">
       <style>{`
@@ -1031,16 +1244,16 @@ function WorkdoneClientOnly() {
           #printable-postop, #printable-labdocket, #printable-workdone-log { position: absolute; left: 0; top: 0; width: 100%; margin: 0; padding: 16px 20px; box-shadow: none !important; border: none !important; }
         }
       `}</style>
-
+      
       {/* 1. TOP EXECUTIVE HEADER */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
             <CheckSquare className="size-3 text-blue-600" />
-            Operative Log & Commercial Dental Lab Suite
+            Operative Log &amp; Commercial Dental Lab Suite
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Workdone & Dental Lab Tracker</span>
+            <span>Workdone &amp; Dental Lab Tracker</span>
             <Sparkles className="size-5 text-amber-500 animate-pulse" />
           </h1>
         </div>
@@ -1150,7 +1363,6 @@ function WorkdoneClientOnly() {
                     return (
                       <tr key={record.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{record.date || "—"}</td>
-
                         <td className="px-5 py-3.5">
                           <div className="font-extrabold text-slate-900">{pat?.name || record.patientName || "Unknown Patient"}</div>
                           <div className="text-[10px] font-mono font-bold text-blue-700 mt-0.5">
@@ -1236,7 +1448,7 @@ function WorkdoneClientOnly() {
                   <th className="px-4 py-3.5 min-w-[170px]">Patient</th>
                   <th className="px-3.5 py-3.5 w-20 text-center">Tooth #</th>
                   <th className="px-4 py-3.5 min-w-[150px]">Lab Partner</th>
-                  <th className="px-4 py-3.5 min-w-[200px]">Prosthesis & Shade</th>
+                  <th className="px-4 py-3.5 min-w-[200px]">Prosthesis &amp; Shade</th>
                   <th className="px-4 py-3.5 w-32">Dates (Sent / Due)</th>
                   <th className="px-4 py-3.5 min-w-[160px]">Status Pipeline</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
@@ -1356,7 +1568,6 @@ function WorkdoneClientOnly() {
                 </button>
               </div>
             </div>
-
             <div className="p-5 space-y-4 overflow-y-auto font-sans text-xs bg-slate-50/30">
               <div className="p-3.5 bg-gradient-to-r from-indigo-50/50 to-white border border-indigo-100 rounded-xl flex justify-between items-center shadow-2xs">
                 <div>
@@ -1370,7 +1581,6 @@ function WorkdoneClientOnly() {
                   {activePatient?.name?.charAt(0).toUpperCase() || "?"}
                 </div>
               </div>
-
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="font-extrabold text-slate-700 uppercase tracking-wider text-[11px]">
                   Restorations ({labOrderRows.length})
@@ -1394,11 +1604,9 @@ function WorkdoneClientOnly() {
                   </button>
                 </div>
               </div>
-
               <div className="space-y-3">
                 {labOrderRows.map((row, idx) => {
                   const customShades = shadeListMaster.filter(s => !VITA_CLASSIC.includes(s) && !VITA_3D_MASTER.includes(s));
-
                   return (
                     <div key={row._tempId} className="p-3 bg-white border border-slate-200 shadow-sm rounded-xl space-y-3 relative">
                       <div className="flex items-center justify-between pb-2 border-b border-slate-100">
@@ -1426,7 +1634,6 @@ function WorkdoneClientOnly() {
                           </button>
                         )}
                       </div>
-
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                         <div className="space-y-2.5 col-span-1">
                           <div>
@@ -1492,7 +1699,6 @@ function WorkdoneClientOnly() {
                             </div>
                           </div>
                         </div>
-
                         <div className="space-y-2.5 col-span-1 md:col-span-2">
                           <div className="grid grid-cols-2 gap-3">
                             <div>
@@ -1564,7 +1770,6 @@ function WorkdoneClientOnly() {
                               </div>
                             </div>
                           </div>
-
                           <div className="grid grid-cols-3 gap-3">
                             <div>
                               <div className="flex items-center justify-between mb-1">
@@ -1622,10 +1827,9 @@ function WorkdoneClientOnly() {
                             </div>
                           </div>
                         </div>
-
                         <div className="space-y-2.5 col-span-1">
                           <div>
-                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">Instructions & Notes</label>
+                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1.5">Instructions &amp; Notes</label>
                             <div className="flex flex-wrap gap-1.5 mb-1.5 max-h-12 overflow-y-auto">
                               {labInstructionsList.map((inst) => (
                                 <span
@@ -1665,7 +1869,6 @@ function WorkdoneClientOnly() {
                 })}
               </div>
             </div>
-
             {/* Footer Actions */}
             <div className="flex justify-end gap-2.5 bg-slate-50 px-5 py-4 border-t border-slate-200 shrink-0">
               <button
@@ -1680,7 +1883,7 @@ function WorkdoneClientOnly() {
                 onClick={handleSaveLabOrder}
                 className="px-5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 font-bold text-white shadow-sm cursor-pointer"
               >
-                Save & Issue Lab Slip(s)
+                Save &amp; Issue Lab Slip(s)
               </button>
             </div>
           </div>
@@ -1696,7 +1899,7 @@ function WorkdoneClientOnly() {
             initialValue={labOrderRows.find(r => r._tempId === labOrderToothTarget)?.toothNo || ""}
             onSelectTeeth={(teethStr) => {
               if (labOrderToothTarget) {
-                handleUpdateRow(labOrderToothTarget, "toothNo", teethStr);
+                handleUpdateLabRow(labOrderToothTarget, "toothNo", teethStr);
               }
               setLabOrderToothTarget(null);
             }}
@@ -1918,7 +2121,6 @@ function WorkdoneClientOnly() {
                 </button>
               </div>
             </div>
-
             <div className="relative border border-slate-300 rounded-2xl bg-white shadow-inner overflow-hidden flex justify-center py-2 min-h-[420px]">
               <canvas
                 ref={canvasRef}
@@ -1967,7 +2169,7 @@ function WorkdoneClientOnly() {
                 onClick={handleSaveShadeCanvas}
                 className="px-5 py-1.5 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white rounded-xl font-bold text-xs shadow-sm cursor-pointer"
               >
-                Save & Attach Shade Map to Docket ✓
+                Save &amp; Attach Shade Map to Docket ✓
               </button>
             </div>
           </div>
@@ -1978,13 +2180,11 @@ function WorkdoneClientOnly() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
           <div className="w-full max-w-7xl rounded-2xl bg-card p-5 sm:p-6 shadow-2xl border border-border min-h-[720px] max-h-[96vh] overflow-y-auto space-y-4 text-xs font-sans flex flex-col">
-
-            {/* Phase 4 Time Machine Banner */}
+            {/* Time Machine Banner */}
             {(() => {
               const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
               const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
               const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
-
               if (isHistoricalReadOnly) {
                 return (
                   <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner rounded-t-2xl shrink-0 -mx-6 -mt-6 mb-2">
@@ -1997,6 +2197,7 @@ function WorkdoneClientOnly() {
               }
               return null;
             })()}
+
             <div className="flex items-center justify-between border-b border-border pb-3 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="size-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 shadow-2xs">
@@ -2052,7 +2253,6 @@ function WorkdoneClientOnly() {
                         if (typeof window !== "undefined") {
                           localStorage.setItem("clinic_active_patient_id", e.target.value);
                         }
-
                         const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
                         const patEps = safeEps.filter(ep => String(ep?.patientId) === String(e.target.value));
                         const activeEp = patEps.find(ep => ep.status === "Active") ||
@@ -2076,7 +2276,6 @@ function WorkdoneClientOnly() {
                       ))}
                     </select>
                   </div>
-
                   {selectedPatientId && (
                     <div className="mt-2">
                       <label className="block text-[10px] font-bold uppercase text-amber-800 mb-1">Associated Case / Episode</label>
@@ -2108,9 +2307,9 @@ function WorkdoneClientOnly() {
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-indigo-950 flex items-center gap-1.5 uppercase tracking-wider">
                     <Zap className="size-3.5 text-indigo-600" />
-                    Chairside Clinical Protocols (1-Click Fill & Endo Setup):
+                    Chairside Clinical Protocols (1-Click Fill &amp; Endo Setup):
                   </span>
-                  <span className="text-[10px] text-indigo-700 font-medium">Autofills procedure, endo checklist, & assigns post-op sheet</span>
+                  <span className="text-[10px] text-indigo-700 font-medium">Autofills procedure, endo checklist, &amp; assigns post-op sheet</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {WORKDONE_PROTOCOLS.map((prot) => (
@@ -2167,6 +2366,7 @@ function WorkdoneClientOnly() {
                     + Add Row
                   </button>
                 </div>
+                
                 <div className="rounded-2xl border border-slate-200 overflow-visible bg-white shadow-xs">
                   <table className="w-full text-left">
                     <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
@@ -2175,7 +2375,7 @@ function WorkdoneClientOnly() {
                         <th className="p-2.5 w-28">Date</th>
                         <th className="p-2.5 w-24">Tooth #</th>
                         <th className="p-2.5">Workdone Description</th>
-                        <th className="p-2.5 w-32 text-center">Clinical Modules</th>
+                        <th className="p-2.5 w-44 text-center">Clinical Operative Suites</th>
                         <th className="p-2.5 w-36">Next Appointment</th>
                         <th className="p-2.5 w-10 text-right"></th>
                       </tr>
@@ -2183,15 +2383,11 @@ function WorkdoneClientOnly() {
                     <tbody className="divide-y divide-slate-100 text-slate-700">
                       {workLogRows.map((row, idx) => {
                         const isEndoOpen = openEndoRowId === row.id;
-                        const hasEndoData = Boolean(
-                          row.endo?.accessOpening ||
-                          row.endo?.workingLength ||
-                          (row.endo?.irrigationSolutions && row.endo.irrigationSolutions.length > 0) ||
-                          row.endo?.irrigation ||
-                          row.endo?.obturation
-                        );
-
+                        const isFileRetOpen = openFileRetrievalRowId === row.id;
+                        const isCompDmeOpen = openCompositeDmeRowId === row.id;
                         const isImplantOpen = openImplantRowId === row.id;
+                        const activeCustomMod = openCustomModuleId?.rowId === row.id ? customModules.find(m => m.id === openCustomModuleId.moduleId) : null;
+
                         const impList = row.implants || [];
                         const hasImplantData = impList.some(
                           (imp) =>
@@ -2240,143 +2436,439 @@ function WorkdoneClientOnly() {
                             <td className="p-2.5">
                               <textarea
                                 rows={4}
-                                placeholder="e.g. Access opening done, biomechanical preparation (BMP), working length determined, irrigation, dressing given..."
-                                value={row.description}
-                                onChange={(e) => handleUpdateRow(row.id, "description", e.target.value)}
-                                className="w-full min-h-[95px] rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 shadow-2xs resize-y"
+                                placeholder="Access opening done, BMP, irrigation, dressing given, composites placed..."
+                                value={row.procedureDone}
+                                onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
+                                className="w-full min-h-[105px] rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 shadow-2xs resize-y leading-relaxed"
                               />
                             </td>
+
+                            {/* CLINICAL SUITES BUTTON MATRIX */}
                             <td className="p-2.5 relative align-top">
-                              <div className="flex flex-col gap-1.5">
+                              <div className="grid grid-cols-2 gap-1.5 w-44">
+                                {/* 1. ENDO MASTER SUITE */}
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenEndoRowId(isEndoOpen ? null : row.id);
-                                    if (!isEndoOpen) setOpenImplantRowId(null);
+                                    setOpenFileRetrievalRowId(null);
+                                    setOpenCompositeDmeRowId(null);
+                                    setOpenCustomModuleId(null);
+                                    setOpenImplantRowId(null);
                                   }}
-                                  className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${hasEndoData
-                                    ? "bg-purple-50 text-purple-800 border-purple-300"
-                                    : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-                                    }`}
+                                  className={`inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${isEndoOpen ? "bg-purple-600 text-white border-purple-700" : "bg-purple-50 text-purple-900 border-purple-200 hover:bg-purple-100"}`}
                                 >
                                   <span className="flex items-center gap-1 truncate">
                                     <Activity className="size-3 text-purple-600" />
-                                    {hasEndoData ? "Endo ✓" : "Endo"}
+                                    Endo
                                   </span>
                                   <ChevronDown className={`size-3 transition-transform ${isEndoOpen ? "rotate-180" : ""}`} />
                                 </button>
 
+                                {/* 2. FILE RETRIEVAL SUITE */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenFileRetrievalRowId(isFileRetOpen ? null : row.id);
+                                    setOpenEndoRowId(null);
+                                    setOpenCompositeDmeRowId(null);
+                                    setOpenCustomModuleId(null);
+                                    setOpenImplantRowId(null);
+                                  }}
+                                  className={`inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${isFileRetOpen ? "bg-rose-600 text-white border-rose-700" : "bg-rose-50 text-rose-900 border-rose-200 hover:bg-rose-100"}`}
+                                >
+                                  <span className="flex items-center gap-1 truncate">
+                                    <Scissors className="size-3 text-rose-600" />
+                                    File Ret.
+                                  </span>
+                                  <ChevronDown className={`size-3 transition-transform ${isFileRetOpen ? "rotate-180" : ""}`} />
+                                </button>
+
+                                {/* 3. COMPOSITE & DME SUITE */}
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenCompositeDmeRowId(isCompDmeOpen ? null : row.id);
+                                    setOpenEndoRowId(null);
+                                    setOpenFileRetrievalRowId(null);
+                                    setOpenCustomModuleId(null);
+                                    setOpenImplantRowId(null);
+                                  }}
+                                  className={`inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${isCompDmeOpen ? "bg-amber-600 text-white border-amber-700" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"}`}
+                                >
+                                  <span className="flex items-center gap-1 truncate">
+                                    <Sparkles className="size-3 text-amber-600" />
+                                    Composite
+                                  </span>
+                                  <ChevronDown className={`size-3 transition-transform ${isCompDmeOpen ? "rotate-180" : ""}`} />
+                                </button>
+
+                                {/* 4. IMPLANT SUITE */}
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setOpenImplantRowId(isImplantOpen ? null : row.id);
-                                    if (!isImplantOpen) setOpenEndoRowId(null);
+                                    setOpenEndoRowId(null);
+                                    setOpenFileRetrievalRowId(null);
+                                    setOpenCompositeDmeRowId(null);
+                                    setOpenCustomModuleId(null);
                                   }}
-                                  className={`w-full inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${hasImplantData
-                                    ? "bg-sky-50 text-sky-800 border-sky-300"
-                                    : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
-                                    }`}
+                                  className={`inline-flex items-center justify-between gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition cursor-pointer shadow-2xs ${hasImplantData ? "bg-sky-50 text-sky-800 border-sky-300 font-extrabold" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}
                                 >
                                   <span className="flex items-center gap-1 truncate">
                                     <Wrench className="size-3 text-sky-600" />
-                                    {hasImplantData ? `Implant (${impList.length})` : "Implant"}
+                                    {hasImplantData ? `Imp (${impList.length})` : "Implant"}
                                   </span>
                                   <ChevronDown className={`size-3 transition-transform ${isImplantOpen ? "rotate-180" : ""}`} />
                                 </button>
                               </div>
 
-                              {/* ENDO DROPDOWN */}
+                              {/* DYNAMIC CUSTOM MODULES ROW */}
+                              <div className="flex flex-wrap gap-1 mt-1.5 w-44">
+                                {customModules.map(mod => (
+                                  <button
+                                    key={mod.id}
+                                    type="button"
+                                    onClick={() => {
+                                      if (openCustomModuleId?.rowId === row.id && openCustomModuleId.moduleId === mod.id) {
+                                        setOpenCustomModuleId(null);
+                                      } else {
+                                        setOpenCustomModuleId({ rowId: row.id, moduleId: mod.id });
+                                        setOpenEndoRowId(null);
+                                        setOpenFileRetrievalRowId(null);
+                                        setOpenCompositeDmeRowId(null);
+                                        setOpenImplantRowId(null);
+                                      }
+                                    }}
+                                    className={`px-2 py-0.5 rounded-lg text-[10px] font-bold border transition shadow-2xs cursor-pointer flex items-center gap-1 ${openCustomModuleId?.rowId === row.id && openCustomModuleId.moduleId === mod.id ? "bg-teal-700 text-white" : mod.badgeColor}`}
+                                  >
+                                    <BookmarkPlus className="size-2.5" />
+                                    <span className="truncate max-w-[65px]">{mod.name}</span>
+                                  </button>
+                                ))}
+
+                                <button
+                                  type="button"
+                                  onClick={() => setIsCreatingNewModule(true)}
+                                  className="px-2 py-0.5 rounded-lg text-[10px] font-bold border border-dashed border-indigo-300 bg-indigo-50/50 text-indigo-700 hover:bg-indigo-100 flex items-center gap-1 cursor-pointer"
+                                  title="Create a new custom clinical suite"
+                                >
+                                  <Plus className="size-2.5" />
+                                  <span>+ Custom</span>
+                                </button>
+                              </div>
+
+                              {/* ---------------------------------------------------- */}
+                              {/* 1. ENDO MASTER SUITE POPUP (CLICK-BASED PROTOCOLS) */}
+                              {/* ---------------------------------------------------- */}
                               {isEndoOpen && (
-                                <div className="absolute right-0 top-full z-50 mt-1.5 w-96 rounded-2xl border border-purple-200 bg-white p-4.5 shadow-2xl space-y-3.5 text-left">
+                                <div className="absolute right-0 top-full z-50 mt-1.5 w-[500px] max-h-[82vh] overflow-y-auto rounded-2xl border-2 border-purple-300 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
                                   <div className="flex items-center justify-between border-b border-purple-100 pb-2">
-                                    <span className="font-extrabold text-xs text-purple-900 flex items-center gap-1.5">
+                                    <div className="flex items-center gap-2">
                                       <Activity className="size-4 text-purple-600" />
-                                      Endodontic Clinical Log (Row #{idx + 1})
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => setOpenEndoRowId(null)}
-                                      className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                                    >
+                                      <span className="font-extrabold text-xs text-purple-950 uppercase tracking-wider">
+                                        Endodontic Operative Master Suite (Row #{idx + 1})
+                                      </span>
+                                    </div>
+                                    <button type="button" onClick={() => setOpenEndoRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
                                       <X className="size-4" />
                                     </button>
                                   </div>
 
-                                  <div className="space-y-2.5 text-xs">
-                                    <div>
-                                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                                        1. Access Opening:
-                                      </label>
-                                      <input
-                                        type="text"
-                                        placeholder="e.g. Triangular / Trapezoidal..."
-                                        value={row.endo?.accessOpening || ""}
-                                        onChange={(e) => handleUpdateEndoField(row.id, "accessOpening", e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs"
-                                      />
-                                    </div>
-                                    <div>
-                                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                                        2. Working Length (WL):
-                                      </label>
-                                      <input
-                                        type="text"
-                                        placeholder="e.g. MB: 21mm, ML: 21mm, D: 20.5mm"
-                                        value={row.endo?.workingLength || ""}
-                                        onChange={(e) => handleUpdateEndoField(row.id, "workingLength", e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs"
-                                      />
-                                    </div>
-                                    <div className="space-y-1">
-                                      <label className="block text-[10px] font-bold uppercase text-slate-500">
-                                        3. Irrigation Protocol:
-                                      </label>
-                                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                                        {DEFAULT_IRRIGATION_SOLUTIONS.map((sol) => {
-                                          const isSelected = (row.endo?.irrigationSolutions || []).includes(sol);
-                                          return (
-                                            <button
-                                              key={sol}
-                                              type="button"
-                                              onClick={() => handleToggleIrrigationSolution(row.id, sol)}
-                                              className={`rounded-lg px-2.5 py-1 text-[10px] font-bold border transition cursor-pointer shadow-2xs ${isSelected
-                                                ? "bg-purple-600 text-white border-purple-700"
-                                                : "border-slate-300 bg-slate-50 text-slate-600 hover:bg-white"
-                                                }`}
-                                            >
-                                              {isSelected ? "✓ " : "+ "}
-                                              {sol}
-                                            </button>
-                                          );
-                                        })}
+                                  <div className="space-y-3 text-xs">
+                                    {/* 1. LA & Mode */}
+                                    <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-purple-900 uppercase block">1. Local Anesthesia &amp; Mode:</span>
+                                      <div className="flex flex-wrap gap-1">
+                                        {ENDO_LA_DRUGS.map(d => (
+                                          <button
+                                            key={d}
+                                            type="button"
+                                            onClick={() => handleAppendToDescription(row.id, `LA: ${d}`)}
+                                            className="px-2 py-1 rounded-lg bg-white border border-purple-200 text-purple-900 font-bold text-[10px] hover:bg-purple-100 cursor-pointer shadow-2xs"
+                                          >
+                                            + {d}
+                                          </button>
+                                        ))}
                                       </div>
-                                      <input
-                                        type="text"
-                                        placeholder="Additional irrigation notes..."
-                                        value={row.endo?.irrigation || ""}
-                                        onChange={(e) => handleUpdateEndoField(row.id, "irrigation", e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs mt-1"
-                                      />
+                                      <div className="flex flex-wrap gap-1 pt-1">
+                                        {ENDO_LA_MODES.map(m => (
+                                          <button
+                                            key={m}
+                                            type="button"
+                                            onClick={() => handleAppendToDescription(row.id, `LA Mode: ${m}`)}
+                                            className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700 font-semibold text-[10px] hover:bg-purple-50 cursor-pointer"
+                                          >
+                                            + {m}
+                                          </button>
+                                        ))}
+                                      </div>
                                     </div>
-                                    <div>
-                                      <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                                        4. Obturation (Obt-):
-                                      </label>
-                                      <input
-                                        type="text"
-                                        placeholder="e.g. 25/04 GP, AH Plus Sealer"
-                                        value={row.endo?.obturation || ""}
-                                        onChange={(e) => handleUpdateEndoField(row.id, "obturation", e.target.value)}
-                                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-purple-600 font-medium shadow-2xs"
-                                      />
+
+                                    {/* 2. Access Opening & Magnification */}
+                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">2. Access Opening &amp; Magnification:</span>
+                                      <div className="flex flex-wrap gap-1">
+                                        {ENDO_MAGNIFICATIONS.map(mag => (
+                                          <button
+                                            key={mag}
+                                            type="button"
+                                            onClick={() => handleAppendToDescription(row.id, `Conservative access opening under ${mag}`)}
+                                            className="px-2 py-1 rounded-lg bg-white border border-slate-300 font-bold text-[10px] text-slate-800 hover:bg-indigo-50 cursor-pointer"
+                                          >
+                                            + {mag}
+                                          </button>
+                                        ))}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAppendToDescription(row.id, "Pulp chamber calcification removed with ultrasonics")}
+                                          className="px-2 py-1 rounded-lg bg-white border border-amber-300 font-bold text-[10px] text-amber-800 hover:bg-amber-50 cursor-pointer"
+                                        >
+                                          + Ultrasonic Calcification Removal
+                                        </button>
+                                      </div>
+                                      <div className="flex flex-wrap items-center gap-1 pt-1">
+                                        <span className="text-[10px] font-bold text-slate-400">Canals Located:</span>
+                                        {ENDO_CANALS_NUMBERS.map(cn => (
+                                          <button
+                                            key={cn}
+                                            type="button"
+                                            onClick={() => handleAppendToDescription(row.id, `${cn} located and negotiated`)}
+                                            className="px-2 py-0.5 rounded-md bg-purple-100 text-purple-900 font-bold text-[10px] hover:bg-purple-200 cursor-pointer"
+                                          >
+                                            + {cn}
+                                          </button>
+                                        ))}
+                                      </div>
                                     </div>
+
+                                    {/* 3. Working Length Matrix */}
+                                    <div className="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-indigo-950 uppercase block">3. Working Length Determination (Canals &amp; Reference):</span>
+                                      <div className="flex flex-wrap gap-1">
+                                        {ENDO_CANAL_NAMES.map(c => (
+                                          <button
+                                            key={c}
+                                            type="button"
+                                            onClick={() => {
+                                              const len = prompt(`Enter length in mm for canal ${c}:`, "21");
+                                              if (len) handleAppendToDescription(row.id, `WL ${c}: ${len}mm`);
+                                            }}
+                                            className="px-2 py-1 rounded-lg bg-white border border-indigo-200 font-mono font-bold text-[10px] text-indigo-800 hover:bg-indigo-100 cursor-pointer shadow-2xs"
+                                          >
+                                            + {c} (mm)
+                                          </button>
+                                        ))}
+                                      </div>
+                                      <div className="flex flex-wrap gap-1 pt-1">
+                                        <span className="text-[10px] font-bold text-slate-400 mr-1">Ref Point:</span>
+                                        {ENDO_REF_POINTS.map(rf => (
+                                          <button
+                                            key={rf}
+                                            type="button"
+                                            onClick={() => handleAppendToDescription(row.id, `Ref: ${rf}`)}
+                                            className="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600 text-[9px] hover:bg-slate-100 cursor-pointer"
+                                          >
+                                            + {rf}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </div>
+
+                                    {/* 4. Chemo-Mechanical Prep (Files) */}
+                                    <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-slate-700 uppercase block">4. Chemo-Mechanical BMP (Files):</span>
+                                      <div className="space-y-1">
+                                        <div className="flex flex-wrap items-center gap-1">
+                                          <span className="text-[10px] font-bold text-slate-500 w-12">4% Taper:</span>
+                                          {ENDO_FILES_4.map(f => (
+                                            <button
+                                              key={f}
+                                              type="button"
+                                              onClick={() => handleAppendToDescription(row.id, `Prep to file ${f}`)}
+                                              className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                                            >
+                                              {f}
+                                            </button>
+                                          ))}
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1">
+                                          <span className="text-[10px] font-bold text-slate-500 w-12">6% Taper:</span>
+                                          {ENDO_FILES_6.map(f => (
+                                            <button
+                                              key={f}
+                                              type="button"
+                                              onClick={() => handleAppendToDescription(row.id, `Prep to file ${f}`)}
+                                              className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] font-bold text-indigo-700 hover:bg-indigo-50 cursor-pointer"
+                                            >
+                                              {f}
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    </div>
+
+                                    {/* 5. Irrigation Protocol */}
+                                    <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-blue-950 uppercase block">5. Irrigation &amp; Activation:</span>
+                                      <div className="flex flex-wrap gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAppendToDescription(row.id, "5% Sod. Hypochlorite (5ml/canal)")}
+                                          className="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 font-bold text-[10px] hover:bg-blue-50 cursor-pointer"
+                                        >
+                                          + 5% NaOCl (5ml/c)
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAppendToDescription(row.id, "17% Liquid EDTA Solution (1ml/canal)")}
+                                          className="px-2 py-1 rounded-lg bg-white border border-blue-200 text-blue-800 font-bold text-[10px] hover:bg-blue-50 cursor-pointer"
+                                        >
+                                          + 17% EDTA (1ml/c)
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAppendToDescription(row.id, "Intra-canal heating (3 cycles) with sonic activation 1min/canal")}
+                                          className="px-2 py-1 rounded-lg bg-indigo-100 text-indigo-900 font-bold text-[10px] hover:bg-indigo-200 cursor-pointer"
+                                        >
+                                          + Heat + Sonic Activation (3 Cycles)
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAppendToDescription(row.id, "Canals dried with sterile paper points")}
+                                          className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 text-[10px] hover:bg-slate-50 cursor-pointer"
+                                        >
+                                          + Dry Paper Points
+                                        </button>
+                                      </div>
+                                    </div>
+
+                                    {/* 6. Obturation & Sealers */}
+                                    <div className="bg-purple-50/50 p-2.5 rounded-xl border border-purple-100 space-y-1.5">
+                                      <span className="text-[10px] font-extrabold text-purple-950 uppercase block">6. Obturation &amp; Sealer:</span>
+                                      <div className="flex flex-wrap gap-1">
+                                        {ENDO_SEALERS.map(s => (
+                                          <button
+                                            key={s}
+                                            type="button"
+                                            onClick={() => handleAppendToDescription(row.id, `Obturation with ${s}`)}
+                                            className="px-2 py-1 rounded-lg bg-white border border-purple-200 text-purple-800 font-bold text-[10px] hover:bg-purple-100 cursor-pointer"
+                                          >
+                                            + {s}
+                                          </button>
+                                        ))}
+                                        <button
+                                          type="button"
+                                          onClick={() => handleAppendToDescription(row.id, "Pulp chamber thoroughly cleaned with Iso-Propyl Alcohol (IPA) to clear sealer remnants")}
+                                          className="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold text-[10px] hover:bg-emerald-100 cursor-pointer"
+                                        >
+                                          + IPA Chamber Clean
+                                        </button>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex justify-end pt-2 border-t border-purple-100">
+                                    <button
+                                      type="button"
+                                      onClick={() => setOpenEndoRowId(null)}
+                                      className="rounded-xl bg-purple-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-purple-700 cursor-pointer shadow-xs"
+                                    >
+                                      Done / Close
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* ---------------------------------------------------- */}
+                              {/* 2. BROKEN FILE RETRIEVAL SUITE (DYNAMIC STEPS)      */}
+                              {/* ---------------------------------------------------- */}
+                              {isFileRetOpen && (
+                                <div className="absolute right-0 top-full z-50 mt-1.5 w-[500px] max-h-[82vh] overflow-y-auto rounded-2xl border-2 border-rose-300 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                  <div className="flex items-center justify-between border-b border-rose-100 pb-2">
+                                    <div className="flex items-center gap-2">
+                                      <Scissors className="size-4 text-rose-600" />
+                                      <span className="font-extrabold text-xs text-rose-950 uppercase tracking-wider">
+                                        Broken File Retrieval Suite (Row #{idx + 1})
+                                      </span>
+                                    </div>
+                                    <button type="button" onClick={() => setOpenFileRetrievalRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
+                                      <X className="size-4" />
+                                    </button>
+                                  </div>
+
+                                  <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                                    {fileRetrievalMasterSteps.map((step, sIdx) => {
+                                      const isSelected = (row.fileRetrievalSteps || []).includes(step);
+                                      return (
+                                        <div
+                                          key={sIdx}
+                                          className={`flex items-center justify-between gap-2 p-2 rounded-xl border transition-all text-xs ${isSelected ? "bg-rose-50 border-rose-300 shadow-2xs" : "bg-white border-slate-200 hover:border-rose-200"}`}
+                                        >
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              handleToggleFileRetrievalStep(row.id, step);
+                                              handleAppendToDescription(row.id, step);
+                                            }}
+                                            className="flex-1 text-left font-medium text-slate-800 cursor-pointer leading-tight flex items-center gap-2"
+                                          >
+                                            <span className={`size-4 rounded-md border flex items-center justify-center text-[10px] font-black shrink-0 ${isSelected ? "bg-rose-600 text-white border-rose-600" : "bg-white border-slate-300"}`}>
+                                              {isSelected ? "✓" : "+"}
+                                            </span>
+                                            <span>{step}</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setFileRetrievalMasterSteps(fileRetrievalMasterSteps.filter((_, i) => i !== sIdx))}
+                                            className="text-slate-300 hover:text-rose-600 p-1 cursor-pointer shrink-0"
+                                            title="Delete step template"
+                                          >
+                                            <Trash2 className="size-3" />
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {/* Add Custom Step */}
+                                  <div className="flex items-center gap-1.5 pt-2 border-t border-rose-100">
+                                    <input
+                                      type="text"
+                                      placeholder="+ Add custom retrieval step..."
+                                      id="newFileStepInput"
+                                      className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs outline-none focus:border-rose-500"
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault();
+                                          const val = (e.target as HTMLInputElement).value.trim();
+                                          if (val) {
+                                            setFileRetrievalMasterSteps([...fileRetrievalMasterSteps, val]);
+                                            (e.target as HTMLInputElement).value = "";
+                                          }
+                                        }
+                                      }}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const el = document.getElementById("newFileStepInput") as HTMLInputElement;
+                                        if (el && el.value.trim()) {
+                                          setFileRetrievalMasterSteps([...fileRetrievalMasterSteps, el.value.trim()]);
+                                          el.value = "";
+                                        }
+                                      }}
+                                      className="px-3 py-1 bg-rose-600 text-white rounded-xl text-xs font-bold hover:bg-rose-700 cursor-pointer"
+                                    >
+                                      Add
+                                    </button>
                                   </div>
 
                                   <div className="flex justify-end pt-1">
                                     <button
                                       type="button"
-                                      onClick={() => setOpenEndoRowId(null)}
-                                      className="rounded-xl bg-purple-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-purple-700 cursor-pointer shadow-xs"
+                                      onClick={() => setOpenFileRetrievalRowId(null)}
+                                      className="rounded-xl bg-rose-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-rose-700 cursor-pointer shadow-xs"
                                     >
                                       Done
                                     </button>
@@ -2384,7 +2876,209 @@ function WorkdoneClientOnly() {
                                 </div>
                               )}
 
-                              {/* IMPLANT DROPDOWN */}
+                              {/* ---------------------------------------------------- */}
+                              {/* 3. COMPOSITE RESTORATION & DME SUITE (DYNAMIC STEPS) */}
+                              {/* ---------------------------------------------------- */}
+                              {isCompDmeOpen && (
+                                <div className="absolute right-0 top-full z-50 mt-1.5 w-[500px] max-h-[82vh] overflow-y-auto rounded-2xl border-2 border-amber-300 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                  <div className="flex items-center justify-between border-b border-amber-100 pb-2">
+                                    <div className="flex items-center gap-2">
+                                      <Sparkles className="size-4 text-amber-600" />
+                                      <span className="font-extrabold text-xs text-amber-950 uppercase tracking-wider">
+                                        Composite Restoration &amp; DME Suite (Row #{idx + 1})
+                                      </span>
+                                    </div>
+                                    <button type="button" onClick={() => setOpenCompositeDmeRowId(null)} className="text-slate-400 hover:text-slate-700 p-1">
+                                      <X className="size-4" />
+                                    </button>
+                                  </div>
+
+                                  <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                                    {compositeDmeMasterSteps.map((step, sIdx) => {
+                                      const isSelected = (row.compositeDmeSteps || []).includes(step);
+                                      return (
+                                        <div
+                                          key={sIdx}
+                                          className={`flex items-center justify-between gap-2 p-2 rounded-xl border transition-all text-xs ${isSelected ? "bg-amber-50 border-amber-300 shadow-2xs" : "bg-white border-slate-200 hover:border-amber-200"}`}
+                                        >
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              handleToggleCompositeDmeStep(row.id, step);
+                                              handleAppendToDescription(row.id, step);
+                                            }}
+                                            className="flex-1 text-left font-medium text-slate-800 cursor-pointer leading-tight flex items-center gap-2"
+                                          >
+                                            <span className={`size-4 rounded-md border flex items-center justify-center text-[10px] font-black shrink-0 ${isSelected ? "bg-amber-600 text-white border-amber-600" : "bg-white border-slate-300"}`}>
+                                              {isSelected ? "✓" : "+"}
+                                            </span>
+                                            <span>{step}</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => setCompositeDmeMasterSteps(compositeDmeMasterSteps.filter((_, i) => i !== sIdx))}
+                                            className="text-slate-300 hover:text-amber-700 p-1 cursor-pointer shrink-0"
+                                            title="Delete step template"
+                                          >
+                                            <Trash2 className="size-3" />
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {/* Add Custom Step */}
+                                  <div className="flex items-center gap-1.5 pt-2 border-t border-amber-100">
+                                    <input
+                                      type="text"
+                                      placeholder="+ Add custom composite/DME step..."
+                                      id="newCompStepInput"
+                                      className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs outline-none focus:border-amber-500"
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault();
+                                          const val = (e.target as HTMLInputElement).value.trim();
+                                          if (val) {
+                                            setCompositeDmeMasterSteps([...compositeDmeMasterSteps, val]);
+                                            (e.target as HTMLInputElement).value = "";
+                                          }
+                                        }
+                                      }}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const el = document.getElementById("newCompStepInput") as HTMLInputElement;
+                                        if (el && el.value.trim()) {
+                                          setCompositeDmeMasterSteps([...compositeDmeMasterSteps, el.value.trim()]);
+                                          el.value = "";
+                                        }
+                                      }}
+                                      className="px-3 py-1 bg-amber-600 text-white rounded-xl text-xs font-bold hover:bg-amber-700 cursor-pointer"
+                                    >
+                                      Add
+                                    </button>
+                                  </div>
+
+                                  <div className="flex justify-end pt-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => setOpenCompositeDmeRowId(null)}
+                                      className="rounded-xl bg-amber-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-amber-700 cursor-pointer shadow-xs"
+                                    >
+                                      Done
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* ---------------------------------------------------- */}
+                              {/* 4. DYNAMIC USER-DEFINED CUSTOM MODULE POPUP        */}
+                              {/* ---------------------------------------------------- */}
+                              {activeCustomMod && (
+                                <div className="absolute right-0 top-full z-50 mt-1.5 w-[500px] max-h-[82vh] overflow-y-auto rounded-2xl border-2 border-teal-400 bg-white p-4.5 shadow-2xl space-y-3.5 text-left font-sans">
+                                  <div className="flex items-center justify-between border-b border-teal-100 pb-2">
+                                    <div className="flex items-center gap-2">
+                                      <BookmarkPlus className="size-4 text-teal-600" />
+                                      <span className="font-extrabold text-xs text-teal-950 uppercase tracking-wider">
+                                        {activeCustomMod.name} Suite (Row #{idx + 1})
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteCustomModule(activeCustomMod.id)}
+                                        className="text-slate-400 hover:text-rose-600 text-xs font-semibold p-1"
+                                        title="Delete this entire module"
+                                      >
+                                        Delete Module
+                                      </button>
+                                      <button type="button" onClick={() => setOpenCustomModuleId(null)} className="text-slate-400 hover:text-slate-700 p-1">
+                                        <X className="size-4" />
+                                      </button>
+                                    </div>
+                                  </div>
+
+                                  <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
+                                    {activeCustomMod.steps.map((step, sIdx) => {
+                                      const isSelected = ((row.customModuleSteps || {})[activeCustomMod.name] || []).includes(step);
+                                      return (
+                                        <div
+                                          key={sIdx}
+                                          className={`flex items-center justify-between gap-2 p-2 rounded-xl border transition-all text-xs ${isSelected ? "bg-teal-50 border-teal-300 shadow-2xs" : "bg-white border-slate-200 hover:border-teal-200"}`}
+                                        >
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              handleToggleCustomModuleStep(row.id, activeCustomMod.name, step);
+                                              handleAppendToDescription(row.id, `[${activeCustomMod.name}] ${step}`);
+                                            }}
+                                            className="flex-1 text-left font-medium text-slate-800 cursor-pointer leading-tight flex items-center gap-2"
+                                          >
+                                            <span className={`size-4 rounded-md border flex items-center justify-center text-[10px] font-black shrink-0 ${isSelected ? "bg-teal-600 text-white border-teal-600" : "bg-white border-slate-300"}`}>
+                                              {isSelected ? "✓" : "+"}
+                                            </span>
+                                            <span>{step}</span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDeleteStepFromCustomModule(activeCustomMod.id, sIdx)}
+                                            className="text-slate-300 hover:text-rose-600 p-1 cursor-pointer shrink-0"
+                                            title="Delete step"
+                                          >
+                                            <Trash2 className="size-3" />
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+
+                                  {/* Add Step to Custom Module */}
+                                  <div className="flex items-center gap-1.5 pt-2 border-t border-teal-100">
+                                    <input
+                                      type="text"
+                                      placeholder={`+ Add step to ${activeCustomMod.name}...`}
+                                      id="newCustomStepInput"
+                                      className="flex-1 rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-1 text-xs outline-none focus:border-teal-500"
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault();
+                                          const val = (e.target as HTMLInputElement).value.trim();
+                                          if (val) {
+                                            handleAddStepToCustomModule(activeCustomMod.id, val);
+                                            (e.target as HTMLInputElement).value = "";
+                                          }
+                                        }
+                                      }}
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const el = document.getElementById("newCustomStepInput") as HTMLInputElement;
+                                        if (el && el.value.trim()) {
+                                          handleAddStepToCustomModule(activeCustomMod.id, el.value.trim());
+                                          el.value = "";
+                                        }
+                                      }}
+                                      className="px-3 py-1 bg-teal-600 text-white rounded-xl text-xs font-bold hover:bg-teal-700 cursor-pointer"
+                                    >
+                                      Add
+                                    </button>
+                                  </div>
+
+                                  <div className="flex justify-end pt-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => setOpenCustomModuleId(null)}
+                                      className="rounded-xl bg-teal-600 px-5 py-1.5 text-xs font-bold text-white hover:bg-teal-700 cursor-pointer shadow-xs"
+                                    >
+                                      Done
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* 5. IMPLANT DROPDOWN (100% PRESERVED) */}
                               {isImplantOpen && (
                                 <div className="absolute right-0 top-full z-50 mt-1.5 w-[600px] max-h-[85vh] overflow-y-auto rounded-2xl border border-sky-200 bg-white p-4.5 shadow-2xl space-y-4 text-left">
                                   <div className="flex items-center justify-between border-b border-sky-100 pb-2.5">
@@ -2411,20 +3105,16 @@ function WorkdoneClientOnly() {
                                       </button>
                                     </div>
                                   </div>
-
                                   <div className="space-y-4">
                                     {impList.map((impSub, subIdx) => {
                                       const allCompanies = Array.from(new Set(implantLibraries.map(l => l.companyName).filter(Boolean)));
                                       const sysList = Array.from(new Set(implantLibraries.filter(l => l.companyName === impSub.companyName).map(l => l.implantSystem).filter(Boolean)));
                                       const matchedSys = implantLibraries.find(l => l.companyName === impSub.companyName && l.implantSystem === impSub.implantSystem);
-
                                       const sizeList = Array.from(new Set((matchedSys?.sizes || "").split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)));
                                       const abutList = Array.from(new Set((matchedSys?.abutmentTypes || "").split(/[|,]/).map((s: string) => s.trim()).filter(Boolean)));
-
                                       const bgList = boneGrafts.map(g => g.brand || g.name || g).filter(Boolean);
                                       const memList = membranes.map(m => m.brand || m.name || m).filter(Boolean);
                                       const sutList = sutures.map(s => s.name || s).filter(Boolean);
-
                                       return (
                                         <div key={impSub.id} className="rounded-2xl border border-sky-200 bg-sky-50/40 p-3.5 space-y-3 shadow-2xs">
                                           <div className="flex items-center justify-between border-b border-sky-100 pb-1.5">
@@ -2442,7 +3132,6 @@ function WorkdoneClientOnly() {
                                               </button>
                                             )}
                                           </div>
-
                                           <div className="rounded-xl bg-white p-2 border border-slate-200 shadow-2xs flex items-center gap-2">
                                             <span className="text-[10px] font-extrabold uppercase text-slate-700 shrink-0">
                                               Tooth/Site #:
@@ -2463,7 +3152,6 @@ function WorkdoneClientOnly() {
                                               <Grid className="size-3.5" />
                                             </button>
                                           </div>
-
                                           <div className="grid grid-cols-2 gap-2.5">
                                             <div>
                                               <div className="flex items-center justify-between mb-0.5">
@@ -2511,7 +3199,6 @@ function WorkdoneClientOnly() {
                                               </select>
                                             </div>
                                           </div>
-
                                           <div className="grid grid-cols-2 gap-2.5">
                                             <div>
                                               <div className="flex items-center justify-between mb-0.5">
@@ -2559,7 +3246,6 @@ function WorkdoneClientOnly() {
                                               </select>
                                             </div>
                                           </div>
-
                                           <div className="grid grid-cols-2 gap-2.5">
                                             <div>
                                               <div className="flex items-center justify-between mb-0.5">
@@ -2607,7 +3293,6 @@ function WorkdoneClientOnly() {
                                               </select>
                                             </div>
                                           </div>
-
                                           <div className="grid grid-cols-2 gap-2.5">
                                             <div>
                                               <div className="flex items-center justify-between mb-0.5">
@@ -2650,7 +3335,6 @@ function WorkdoneClientOnly() {
                                               </select>
                                             </div>
                                           </div>
-
                                           <div>
                                             <label className="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">
                                               Surgical Notes / Torque
@@ -2664,7 +3348,7 @@ function WorkdoneClientOnly() {
                                             />
                                           </div>
                                         </div>
-                                      )
+                                      );
                                     })}
                                   </div>
                                   <div className="flex justify-end pt-1 border-t border-slate-200">
@@ -2679,6 +3363,7 @@ function WorkdoneClientOnly() {
                                 </div>
                               )}
                             </td>
+
                             <td className="p-2.5">
                               <div className="flex flex-col gap-1.5 w-32">
                                 <input
@@ -2725,6 +3410,59 @@ function WorkdoneClientOnly() {
                 </div>
               </div>
 
+              {/* MODAL TO CREATE A BRAND NEW CLINICAL MODULE DYNAMICALLY */}
+              {isCreatingNewModule && (
+                <div className="p-4 bg-teal-50 border-2 border-teal-300 rounded-2xl space-y-3 animate-in fade-in">
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-xs text-teal-950 uppercase tracking-wider flex items-center gap-1.5">
+                      <BookmarkPlus className="size-4 text-teal-700" />
+                      Create New Custom Clinical Module (e.g. Gingivectomy, Ortho Alignment, Crown Prep)
+                    </span>
+                    <button type="button" onClick={() => setIsCreatingNewModule(false)} className="text-slate-400 hover:text-slate-700">
+                      <X className="size-4" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-teal-900 mb-1">Module Name *</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Bleaching / Crown Prep / Ortho Review"
+                        value={newModuleName}
+                        onChange={(e) => setNewModuleName(e.target.value)}
+                        className="w-full rounded-xl border border-teal-300 bg-white px-3 py-1.5 text-xs font-bold outline-none focus:border-teal-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-teal-900 mb-1">First Standard Step / Phrase</label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Gingival barrier placed &amp; light cured"
+                        value={newModuleFirstStep}
+                        onChange={(e) => setNewModuleFirstStep(e.target.value)}
+                        className="w-full rounded-xl border border-teal-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-teal-600"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsCreatingNewModule(false)}
+                      className="px-3 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-xs"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCreateNewModule}
+                      className="px-4 py-1.5 bg-teal-700 text-white font-bold rounded-xl text-xs hover:bg-teal-800 shadow-sm"
+                    >
+                      + Save &amp; Add Module Button
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* 1-CLICK DYNAMIC POST-OP WHATSAPP CARE INSTRUCTIONS DISPATCHER */}
               <div className="rounded-2xl border-2 border-amber-400 bg-amber-50/80 p-4 shadow-sm space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2734,7 +3472,7 @@ function WorkdoneClientOnly() {
                     </div>
                     <div>
                       <span className="font-extrabold text-amber-950 block text-sm flex items-center gap-2">
-                        <span>Post-Op Care Instructions & Dispatcher</span>
+                        <span>Post-Op Care Instructions &amp; Dispatcher</span>
                         <Sparkles className="size-3.5 text-amber-600 animate-pulse" />
                       </span>
                       <span className="text-xs text-amber-800 font-medium">
@@ -2744,10 +3482,8 @@ function WorkdoneClientOnly() {
                   </div>
                 </div>
 
-                {/* 1-Click WhatsApp Category Triggers (DYNAMIC) */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-amber-200/80">
                   <div className="inline-flex rounded-xl bg-white border border-amber-300 p-1 gap-1 shadow-2xs">
-                    {/* Top 3-4 Quick Buttons */}
                     {postOpTemplates.slice(0, 3).map(t => (
                       <button
                         key={t.key}
@@ -2761,8 +3497,6 @@ function WorkdoneClientOnly() {
                         {t.title}
                       </button>
                     ))}
-
-                    {/* Manual Dropdown for all remaining post-op templates */}
                     {postOpTemplates.length > 3 && (
                       <select
                         value={selectedPostOpKey}
@@ -2779,7 +3513,6 @@ function WorkdoneClientOnly() {
                       </select>
                     )}
                   </div>
-
                   <button
                     type="button"
                     onClick={() => handleSendPostOpWhatsApp(selectedPostOpKey)}
@@ -2841,12 +3574,10 @@ function WorkdoneClientOnly() {
                                 ep.id === activeEpId ? { ...ep, status: "Closed" } : ep
                               );
                               localStorage.setItem("clinic_episodes_data", JSON.stringify(updated));
-
                               const targetEp = updated.find((ep: any) => ep.id === activeEpId);
                               if (targetEp && typeof upsertEpisodeToCloud === "function") {
                                 upsertEpisodeToCloud(targetEp);
                               }
-
                               if (typeof setActiveEpisodeId === "function") {
                                 setActiveEpisodeId(null);
                               }
@@ -2883,7 +3614,6 @@ function WorkdoneClientOnly() {
                 <ArrowLeft className="size-3.5" />
                 Back to Treatment Plan
               </button>
-
               <div className="flex items-center gap-2.5 flex-wrap">
                 <button
                   type="button"
@@ -2892,12 +3622,10 @@ function WorkdoneClientOnly() {
                 >
                   Cancel
                 </button>
-
                 {(() => {
                   const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
                   const activeEp = safeEps.find(e => e?.id === currentEpisodeId);
                   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingRecordId && !currentEpisodeId);
-
                   if (!isHistoricalReadOnly) {
                     return (
                       <>
@@ -2914,7 +3642,7 @@ function WorkdoneClientOnly() {
                           onClick={() => handleSaveWorkdone(true)}
                           className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:from-blue-700 hover:to-indigo-700 cursor-pointer"
                         >
-                          Save & Proceed to Billing →
+                          Save &amp; Proceed to Billing →
                         </button>
                       </>
                     );
@@ -3015,7 +3743,6 @@ function WorkdoneClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
-
             <div id="printable-workdone-log" className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4 shadow-xs print:shadow-none print:border-none">
               <div className="text-center pb-3 border-b border-slate-100">
                 <h1 className="font-extrabold text-base sm:text-lg">डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर</h1>
@@ -3024,7 +3751,6 @@ function WorkdoneClientOnly() {
                   Clinical Treatment Record
                 </p>
               </div>
-
               <div className="grid grid-cols-2 gap-4 bg-slate-50 p-3 rounded-xl border border-slate-100">
                 <div>
                   <p className="text-[10px] font-bold text-slate-500 uppercase">Patient Name:</p>
@@ -3039,7 +3765,6 @@ function WorkdoneClientOnly() {
                   <p className="font-extrabold text-sm text-slate-900">{viewingRecord.date || "—"}</p>
                 </div>
               </div>
-
               {viewingRecord.toothNo && (
                 <div className="bg-blue-50/50 p-2.5 rounded-xl border border-blue-100 flex items-center gap-2">
                   <Grid className="size-4 text-blue-600" />
@@ -3047,12 +3772,10 @@ function WorkdoneClientOnly() {
                   <span className="font-mono font-extrabold text-blue-700">#{viewingRecord.toothNo}</span>
                 </div>
               )}
-
               <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm">
                 <p className="text-[10px] font-bold text-slate-500 uppercase mb-1.5 border-b border-slate-100 pb-1">Procedure Description</p>
-                <p className="font-medium text-sm leading-relaxed text-slate-800">{viewingRecord.procedureDone || "—"}</p>
+                <p className="font-medium text-sm leading-relaxed text-slate-800 whitespace-pre-wrap">{viewingRecord.procedureDone || "—"}</p>
               </div>
-
               <div className="flex justify-between items-center pt-3 border-t border-slate-100">
                 <div>
                   <p className="text-[10px] font-bold text-slate-500 uppercase">Next Scheduled Appointment</p>
@@ -3069,13 +3792,11 @@ function WorkdoneClientOnly() {
                   </p>
                 </div>
               </div>
-
               <div className="pt-6 text-right">
                 <p className="text-[10px] text-muted-foreground">Authorized Signature</p>
                 <p className="text-xs font-bold text-foreground">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
               </div>
             </div>
-
             <div className="print:hidden flex justify-end gap-2 pt-2">
               <button
                 onClick={() => setViewingRecord(null)}
@@ -3094,6 +3815,7 @@ function WorkdoneClientOnly() {
           </div>
         </div>
       )}
+
       {/* Central Universal WhatsApp Dispatch Hub */}
       <UniversalWhatsAppHub
         isOpen={isWaHubOpen}
