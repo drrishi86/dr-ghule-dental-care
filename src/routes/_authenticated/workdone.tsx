@@ -459,71 +459,50 @@ function WorkdoneClientOnly() {
 
     async function loadCloudData() {
       try {
-        const [cloudPts, cloudLabs, cloudAppts, cloudEps] = await Promise.all([
-          syncPatientsFromCloud().catch(() => []),
-          syncLabOrdersFromCloud().catch(() => []),
-          syncAppointmentsFromCloud().catch(() => []),
-          typeof syncEpisodesFromCloud === "function" ? syncEpisodesFromCloud().catch(() => []) : Promise.resolve([]),
-        ]);
-        if (cloudPts && Array.isArray(cloudPts)) setPatients(cloudPts);
-        if (cloudLabs && Array.isArray(cloudLabs)) setLabOrders(cloudLabs);
-        if (cloudAppts && Array.isArray(cloudAppts)) setGlobalAppointments(cloudAppts);
-        if (cloudEps && Array.isArray(cloudEps)) setEpisodes(cloudEps);
+        const { data: workData, error } = await supabase
+          .from("workdone")
+          .select("*")
+          .order("created_at", { ascending: false });
 
-        const { data: settingsData } = await supabase.from("clinic_settings").select("*");
-        if (settingsData) {
-          settingsData.forEach((row: any) => {
-            if (row.key === "dental_labs" && Array.isArray(row.value) && row.value.length > 0) setLabListMaster(row.value.map((l: any) => typeof l === "string" ? l : l.name));
-            if (row.key === "prosthesis_types" && Array.isArray(row.value) && row.value.length > 0) setProsthListMaster(row.value);
-            if (row.key === "implant_prosthesis_options" && Array.isArray(row.value) && row.value.length > 0) setImplantProsthesisList(row.value);
-            if (row.key === "shade_guide" && Array.isArray(row.value) && row.value.length > 0) setShadeListMaster(row.value);
-            if (row.key === "lab_stages" && Array.isArray(row.value) && row.value.length > 0) setInitialStagesList(row.value);
-            if (row.key === "lab_instructions" && Array.isArray(row.value) && row.value.length > 0) setLabInstructionsList(row.value);
-            if (row.key === "implant_library" && Array.isArray(row.value)) setImplantLibraries(row.value);
-            if (row.key === "bone_graft_library" && Array.isArray(row.value)) setBoneGrafts(row.value);
-            if (row.key === "membrane_library" && Array.isArray(row.value)) setMembranes(row.value);
-            if (row.key === "suture_library" && Array.isArray(row.value)) setSutures(row.value);
-            if (row.key === "dynamic_custom_modules" && Array.isArray(row.value)) setCustomModules(row.value);
-          });
-        }
-
-        try {
-          const { data: workData, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false });
-          if (!error && workData && Array.isArray(workData) && workData.length > 0) {
-            const formatted: WorkdoneItem[] = workData.map((d: any) => ({
-              id: d.id,
-              episodeId: d.episode_id || d.episodeId || undefined,
-              patientId: d.patient_id || d.patientId || "",
-              patientName: d.patient_name || d.patientName || "",
-              registrationId: d.registration_id || d.registrationId || "",
-              date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
-              toothNo: d.tooth_no || d.toothNo || "General",
-              procedureDone: d.procedure_done || d.procedureDone || "",
-              clinicalNotes: d.clinical_notes || d.clinicalNotes || "",
-              nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
-              nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
-              status: d.status || "Completed",
-              performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
-              workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
-            }));
-            setWorkdoneRecords(formatted);
-            localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(formatted));
-          } else {
-            // जर क्लाऊडवरून काही मिळाले नाही, तर LocalStorage मधील डेटा तसाच जिवंत ठेवा
-            const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-            if (localSaved) {
-              const parsed = JSON.parse(localSaved);
-              if (Array.isArray(parsed) && parsed.length > 0) {
-                setWorkdoneRecords(parsed);
-              }
+        if (!error && workData && Array.isArray(workData) && workData.length > 0) {
+          const formatted: WorkdoneItem[] = workData.map((d: any) => ({
+            id: d.id,
+            episodeId: d.episode_id || d.episodeId || undefined,
+            patientId: d.patient_id || d.patientId || "",
+            patientName: d.patient_name || d.patientName || "",
+            registrationId: d.registration_id || d.registrationId || "",
+            date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
+            toothNo: d.tooth_no || d.toothNo || "General",
+            procedureDone: d.procedure_done || d.procedureDone || "",
+            clinicalNotes: d.clinical_notes || d.clinicalNotes || "",
+            nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
+            nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
+            status: d.status || "Completed",
+            performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
+            workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
+          }));
+          setWorkdoneRecords(formatted);
+          localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(formatted));
+        } else {
+          const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+          if (localSaved) {
+            const parsed = JSON.parse(localSaved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setWorkdoneRecords(parsed);
             }
           }
-        } catch (fetchErr) {
-          console.warn("Retaining local workdone cache due to fetch issue:", fetchErr);
-        }
         }
       } catch (e) {
         console.error("Cloud sync error in workdone:", e);
+        const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+        if (localSaved) {
+          try {
+            const parsed = JSON.parse(localSaved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setWorkdoneRecords(parsed);
+            }
+          } catch (_) {}
+        }
       } finally {
         setLoading(false);
       }
