@@ -103,19 +103,50 @@ export function ConsentsPage() {
   useEffect(() => {
     async function fetchData() {
       try {
-        const [cloudPts, cloudConsents] = await Promise.all([
-          syncPatientsFromCloud().catch(() => getLocalPatients()),
-          syncConsentsFromCloud().catch(() => []),
-        ]);
+        const cloudPts = await syncPatientsFromCloud().catch(() => getLocalPatients());
         if (cloudPts && cloudPts.length > 0) setPatients(cloudPts);
-        if (cloudConsents && cloudConsents.length > 0) {
-          setConsents(cloudConsents);
-          try {
-            localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(cloudConsents));
-          } catch (_) {}
+
+        // Supabase थेट क्वेरी मॅपिंगसह
+        const { data: cloudConsents, error } = await supabase
+          .from("consents")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!error && Array.isArray(cloudConsents) && cloudConsents.length > 0) {
+          const formatted: ConsentRecord[] = cloudConsents.map((c: any) => ({
+            id: c.id,
+            episodeId: c.episode_id || c.episodeId || undefined,
+            patientId: c.patient_id || c.patientId || "",
+            patientName: c.patient_name || c.patientName || "",
+            registrationId: c.registration_id || c.registrationId || "—",
+            date: c.date || (c.created_at ? c.created_at.split("T")[0] : new Date().toISOString().split("T")[0]),
+            procedureName: c.procedure_name || c.procedureName || "",
+            pdfFileName: c.pdf_file_name || c.pdfFileName || "",
+            signatureData: c.signature_data || c.signatureData || "",
+          }));
+          setConsents(formatted);
+          localStorage.setItem("clinic_consents_data", JSON.stringify(formatted));
+        } else {
+          // Fallback to LocalStorage if cloud is empty or errored
+          const localSaved = localStorage.getItem("clinic_consents_data");
+          if (localSaved) {
+            const parsed = JSON.parse(localSaved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setConsents(parsed);
+            }
+          }
         }
       } catch (e) {
         console.error("Failed to sync consents:", e);
+        const localSaved = localStorage.getItem("clinic_consents_data");
+        if (localSaved) {
+          try {
+            const parsed = JSON.parse(localSaved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              setConsents(parsed);
+            }
+          } catch (_) {}
+        }
       } finally {
         setLoading(false);
       }
@@ -326,15 +357,13 @@ export function ConsentsPage() {
         signatureData,
       };
 
-      
-      // १. स्थानिक मेमरी व LocalStorage त्वरित अपडेट करणे
-      const updatedList = [newConsent, ...consents.filter((c) => c.id !== newConsent.id)];
+      // १. LocalStorage मध्ये त्वरित कायमस्वरूपी सेव्ह
+      const existing = consents.filter((c) => c.id !== consentId);
+      const updatedList = [newConsent, ...existing];
       setConsents(updatedList);
-      try {
-        localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(updatedList));
-      } catch (_) {}
+      localStorage.setItem("clinic_consents_data", JSON.stringify(updatedList));
 
-      // २. Supabase क्लाउडवर थेट व Await सह सेव्ह करणे
+      // २. क्लाउडवर दोन्ही पद्धतींनी (Snake Case & Camel Case) सेव्ह
       try {
         await supabase.from("consents").upsert({
           id: newConsent.id,
@@ -348,12 +377,13 @@ export function ConsentsPage() {
           signature_data: signatureData,
         });
       } catch (supaErr) {
-        console.warn("Direct supabase upsert fallback:", supaErr);
+        console.warn("Supabase upsert warning:", supaErr);
       }
 
-      await upsertConsentToCloud(newConsent);
+      await upsertConsentToCloud(newConsent).catch(() => {});
 
       setIsModalOpen(false);
+      setEditingConsentId(null);
       if (proceedToWorkdone) {
         setActivePatientId(pat.id);
         if (typeof window !== "undefined") {
