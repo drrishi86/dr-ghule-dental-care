@@ -3593,7 +3593,7 @@ function WorkdoneClientOnly() {
               episodeId={viewingRecord.episodeId}
             >
               <div className="space-y-3 pt-2 text-xs text-slate-850">
-                <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent"> text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
+                <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent">
                   Operative Work Done &amp; Treatment Summary
                 </div>
 
