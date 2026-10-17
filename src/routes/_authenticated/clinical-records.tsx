@@ -3032,143 +3032,90 @@ function ClinicalRecordsClientOnly() {
           </div>
         </div>
       )}
-      {/* अधिकृत मास्टर लेटरहेड (ज्यामुळे प्रिंट १००% कागदावर येईल) */}
-        {(() => {
-          const pat = patients.find((p) => String(p.id) === String(viewRecord.patientId)) || patients[0];
-          return (
-            <ClinicLetterhead episodeId="{viewRecord.episodeId}" issueDate="{viewRecord.date}" patient="{pat}">
-              {/* प्रत्यक्ष क्लिनिकल डेटा */}
-              <div className="space-y-2.5 text-slate-800 text-xs pt-2">
-                <div className="py-1 bg-slate-100 border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
-                  Clinical Examination &amp; Diagnostic Findings
-                </div>
-
-                <div className="space-y-1.5">
-                  <p>
-                    <strong className="text-slate-900 font-bold">Chief Complaint:</strong>{" "}
-                    <span className="text-slate-800 font-medium">{viewRecord.chiefComplaint || "—"}</span>
-                  </p>
-                  {viewRecord.historyOfPresentIllness && (
-                    <p>
-                      <strong className="text-slate-900 font-bold">History of Present Illness (HoPI):</strong>{" "}
-                      <span className="text-slate-700">{viewRecord.historyOfPresentIllness}</span>
-                    </p>
-                  )}
-                  {Array.isArray(viewRecord.pastMedicalHistory) && viewRecord.pastMedicalHistory.length > 0 && (
-                    <p>
-                      <strong className="text-slate-900 font-bold">Past Medical History:</strong>{" "}
-                      <span className="text-rose-700 font-bold">{viewRecord.pastMedicalHistory.join(", ")}</span>
-                    </p>
-                  )}
-                  {viewRecord.medications && (
-                    <p>
-                      <strong className="text-slate-900 font-bold">Current Medications:</strong>{" "}
-                      <span className="text-slate-700">{viewRecord.medications}</span>
-                    </p>
-                  )}
-                  {Array.isArray(viewRecord.diagnosis) && viewRecord.diagnosis.length > 0 && (
-                    <p>
-                      <strong className="text-slate-900 font-bold">Provisional / Definitive Diagnosis:</strong>{" "}
-                      <span className="text-emerald-800 font-bold">{viewRecord.diagnosis.join(", ")}</span>
-                    </p>
-                  )}
-                  {viewRecord.clinicalNotes && (
-                    <p>
-                      <strong className="text-slate-900 font-bold">Clinical Examination Notes:</strong>{" "}
-                      <span className="text-slate-700">{viewRecord.clinicalNotes}</span>
-                    </p>
-                  )}
-                </div>
-
-                {/* डॉक्टरांची स्वाक्षरी */}
-                <div className="pt-8 flex justify-between items-end border-t border-slate-200 mt-6 text-[10px]">
-                  <div className="text-slate-400">
-                    Generated from Clinic Sparkle Diagnostic Suite
-                  </div>
-                  <div className="text-right">
-                    <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
-                    <p className="text-slate-500">Authorized Signature &amp; Stamp</p>
-                  </div>
-                </div>
-              </div>
-            </ClinicLetterhead>
-          );
-        })()}
-
-        {/* स्क्रीनवरील बटन्स */}
-        <div className="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 mt-4">
-          <button
-            type="button"
-            disabled={isSendingWa === viewRecord.id}
-            onClick={() => handleShareRecordWhatsApp(viewRecord)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs cursor-pointer disabled:opacity-50"
-          >
-            {isSendingWa === viewRecord.id ? <Loader2 className="size-3.5 animate-spin"/> : <Share2 className="size-3.5"/>}
-            <span>{isSendingWa === viewRecord.id ? "Sending..." : "Share via WhatsApp"}</span>
-          </button>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setViewRecord(null)}
-              className="rounded-xl border border-border px-4 py-2 text-xs font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
-            >
-              Close / Exit
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4.5 py-2 text-xs font-bold text-primary-foreground shadow-xs hover:opacity-90 cursor-pointer"
-            >
-              <Printer className="size-3.5"/>
-              Print / Save PDF
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  )}
+      {viewRecord && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans">
+            <div className="no-print flex items-center justify-between border-b border-border pb-3">
+              <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+                <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
+                  <Stethoscope className="size-4" />
+                </span>
+                Clinical Examination Record
+              </h3>
+              <button
+                type="button"
+                onClick={() => setViewRecord(null)}
+                className="text-muted-foreground hover:text-foreground cursor-pointer"
+              >
                 <X className="size-4" />
               </button>
             </div>
-            <div className="rounded-xl border border-border/80 bg-background p-4 space-y-3 shadow-inner">
-              <div className="text-center border-b border-border/60 pb-2">
-                <p className="font-extrabold text-sm text-foreground">Dr. Ghule Dental Care &amp; Root Canal Centre</p>
-                <p className="text-[10px] text-muted-foreground">
-                  Centre of Excellence for Microdentistry, Root Canal Treatment &amp; Implants
-                </p>
-              </div>
-              {(() => {
-                const pat = patients.find((p) => String(p.id) === String(viewRecord.patientId)) || patients[0];
-                return (
-                  <div className="grid grid-cols-2 gap-2 border-b border-border/60 pb-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                    <div>
-                      <p><span className="text-muted-foreground">Patient:</span> <strong>{pat?.name || "Patient"}</strong></p>
-                      <p><span className="text-muted-foreground">Reg ID:</span> <span className="font-mono font-bold text-primary">{pat?.registrationId || "—"}</span></p>
-                      {viewRecord.episodeId && <p><span className="text-muted-foreground">Case/Episode ID:</span> <span className="font-mono font-bold text-amber-700">{viewRecord.episodeId}</span></p>}
+
+            {(() => {
+              const pat = patients.find((p) => String(p.id) === String(viewRecord.patientId)) || patients[0];
+              return (
+                <ClinicLetterhead
+                  patient={pat}
+                  issueDate={viewRecord.date}
+                  episodeId={viewRecord.episodeId}
+                >
+                  <div className="space-y-2.5 text-slate-800 text-xs pt-2">
+                    <div className="py-1 bg-slate-100 border-y border-slate-300 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-800">
+                      Clinical Examination &amp; Diagnostic Findings
                     </div>
-                    <div className="text-right">
-                      <p><span className="text-muted-foreground">Date:</span> {viewRecord.date}</p>
-                      <p><span className="text-muted-foreground">Age / Gender:</span> {pat?.age || "—"} yrs · {pat?.gender || "—"}</p>
+
+                    <div className="space-y-1.5">
+                      <p>
+                        <strong className="text-slate-900 font-bold">Chief Complaint:</strong>{" "}
+                        <span className="text-slate-800 font-medium">{viewRecord.chiefComplaint || "—"}</span>
+                      </p>
+                      {viewRecord.historyOfPresentIllness && (
+                        <p>
+                          <strong className="text-slate-900 font-bold">History of Present Illness (HoPI):</strong>{" "}
+                          <span className="text-slate-700">{viewRecord.historyOfPresentIllness}</span>
+                        </p>
+                      )}
+                      {Array.isArray(viewRecord.pastMedicalHistory) && viewRecord.pastMedicalHistory.length > 0 && (
+                        <p>
+                          <strong className="text-slate-900 font-bold">Past Medical History:</strong>{" "}
+                          <span className="text-rose-700 font-bold">{viewRecord.pastMedicalHistory.join(", ")}</span>
+                        </p>
+                      )}
+                      {viewRecord.medications && (
+                        <p>
+                          <strong className="text-slate-900 font-bold">Current Medications:</strong>{" "}
+                          <span className="text-slate-700">{viewRecord.medications}</span>
+                        </p>
+                      )}
+                      {Array.isArray(viewRecord.diagnosis) && viewRecord.diagnosis.length > 0 && (
+                        <p>
+                          <strong className="text-slate-900 font-bold">Provisional / Definitive Diagnosis:</strong>{" "}
+                          <span className="text-emerald-800 font-bold">{viewRecord.diagnosis.join(", ")}</span>
+                        </p>
+                      )}
+                      {viewRecord.clinicalNotes && (
+                        <p>
+                          <strong className="text-slate-900 font-bold">Clinical Examination Notes:</strong>{" "}
+                          <span className="text-slate-700">{viewRecord.clinicalNotes}</span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="pt-8 flex justify-between items-end border-t border-slate-200 mt-6 text-[10px]">
+                      <div className="text-slate-400">
+                        Generated from Clinic Sparkle Diagnostic Suite
+                      </div>
+                      <div className="text-right">
+                        <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                        <p className="text-slate-500">Authorized Signature &amp; Stamp</p>
+                      </div>
                     </div>
                   </div>
-                );
-              })()}
-              <div className="space-y-2 text-slate-800">
-                <p><strong>Chief Complaint:</strong> {viewRecord.chiefComplaint}</p>
-                {viewRecord.historyOfPresentIllness && <p><strong>HoPI:</strong> {viewRecord.historyOfPresentIllness}</p>}
-                {Array.isArray(viewRecord.pastMedicalHistory) && viewRecord.pastMedicalHistory.length > 0 && (
-                  <p><strong>Medical History:</strong> {viewRecord.pastMedicalHistory.join(", ")}</p>
-                )}
-                {viewRecord.medications && <p><strong>Medications:</strong> {viewRecord.medications}</p>}
-                {Array.isArray(viewRecord.diagnosis) && viewRecord.diagnosis.length > 0 && (
-                  <p><strong>Diagnosis:</strong> {viewRecord.diagnosis.join(", ")}</p>
-                )}
-                {viewRecord.clinicalNotes && (
-                  <p><strong>Clinical Notes:</strong> {viewRecord.clinicalNotes}</p>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 mt-4">
+                </ClinicLetterhead>
+              );
+            })()}
+
+            <div className="no-print flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 mt-4">
               <button
                 type="button"
                 disabled={isSendingWa === viewRecord.id}
