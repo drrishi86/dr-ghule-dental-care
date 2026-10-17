@@ -490,7 +490,20 @@ function WorkdoneClientOnly() {
         const { data: workData, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false });
         if (!error && workData && Array.isArray(workData)) {
           const formatted: WorkdoneItem[] = workData.map((d: any) => ({
-            id: d.id, episodeId: d.episode_id || d.episodeId || undefined, patientId: d.patient_id || "", patientName: d.patient_name || "", registrationId: d.registration_id || "", date: d.date || "", procedureDone: d.procedure_done || "", toothNo: d.tooth_no || "", clinicalNotes: d.clinical_notes || "", nextAppointmentDate: d.next_appointment_date || undefined, nextAppointmentSlot: d.next_appointment_slot || undefined, status: (d.status as any) || "Completed", performedBy: d.performed_by || "",
+            id: d.id,
+            episodeId: d.episode_id || d.episodeId || undefined,
+            patientId: d.patient_id || d.patientId || "",
+            patientName: d.patient_name || d.patientName || "",
+            registrationId: d.registration_id || d.registrationId || "",
+            date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
+            toothNo: d.tooth_no || d.toothNo || "General",
+            procedureDone: d.procedure_done || d.procedureDone || "",
+            clinicalNotes: d.clinical_notes || d.clinicalNotes || "",
+            nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
+            nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
+            status: d.status || "Completed",
+            performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
+            workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
           }));
           setWorkdoneRecords(formatted);
           localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(formatted));
@@ -1545,7 +1558,7 @@ function WorkdoneClientOnly() {
                               onEdit={() => loadExistingWorkdoneIntoForm(record)}
                               onPrint={() => {
                                 setViewingRecord(record);
-                                setTimeout(() => window.print(), 500);
+                                
                               }}
                               onShare={() => {
                                 const patName = pat?.name || record.patientName || "Patient";
@@ -3556,7 +3569,7 @@ function WorkdoneClientOnly() {
 
       {/* 8. REFINED CLINICAL VIEWER FOR WORKDONE RECORD */}
       {viewingRecord && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:p-0 print:static print:bg-white print:block">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block"> print:p-0 print:static print:bg-white print:block">
           <div className="w-full max-w-2xl rounded-2xl bg-card p-6 shadow-2xl border border-border space-y-4 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible">
             <div className="no-print flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
