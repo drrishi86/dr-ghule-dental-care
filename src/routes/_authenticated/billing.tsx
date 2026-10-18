@@ -344,7 +344,6 @@ function BillingClientOnly() {
       setNewPaymentAmount("");
       return;
     }
-
     const ptsList = Array.isArray(customPts) ? customPts.filter(Boolean) : patients;
     const plansList = Array.isArray(customPlans) ? customPlans.filter(Boolean) : treatmentPlans;
     const recsList = Array.isArray(customReceipts) ? customReceipts.filter(Boolean) : receipts;
@@ -411,7 +410,6 @@ function BillingClientOnly() {
       }));
     } else if (patPlans.length > 0) {
       const latestPlan = patPlans[0];
-      // १. Patient Preferred Discount किंवा Regular Discount आपोआप बिलात जोडणे
       const planDiscount = Number(
         (latestPlan as any)?.patientPreferredDiscount ?? latestPlan?.discount ?? 0
       );
@@ -530,7 +528,6 @@ function BillingClientOnly() {
   };
 
   const openGenerateBill = (patIdToUse?: string, currentBills = bills) => {
-    // जर वरून स्पष्टपणे patId पाठवला असेल तरच तो वापरा, आपोआप जुना आयडी उचलू नका
     const patId = patIdToUse && patIdToUse.trim() !== "" ? patIdToUse : "";
     
     if (patId) {
@@ -571,7 +568,6 @@ function BillingClientOnly() {
       setActiveBillId(null);
       populateBillFormForPatient(patId, null, undefined, undefined, undefined, targetEpId);
     } else {
-      // ✅ १००% गॅरंटीड ब्लँक स्टेट: डॅशबोर्डवरून "+ Open Master Bill" दाबल्यास सर्व पूर्णपणे 0 आणि कोरे राहील
       setSelectedPatientId("");
       setEditingBillNo(null);
       setActiveBillId(null);
@@ -960,19 +956,6 @@ function BillingClientOnly() {
     setUniversalWaPatient(targetPat);
     setIsUniversalWaOpen(true);
   };
-    if (!targetPat) {
-      targetPat = {
-        id: bill.patientId || `pat_${Date.now()}`,
-        name: bill.patientName || "Patient",
-        registrationId: bill.registrationId || "—",
-        mobile: (bill as any).mobile || "",
-      } as Patient;
-    }
-    setActivePatientId(targetPat.id);
-    try { localStorage.setItem("clinic_active_patient_id", targetPat.id); } catch { }
-    setUniversalWaPatient(targetPat);
-    setIsUniversalWaOpen(true);
-  };
 
   const handleSaveBill = async (action: "save" | "print" | "whatsapp" = "save") => {
     if (isSaving || !selectedPatientId) return;
@@ -1007,7 +990,7 @@ function BillingClientOnly() {
               { mode: "Card", amt: splitDetails.card },
               { mode: "Bank Transfer", amt: splitDetails.bank },
             ].filter((s) => s.amt > 0);
-            splitModes.forEach((s, idx) => {
+            splitModes.forEach((s) => {
               const newRecNo = generateReceiptNo();
               const newReceipt = {
                 id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -1244,7 +1227,6 @@ function BillingClientOnly() {
   const safeEps = Array.isArray(episodes) ? episodes.filter(Boolean) : [];
   const activeEp = selectedPatientId ? safeEps.find((e) => e?.id === currentEpisodeId) : null;
   const isHistoricalReadOnly = Boolean(selectedPatientId && activeEp?.status === "Closed");
-
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE HEADER */}
@@ -1348,7 +1330,7 @@ function BillingClientOnly() {
         )}
       </div>
 
-      {/* 4. MASTER LEDGER TABLE (COLUMNS IN EXACT REQUESTED ORDER) */}
+      {/* 4. MASTER LEDGER TABLE */}
       <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -1497,7 +1479,6 @@ function BillingClientOnly() {
                                        (bill.registrationId && String(p.registrationId) === String(bill.registrationId))
                               );
                               
-                              // Billing ledger madhil actual calculated balance due (₹4700) ghene
                               const actualCurrentDue = Number(currentBalance > 0 ? currentBalance : (bill.balanceDue ?? 0));
 
                               if (!targetPat) {
@@ -1511,7 +1492,6 @@ function BillingClientOnly() {
                                   totalPaid: totalActuallyPaid,
                                 } as Patient;
                               } else {
-                                // Existing patient profile madhe actual ledger dues update karne
                                 targetPat = {
                                   ...targetPat,
                                   outstandingBalance: actualCurrentDue,
@@ -1523,7 +1503,6 @@ function BillingClientOnly() {
                               setActivePatientId(targetPat.id);
                               try {
                                 localStorage.setItem("clinic_active_patient_id", targetPat.id);
-                                // Patients list madhe sudha fresh outstanding balance reflect karne
                                 const updatedPts = safePatients.map((p) => p.id === targetPat.id ? targetPat : p);
                                 localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts));
                               } catch { }
@@ -1766,7 +1745,6 @@ function BillingClientOnly() {
                           <option value="">🟢 ACTIVE: 1st Visit - Initial Consultation</option>
                         )}
                         {Array.isArray(episodes) && episodes.filter((ep) => String(ep?.patientId) === String(selectedPatientId)).map((ep) => {
-                          // सर्व व्हिएस किंवा जुन्या ॲडमिशन लेबल्सचे एकत्रीकरण: 1st Visit - Initial Consultation
                           let displayComplaint = ep.chiefComplaint || "1st Visit - Initial Consultation";
                           const lower = displayComplaint.toLowerCase();
                           if (
@@ -1777,7 +1755,6 @@ function BillingClientOnly() {
                           ) {
                             displayComplaint = "1st Visit - Initial Consultation";
                           }
-
                           return (
                             <option key={ep.id} value={ep.id}>
                               {ep.status === "Active" ? "🟢 ACTIVE:" : "⏳ PAST:"} {displayComplaint} ({new Date(ep.startDate || Date.now()).toLocaleDateString()})
@@ -2225,13 +2202,11 @@ function BillingClientOnly() {
                     episodeId={viewingBill.episodeId}
                   />
 
-                  {/* Standardized 2-Line Header Matching Clinical Records & Workdone */}
                   <div className="-mt-3 mb-2 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
                     <span>OFFICIAL TREATMENT INVOICE &amp; RECEIPT</span>
                     <span className="font-mono font-bold">BILL NO: {viewingBill.billNo || (viewingBill as any).bill_no}</span>
                   </div>
 
-                  {/* Clean Itemized Services Table */}
                   <div className="pt-1">
                     <table
                       className="w-full text-left text-[11px] border-collapse border border-slate-400"
@@ -2287,7 +2262,6 @@ function BillingClientOnly() {
                       </tbody>
                     </table>
 
-                    {/* Summary Balance Statement */}
                     <div className="mt-3 flex justify-end">
                       <div className="w-64 border border-slate-400 text-[11px]">
                         <div className="flex justify-between p-1.5 border-b border-slate-300 font-bold">
@@ -2308,7 +2282,6 @@ function BillingClientOnly() {
                     </div>
                   </div>
 
-                  {/* Doctor Signature & Stamp */}
                   <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
                     <div className="text-[10px] text-slate-500 italic">
                       Exempted from GST under Healthcare Services (SAC 999312).
