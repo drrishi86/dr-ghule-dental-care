@@ -991,8 +991,29 @@ export function generateRegistrationId(): string {
   const d = new Date();
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
-  const random = Math.floor(1000 + Math.random() * 9000);
-  return `${year}-${month}-${random}`;
+  const prefix = `${year}-${month}-`;
+  let maxSeq = 0;
+
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("clinic_patients_data");
+      const list = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(list)) {
+        list.forEach((p: any) => {
+          const reg = String(p?.registrationId || "");
+          if (reg.startsWith(prefix)) {
+            const numPart = parseInt(reg.replace(prefix, ""), 10);
+            if (!isNaN(numPart) && numPart > maxSeq) {
+              maxSeq = numPart;
+            }
+          }
+        });
+      }
+    } catch (e) {
+      console.error("Reg ID generator error:", e);
+    }
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(4, "0")}`;
 }
 
 export function generateReceiptNo(): string {
@@ -1987,11 +2008,20 @@ export function getSameDayRecordId<T extends { id: string; patientId: string; da
   records: T[],
   patientId: string
 ): string | null {
-  if (!patientId) return null;
-  const todayStr = new Date().toLocaleDateString("en-IN");
-  const existing = records.find(
-    (r) => String(r.patientId) === String(patientId) && (r.date === todayStr || r.createdAt?.startsWith(new Date().toISOString().slice(0, 10)))
-  );
+  if (!patientId || !Array.isArray(records)) return null;
+  const todayIso = new Date().toISOString().split("T")[0];
+  const todayLocale = new Date().toLocaleDateString("en-IN");
+
+  const existing = records.find((r) => {
+    if (!r || String(r.patientId) !== String(patientId)) return false;
+    const rDate = String(r.date || "");
+    const rCreated = String(r.createdAt || "");
+    return (
+      rDate === todayIso ||
+      rDate === todayLocale ||
+      rCreated.startsWith(todayIso)
+    );
+  });
   return existing ? existing.id : null;
 }
 

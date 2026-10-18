@@ -233,7 +233,7 @@ export function ReportsPage() {
 
   const activePatient = patients.find((p) => String(p.id) === String(selectedPatientId));
 
-  // Handle local file uploads
+  // Handle local file uploads with safe compression to protect LocalStorage quota
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
@@ -241,12 +241,52 @@ export function ReportsPage() {
     Array.from(files).forEach((file) => {
       const reader = new FileReader();
       reader.onload = (event) => {
-        if (event.target?.result) {
+        const rawResult = event.target?.result as string;
+        if (!rawResult) return;
+
+        // जर फाईल इमेज असेल तर तिला सुरक्षित आकारात कॉम्प्रेस करणे
+        if (file.type.startsWith("image/")) {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement("canvas");
+            let { width, height } = img;
+            const maxDimension = 1200; // क्लिनिकल तपशील न गमावता योग्य साईझ
+
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, width, height);
+              // जेपीजी कॉम्प्रेस करून साईझ ९०% ने कमी करणे
+              const optimizedDataUrl = canvas.toDataURL("image/jpeg", 0.75);
+              setUploadedFiles((prev) => [
+                ...prev,
+                {
+                  name: file.name,
+                  url: optimizedDataUrl,
+                  type: "image/jpeg",
+                },
+              ]);
+            }
+          };
+          img.src = rawResult;
+        } else {
+          // पीडीएफ फाईल असल्यास थेट जोडणे
           setUploadedFiles((prev) => [
             ...prev,
             {
               name: file.name,
-              url: event.target!.result as string,
+              url: rawResult,
               type: file.type,
             },
           ]);

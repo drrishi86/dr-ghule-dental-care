@@ -411,12 +411,19 @@ function BillingClientOnly() {
       }));
     } else if (patPlans.length > 0) {
       const latestPlan = patPlans[0];
-      setBillDiscount(latestPlan?.discount || 0);
+      // १. Patient Preferred Discount किंवा Regular Discount आपोआप बिलात जोडणे
+      const planDiscount = Number(
+        (latestPlan as any)?.patientPreferredDiscount ?? latestPlan?.discount ?? 0
+      );
+      setBillDiscount(planDiscount);
+
       let procs: any[] = [];
-      if (Array.isArray(latestPlan?.patientPreferredProcedures) && latestPlan.patientPreferredProcedures.length > 0) {
-        procs = latestPlan.patientPreferredProcedures;
+      if (Array.isArray((latestPlan as any)?.patientPreferredProcedures) && (latestPlan as any).patientPreferredProcedures.length > 0) {
+        procs = (latestPlan as any).patientPreferredProcedures;
       } else if (Array.isArray(latestPlan?.procedures)) {
         procs = latestPlan.procedures;
+      } else if (Array.isArray(latestPlan?.items)) {
+        procs = latestPlan.items;
       }
       rows = procs.filter(Boolean).map((proc: any, idx: number) => {
         const procName = proc?.procedure || proc?.procedureName || proc?.treatmentName || "Dental Procedure";
