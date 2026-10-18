@@ -560,11 +560,61 @@ function TreatmentPlanClientOnly() {
         }
         const cloudEps = await syncEpisodesFromCloud().catch(() => []);
         setEpisodes(cloudEps || []);
+
+        // १. आधी स्थानिक (Local) डेटा वाचणे
+        const localRaw = localStorage.getItem(TREATMENT_PLANS_KEY);
+        const localList: LocalTreatmentPlanRecord[] = localRaw ? JSON.parse(localRaw) : [];
+
+        // २. सुप्राबेसवरून डेटा आणणे
         const { data: tPlans, error } = await supabase
           .from("treatment_plans")
           .select("*")
           .order("created_at", { ascending: false });
-        if (!error && tPlans && tPlans.length > 0) {
+
+        if (!error && Array.isArray(tPlans)) {
+          const cloudList: LocalTreatmentPlanRecord[] = tPlans.map((p: any) => {
+            const rawProcs = Array.isArray(p.procedures) ? p.procedures : (Array.isArray(p.items) ? p.items : []);
+            const rawPref = Array.isArray(p.patient_preferred_procedures) ? p.patient_preferred_procedures : (Array.isArray(p.patientPreferredProcedures) ? p.patientPreferredProcedures : rawProcs);
+            return {
+              id: String(p.id),
+              episodeId: p.episode_id || p.episodeId || undefined,
+              patientId: String(p.patient_id || p.patientId || ""),
+              patientName: p.patient_name || p.patientName || "",
+              registrationId: p.registration_id || p.registrationId || "",
+              date: String(p.date || ""),
+              procedures: rawProcs,
+              estimatedTotal: Number(p.estimated_total ?? p.estimatedTotal ?? 0),
+              discount: Number(p.discount ?? 0),
+              finalTreatmentCost: Number(p.final_treatment_cost ?? p.finalTreatmentCost ?? 0),
+              patientPreferredProcedures: rawPref,
+              patientPreferredEstimatedTotal: Number(p.patient_preferred_estimated_total ?? p.patientPreferredEstimatedTotal ?? p.estimated_total ?? 0),
+              patientPreferredDiscount: Number(p.patient_preferred_discount ?? p.patientPreferredDiscount ?? p.discount ?? 0),
+              patientPreferredFinalCost: Number(p.patient_preferred_final_cost ?? p.patientPreferredFinalCost ?? p.final_treatment_cost ?? 0),
+            };
+          });
+
+          // ३. लोकल आणि क्लाउडचे युनियन (स्थानिक नवीन डेटाला सर्वोच्च प्राधान्य)
+          const planMap = new Map<string, LocalTreatmentPlanRecord>();
+          cloudList.forEach((cp) => planMap.set(cp.id, cp));
+          localList.forEach((lp) => planMap.set(lp.id, lp)); // लोकल ओव्हरराईट होणार नाही
+
+          const combined = Array.from(planMap.values()).sort(
+            (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
+          );
+
+          setTreatmentPlans(combined);
+          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(combined));
+        } else if (localList.length > 0) {
+          setTreatmentPlans(localList);
+        }
+      } catch (e) {
+        console.error("Cloud sync error in treatment plan:", e);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadFromCloud();
+  }, []);
           const formatted: LocalTreatmentPlanRecord[] = tPlans.map((p: any) => {
             const rawPref = p.patient_preferred_procedures || p.patientPreferredProcedures;
             const prefProcs = Array.isArray(rawPref) && rawPref.length > 0 ? rawPref : p.procedures || p.items || [];
@@ -862,6 +912,22 @@ function TreatmentPlanClientOnly() {
       }
       setTreatmentPlans(updatedList);
       localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
+      let updatedList: LocalTreatmentPlanRecord[];
+      const existingIdx = treatmentPlans.findIndex((tp) => tp.id === planId);
+      if (existingIdx >= 0) {
+        updatedList = treatmentPlans.map((tp, i) => (i === existingIdx ? newPlan : tp));
+      } else {
+        updatedList = [newPlan, ...treatmentPlans];
+      }
+
+      setTreatmentPlans(updatedList);
+      // १. दोन्ही स्टोरेज कीजमध्ये सेव्ह करणे जेणेकरून बिलिंगला हमखास मिळेल
+      localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
+      localStorage.setItem("clinic_treatment_plans", JSON.stringify(updatedList));
+
+      // २. इतर मॉड्यूल्सना (उदा. Billing) तात्काळ अपडेट कळवणे
+      window.dispatchEvent(new Event("storage"));
+      window.dispatchEvent(new Event("clinic_treatment_plans_updated"));
 
       // सुप्राबेस क्लाउड सिंक (Fallback सह, जेणेकरून स्कीमा विसंगतीमुळे सेव्ह फेल होणार नाही)
       try {
