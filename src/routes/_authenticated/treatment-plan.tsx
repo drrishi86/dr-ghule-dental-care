@@ -563,39 +563,41 @@ function TreatmentPlanClientOnly() {
           .from("treatment_plans")
           .select("*")
           .order("created_at", { ascending: false });
-        if (!error && tPlans) {
-          const formatted: LocalTreatmentPlanRecord[] = tPlans.map((p: any) => ({
-            id: String(p.id),
-            episodeId: p.episode_id || p.episodeId || undefined,
-            patientId: String(p.patient_id || ""),
-            patientName: p.patient_name || "",
-            registrationId: p.registration_id || "",
-            date: String(p.date || ""),
-            procedures: Array.isArray(p.procedures)
-              ? p.procedures.map((r: any, idx: number) => ({
-                id: String(r?.id || `proc_${idx}`),
-                toothNo: String(r?.toothNo || r?.tooth || ""),
-                procedure: String(r?.procedure || r?.procedureName || r?.treatmentName || ""),
-                cost: Number(r?.cost || r?.charges) || 0,
-              }))
-              : [],
-            estimatedTotal: Number(p.estimated_total || 0),
-            discount: Number(p.discount || 0),
-            finalTreatmentCost: Number(p.final_treatment_cost || 0),
-            patientPreferredProcedures: Array.isArray(p.patient_preferred_procedures || p.patientPreferredProcedures)
-              ? (p.patient_preferred_procedures || p.patientPreferredProcedures).map((r: any, idx: number) => ({
-                id: String(r?.id || `pref_${idx}`),
-                toothNo: String(r?.toothNo || r?.tooth || ""),
-                procedure: String(r?.procedure || r?.procedureName || r?.treatmentName || ""),
-                cost: Number(r?.cost || r?.charges) || 0,
-              }))
-              : undefined,
-            patientPreferredEstimatedTotal: Number(p.patient_preferred_estimated_total ?? p.patientPreferredEstimatedTotal ?? p.estimated_total ?? 0),
-            patientPreferredDiscount: Number(p.patient_preferred_discount ?? p.patientPreferredDiscount ?? p.discount ?? 0),
-            patientPreferredFinalCost: Number(p.patient_preferred_final_cost ?? p.patientPreferredFinalCost ?? p.final_treatment_cost ?? 0),
-          }));
-          setTreatmentPlans(formatted);
-          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(formatted));
+        if (!error && tPlans && tPlans.length > 0) {
+          const formatted: LocalTreatmentPlanRecord[] = tPlans.map((p: any) => {
+            const rawPref = p.patient_preferred_procedures || p.patientPreferredProcedures;
+            const prefProcs = Array.isArray(rawPref) && rawPref.length > 0 ? rawPref : p.procedures || p.items || [];
+            return {
+              id: String(p.id),
+              episodeId: p.episode_id || p.episodeId || undefined,
+              patientId: String(p.patient_id || p.patientId || ""),
+              patientName: p.patient_name || p.patientName || "",
+              registrationId: p.registration_id || p.registrationId || "",
+              date: String(p.date || ""),
+              procedures: Array.isArray(p.procedures) ? p.procedures : (Array.isArray(p.items) ? p.items : []),
+              estimatedTotal: Number(p.estimated_total ?? p.estimatedTotal ?? 0),
+              discount: Number(p.discount ?? 0),
+              finalTreatmentCost: Number(p.final_treatment_cost ?? p.finalTreatmentCost ?? 0),
+              patientPreferredProcedures: prefProcs,
+              patientPreferredEstimatedTotal: Number(p.patient_preferred_estimated_total ?? p.patientPreferredEstimatedTotal ?? p.estimated_total ?? 0),
+              patientPreferredDiscount: Number(p.patient_preferred_discount ?? p.patientPreferredDiscount ?? p.discount ?? 0),
+              patientPreferredFinalCost: Number(p.patient_preferred_final_cost ?? p.patientPreferredFinalCost ?? p.final_treatment_cost ?? 0),
+            };
+          });
+
+          // लोकल आणि क्लाउड डेटा सुरक्षितपणे मर्ज करणे (जेणेकरून स्थानिक फ्रेश डेटा गहाळ होणार नाही)
+          const localSavedRaw = localStorage.getItem(TREATMENT_PLANS_KEY);
+          const localSaved: LocalTreatmentPlanRecord[] = localSavedRaw ? JSON.parse(localSavedRaw) : [];
+          const mergedMap = new Map<string, LocalTreatmentPlanRecord>();
+          formatted.forEach((item) => mergedMap.set(item.id, item));
+          localSaved.forEach((item) => mergedMap.set(item.id, item)); // लोकल डेटाला प्राधान्य
+
+          const finalMergedList = Array.from(mergedMap.values()).sort(
+            (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
+          );
+
+          setTreatmentPlans(finalMergedList);
+          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(finalMergedList));
         }
       } catch (e) {
         console.error("Cloud sync error in treatment plan:", e);
@@ -828,13 +830,14 @@ function TreatmentPlanClientOnly() {
       localStorage.setItem(PROCEDURES_MASTER_KEY, JSON.stringify(updatedMaster));
 
       const planId = editingPlanId || `plan_${Date.now()}`;
+      const todayIso = new Date().toISOString().split("T")[0];
       const newPlan: LocalTreatmentPlanRecord = {
         id: planId,
         episodeId: currentEpisodeId || undefined,
         patientId: patId,
         patientName: pat?.name || "",
         registrationId: pat?.registrationId || "",
-        date: new Date().toISOString().split("T")[0],
+        date: todayIso,
         procedures: rowsToSave,
         estimatedTotal: estimatedTotalCost,
         discount: discountAmount,
@@ -844,36 +847,62 @@ function TreatmentPlanClientOnly() {
         patientPreferredDiscount: patientPreferredDiscount,
         patientPreferredFinalCost: preferredFinalCost,
       };
-
       let updatedList: LocalTreatmentPlanRecord[];
       if (editingPlanId) {
         updatedList = treatmentPlans.map((tp) => (tp.id === editingPlanId ? newPlan : tp));
       } else {
-        updatedList = [newPlan, ...treatmentPlans];
+        // जर आजचा आधीच प्लॅन असेल तर तो रिप्लेस करणे, अन्यथा नवीन जोडणे
+        const existsIdx = treatmentPlans.findIndex((tp) => tp.id === planId || (String(tp.patientId) === String(patId) && tp.date === todayIso));
+        if (existsIdx >= 0) {
+          updatedList = treatmentPlans.map((tp, i) => (i === existsIdx ? newPlan : tp));
+        } else {
+          updatedList = [newPlan, ...treatmentPlans];
+        }
       }
       setTreatmentPlans(updatedList);
       localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
 
-      const { error } = await supabase.from("treatment_plans").upsert({
-        id: planId,
-        episode_id: currentEpisodeId || null,
-        patient_id: patId,
-        patient_name: pat?.name || "",
-        registration_id: pat?.registrationId || "",
-        date: newPlan.date,
-        procedures: rowsToSave,
-        items: rowsToSave,
-        estimated_total: estimatedTotalCost,
-        discount: discountAmount,
-        final_treatment_cost: finalTreatmentCost,
-        patient_preferred_procedures: prefRowsToSave,
-        patient_preferred_estimated_total: preferredEstimatedTotal,
-        patient_preferred_discount: patientPreferredDiscount,
-        patient_preferred_final_cost: preferredFinalCost,
-        notes: "",
-      });
-      if (error) {
-        console.error("Supabase treatment plan upsert error:", error);
+      // सुप्राबेस क्लाउड सिंक (Fallback सह, जेणेकरून स्कीमा विसंगतीमुळे सेव्ह फेल होणार नाही)
+      try {
+        const payload: any = {
+          id: planId,
+          episode_id: currentEpisodeId || null,
+          patient_id: patId,
+          patient_name: pat?.name || "",
+          registration_id: pat?.registrationId || "",
+          date: todayIso,
+          procedures: rowsToSave,
+          items: rowsToSave,
+          estimated_total: estimatedTotalCost,
+          discount: discountAmount,
+          final_treatment_cost: finalTreatmentCost,
+          patient_preferred_procedures: prefRowsToSave,
+          patient_preferred_estimated_total: preferredEstimatedTotal,
+          patient_preferred_discount: patientPreferredDiscount,
+          patient_preferred_final_cost: preferredFinalCost,
+          notes: "",
+        };
+
+        const { error: upsertErr } = await supabase.from("treatment_plans").upsert(payload);
+        if (upsertErr) {
+          // जर नवीन कॉलम्समुळे एरर आली तर बेसिक कॉलम्ससह सेव्ह करणे
+          await supabase.from("treatment_plans").upsert({
+            id: planId,
+            episode_id: currentEpisodeId || null,
+            patient_id: patId,
+            patient_name: pat?.name || "",
+            registration_id: pat?.registrationId || "",
+            date: todayIso,
+            procedures: prefRowsToSave,
+            items: prefRowsToSave,
+            estimated_total: preferredEstimatedTotal || estimatedTotalCost,
+            discount: patientPreferredDiscount || discountAmount,
+            final_treatment_cost: preferredFinalCost || finalTreatmentCost,
+            notes: "",
+          });
+        }
+      } catch (cloudErr) {
+        console.warn("Cloud treatment plan sync background fallback:", cloudErr);
       }
 
       const effectiveTreatmentCharge = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
