@@ -1145,7 +1145,7 @@ export function RegistrationPage() {
                               </span>
                               <button
                                 type="button"
-                                onClick={() => openUniversalWhatsAppForPatient(p)}
+                                onClick={() => handleSendReferralGratitudeWhatsApp(p, refRole, rawDocName)}
                                 className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-1.5 py-0.2 cursor-pointer shadow-2xs transition"
                                 title={`Send Referral Gratitude to ${rawDocName}`}
                               >
@@ -1183,14 +1183,6 @@ export function RegistrationPage() {
 
                       <td className="px-5 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5 justify-end">
-                          <button
-                            type="button"
-                            onClick={() => openUniversalWhatsAppForPatient(p)}
-                            title={`Open Centralized WhatsApp Hub for ${p.name}`}
-                            className="p-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-pointer shadow-2xs transition hover:scale-105"
-                          >
-                            <WhatsAppIcon className="size-3.5" />
-                          </button>
                           <ActionSuiteButtons
                             showModulesDropdown={true}
                             patientName={p.name}
@@ -1203,7 +1195,7 @@ export function RegistrationPage() {
                             onEdit={() => openEditPatient(p)}
                             onPrint={() => handleShareReceipt(p)}
                             onShare={() => openUniversalWhatsAppForPatient(p)}
-                            shareTitle="Open WhatsApp Hub"
+                            shareTitle="Send Welcome & Registration via WhatsApp"
                             onDelete={() => handleDeletePatient(p.id)}
                             canDelete={isDentist}
                             deleteDisabledTooltip="Permission Denied: Deleting a patient record is strictly restricted to the Owner Dentist."
