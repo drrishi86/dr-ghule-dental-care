@@ -2648,3 +2648,62 @@ export function getPostExtractionRecalls(targetFinancialYear?: string): PostExtr
   // सर्वात आधी ज्यांचे ६०-९० दिवस पूर्ण झाले आहेत अशा क्रमाने सॉर्ट करणे
   return alerts.sort((a, b) => b.daysPassed - a.daysPassed);
 }
+// ============================================================================
+// MASTER FACTORY RESET ENGINE (OWNER ONLY - RESETS ALL DATA & COUNTERS TO ZERO)
+// ============================================================================
+export async function executeMasterFactoryReset(): Promise<{ success: boolean; message: string }> {
+  try {
+    // १. स्थानिक ब्राऊझरमधील (LocalStorage) सर्व क्लिनिकल आणि फायनान्शियल डेटा साफ करणे
+    const keysToWipe = [
+      "clinic_patients_data",
+      "clinic_episodes_data",
+      "clinic_clinical_records_data",
+      "clinic_reports_data",
+      "clinic_prescriptions_data",
+      "clinic_treatment_plans_data",
+      "clinic_workdone_data",
+      "clinic_bills_data",
+      "clinic_receipts_data",
+      "clinic_consents_data",
+      "clinic_expenses_data",
+      "clinic_consultant_payouts",
+      "clinic_active_patient_id",
+      "clinic_active_episode_id",
+      "clinic_active_charted_teeth",
+      // सर्व नंबर काउंटर्स रिसेट करणे
+      "clinic_last_reg_seq",
+      "clinic_last_bill_seq",
+      "clinic_last_receipt_seq",
+      "clinic_last_voucher_seq",
+    ];
+
+    keysToWipe.forEach((key) => {
+      localStorage.removeItem(key);
+    });
+
+    // २. सुप्राबेस क्लाउडवरील (Supabase Cloud) सर्व टेबल्स पूर्ण साफ करणे (Zeroing)
+    if (supabase) {
+      await Promise.allSettled([
+        supabase.from("patients").delete().neq("id", "0"),
+        supabase.from("episodes").delete().neq("id", "0"),
+        supabase.from("clinical_records").delete().neq("id", "0"),
+        supabase.from("reports").delete().neq("id", "0"),
+        supabase.from("prescriptions").delete().neq("id", "0"),
+        supabase.from("treatment_plans").delete().neq("id", "0"),
+        supabase.from("workdone").delete().neq("id", "0"),
+        supabase.from("bills").delete().neq("id", "0"),
+        supabase.from("receipts").delete().neq("id", "0"),
+        supabase.from("consents").delete().neq("id", "0"),
+        supabase.from("expenses").delete().neq("id", "0"),
+        supabase.from("consultant_payouts").delete().neq("id", "0"),
+        // काउंटर्स टेबल असल्यास रिसेट करणे
+        supabase.from("clinic_sequences").delete().neq("id", "0"),
+      ]);
+    }
+
+    return { success: true, message: "क्लिनिक सॉफ्टवेअर पूर्णपणे फॅक्टरी रिसेट झाले असून सर्व नंबर्स शून्य झाले आहेत." };
+  } catch (error: any) {
+    console.error("Factory reset failed:", error);
+    return { success: false, message: error?.message || "फॅक्टरी रिसेट करताना त्रुटी आली." };
+  }
+}

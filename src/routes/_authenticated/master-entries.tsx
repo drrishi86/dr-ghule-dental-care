@@ -4,7 +4,7 @@ import {
   Database, Plus, Trash2, Edit2, Save, X, CheckCircle2, DollarSign,
   Pill, Activity, HeartPulse, Printer, Sparkles, Columns, Check, Search,
   Settings2, ArrowDownAZ, ShieldCheck, Lock, Wrench, Layers, Scissors,
-  Truck, Palette, Eye, RotateCcw, Tag, Calculator
+  Truck, Palette, Eye, RotateCcw, Tag, Calculator, AlertTriangle, RefreshCw
 } from "lucide-react";
 import {
   MASTER_PROCEDURES, MASTER_CONDITIONS, getClinicLetterheadConfig, setClinicLetterheadConfig,
@@ -12,7 +12,8 @@ import {
   getLocalWhatsAppTemplates, saveLocalWhatsAppTemplates, syncWhatsAppTemplatesFromCloud,
   upsertWhatsAppTemplatesToCloud, renderWhatsAppTemplate,
   DEFAULT_MASTER_MEDICINES, MasterMedicineRecord,
-  ConsultantDoctorProfile, getLocalConsultantsDirectory, saveLocalConsultantsDirectory
+  ConsultantDoctorProfile, getLocalConsultantsDirectory, saveLocalConsultantsDirectory,
+  executeMasterFactoryReset, getCurrentUserSession
 } from "@/lib/clinicStore";
 import { UserCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
@@ -103,6 +104,48 @@ function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
 }
 
 export function MasterEntriesPage() {
+  // CURRENT USER SESSION & OWNER CHECK
+  const currentSession = getCurrentUserSession();
+  const isOwner = currentSession?.role?.toLowerCase() !== "receptionist";
+
+  // MASTER FACTORY RESET STATES (OWNER ONLY)
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+  const [resetPasswordInput, setResetPasswordInput] = useState("");
+  const [resetConfirmWord, setResetConfirmWord] = useState("");
+  const [isResettingData, setIsResettingData] = useState(false);
+  const [resetErrorMsg, setResetErrorMsg] = useState("");
+
+  const handleExecuteFactoryReset = async () => {
+    setResetErrorMsg("");
+    const storedAdminPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || actualAdminPassword || "ADMIN123";
+
+    if (resetPasswordInput !== storedAdminPassword) {
+      setResetErrorMsg("चुकीचा ॲडमिन पासवर्ड! ॲक्सेस नाकारण्यात आला.");
+      return;
+    }
+
+    if (resetConfirmWord.trim().toUpperCase() !== "RESET") {
+      setResetErrorMsg("कृपया खात्री करण्यासाठी 'RESET' हा शब्द तंतोतंत टाईप करा.");
+      return;
+    }
+
+    setIsResettingData(true);
+    try {
+      const result = await executeMasterFactoryReset();
+      setIsResettingData(false);
+
+      if (result.success) {
+        alert("✅ क्लिनिक सॉफ्टवेअर पूर्णपणे फॅक्टरी रिसेट झाले आहे. आता ॲप नव्याने सुरू होईल.");
+        setIsResetModalOpen(false);
+        window.location.href = "/registration";
+      } else {
+        setResetErrorMsg(result.message);
+      }
+    } catch (err: any) {
+      setIsResettingData(false);
+      setResetErrorMsg(err?.message || "फॅक्टरी रिसेट करताना त्रुटी आली.");
+    }
+  };
   const [activeTab, setActiveTab] = useState<"consultants" | "dentalLabs" | "implantLibrary" | "letterhead" | "whatsappTemplates" | "procedures" | "medicines" | "conditions" | "medical" | "security">("consultants");
 
   // CONSULTANT DOCTORS DIRECTORY STATE
@@ -3775,6 +3818,138 @@ export function MasterEntriesPage() {
             </div>
           </div>
         </div>
+        {/* Card 3: Danger Zone - Master Factory Reset (Dentist / Owner Only) */}
+          {isOwner && (
+            <div className="lg:col-span-2 rounded-2xl border-2 border-rose-300 bg-rose-50/40 p-5 shadow-xs space-y-4 hover:border-rose-400 transition-colors">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200/80 pb-3.5">
+                <div className="flex items-center gap-3">
+                  <div className="size-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center border border-rose-200 shadow-2xs">
+                    <AlertTriangle className="size-5" />
+                  </div>
+                  <div>
+                    <h2 className="font-black text-sm text-rose-950">
+                      Danger Zone: Master Factory Reset (Back to Zero)
+                    </h2>
+                    <p className="text-[11px] text-rose-700 font-medium">
+                      सॉफ्टवेअरमधील सर्व चाचणी पेशंट्स, इनव्हॉइसेस, पावत्या आणि नंबर्स पूर्णपणे पुसून ॲप 'डे-१' सारखे कोरे करण्यासाठी.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsResetModalOpen(true);
+                    setResetPasswordInput("");
+                    setResetConfirmWord("");
+                    setResetErrorMsg("");
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4.5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer shrink-0"
+                >
+                  <RefreshCw className="size-3.5" />
+                  <span>Factory Reset App →</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] text-rose-900 font-medium">
+                <div className="bg-white/80 p-3 rounded-xl border border-rose-200">
+                  • <strong>सर्व चाचणी डेटा शून्य:</strong> सर्व पेशंट्स, तपासण्या, एक्स-रे, प्रिस्क्रिप्शन, वर्कडन आणि बिल्स पूर्णपणे पुसले जातील.
+                </div>
+                <div className="bg-white/80 p-3 rounded-xl border border-rose-200">
+                  • <strong>नंबर्स पूर्ववत १ वर:</strong> Reg ID (उदा. 0001), Bill No (INV-001) आणि Receipt No (REC-001) पुन्हा १ पासून सुरू होतील.
+                </div>
+                <div className="bg-white/80 p-3 rounded-xl border border-rose-200">
+                  • <strong>मास्टर्स सुरक्षित:</strong> क्लिनिकचे प्रोसिजर्स, त्यांचे चार्जेस किंवा लेटरहेड सेटिंग्स पुसले जाणार नाहीत.
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* DOUBLE CONFIRMATION FACTORY RESET MODAL */}
+          {isResetModalOpen && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4">
+              <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-rose-200 space-y-4 text-xs font-sans">
+                <div className="flex items-center gap-3 border-b border-rose-100 pb-3">
+                  <div className="size-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+                    <ShieldCheck className="size-6" />
+                  </div>
+                  <div>
+                    <h2 className="font-black text-rose-900 text-sm">कडक इशारा: फॅक्टरी डेटा रिसेट</h2>
+                    <p className="text-[10px] text-slate-500">हा बदल कायमस्वरूपी असून पूर्ववत करता येणार नाही.</p>
+                  </div>
+                </div>
+
+                <div className="bg-rose-50 border border-rose-200 p-3 rounded-xl text-rose-900 space-y-1">
+                  <p className="font-bold">• सर्व चाचणी पेशंट्स, फायली व पावत्या कायमच्या डिलीट होतील.</p>
+                  <p className="font-bold">• रजिस्ट्रेशन, बिल आणि पावती क्रमांक पुन्हा १ वरून सुरू होतील.</p>
+                </div>
+
+                <div className="space-y-3 pt-1">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
+                      १. क्लिनिक मालक / ॲडमिन पासवर्ड टाका:
+                    </label>
+                    <input
+                      type="password"
+                      value={resetPasswordInput}
+                      onChange={(e) => {
+                        setResetPasswordInput(e.target.value);
+                        setResetErrorMsg("");
+                      }}
+                      placeholder="Enter Master Password..."
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold outline-none focus:border-rose-500 bg-white"
+                      autoFocus
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
+                      २. पुष्टी करण्यासाठी इंग्रजीत <span className="text-rose-600 font-extrabold">RESET</span> टाईप करा:
+                    </label>
+                    <input
+                      type="text"
+                      value={resetConfirmWord}
+                      onChange={(e) => {
+                        setResetConfirmWord(e.target.value);
+                        setResetErrorMsg("");
+                      }}
+                      placeholder="Type RESET here..."
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold uppercase outline-none focus:border-rose-500 bg-white"
+                    />
+                  </div>
+
+                  {resetErrorMsg && (
+                    <p className="text-rose-600 font-bold text-[11px] bg-rose-50 p-2 rounded-lg border border-rose-200">
+                      ⚠️ {resetErrorMsg}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    disabled={isResettingData}
+                    onClick={() => {
+                      setIsResetModalOpen(false);
+                      setResetPasswordInput("");
+                      setResetConfirmWord("");
+                      setResetErrorMsg("");
+                    }}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
+                  >
+                    रद्द करा (Cancel)
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isResettingData}
+                    onClick={handleExecuteFactoryReset}
+                    className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold shadow-md cursor-pointer disabled:opacity-50"
+                  >
+                    {isResettingData ? "डेटा रिसेट होत आहे..." : "होय, सर्व डेटा कायमचा पुसा"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
       )}
     </div>
   );
