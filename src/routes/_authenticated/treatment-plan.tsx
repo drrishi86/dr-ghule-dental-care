@@ -39,6 +39,7 @@ import {
   getLocalConsultantsDirectory,
   saveLocalConsultantsDirectory,
   ConsultantDoctorProfile,
+  findPatientMatch,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
@@ -1057,11 +1058,31 @@ function TreatmentPlanClientOnly() {
                 </tr>
               ) : (
                 filteredPlans.map((plan, idx) => {
-                  const pat = patients.find((p) => String(p.id) === String(plan.patientId));
+                  // १. मजबूत पेशंट मॅचिंग (ID किंवा Reg ID दोन्ही तपासेल)
+                  const targetPatientKey = plan.patientId || (plan as any).patient_id || plan.registrationId || (plan as any).registration_id;
+                  const pat = findPatientMatch(patients, targetPatientKey) || patients.find((p) => String(p.id) === String(targetPatientKey) || String(p.registrationId) === String(targetPatientKey));
+
                   const planProcs = Array.isArray(plan.procedures) ? plan.procedures : [];
-                  const prefProcs = Array.isArray(plan.patientPreferredProcedures) ? plan.patientPreferredProcedures : planProcs;
-                  const acceptedCost = plan.patientPreferredFinalCost ?? plan.finalTreatmentCost;
+                  const prefProcs = Array.isArray(plan.patientPreferredProcedures) && plan.patientPreferredProcedures.length > 0
+                    ? plan.patientPreferredProcedures 
+                    : planProcs;
+
+                  // २. अचूक रकमांची गणना (Blank राहणार नाही, प्रत्यक्ष प्रोसिजर्सची बेरीज करेल)
+                  const fallbackEstimated = planProcs.reduce((s: number, r: any) => s + (Number(r?.cost || r?.charges) || 0), 0);
+                  const displayEstTotal = Number(plan.estimatedTotal ?? (plan as any).estimated_total ?? fallbackEstimated) || 0;
+
+                  const fallbackAccepted = prefProcs.reduce((s: number, r: any) => s + (Number(r?.cost || r?.charges) || 0), 0);
+                  const acceptedDiscount = Number(plan.patientPreferredDiscount ?? (plan as any).patient_preferred_discount ?? plan.discount ?? 0);
+                  const displayAcceptedCost = Number(
+                    plan.patientPreferredFinalCost ?? 
+                    (plan as any).patient_preferred_final_cost ?? 
+                    plan.finalTreatmentCost ?? 
+                    (plan as any).final_treatment_cost ?? 
+                    Math.max(0, fallbackAccepted - acceptedDiscount)
+                  ) || 0;
+
                   const matchedEpisode = episodes.find((e) => e.id === plan.episodeId);
+
                   return (
                     <tr key={plan.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold whitespace-nowrap">
@@ -1074,7 +1095,7 @@ function TreatmentPlanClientOnly() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-bold text-slate-900 text-xs sm:text-sm">
-                              {pat?.name || plan.patientName || "Unknown Patient"}
+                              {pat?.name || plan.patientName || (plan as any).patient_name || "Patient"}
                             </span>
                             <span className="text-[11px] text-slate-500 font-medium">
                               ({pat?.age ? `${pat.age}y` : ""} {pat?.gender ? `· ${pat.gender.charAt(0)}` : ""})
@@ -1082,7 +1103,7 @@ function TreatmentPlanClientOnly() {
                           </div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-1.5 py-0.2 rounded shadow-2xs">
-                              ID: {pat?.registrationId || plan.registrationId || "—"}
+                              ID: {pat?.registrationId || plan.registrationId || (plan as any).registration_id || "—"}
                             </span>
                             {matchedEpisode ? (
                               <span className="inline-flex items-center gap-1 text-[9px] font-bold text-indigo-700 bg-indigo-50/80 border border-indigo-200/60 px-1.5 py-0.2 rounded" title={matchedEpisode.chiefComplaint}>
@@ -1101,21 +1122,29 @@ function TreatmentPlanClientOnly() {
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex flex-wrap gap-1 max-w-xs">
-                          {planProcs.map((item: any) => (
-                            <span key={item.id} className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-medium">
-                              #{item.toothNo}: {item.procedure}
+                          {planProcs.map((item: any, pIdx: number) => (
+                            <span key={item.id || pIdx} className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-medium">
+                              #{item.toothNo || item.tooth || "—"}: {item.procedure || item.procedureName || item.treatmentName}
                             </span>
                           ))}
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
                         <div className="flex flex-wrap gap-1 max-w-xs">
-                          {prefProcs.map((item: any) => (
-                            <span key={item.id} className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
-                              #{item.toothNo}: {item.procedure}
+                          {prefProcs.map((item: any, pIdx: number) => (
+                            <span key={item.id || pIdx} className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold">
+                              #{item.toothNo || item.tooth || "—"}: {item.procedure || item.procedureName || item.treatmentName}
                             </span>
                           ))}
                         </div>
+                      </td>
+                      <td className="px-4 py-3.5 font-mono text-right text-slate-700 font-bold tabular-nums">
+                        ₹{displayEstTotal}
+                      </td>
+                      <td className="px-4 py-3.5 font-mono font-bold text-right text-emerald-700 tabular-nums">
+                        <span className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                          ₹{displayAcceptedCost}
+                        </span>
                       </td>
                       <td className="px-4 py-3.5 font-mono text-right text-slate-600 font-medium">₹{plan.estimatedTotal}</td>
                       <td className="px-4 py-3.5 font-mono font-bold text-right text-emerald-700">
