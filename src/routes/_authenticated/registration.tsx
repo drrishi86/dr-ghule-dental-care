@@ -57,7 +57,7 @@ import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
-import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
 
 // --- SAFE SEQUENTIAL REGISTRATION ID ENGINE ---
@@ -184,9 +184,11 @@ export function RegistrationPage() {
 
   const openUniversalWhatsAppForPatient = (p: Patient) => {
     setActivePatientId(p.id);
-    localStorage.setItem("clinic_active_patient_id", p.id);
-    setUniversalWaPatient(p);
-    setIsUniversalWaOpen(true);
+    try {
+      localStorage.setItem("clinic_active_patient_id", p.id);
+    } catch { }
+    // पद्धत २: हब बायपास करून थेट वेलकम व रजिस्ट्रेशन मेसेज पाठवणे आणि हबमध्ये ऑटो-लॉग करणे
+    directLaunchClinicWhatsApp(p, "welcome_pass");
   };
 
   const fetchSelfCheckins = async () => {
@@ -385,30 +387,15 @@ export function RegistrationPage() {
     setIsNewEpisodeModalOpen(true);
   };
 
-  // ✅ Central WhatsApp Hub सह थेट जोडलेले Gratitude फंक्शन
-  const handleSendReferralGratitudeWhatsApp = (patientId: string, patientName: string, refType: string, refDoctorName?: string) => {
+  // ✅ Central WhatsApp Hub Engine द्वारे १-क्लिक थेट रेफरल ग्रॅटिट्यूड डिस्पॅच
+  const handleSendReferralGratitudeWhatsApp = (patient: Patient | null, refType: string, refDoctorName?: string) => {
+    if (!patient) return;
     const targetEntity = refType === "Doctor"
       ? (refDoctorName?.toLowerCase().startsWith("dr") ? refDoctorName : `Dr. ${refDoctorName}`)
-      : (refDoctorName || "Friend / Colleague");
-    const message = renderWhatsAppTemplate("referral_gratitude", {
-      referrerName: targetEntity,
-      patientName: patientName,
-      phone: "+91 90678 01333"
+      : (refDoctorName || "Doctor / Colleague");
+    directLaunchClinicWhatsApp(patient, "referral_gratitude", {
+      doctorName: targetEntity,
     });
-
-    try {
-      const raw = localStorage.getItem("clinic_wa_dispatch_records");
-      const records = raw ? JSON.parse(raw) : {};
-      const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
-      records[`${patientId}_referral_gratitude`] = timestamp;
-      localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(records));
-      window.dispatchEvent(new Event("storage"));
-    } catch (e) {
-      console.error("Failed to sync gratitude dispatch:", e);
-    }
-
-    const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const handleCreateEpisode = async () => {
@@ -1341,10 +1328,10 @@ export function RegistrationPage() {
                         ? `${(viewingPatientProfile as any).referredBy || "Referred"}: ${(viewingPatientProfile as any).doctorName}`
                         : ((viewingPatientProfile as any).referredBy || "Self")}
                     </span>
-                    {(viewingPatientProfile as any).doctorName && (
+                    {(viewingPatientProfile as any)?.doctorName && (
                       <button
                         type="button"
-                        onClick={() => handleSendReferralGratitudeWhatsApp(viewingPatientProfile.id, viewingPatientProfile.name, (viewingPatientProfile as any).referredBy || "Doctor", (viewingPatientProfile as any).doctorName)}
+                        onClick={() => viewingPatientProfile && handleSendReferralGratitudeWhatsApp(viewingPatientProfile, (viewingPatientProfile as any).referredBy || "Doctor", (viewingPatientProfile as any).doctorName)}
                         className="inline-flex items-center gap-1 text-[10px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
                         title="Send Direct Referral Gratitude via WhatsApp"
                       >
