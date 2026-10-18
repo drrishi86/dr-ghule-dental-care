@@ -21,6 +21,113 @@ const CLINIC_PHONE = "9067801333";
 const CLINIC_MAPS_LINK = "https://maps.app.goo.gl/AmbajogaiDental";
 const GOOGLE_REVIEW_LINK = "https://g.page/r/CW1F6j0uKTYaEAE/review";
 const UPI_ID = "9067801333@okbizaxis";
+// मास्टर मेसेज जनरेटर (हब आणि थेट डिस्पॅच दोन्हींसाठी एकच अधिकृत स्रोत)
+export const generateClinicWhatsAppMessage = (
+  patient: Patient,
+  typeKey: string,
+  extraData?: {
+    appointmentDate?: string;
+    appointmentTime?: string;
+    treatmentName?: string;
+    doctorName?: string;
+  }
+): string => {
+  if (!patient) return "";
+  const name = patient.name;
+  const regId = (patient as any).reg_number || patient.registrationId || "REG-PATIENT";
+  const balance = Number((patient as any).outstandingBalance || 0);
+
+  switch (typeKey) {
+    case "welcome_pass":
+      return `*${CLINIC_NAME}*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}\n\nHello *${name}*,\nWelcome to Dr. Ghule Dental Care & Root Canal Centre!\n\n📋 *Registration ID:* ${regId}\n📍 *Clinic Address:* ${CLINIC_ADDRESS}\n🗺️ *Location:* ${CLINIC_MAPS_LINK}\n\nCommitted to your dental health and confident smile. Thank you!`;
+
+    case "cleared_receipt":
+      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\n✅ *Status:* Nil Balance (All Dues Cleared)\n🧾 *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;
+
+    case "due_reminder":
+      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\n💰 *Due Amount:* ₹${balance.toLocaleString("en-IN")}\n\n📲 *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${balance}&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
+
+    case "referral_gratitude":
+      const referrer = extraData?.doctorName || (patient as any).doctorName || (patient as any).referredBy || "Doctor";
+      return `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${referrer}*,\nThank you for referring patient *${name}* to our center for specialized dental care. Clinical evaluation and treatment protocols have been initiated.\n\nWarm Regards,\n*Dr. Hrishikesh Ghule* (B.D.S.)\nAmbajogai · 📞 ${CLINIC_PHONE}`;
+
+    case "appt_booked":
+      const bookSlot = extraData?.appointmentDate ? `\n📅 *Date:* ${extraData.appointmentDate}${extraData.appointmentTime ? ` · ⏰ ${extraData.appointmentTime}` : ""}` : "";
+      return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour dental consultation has been booked.${bookSlot}\n📋 *Registration ID:* ${regId}\n📍 *Address:* ${CLINIC_ADDRESS}\nPlease arrive on time. Contact: 📞 ${CLINIC_PHONE}`;
+
+    case "appt_confirm":
+      const confSlot = extraData?.appointmentTime ? ` at *${extraData.appointmentTime}*` : " today";
+      return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour appointment${confSlot} is confirmed. Please arrive 10 minutes prior to your slot.\nHelp desk: 📞 ${CLINIC_PHONE}`;
+
+    case "appt_rescheduled":
+      const reschedSlot = extraData?.appointmentDate ? `\n🗓️ *New Schedule:* ${extraData.appointmentDate}${extraData.appointmentTime ? ` at ${extraData.appointmentTime}` : ""}` : "";
+      return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour clinic appointment has been rescheduled.${reschedSlot}\nPlease note your updated time. Contact: 📞 ${CLINIC_PHONE}`;
+
+    case "appt_cancelled":
+      return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour appointment has been cancelled. To reschedule, please call 9067801333. Thank you!`;
+
+    case "treatment_complete":
+      const procDone = extraData?.treatmentName ? ` for *${extraData.treatmentName}*` : "";
+      return `*${CLINIC_NAME}*\n\nCongratulations *${name}*! 🎉\nYour planned dental treatment${procDone} is successfully completed. Please adhere strictly to the post-op care guidelines provided.\n\nWishing you a healthy, lasting smile!\n*Dr. Ghule Dental Care* · 📞 ${CLINIC_PHONE}`;
+
+    case "google_review":
+      return `*${CLINIC_NAME}*\n\nDear *${name}*,\nThank you for visiting Dr. Ghule Dental Care! Your feedback helps us continually elevate patient care standards.\n\nPlease take a moment to share your 5-star experience on our official Google Business page:\n⭐ ${GOOGLE_REVIEW_LINK}\n\nWe truly appreciate your support!`;
+
+    case "happy_birthday":
+      return `*${CLINIC_NAME}*\n\n🎂 *Happy Birthday, Dear ${name}!* 🎉\n\nWishing you joy, vitality, and beautiful healthy smiles on your special day! Thank you for placing your trust in Dr. Ghule Dental Care.\n\nKeep smiling brightly!\n*Warm Regards,*\n*Dr. Hrishikesh Ghule & Team*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
+
+    case "recall_wa":
+      return `*${CLINIC_NAME}*\n\nDear *${name}*,\nChecking in after your recent dental procedure. We trust you are healing comfortably without pain. Reach out if you need anything: 📞 ${CLINIC_PHONE}`;
+
+    case "follow_up_wa":
+      return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour routine preventive dental review is due. Periodic checkups ensure long-term tooth preservation. Call to book: 📞 ${CLINIC_PHONE}`;
+
+    case "prosthetic_recall":
+      return `*${CLINIC_NAME}*\n*दात पुनर्रचना व फॉलो-अप सल्लामसलत*\n\nप्रिय *${name}* (${regId}),\nआपल्या दाताचे निर्जंतुकीकरण व दात काढण्याची शस्त्रक्रिया होऊन २ ते ३ महिने पूर्ण झाले आहेत. ✅\n\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे बरी झाली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे, चावण्यास अडचण व हाड झिजणे अशा समस्या उद्भवू शकतात.\n\n📍 ${CLINIC_ADDRESS}\n📞 तपासणी व अपॉइंटमेंटसाठी संपर्क: ${CLINIC_PHONE}`;
+
+    default:
+      return "";
+  }
+};
+
+// १-क्लिक डायरेक्ट डिस्पॅच हेल्पर फंक्शन (हब बायपास करून थेट व्हॉट्सॲपवर पाठवणे व नोंद ठेवणे)
+export const directLaunchClinicWhatsApp = (
+  patient: Patient,
+  typeKey: string,
+  extraData?: {
+    appointmentDate?: string;
+    appointmentTime?: string;
+    treatmentName?: string;
+    doctorName?: string;
+    customMessage?: string;
+  }
+) => {
+  if (!patient?.mobile) {
+    alert("रुग्णाचा मोबाईल नंबर उपलब्ध नाही.");
+    return false;
+  }
+  const cleanMobile = patient.mobile.replace(/\D/g, "").slice(-10);
+  const rawMessage = extraData?.customMessage || generateClinicWhatsAppMessage(patient, typeKey, extraData);
+  if (!rawMessage) return false;
+
+  const encoded = encodeURIComponent(rawMessage.trim());
+  const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
+
+  // १. सेंट्रल हबच्या स्थानिक इतिहासात (LocalStorage) नोंद करणे
+  try {
+    const saved = localStorage.getItem("clinic_wa_dispatch_records");
+    const history: Record<string, string> = saved ? JSON.parse(saved) : {};
+    const key = `${patient.id}_${typeKey}`;
+    const timestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true });
+    history[key] = timestamp;
+    localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(history));
+    window.dispatchEvent(new Event("clinic_wa_dispatched"));
+  } catch { }
+
+  // २. थेट व्हॉट्सॲप विंडो उघडणे
+  window.open(waUrl, "_blank", "noopener,noreferrer");
+  return true;
+};
 
 interface UniversalWhatsAppHubProps {
   isOpen: boolean;
@@ -93,57 +200,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
 
   const getMessageText = (typeKey: string): string => {
     if (!currentPatient) return "";
-    const name = currentPatient.name;
-    const regId = (currentPatient as any).reg_number || currentPatient.registrationId || "REG-PATIENT";
-    const balance = Number((currentPatient as any).outstandingBalance || 0);
-
-    switch (typeKey) {
-      case "welcome_pass":
-        return `*${CLINIC_NAME}*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}\n\nHello *${name}*,\nWelcome to Dr. Ghule Dental Care & Root Canal Centre!\n\n📋 *Registration ID:* ${regId}\n📍 *Clinic Address:* ${CLINIC_ADDRESS}\n🗺️ *Location:* ${CLINIC_MAPS_LINK}\n\nCommitted to your dental health and confident smile. Thank you!`;
-
-      case "cleared_receipt":
-        return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\n✅ *Status:* Nil Balance (All Dues Cleared)\n🧾 *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;
-
-      case "due_reminder":
-        return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\n💰 *Due Amount:* ₹${balance.toLocaleString("en-IN")}\n\n📲 *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${balance}&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
-
-      case "referral_gratitude":
-        const referrer = (currentPatient as any).doctorName || (currentPatient as any).referredBy || "Doctor";
-        return `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${referrer}*,\nThank you for referring patient *${name}* to our center for specialized dental care. Clinical evaluation and treatment protocols have been initiated.\n\nWarm Regards,\n*Dr. Hrishikesh Ghule* (B.D.S.)\nAmbajogai · 📞 ${CLINIC_PHONE}`;
-
-      case "appt_booked":
-        return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour dental consultation has been booked.\n📋 *Registration ID:* ${regId}\n📍 *Address:* ${CLINIC_ADDRESS}\nPlease arrive on time. Contact: 📞 ${CLINIC_PHONE}`;
-
-      case "appt_confirm":
-        return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour appointment for today is confirmed. Please arrive 10 minutes prior to your slot. Help desk: 📞 ${CLINIC_PHONE}`;
-
-      case "appt_rescheduled":
-        return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour clinic appointment has been rescheduled. Please note your updated time. Contact: 📞 ${CLINIC_PHONE}`;
-
-      case "appt_cancelled":
-        return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour appointment has been cancelled. To reschedule, please call 9067801333. Thank you!`;
-
-      case "treatment_complete":
-        return `*${CLINIC_NAME}*\n\nCongratulations *${name}*! 🎉\nYour planned dental treatment is successfully completed. Please adhere strictly to the post-op care guidelines provided.\n\nWishing you a healthy, lasting smile!\n*Dr. Ghule Dental Care* · 📞 ${CLINIC_PHONE}`;
-
-      case "google_review":
-        return `*${CLINIC_NAME}*\n\nDear *${name}*,\nThank you for visiting Dr. Ghule Dental Care! Your feedback helps us continually elevate patient care standards.\n\nPlease take a moment to share your 5-star experience on our official Google Business page:\n⭐ ${GOOGLE_REVIEW_LINK}\n\nWe truly appreciate your support!`;
-
-      case "happy_birthday":
-        return `*${CLINIC_NAME}*\n\n🎂 *Happy Birthday, Dear ${name}!* 🎉\n\nWishing you joy, vitality, and beautiful healthy smiles on your special day! Thank you for placing your trust in Dr. Ghule Dental Care.\n\nKeep smiling brightly!\n*Warm Regards,*\n*Dr. Hrishikesh Ghule & Team*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
-
-      case "recall_wa":
-        return `*${CLINIC_NAME}*\n\nDear *${name}*,\nChecking in after your recent dental procedure. We trust you are healing comfortably without pain. Reach out if you need anything: 📞 ${CLINIC_PHONE}`;
-
-      case "follow_up_wa":
-        return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour routine preventive dental review is due. Periodic checkups ensure long-term tooth preservation. Call to book: 📞 ${CLINIC_PHONE}`;
-
-      case "prosthetic_recall":
-        return `*${CLINIC_NAME}*\n*दात पुनर्रचना व फॉलो-अप सल्लामसलत*\n\nप्रिय *${name}* (${regId}),\nआपल्या दाताचे निर्जंतुकीकरण व दात काढण्याची शस्त्रक्रिया होऊन २ ते ३ महिने पूर्ण झाले आहेत. ✅\n\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे बरी झाली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे, चावण्यास अडचण व हाड झिजणे अशा समस्या उद्भवू शकतात.\n\n📍 ${CLINIC_ADDRESS}\n📞 तपासणी व अपॉइंटमेंटसाठी संपर्क: ${CLINIC_PHONE}`;
-
-      default:
-        return "";
-    }
+    return generateClinicWhatsAppMessage(currentPatient, typeKey);
   };
 
   const TABS = [
