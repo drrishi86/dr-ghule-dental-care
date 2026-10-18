@@ -538,10 +538,17 @@ export function AnalysisPage() {
       else cashTotal += amt;
     });
     let totalExpensesToday = 0;
+    let cashExpensesToday = 0;
     matchedExpenses.forEach((e) => {
-      totalExpensesToday += Number(e.amount) || 0;
+      const amt = Number(e.amount) || 0;
+      totalExpensesToday += amt;
+      const mode = (e.payment_mode || e.paymentMode || "Cash").toLowerCase();
+      // फक्त रोखीने (Cash) दिलेला खर्चच प्रत्यक्ष गल्ल्यातून (Cash Drawer) वजा करणे
+      if (!mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
+        cashExpensesToday += amt;
+      }
     });
-    const netCashDrawer = cashTotal - totalExpensesToday;
+    const netCashDrawer = cashTotal - cashExpensesToday;
     return {
       matchedReceipts,
       matchedExpenses,
