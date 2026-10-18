@@ -3817,8 +3817,8 @@ export function MasterEntriesPage() {
               </div>
             </div>
           </div>
-        </div>
-        {/* Card 3: Danger Zone - Master Factory Reset (Dentist / Owner Only) */}
+
+          {/* Card 3: Danger Zone - Master Factory Reset (Dentist / Owner Only) */}
           {isOwner && (
             <div className="lg:col-span-2 rounded-2xl border-2 border-rose-300 bg-rose-50/40 p-5 shadow-xs space-y-4 hover:border-rose-400 transition-colors">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200/80 pb-3.5">
@@ -3870,7 +3870,7 @@ export function MasterEntriesPage() {
               <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-rose-200 space-y-4 text-xs font-sans">
                 <div className="flex items-center gap-3 border-b border-rose-100 pb-3">
                   <div className="size-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-                    <ShieldCheck className="size-6" />
+                    <ShieldAlert className="size-6" />
                   </div>
                   <div>
                     <h2 className="font-black text-rose-900 text-sm">कडक इशारा: फॅक्टरी डेटा रिसेट</h2>
@@ -3950,6 +3950,7 @@ export function MasterEntriesPage() {
               </div>
             </div>
           )}
+        </div>
       )}
     </div>
   );
