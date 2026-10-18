@@ -29,9 +29,6 @@ import {
   Patient,
   getCurrentUserSession,
   syncPatientsFromCloud,
-  syncTreatmentPlansFromCloud,
-  upsertTreatmentPlanToCloud,
-  deleteTreatmentPlanFromCloud,
   EpisodeRecord,
   getActiveEpisodeId,
   setActiveEpisodeId,
@@ -284,7 +281,6 @@ function TreatmentPlanClientOnly() {
       return [];
     }
   });
-
   const [consultantsList, setConsultantsList] = useState<ConsultantDoctorProfile[]>(() => getLocalConsultantsDirectory());
   const [treatmentPlans, setTreatmentPlans] = useState<LocalTreatmentPlanRecord[]>(() => {
     try {
@@ -307,14 +303,12 @@ function TreatmentPlanClientOnly() {
       return DEFAULT_PROCEDURES;
     }
   });
-
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [viewingPlan, setViewingPlan] = useState<LocalTreatmentPlanRecord | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
-
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     try {
       return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
@@ -323,17 +317,14 @@ function TreatmentPlanClientOnly() {
     }
   });
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => getActiveEpisodeId());
-
   const [procedureRows, setProcedureRows] = useState<LocalProcedureRow[]>([
     { id: "proc_init", toothNo: "", procedure: "", cost: 0 },
   ]);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
-
   const [patientPreferredRows, setPatientPreferredRows] = useState<LocalProcedureRow[]>([
     { id: "pref_init", toothNo: "", procedure: "", cost: 0 },
   ]);
   const [patientPreferredDiscount, setPatientPreferredDiscount] = useState<number>(0);
-
   const [isConsultantCase, setIsConsultantCase] = useState(false);
   const [consultantDoctorName, setConsultantDoctorName] = useState("Consultant - Oral Surgeon");
   const [consultantPayoutType, setConsultantPayoutType] = useState<"percentage" | "fixed">("percentage");
@@ -341,12 +332,10 @@ function TreatmentPlanClientOnly() {
   const [consultantFixedFee, setConsultantFixedFee] = useState<number>(0);
   const [caseLabCost, setCaseLabCost] = useState<number>(0);
   const [caseMaterialCost, setCaseMaterialCost] = useState<number>(0);
-
   const [activeDropdownRowId, setActiveDropdownRowId] = useState<string | null>(null);
   const [activePrefDropdownRowId, setActivePrefDropdownRowId] = useState<string | null>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const prefContainerRef = useRef<HTMLDivElement>(null);
-
   const [toothModalTargetRowId, setToothModalTargetRowId] = useState<string | null>(null);
   const [toothModalIsPreferred, setToothModalIsPreferred] = useState<boolean>(false);
 
@@ -507,16 +496,14 @@ function TreatmentPlanClientOnly() {
         setEpisodes(updatedEps);
         try {
           localStorage.setItem("clinic_episodes_data", JSON.stringify(updatedEps));
-          if (typeof upsertTreatmentPlanToCloud === "function") {
-            supabase.from("episodes").upsert({
-              id: new1stVisitEp.id,
-              patient_id: patIdToUse || pId,
-              patient_name: new1stVisitEp.patientName,
-              chief_complaint: new1stVisitEp.chiefComplaint,
-              start_date: new1stVisitEp.startDate,
-              status: "Active"
-            }).then();
-          }
+          supabase.from("episodes").upsert({
+            id: new1stVisitEp.id,
+            patient_id: patIdToUse || pId,
+            patient_name: new1stVisitEp.patientName,
+            chief_complaint: new1stVisitEp.chiefComplaint,
+            start_date: new1stVisitEp.startDate,
+            status: "Active"
+          }).then();
         } catch { }
         activeEp = new1stVisitEp;
       }
@@ -561,11 +548,9 @@ function TreatmentPlanClientOnly() {
         const cloudEps = await syncEpisodesFromCloud().catch(() => []);
         setEpisodes(cloudEps || []);
 
-        // १. आधी स्थानिक (Local) डेटा वाचणे
         const localRaw = localStorage.getItem(TREATMENT_PLANS_KEY);
         const localList: LocalTreatmentPlanRecord[] = localRaw ? JSON.parse(localRaw) : [];
 
-        // २. सुप्राबेसवरून डेटा आणणे
         const { data: tPlans, error } = await supabase
           .from("treatment_plans")
           .select("*")
@@ -574,7 +559,9 @@ function TreatmentPlanClientOnly() {
         if (!error && Array.isArray(tPlans)) {
           const cloudList: LocalTreatmentPlanRecord[] = tPlans.map((p: any) => {
             const rawProcs = Array.isArray(p.procedures) ? p.procedures : (Array.isArray(p.items) ? p.items : []);
-            const rawPref = Array.isArray(p.patient_preferred_procedures) ? p.patient_preferred_procedures : (Array.isArray(p.patientPreferredProcedures) ? p.patientPreferredProcedures : rawProcs);
+            const rawPref = Array.isArray(p.patient_preferred_procedures)
+              ? p.patient_preferred_procedures
+              : (Array.isArray(p.patientPreferredProcedures) ? p.patientPreferredProcedures : rawProcs);
             return {
               id: String(p.id),
               episodeId: p.episode_id || p.episodeId || undefined,
@@ -593,10 +580,9 @@ function TreatmentPlanClientOnly() {
             };
           });
 
-          // ३. लोकल आणि क्लाउडचे युनियन (स्थानिक नवीन डेटाला सर्वोच्च प्राधान्य)
           const planMap = new Map<string, LocalTreatmentPlanRecord>();
           cloudList.forEach((cp) => planMap.set(cp.id, cp));
-          localList.forEach((lp) => planMap.set(lp.id, lp)); // लोकल ओव्हरराईट होणार नाही
+          localList.forEach((lp) => planMap.set(lp.id, lp));
 
           const combined = Array.from(planMap.values()).sort(
             (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
@@ -606,49 +592,6 @@ function TreatmentPlanClientOnly() {
           localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(combined));
         } else if (localList.length > 0) {
           setTreatmentPlans(localList);
-        }
-      } catch (e) {
-        console.error("Cloud sync error in treatment plan:", e);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadFromCloud();
-  }, []);
-          const formatted: LocalTreatmentPlanRecord[] = tPlans.map((p: any) => {
-            const rawPref = p.patient_preferred_procedures || p.patientPreferredProcedures;
-            const prefProcs = Array.isArray(rawPref) && rawPref.length > 0 ? rawPref : p.procedures || p.items || [];
-            return {
-              id: String(p.id),
-              episodeId: p.episode_id || p.episodeId || undefined,
-              patientId: String(p.patient_id || p.patientId || ""),
-              patientName: p.patient_name || p.patientName || "",
-              registrationId: p.registration_id || p.registrationId || "",
-              date: String(p.date || ""),
-              procedures: Array.isArray(p.procedures) ? p.procedures : (Array.isArray(p.items) ? p.items : []),
-              estimatedTotal: Number(p.estimated_total ?? p.estimatedTotal ?? 0),
-              discount: Number(p.discount ?? 0),
-              finalTreatmentCost: Number(p.final_treatment_cost ?? p.finalTreatmentCost ?? 0),
-              patientPreferredProcedures: prefProcs,
-              patientPreferredEstimatedTotal: Number(p.patient_preferred_estimated_total ?? p.patientPreferredEstimatedTotal ?? p.estimated_total ?? 0),
-              patientPreferredDiscount: Number(p.patient_preferred_discount ?? p.patientPreferredDiscount ?? p.discount ?? 0),
-              patientPreferredFinalCost: Number(p.patient_preferred_final_cost ?? p.patientPreferredFinalCost ?? p.final_treatment_cost ?? 0),
-            };
-          });
-
-          // लोकल आणि क्लाउड डेटा सुरक्षितपणे मर्ज करणे (जेणेकरून स्थानिक फ्रेश डेटा गहाळ होणार नाही)
-          const localSavedRaw = localStorage.getItem(TREATMENT_PLANS_KEY);
-          const localSaved: LocalTreatmentPlanRecord[] = localSavedRaw ? JSON.parse(localSavedRaw) : [];
-          const mergedMap = new Map<string, LocalTreatmentPlanRecord>();
-          formatted.forEach((item) => mergedMap.set(item.id, item));
-          localSaved.forEach((item) => mergedMap.set(item.id, item)); // लोकल डेटाला प्राधान्य
-
-          const finalMergedList = Array.from(mergedMap.values()).sort(
-            (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
-          );
-
-          setTreatmentPlans(finalMergedList);
-          localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(finalMergedList));
         }
       } catch (e) {
         console.error("Cloud sync error in treatment plan:", e);
@@ -722,7 +665,7 @@ function TreatmentPlanClientOnly() {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
       }
       if (!activeEp) {
-        const patObj = patients.find((p) => String(p.id) === String(patId));
+        const patObj = patients.find((p) => String(p.id) === String(pId));
         const new1stVisitEp: EpisodeRecord = {
           id: `ep_1st_${Date.now()}`,
           patientId: patId,
@@ -735,16 +678,14 @@ function TreatmentPlanClientOnly() {
         setEpisodes(updatedEps);
         try {
           localStorage.setItem("clinic_episodes_data", JSON.stringify(updatedEps));
-          if (typeof upsertTreatmentPlanToCloud === "function") {
-            supabase.from("episodes").upsert({
-              id: new1stVisitEp.id,
-              patient_id: patId,
-              patient_name: new1stVisitEp.patientName,
-              chief_complaint: new1stVisitEp.chiefComplaint,
-              start_date: new1stVisitEp.startDate,
-              status: "Active"
-            }).then();
-          }
+          supabase.from("episodes").upsert({
+            id: new1stVisitEp.id,
+            patient_id: patId,
+            patient_name: new1stVisitEp.patientName,
+            chief_complaint: new1stVisitEp.chiefComplaint,
+            start_date: new1stVisitEp.startDate,
+            status: "Active"
+          }).then();
         } catch { }
         activeEp = new1stVisitEp;
       }
@@ -767,11 +708,13 @@ function TreatmentPlanClientOnly() {
       { id: `proc_${Date.now()}_${procedureRows.length + 1}`, toothNo: "", procedure: "", cost: 0 },
     ]);
   };
+
   const handleRemoveRow = (id: string) => {
     if (procedureRows.length > 1) {
       setProcedureRows(procedureRows.filter((r) => r.id !== id));
     }
   };
+
   const handleProcedureChange = (id: string, text: string) => {
     const safeText = text || "";
     const matched = proceduresMaster.find(
@@ -783,6 +726,7 @@ function TreatmentPlanClientOnly() {
       )
     );
   };
+
   const handleProcedureSelect = (id: string, item: { name: string; cost: number }) => {
     setProcedureRows(
       procedureRows.map((r) =>
@@ -791,12 +735,14 @@ function TreatmentPlanClientOnly() {
     );
     setActiveDropdownRowId(null);
   };
+
   const handleCostChange = (id: string, rawVal: string) => {
     const parsed = rawVal === "" ? 0 : Number(rawVal.replace(/^0+/, "") || 0);
     setProcedureRows(
       procedureRows.map((r) => (r.id === id ? { ...r, cost: parsed } : r))
     );
   };
+
   const handleToothNoChange = (id: string, toothNo: string) => {
     setProcedureRows(
       procedureRows.map((r) => (r.id === id ? { ...r, toothNo } : r))
@@ -809,11 +755,13 @@ function TreatmentPlanClientOnly() {
       { id: `pref_${Date.now()}_${patientPreferredRows.length + 1}`, toothNo: "", procedure: "", cost: 0 },
     ]);
   };
+
   const handleRemovePrefRow = (id: string) => {
     if (patientPreferredRows.length > 1) {
       setPatientPreferredRows(patientPreferredRows.filter((r) => r.id !== id));
     }
   };
+
   const handlePrefProcedureChange = (id: string, text: string) => {
     const safeText = text || "";
     const matched = proceduresMaster.find(
@@ -825,6 +773,7 @@ function TreatmentPlanClientOnly() {
       )
     );
   };
+
   const handlePrefProcedureSelect = (id: string, item: { name: string; cost: number }) => {
     setPatientPreferredRows(
       patientPreferredRows.map((r) =>
@@ -833,12 +782,14 @@ function TreatmentPlanClientOnly() {
     );
     setActivePrefDropdownRowId(null);
   };
+
   const handlePrefCostChange = (id: string, rawVal: string) => {
     const parsed = rawVal === "" ? 0 : Number(rawVal.replace(/^0+/, "") || 0);
     setPatientPreferredRows(
       patientPreferredRows.map((r) => (r.id === id ? { ...r, cost: parsed } : r))
     );
   };
+
   const handlePrefToothNoChange = (id: string, toothNo: string) => {
     setPatientPreferredRows(
       patientPreferredRows.map((r) => (r.id === id ? { ...r, toothNo } : r))
@@ -898,20 +849,7 @@ function TreatmentPlanClientOnly() {
         patientPreferredDiscount: patientPreferredDiscount,
         patientPreferredFinalCost: preferredFinalCost,
       };
-      let updatedList: LocalTreatmentPlanRecord[];
-      if (editingPlanId) {
-        updatedList = treatmentPlans.map((tp) => (tp.id === editingPlanId ? newPlan : tp));
-      } else {
-        // जर आजचा आधीच प्लॅन असेल तर तो रिप्लेस करणे, अन्यथा नवीन जोडणे
-        const existsIdx = treatmentPlans.findIndex((tp) => tp.id === planId || (String(tp.patientId) === String(patId) && tp.date === todayIso));
-        if (existsIdx >= 0) {
-          updatedList = treatmentPlans.map((tp, i) => (i === existsIdx ? newPlan : tp));
-        } else {
-          updatedList = [newPlan, ...treatmentPlans];
-        }
-      }
-      setTreatmentPlans(updatedList);
-      localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
+
       let updatedList: LocalTreatmentPlanRecord[];
       const existingIdx = treatmentPlans.findIndex((tp) => tp.id === planId);
       if (existingIdx >= 0) {
@@ -921,15 +859,12 @@ function TreatmentPlanClientOnly() {
       }
 
       setTreatmentPlans(updatedList);
-      // १. दोन्ही स्टोरेज कीजमध्ये सेव्ह करणे जेणेकरून बिलिंगला हमखास मिळेल
       localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
       localStorage.setItem("clinic_treatment_plans", JSON.stringify(updatedList));
 
-      // २. इतर मॉड्यूल्सना (उदा. Billing) तात्काळ अपडेट कळवणे
       window.dispatchEvent(new Event("storage"));
       window.dispatchEvent(new Event("clinic_treatment_plans_updated"));
 
-      // सुप्राबेस क्लाउड सिंक (Fallback सह, जेणेकरून स्कीमा विसंगतीमुळे सेव्ह फेल होणार नाही)
       try {
         const payload: any = {
           id: planId,
@@ -952,7 +887,6 @@ function TreatmentPlanClientOnly() {
 
         const { error: upsertErr } = await supabase.from("treatment_plans").upsert(payload);
         if (upsertErr) {
-          // जर नवीन कॉलम्समुळे एरर आली तर बेसिक कॉलम्ससह सेव्ह करणे
           await supabase.from("treatment_plans").upsert({
             id: planId,
             episode_id: currentEpisodeId || null,
@@ -969,7 +903,7 @@ function TreatmentPlanClientOnly() {
           });
         }
       } catch (cloudErr) {
-        console.warn("Cloud treatment plan sync background fallback:", cloudErr);
+        console.warn("Cloud sync fallback:", cloudErr);
       }
 
       const effectiveTreatmentCharge = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
@@ -1055,7 +989,6 @@ function TreatmentPlanClientOnly() {
 
   const activeEp = episodes.find((e) => e.id === currentEpisodeId);
   const isHistoricalReadOnly = activeEp?.status === "Closed" || (editingPlanId && !currentEpisodeId);
-
   return (
     <div className="space-y-6 font-sans text-xs">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
@@ -1124,7 +1057,6 @@ function TreatmentPlanClientOnly() {
                 </tr>
               ) : (
                 filteredPlans.map((plan, idx) => {
-                  // १. मजबूत पेशंट मॅचिंग (ID किंवा Reg ID दोन्ही तपासेल)
                   const targetPatientKey = plan.patientId || (plan as any).patient_id || plan.registrationId || (plan as any).registration_id;
                   const pat = findPatientMatch(patients, targetPatientKey) || patients.find((p) => String(p.id) === String(targetPatientKey) || String(p.registrationId) === String(targetPatientKey));
 
@@ -1133,7 +1065,6 @@ function TreatmentPlanClientOnly() {
                     ? plan.patientPreferredProcedures 
                     : planProcs;
 
-                  // २. अचूक रकमांची गणना (Blank राहणार नाही, प्रत्यक्ष प्रोसिजर्सची बेरीज करेल)
                   const fallbackEstimated = planProcs.reduce((s: number, r: any) => s + (Number(r?.cost || r?.charges) || 0), 0);
                   const displayEstTotal = Number(plan.estimatedTotal ?? (plan as any).estimated_total ?? fallbackEstimated) || 0;
 
@@ -1212,7 +1143,6 @@ function TreatmentPlanClientOnly() {
                           ₹{displayAcceptedCost}
                         </span>
                       </td>
-                      
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingPlan(plan)}
@@ -1504,7 +1434,6 @@ function TreatmentPlanClientOnly() {
                     </tbody>
                   </table>
                 </div>
-
                 <div className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2 bg-slate-50 rounded-xl border border-slate-200 text-xs">
                   <div>
                     <span className="text-slate-500 font-bold uppercase text-[10px] mr-1.5">Proposed Total:</span>
@@ -1884,7 +1813,6 @@ function TreatmentPlanClientOnly() {
         </div>
       )}
 
-      {/* PRINTABLE SLIP / VIEW MODAL */}
       {viewingPlan && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 print:relative print:inset-auto print:bg-transparent print:p-0 print:block">
           <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 max-h-[90vh] overflow-y-auto text-xs font-sans print:border-none print:shadow-none print:p-0 print:max-h-none print:overflow-visible print:w-full">
@@ -1901,13 +1829,13 @@ function TreatmentPlanClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
-
             <div
               id="printable-slip-wrapper"
               className="bg-white p-2 sm:p-4 space-y-3 print:p-0 print:border-none"
             >
               {(() => {
-                const pat = patients.find((p) => String(p.id) === String(viewingPlan.patientId));
+                const targetPatientKey = viewingPlan.patientId || (viewingPlan as any).patient_id || viewingPlan.registrationId;
+                const pat = findPatientMatch(patients, targetPatientKey) || patients.find((p) => String(p.id) === String(targetPatientKey));
                 return (
                   <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
                     <ClinicLetterhead
@@ -1920,15 +1848,11 @@ function TreatmentPlanClientOnly() {
                       issueDate={viewingPlan.date}
                       episodeId={viewingPlan.episodeId}
                     />
-
-                    {/* Standardized 2-Line Header Matching Clinical Records & Workdone */}
                     <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
                       <span>TREATMENT PLAN &amp; COST ESTIMATION SLIP</span>
                       <span className="font-mono font-bold">DATE: {viewingPlan.date}</span>
                     </div>
-
                     <div className="space-y-4 pt-1">
-                      {/* 1. Proposed Clinical Recommendation */}
                       <div className="space-y-1.5">
                         <span className="font-black text-[10.5px] text-slate-900 uppercase tracking-wider block">
                           1. Proposed Clinical Recommendation Matrix
@@ -1958,7 +1882,6 @@ function TreatmentPlanClientOnly() {
                         </table>
                       </div>
 
-                      {/* 2. Patient Preferred & Accepted Treatment */}
                       <div className="space-y-1.5 pt-2">
                         <span className="font-black text-[10.5px] text-slate-900 uppercase tracking-wider block">
                           2. Patient Preferred &amp; Accepted Treatment Schedule
@@ -1988,7 +1911,6 @@ function TreatmentPlanClientOnly() {
                         </table>
                       </div>
 
-                      {/* Summary Cost Statement */}
                       <div className="mt-3 flex justify-end">
                         <div className="w-64 border border-slate-400 text-[11px]">
                           <div className="flex justify-between p-1.5 border-b border-slate-300 font-bold">
@@ -2015,7 +1937,6 @@ function TreatmentPlanClientOnly() {
                       </div>
                     </div>
 
-                    {/* Patient & Doctor Signatures */}
                     <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
                       <div className="text-left">
                         <div className="h-10 border-b border-slate-400 w-40 mb-1" />
@@ -2036,7 +1957,6 @@ function TreatmentPlanClientOnly() {
                 );
               })()}
             </div>
-
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 no-print mt-4">
               <button
                 type="button"
