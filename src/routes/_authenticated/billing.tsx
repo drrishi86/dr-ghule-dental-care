@@ -940,6 +940,26 @@ function BillingClientOnly() {
       (p) => String(p.id) === String(bill.patientId) || 
              (bill.registrationId && String(p.registrationId) === String(bill.registrationId))
     );
+    const actualDue = Number(bill.balanceDue ?? (bill as any).outstanding_balance ?? 0);
+    if (!targetPat) {
+      targetPat = {
+        id: bill.patientId || `pat_${Date.now()}`,
+        name: bill.patientName || "Patient",
+        registrationId: bill.registrationId || "—",
+        mobile: (bill as any).mobile || "",
+        outstandingBalance: actualDue,
+      } as Patient;
+    } else {
+      targetPat = {
+        ...targetPat,
+        outstandingBalance: actualDue,
+      };
+    }
+    setActivePatientId(targetPat.id);
+    try { localStorage.setItem("clinic_active_patient_id", targetPat.id); } catch { }
+    setUniversalWaPatient(targetPat);
+    setIsUniversalWaOpen(true);
+  };
     if (!targetPat) {
       targetPat = {
         id: bill.patientId || `pat_${Date.now()}`,
@@ -1476,16 +1496,38 @@ function BillingClientOnly() {
                                 (p) => String(p.id) === String(bill.patientId) || 
                                        (bill.registrationId && String(p.registrationId) === String(bill.registrationId))
                               );
+                              
+                              // Billing ledger madhil actual calculated balance due (₹4700) ghene
+                              const actualCurrentDue = Number(currentBalance > 0 ? currentBalance : (bill.balanceDue ?? 0));
+
                               if (!targetPat) {
                                 targetPat = {
                                   id: bill.patientId || `pat_${Date.now()}`,
                                   name: bill.patientName || "Patient",
                                   registrationId: bill.registrationId || "—",
                                   mobile: (bill as any).mobile || "",
+                                  outstandingBalance: actualCurrentDue,
+                                  totalCharges: billTot,
+                                  totalPaid: totalActuallyPaid,
                                 } as Patient;
+                              } else {
+                                // Existing patient profile madhe actual ledger dues update karne
+                                targetPat = {
+                                  ...targetPat,
+                                  outstandingBalance: actualCurrentDue,
+                                  totalCharges: billTot,
+                                  totalPaid: totalActuallyPaid,
+                                };
                               }
+
                               setActivePatientId(targetPat.id);
-                              localStorage.setItem("clinic_active_patient_id", targetPat.id);
+                              try {
+                                localStorage.setItem("clinic_active_patient_id", targetPat.id);
+                                // Patients list madhe sudha fresh outstanding balance reflect karne
+                                const updatedPts = safePatients.map((p) => p.id === targetPat.id ? targetPat : p);
+                                localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts));
+                              } catch { }
+
                               setUniversalWaPatient(targetPat);
                               setIsUniversalWaOpen(true);
                             }}
