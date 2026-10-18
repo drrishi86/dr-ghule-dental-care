@@ -935,35 +935,23 @@ function BillingClientOnly() {
 
   const sendInvoiceWhatsApp = (bill: BillRecord) => {
     if (!bill) return;
-    const pat = Array.isArray(patients)
-      ? patients.find((p) => p && String(p.id) === String(bill.patientId))
-      : undefined;
-    const cleanPhone = (pat?.mobile || "").replace(/\D/g, "");
-    const dueAmount = Number(bill.balanceDue ?? (bill as any).outstanding_balance ?? 0);
-    const isSettled = dueAmount <= 0;
-    const itemsList = Array.isArray(bill.items) && bill.items.length > 0
-      ? bill.items.filter(Boolean).map((it: any) => `  • ${it.treatmentName || it.treatment}${it.phase && it.phase !== "Full Package" ? ` [${it.phase}]` : ""}: ₹${it.cost || it.charges}`).join("\n") + "\n"
-      : "";
-    const iopaString = bill.iopaFee ? `• IOPA Radiographs: ₹${bill.iopaFee}\n` : "";
-    const dateStr = bill.date || new Date().toLocaleDateString("en-IN");
-    const billNum = bill.billNo || (bill as any).bill_no || "—";
-    const patName = pat?.name || bill.patientName || "Patient";
-    const regId = pat?.registrationId || bill.registrationId || "—";
-    let message = "";
-    if (isSettled) {
-      message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*OFFICIAL DENTAL TREATMENT RECEIPT*\nDate: ${dateStr} · Receipt/Bill: ${billNum}\n---------------------------------------\n👤 *Patient:* ${patName} (Reg ID: ${regId})\n\n*SERVICES RENDERED:*\n- Consultation & Oral Exam: ₹${bill.consultationFee ?? 200}\n${iopaString}${itemsList}---------------------------------------\n💵 *Total Billed Value:* ₹${bill.totalAmount || 0}\n✅ *Amount Paid (Settled):* ₹${bill.paidAmount || 0}\n🎉 *Balance Due:* ₹0 (Fully Settled)\n---------------------------------------\n_Exempted from GST under Healthcare Services (SAC 999312)._\n📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
-    } else {
-      const upiLink = `upi://pay?pa=${encodeURIComponent(CLINIC_UPI_ID)}&pn=${encodeURIComponent(CLINIC_NAME_UPI)}&am=${dueAmount}&cu=INR&tn=${encodeURIComponent(`${regId}-${billNum}`)}`;
-      message = `*Dr. Ghule Dental Care & Root Canal Centre*\n*TREATMENT BILL & PAYMENT INVOICE*\nDate: ${dateStr} · Bill No: ${billNum}\n---------------------------------------\n👤 *Patient:* ${patName} (Reg ID: ${regId})\n\n*TREATMENTS / VISITS:*\n- Consultation: ₹${bill.consultationFee ?? 200}\n${iopaString}${itemsList}---------------------------------------\n💵 *Total Treatment Cost:* ₹${bill.totalAmount || 0}\n💳 *Amount Received to Date:* ₹${bill.paidAmount || 0}\n⏳ *Outstanding Balance:* ₹${dueAmount}\n---------------------------------------\n📲 *Pay Instantly via UPI / GPay / PhonePe:*\n${upiLink}\n(UPI ID: ${CLINIC_UPI_ID})\n\n_Thank you for choosing Dr. Ghule Dental Care!_\n📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333`;
+    const safePatients = Array.isArray(patients) ? patients.filter(Boolean) : [];
+    let targetPat = safePatients.find(
+      (p) => String(p.id) === String(bill.patientId) || 
+             (bill.registrationId && String(p.registrationId) === String(bill.registrationId))
+    );
+    if (!targetPat) {
+      targetPat = {
+        id: bill.patientId || `pat_${Date.now()}`,
+        name: bill.patientName || "Patient",
+        registrationId: bill.registrationId || "—",
+        mobile: (bill as any).mobile || "",
+      } as Patient;
     }
-    const waUrl = cleanPhone.length === 10
-      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(message)}`
-      : `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
-    window.open(waUrl, "_blank", "noopener,noreferrer");
-    if (bill?.billNo) {
-      recordWhatsAppDispatch(bill.billNo);
-      syncCentralWhatsAppDispatch(bill.patientId, isSettled ? "cleared_receipt" : "due_reminder");
-    }
+    setActivePatientId(targetPat.id);
+    try { localStorage.setItem("clinic_active_patient_id", targetPat.id); } catch { }
+    setUniversalWaPatient(targetPat);
+    setIsUniversalWaOpen(true);
   };
 
   const handleSaveBill = async (action: "save" | "print" | "whatsapp" = "save") => {
@@ -1131,9 +1119,7 @@ function BillingClientOnly() {
         } else if (action === "print") {
           setViewingBill(billRecord);
         } else {
-          if (confirm("Bill saved successfully! Open WhatsApp to send receipt & UPI link?")) {
-            sendInvoiceWhatsApp(billRecord);
-          }
+          sendInvoiceWhatsApp(billRecord);
         }
       }
     } catch (e) {
