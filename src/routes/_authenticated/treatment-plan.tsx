@@ -1146,12 +1146,7 @@ function TreatmentPlanClientOnly() {
                           ₹{displayAcceptedCost}
                         </span>
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-right text-slate-600 font-medium">₹{plan.estimatedTotal}</td>
-                      <td className="px-4 py-3.5 font-mono font-bold text-right text-emerald-700">
-                        <span className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                          ₹{acceptedCost}
-                        </span>
-                      </td>
+                      
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
                         <ActionSuiteButtons
                           onView={() => setViewingPlan(plan)}
