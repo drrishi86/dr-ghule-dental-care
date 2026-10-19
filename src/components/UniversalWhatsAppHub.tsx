@@ -92,11 +92,7 @@ export const generateClinicWhatsAppMessage = (
       return `*${CLINIC_NAME}*\n*DIGITAL MEDICAL PRESCRIPTION (Rx)*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${rxContent}---------------------------------------\n⚠️ *Instructions:*\n- Do not skip doses.\n- In case of allergy or discomfort, call immediately.\n📞 Clinic Helpdesk: ${CLINIC_PHONE}`;
 
     case "treatment_plan_summary":
-      const planProcs = extraData?.planDetails
-        ? `\n*Recommended Procedures:*\n${extraData.planDetails}\n`
-        : `\n*Comprehensive Dental Treatment Plan generated.*\n`;
-      const estCost = extraData?.totalEstimate ? `\n💵 *Estimated Payable:* ₹${extraData.totalEstimate.toLocaleString("en-IN")}\n` : "";
-      return `*${CLINIC_NAME}*\n*TREATMENT ESTIMATE & CLINICAL PLAN*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${planProcs}${estCost}---------------------------------------\nPhase-wise sequencing ensures pain-free and lasting dental restoration.\n📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*TREATMENT ESTIMATE & CLINICAL PLAN*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n\n${extraData?.planDetails || ""}\n---------------------------------------\nPhase-wise sequencing ensures pain-free and lasting dental restoration.\n📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
 
     case "exam_diagnosis":
       const complaint = extraData?.chiefComplaint ? `\n🔍 *Chief Complaint / Evaluation:*\n${extraData.chiefComplaint}\n` : "";
@@ -148,13 +144,28 @@ export const directLaunchClinicWhatsApp = (
     alert("रुग्णाचा मोबाईल नंबर उपलब्ध नाही.");
     return false;
   }
-  const cleanMobile = patient.mobile.replace(/\D/g, "").slice(-10);
-  const rawMessage = extraData?.customMessage || generateClinicWhatsAppMessage(patient, typeKey, extraData);
-  if (!rawMessage) return false;
+
+  // १० अंकी स्वच्छ मोबाईल नंबर काढणे
+  const rawDigits = String(patient.mobile).replace(/\D/g, "");
+  const cleanMobile = rawDigits.length > 10 ? rawDigits.slice(-10) : rawDigits;
+
+  if (cleanMobile.length !== 10) {
+    alert(`अवैध मोबाईल नंबर (${patient.mobile}). कृपया १० अंकी नंबर तपासा.`);
+    return false;
+  }
+
+  // मेसेज तयार करणे
+  let rawMessage = extraData?.customMessage || generateClinicWhatsAppMessage(patient, typeKey, extraData);
+  
+  // मेसेज रिकामा राहू नये म्हणून फॉलबॅक
+  if (!rawMessage || !rawMessage.trim()) {
+    rawMessage = `*${CLINIC_NAME}*\n\nNamaste ${patient.name},\nYour clinical details and treatment updates have been recorded. Thank you!\n📞 ${CLINIC_PHONE}`;
+  }
 
   const encoded = encodeURIComponent(rawMessage.trim());
   const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
 
+  // १. हबमध्ये ऑटो-नोंद करणे
   try {
     const saved = localStorage.getItem("clinic_wa_dispatch_records");
     const history: Record<string, string> = saved ? JSON.parse(saved) : {};
@@ -165,7 +176,13 @@ export const directLaunchClinicWhatsApp = (
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
   } catch { }
 
-  window.open(waUrl, "_blank", "noopener,noreferrer");
+  // २. ब्राऊझर पॉप-अप ब्लॉकर बायपास करून थेट उघडणे
+  const newWin = window.open(waUrl, "_blank", "noopener,noreferrer");
+  if (!newWin || newWin.closed || typeof newWin.closed === "undefined") {
+    // जर ब्राउझरने नवीन टॅब ब्लॉक केली, तर त्याच टॅबमध्ये किंवा लोकेशनने उघडणे
+    window.location.href = waUrl;
+  }
+
   return true;
 };
 
