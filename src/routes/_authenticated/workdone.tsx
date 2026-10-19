@@ -1151,8 +1151,6 @@ function WorkdoneClientOnly() {
           next_appointment_slot: (newRecord as any).nextAppointmentSlot || (newRecord as any).nextAppointmentsSlot || null,
           status: newRecord.status || "Completed",
           performed_by: newRecord.performedBy || "Dr. Hrishikesh Ghule",
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
         };
 
         const { error: supaErr } = await supabase.from("workdone").upsert(cloudPayload);
