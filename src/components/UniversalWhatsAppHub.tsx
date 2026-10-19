@@ -39,6 +39,16 @@ export interface ClinicalDispatchExtraData {
   chiefComplaint?: string | undefined;
   consentType?: string | undefined;
   customMessage?: string | undefined;
+  consultationFee?: number | undefined;
+  iopaCharges?: number | undefined;
+  discount?: number | undefined;
+  treatmentCharges?: number | undefined;
+  totalBill?: number | undefined;
+  amountPaid?: number | undefined;
+  balanceDue?: number | undefined;
+  billNo?: string | undefined;
+  date?: string | undefined;
+  treatmentListText?: string | undefined;
 }
 
 // मास्टर मेसेज जनरेटर (सर्व मॉड्यूल्स आणि सेंट्रल हबसाठी अधिकृत स्रोत)
@@ -77,19 +87,72 @@ export const generateClinicWhatsAppMessage = (
     case "appt_cancelled":
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour appointment has been cancelled. To reschedule, please call 9067801333. Thank you!`;
 
-    // ३. बिलिंग व फायनान्स
+    // ३. बिलिंग व फायनान्स (संपूर्ण हिशोब व डिस्काउंटसह)
+    case "billing_invoice": {
+      const consultFee = Number(extraData?.consultationFee ?? (patient as any)?.consultationFee ?? 0);
+      const iopaFee = Number(extraData?.iopaCharges ?? (patient as any)?.iopaCharges ?? 0);
+      const discountVal = Number(extraData?.discount ?? (extraData as any)?.concession ?? 0);
+      const treatmentsCost = Number(extraData?.treatmentCharges ?? (patient as any)?.treatmentCharges ?? 0);
+
+      const billNo = extraData?.billNo || "BILL-TODAY";
+      const billDate = extraData?.date || new Date().toISOString().split("T")[0];
+
+      // सर्व शुल्कांची गोळाबेरीज
+      const subTotal = consultFee + iopaFee + treatmentsCost;
+      const finalPayable = Number(extraData?.totalBill ?? (patient as any)?.totalCharges ?? Math.max(0, subTotal - discountVal));
+      const amountPaid = Number(extraData?.amountPaid ?? (patient as any)?.totalPaid ?? 0);
+      const balanceDue = Number(extraData?.balanceDue ?? (patient as any)?.outstandingBalance ?? Math.max(0, finalPayable - amountPaid));
+
+      // उपचार व इतर शुल्कांची यादी
+      let itemsBreakdown = "";
+      if (consultFee > 0) itemsBreakdown += `• Consultation Fee: ₹${consultFee.toLocaleString("en-IN")}\n`;
+      if (iopaFee > 0) itemsBreakdown += `• IOPA Radiograph Fee: ₹${iopaFee.toLocaleString("en-IN")}\n`;
+      if (extraData?.treatmentListText) {
+        itemsBreakdown += `${extraData.treatmentListText}\n`;
+      } else if (treatmentsCost > 0) {
+        itemsBreakdown += `• Dental Procedures / Treatment: ₹${treatmentsCost.toLocaleString("en-IN")}\n`;
+      }
+
+      // आर्थिक तपशील (Subtotal, Discount आणि Final)
+      let financeSection = `💵 *Subtotal Amount:* ₹${subTotal.toLocaleString("en-IN")}\n`;
+      if (discountVal > 0) {
+        financeSection += `🎁 *Special Clinic Discount:* -₹${discountVal.toLocaleString("en-IN")}\n`;
+      }
+      financeSection += `💰 *Final Treatment Cost:* ₹${finalPayable.toLocaleString("en-IN")}\n`;
+      financeSection += `💳 *Amount Received to Date:* ₹${amountPaid.toLocaleString("en-IN")}\n`;
+      financeSection += `⏳ *Outstanding Balance Due:* ₹${balanceDue.toLocaleString("en-IN")}`;
+
+      return `*${CLINIC_NAME}*
+*TREATMENT BILL & PAYMENT INVOICE*
+Date: ${billDate} · Bill No: ${billNo}
+---------------------------------------
+👤 *Patient:* ${name} (Reg ID: ${regId})
+
+*FEES & TREATMENTS BREAKDOWN:*
+${itemsBreakdown.trim()}
+---------------------------------------
+${financeSection}
+---------------------------------------
+📲 *Pay Instantly via UPI / GPay / PhonePe:*
+upi://pay?pa=${UPI_ID}&pn=Dr%20Ghule%20Dental%20Care&am=${balanceDue}&cu=INR&tn=${regId}-${billNo}
+(UPI ID: ${UPI_ID})
+
+_Thank you for choosing Dr. Ghule Dental Care!_
+📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
+    }
+
     case "due_reminder":
       return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\n💰 *Due Amount:* ₹${balance.toLocaleString("en-IN")}\n\n📲 *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${balance}&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
 
     case "cleared_receipt":
       return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\n✅ *Status:* Nil Balance (All Dues Cleared)\n🧾 *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;
 
-    // ४. क्लिनिकल डॉक्युमेंट्स, Rx व अहवाल (६ वा नवीन टॅब)
+    // ४. क्लिनिकल डॉक्युमेंट्स, Rx व अहवाल
     case "prescription_rx":
       const rxContent = extraData?.prescriptionDetails
         ? `\n📋 *Prescribed Medications:*\n${extraData.prescriptionDetails}\n`
         : `\n📋 *Prescription Advised:*\nPlease take medicines strictly as directed at meal times.\n`;
-      return `*${CLINIC_NAME}*\n*DIGITAL MEDICAL PRESCRIPTION (Rx)*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${rxContent}---------------------------------------\n⚠️ *Instructions:*\n- Do not skip doses.\n- In case of allergy or discomfort, call immediately.\n📞 Clinic Helpdesk: ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*DIGITAL MEDICAL PRESCRIPTION (Rx)*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${rxContent}---------------------------------------\n⚠️ *Instructions:*\nDo not skip doses.\nIn case of allergy or discomfort, call immediately.\n📞 Clinic Helpdesk: ${CLINIC_PHONE}`;
 
     case "treatment_plan_summary":
       return `*${CLINIC_NAME}*\n*TREATMENT ESTIMATE & CLINICAL PLAN*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n\n${extraData?.planDetails || ""}\n---------------------------------------\nPhase-wise sequencing ensures pain-free and lasting dental restoration.\n📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
@@ -100,7 +163,7 @@ export const generateClinicWhatsAppMessage = (
 
     case "workdone_summary":
       const workDetails = extraData?.treatmentName ? `\n🦷 *Procedure Performed:* ${extraData.treatmentName}\n` : "\n🦷 Dental clinical milestone recorded.\n";
-      return `*${CLINIC_NAME}*\n*TREATMENT SESSION & WORKDONE SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${workDetails}---------------------------------------\n✅ *Post-op Care:*\n- Avoid chewing hard foods for 2 hours.\n- Maintain soft diet and gentle brushing.\n📞 Queries & Support: ${CLINIC_PHONE}`;
+      return `*${CLINIC_NAME}*\n*TREATMENT SESSION & WORKDONE SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${workDetails}---------------------------------------\n✅ *Post-op Care:*\nAvoid chewing hard foods for 2 hours.\nMaintain soft diet and gentle brushing.\n📞 Queries & Support: ${CLINIC_PHONE}`;
 
     case "digital_consent_ack":
       const cType = extraData?.consentType ? ` for *${extraData.consentType}*` : "";
@@ -156,7 +219,7 @@ export const directLaunchClinicWhatsApp = (
 
   // मेसेज तयार करणे
   let rawMessage = extraData?.customMessage || generateClinicWhatsAppMessage(patient, typeKey, extraData);
-  
+
   // मेसेज रिकामा राहू नये म्हणून फॉलबॅक
   if (!rawMessage || !rawMessage.trim()) {
     rawMessage = `*${CLINIC_NAME}*\n\nNamaste ${patient.name},\nYour clinical details and treatment updates have been recorded. Thank you!\n📞 ${CLINIC_PHONE}`;
@@ -188,6 +251,7 @@ interface UniversalWhatsAppHubProps {
   patient?: Patient | null;
   defaultTab?: "onboarding" | "appointments" | "billing" | "clinical_dossier" | "retention" | "celebrations";
 }
+
 export function UniversalWhatsAppHub({
   isOpen,
   onClose,
@@ -287,6 +351,7 @@ export function UniversalWhatsAppHub({
       { key: "appt_cancelled", label: "Appointment Cancellation", desc: "Visit cancellation notification" },
     ],
     billing: [
+      { key: "billing_invoice", label: "Treatment Bill & Invoice", badge: "Complete Bill", desc: "Consultation, treatment, discount & final balance breakdown" },
       { key: "due_reminder", label: "Outstanding & UPI pay", badge: "Instant Pay", desc: "Outstanding balance with direct 1-tap UPI link" },
       { key: "cleared_receipt", label: "Payment Settled", desc: "Settled payment voucher with GST exemption tag" },
     ],
@@ -386,7 +451,7 @@ export function UniversalWhatsAppHub({
           </div>
         </div>
 
-        {/* UNIFORM VIEWPORT GRID - EXPANDED NO-SCROLL CANVAS */}
+        {/* UNIFORM VIEWPORT GRID */}
         <div className="p-6 bg-slate-50/50 min-h-[460px] max-h-[75vh] overflow-y-auto flex flex-col justify-start">
           {!currentPatient ? (
             <div className="text-center text-slate-400 text-xs font-medium py-16">
@@ -417,6 +482,8 @@ export function UniversalWhatsAppHub({
                                 ? "bg-pink-100 text-pink-900 border-pink-300" 
                                 : item.badge === "Daily Rx" || item.badge === "Clinical"
                                 ? "bg-blue-100 text-blue-900 border-blue-300"
+                                : item.badge === "Complete Bill"
+                                ? "bg-emerald-100 text-emerald-900 border-emerald-300"
                                 : "bg-amber-100 text-amber-900 border-amber-300"
                             }`}>
                               {item.badge}
