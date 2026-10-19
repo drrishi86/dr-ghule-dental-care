@@ -29,16 +29,16 @@ const GOOGLE_REVIEW_LINK = "https://g.page/r/CW1F6j0uKTYaEAE/review";
 const UPI_ID = "9067801333@okbizaxis";
 
 export interface ClinicalDispatchExtraData {
-  appointmentDate?: string;
-  appointmentTime?: string;
-  treatmentName?: string;
-  doctorName?: string;
-  prescriptionDetails?: string;
-  planDetails?: string;
-  totalEstimate?: number;
-  chiefComplaint?: string;
-  consentType?: string;
-  customMessage?: string;
+  appointmentDate?: string | undefined;
+  appointmentTime?: string | undefined;
+  treatmentName?: string | undefined;
+  doctorName?: string | undefined;
+  prescriptionDetails?: string | undefined;
+  planDetails?: string | undefined;
+  totalEstimate?: number | undefined;
+  chiefComplaint?: string | undefined;
+  consentType?: string | undefined;
+  customMessage?: string | undefined;
 }
 
 // मास्टर मेसेज जनरेटर (सर्व मॉड्यूल्स आणि सेंट्रल हबसाठी अधिकृत स्रोत)

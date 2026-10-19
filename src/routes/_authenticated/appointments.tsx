@@ -52,7 +52,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { FollowUpModal } from "@/components/FollowUpModal";
-import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/appointments")({
   component: AppointmentsPage,
@@ -444,6 +444,17 @@ export function AppointmentsPage() {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
     await upsertAppointmentToCloud(updated);
+
+    // जर स्टेटस 'Confirmed' केले तर १-क्लिक थेट WhatsApp डिस्पॅच
+    if (newStatus === "Confirmed") {
+      const pat = patients.find((p) => String(p.id) === String(app.patientId));
+      if (pat) {
+        directLaunchClinicWhatsApp(pat, "appt_confirm", {
+          appointmentDate: app.date,
+          appointmentTime: app.timeSlot,
+        });
+      }
+    }
   };
 
   const handleConfirmAppointment = async () => {
@@ -496,12 +507,12 @@ export function AppointmentsPage() {
     const promises = newApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
 
-    if (confirm("Appointment booked successfully! Would you like to open the WhatsApp Hub to send confirmation?")) {
-      setActivePatientId(pat.id);
-      localStorage.setItem("clinic_active_patient_id", pat.id);
-      setHubPatient(pat);
-      setIsHubOpen(true);
-    }
+    // पद्धत २: हब बायपास करून थेट Appointment Booked मेसेज व्हॉट्सॲपवर पाठवणे व हबमध्ये नोंद करणे
+    directLaunchClinicWhatsApp(pat, "appt_booked", {
+      appointmentDate: bookDate,
+      appointmentTime: bookTimeSlots.join(", "),
+      doctorName: bookDoctor,
+    });
   };
 
   const handleConfirmReschedule = async () => {
@@ -556,12 +567,14 @@ export function AppointmentsPage() {
     const promises = extraApps.map((app) => upsertAppointmentToCloud(app));
     await Promise.all(promises);
 
-    const pat = patients.find(p => String(p.id) === String(patId));
-    if (pat && confirm("Appointment rescheduled! Would you like to open WhatsApp Hub to send the updated time?")) {
-      setActivePatientId(pat.id);
-      localStorage.setItem("clinic_active_patient_id", pat.id);
-      setHubPatient(pat);
-      setIsHubOpen(true);
+    // पद्धत २: हब बायपास करून थेट सुधारित वेळेसह Rescheduled मेसेज पाठवणे
+    const pat = patients.find((p) => String(p.id) === String(patId));
+    if (pat) {
+      directLaunchClinicWhatsApp(pat, "appt_rescheduled", {
+        appointmentDate: bookDate,
+        appointmentTime: sortedSlots.join(", "),
+        doctorName: bookDoctor,
+      });
     }
   };
 
@@ -611,12 +624,13 @@ export function AppointmentsPage() {
       if (typeof window !== "undefined") {
         window.dispatchEvent(new Event("clinic_appointments_changed"));
       }
-      const pat = patients.find(p => String(p.id) === String(app.patientId));
-      if (pat && confirm("Appointment deleted. Would you like to open WhatsApp Hub to send cancellation details?")) {
-        setActivePatientId(pat.id);
-        localStorage.setItem("clinic_active_patient_id", pat.id);
-        setHubPatient(pat);
-        setIsHubOpen(true);
+      // पद्धत २: हब बायपास करून थेट Appointment Cancelled मेसेज पाठवणे
+      const pat = patients.find((p) => String(p.id) === String(app.patientId));
+      if (pat) {
+        directLaunchClinicWhatsApp(pat, "appt_cancelled", {
+          appointmentDate: app.date,
+          appointmentTime: app.timeSlot,
+        });
       }
     } catch (e) {
       console.error("Failed to delete appointment:", e);
@@ -1121,15 +1135,17 @@ export function AppointmentsPage() {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    const pat = patients.find(p => String(p.id) === String(app.patientId));
+                                    const pat = patients.find((p) => String(p.id) === String(app.patientId));
                                     if (pat) {
-                                      setActivePatientId(pat.id);
-                                      localStorage.setItem("clinic_active_patient_id", pat.id);
-                                      setHubPatient(pat);
-                                      setIsHubOpen(true);
+                                      const typeKey = app.status === "Confirmed" ? "appt_confirm" : "appt_booked";
+                                      directLaunchClinicWhatsApp(pat, typeKey, {
+                                        appointmentDate: app.date,
+                                        appointmentTime: app.timeSlot,
+                                        doctorName: app.assignedDoctor,
+                                      });
                                     }
                                   }}
-                                  title="Open Central WhatsApp Hub"
+                                  title="Send Appointment Status via WhatsApp"
                                   className="rounded-lg p-1.5 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 cursor-pointer shadow-2xs transition-all"
                                 >
                                   <WhatsAppIcon className="size-3.5" />
