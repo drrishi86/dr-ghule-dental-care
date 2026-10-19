@@ -52,7 +52,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
-import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/prescriptions")({
   component: PrescriptionsPage,
@@ -819,6 +819,52 @@ export function PrescriptionsPage() {
   const handleDownloadPDF = () => {
     window.print();
   };
+  // ✅ १-क्लिक थेट डिजिटल प्रिस्क्रिप्शन डिस्पॅच (लाईव्ह औषधांच्या यादीसह)
+  const handleSendPrescriptionWhatsApp = (rx: PrescriptionRecord) => {
+    const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
+    let targetPat = safePts.find(
+      (p) => String(p.id) === String(rx.patientId) ||
+        (rx.patientId && String(p.registrationId) === String(rx.patientId))
+    );
+
+    if (!targetPat) {
+      targetPat = {
+        id: rx.patientId || `pat_${Date.now()}`,
+        name: rx.patientName || "Patient",
+        registrationId: rx.registrationId || "—",
+        mobile: "",
+      } as Patient;
+    }
+
+    const medLines = Array.isArray(rx.items) && rx.items.length > 0
+      ? rx.items.map((it: any, i: number) => {
+          const typeStr = it.type ? `[${it.type}] ` : "";
+          const doseStr = it.dosage && it.dosage !== "—" ? ` (${it.dosage})` : "";
+          const freqStr = it.frequency ? ` · ${it.frequency}` : "";
+          const timingStr = it.timing ? ` · ${it.timing}` : "";
+          const durationStr = it.duration ? ` · ${it.duration}` : "";
+          const noteStr = it.instructions ? `\n    _Note: ${it.instructions}_` : "";
+          return `  ${i + 1}. *${typeStr}${it.medicineName}*${doseStr}${freqStr}${timingStr}${durationStr}${noteStr}`;
+        }).join("\n")
+      : "No medications listed.";
+
+    const adviceText = rx.instructions ? `\n\n💡 *General Advice:* ${rx.instructions}` : "";
+    const recallText = rx.nextVisit ? `\n🗓️ *Next Review / Recall:* ${rx.nextVisit}` : "";
+    const fullPrescriptionDetails = `${medLines}${adviceText}${recallText}`;
+
+    setActivePatientId(targetPat.id);
+    try {
+      localStorage.setItem("clinic_active_patient_id", targetPat.id);
+    } catch { }
+
+    directLaunchClinicWhatsApp(targetPat, "prescription_rx", {
+      prescriptionDetails: fullPrescriptionDetails,
+    });
+
+    if (rx.id) {
+      recordWhatsAppDispatch(`rx_${rx.id}`);
+    }
+  };
 
   const saveFormularyDropdowns = async (updated: FormularyDropdownsConfig) => {
     setFormularyDropdowns(updated);
@@ -1092,27 +1138,8 @@ export function PrescriptionsPage() {
                             setTimeout(() => window.print(), 200);
                           }}
                           onShare={() => {
-                            const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
-                            let targetPat = safePts.find(
-                              (p) => String(p.id) === String(rx.patientId) ||
-                                (rx.patientId && String(p.registrationId) === String(rx.patientId))
-                            );
-
-                            if (!targetPat) {
-                              targetPat = {
-                                id: rx.patientId || `pat_${Date.now()}`,
-                                name: rx.patientName || "Patient",
-                                registrationId: rx.registrationId || "—",
-                                mobile: "",
-                              } as Patient;
-                            }
-
-                            setActivePatientId(targetPat.id);
-                            localStorage.setItem("clinic_active_patient_id", targetPat.id);
-                            setUniversalWaPatient(targetPat);
-                            setIsUniversalWaOpen(true);
+                            handleSendPrescriptionWhatsApp(rx);
                           }}
-                          onDelete={() => handleDeletePrescription(rx.id)}
                           viewTitle="View / Print Rx Slip"
                           editTitle="Edit Prescription"
                           printTitle="Print Rx"
