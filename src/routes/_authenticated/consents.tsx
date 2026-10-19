@@ -441,7 +441,8 @@ export function ConsentsPage() {
       setConsents(updatedList);
       localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(updatedList));
 
-      await supabase.from("consents").upsert({
+      try {
+        await supabase.from("consents").upsert({
           id: newConsent.id,
           episode_id: currentEpisodeId || null,
           patient_id: pat.id,
