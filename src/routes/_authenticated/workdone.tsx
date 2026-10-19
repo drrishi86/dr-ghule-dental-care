@@ -2559,7 +2559,7 @@ function WorkdoneClientOnly() {
                       <th className="p-2 w-8 text-center">#</th>
                       <th className="p-2 w-28">Date</th>
                       <th className="p-2 w-24">Tooth #</th>
-                      <th className="p-2">Workdone Description (Expanded Multiline Notes)</th>
+                      <th className="p-2"><th className="p-2">Workdone Description</th></th>
                       <th className="p-2 w-52 text-center">Clinical Operative Suites</th>
                       <th className="p-2 w-32">Next Appointment</th>
                       <th className="p-2 w-8 text-right"></th>
@@ -2884,25 +2884,27 @@ function WorkdoneClientOnly() {
                                       })}
                                     </div>
 
-                                    {/* Clean 2-Column Responsive Canal Matrix */}
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    {/* Unified 1-Line Canal Matrix (Canal + WL mm + Taper + File Size + Ref Point) */}
+                                    <div className="grid grid-cols-1 gap-2">
                                       {ENDO_CANAL_NAMES.map((c) => {
-                                        // त्या कनालची सध्या नोंदवलेली लांबी शोधणे
-                                        const lengthMatch = (row.procedureDone || "").match(new RegExp(`WL ${c}:\\s*([0-9.]+)\\s*mm`));
-                                        const curLen = lengthMatch ? lengthMatch[1] : "";
+                                        const lines = (row.procedureDone || "").split("\n");
+                                        const existingLine = lines.find((l) => l.startsWith(`• ${c}:`) || l.includes(`WL ${c}:`)) || "";
 
-                                        // त्या कनालचा सध्या नोंदवलेला टेपर व साईज शोधणे
-                                        const prepMatch = (row.procedureDone || "").match(new RegExp(`${c} Prep:\\s*([0-9/]+)`));
-                                        const curPrep = prepMatch ? prepMatch[1] : "";
+                                        const lenMatch = existingLine.match(/WL\s*([0-9.]+)\s*mm/i) || (row.procedureDone || "").match(new RegExp(`WL ${c}:\\s*([0-9.]+)\\s*mm`));
+                                        const curLen = lenMatch && lenMatch[1] ? lenMatch[1] : "";
 
-                                        // टेपर कोणता आहे (2%, 4% की 6%) ओळखणे
+                                        const prepMatch = existingLine.match(/Prep:\s*([0-9/]+)/i) || (row.procedureDone || "").match(new RegExp(`${c} Prep:\\s*([0-9/]+)`));
+                                        const curPrep = prepMatch && prepMatch[1] ? prepMatch[1] : "";
+
+                                        const refMatch = existingLine.match(/Ref:\s*([^|•\n]+)/i);
+                                        const curRef = refMatch && refMatch[1] ? refMatch[1].trim() : "";
+
                                         let detectedTaper = "4%";
                                         if (curPrep.endsWith("/02")) detectedTaper = "2%";
                                         else if (curPrep.endsWith("/06")) detectedTaper = "6%";
 
-                                        const isSet = Boolean(curLen || curPrep);
+                                        const isSet = Boolean(curLen || curPrep || curRef);
 
-                                        // फाईल साईज ऑप्शन्स यादी
                                         const sizes2Taper = [
                                           "15/02", "20/02", "25/02", "30/02", "35/02", "40/02", "45/02", "50/02", "55/02",
                                           "60/02", "70/02", "80/02", "90/02", "100/02", "110/02", "120/02", "130/02",
@@ -2918,92 +2920,86 @@ function WorkdoneClientOnly() {
 
                                         const currentOptions = detectedTaper === "2%" ? sizes2Taper : (detectedTaper === "6%" ? sizes6Taper : sizes4Taper);
 
+                                        const updateCanalLine = (newLen?: string, newPrep?: string, newRef?: string) => {
+                                          const lVal = typeof newLen === "string" ? newLen.trim() : curLen;
+                                          const pVal = typeof newPrep === "string" ? newPrep.trim() : curPrep;
+                                          const rVal = typeof newRef === "string" ? newRef.trim() : curRef;
+
+                                          const parts: string[] = [];
+                                          if (lVal) parts.push(`WL ${lVal}mm`);
+                                          if (pVal) parts.push(`Prep: ${pVal}`);
+                                          if (rVal) parts.push(`Ref: ${rVal}`);
+
+                                          const filtered = lines.filter(
+                                            (l) => !l.startsWith(`• ${c}:`) && !l.includes(`WL ${c}:`) && !l.includes(`${c} Prep:`)
+                                          );
+
+                                          if (parts.length > 0) {
+                                            filtered.push(`• ${c}: ${parts.join(" | ")}`);
+                                          }
+
+                                          handleUpdateRow(row.id, "procedureDone", filtered.join("\n"));
+                                        };
+
                                         return (
                                           <div
                                             key={c}
-                                            className={`flex items-center justify-between gap-1.5 rounded-xl border p-2 bg-white transition shadow-2xs ${
+                                            className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 rounded-xl border p-2 bg-white transition shadow-2xs ${
                                               isSet ? "border-indigo-500 ring-1 ring-indigo-300 bg-indigo-50/20" : "border-slate-200"
                                             }`}
                                           >
-                                            {/* Canal Name */}
-                                            <span className="font-extrabold text-[11px] text-indigo-950 w-9 text-center bg-indigo-50 border border-indigo-200 py-1 rounded-lg shrink-0">
+                                            <span className="font-extrabold text-[11px] text-indigo-950 w-11 text-center bg-indigo-50 border border-indigo-200 py-1 rounded-lg shrink-0">
                                               {c}
                                             </span>
 
-                                            {/* Length Input mm */}
                                             <div className="flex items-center gap-1 shrink-0">
                                               <input
                                                 type="number"
                                                 step="0.5"
                                                 placeholder="mm"
                                                 value={curLen}
-                                                onChange={(e) => {
-                                                  const val = e.target.value.trim();
-                                                  const lines = (row.procedureDone || "").split("\n").filter((l) => !l.includes(`WL ${c}:`));
-                                                  if (val) lines.push(`• WL ${c}: ${val}mm`);
-                                                  handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
-                                                }}
-                                                className="w-13 rounded-lg border border-slate-300 px-1.5 py-1 text-xs font-mono font-bold text-slate-900 outline-none focus:border-indigo-600 bg-white shadow-inner text-center"
+                                                onChange={(e) => updateCanalLine(e.target.value, curPrep, curRef)}
+                                                className="w-13 rounded-lg border border-slate-300 px-1 py-1 text-xs font-mono font-bold text-slate-900 outline-none focus:border-indigo-600 bg-white shadow-inner text-center"
                                               />
                                               <span className="text-[10px] text-slate-400 font-bold">mm</span>
                                             </div>
 
-                                            {/* Taper Selector Dropdown */}
                                             <select
                                               value={detectedTaper}
                                               onChange={(e) => {
                                                 const newTaper = e.target.value;
                                                 const defaultSize = newTaper === "2%" ? "20/02" : (newTaper === "6%" ? "25/06" : "25/04");
-                                                const lines = (row.procedureDone || "").split("\n").filter((l) => !l.includes(`${c} Prep:`));
-                                                lines.push(`• ${c} Prep: ${defaultSize}`);
-                                                handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
+                                                updateCanalLine(curLen, defaultSize, curRef);
                                               }}
-                                              className="rounded-lg border border-slate-300 bg-slate-50 px-1 py-1 text-[10px] font-bold text-slate-800 outline-none shadow-2xs cursor-pointer"
+                                              className="rounded-lg border border-slate-300 bg-slate-50 px-1 py-1 text-[11px] font-bold text-slate-800 outline-none shadow-2xs cursor-pointer shrink-0"
                                             >
                                               <option value="2%">2%</option>
                                               <option value="4%">4%</option>
                                               <option value="6%">6%</option>
                                             </select>
 
-                                            {/* File Size Dropdown */}
                                             <select
-                                              value={curPrep || ""}
-                                              onChange={(e) => {
-                                                const val = e.target.value;
-                                                const lines = (row.procedureDone || "").split("\n").filter((l) => !l.includes(`${c} Prep:`));
-                                                if (val) lines.push(`• ${c} Prep: ${val}`);
-                                                handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
-                                              }}
-                                              className="w-20 rounded-lg border border-indigo-300 bg-indigo-50/50 px-1.5 py-1 text-[11px] font-mono font-bold text-indigo-900 outline-none focus:border-indigo-600 shadow-2xs cursor-pointer"
+                                              value={curPrep}
+                                              onChange={(e) => updateCanalLine(curLen, e.target.value, curRef)}
+                                              className="w-22 rounded-lg border border-indigo-300 bg-indigo-50/50 px-1.5 py-1 text-[11px] font-mono font-bold text-indigo-900 outline-none focus:border-indigo-600 shadow-2xs cursor-pointer shrink-0"
                                             >
                                               <option value="">-- Size --</option>
                                               {currentOptions.map((sz) => (
                                                 <option key={sz} value={sz}>{sz}</option>
                                               ))}
                                             </select>
-                                          </div>
-                                        );
-                                      })}
-                                    </div>
 
-                                    {/* Ref Points Bar */}
-                                    <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-indigo-100">
-                                      <span className="text-[10px] font-bold text-slate-500 mr-1 uppercase">Ref Point:</span>
-                                      {ENDO_REF_POINTS.map((rf) => {
-                                        const isSel = (row.procedureDone || "").includes(rf);
-                                        return (
-                                          <button
-                                            key={rf}
-                                            type="button"
-                                            onClick={() => handleToggleDescriptionNote(row.id, `Ref: ${rf}`)}
-                                            className={`px-2 py-0.5 rounded-lg border text-[9px] font-semibold cursor-pointer transition shadow-2xs ${
-                                              isSel
-                                                ? "bg-slate-800 text-white border-slate-900 ring-1 ring-slate-400"
-                                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
-                                            }`}
-                                          >
-                                            {isSel ? "✓ " : "+ "}{rf}
-                                          </button>
+                                            <select
+                                              value={curRef}
+                                              onChange={(e) => updateCanalLine(curLen, curPrep, e.target.value)}
+                                              className="w-28 rounded-lg border border-slate-300 bg-white px-1.5 py-1 text-[10px] font-bold text-slate-700 outline-none focus:border-indigo-600 shadow-2xs cursor-pointer shrink-0"
+                                            >
+                                              <option value="">-- Ref Point --</option>
+                                              {ENDO_REF_POINTS.map((rf) => (
+                                                <option key={rf} value={rf}>{rf}</option>
+                                              ))}
+                                            </select>
+                                          </div>
                                         );
                                       })}
                                     </div>
