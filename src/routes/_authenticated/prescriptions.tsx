@@ -1140,10 +1140,11 @@ export function PrescriptionsPage() {
                           onShare={() => {
                             handleSendPrescriptionWhatsApp(rx);
                           }}
+                          onDelete={() => handleDeletePrescription(rx.id)}
                           viewTitle="View / Print Rx Slip"
                           editTitle="Edit Prescription"
                           printTitle="Print Rx"
-                          shareTitle="Open WhatsApp Hub"
+                          shareTitle="Send Prescription via WhatsApp"
                           deleteTitle="Delete Rx"
                           deleteDescription={`Deleting prescription for ${pat?.name || rx.patientName || "Patient"} (${rx.date}) is restricted to the clinic owner. Please enter administrator password:`}
                         />
