@@ -8,7 +8,7 @@ import {
   Maximize2, Square, Circle, Crop, Clock, FolderOpen, Edit2, BookmarkPlus, CheckCircle2
 } from "lucide-react";
 import {
-  getActivePatientId, setActivePatientId, Patient, WorkdoneItem, syncPatientsFromCloud,
+  getActivePatientId, setActivePatientId, Patient, WorkdoneItem, syncPatientsFromCloud, syncWorkdoneFromCloud,
   AppointmentRecord, getSameDayRecordId, getLocalPatients, LabOrderRecord,
   syncLabOrdersFromCloud, upsertLabOrderToCloud, deleteLabOrderFromCloud,
   generateLabSlipNo, syncAppointmentsFromCloud, upsertAppointmentToCloud,
@@ -404,9 +404,7 @@ function WorkdoneClientOnly() {
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
 
   const validWorkdoneRecords = useMemo(() => {
-    return (Array.isArray(workdoneRecords) ? workdoneRecords.filter(Boolean) : [])
-      .filter((w) => Boolean((w.procedureDone && w.procedureDone.trim().length > 0) || (w.clinicalNotes && w.clinicalNotes.trim().length > 0)))
-      .sort((a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+    return Array.isArray(workdoneRecords) ? workdoneRecords.filter(Boolean) : [];
   }, [workdoneRecords]);
 
   const filteredWorkdone = validWorkdoneRecords.filter((w) => {
@@ -459,63 +457,61 @@ function WorkdoneClientOnly() {
 
     async function loadCloudData() {
       try {
-        // १. आधी स्थानिक साठवलेला डेटा सुरक्षितपणे वाचणे
-        const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-        let existingLocal: WorkdoneItem[] = [];
-        if (localSaved) {
-          try {
-            const parsed = JSON.parse(localSaved);
-            if (Array.isArray(parsed)) existingLocal = parsed.filter(Boolean);
-          } catch { }
+        // १. आधी स्थानिक डेटा सुरक्षित वाचणे
+        let localItems: WorkdoneItem[] = [];
+        try {
+          const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed)) localItems = parsed.filter(Boolean);
+          }
+        } catch {}
+
+        // २. सुप्राबेस क्लाऊडमधून सर्व अधिकृत रेकॉर्ड्स सिंक करणे
+        let cloudItems: WorkdoneItem[] = [];
+        try {
+          const synced = await syncWorkdoneFromCloud();
+          if (Array.isArray(synced)) cloudItems = synced.filter(Boolean);
+        } catch {}
+
+        // ३. जर सिंकमधून आले नाहीत तर थेट सुप्राबेस टेबल क्वेरी
+        if (cloudItems.length === 0) {
+          const { data, error } = await supabase
+            .from("workdone")
+            .select("*");
+          if (!error && Array.isArray(data)) {
+            cloudItems = data.map((d: any) => ({
+              id: String(d.id),
+              episodeId: d.episode_id || d.episodeId || undefined,
+              patientId: String(d.patient_id || d.patientId || ""),
+              patientName: d.patient_name || d.patientName || "",
+              registrationId: d.registration_id || d.registrationId || "",
+              date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
+              toothNo: d.tooth_no || d.toothNo || "General",
+              procedureDone: d.procedure_done || d.procedureDone || d.clinical_notes || "Dental Procedure",
+              clinicalNotes: d.clinical_notes || d.clinicalNotes || d.procedure_done || "",
+              nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
+              nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
+              status: d.status || "Completed",
+              performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
+              workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
+            }));
+          }
         }
 
-        // २. सुप्राबेस क्लाऊडवरून डेटा आणणे
-        const { data: workData, error } = await supabase
-          .from("workdone")
-          .select("*")
-          .order("date", { ascending: false });
+        // ४. दोन्ही डेटा एकत्र करून लेजरमध्ये सेट करणे
+        const map = new Map<string, WorkdoneItem>();
+        localItems.forEach((it) => { if (it?.id) map.set(String(it.id), it); });
+        cloudItems.forEach((it) => { if (it?.id) map.set(String(it.id), it); });
 
-        if (!error && Array.isArray(workData) && workData.length > 0) {
-          const cloudFormatted: WorkdoneItem[] = workData.map((d: any) => ({
-            id: String(d.id),
-            episodeId: d.episode_id || d.episodeId || undefined,
-            patientId: String(d.patient_id || d.patientId || ""),
-            patientName: d.patient_name || d.patientName || "",
-            registrationId: d.registration_id || d.registrationId || "",
-            date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
-            toothNo: d.tooth_no || d.toothNo || "General",
-            procedureDone: d.procedure_done || d.procedureDone || d.clinical_notes || d.clinicalNotes || "Treatment Logged",
-            clinicalNotes: d.clinical_notes || d.clinicalNotes || d.procedure_done || "",
-            nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
-            nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
-            status: d.status || "Completed",
-            performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
-            workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
-          }));
+        const finalMerged = Array.from(map.values()).sort(
+          (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
+        );
 
-          // क्लाऊड आणि लोकल डेटा एकत्र (Merge) करणे जेणेकरून एकही नोंद गहाळ होणार नाही
-          const map = new Map<string, WorkdoneItem>();
-          existingLocal.forEach(item => { if (item?.id) map.set(item.id, item); });
-          cloudFormatted.forEach(item => { if (item?.id) map.set(item.id, item); });
-
-          const merged = Array.from(map.values()).sort(
-            (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
-          );
-
-          setWorkdoneRecords(merged);
-          localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(merged));
-        } else if (existingLocal.length > 0) {
-          setWorkdoneRecords(existingLocal);
-        }
-      } catch (e) {
-        console.error("Cloud sync fallback in workdone:", e);
-        const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-        if (localSaved) {
-          try {
-            const parsed = JSON.parse(localSaved);
-            if (Array.isArray(parsed) && parsed.length > 0) setWorkdoneRecords(parsed);
-          } catch { }
-        }
+        setWorkdoneRecords(finalMerged);
+        localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(finalMerged));
+      } catch (err) {
+        console.error("Critical workdone fetch error:", err);
       } finally {
         setLoading(false);
       }
