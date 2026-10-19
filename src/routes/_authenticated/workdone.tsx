@@ -405,7 +405,7 @@ function WorkdoneClientOnly() {
 
   const validWorkdoneRecords = useMemo(() => {
     return (Array.isArray(workdoneRecords) ? workdoneRecords.filter(Boolean) : [])
-      .filter((w) => Boolean(w.procedureDone && w.procedureDone.trim().length > 0))
+      .filter((w) => Boolean((w.procedureDone && w.procedureDone.trim().length > 0) || (w.clinicalNotes && w.clinicalNotes.trim().length > 0)))
       .sort((a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
   }, [workdoneRecords]);
 
@@ -459,49 +459,62 @@ function WorkdoneClientOnly() {
 
     async function loadCloudData() {
       try {
+        // १. आधी स्थानिक साठवलेला डेटा सुरक्षितपणे वाचणे
+        const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
+        let existingLocal: WorkdoneItem[] = [];
+        if (localSaved) {
+          try {
+            const parsed = JSON.parse(localSaved);
+            if (Array.isArray(parsed)) existingLocal = parsed.filter(Boolean);
+          } catch { }
+        }
+
+        // २. सुप्राबेस क्लाऊडवरून डेटा आणणे
         const { data: workData, error } = await supabase
           .from("workdone")
           .select("*")
-          .order("created_at", { ascending: false });
+          .order("date", { ascending: false });
 
-        if (!error && workData && Array.isArray(workData) && workData.length > 0) {
-          const formatted: WorkdoneItem[] = workData.map((d: any) => ({
-            id: d.id,
+        if (!error && Array.isArray(workData) && workData.length > 0) {
+          const cloudFormatted: WorkdoneItem[] = workData.map((d: any) => ({
+            id: String(d.id),
             episodeId: d.episode_id || d.episodeId || undefined,
-            patientId: d.patient_id || d.patientId || "",
+            patientId: String(d.patient_id || d.patientId || ""),
             patientName: d.patient_name || d.patientName || "",
             registrationId: d.registration_id || d.registrationId || "",
             date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
             toothNo: d.tooth_no || d.toothNo || "General",
-            procedureDone: d.procedure_done || d.procedureDone || "",
-            clinicalNotes: d.clinical_notes || d.clinicalNotes || "",
+            procedureDone: d.procedure_done || d.procedureDone || d.clinical_notes || d.clinicalNotes || "Treatment Logged",
+            clinicalNotes: d.clinical_notes || d.clinicalNotes || d.procedure_done || "",
             nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
             nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
             status: d.status || "Completed",
             performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
             workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
           }));
-          setWorkdoneRecords(formatted);
-          localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(formatted));
-        } else {
-          const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-          if (localSaved) {
-            const parsed = JSON.parse(localSaved);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setWorkdoneRecords(parsed);
-            }
-          }
+
+          // क्लाऊड आणि लोकल डेटा एकत्र (Merge) करणे जेणेकरून एकही नोंद गहाळ होणार नाही
+          const map = new Map<string, WorkdoneItem>();
+          existingLocal.forEach(item => { if (item?.id) map.set(item.id, item); });
+          cloudFormatted.forEach(item => { if (item?.id) map.set(item.id, item); });
+
+          const merged = Array.from(map.values()).sort(
+            (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
+          );
+
+          setWorkdoneRecords(merged);
+          localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(merged));
+        } else if (existingLocal.length > 0) {
+          setWorkdoneRecords(existingLocal);
         }
       } catch (e) {
-        console.error("Cloud sync error in workdone:", e);
+        console.error("Cloud sync fallback in workdone:", e);
         const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
         if (localSaved) {
           try {
             const parsed = JSON.parse(localSaved);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              setWorkdoneRecords(parsed);
-            }
-          } catch (_) {}
+            if (Array.isArray(parsed) && parsed.length > 0) setWorkdoneRecords(parsed);
+          } catch { }
         }
       } finally {
         setLoading(false);
