@@ -457,61 +457,57 @@ function WorkdoneClientOnly() {
 
     async function loadCloudData() {
       try {
-        // १. आधी स्थानिक डेटा सुरक्षित वाचणे
+        // स्थानिक डेटा आधी सुरक्षितपणे लोड करणे
+        const localSaved = localStorage.getItem(WORKDONE_STORAGE_KEY);
         let localItems: WorkdoneItem[] = [];
-        try {
-          const saved = localStorage.getItem(WORKDONE_STORAGE_KEY);
-          if (saved) {
-            const parsed = JSON.parse(saved);
-            if (Array.isArray(parsed)) localItems = parsed.filter(Boolean);
-          }
-        } catch {}
-
-        // २. सुप्राबेस क्लाऊडमधून सर्व अधिकृत रेकॉर्ड्स सिंक करणे
-        let cloudItems: WorkdoneItem[] = [];
-        try {
-          const synced = await syncWorkdoneFromCloud();
-          if (Array.isArray(synced)) cloudItems = synced.filter(Boolean);
-        } catch {}
-
-        // ३. जर सिंकमधून आले नाहीत तर थेट सुप्राबेस टेबल क्वेरी
-        if (cloudItems.length === 0) {
-          const { data, error } = await supabase
-            .from("workdone")
-            .select("*");
-          if (!error && Array.isArray(data)) {
-            cloudItems = data.map((d: any) => ({
-              id: String(d.id),
-              episodeId: d.episode_id || d.episodeId || undefined,
-              patientId: String(d.patient_id || d.patientId || ""),
-              patientName: d.patient_name || d.patientName || "",
-              registrationId: d.registration_id || d.registrationId || "",
-              date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
-              toothNo: d.tooth_no || d.toothNo || "General",
-              procedureDone: d.procedure_done || d.procedureDone || d.clinical_notes || "Dental Procedure",
-              clinicalNotes: d.clinical_notes || d.clinicalNotes || d.procedure_done || "",
-              nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
-              nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
-              status: d.status || "Completed",
-              performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
-              workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
-            }));
-          }
+        if (localSaved) {
+          try {
+            const parsed = JSON.parse(localSaved);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              localItems = parsed.filter(Boolean);
+              setWorkdoneRecords(localItems); // स्क्रीनवर लगेच दाखवा
+            }
+          } catch {}
         }
 
-        // ४. दोन्ही डेटा एकत्र करून लेजरमध्ये सेट करणे
-        const map = new Map<string, WorkdoneItem>();
-        localItems.forEach((it) => { if (it?.id) map.set(String(it.id), it); });
-        cloudItems.forEach((it) => { if (it?.id) map.set(String(it.id), it); });
+        // सुप्राबेस क्लाऊडवरून फेच करणे
+        const { data: workData, error } = await supabase
+          .from("workdone")
+          .select("*")
+          .order("date", { ascending: false });
 
-        const finalMerged = Array.from(map.values()).sort(
-          (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
-        );
+        if (!error && Array.isArray(workData) && workData.length > 0) {
+          const cloudFormatted: WorkdoneItem[] = workData.map((d: any) => ({
+            id: String(d.id),
+            episodeId: d.episode_id || d.episodeId || undefined,
+            patientId: String(d.patient_id || d.patientId || ""),
+            patientName: d.patient_name || d.patientName || "",
+            registrationId: d.registration_id || d.registrationId || "",
+            date: d.date || (d.created_at ? d.created_at.split("T")[0] : todayIso),
+            toothNo: d.tooth_no || d.toothNo || "General",
+            procedureDone: d.procedure_done || d.procedureDone || d.clinical_notes || "Dental Treatment",
+            clinicalNotes: d.clinical_notes || d.clinicalNotes || d.procedure_done || "",
+            nextAppointmentDate: d.next_appointment_date || d.nextAppointmentDate || undefined,
+            nextAppointmentsSlot: d.next_appointment_slot || d.nextAppointmentsSlot || undefined,
+            status: d.status || "Completed",
+            performedBy: d.performed_by || d.performedBy || "Dr. Hrishikesh Ghule",
+            workLogRows: Array.isArray(d.work_log_rows) ? d.work_log_rows : []
+          }));
 
-        setWorkdoneRecords(finalMerged);
-        localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(finalMerged));
+          // क्लाऊड आणि लोकल एकत्र करणे
+          const map = new Map<string, WorkdoneItem>();
+          localItems.forEach((it) => { if (it?.id) map.set(String(it.id), it); });
+          cloudFormatted.forEach((it) => { if (it?.id) map.set(String(it.id), it); });
+
+          const finalMerged = Array.from(map.values()).sort(
+            (a, b) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime()
+          );
+
+          setWorkdoneRecords(finalMerged);
+          localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(finalMerged));
+        }
       } catch (err) {
-        console.error("Critical workdone fetch error:", err);
+        console.error("Cloud fetch network error, retaining local items:", err);
       } finally {
         setLoading(false);
       }
@@ -1119,24 +1115,53 @@ function WorkdoneClientOnly() {
       if (editingRecordId) { updatedList = workdoneRecords.map((w) => (w.id === editingRecordId ? newRecord : w)); } else { updatedList = [newRecord, ...workdoneRecords]; }
       setWorkdoneRecords(updatedList); localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(updatedList));
 
-      await supabase.from("workdone").upsert({
-  id: recordId,
-  episode_id: safeEpId || null,
-  patient_id: patId,
-  patient_name: pat.name,
-  registration_id: pat.registrationId || "",
-  date: newRecord.date,
-  tooth_no: newRecord.toothNo || "General",
-  procedure_done: newRecord.procedureDone || "",
-  clinical_notes: newRecord.clinicalNotes || "",
-  next_appointment_date: newRecord.nextAppointmentDate || null,
-  next_appointment_slot: newRecord.nextAppointmentsSlot || null,
-  status: newRecord.status || "Completed",
-  performed_by: newRecord.performedBy || "Dr. Hrishikesh Ghule",
-  work_log_rows: rowsToSave,
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString()
-});
+      // १. आधी स्थानिक पातळीवर कायमस्वरूपी सेव्ह करणे (स्थानिक बॅकअप कधीही नष्ट होणार नाही)
+      let currentLocalList: WorkdoneItem[] = [];
+      try {
+        const rawLocal = localStorage.getItem(WORKDONE_STORAGE_KEY);
+        if (rawLocal) {
+          const parsed = JSON.parse(rawLocal);
+          if (Array.isArray(parsed)) currentLocalList = parsed.filter(Boolean);
+        }
+      } catch {}
+
+      const existingIdx = currentLocalList.findIndex((w) => String(w.id) === String(recordId));
+      if (existingIdx >= 0) {
+        currentLocalList[existingIdx] = newRecord;
+      } else {
+        currentLocalList = [newRecord, ...currentLocalList];
+      }
+
+      setWorkdoneRecords(currentLocalList);
+      localStorage.setItem(WORKDONE_STORAGE_KEY, JSON.stringify(currentLocalList));
+
+      // २. क्लाऊडला सुरक्षित पाठवणे
+      try {
+        const cloudPayload: any = {
+          id: String(recordId),
+          episode_id: safeEpId || null,
+          patient_id: String(patId),
+          patient_name: pat.name || "",
+          registration_id: pat.registrationId || "",
+          date: newRecord.date || todayIso,
+          tooth_no: newRecord.toothNo || "General",
+          procedure_done: newRecord.procedureDone || "",
+          clinical_notes: newRecord.clinicalNotes || "",
+          next_appointment_date: newRecord.nextAppointmentDate || null,
+          next_appointment_slot: (newRecord as any).nextAppointmentSlot || (newRecord as any).nextAppointmentsSlot || null,
+          status: newRecord.status || "Completed",
+          performed_by: newRecord.performedBy || "Dr. Hrishikesh Ghule",
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        };
+
+        const { error: supaErr } = await supabase.from("workdone").upsert(cloudPayload);
+        if (supaErr) {
+          console.error("Supabase direct upsert error:", supaErr);
+        }
+      } catch (cloudErr) {
+        console.warn("Cloud network fallback active, local storage preserved:", cloudErr);
+      }
 
       const hasExtraction = rowsToSave.some((r) => {
         const cls = classifyProcedureText(r.procedureDone);
