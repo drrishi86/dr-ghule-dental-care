@@ -2855,83 +2855,157 @@ function WorkdoneClientOnly() {
                                     </div>
                                   </div>
 
-                                  {/* 4. WL Matrix with Direct Inline Inputs */}
-                                  <div className="bg-indigo-50/50 p-2.5 rounded-xl border border-indigo-100 space-y-2">
-                                    <span className="text-[10px] font-extrabold text-indigo-950 uppercase block">4. Working Length Determination (Direct Inline mm):</span>
-                                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-                                      {ENDO_CANAL_NAMES.map(c => {
-                                        const match = (row.procedureDone || "").match(new RegExp(`WL ${c}:\\s*([0-9.]+)\\s*mm`));
-                                        const currentVal = match ? match[1] : "";
-                                        const isSet = Boolean(currentVal);
-                                        return (
-                                          <div key={c} className={`flex items-center gap-1 rounded-lg border p-1 bg-white ${isSet ? "border-indigo-500 ring-1 ring-indigo-300 bg-indigo-50/30" : "border-slate-200"}`}>
-                                            <span className="font-bold text-[10px] text-indigo-900 w-8 text-center">{c}</span>
-                                            <input
-                                              type="number"
-                                              step="0.5"
-                                              placeholder="mm"
-                                              value={currentVal}
-                                              onChange={(e) => {
-                                                const val = e.target.value.trim();
-                                                const lines = (row.procedureDone || "").split("\n").filter(l => !l.includes(`WL ${c}:`));
-                                                if (val) lines.push(`• WL ${c}: ${val}mm`);
-                                                handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
-                                              }}
-                                              className="w-12 rounded border border-slate-300 px-1 py-0.5 text-xs font-mono font-bold text-slate-800 outline-none focus:border-indigo-600 bg-white"
-                                            />
-                                          </div>
-                                        );
-                                      })}
+                                  {/* 4 & 5. INTEGRATED WORKING LENGTH & CHEMO-MECHANICAL BMP MATRIX */}
+                                  <div className="bg-indigo-50/50 p-3 rounded-2xl border border-indigo-100 space-y-3">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-[11px] font-extrabold text-indigo-950 uppercase tracking-wide">
+                                        4. Working Length &amp; Chemo-Mechanical BMP:
+                                      </span>
                                     </div>
-                                    <div className="flex flex-wrap gap-1 pt-1 border-t border-indigo-100">
-                                      <span className="text-[10px] font-bold text-slate-400 mr-1">Ref Point:</span>
-                                      {ENDO_REF_POINTS.map(rf => {
-                                        const isSel = (row.procedureDone || "").includes(rf);
-                                        return (
-                                          <button key={rf} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Ref: ${rf}`)} className={`px-1.5 py-0.5 rounded border text-[9px] cursor-pointer transition ${isSel ? "bg-slate-700 text-white border-slate-800" : "bg-white border-slate-200 text-slate-600 hover:bg-slate-100"}`}>
-                                            {isSel ? "✓ " : "+ "}{rf}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
 
-                                  {/* 5. BMP & Glide Path */}
-                                  <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 space-y-1.5">
-                                    <span className="text-[10px] font-extrabold text-slate-700 uppercase block">5. Chemo-Mechanical BMP:</span>
-                                    <div className="flex flex-wrap gap-1 mb-1">
-                                      {ENDO_GLIDE_PATH.map(gp => {
+                                    {/* Glyde Path Presets */}
+                                    <div className="flex flex-wrap gap-1.5 bg-white p-2 rounded-xl border border-indigo-100">
+                                      {ENDO_GLIDE_PATH.map((gp) => {
                                         const isSel = (row.procedureDone || "").includes(gp);
                                         return (
-                                          <button key={gp} type="button" onClick={() => handleToggleDescriptionNote(row.id, gp)} className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-amber-600 text-white border-amber-700 ring-2 ring-amber-300" : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"}`}>
+                                          <button
+                                            key={gp}
+                                            type="button"
+                                            onClick={() => handleToggleDescriptionNote(row.id, gp)}
+                                            className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold cursor-pointer transition shadow-2xs ${
+                                              isSel
+                                                ? "bg-amber-600 text-white border-amber-700 ring-2 ring-amber-300"
+                                                : "bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100"
+                                            }`}
+                                          >
                                             {isSel ? "✓ " : "+ "}{gp}
                                           </button>
                                         );
                                       })}
                                     </div>
-                                    <div className="space-y-1">
-                                      <div className="flex flex-wrap items-center gap-1">
-                                        <span className="text-[10px] font-bold text-slate-500 w-12">4% Taper:</span>
-                                        {ENDO_FILES_4.map(f => {
-                                          const isSel = (row.procedureDone || "").includes(`Prep to file ${f}`);
-                                          return (
-                                            <button key={f} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Prep to file ${f}`)} className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-slate-800 text-white border-slate-900" : "bg-white border-slate-200 text-slate-800 hover:bg-slate-100"}`}>
-                                              {f}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
-                                      <div className="flex flex-wrap items-center gap-1">
-                                        <span className="text-[10px] font-bold text-slate-500 w-12">6% Taper:</span>
-                                        {ENDO_FILES_6.map(f => {
-                                          const isSel = (row.procedureDone || "").includes(`Prep to file ${f}`);
-                                          return (
-                                            <button key={f} type="button" onClick={() => handleToggleDescriptionNote(row.id, `Prep to file ${f}`)} className={`px-1.5 py-0.5 rounded border font-mono text-[10px] font-bold cursor-pointer transition ${isSel ? "bg-indigo-700 text-white border-indigo-800" : "bg-white border-slate-200 text-indigo-700 hover:bg-indigo-50"}`}>
-                                              {f}
-                                            </button>
-                                          );
-                                        })}
-                                      </div>
+
+                                    {/* Clean 2-Column Responsive Canal Matrix */}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                      {ENDO_CANAL_NAMES.map((c) => {
+                                        // त्या कनालची सध्या नोंदवलेली लांबी शोधणे
+                                        const lengthMatch = (row.procedureDone || "").match(new RegExp(`WL ${c}:\\s*([0-9.]+)\\s*mm`));
+                                        const curLen = lengthMatch ? lengthMatch[1] : "";
+
+                                        // त्या कनालचा सध्या नोंदवलेला टेपर व साईज शोधणे
+                                        const prepMatch = (row.procedureDone || "").match(new RegExp(`${c} Prep:\\s*([0-9/]+)`));
+                                        const curPrep = prepMatch ? prepMatch[1] : "";
+
+                                        // टेपर कोणता आहे (2%, 4% की 6%) ओळखणे
+                                        let detectedTaper = "4%";
+                                        if (curPrep.endsWith("/02")) detectedTaper = "2%";
+                                        else if (curPrep.endsWith("/06")) detectedTaper = "6%";
+
+                                        const isSet = Boolean(curLen || curPrep);
+
+                                        // फाईल साईज ऑप्शन्स यादी
+                                        const sizes2Taper = [
+                                          "15/02", "20/02", "25/02", "30/02", "35/02", "40/02", "45/02", "50/02", "55/02",
+                                          "60/02", "70/02", "80/02", "90/02", "100/02", "110/02", "120/02", "130/02",
+                                          "140/02", "150/02", "160/02", "170/02", "180/02"
+                                        ];
+                                        const sizes4Taper = [
+                                          "15/04", "20/04", "25/04", "30/04", "35/04", "40/04", "45/04", "50/04", "55/04",
+                                          "60/04", "70/04", "80/04"
+                                        ];
+                                        const sizes6Taper = [
+                                          "20/06", "25/06", "30/06", "35/06", "40/06", "45/06", "50/06", "55/06"
+                                        ];
+
+                                        const currentOptions = detectedTaper === "2%" ? sizes2Taper : (detectedTaper === "6%" ? sizes6Taper : sizes4Taper);
+
+                                        return (
+                                          <div
+                                            key={c}
+                                            className={`flex items-center justify-between gap-1.5 rounded-xl border p-2 bg-white transition shadow-2xs ${
+                                              isSet ? "border-indigo-500 ring-1 ring-indigo-300 bg-indigo-50/20" : "border-slate-200"
+                                            }`}
+                                          >
+                                            {/* Canal Name */}
+                                            <span className="font-extrabold text-[11px] text-indigo-950 w-9 text-center bg-indigo-50 border border-indigo-200 py-1 rounded-lg shrink-0">
+                                              {c}
+                                            </span>
+
+                                            {/* Length Input mm */}
+                                            <div className="flex items-center gap-1 shrink-0">
+                                              <input
+                                                type="number"
+                                                step="0.5"
+                                                placeholder="mm"
+                                                value={curLen}
+                                                onChange={(e) => {
+                                                  const val = e.target.value.trim();
+                                                  const lines = (row.procedureDone || "").split("\n").filter((l) => !l.includes(`WL ${c}:`));
+                                                  if (val) lines.push(`• WL ${c}: ${val}mm`);
+                                                  handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
+                                                }}
+                                                className="w-13 rounded-lg border border-slate-300 px-1.5 py-1 text-xs font-mono font-bold text-slate-900 outline-none focus:border-indigo-600 bg-white shadow-inner text-center"
+                                              />
+                                              <span className="text-[10px] text-slate-400 font-bold">mm</span>
+                                            </div>
+
+                                            {/* Taper Selector Dropdown */}
+                                            <select
+                                              value={detectedTaper}
+                                              onChange={(e) => {
+                                                const newTaper = e.target.value;
+                                                const defaultSize = newTaper === "2%" ? "20/02" : (newTaper === "6%" ? "25/06" : "25/04");
+                                                const lines = (row.procedureDone || "").split("\n").filter((l) => !l.includes(`${c} Prep:`));
+                                                lines.push(`• ${c} Prep: ${defaultSize}`);
+                                                handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
+                                              }}
+                                              className="rounded-lg border border-slate-300 bg-slate-50 px-1 py-1 text-[10px] font-bold text-slate-800 outline-none shadow-2xs cursor-pointer"
+                                            >
+                                              <option value="2%">2%</option>
+                                              <option value="4%">4%</option>
+                                              <option value="6%">6%</option>
+                                            </select>
+
+                                            {/* File Size Dropdown */}
+                                            <select
+                                              value={curPrep || ""}
+                                              onChange={(e) => {
+                                                const val = e.target.value;
+                                                const lines = (row.procedureDone || "").split("\n").filter((l) => !l.includes(`${c} Prep:`));
+                                                if (val) lines.push(`• ${c} Prep: ${val}`);
+                                                handleUpdateRow(row.id, "procedureDone", lines.join("\n"));
+                                              }}
+                                              className="w-20 rounded-lg border border-indigo-300 bg-indigo-50/50 px-1.5 py-1 text-[11px] font-mono font-bold text-indigo-900 outline-none focus:border-indigo-600 shadow-2xs cursor-pointer"
+                                            >
+                                              <option value="">-- Size --</option>
+                                              {currentOptions.map((sz) => (
+                                                <option key={sz} value={sz}>{sz}</option>
+                                              ))}
+                                            </select>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+
+                                    {/* Ref Points Bar */}
+                                    <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-indigo-100">
+                                      <span className="text-[10px] font-bold text-slate-500 mr-1 uppercase">Ref Point:</span>
+                                      {ENDO_REF_POINTS.map((rf) => {
+                                        const isSel = (row.procedureDone || "").includes(rf);
+                                        return (
+                                          <button
+                                            key={rf}
+                                            type="button"
+                                            onClick={() => handleToggleDescriptionNote(row.id, `Ref: ${rf}`)}
+                                            className={`px-2 py-0.5 rounded-lg border text-[9px] font-semibold cursor-pointer transition shadow-2xs ${
+                                              isSel
+                                                ? "bg-slate-800 text-white border-slate-900 ring-1 ring-slate-400"
+                                                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                                            }`}
+                                          >
+                                            {isSel ? "✓ " : "+ "}{rf}
+                                          </button>
+                                        );
+                                      })}
                                     </div>
                                   </div>
 
