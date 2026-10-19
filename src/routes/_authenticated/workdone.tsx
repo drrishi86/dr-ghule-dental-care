@@ -26,7 +26,7 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { FollowUpModal } from "@/components/FollowUpModal";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
-import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 // ------------------------------------------------------------------
@@ -1554,14 +1554,53 @@ function WorkdoneClientOnly() {
                                 
                               }}
                               onShare={() => {
-                                const patName = pat?.name || record.patientName || "Patient";
-                                const regId = pat?.registrationId || record.registrationId || "";
-                                const nextApp = record.nextAppointmentDate
-                                  ? `${record.nextAppointmentDate} at ${record.nextAppointmentSlot || "10:00 AM"}`
-                                  : "As advised";
-                                const text = `*Dr. Ghule Dental Care & Root Canal Centre*\n*Clinical Workdone Log*\nPatient: ${patName} (${regId})\nDate: ${record.date}\nProcedure: ${record.procedureDone}\nStatus: ${record.status || "Completed"}\nNext Appointment: ${nextApp}`;
-                                const waUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
-                                window.open(waUrl, "_blank", "noopener,noreferrer");
+                                const allPts = Array.isArray(safePts) ? safePts : [];
+                                const targetKey = String(record.patientId || record.registrationId || "").trim();
+                                const recName = String(pat?.name || record.patientName || "").trim().toLowerCase();
+
+                                let matchedPat = allPts.find(
+                                  (p) => String(p.id).trim() === targetKey || 
+                                         String(p.registrationId || "").trim() === targetKey
+                                );
+
+                                if (!matchedPat && recName) {
+                                  matchedPat = allPts.find((p) => (p.name || "").trim().toLowerCase() === recName);
+                                }
+
+                                let finalMobile = matchedPat?.mobile || pat?.mobile || (record as any).mobile || "";
+                                finalMobile = String(finalMobile).replace(/\D/g, "");
+                                if (finalMobile.length > 10) finalMobile = finalMobile.slice(-10);
+
+                                if (finalMobile.length !== 10) {
+                                  const entered = prompt(
+                                    `रुग्णाचा (${record.patientName || "Patient"}) १० अंकी मोबाईल नंबर सापडला नाही.\nकृपया १० अंकी WhatsApp नंबर टाका:`,
+                                    ""
+                                  );
+                                  if (!entered) return;
+                                  finalMobile = entered.replace(/\D/g, "").slice(-10);
+                                  if (finalMobile.length !== 10) {
+                                    alert("कृपया वैध १० अंकी मोबाईल नंबर टाका.");
+                                    return;
+                                  }
+                                }
+
+                                const patientToSend: Patient = {
+                                  id: matchedPat?.id || record.patientId || `pat_${Date.now()}`,
+                                  name: matchedPat?.name || record.patientName || "Patient",
+                                  registrationId: matchedPat?.registrationId || record.registrationId || "—",
+                                  mobile: finalMobile,
+                                } as Patient;
+
+                                setActivePatientId(patientToSend.id);
+                                try {
+                                  localStorage.setItem("clinic_active_patient_id", patientToSend.id);
+                                } catch { }
+
+                                const procSummary = `${record.toothNo ? `[Tooth #${record.toothNo}] ` : ""}${record.procedureDone || "Dental Treatment Completed"}`;
+
+                                directLaunchClinicWhatsApp(patientToSend, "workdone_summary", {
+                                  treatmentName: procSummary,
+                                });
                               }}
                               onDelete={() => handleDeleteRecord(record.id)}
                               viewTitle="View Record Details"
