@@ -441,16 +441,15 @@ export function ConsentsPage() {
       setConsents(updatedList);
       localStorage.setItem(CONSENTS_STORAGE_KEY, JSON.stringify(updatedList));
 
-      try {
-        await supabase.from("consents").upsert({
+      await supabase.from("consents").upsert({
           id: newConsent.id,
           episode_id: currentEpisodeId || null,
           patient_id: pat.id,
           patient_name: pat.name,
           registration_id: pat.registrationId || "",
           date: newConsent.date,
-          procedure_name: selectedForm.name,
-          pdf_file_name: selectedForm.filename,
+          procedure_name: selectedForm?.name || "",
+          pdf_file_name: selectedForm?.filename || "",
           signature_data: finalSignatures.patient,
           custom_fields: { signatures: finalSignatures },
         });
