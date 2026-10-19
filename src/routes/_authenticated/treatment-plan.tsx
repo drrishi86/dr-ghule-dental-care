@@ -962,13 +962,25 @@ function TreatmentPlanClientOnly() {
     const targetPatientKey = plan.patientId || (plan as any).patient_id || plan.registrationId || (plan as any).registration_id;
     let targetPat = findPatientMatch(patients, targetPatientKey) || patients.find((p) => String(p.id) === String(targetPatientKey) || String(p.registrationId) === String(targetPatientKey));
 
+    const fallbackMobile = (plan as any).mobile || (plan as any).patient_mobile || targetPat?.mobile || "";
+
     if (!targetPat) {
       targetPat = {
         id: plan.patientId || `pat_${Date.now()}`,
-        name: plan.patientName || "Patient",
-        registrationId: plan.registrationId || "—",
-        mobile: "",
+        name: plan.patientName || (plan as any).patient_name || "Patient",
+        registrationId: plan.registrationId || (plan as any).registration_id || "—",
+        mobile: fallbackMobile,
       } as Patient;
+    } else if (!targetPat.mobile && fallbackMobile) {
+      targetPat = {
+        ...targetPat,
+        mobile: fallbackMobile,
+      };
+    }
+
+    if (!targetPat.mobile || targetPat.mobile.replace(/\D/g, "").length < 10) {
+      alert(`रुग्णाचा (${targetPat.name}) १० अंकी मोबाईल नंबर उपलब्ध नाही. कृपया आधी नोंदणीमध्ये जाऊन मोबाईल नंबर तपासा.`);
+      return;
     }
 
     // १. डॉक्टरांनी सुचवलेले सर्व उपचार (Proposed Plan)
