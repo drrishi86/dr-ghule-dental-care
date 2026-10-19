@@ -40,7 +40,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
-import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -957,6 +957,56 @@ function TreatmentPlanClientOnly() {
       console.error("Supabase treatment plan delete error:", e);
     }
   };
+  // ✅ १-क्लिक थेट ट्रीटमेंट प्लॅन व एस्टिमेट डिस्पॅच (लाईव्ह ॲक्सेप्टेड उपचारांसह)
+  const handleSendTreatmentPlanWhatsApp = (plan: LocalTreatmentPlanRecord) => {
+    const targetPatientKey = plan.patientId || (plan as any).patient_id || plan.registrationId || (plan as any).registration_id;
+    let targetPat = findPatientMatch(patients, targetPatientKey) || patients.find((p) => String(p.id) === String(targetPatientKey) || String(p.registrationId) === String(targetPatientKey));
+
+    if (!targetPat) {
+      targetPat = {
+        id: plan.patientId || `pat_${Date.now()}`,
+        name: plan.patientName || "Patient",
+        registrationId: plan.registrationId || "—",
+        mobile: "",
+      } as Patient;
+    }
+
+    // १. पेशंटने स्वीकारलेल्या ताज्या उपचारांची यादी तयार करणे
+    const procsList = (Array.isArray(plan.patientPreferredProcedures) && plan.patientPreferredProcedures.length > 0)
+      ? plan.patientPreferredProcedures
+      : (Array.isArray(plan.procedures) ? plan.procedures : []);
+
+    const planLines = procsList.length > 0
+      ? procsList.map((it: any, i: number) => {
+          const toothStr = it.toothNo || it.tooth ? `Tooth #${it.toothNo || it.tooth}` : "General";
+          const procName = it.procedure || it.procedureName || it.treatmentName || "Dental Procedure";
+          const costVal = Number(it.cost || it.charges || 0);
+          return `  ${i + 1}. *${toothStr}:* ${procName} (₹${costVal.toLocaleString("en-IN")})`;
+        }).join("\n")
+      : "  • Comprehensive Dental Examination & Restoration";
+
+    // २. अचूक फायनल रक्कम मिळवणे
+    const finalEstimate = Number(
+      plan.patientPreferredFinalCost ?? 
+      (plan as any).patient_preferred_final_cost ?? 
+      plan.finalTreatmentCost ?? 
+      (plan as any).final_treatment_cost ?? 
+      plan.patientPreferredEstimatedTotal ?? 
+      plan.estimatedTotal ?? 
+      0
+    );
+
+    setActivePatientId(targetPat.id);
+    try {
+      localStorage.setItem("clinic_active_patient_id", targetPat.id);
+    } catch { }
+
+    // ३. हब बायपास करून थेट ताज्या डेटासह WhatsApp उघडणे व हबमध्ये नोंद करणे
+    directLaunchClinicWhatsApp(targetPat, "treatment_plan_summary", {
+      planDetails: planLines,
+      totalEstimate: finalEstimate,
+    });
+  };
 
   const safeSearchTerm = (searchTerm || "").toLowerCase().trim();
   const validPlans = useMemo(() => {
@@ -1152,23 +1202,7 @@ function TreatmentPlanClientOnly() {
                             setTimeout(() => window.print(), 200);
                           }}
                           onShare={() => {
-                            const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
-                            let targetPat = safePts.find(
-                              (p) => String(p.id) === String(plan.patientId) ||
-                                (plan.patientId && String(p.registrationId) === String(plan.patientId))
-                            );
-                            if (!targetPat) {
-                              targetPat = {
-                                id: plan.patientId || `pat_${Date.now()}`,
-                                name: plan.patientName || "Patient",
-                                registrationId: plan.registrationId || "—",
-                                mobile: "",
-                              } as Patient;
-                            }
-                            setActivePatientId(targetPat.id);
-                            localStorage.setItem("clinic_active_patient_id", targetPat.id);
-                            setUniversalWaPatient(targetPat);
-                            setIsUniversalWaOpen(true);
+                            handleSendTreatmentPlanWhatsApp(plan);
                           }}
                           onDelete={() => handleDeletePlan(plan.id)}
                           viewTitle="View Plan"
