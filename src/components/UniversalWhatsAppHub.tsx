@@ -176,12 +176,8 @@ export const directLaunchClinicWhatsApp = (
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
   } catch { }
 
-  // २. ब्राऊझर पॉप-अप ब्लॉकर बायपास करून थेट उघडणे
-  const newWin = window.open(waUrl, "_blank", "noopener,noreferrer");
-  if (!newWin || newWin.closed || typeof newWin.closed === "undefined") {
-    // जर ब्राउझरने नवीन टॅब ब्लॉक केली, तर त्याच टॅबमध्ये किंवा लोकेशनने उघडणे
-    window.location.href = waUrl;
-  }
+  // २. स्वतंत्र नवीन विंडो / टॅबमध्ये WhatsApp उघडणे (चालू टॅब अजिबात बदलणार नाही)
+  window.open(waUrl, "_blank", "noopener,noreferrer");
 
   return true;
 };
