@@ -10,10 +10,16 @@ import {
   HeartHandshake,
   Star,
   ExternalLink,
-  Cake
+  Cake,
+  Stethoscope,
+  Pill,
+  ClipboardList,
+  FileText,
+  Activity,
+  ShieldCheck,
+  Edit3,
 } from "lucide-react";
 import { Patient, getLocalPatients, getCurrentUserSession } from "@/lib/clinicStore";
-import { Edit3, Eye, ChevronUp } from "lucide-react";
 
 const CLINIC_NAME = "Dr. Ghule Dental Care & Root Canal Centre";
 const CLINIC_ADDRESS = "Shop No. 20, 1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai";
@@ -21,16 +27,25 @@ const CLINIC_PHONE = "9067801333";
 const CLINIC_MAPS_LINK = "https://maps.app.goo.gl/AmbajogaiDental";
 const GOOGLE_REVIEW_LINK = "https://g.page/r/CW1F6j0uKTYaEAE/review";
 const UPI_ID = "9067801333@okbizaxis";
-// मास्टर मेसेज जनरेटर (हब आणि थेट डिस्पॅच दोन्हींसाठी एकच अधिकृत स्रोत)
+
+export interface ClinicalDispatchExtraData {
+  appointmentDate?: string;
+  appointmentTime?: string;
+  treatmentName?: string;
+  doctorName?: string;
+  prescriptionDetails?: string;
+  planDetails?: string;
+  totalEstimate?: number;
+  chiefComplaint?: string;
+  consentType?: string;
+  customMessage?: string;
+}
+
+// मास्टर मेसेज जनरेटर (सर्व मॉड्यूल्स आणि सेंट्रल हबसाठी अधिकृत स्रोत)
 export const generateClinicWhatsAppMessage = (
   patient: Patient,
   typeKey: string,
-  extraData?: {
-    appointmentDate?: string;
-    appointmentTime?: string;
-    treatmentName?: string;
-    doctorName?: string;
-  }
+  extraData?: ClinicalDispatchExtraData
 ): string => {
   if (!patient) return "";
   const name = patient.name;
@@ -38,19 +53,15 @@ export const generateClinicWhatsAppMessage = (
   const balance = Number((patient as any).outstandingBalance || 0);
 
   switch (typeKey) {
+    // १. ऑनबोर्डिंग
     case "welcome_pass":
       return `*${CLINIC_NAME}*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}\n\nHello *${name}*,\nWelcome to Dr. Ghule Dental Care & Root Canal Centre!\n\n📋 *Registration ID:* ${regId}\n📍 *Clinic Address:* ${CLINIC_ADDRESS}\n🗺️ *Location:* ${CLINIC_MAPS_LINK}\n\nCommitted to your dental health and confident smile. Thank you!`;
-
-    case "cleared_receipt":
-      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\n✅ *Status:* Nil Balance (All Dues Cleared)\n🧾 *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;
-
-    case "due_reminder":
-      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\n💰 *Due Amount:* ₹${balance.toLocaleString("en-IN")}\n\n📲 *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${balance}&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
 
     case "referral_gratitude":
       const referrer = extraData?.doctorName || (patient as any).doctorName || (patient as any).referredBy || "Doctor";
       return `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${referrer}*,\nThank you for referring patient *${name}* to our center for specialized dental care. Clinical evaluation and treatment protocols have been initiated.\n\nWarm Regards,\n*Dr. Hrishikesh Ghule* (B.D.S.)\nAmbajogai · 📞 ${CLINIC_PHONE}`;
 
+    // २. अपॉइंटमेंट्स
     case "appt_booked":
       const bookSlot = extraData?.appointmentDate ? `\n📅 *Date:* ${extraData.appointmentDate}${extraData.appointmentTime ? ` · ⏰ ${extraData.appointmentTime}` : ""}` : "";
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour dental consultation has been booked.${bookSlot}\n📋 *Registration ID:* ${regId}\n📍 *Address:* ${CLINIC_ADDRESS}\nPlease arrive on time. Contact: 📞 ${CLINIC_PHONE}`;
@@ -66,15 +77,51 @@ export const generateClinicWhatsAppMessage = (
     case "appt_cancelled":
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour appointment has been cancelled. To reschedule, please call 9067801333. Thank you!`;
 
-    case "treatment_complete":
-      const procDone = extraData?.treatmentName ? ` for *${extraData.treatmentName}*` : "";
-      return `*${CLINIC_NAME}*\n\nCongratulations *${name}*! 🎉\nYour planned dental treatment${procDone} is successfully completed. Please adhere strictly to the post-op care guidelines provided.\n\nWishing you a healthy, lasting smile!\n*Dr. Ghule Dental Care* · 📞 ${CLINIC_PHONE}`;
+    // ३. बिलिंग व फायनान्स
+    case "due_reminder":
+      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nThis is a gentle statement regarding your pending balance:\n\n💰 *Due Amount:* ₹${balance.toLocaleString("en-IN")}\n\n📲 *Direct UPI Payment Link:*\nupi://pay?pa=${UPI_ID}&pn=DrGhuleDental&am=${balance}&tn=${regId}\n\nAlternatively, you can transfer to 9067801333. Thank you!`;
+
+    case "cleared_receipt":
+      return `*${CLINIC_NAME}*\n\nDear *${name}* (${regId}),\nYour treatment payment has been successfully recorded.\n\n✅ *Status:* Nil Balance (All Dues Cleared)\n🧾 *GST Note:* Healthcare services exempt under SAC 999312.\n\nThank you! Dr. Ghule Dental Care, Ambajogai.`;
+
+    // ४. क्लिनिकल डॉक्युमेंट्स, Rx व अहवाल (६ वा नवीन टॅब)
+    case "prescription_rx":
+      const rxContent = extraData?.prescriptionDetails
+        ? `\n📋 *Prescribed Medications:*\n${extraData.prescriptionDetails}\n`
+        : `\n📋 *Prescription Advised:*\nPlease take medicines strictly as directed at meal times.\n`;
+      return `*${CLINIC_NAME}*\n*DIGITAL MEDICAL PRESCRIPTION (Rx)*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${rxContent}---------------------------------------\n⚠️ *Instructions:*\n- Do not skip doses.\n- In case of allergy or discomfort, call immediately.\n📞 Clinic Helpdesk: ${CLINIC_PHONE}`;
+
+    case "treatment_plan_summary":
+      const planProcs = extraData?.planDetails
+        ? `\n*Recommended Procedures:*\n${extraData.planDetails}\n`
+        : `\n*Comprehensive Dental Treatment Plan generated.*\n`;
+      const estCost = extraData?.totalEstimate ? `\n💵 *Estimated Payable:* ₹${extraData.totalEstimate.toLocaleString("en-IN")}\n` : "";
+      return `*${CLINIC_NAME}*\n*TREATMENT ESTIMATE & CLINICAL PLAN*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${planProcs}${estCost}---------------------------------------\nPhase-wise sequencing ensures pain-free and lasting dental restoration.\n📍 Tathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
+
+    case "exam_diagnosis":
+      const complaint = extraData?.chiefComplaint ? `\n🔍 *Chief Complaint / Evaluation:*\n${extraData.chiefComplaint}\n` : "";
+      return `*${CLINIC_NAME}*\n*CLINICAL EXAMINATION & DIAGNOSIS SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${complaint}---------------------------------------\nComprehensive chairside oral & radiographic evaluation completed.\nDr. Hrishikesh Ghule (B.D.S.) · 📞 ${CLINIC_PHONE}`;
+
+    case "workdone_summary":
+      const workDetails = extraData?.treatmentName ? `\n🦷 *Procedure Performed:* ${extraData.treatmentName}\n` : "\n🦷 Dental clinical milestone recorded.\n";
+      return `*${CLINIC_NAME}*\n*TREATMENT SESSION & WORKDONE SUMMARY*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Date:* ${new Date().toLocaleDateString("en-IN")}\n${workDetails}---------------------------------------\n✅ *Post-op Care:*\n- Avoid chewing hard foods for 2 hours.\n- Maintain soft diet and gentle brushing.\n📞 Queries & Support: ${CLINIC_PHONE}`;
+
+    case "digital_consent_ack":
+      const cType = extraData?.consentType ? ` for *${extraData.consentType}*` : "";
+      return `*${CLINIC_NAME}*\n*DIGITAL INFORMED CONSENT ACKNOWLEDGMENT*\n---------------------------------------\n👤 *Patient:* ${name} (ID: ${regId})\n📅 *Timestamp:* ${new Date().toLocaleDateString("en-IN")}\n\nInformed clinical consent${cType} has been recorded and authenticated in clinic records.\n\nThank you for entrusting us with your dental health.\n📞 ${CLINIC_PHONE}`;
+
+    case "complete_dossier":
+      return `*${CLINIC_NAME}*\n*COMPREHENSIVE PATIENT HEALTH DOSSIER*\n---------------------------------------\n👤 *Patient:* ${name} (Reg ID: ${regId})\n📅 *Issued Date:* ${new Date().toLocaleDateString("en-IN")}\n\nYour clinical case profile, dental records, and ledger history are safely archived in our system. You may request printed folios at clinic desk.\n\n📍 ${CLINIC_ADDRESS}\n📞 ${CLINIC_PHONE}`;
+
+    // ५. रिव्ह्यू, केअर व रिकॉल
+    case "prosthetic_recall":
+      return `*${CLINIC_NAME}*\n*दात पुनर्रचना व फॉलो-अप सल्लामसलत*\n\nप्रिय *${name}* (${regId}),\nआपल्या दाताचे निर्जंतुकीकरण व दात काढण्याची शस्त्रक्रिया होऊन २ ते ३ महिने पूर्ण झाले आहेत. ✅\n\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे बरी झाली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे, चावण्यास अडचण व हाड झिजणे अशा समस्या उद्भवू शकतात.\n\n📍 ${CLINIC_ADDRESS}\n📞 तपासणी व अपॉइंटमेंटसाठी संपर्क: ${CLINIC_PHONE}`;
 
     case "google_review":
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nThank you for visiting Dr. Ghule Dental Care! Your feedback helps us continually elevate patient care standards.\n\nPlease take a moment to share your 5-star experience on our official Google Business page:\n⭐ ${GOOGLE_REVIEW_LINK}\n\nWe truly appreciate your support!`;
 
-    case "happy_birthday":
-      return `*${CLINIC_NAME}*\n\n🎂 *Happy Birthday, Dear ${name}!* 🎉\n\nWishing you joy, vitality, and beautiful healthy smiles on your special day! Thank you for placing your trust in Dr. Ghule Dental Care.\n\nKeep smiling brightly!\n*Warm Regards,*\n*Dr. Hrishikesh Ghule & Team*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
+    case "treatment_complete":
+      return `*${CLINIC_NAME}*\n\nCongratulations *${name}*! 🎉\nYour planned dental treatment is successfully completed. Please adhere strictly to the post-op care guidelines provided.\n\nWishing you a healthy, lasting smile!\n*Dr. Ghule Dental Care* · 📞 ${CLINIC_PHONE}`;
 
     case "recall_wa":
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nChecking in after your recent dental procedure. We trust you are healing comfortably without pain. Reach out if you need anything: 📞 ${CLINIC_PHONE}`;
@@ -82,25 +129,20 @@ export const generateClinicWhatsAppMessage = (
     case "follow_up_wa":
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nYour routine preventive dental review is due. Periodic checkups ensure long-term tooth preservation. Call to book: 📞 ${CLINIC_PHONE}`;
 
-    case "prosthetic_recall":
-      return `*${CLINIC_NAME}*\n*दात पुनर्रचना व फॉलो-अप सल्लामसलत*\n\nप्रिय *${name}* (${regId}),\nआपल्या दाताचे निर्जंतुकीकरण व दात काढण्याची शस्त्रक्रिया होऊन २ ते ३ महिने पूर्ण झाले आहेत. ✅\n\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे बरी झाली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे, चावण्यास अडचण व हाड झिजणे अशा समस्या उद्भवू शकतात.\n\n📍 ${CLINIC_ADDRESS}\n📞 तपासणी व अपॉइंटमेंटसाठी संपर्क: ${CLINIC_PHONE}`;
+    // ६. वाढदिवस व सेलिब्रेशन
+    case "happy_birthday":
+      return `*${CLINIC_NAME}*\n\n🎂 *Happy Birthday, Dear ${name}!* 🎉\n\nWishing you joy, vitality, and beautiful healthy smiles on your special day! Thank you for placing your trust in Dr. Ghule Dental Care.\n\nKeep smiling brightly!\n*Warm Regards,*\n*Dr. Hrishikesh Ghule & Team*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}`;
 
     default:
       return "";
   }
 };
 
-// १-क्लिक डायरेक्ट डिस्पॅच हेल्पर फंक्शन (हब बायपास करून थेट व्हॉट्सॲपवर पाठवणे व नोंद ठेवणे)
+// १-क्लिक डायरेक्ट डिस्पॅच हेल्पर फंक्शन
 export const directLaunchClinicWhatsApp = (
   patient: Patient,
   typeKey: string,
-  extraData?: {
-    appointmentDate?: string;
-    appointmentTime?: string;
-    treatmentName?: string;
-    doctorName?: string;
-    customMessage?: string;
-  }
+  extraData?: ClinicalDispatchExtraData
 ) => {
   if (!patient?.mobile) {
     alert("रुग्णाचा मोबाईल नंबर उपलब्ध नाही.");
@@ -113,7 +155,6 @@ export const directLaunchClinicWhatsApp = (
   const encoded = encodeURIComponent(rawMessage.trim());
   const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
 
-  // १. सेंट्रल हबच्या स्थानिक इतिहासात (LocalStorage) नोंद करणे
   try {
     const saved = localStorage.getItem("clinic_wa_dispatch_records");
     const history: Record<string, string> = saved ? JSON.parse(saved) : {};
@@ -124,7 +165,6 @@ export const directLaunchClinicWhatsApp = (
     window.dispatchEvent(new Event("clinic_wa_dispatched"));
   } catch { }
 
-  // २. थेट व्हॉट्सॲप विंडो उघडणे
   window.open(waUrl, "_blank", "noopener,noreferrer");
   return true;
 };
@@ -133,18 +173,22 @@ interface UniversalWhatsAppHubProps {
   isOpen: boolean;
   onClose: () => void;
   patient?: Patient | null;
+  defaultTab?: "onboarding" | "appointments" | "billing" | "clinical_dossier" | "retention" | "celebrations";
 }
-
-export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient }: UniversalWhatsAppHubProps) {
+export function UniversalWhatsAppHub({
+  isOpen,
+  onClose,
+  patient: initialPatient,
+  defaultTab = "onboarding",
+}: UniversalWhatsAppHubProps) {
   const [selectedPatientId, setSelectedPatientId] = useState<string>(initialPatient?.id || "");
   const [patients, setPatients] = useState<Patient[]>([]);
   const [dispatchedHistory, setDispatchedHistory] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<"onboarding" | "appointments" | "billing" | "retention" | "celebrations">("onboarding");
-  // फक्त डॉक्टर/ओनरसाठी एडिटचा अधिकार तपासणे
+  const [activeTab, setActiveTab] = useState<"onboarding" | "appointments" | "billing" | "clinical_dossier" | "retention" | "celebrations">(defaultTab);
+
   const currentSession = getCurrentUserSession();
   const isDoctor = currentSession?.role?.toLowerCase() === "dentist";
 
-  // कोणत्या मेसेजचा टेक्स्ट बॉक्स उघडा आहे तो ट्रॅक करणे
   const [openEditorKey, setOpenEditorKey] = useState<string | null>(null);
   const [customMessages, setCustomMessages] = useState<Record<string, string>>({});
 
@@ -162,6 +206,12 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
     }
   }, [initialPatient]);
 
+  useEffect(() => {
+    if (defaultTab) {
+      setActiveTab(defaultTab);
+    }
+  }, [defaultTab, isOpen]);
+
   if (!isOpen) return null;
 
   const currentPatient = patients.find((p) => String(p.id) === String(selectedPatientId)) || initialPatient || null;
@@ -173,6 +223,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
     const updated = { ...dispatchedHistory, [key]: timestamp };
     setDispatchedHistory(updated);
     localStorage.setItem("clinic_wa_dispatch_records", JSON.stringify(updated));
+    window.dispatchEvent(new Event("clinic_wa_dispatched"));
   };
 
   const isDispatched = (typeKey: string) => {
@@ -187,13 +238,12 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
 
   const launchWhatsApp = (rawMessage: string, typeKey: string) => {
     if (!currentPatient?.mobile) {
-      alert("Patient mobile number not available.");
+      alert("रुग्णाचा मोबाईल नंबर उपलब्ध नाही.");
       return;
     }
     const cleanMobile = currentPatient.mobile.replace(/\D/g, "").slice(-10);
     const encoded = encodeURIComponent(rawMessage.trim());
     const waUrl = `https://wa.me/91${cleanMobile}?text=${encoded}`;
-
     recordAutomaticDispatch(typeKey);
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
@@ -207,6 +257,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
     { id: "onboarding", label: "Onboarding", icon: HeartHandshake },
     { id: "appointments", label: "Appointments", icon: Calendar },
     { id: "billing", label: "Accounts", icon: Receipt },
+    { id: "clinical_dossier", label: "Clinical & Rx", icon: Stethoscope },
     { id: "retention", label: "Reviews & Care", icon: Star },
     { id: "celebrations", label: "Celebrations", icon: Cake },
   ];
@@ -226,6 +277,14 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
       { key: "due_reminder", label: "Outstanding & UPI pay", badge: "Instant Pay", desc: "Outstanding balance with direct 1-tap UPI link" },
       { key: "cleared_receipt", label: "Payment Settled", desc: "Settled payment voucher with GST exemption tag" },
     ],
+    clinical_dossier: [
+      { key: "prescription_rx", label: "Digital Prescription (Rx)", badge: "Daily Rx", desc: "Prescribed medicines with timings & dosage instructions" },
+      { key: "treatment_plan_summary", label: "Treatment Plan & Estimate", badge: "Clinical", desc: "Tooth-wise treatment sequencing and cost estimation" },
+      { key: "exam_diagnosis", label: "Examination & Findings", desc: "Clinical diagnostic evaluation & radiographic notes" },
+      { key: "workdone_summary", label: "Workdone & Procedure", desc: "Completed procedure session & post-op instructions" },
+      { key: "digital_consent_ack", label: "Consent Acknowledgment", desc: "Informed procedure consent verification confirmation" },
+      { key: "complete_dossier", label: "Comprehensive Dossier", desc: "Complete clinical dossier & records summary" },
+    ],
     retention: [
       { key: "prosthetic_recall", label: "Prosthetic Recall (60-90D)", badge: "High Value", desc: "Sent 2-3 months post-extraction for Implants/Bridge" },
       { key: "google_review", label: "Google 5-Star Review", badge: "Mandatory", desc: "Official direct Google review link" },
@@ -239,9 +298,8 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-start justify-center pt-16 sm:pt-20 bg-slate-950/70 backdrop-blur-xs p-4 font-sans select-none">
+    <div className="fixed inset-0 z-[1000] flex items-start justify-center pt-14 sm:pt-16 bg-slate-950/70 backdrop-blur-xs p-3 font-sans select-none">
       <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
-
         {/* ULTRA-CLEAN HEADER */}
         <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -249,7 +307,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
               <MessageCircle className="size-4" />
             </div>
             <h2 className="text-xs font-black tracking-wide uppercase text-slate-100">
-              WhatsApp Communications Hub
+              Universal WhatsApp Communications Hub
             </h2>
           </div>
           <button
@@ -261,7 +319,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
           </button>
         </div>
 
-        {/* COMPACT ACTIVE PATIENT SELECTOR */}
+        {/* ACTIVE PATIENT SELECTOR */}
         <div className="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3 text-xs shrink-0">
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <User className="size-3.5 text-slate-400 shrink-0" />
@@ -278,7 +336,6 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
               ))}
             </select>
           </div>
-
           {currentPatient && (
             <div className="flex items-center gap-2 font-mono text-[11px] shrink-0">
               <span className="px-2 py-0.5 rounded bg-slate-200 text-slate-800 font-bold">
@@ -291,7 +348,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
           )}
         </div>
 
-        {/* FIXED HORIZONTAL TAB PILLS */}
+        {/* FIXED HORIZONTAL TAB PILLS (ALL 6 TABS) */}
         <div className="flex items-center justify-between px-5 py-2 bg-white border-b border-slate-200/80 shrink-0">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
             {TABS.map((tab) => {
@@ -302,10 +359,11 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${active
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap ${
+                    active
                       ? "bg-slate-900 text-white shadow-xs"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                    }`}
+                  }`}
                 >
                   <Icon className={`size-3.5 ${active ? "text-emerald-400" : "text-slate-400"}`} />
                   <span>{tab.label}</span>
@@ -316,25 +374,25 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
         </div>
 
         {/* UNIFORM VIEWPORT GRID */}
-        <div className="p-5 bg-slate-50/50 h-[260px] overflow-y-auto no-scrollbar flex flex-col justify-start">
+        <div className="p-5 bg-slate-50/50 h-[300px] overflow-y-auto no-scrollbar flex flex-col justify-start">
           {!currentPatient ? (
-            <div className="text-center text-slate-400 text-xs font-medium py-12">
+            <div className="text-center text-slate-400 text-xs font-medium py-16">
               Please select an active patient from the header dropdown to proceed.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {MESSAGES_BY_TAB[activeTab].map((item) => {
+              {MESSAGES_BY_TAB[activeTab]?.map((item) => {
                 const sent = isDispatched(item.key);
                 const time = getDispatchTime(item.key);
                 const msg = getMessageText(item.key);
-
                 return (
                   <div
                     key={item.key}
-                    className={`p-3 rounded-xl border flex flex-col justify-between transition-all ${sent
+                    className={`p-3 rounded-xl border flex flex-col justify-between transition-all ${
+                      sent
                         ? "bg-emerald-50/70 border-emerald-300"
                         : "bg-white border-slate-200 hover:border-slate-300 shadow-2xs"
-                      }`}
+                    }`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-1.5">
@@ -344,13 +402,14 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                             <span className={`text-[9px] font-black px-1.5 py-0.2 rounded border ${
                               item.badge === "Celebration" 
                                 ? "bg-pink-100 text-pink-900 border-pink-300" 
+                                : item.badge === "Daily Rx" || item.badge === "Clinical"
+                                ? "bg-blue-100 text-blue-900 border-blue-300"
                                 : "bg-amber-100 text-amber-900 border-amber-300"
                             }`}>
                               {item.badge}
                             </span>
                           )}
                           
-                          {/* फक्त डॉक्टरसाठी उपलब्ध असलेला कॉम्पॅक्ट Edit Icon */}
                           {isDoctor && (
                             <button
                               type="button"
@@ -368,12 +427,10 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
                         </div>
                       </div>
 
-                      {/* एरवी फक्त १ ओळीचा सारांश दिसेल */}
                       {openEditorKey !== item.key && (
                         <p className="text-[10px] text-slate-500 leading-snug line-clamp-1">{item.desc}</p>
                       )}
 
-                      {/* डॉक्टरने Edit वर क्लिक केल्यावरच मेसेज बॉक्स उघडेल */}
                       {openEditorKey === item.key && isDoctor && (
                         <div className="space-y-1 animate-in fade-in duration-150">
                           <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
@@ -427,7 +484,7 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
 
         {/* ULTRA-MINIMAL FOOTER */}
         <div className="px-5 py-2.5 bg-white border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
-          <span>Dr. Ghule Dental Care & Root Canal Centre · Automated WA Hub</span>
+          <span>Dr. Ghule Dental Care & Root Canal Centre · Universal Clinical WA Hub</span>
           <button
             type="button"
             onClick={onClose}
@@ -436,7 +493,6 @@ export function UniversalWhatsAppHub({ isOpen, onClose, patient: initialPatient 
             Close
           </button>
         </div>
-
       </div>
     </div>
   );
