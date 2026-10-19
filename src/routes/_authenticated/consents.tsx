@@ -30,7 +30,7 @@ import {
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
-import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { PDFDocument } from "pdf-lib";
 
 export const Route = createFileRoute("/_authenticated/consents")({
@@ -508,23 +508,54 @@ export function ConsentsPage() {
   };
 
   const handleShareConsentWhatsApp = (consent: ConsentRecord) => {
-    const safePts = Array.isArray(patients) ? patients.filter(Boolean) : [];
-    let targetPat = safePts.find(
-      (p) => String(p.id) === String(consent.patientId) ||
-        (consent.registrationId && String(p.registrationId) === String(consent.registrationId))
+    // १. पेशंट आणि मोबाईल नंबर शोधणे
+    const allPts = Array.isArray(patients) ? patients : [];
+    const targetKey = String(consent.patientId || consent.registrationId || "").trim();
+    const consentName = String(consent.patientName || "").trim().toLowerCase();
+
+    let matchedPat = allPts.find(
+      (p) => String(p.id).trim() === targetKey || 
+             String(p.registrationId || "").trim() === targetKey
     );
-    if (!targetPat) {
-      targetPat = {
-        id: consent.patientId || `pat_${Date.now()}`,
-        name: consent.patientName || "Patient",
-        registrationId: consent.registrationId || "—",
-        mobile: "",
-      } as Patient;
+
+    if (!matchedPat && consentName) {
+      matchedPat = allPts.find((p) => (p.name || "").trim().toLowerCase() === consentName);
     }
-    setActivePatientId(targetPat.id);
-    localStorage.setItem("clinic_active_patient_id", targetPat.id);
-    setUniversalWaPatient(targetPat);
-    setIsUniversalWaOpen(true);
+
+    let finalMobile = matchedPat?.mobile || (consent as any).mobile || "";
+    finalMobile = String(finalMobile).replace(/\D/g, "");
+    if (finalMobile.length > 10) finalMobile = finalMobile.slice(-10);
+
+    // २. नंबर नसेल तर थेट विचारणे (Fallback Prompt)
+    if (finalMobile.length !== 10) {
+      const entered = prompt(
+        `रुग्णाचा (${consent.patientName || "Patient"}) १० अंकी मोबाईल नंबर सापडला नाही.\nकृपया १० अंकी WhatsApp नंबर टाका:`,
+        ""
+      );
+      if (!entered) return;
+      finalMobile = entered.replace(/\D/g, "").slice(-10);
+      if (finalMobile.length !== 10) {
+        alert("कृपया वैध १० अंकी मोबाईल नंबर टाका.");
+        return;
+      }
+    }
+
+    const patientToSend: Patient = {
+      id: matchedPat?.id || consent.patientId || `pat_${Date.now()}`,
+      name: matchedPat?.name || consent.patientName || "Patient",
+      registrationId: matchedPat?.registrationId || consent.registrationId || "—",
+      mobile: finalMobile,
+    } as Patient;
+
+    setActivePatientId(patientToSend.id);
+    try {
+      localStorage.setItem("clinic_active_patient_id", patientToSend.id);
+    } catch { }
+
+    // ३. थेट १-क्लिक कन्सेंट पावती व्हॉट्सॲपवर पाठवणे
+    directLaunchClinicWhatsApp(patientToSend, "digital_consent_ack", {
+      consentType: consent.procedureName,
+    });
   };
 
   const handleDeleteConsent = async (id: string) => {
