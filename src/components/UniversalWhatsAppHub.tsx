@@ -298,8 +298,8 @@ export function UniversalWhatsAppHub({
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-start justify-center pt-14 sm:pt-16 bg-slate-950/70 backdrop-blur-xs p-3 font-sans select-none">
-      <div className="w-full max-w-2xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95">
+    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-4 sm:p-6 font-sans select-none">
+      <div className="w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 my-auto">
         {/* ULTRA-CLEAN HEADER */}
         <div className="px-5 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0">
           <div className="flex items-center gap-2.5">
@@ -373,8 +373,8 @@ export function UniversalWhatsAppHub({
           </div>
         </div>
 
-        {/* UNIFORM VIEWPORT GRID */}
-        <div className="p-5 bg-slate-50/50 h-[300px] overflow-y-auto no-scrollbar flex flex-col justify-start">
+        {/* UNIFORM VIEWPORT GRID - EXPANDED NO-SCROLL CANVAS */}
+        <div className="p-6 bg-slate-50/50 min-h-[460px] max-h-[75vh] overflow-y-auto flex flex-col justify-start">
           {!currentPatient ? (
             <div className="text-center text-slate-400 text-xs font-medium py-16">
               Please select an active patient from the header dropdown to proceed.
