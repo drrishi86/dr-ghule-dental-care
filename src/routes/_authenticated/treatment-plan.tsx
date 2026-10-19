@@ -957,78 +957,52 @@ function TreatmentPlanClientOnly() {
       console.error("Supabase treatment plan delete error:", e);
     }
   };
-  // ✅ १-क्लिक थेट ट्रीटमेंट प्लॅन डिस्पॅच (Proposed + Accepted + Discount सह)
+  // ✅ १-क्लिक थेट ट्रीटमेंट प्लॅन व एस्टिमेट डिस्पॅच (अचूक मोबाईल नंबर डिटेक्ट करणारा कोड)
   const handleSendTreatmentPlanWhatsApp = (plan: LocalTreatmentPlanRecord) => {
-    const targetPatientKey = plan.patientId || (plan as any).patient_id || plan.registrationId || (plan as any).registration_id;
-    let targetPat = findPatientMatch(patients, targetPatientKey) || patients.find((p) => String(p.id) === String(targetPatientKey) || String(p.registrationId) === String(targetPatientKey));
+    // १. पेशंट शोधण्याचा सर्वात मजबूत मार्ग (ID, नाव किंवा नोंदणी क्रमांकावरून)
+    const allPts = Array.isArray(patients) ? patients : [];
+    const targetKey = String(plan.patientId || (plan as any).patient_id || plan.registrationId || "").trim();
+    const planName = String(plan.patientName || (plan as any).patient_name || "").trim().toLowerCase();
 
-    const fallbackMobile = (plan as any).mobile || (plan as any).patient_mobile || targetPat?.mobile || "";
+    let matchedPat = allPts.find(
+      (p) => String(p.id).trim() === targetKey || 
+             String(p.registrationId || (p as any).reg_number || "").trim() === targetKey
+    );
 
-    if (!targetPat) {
-      targetPat = {
-        id: plan.patientId || `pat_${Date.now()}`,
-        name: plan.patientName || (plan as any).patient_name || "Patient",
-        registrationId: plan.registrationId || (plan as any).registration_id || "—",
-        mobile: fallbackMobile,
-      } as Patient;
-    } else if (!targetPat.mobile && fallbackMobile) {
-      targetPat = {
-        ...targetPat,
-        mobile: fallbackMobile,
-      };
+    if (!matchedPat && planName) {
+      matchedPat = allPts.find((p) => (p.name || "").trim().toLowerCase() === planName);
     }
 
-    if (!targetPat.mobile || targetPat.mobile.replace(/\D/g, "").length < 10) {
-      alert(`रुग्णाचा (${targetPat.name}) १० अंकी मोबाईल नंबर उपलब्ध नाही. कृपया आधी नोंदणीमध्ये जाऊन मोबाईल नंबर तपासा.`);
-      return;
+    // २. मोबाईल नंबर मिळवणे
+    let finalMobile = matchedPat?.mobile || (plan as any).mobile || (plan as any).patient_mobile || "";
+    finalMobile = String(finalMobile).replace(/\D/g, "");
+    if (finalMobile.length > 10) finalMobile = finalMobile.slice(-10);
+
+    // ३. जर तरीही मोबाईल नंबर नसेल तर थेट डॉक्टरांना विचारणे (कधीही बटण स्तब्ध राहणार नाही)
+    if (finalMobile.length !== 10) {
+      const entered = prompt(
+        `रुग्णाचा (${plan.patientName || "Patient"}) १० अंकी मोबाईल नंबर सापडला नाही.\nकृपया रुग्णाचा १० अंकी WhatsApp नंबर टाका:`,
+        ""
+      );
+      if (!entered) return;
+      finalMobile = entered.replace(/\D/g, "").slice(-10);
+      if (finalMobile.length !== 10) {
+        alert("कृपया वैध १० अंकी मोबाईल नंबर टाका.");
+        return;
+      }
     }
 
-    // १. डॉक्टरांनी सुचवलेले सर्व उपचार (Proposed Plan)
-    const proposedList = Array.isArray(plan.procedures) ? plan.procedures : [];
-    const proposedLines = proposedList.length > 0
-      ? proposedList.map((it: any, i: number) => {
-          const toothStr = it.toothNo || it.tooth ? `Tooth #${it.toothNo || it.tooth}` : "General";
-          const procName = it.procedure || it.procedureName || it.treatmentName || "Dental Procedure";
-          const costVal = Number(it.cost || it.charges || 0);
-          return `  ${i + 1}. *${toothStr}:* ${procName} (₹${costVal.toLocaleString("en-IN")})`;
-        }).join("\n")
-      : "  • Consultation & Routine Evaluation";
+    const patientToSend: Patient = {
+      id: matchedPat?.id || plan.patientId || `pat_${Date.now()}`,
+      name: matchedPat?.name || plan.patientName || "Patient",
+      registrationId: matchedPat?.registrationId || plan.registrationId || "—",
+      mobile: finalMobile,
+    } as Patient;
 
-    // २. रुग्णाने मान्य केलेले उपचार (Patient Accepted Plan)
-    const acceptedList = (Array.isArray(plan.patientPreferredProcedures) && plan.patientPreferredProcedures.length > 0)
+    // ४. स्वीकारलेल्या ताज्या उपचारांची यादी तयार करणे
+    const procsList = (Array.isArray(plan.patientPreferredProcedures) && plan.patientPreferredProcedures.length > 0)
       ? plan.patientPreferredProcedures
-      : proposedList;
-
-    const acceptedLines = acceptedList.length > 0
-      ? acceptedList.map((it: any, i: number) => {
-          const toothStr = it.toothNo || it.tooth ? `Tooth #${it.toothNo || it.tooth}` : "General";
-          const procName = it.procedure || it.procedureName || it.treatmentName || "Dental Procedure";
-          const costVal = Number(it.cost || it.charges || 0);
-          return `  ${i + 1}. *${toothStr}:* ${procName} (₹${costVal.toLocaleString("en-IN")})`;
-        }).join("\n")
-      : proposedLines;
-
-    // ३. आर्थिक हिशोब (Gross, Discount व Final)
-    const acceptedTotal = Number(
-      plan.patientPreferredEstimatedTotal ?? 
-      (plan as any).patient_preferred_estimated_total ?? 
-      plan.estimatedTotal ?? 
-      acceptedList.reduce((s, r) => s + (Number(r?.cost || r?.charges) || 0), 0)
-    );
-
-    const discountVal = Number(
-      plan.patientPreferredDiscount ?? 
-      (plan as any).patient_preferred_discount ?? 
-      plan.discount ?? 
-      0
-    );
-
-    const finalPayable = Number(
-      plan.patientPreferredFinalCost ?? 
-      (plan as any).patient_preferred_final_cost ?? 
-      plan.finalTreatmentCost ?? 
-      Math.max(0, acceptedTotal - discountVal)
-    );
+      : (Array.isArray(plan.procedures) ? plan.procedures : []);
 
     const planLines = procsList.length > 0
       ? procsList.map((it: any, i: number) => {
@@ -1049,12 +1023,13 @@ function TreatmentPlanClientOnly() {
       0
     );
 
-    setActivePatientId(targetPat.id);
+    setActivePatientId(patientToSend.id);
     try {
-      localStorage.setItem("clinic_active_patient_id", targetPat.id);
+      localStorage.setItem("clinic_active_patient_id", patientToSend.id);
     } catch { }
 
-    directLaunchClinicWhatsApp(targetPat, "treatment_plan_summary", {
+    // ५. थेट व्हॉट्सॲपवर पाठवणे
+    directLaunchClinicWhatsApp(patientToSend, "treatment_plan_summary", {
       planDetails: planLines,
       totalEstimate: finalEstimate,
     });
