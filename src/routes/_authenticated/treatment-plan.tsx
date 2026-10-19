@@ -957,7 +957,7 @@ function TreatmentPlanClientOnly() {
       console.error("Supabase treatment plan delete error:", e);
     }
   };
-  // ✅ १-क्लिक थेट ट्रीटमेंट प्लॅन व एस्टिमेट डिस्पॅच (लाईव्ह ॲक्सेप्टेड उपचारांसह)
+  // ✅ १-क्लिक थेट ट्रीटमेंट प्लॅन डिस्पॅच (Proposed + Accepted + Discount सह)
   const handleSendTreatmentPlanWhatsApp = (plan: LocalTreatmentPlanRecord) => {
     const targetPatientKey = plan.patientId || (plan as any).patient_id || plan.registrationId || (plan as any).registration_id;
     let targetPat = findPatientMatch(patients, targetPatientKey) || patients.find((p) => String(p.id) === String(targetPatientKey) || String(p.registrationId) === String(targetPatientKey));
@@ -971,10 +971,52 @@ function TreatmentPlanClientOnly() {
       } as Patient;
     }
 
-    // १. पेशंटने स्वीकारलेल्या ताज्या उपचारांची यादी तयार करणे
-    const procsList = (Array.isArray(plan.patientPreferredProcedures) && plan.patientPreferredProcedures.length > 0)
+    // १. डॉक्टरांनी सुचवलेले सर्व उपचार (Proposed Plan)
+    const proposedList = Array.isArray(plan.procedures) ? plan.procedures : [];
+    const proposedLines = proposedList.length > 0
+      ? proposedList.map((it: any, i: number) => {
+          const toothStr = it.toothNo || it.tooth ? `Tooth #${it.toothNo || it.tooth}` : "General";
+          const procName = it.procedure || it.procedureName || it.treatmentName || "Dental Procedure";
+          const costVal = Number(it.cost || it.charges || 0);
+          return `  ${i + 1}. *${toothStr}:* ${procName} (₹${costVal.toLocaleString("en-IN")})`;
+        }).join("\n")
+      : "  • Consultation & Routine Evaluation";
+
+    // २. रुग्णाने मान्य केलेले उपचार (Patient Accepted Plan)
+    const acceptedList = (Array.isArray(plan.patientPreferredProcedures) && plan.patientPreferredProcedures.length > 0)
       ? plan.patientPreferredProcedures
-      : (Array.isArray(plan.procedures) ? plan.procedures : []);
+      : proposedList;
+
+    const acceptedLines = acceptedList.length > 0
+      ? acceptedList.map((it: any, i: number) => {
+          const toothStr = it.toothNo || it.tooth ? `Tooth #${it.toothNo || it.tooth}` : "General";
+          const procName = it.procedure || it.procedureName || it.treatmentName || "Dental Procedure";
+          const costVal = Number(it.cost || it.charges || 0);
+          return `  ${i + 1}. *${toothStr}:* ${procName} (₹${costVal.toLocaleString("en-IN")})`;
+        }).join("\n")
+      : proposedLines;
+
+    // ३. आर्थिक हिशोब (Gross, Discount व Final)
+    const acceptedTotal = Number(
+      plan.patientPreferredEstimatedTotal ?? 
+      (plan as any).patient_preferred_estimated_total ?? 
+      plan.estimatedTotal ?? 
+      acceptedList.reduce((s, r) => s + (Number(r?.cost || r?.charges) || 0), 0)
+    );
+
+    const discountVal = Number(
+      plan.patientPreferredDiscount ?? 
+      (plan as any).patient_preferred_discount ?? 
+      plan.discount ?? 
+      0
+    );
+
+    const finalPayable = Number(
+      plan.patientPreferredFinalCost ?? 
+      (plan as any).patient_preferred_final_cost ?? 
+      plan.finalTreatmentCost ?? 
+      Math.max(0, acceptedTotal - discountVal)
+    );
 
     const planLines = procsList.length > 0
       ? procsList.map((it: any, i: number) => {
@@ -985,7 +1027,6 @@ function TreatmentPlanClientOnly() {
         }).join("\n")
       : "  • Comprehensive Dental Examination & Restoration";
 
-    // २. अचूक फायनल रक्कम मिळवणे
     const finalEstimate = Number(
       plan.patientPreferredFinalCost ?? 
       (plan as any).patient_preferred_final_cost ?? 
@@ -1001,7 +1042,6 @@ function TreatmentPlanClientOnly() {
       localStorage.setItem("clinic_active_patient_id", targetPat.id);
     } catch { }
 
-    // ३. हब बायपास करून थेट ताज्या डेटासह WhatsApp उघडणे व हबमध्ये नोंद करणे
     directLaunchClinicWhatsApp(targetPat, "treatment_plan_summary", {
       planDetails: planLines,
       totalEstimate: finalEstimate,
