@@ -51,7 +51,7 @@ import {
 } from "@/lib/clinicStore";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
-import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 
 export const Route = createFileRoute("/_authenticated/complete-report")({
   component: CompleteReportPage,
@@ -250,10 +250,37 @@ export function CompleteReportPage() {
   };
 
   const handleSharePatientWhatsApp = (patient: Patient) => {
-    setActivePatientId(patient.id);
-    localStorage.setItem("clinic_active_patient_id", patient.id);
-    setUniversalWaPatient(patient);
-    setIsUniversalWaOpen(true);
+    // १. १० अंकी स्वच्छ मोबाईल नंबर मिळवणे
+    let finalMobile = patient?.mobile || "";
+    finalMobile = String(finalMobile).replace(/\D/g, "");
+    if (finalMobile.length > 10) finalMobile = finalMobile.slice(-10);
+
+    // २. नंबर नसेल तर थेट स्क्रीनवर विचारणे (Fallback Prompt)
+    if (finalMobile.length !== 10) {
+      const entered = prompt(
+        `रुग्णाचा (${patient.name || "Patient"}) १० अंकी मोबाईल नंबर सापडला नाही.\nकृपया १० अंकी WhatsApp नंबर टाका:`,
+        ""
+      );
+      if (!entered) return;
+      finalMobile = entered.replace(/\D/g, "").slice(-10);
+      if (finalMobile.length !== 10) {
+        alert("कृपया वैध १० अंकी मोबाईल नंबर टाका.");
+        return;
+      }
+    }
+
+    const patientToSend: Patient = {
+      ...patient,
+      mobile: finalMobile,
+    };
+
+    setActivePatientId(patientToSend.id);
+    try {
+      localStorage.setItem("clinic_active_patient_id", patientToSend.id);
+    } catch { }
+
+    // ३. थेट १-क्लिक कम्प्लीट हेल्थ डॉसियर मेसेज व्हॉट्सॲपवर पाठवणे
+    directLaunchClinicWhatsApp(patientToSend, "complete_dossier");
   };
 
   const filteredPatients = patients.filter((p) => {
