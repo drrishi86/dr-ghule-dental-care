@@ -197,8 +197,19 @@ export function ReportsPage() {
         setActivePatientId(lockedId);
         setCurrentEpisodeId(getActiveEpisodeId());
       }
+      // Check for auto-open trigger or direct edit request from Patient Dossier
       const autoOpen = localStorage.getItem("clinic_auto_open_report");
-      if (autoOpen === "true") {
+      const directEditId = localStorage.getItem("clinic_direct_edit_report_id");
+
+      if (directEditId) {
+        localStorage.removeItem("clinic_direct_edit_report_id");
+        const matchRep = reports.find((r) => String(r.id) === String(directEditId));
+        if (matchRep) {
+          loadExistingReportIntoForm(matchRep);
+        } else {
+          openNewUpload(lockedId || "", reports);
+        }
+      } else if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_report");
         openNewUpload(lockedId || "", reports);
       }

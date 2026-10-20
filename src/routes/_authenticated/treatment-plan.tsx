@@ -620,7 +620,17 @@ function TreatmentPlanClientOnly() {
           setCurrentEpisodeId(getActiveEpisodeId());
         }
         const autoOpen = localStorage.getItem("clinic_auto_open_treatment_plan");
-        if (autoOpen === "true") {
+        const directEditPlanId = localStorage.getItem("clinic_direct_edit_treatment_plan_id");
+
+        if (directEditPlanId) {
+          localStorage.removeItem("clinic_direct_edit_treatment_plan_id");
+          const matchPlan = treatmentPlans.find((tp) => String(tp.id) === String(directEditPlanId));
+          if (matchPlan) {
+            loadExistingPlanIntoForm(matchPlan);
+          } else {
+            openNewTreatmentPlan(lockedId || "", treatmentPlans);
+          }
+        } else if (autoOpen === "true") {
           localStorage.removeItem("clinic_auto_open_treatment_plan");
           openNewTreatmentPlan(lockedId || "", treatmentPlans);
         }

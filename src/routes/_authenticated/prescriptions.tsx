@@ -529,7 +529,17 @@ export function PrescriptionsPage() {
         setCurrentEpisodeId(getActiveEpisodeId());
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_prescription");
-      if (autoOpen === "true") {
+      const directEditId = localStorage.getItem("clinic_direct_edit_prescription_id");
+
+      if (directEditId) {
+        localStorage.removeItem("clinic_direct_edit_prescription_id");
+        const matchRx = prescriptions.find((rx) => String(rx.id) === String(directEditId));
+        if (matchRx) {
+          loadExistingPrescriptionIntoForm(matchRx);
+        } else {
+          openNewPrescription(lockedId || "", prescriptions);
+        }
+      } else if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_prescription");
         openNewPrescription(lockedId || "", prescriptions);
       }

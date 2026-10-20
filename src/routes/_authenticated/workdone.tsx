@@ -543,13 +543,23 @@ function WorkdoneClientOnly() {
   useEffect(() => {
     if (!loading && typeof window !== "undefined") {
       const autoOpen = localStorage.getItem("clinic_auto_open_workdone");
+      const directEditWorkdoneId = localStorage.getItem("clinic_direct_edit_workdone_id");
       const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
       if (lockedId) {
         setSelectedPatientId(lockedId);
         setActivePatientId(lockedId);
         if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
       }
-      if (autoOpen === "true") {
+
+      if (directEditWorkdoneId) {
+        localStorage.removeItem("clinic_direct_edit_workdone_id");
+        const matchWd = workdoneRecords.find((w) => String(w.id) === String(directEditWorkdoneId));
+        if (matchWd) {
+          loadExistingWorkdoneIntoForm(matchWd);
+        } else {
+          openNewWorkdone(lockedId || "");
+        }
+      } else if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_workdone");
         openNewWorkdone(lockedId || "");
       }

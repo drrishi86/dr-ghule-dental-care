@@ -681,7 +681,20 @@ function BillingClientOnly() {
           if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
         }
         const autoOpen = localStorage.getItem("clinic_auto_open_billing");
-        if (autoOpen === "true") {
+        const directEditBillNo = localStorage.getItem("clinic_direct_edit_bill_no");
+
+        if (directEditBillNo) {
+          localStorage.removeItem("clinic_direct_edit_bill_no");
+          const safeBills = Array.isArray(bills) ? bills.filter(Boolean) : [];
+          const matchBill = safeBills.find(
+            (b) => String(b.billNo || (b as any).bill_no) === String(directEditBillNo)
+          );
+          if (matchBill) {
+            loadExistingBillIntoForm(matchBill);
+          } else {
+            openGenerateBill(lockedId || "", safeBills);
+          }
+        } else if (autoOpen === "true") {
           localStorage.removeItem("clinic_auto_open_billing");
           openGenerateBill(lockedId || "", Array.isArray(bills) ? bills.filter(Boolean) : []);
         }

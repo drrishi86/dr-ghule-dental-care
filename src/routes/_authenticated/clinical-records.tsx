@@ -598,7 +598,17 @@ function ClinicalRecordsClientOnly() {
         setCurrentEpisodeId(getActiveEpisodeId());
       }
       const autoOpen = localStorage.getItem("clinic_auto_open_exam");
-      if (autoOpen === "true") {
+      const directEditId = localStorage.getItem("clinic_direct_edit_clinical_id");
+
+      if (directEditId) {
+        localStorage.removeItem("clinic_direct_edit_clinical_id");
+        const matchRec = records.find((r) => String(r.id) === String(directEditId));
+        if (matchRec) {
+          loadExistingRecordIntoForm(matchRec);
+        } else {
+          handleOpenNewExam(lockedId || "", records);
+        }
+      } else if (autoOpen === "true") {
         localStorage.removeItem("clinic_auto_open_exam");
         handleOpenNewExam(lockedId || "", records);
       }

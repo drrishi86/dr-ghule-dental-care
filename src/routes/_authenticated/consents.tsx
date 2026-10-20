@@ -158,6 +158,26 @@ export function ConsentsPage() {
       return "";
     }
   });
+  // Auto-open trigger & direct edit from Patient Dossier
+  useEffect(() => {
+    if (!loading && typeof window !== "undefined") {
+      const autoOpen = localStorage.getItem("clinic_auto_open_consent");
+      const directEditConsentId = localStorage.getItem("clinic_direct_edit_consent_id");
+
+      if (directEditConsentId) {
+        localStorage.removeItem("clinic_direct_edit_consent_id");
+        const matchConsent = consents.find((c) => String(c.id) === String(directEditConsentId));
+        if (matchConsent) {
+          handleEditConsent(matchConsent);
+        } else {
+          handleOpenNewConsent();
+        }
+      } else if (autoOpen === "true") {
+        localStorage.removeItem("clinic_auto_open_consent");
+        handleOpenNewConsent();
+      }
+    }
+  }, [loading, consents]);
 
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
     if (typeof window === "undefined") return null;
