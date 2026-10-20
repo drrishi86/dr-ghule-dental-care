@@ -837,7 +837,13 @@ export async function syncEpisodesFromCloud(): Promise<EpisodeRecord[]> {
         patientId: d.patient_id || "",
         patientName: d.patient_name || "",
         startDate: d.start_date || d.created_at || new Date().toISOString(),
-        chiefComplaint: d.chief_complaint || "Routine Visit / Follow-up",
+        chiefComplaint: (() => {
+          const raw = String(d.chief_complaint || "").trim();
+          if (!raw || raw.toLowerCase().includes("admission") || raw.toLowerCase().includes("initial consultation") || raw.toLowerCase().includes("1st visit")) {
+            return "1st Visit - Consultation";
+          }
+          return raw;
+        })(),
         status: d.status === "active" || d.status === "Active" ? "Active" : "Closed",
         notes: d.notes || "",
       }));
@@ -891,9 +897,9 @@ export function runEpisodeMigration(): void {
           episodes.push({
             id: legacyId,
             patientId: item.patientId,
-            patientName: item.patientName || "Unknown Patient",
+            patientName: item.patientName || "Patient",
             startDate: item.date || item.createdAt || new Date().toISOString().slice(0, 10),
-            chiefComplaint: "Legacy Clinical Records & Accounts",
+            chiefComplaint: "1st Visit - Consultation",
             status: "Closed"
           });
           newEpisodesAdded = true;
@@ -2736,4 +2742,27 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
     console.error("Factory reset failed:", error);
     return { success: false, message: error?.message || "फॅक्टरी रिसेट करताना त्रुटी आली." };
   }
+}
+// =========================================================
+// EPISODE DISPLAY FORMATTER (Hides Long UUID & Cleans Names)
+// =========================================================
+export function formatEpisodeDisplayName(episode: EpisodeRecord | null | undefined, index?: number): string {
+  if (!episode) return "1st Visit - Consultation";
+  const rawName = String(episode.chiefComplaint || "").trim();
+  const lower = rawName.toLowerCase();
+
+  if (
+    !rawName ||
+    lower.includes("1st visit") ||
+    lower.includes("initial consultation") ||
+    lower.includes("admission") ||
+    lower.includes("legacy")
+  ) {
+    return "1st Visit - Consultation";
+  }
+
+  if (typeof index === "number") {
+    return `Case ${index + 1}: ${rawName.substring(0, 28)}`;
+  }
+  return rawName.substring(0, 32);
 }
