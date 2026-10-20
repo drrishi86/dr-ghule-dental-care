@@ -403,8 +403,8 @@ export function ExpensesView() {
         amount: numAmount,
         status,
         month: (category === "Salary of staff" || category === "Salary Advance") ? salaryMonth : null,
-        advance_deducted: newRecord.advanceDeducted,
-        base_salary: newRecord.baseSalary,
+        advance_deducted: newRecord.advanceDeducted || 0,
+        base_salary: newRecord.baseSalary || 0,
       });
     } catch (err) {
       console.warn("Cloud expense upsert notice:", err);
