@@ -319,7 +319,16 @@ export function CompleteReportPage() {
       );
     });
     if (!currentEpisodeId) return patientItems;
-    return patientItems.filter((r) => r.episodeId === currentEpisodeId || (r as any).episode_id === currentEpisodeId);
+
+    // Check if the currently selected episode is the first/primary episode
+    const patEps = episodes.filter((e) => String(e.patientId) === String(targetPatient.id));
+    const isFirstEpisode = patEps.length > 0 && patEps[0].id === currentEpisodeId;
+
+    return patientItems.filter((r) => {
+      const ep = r.episodeId || (r as any).episode_id;
+      // Match exact episode, OR if it's Episode 1, include unassigned legacy records as well
+      return ep === currentEpisodeId || (isFirstEpisode && (!ep || ep === ""));
+    });
   };
 
   const targetExam = targetPatient ? filterByEpisode(clinicalRecords)[0] || null : null;
@@ -647,13 +656,15 @@ export function CompleteReportPage() {
                 {/* File Scope Banner */}
                 <div className="border border-slate-400 px-3 py-1.5 text-xs font-bold text-slate-900 flex justify-between items-center mb-3 bg-white">
                   <span>
-                    📂 File Scope: {currentEpisodeId
-                      ? `Episode Case: ${episodes.find(e => e.id === currentEpisodeId)?.chiefComplaint || currentEpisodeId}`
-                      : "Complete Consolidated Clinical History (All Encounters)"}
+                    📂 Scope: {currentEpisodeId
+                      ? (() => {
+                          const epMatch = episodes.find(e => e.id === currentEpisodeId);
+                          const epName = epMatch?.chiefComplaint || "Encounter";
+                          const cleanName = epName.replace(/admission/i, "Consultation");
+                          return `Case Visit: ${cleanName}`;
+                        })()
+                      : "Complete Clinical History (All Visits)"}
                   </span>
-                  {currentEpisodeId && (
-                    <span className="font-mono text-[10px] text-slate-600 font-bold">{currentEpisodeId}</span>
-                  )}
                 </div>
 
                 {/* 1. Demographics Section */}
