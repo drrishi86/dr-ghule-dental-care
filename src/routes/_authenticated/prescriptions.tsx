@@ -26,7 +26,8 @@ import {
   Activity,
   Calculator,
   Phone,
-  Zap
+  Zap,
+  CheckCircle2
 } from "lucide-react";
 import {
   getActivePatientId,
