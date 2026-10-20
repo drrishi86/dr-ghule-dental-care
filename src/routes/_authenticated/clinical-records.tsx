@@ -2697,7 +2697,7 @@ function ClinicalRecordsClientOnly() {
                             <span className="p-1.5 rounded-lg bg-blue-50">
                               <Eye className="size-4 text-blue-600" />
                             </span>
-                            👉 Radiographic Investigations
+                             Radiographic Investigations
                           </h4>
                           <button
                             type="button"
@@ -2711,7 +2711,7 @@ function ClinicalRecordsClientOnly() {
                         <div className="space-y-2 mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                           <div className="flex items-center justify-between">
                             <label className="block font-extrabold text-xs text-slate-700 uppercase tracking-wider">
-                              👉 1. IOPA
+                               1. IOPA
                             </label>
                             <span className="text-[10px] text-slate-400 font-medium">Or toggle directly on Odontogram</span>
                           </div>
@@ -2769,12 +2769,12 @@ function ClinicalRecordsClientOnly() {
                               }}
                               className="rounded size-4 text-blue-600"
                             />
-                            <span>👉 2. OPG</span>
+                            <span> 2. OPG</span>
                           </label>
                         </div>
                         <div className="bg-sky-50/70 p-3.5 rounded-xl border border-sky-200 space-y-2">
                           <label className="block font-extrabold text-xs text-sky-950 uppercase tracking-wider">
-                            👉 3. CBCT
+                             3. CBCT
                           </label>
                           <div className="flex items-center gap-2 flex-wrap">
                             <select
@@ -2818,7 +2818,7 @@ function ClinicalRecordsClientOnly() {
                             }}
                             className="rounded size-4 text-blue-600"
                           />
-                          <span>👉 MRI TMJ</span>
+                          <span> MRI TMJ</span>
                         </label>
                         <input
                           type="text"
@@ -2967,7 +2967,7 @@ function ClinicalRecordsClientOnly() {
                           <span className="p-1.5 bg-amber-50 rounded-lg">
                             <Activity className="size-4 text-amber-600" />
                           </span>
-                          👉 Prognosis Assessment
+                           Prognosis Assessment
                         </label>
                         <div className="flex flex-col gap-3">
                           {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
@@ -3020,7 +3020,7 @@ function ClinicalRecordsClientOnly() {
                   </div>
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
                     <div className="mb-1.5">
-                      <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">👉 Clinical Notes</label>
+                      <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider"> Clinical Notes</label>
                     </div>
                     <input
                       type="text"
