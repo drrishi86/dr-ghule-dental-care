@@ -957,8 +957,12 @@ function ClinicalRecordsClientOnly() {
       const checklistSummary = `[Implant Pre-requisites: ${activeChecklistEntries.join("; ")}]`;
       compiledClinicalNotes = compiledClinicalNotes ? `${compiledClinicalNotes} | ${checklistSummary}` : checklistSummary;
     }
-    const archStatusSummary = `[Arch Status - Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState}]`;
-    compiledClinicalNotes = `${compiledClinicalNotes} | ${archStatusSummary}`;
+    // Remove any previously appended duplicate Arch Status tags
+    compiledClinicalNotes = compiledClinicalNotes.replace(/\|\s*\[Arch Status - [^\]]+\]/gi, "").replace(/\[Arch Status - [^\]]+\]/gi, "").trim();
+    if (maxillaArchState === "Edentulous" || mandibleArchState === "Edentulous") {
+      const archStatusSummary = `[Arch Status - Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState}]`;
+      compiledClinicalNotes = compiledClinicalNotes ? `${compiledClinicalNotes} | ${archStatusSummary}` : archStatusSummary;
+    }
     const recordId = editingRecordId || `rec_${Date.now()}`;
     const originalRecord = records.find(r => r.id === editingRecordId);
     const recordDate = originalRecord ? originalRecord.date : new Date().toISOString().split("T")[0];
@@ -1330,24 +1334,29 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="size-9 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                            {(pat?.name || "P").charAt(0).toUpperCase()}
+                        <div className="space-y-0.5">
+                          <div className="text-sm font-bold text-slate-900 leading-tight">
+                            {pat?.name || "Unknown Patient"}
                           </div>
-                          <div>
-                            <div className="text-sm font-bold text-slate-900 leading-tight">
-                              {pat?.name || "Unknown Patient"}
-                            </div>
-                            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
-                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
-                            </div>
-                            {pat?.mobile && (
-                              <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 mt-0.5 font-semibold">
-                                <Phone className="size-3 text-slate-400" />
-                                {pat.mobile}
-                              </div>
-                            )}
+                          <div className="text-[11px] text-slate-500 font-medium">
+                            {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
                           </div>
+                          {pat?.mobile && (
+                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
+                              <Phone className="size-3 text-slate-400" />
+                              {pat.mobile}
+                            </div>
+                          )}
+                          <div className="pt-0.5">
+                            <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
+                              ID: {pat?.registrationId || "—"}
+                            </span>
+                          </div>
+                          {rec.episodeId && (
+                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[160px] truncate" title={rec.episodeId}>
+                              Case: {rec.episodeId.startsWith("ep_") || rec.episodeId.includes("-") ? "1st Visit - Consultation" : rec.episodeId}
+                            </div>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
@@ -2006,9 +2015,9 @@ function ClinicalRecordsClientOnly() {
                           onChange={(e) => setDentitionType(e.target.value as any)}
                           className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold shadow-2xs text-slate-700 outline-none focus:border-indigo-500 cursor-pointer"
                         >
-                          <option value="Adult">Adult Dentition Layout</option>
-                          <option value="Deciduous">Deciduous Dentition Layout</option>
-                          <option value="Mixed">Mixed Dentition Layout</option>
+                          <option value="Adult">Adult Dentition</option>
+                          <option value="Deciduous">Deciduous Dentition</option>
+                          <option value="Mixed">Mixed Dentition</option>
                         </select>
                         <div className="flex items-center gap-2 bg-indigo-50 border border-indigo-200 px-3 py-2 rounded-xl shadow-2xs">
                           <span className="text-[10px] font-extrabold text-indigo-900 uppercase tracking-wider">Edentulous Arch:</span>
@@ -2035,19 +2044,18 @@ function ClinicalRecordsClientOnly() {
                       </div>
                     </div>
                     <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-200 flex-wrap gap-2.5">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center bg-slate-200/80 p-0.5 rounded-xl">
                         <button
                           type="button"
                           onClick={() => {
                             setIsBatchMode(false);
                             setBatchSelectedTeeth([]);
                           }}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5 ${!isBatchMode
-                              ? "bg-indigo-600 text-white shadow-xs"
-                              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                            }`}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                            !isBatchMode ? "bg-white text-indigo-700 shadow-xs" : "text-slate-600 hover:text-slate-900"
+                          }`}
                         >
-                          <span>🎯 Single Tooth Focus</span>
+                          Single Tooth
                         </button>
                         <button
                           type="button"
@@ -2055,44 +2063,80 @@ function ClinicalRecordsClientOnly() {
                             setIsBatchMode(true);
                             setActiveTooth(null);
                           }}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5 ${isBatchMode
-                              ? "bg-amber-500 text-white shadow-xs"
-                              : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
-                            }`}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                            isBatchMode ? "bg-amber-500 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
+                          }`}
                         >
-                          <Sparkle className="size-3.5" />
-                          <span>✨ Multi-Tooth Batch Stamping</span>
+                          <Sparkle className="size-3" />
+                          <span>Multi-Tooth</span>
                           {batchSelectedTeeth.length > 0 && (
-                            <span className="ml-1 px-1.5 py-0.2 rounded-full bg-white text-amber-700 text-[10px] font-black">
+                            <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-white text-amber-700 text-[10px] font-black">
                               {batchSelectedTeeth.length}
                             </span>
                           )}
                         </button>
                       </div>
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Select:</span>
-                        <button type="button" onClick={() => handleBatchSelectArch("upper")} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 font-bold text-[10px] hover:bg-blue-50 cursor-pointer shadow-2xs">
-                          Upper Arch
-                        </button>
-                        <button type="button" onClick={() => handleBatchSelectArch("lower")} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-blue-700 font-bold text-[10px] hover:bg-blue-50 cursor-pointer shadow-2xs">
-                          Lower Arch
-                        </button>
-                        <button type="button" onClick={() => handleBatchSelectArch("anteriors")} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-indigo-700 font-bold text-[10px] hover:bg-indigo-50 cursor-pointer shadow-2xs">
-                          Anteriors
-                        </button>
-                        <button type="button" onClick={() => handleBatchSelectArch("all")} className="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] hover:bg-slate-100 cursor-pointer shadow-2xs">
-                          All 32
-                        </button>
-                        {batchSelectedTeeth.length > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => handleBatchSelectArch("clear")}
-                            className="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold text-[10px] hover:bg-rose-100 cursor-pointer shadow-2xs"
-                          >
-                            Clear ({batchSelectedTeeth.length})
-                          </button>
-                        )}
-                      </div>
+
+                      {(() => {
+                        const upperTeeth = [...ADULT_TEETH.q1, ...ADULT_TEETH.q2];
+                        const lowerTeeth = [...ADULT_TEETH.q4, ...ADULT_TEETH.q3];
+                        const antTeeth = [13, 12, 11, 21, 22, 23, 43, 42, 41, 31, 32, 33];
+                        const all32Teeth = [...upperTeeth, ...lowerTeeth];
+
+                        const isAllSelected = (arr: number[]) => arr.length > 0 && arr.every((t) => batchSelectedTeeth.includes(t));
+
+                        const toggleGroup = (arr: number[]) => {
+                          setIsBatchMode(true);
+                          setActiveTooth(null);
+                          if (isAllSelected(arr)) {
+                            setBatchSelectedTeeth(batchSelectedTeeth.filter((t) => !arr.includes(t)));
+                          } else {
+                            setBatchSelectedTeeth(Array.from(new Set([...batchSelectedTeeth, ...arr])));
+                          }
+                        };
+
+                        return (
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Arch:</span>
+                            <button
+                              type="button"
+                              onClick={() => toggleGroup(upperTeeth)}
+                              className={`px-2.5 py-1 rounded-lg border font-bold text-[10px] transition cursor-pointer shadow-2xs ${
+                                isAllSelected(upperTeeth) ? "bg-blue-600 text-white border-blue-700 shadow-xs" : "bg-white border-slate-200 text-blue-700 hover:bg-blue-50"
+                              }`}
+                            >
+                              {isAllSelected(upperTeeth) ? "✓ Upper Arch" : "+ Upper Arch"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleGroup(lowerTeeth)}
+                              className={`px-2.5 py-1 rounded-lg border font-bold text-[10px] transition cursor-pointer shadow-2xs ${
+                                isAllSelected(lowerTeeth) ? "bg-blue-600 text-white border-blue-700 shadow-xs" : "bg-white border-slate-200 text-blue-700 hover:bg-blue-50"
+                              }`}
+                            >
+                              {isAllSelected(lowerTeeth) ? "✓ Lower Arch" : "+ Lower Arch"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleGroup(antTeeth)}
+                              className={`px-2.5 py-1 rounded-lg border font-bold text-[10px] transition cursor-pointer shadow-2xs ${
+                                isAllSelected(antTeeth) ? "bg-indigo-600 text-white border-indigo-700 shadow-xs" : "bg-white border-slate-200 text-indigo-700 hover:bg-indigo-50"
+                              }`}
+                            >
+                              {isAllSelected(antTeeth) ? "✓ Anteriors" : "+ Anteriors"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => toggleGroup(all32Teeth)}
+                              className={`px-2.5 py-1 rounded-lg border font-bold text-[10px] transition cursor-pointer shadow-2xs ${
+                                isAllSelected(all32Teeth) ? "bg-slate-900 text-white border-slate-900 shadow-xs" : "bg-white border-slate-200 text-slate-700 hover:bg-slate-100"
+                              }`}
+                            >
+                              {isAllSelected(all32Teeth) ? "✓ All 32" : "+ All 32"}
+                            </button>
+                          </div>
+                        );
+                      })()}
                     </div>
                     <div className="relative rounded-3xl border border-slate-200 bg-slate-50/50 p-6 shadow-inner">
                       <div className="absolute inset-x-6 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
@@ -2653,7 +2697,7 @@ function ClinicalRecordsClientOnly() {
                             <span className="p-1.5 rounded-lg bg-blue-50">
                               <Eye className="size-4 text-blue-600" />
                             </span>
-                            Radiographic Prescriptions
+                            👉 Radiographic Investigations
                           </h4>
                           <button
                             type="button"
@@ -2667,7 +2711,7 @@ function ClinicalRecordsClientOnly() {
                         <div className="space-y-2 mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
                           <div className="flex items-center justify-between">
                             <label className="block font-extrabold text-xs text-slate-700 uppercase tracking-wider">
-                              1. Intraoral Periapical (IOPA) Target Teeth
+                              👉 1. IOPA
                             </label>
                             <span className="text-[10px] text-slate-400 font-medium">Or toggle directly on Odontogram</span>
                           </div>
@@ -2725,12 +2769,12 @@ function ClinicalRecordsClientOnly() {
                               }}
                               className="rounded size-4 text-blue-600"
                             />
-                            <span>2. Orthopantomogram (OPG Panoramic Full Mouth)</span>
+                            <span>👉 2. OPG</span>
                           </label>
                         </div>
                         <div className="bg-sky-50/70 p-3.5 rounded-xl border border-sky-200 space-y-2">
                           <label className="block font-extrabold text-xs text-sky-950 uppercase tracking-wider">
-                            3. CBCT 3D Volumetric Imaging (Standalone)
+                            👉 3. CBCT
                           </label>
                           <div className="flex items-center gap-2 flex-wrap">
                             <select
@@ -2774,7 +2818,7 @@ function ClinicalRecordsClientOnly() {
                             }}
                             className="rounded size-4 text-blue-600"
                           />
-                          <span>MRI TMJ (Soft Tissue / Disc Derangement)</span>
+                          <span>👉 MRI TMJ</span>
                         </label>
                         <input
                           type="text"
@@ -2791,7 +2835,7 @@ function ClinicalRecordsClientOnly() {
                           <span className="p-1.5 rounded-lg bg-emerald-50">
                             <TestTube className="size-4 text-emerald-600" />
                           </span>
-                          Blood &amp; Serology Parameters
+                          Blood &amp; Serology Investigations
                         </h4>
                         <div className="grid grid-cols-2 gap-y-3 gap-x-2 bg-slate-50 p-4 rounded-xl border border-slate-100">
                           {BLOOD_TESTS_OPTIONS.map((bt) => {
@@ -2923,7 +2967,7 @@ function ClinicalRecordsClientOnly() {
                           <span className="p-1.5 bg-amber-50 rounded-lg">
                             <Activity className="size-4 text-amber-600" />
                           </span>
-                          Clinical Prognosis Assessment
+                          👉 Prognosis Assessment
                         </label>
                         <div className="flex flex-col gap-3">
                           {(["Endodontic", "Restorative", "Periodontal"] as const).map((cat) => {
@@ -2976,7 +3020,7 @@ function ClinicalRecordsClientOnly() {
                   </div>
                   <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
                     <div className="mb-1.5">
-                      <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">Overall Clinical Notes / Instructions</label>
+                      <label className="block font-extrabold text-slate-700 uppercase text-[10px] tracking-wider">👉 Clinical Notes</label>
                     </div>
                     <input
                       type="text"

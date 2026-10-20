@@ -1552,15 +1552,29 @@ function WorkdoneClientOnly() {
                       <tr key={record.id} className="hover:bg-slate-50/80 transition-colors">
                         <td className="px-4 py-3.5 font-mono text-slate-500 font-medium">{record.date || "—"}</td>
                         <td className="px-5 py-3.5">
-                          <div className="font-extrabold text-slate-900">{pat?.name || record.patientName || "Unknown Patient"}</div>
-                          <div className="text-[10px] font-mono font-bold text-blue-700 mt-0.5">
-                            <span className="bg-blue-50 px-1.5 py-0.5 rounded-md border border-blue-100">{pat?.registrationId || record.registrationId || "—"}</span>
-                          </div>
-                          {record.episodeId && (
-                            <div className="text-[9px] font-mono text-slate-400 mt-1 truncate w-32" title={record.episodeId}>
-                              {record.episodeId}
+                          <div className="space-y-0.5">
+                            <div className="font-extrabold text-slate-900 text-sm">
+                              {pat?.name || record.patientName || "Unknown Patient"}
                             </div>
-                          )}
+                            <div className="text-[11px] text-slate-500 font-medium">
+                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                            </div>
+                            {pat?.mobile && (
+                              <div className="text-[10px] font-mono text-slate-600 font-semibold">
+                                📞 {pat.mobile}
+                              </div>
+                            )}
+                            <div className="pt-0.5">
+                              <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
+                                ID: {pat?.registrationId || record.registrationId || "—"}
+                              </span>
+                            </div>
+                            {record.episodeId && (
+                              <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[160px] truncate" title={record.episodeId}>
+                                Case: {record.episodeId.startsWith("ep_") || record.episodeId.includes("-") ? "1st Visit - Consultation" : record.episodeId}
+                              </div>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs truncate" title={record.procedureDone}>
                           {record.toothNo ? <span className="font-bold text-blue-600 mr-1">[#{record.toothNo}]</span> : ""}
