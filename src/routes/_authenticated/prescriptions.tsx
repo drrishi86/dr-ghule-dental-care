@@ -24,7 +24,9 @@ import {
   CalendarCheck,
   FolderOpen,
   Activity,
-  Calculator
+  Calculator,
+  Phone,
+  Zap
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -106,6 +108,15 @@ export interface MedicineMasterItem {
 // 1-CLICK PRESCRIPTION KITS DEFINITION
 // ---------------------------------------------------------
 const PRESCRIPTION_KITS: { id: string; name: string; items: any[] }[] = [
+  {
+    id: "kit_routine",
+    name: "Routine",
+    items: [
+      { medicineName: "Amoxicillin", type: "Capsule", dosage: "500 mg", frequency: "1-1-1", timing: "After Food", duration: "5 days", instructions: "Complete full antibiotic course" },
+      { medicineName: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet", dosage: "100mg + 325mg + 15mg", frequency: "1-0-1", timing: "After Food", duration: "3 days", instructions: "Take after meals" },
+      { medicineName: "Pan-D (Pantoprazole + Domperidone)", type: "Capsule", dosage: "40 mg", frequency: "1-0-0", timing: "Before Food", duration: "5 days", instructions: "Take 30 mins before breakfast" }
+    ]
+  },
   {
     id: "kit_extraction",
     name: "Extraction / Surgery",
@@ -1050,9 +1061,8 @@ export function PrescriptionsPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-24">Date</th>
-                <th className="px-4 py-3.5 w-32">Reg ID & Case</th>
-                <th className="px-5 py-3.5">Patient Details</th>
+                <th className="px-3.5 py-3.5 w-12 text-center">#</th>
+                <th className="px-5 py-3.5 min-w-[220px]">Patient Profile</th>
                 <th className="px-4 py-3.5">Medicines Prescribed</th>
                 <th className="px-4 py-3.5">Recall / Review</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
@@ -1061,13 +1071,13 @@ export function PrescriptionsPage() {
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
                     Syncing prescriptions from cloud...
                   </td>
                 </tr>
               ) : filteredPrescriptions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400">
                     No valid prescriptions recorded yet. Click &quot;+ Create New Prescription&quot; to begin.
                   </td>
                 </tr>
@@ -1075,57 +1085,56 @@ export function PrescriptionsPage() {
                 filteredPrescriptions.map((rx, idx) => {
                   const pat = patients.find((p) => String(p.id) === String(rx.patientId));
                   const matchedEpisode = episodes.find((e) => e.id === rx.episodeId);
-
                   return (
                     <tr key={rx.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] text-slate-400 font-bold">#{filteredPrescriptions.length - idx}</span>
-                          <span>{rx.date}</span>
-                        </div>
-                        {/* WhatsApp Sent Badge */}
-                        {(() => {
-                          const waTime = getWhatsAppDispatchTime(`rx_${rx.id}`);
-                          if (waTime) {
-                            return (
-                              <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit shadow-2xs">
-                                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                <span>WA Sent: {waTime}</span>
-                              </div>
-                            );
-                          }
-                          return null;
-                        })()}
+                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                        {idx + 1}
                       </td>
-                      <td className="px-4 py-3.5 font-mono">
-                        <span className="inline-block bg-blue-50 font-bold text-blue-700 px-2 py-0.5 rounded-md border border-blue-100 text-xs">
-                          {pat?.registrationId || rx.registrationId || "—"}
-                        </span>
-                        <div className="mt-1">
-                          {matchedEpisode ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-700 bg-indigo-50/80 border border-indigo-200/60 px-1.5 py-0.2 rounded" title={matchedEpisode.chiefComplaint}>
-                              <FolderOpen className="size-2.5" />
-                              <span className="truncate max-w-[140px]">{matchedEpisode.chiefComplaint}</span>
-                            </span>
-                          ) : rx.episodeId ? (
-                            <span className="text-[9px] font-mono text-slate-400 block truncate max-w-[130px]">
-                              {rx.episodeId}
-                            </span>
-                          ) : (
-                            <span className="text-[9px] text-slate-400 italic">Primary Episode</span>
-                          )}
-                        </div>
-                      </td>
-                      {/* Avatar Removed: Clean and Direct Patient Details */}
                       <td className="px-5 py-3.5">
                         <div className="space-y-0.5">
-                          <div className="font-bold text-slate-900 text-xs sm:text-sm">
+                          <div className="font-extrabold text-slate-900 text-sm leading-tight">
                             {pat?.name || rx.patientName || "Unknown Patient"}
                           </div>
-                          <div className="text-[10px] text-slate-500 font-mono">
+                          <div className="text-[11px] text-slate-500 font-medium">
                             {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
                             {(pat as any)?.weight ? ` · ${(pat as any).weight} kg` : ""}
                           </div>
+                          {pat?.mobile && (
+                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
+                              <Phone className="size-3 text-slate-400" />
+                              {pat.mobile}
+                            </div>
+                          )}
+                          <div className="pt-0.5">
+                            <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
+                              ID: {pat?.registrationId || rx.registrationId || "—"}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-600 font-semibold pt-0.5">
+                            📅 Date of Prescription: <span className="text-slate-900 font-bold">{rx.date}</span>
+                          </div>
+                          {matchedEpisode ? (
+                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[170px] truncate" title={matchedEpisode.chiefComplaint}>
+                              Case: {matchedEpisode.chiefComplaint}
+                            </div>
+                          ) : rx.episodeId ? (
+                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[170px] truncate">
+                              Case: {rx.episodeId.startsWith("ep_") || rx.episodeId.includes("-") ? "1st Visit - Consultation" : rx.episodeId}
+                            </div>
+                          ) : null}
+                          {/* WhatsApp Sent Badge */}
+                          {(() => {
+                            const waTime = getWhatsAppDispatchTime(`rx_${rx.id}`);
+                            if (waTime) {
+                              return (
+                                <div className="flex items-center gap-1 text-[9px] font-sans font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mt-1 w-fit shadow-2xs">
+                                  <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                  <span>WA Sent: {waTime}</span>
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
                       </td>
                       <td className="px-4 py-3.5 text-slate-800 font-medium max-w-xs">
@@ -1675,13 +1684,44 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
+              {/* 1-Click Prescription Kits Bar */}
+              <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-blue-50/50 to-indigo-50/40 p-3 space-y-2 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold text-indigo-900 flex items-center gap-1.5 uppercase tracking-wider">
+                    <Zap className="size-3.5 text-amber-500" />
+                    1-Click Prescription Sets:
+                  </span>
+                  <span className="text-[10px] text-indigo-600 font-semibold">Click to auto-populate medications</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {PRESCRIPTION_KITS.map((kit) => (
+                    <button
+                      key={kit.id}
+                      type="button"
+                      onClick={() => handleApplyKit(kit.items)}
+                      className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5 ${
+                        kit.id === "kit_routine"
+                          ? "bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700"
+                          : "bg-white text-slate-800 border-slate-200 hover:bg-indigo-50 hover:text-indigo-900"
+                      }`}
+                    >
+                      <span>+ {kit.name}</span>
+                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                        kit.id === "kit_routine" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
+                      }`}>
+                        {kit.items.length}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Added Medications Table */}
               <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
                 <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                   <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">
                     Prescription ({items.length})
                   </span>
-                  <span className="text-[10px] text-slate-400 font-medium">Verified for print & WhatsApp sharing</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
