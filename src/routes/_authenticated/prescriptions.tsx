@@ -487,8 +487,27 @@ export function PrescriptionsPage() {
     setIsModalOpen(true);
   };
 
-  const handleApplyKit = (kitItems: any[]) => {
-    setItems((prev) => [...prev, ...kitItems]);
+  // स्मार्ट १-क्लिक टॉगल: क्लिक केल्यास ॲड होईल, पुन्हा क्लिक केल्यास काढून टाकले जाईल (No Duplicate)
+  const handleToggleKit = (kit: { id: string; name: string; items: any[] }) => {
+    const kitMedNames = kit.items.map((m: any) => m.medicineName.toLowerCase());
+    
+    // हे किट आधीच यादीत आहे का ते तपासणे
+    const isKitAlreadyApplied = kit.items.every((kItem: any) =>
+      items.some((it) => it.medicineName.toLowerCase() === kItem.medicineName.toLowerCase())
+    );
+
+    if (isKitAlreadyApplied) {
+      // आधीच असेल तर सर्व औषधे एकाच क्लिकवर काढून टाकणे (Deselect)
+      setItems((prev) =>
+        prev.filter((it) => !kitMedNames.includes(it.medicineName.toLowerCase()))
+      );
+    } else {
+      // नवीन औषधे जोडणे (आधी नसलेलीच जोडली जातील, ड्युप्लिकेट होणार नाही)
+      const newItemsToAdd = kit.items.filter(
+        (kItem: any) => !items.some((it) => it.medicineName.toLowerCase() === kItem.medicineName.toLowerCase())
+      );
+      setItems((prev) => [...prev, ...newItemsToAdd]);
+    }
   };
 
   useEffect(() => {
@@ -1698,70 +1717,99 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* 1-Click Prescription Kits Bar with Edit & Select/Deselect Features */}
+              {/* 1-Click Smart Toggle Prescription Kits */}
               <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-blue-50/50 to-indigo-50/40 p-3 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-indigo-900 flex items-center gap-1.5 uppercase tracking-wider">
                     <Zap className="size-3.5 text-amber-500" />
-                    1-Click Prescription Kits:
+                    1-Click Prescription Kits (Click to Add / Click again to Remove):
                   </span>
                   <button
                     type="button"
                     onClick={() => {
                       if (items.length === 0) {
-                        alert("स्लिपमध्ये आधी काही औषधे जोडा, मग 'Save as New Kit' करा.");
+                        alert("आधी खालील स्लिपमध्ये हवी असलेली औषधे जोडा, मग 'Save Current Rx as Kit' करा.");
                         return;
                       }
-                      const kitName = prompt("नवीन प्रिस्क्रिप्शन किटचे नाव टाका (उदा. Crown Cementation / Extraction):");
+                      const kitName = prompt("नवीन किटचे नाव टाका (उदा. Routine / RCT / Crown):");
                       if (kitName && kitName.trim()) {
-                        const newKit = {
-                          id: `kit_${Date.now()}`,
-                          name: kitName.trim(),
-                          items: [...items],
-                        };
-                        const updated = [...prescriptionKits, newKit];
-                        setPrescriptionKits(updated);
-                        localStorage.setItem("clinic_custom_prescription_kits", JSON.stringify(updated));
-                        alert(`'${kitName}' किट यशस्वीरित्या सेव्ह झाले! भविष्यात कोडिंगशिवाय १-क्लिकवर वापरू शकता.`);
+                        const cleanName = kitName.trim();
+                        const existingIdx = prescriptionKits.findIndex((k: any) => k.name.toLowerCase() === cleanName.toLowerCase());
+                        let updatedKits: any[];
+                        if (existingIdx >= 0) {
+                          if (confirm(`'${cleanName}' नावाचे किट आधीच अस्तित्वात आहे. सध्याच्या स्लिपमधील औषधांनी ते अपडेट करायचे का?`)) {
+                            updatedKits = prescriptionKits.map((k: any, i: number) => (i === existingIdx ? { ...k, items: [...items] } : k));
+                          } else {
+                            return;
+                          }
+                        } else {
+                          const newKit = {
+                            id: `kit_${Date.now()}`,
+                            name: cleanName,
+                            items: [...items],
+                          };
+                          updatedKits = [...prescriptionKits, newKit];
+                        }
+                        setPrescriptionKits(updatedKits);
+                        localStorage.setItem("clinic_custom_prescription_kits", JSON.stringify(updatedKits));
+                        alert(`'${cleanName}' किट यशस्वीरित्या सेव्ह झाले!`);
                       }
                     }}
-                    className="text-[10px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-md hover:bg-indigo-50 cursor-pointer shadow-2xs flex items-center gap-1"
+                    className="text-[10px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2.5 py-1 rounded-lg hover:bg-indigo-50 cursor-pointer shadow-2xs flex items-center gap-1"
                   >
                     <Plus className="size-3" /> Save Current Rx as Kit
                   </button>
                 </div>
+
                 <div className="flex flex-wrap gap-2">
-                  {prescriptionKits.map((kit: any) => (
-                    <div key={kit.id} className="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveKitPreview(kit);
-                          setPreviewSelectedItems(kit.items.map((_: any, idx: number) => idx));
-                        }}
-                        className="px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-900 cursor-pointer flex items-center gap-1.5 transition"
+                  {prescriptionKits.map((kit: any) => {
+                    // किटमधील सर्व औषधे यादीत आहेत का ते तपासणे (बटन हायलाईट करण्यासाठी)
+                    const isApplied = kit.items.length > 0 && kit.items.every((kItem: any) =>
+                      items.some((it) => it.medicineName.toLowerCase() === kItem.medicineName.toLowerCase())
+                    );
+
+                    return (
+                      <div
+                        key={kit.id}
+                        className={`inline-flex items-center rounded-xl border transition shadow-2xs overflow-hidden ${
+                          isApplied
+                            ? "bg-indigo-600 text-white border-indigo-700 ring-2 ring-indigo-300"
+                            : "bg-white text-slate-800 border-slate-200 hover:border-indigo-300"
+                        }`}
                       >
-                        <span>+ {kit.name}</span>
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-indigo-50 text-indigo-700 font-extrabold">
-                          {kit.items.length}
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (confirm(`'${kit.name}' किट कायमचे डिलीट करायचे आहे का?`)) {
-                            const updated = prescriptionKits.filter((k: any) => k.id !== kit.id);
-                            setPrescriptionKits(updated);
-                            localStorage.setItem("clinic_custom_prescription_kits", JSON.stringify(updated));
-                          }
-                        }}
-                        className="px-1.5 py-1.5 text-slate-300 hover:text-rose-600 border-l border-slate-100 hover:bg-rose-50 cursor-pointer"
-                        title="Delete Kit"
-                      >
-                        <X className="size-3" />
-                      </button>
-                    </div>
-                  ))}
+                        <button
+                          type="button"
+                          onClick={() => handleToggleKit(kit)}
+                          title={isApplied ? "Click to remove these medicines from slip" : "Click to add medicines to slip"}
+                          className="px-3 py-1.5 text-xs font-bold cursor-pointer flex items-center gap-1.5"
+                        >
+                          <span>{isApplied ? "✓ " : "+ "}{kit.name}</span>
+                          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                            isApplied ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"
+                          }`}>
+                            {kit.items.length}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (confirm(`'${kit.name}' किट कायमचे काढून टाकायचे आहे का?`)) {
+                              const updated = prescriptionKits.filter((k: any) => k.id !== kit.id);
+                              setPrescriptionKits(updated);
+                              localStorage.setItem("clinic_custom_prescription_kits", JSON.stringify(updated));
+                            }
+                          }}
+                          className={`px-2 py-1.5 text-xs border-l cursor-pointer ${
+                            isApplied ? "border-indigo-500 hover:bg-indigo-700 text-indigo-200" : "border-slate-100 text-slate-300 hover:text-rose-600 hover:bg-rose-50"
+                          }`}
+                          title="Delete this kit preset"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
