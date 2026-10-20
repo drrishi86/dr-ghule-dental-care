@@ -337,6 +337,19 @@ export function PrescriptionsPage() {
   const [medCustomFields, setMedCustomFields] = useState<Record<string, string>>({});
   const [editingItemIdx, setEditingItemIdx] = useState<number | null>(null);
   const [masterSavedFeedback, setMasterSavedFeedback] = useState(false);
+  const [selectedItemIndices, setSelectedItemIndices] = useState<number[]>([]);
+  const [isKitModalOpen, setIsKitModalOpen] = useState(false);
+  const [prescriptionKits, setPrescriptionKits] = useState(() => {
+    if (typeof window === "undefined") return PRESCRIPTION_KITS;
+    try {
+      const saved = localStorage.getItem("clinic_custom_prescription_kits");
+      return saved ? JSON.parse(saved) : PRESCRIPTION_KITS;
+    } catch {
+      return PRESCRIPTION_KITS;
+    }
+  });
+  const [activeKitPreview, setActiveKitPreview] = useState<{ id: string; name: string; items: any[] } | null>(null);
+  const [previewSelectedItems, setPreviewSelectedItems] = useState<number[]>([]);
 
   const resetMedBuilder = () => {
     setMedSearch("");
@@ -1684,50 +1697,206 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* 1-Click Prescription Kits Bar */}
+              {/* 1-Click Prescription Kits Bar with Edit & Select/Deselect Features */}
               <div className="rounded-2xl border border-indigo-100 bg-gradient-to-r from-blue-50/50 to-indigo-50/40 p-3 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-indigo-900 flex items-center gap-1.5 uppercase tracking-wider">
                     <Zap className="size-3.5 text-amber-500" />
-                    1-Click Prescription Sets:
+                    1-Click Prescription Kits:
                   </span>
-                  <span className="text-[10px] text-indigo-600 font-semibold">Click to auto-populate medications</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (items.length === 0) {
+                        alert("स्लिपमध्ये आधी काही औषधे जोडा, मग 'Save as New Kit' करा.");
+                        return;
+                      }
+                      const kitName = prompt("नवीन प्रिस्क्रिप्शन किटचे नाव टाका (उदा. Crown Cementation / Extraction):");
+                      if (kitName && kitName.trim()) {
+                        const newKit = {
+                          id: `kit_${Date.now()}`,
+                          name: kitName.trim(),
+                          items: [...items],
+                        };
+                        const updated = [...prescriptionKits, newKit];
+                        setPrescriptionKits(updated);
+                        localStorage.setItem("clinic_custom_prescription_kits", JSON.stringify(updated));
+                        alert(`'${kitName}' किट यशस्वीरित्या सेव्ह झाले! भविष्यात कोडिंगशिवाय १-क्लिकवर वापरू शकता.`);
+                      }
+                    }}
+                    className="text-[10px] font-bold text-indigo-700 bg-white border border-indigo-200 px-2 py-0.5 rounded-md hover:bg-indigo-50 cursor-pointer shadow-2xs flex items-center gap-1"
+                  >
+                    <Plus className="size-3" /> Save Current Rx as Kit
+                  </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {PRESCRIPTION_KITS.map((kit) => (
-                    <button
-                      key={kit.id}
-                      type="button"
-                      onClick={() => handleApplyKit(kit.items)}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-bold transition shadow-2xs cursor-pointer flex items-center gap-1.5 ${
-                        kit.id === "kit_routine"
-                          ? "bg-indigo-600 text-white border-indigo-700 hover:bg-indigo-700"
-                          : "bg-white text-slate-800 border-slate-200 hover:bg-indigo-50 hover:text-indigo-900"
-                      }`}
-                    >
-                      <span>+ {kit.name}</span>
-                      <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                        kit.id === "kit_routine" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-600"
-                      }`}>
-                        {kit.items.length}
-                      </span>
-                    </button>
+                  {prescriptionKits.map((kit: any) => (
+                    <div key={kit.id} className="inline-flex items-center rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveKitPreview(kit);
+                          setPreviewSelectedItems(kit.items.map((_: any, idx: number) => idx));
+                        }}
+                        className="px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-indigo-50 hover:text-indigo-900 cursor-pointer flex items-center gap-1.5 transition"
+                      >
+                        <span>+ {kit.name}</span>
+                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-indigo-50 text-indigo-700 font-extrabold">
+                          {kit.items.length}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (confirm(`'${kit.name}' किट कायमचे डिलीट करायचे आहे का?`)) {
+                            const updated = prescriptionKits.filter((k: any) => k.id !== kit.id);
+                            setPrescriptionKits(updated);
+                            localStorage.setItem("clinic_custom_prescription_kits", JSON.stringify(updated));
+                          }
+                        }}
+                        className="px-1.5 py-1.5 text-slate-300 hover:text-rose-600 border-l border-slate-100 hover:bg-rose-50 cursor-pointer"
+                        title="Delete Kit"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </div>
                   ))}
                 </div>
               </div>
 
-              {/* Added Medications Table */}
+              {/* Kit Preview & Select / Deselect Modal */}
+              {activeKitPreview && (
+                <div className="p-3.5 bg-indigo-50/70 border-2 border-indigo-300 rounded-2xl space-y-3 animate-in fade-in">
+                  <div className="flex items-center justify-between border-b border-indigo-200 pb-2">
+                    <span className="font-extrabold text-xs text-indigo-950 uppercase flex items-center gap-1.5">
+                      <CheckCircle2 className="size-4 text-indigo-600" />
+                      {activeKitPreview.name} किटमधील औषधे निवडा (Select/Deselect):
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (previewSelectedItems.length === activeKitPreview.items.length) {
+                            setPreviewSelectedItems([]);
+                          } else {
+                            setPreviewSelectedItems(activeKitPreview.items.map((_, idx) => idx));
+                          }
+                        }}
+                        className="text-[10px] font-bold text-indigo-700 hover:underline cursor-pointer"
+                      >
+                        {previewSelectedItems.length === activeKitPreview.items.length ? "Deselect All" : "Select All"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveKitPreview(null)}
+                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {activeKitPreview.items.map((it: any, idx: number) => {
+                      const isChecked = previewSelectedItems.includes(idx);
+                      return (
+                        <label
+                          key={idx}
+                          className={`p-2 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition ${
+                            isChecked ? "bg-white border-indigo-400 shadow-2xs ring-1 ring-indigo-200" : "bg-slate-50/50 border-slate-200 opacity-60"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              onChange={() => {
+                                if (isChecked) {
+                                  setPreviewSelectedItems(previewSelectedItems.filter((i) => i !== idx));
+                                } else {
+                                  setPreviewSelectedItems([...previewSelectedItems, idx]);
+                                }
+                              }}
+                              className="size-3.5 accent-indigo-600 rounded"
+                            />
+                            <div>
+                              <span className="font-bold text-slate-900 text-xs block">{it.medicineName}</span>
+                              <span className="text-[10px] text-slate-500 font-mono">{it.dosage} · {it.frequency} · {it.duration}</span>
+                            </div>
+                          </div>
+                          <span className="text-[9px] font-bold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100">
+                            {it.type}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className="flex justify-end gap-2 pt-1 border-t border-indigo-200">
+                    <button
+                      type="button"
+                      onClick={() => setActiveKitPreview(null)}
+                      className="px-3 py-1 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={previewSelectedItems.length === 0}
+                      onClick={() => {
+                        const selectedMeds = activeKitPreview.items.filter((_, idx) => previewSelectedItems.includes(idx));
+                        setItems((prev) => [...prev, ...selectedMeds]);
+                        setActiveKitPreview(null);
+                      }}
+                      className="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shadow-xs cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                    >
+                      <Plus className="size-3.5" />
+                      Apply Selected ({previewSelectedItems.length}) to Rx Slip
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Added Medications Table with Bulk Delete & Checkboxes */}
               <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs">
                 <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                   <span className="font-extrabold text-[11px] text-slate-700 uppercase tracking-wider">
                     Prescription ({items.length})
                   </span>
+                  {selectedItemIndices.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (confirm(`निवडलेली ${selectedItemIndices.length} औषधे प्रिस्क्रिप्शन स्लिपमधून डिलीट करायची आहेत का?`)) {
+                          setItems(items.filter((_, idx) => !selectedItemIndices.includes(idx)));
+                          setSelectedItemIndices([]);
+                        }
+                      }}
+                      className="px-2.5 py-1 bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 rounded-lg text-[10px] font-bold cursor-pointer transition flex items-center gap-1 shadow-2xs"
+                    >
+                      <Trash2 className="size-3" />
+                      Delete Selected ({selectedItemIndices.length})
+                    </button>
+                  )}
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead className="border-b border-slate-100 text-slate-500 uppercase text-[10px] font-bold">
                       <tr>
-                        <th className="px-4 py-2.5 w-10 text-center">#</th>
+                        <th className="px-2 py-2.5 w-8 text-center">
+                          <input
+                            type="checkbox"
+                            checked={items.length > 0 && selectedItemIndices.length === items.length}
+                            onChange={() => {
+                              if (selectedItemIndices.length === items.length) {
+                                setSelectedItemIndices([]);
+                              } else {
+                                setSelectedItemIndices(items.map((_, i) => i));
+                              }
+                            }}
+                            className="size-3.5 accent-indigo-600 rounded cursor-pointer"
+                            title="Select All"
+                          />
+                        </th>
+                        <th className="px-2 py-2.5 w-6 text-center">#</th>
                         <th className="px-4 py-2.5">Medication & Content</th>
                         <th className="px-4 py-2.5">Single Dose / Volume</th>
                         <th className="px-4 py-2.5">Frequency</th>
@@ -1740,7 +1909,7 @@ export function PrescriptionsPage() {
                     <tbody className="divide-y divide-slate-100 text-slate-700">
                       {items.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="px-4 py-8 text-center text-slate-400 font-medium">
+                          <td colSpan={9} className="px-4 py-8 text-center text-slate-400 font-medium">
                             No medications added yet. Use the medication builder above to add medicines.
                           </td>
                         </tr>
@@ -1748,10 +1917,25 @@ export function PrescriptionsPage() {
                         items.map((item, idx) => (
                           <tr
                             key={idx}
-                            className={`hover:bg-slate-50/80 transition-colors ${editingItemIdx === idx ? "bg-amber-50/60" : ""
-                              }`}
+                            className={`hover:bg-slate-50/80 transition-colors ${
+                              selectedItemIndices.includes(idx) ? "bg-indigo-50/40" : editingItemIdx === idx ? "bg-amber-50/60" : ""
+                            }`}
                           >
-                            <td className="px-4 py-3 text-center font-bold text-slate-400">{idx + 1}</td>
+                            <td className="px-2 py-3 text-center">
+                              <input
+                                type="checkbox"
+                                checked={selectedItemIndices.includes(idx)}
+                                onChange={() => {
+                                  if (selectedItemIndices.includes(idx)) {
+                                    setSelectedItemIndices(selectedItemIndices.filter((i) => i !== idx));
+                                  } else {
+                                    setSelectedItemIndices([...selectedItemIndices, idx]);
+                                  }
+                                }}
+                                className="size-3.5 accent-indigo-600 rounded cursor-pointer"
+                              />
+                            </td>
+                            <td className="px-2 py-3 text-center font-bold text-slate-400">{idx + 1}</td>
                             <td className="px-4 py-3 font-bold text-slate-900">
                               <div className="flex flex-col">
                                 <div>
