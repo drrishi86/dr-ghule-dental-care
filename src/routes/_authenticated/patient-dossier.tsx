@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import { 
   Search, FileText, Activity, Pill, 
   ClipboardList, CheckCircle2, Receipt, 
-  Phone, MapPin, CheckSquare, PenTool
+  Phone, MapPin, CheckSquare, PenTool, X
 } from "lucide-react";
 import { 
   getLocalPatients,
@@ -19,12 +19,13 @@ export const Route = createFileRoute("/_authenticated/patient-dossier")({
 export default function PatientDossierPage() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [activeTab, setActiveTab] = useState<
     "clinical" | "reports" | "prescriptions" | "plans" | "consents" | "workdone" | "billing"
   >("clinical");
 
-  // पेशंटचा डेटा स्टेट
+  // Patient Module Data States
   const [clinicalRecords, setClinicalRecords] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
   const [prescriptions, setPrescriptions] = useState<any[]>([]);
@@ -34,7 +35,7 @@ export default function PatientDossierPage() {
   const [bills, setBills] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
 
-  // LocalStorage सुरक्षितपणे वाचणारे हेल्पर फंक्शन
+  // Safe LocalStorage Array Reader Helper
   const readStorageArray = (key: string): any[] => {
     if (typeof window === "undefined") return [];
     try {
@@ -67,46 +68,48 @@ export default function PatientDossierPage() {
   const handleSelectPatient = (pat: Patient) => {
     setSelectedPatient(pat);
     setActivePatientId(pat.id);
+    setSearchQuery("");
+    setIsSearchFocused(false);
 
     try {
       const patId = String(pat.id);
 
-      // १. क्लिनिकल रेकॉर्ड्स
+      // 1. Clinical Records
       const allClinical = readStorageArray("clinic_clinical_records_data");
       setClinicalRecords(allClinical.filter((r) => String(r.patientId || r.patient_id) === patId));
 
-      // २. रिपोर्ट्स
+      // 2. Reports & X-Rays
       const allReports = readStorageArray("clinic_reports_data");
       setReports(allReports.filter((r) => String(r.patientId || r.patient_id) === patId));
 
-      // ३. प्रिस्क्रिप्शन
+      // 3. Prescriptions
       const allRx = readStorageArray("clinic_prescriptions_data");
       setPrescriptions(allRx.filter((r) => String(r.patientId || r.patient_id) === patId));
 
-      // ४. ट्रीटमेंट प्लॅन
+      // 4. Treatment Plans
       const allPlans = readStorageArray("clinic_treatment_plans_data");
       setTreatmentPlans(allPlans.filter((r) => String(r.patientId || r.patient_id) === patId));
 
-      // ५. डिजिटल कन्सेंट
+      // 5. Digital Consents
       const allConsents = readStorageArray("clinic_consents_data");
       setConsents(allConsents.filter((r) => String(r.patientId || r.patient_id) === patId));
 
-      // ६. वर्क डन
+      // 6. Workdone Log
       const allWork = readStorageArray("clinic_workdone_data");
       setWorkdone(allWork.filter((r) => String(r.patientId || r.patient_id) === patId));
 
-      // ७. बिलिंग व पावत्या
+      // 7. Bills & Receipts
       const allBills = readStorageArray("clinic_bills_data");
       setBills(allBills.filter((r) => String(r.patientId || r.patient_id) === patId));
 
       const allReceipts = readStorageArray("clinic_receipts_data");
       setReceipts(allReceipts.filter((r) => String(r.patientId || r.patient_id) === patId));
     } catch (e) {
-      console.error("Error loading patient data:", e);
+      console.error("Error loading patient records:", e);
     }
   };
 
-  const filteredPatients = patients.filter((p) => {
+  const filteredPatients = searchQuery.trim() === "" ? [] : patients.filter((p) => {
     const q = searchQuery.toLowerCase();
     return (
       p.name?.toLowerCase().includes(q) ||
@@ -116,50 +119,66 @@ export default function PatientDossierPage() {
   });
 
   const tabs = [
-    { id: "clinical", label: "क्लिनिकल रेकॉर्ड्स", icon: Activity, count: clinicalRecords.length },
-    { id: "reports", label: "रिपोर्ट्स व X-Ray", icon: FileText, count: reports.length },
-    { id: "prescriptions", label: "प्रिस्क्रिप्शन", icon: Pill, count: prescriptions.length },
-    { id: "plans", label: "ट्रीटमेंट प्लॅन", icon: ClipboardList, count: treatmentPlans.length },
-    { id: "consents", label: "डिजिटल कन्सेंट", icon: PenTool, count: consents.length },
-    { id: "workdone", label: "वर्क डन", icon: CheckSquare, count: workdone.length },
-    { id: "billing", label: "बिलिंग व पेमेंट्स", icon: Receipt, count: bills.length },
+    { id: "clinical", label: "Clinical Records", icon: Activity, count: clinicalRecords.length },
+    { id: "reports", label: "Reports & X-Rays", icon: FileText, count: reports.length },
+    { id: "prescriptions", label: "Prescriptions (Rx)", icon: Pill, count: prescriptions.length },
+    { id: "plans", label: "Treatment Plans", icon: ClipboardList, count: treatmentPlans.length },
+    { id: "consents", label: "Digital Consents", icon: PenTool, count: consents.length },
+    { id: "workdone", label: "Workdone Log", icon: CheckSquare, count: workdone.length },
+    { id: "billing", label: "Billing & Ledger", icon: Receipt, count: bills.length },
   ];
 
   return (
     <div className="space-y-4 font-sans text-slate-800">
       
-      {/* १. सर्च बार आणि क्विक पेशंट पिकर */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full sm:w-96">
-          <Search className="absolute left-3 top-2.5 size-4 text-slate-400" />
+      {/* 1. Concise Search Bar (No Horizontal Lists) */}
+      <div className="bg-white p-3 rounded-2xl border border-slate-200/90 shadow-xs relative">
+        <div className="relative w-full">
+          <Search className="absolute left-3.5 top-2.5 size-4 text-slate-400" />
           <input
             type="text"
-            placeholder="पेशंटचे नाव, Reg ID किंवा मोबाईल नंबर..."
+            placeholder="Search patient by Name, Registration ID, or Mobile number..."
             value={searchQuery}
+            onFocus={() => setIsSearchFocused(true)}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-600 bg-slate-50/70"
+            className="w-full pl-10 pr-10 py-2 text-xs font-semibold rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-600 bg-slate-50/70"
           />
-        </div>
-        <div className="flex gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 no-scrollbar">
-          {filteredPatients.slice(0, 5).map((p) => (
-            <button
-              key={p.id}
-              onClick={() => handleSelectPatient(p)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer border ${
-                selectedPatient?.id === p.id
-                  ? "bg-slate-900 text-white border-slate-900 shadow-xs"
-                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
-              }`}
+          {searchQuery && (
+            <button 
+              type="button" 
+              onClick={() => setSearchQuery("")}
+              className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
             >
-              {p.name} ({p.registrationId})
+              <X className="size-4" />
             </button>
-          ))}
+          )}
         </div>
+
+        {/* Clean Autocomplete Search Dropdown */}
+        {isSearchFocused && filteredPatients.length > 0 && (
+          <div className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 max-h-64 overflow-y-auto divide-y divide-slate-100">
+            {filteredPatients.map((p) => (
+              <div
+                key={p.id}
+                onMouseDown={() => handleSelectPatient(p)}
+                className="p-3 hover:bg-slate-50 cursor-pointer flex items-center justify-between text-xs transition"
+              >
+                <div>
+                  <span className="font-bold text-slate-900">{p.name}</span>
+                  <span className="text-slate-400 font-mono ml-2">({p.registrationId})</span>
+                </div>
+                <div className="text-slate-500 font-mono text-[11px]">
+                  {p.mobile || "No Mobile"}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {selectedPatient ? (
         <>
-          {/* २. निवडलेल्या पेशंटचे प्रोफाइल कार्ड (TOP BAR) */}
+          {/* 2. Active Patient Profile Header */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
               <div className="size-11 sm:size-12 rounded-2xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 font-black text-base shadow-2xs">
@@ -175,7 +194,7 @@ export default function PatientDossierPage() {
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-xs font-medium text-slate-500 mt-1 flex-wrap">
-                  <span>{selectedPatient.age} वर्षे · {selectedPatient.gender}</span>
+                  <span>{selectedPatient.age} Yrs · {selectedPatient.gender}</span>
                   <span className="flex items-center gap-1 font-mono text-slate-700 font-semibold">
                     <Phone className="size-3 text-slate-400" /> {selectedPatient.mobile}
                   </span>
@@ -191,7 +210,7 @@ export default function PatientDossierPage() {
             <div className="flex items-center gap-4">
               <div className="text-right">
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                  शिल्लक बाकी (Due)
+                  Outstanding Balance
                 </span>
                 <span className={`text-base font-black font-mono ${
                   Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"
@@ -202,7 +221,7 @@ export default function PatientDossierPage() {
             </div>
           </div>
 
-          {/* ३. हॉरिझॉन्टल मॉड्यूल्स बार */}
+          {/* 3. Horizontal Module Navigation Tabs */}
           <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto no-scrollbar pb-1.5">
             {tabs.map((tab) => {
               const Icon = tab.icon;
@@ -229,17 +248,17 @@ export default function PatientDossierPage() {
             })}
           </div>
 
-          {/* ४. निवडलेल्या मॉड्यूलचा व्ह्यू कंटेनर */}
+          {/* 4. Active Module Detail Display Container */}
           <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs min-h-[420px]">
             
-            {/* १. क्लिनिकल रेकॉर्ड्स व्ह्यू */}
+            {/* Tab 1: Clinical Records */}
             {activeTab === "clinical" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  क्लिनिकल तपासण्या व निदान इतिहास
+                  Clinical Examination & Findings History
                 </h3>
                 {clinicalRecords.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">या पेशंटचे कोणतेही क्लिनिकल रेकॉर्ड नोंदवलेले नाही.</p>
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical records documented for this patient.</p>
                 ) : (
                   clinicalRecords.map((r) => (
                     <div key={r.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2 text-xs">
@@ -248,11 +267,11 @@ export default function PatientDossierPage() {
                         <span className="text-[11px] text-slate-500 font-mono font-semibold">{r.date}</span>
                       </div>
                       {(r.historyOfPresentIllness || r.history_of_present_illness) && (
-                        <p className="text-slate-600"><span className="font-bold text-slate-700">तक्रार इतिहास:</span> {r.historyOfPresentIllness || r.history_of_present_illness}</p>
+                        <p className="text-slate-600"><span className="font-bold text-slate-700">History:</span> {r.historyOfPresentIllness || r.history_of_present_illness}</p>
                       )}
                       {(r.clinicalNotes || r.notes) && (
                         <p className="text-slate-700 font-medium bg-white p-2.5 rounded-lg border border-slate-200/60">
-                          <span className="font-bold text-slate-800">क्लिनिकल नोट्स:</span> {r.clinicalNotes || r.notes}
+                          <span className="font-bold text-slate-800">Doctor Notes:</span> {r.clinicalNotes || r.notes}
                         </p>
                       )}
                     </div>
@@ -261,14 +280,14 @@ export default function PatientDossierPage() {
               </div>
             )}
 
-            {/* २. रिपोर्ट्स व X-Ray व्ह्यू */}
+            {/* Tab 2: Reports & X-Rays */}
             {activeTab === "reports" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  X-Rays, IOPA व लॅब रिपोर्ट्स
+                  Radiographs, IOPA & Diagnostic Reports
                 </h3>
                 {reports.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">कोणतेही डिजिटल X-Rays किंवा लॅब रिपोर्ट्स उपलब्ध नाहीत.</p>
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No digital radiographs or investigation reports available.</p>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     {reports.map((rep) => {
@@ -283,12 +302,12 @@ export default function PatientDossierPage() {
                             <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="block relative group">
                               <img src={fileUrl} alt="Report File" className="h-40 w-full object-cover rounded-lg border border-slate-100" />
                               <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition rounded-lg">
-                                मोठ्या व्ह्यूमध्ये पहा
+                                Open High-Res View
                               </div>
                             </a>
                           ) : (
                             <div className="h-28 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 text-xs font-medium">
-                              फाईल उपलब्ध नाही
+                              File Not Available
                             </div>
                           )}
                           {rep.notes && <p className="text-[11px] text-slate-600 truncate">{rep.notes}</p>}
@@ -300,21 +319,21 @@ export default function PatientDossierPage() {
               </div>
             )}
 
-            {/* ३. प्रिस्क्रिप्शन व्ह्यू */}
+            {/* Tab 3: Prescriptions */}
             {activeTab === "prescriptions" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  औषधोपचार इतिहास (Prescriptions)
+                  Prescription History (Rx)
                 </h3>
                 {prescriptions.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">या पेशंटला कोणतेही औषधोपचार दिलेले नाहीत.</p>
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No prescriptions issued for this patient.</p>
                 ) : (
                   prescriptions.map((rx) => (
                     <div key={rx.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2 text-xs">
                       <div className="flex justify-between items-center font-bold text-slate-800 border-b pb-2 border-slate-200/80">
-                        <span>प्रिस्क्रिप्शन दिनांक: {rx.date}</span>
+                        <span>Date: {rx.date}</span>
                         {(rx.nextVisit || rx.next_visit) && (
-                          <span className="text-indigo-600 font-semibold">पुढील भेट: {rx.nextVisit || rx.next_visit}</span>
+                          <span className="text-indigo-600 font-semibold">Next Visit: {rx.nextVisit || rx.next_visit}</span>
                         )}
                       </div>
                       <div className="space-y-1.5 pt-1">
@@ -326,7 +345,7 @@ export default function PatientDossierPage() {
                         ))}
                       </div>
                       {rx.instructions && (
-                        <p className="text-[11px] text-slate-500 pt-1">सूचना: {rx.instructions}</p>
+                        <p className="text-[11px] text-slate-500 pt-1">Advice: {rx.instructions}</p>
                       )}
                     </div>
                   ))
@@ -334,21 +353,21 @@ export default function PatientDossierPage() {
               </div>
             )}
 
-            {/* ४. ट्रीटमेंट प्लॅन व्ह्यू */}
+            {/* Tab 4: Treatment Plans */}
             {activeTab === "plans" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  नियोजित ट्रीटमेंट प्लॅन्स व खर्च अंदाज
+                  Planned Treatment Sequencing & Estimates
                 </h3>
                 {treatmentPlans.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">कोणताही ट्रीटमेंट प्लॅन नोंदवलेला नाही.</p>
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No active treatment plans recorded.</p>
                 ) : (
                   treatmentPlans.map((tp) => (
                     <div key={tp.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs">
                       <div className="flex justify-between items-center font-bold text-slate-900 border-b pb-2 border-slate-200/80">
-                        <span>प्लॅन दिनांक: {tp.date}</span>
+                        <span>Plan Date: {tp.date}</span>
                         <span className="text-indigo-700 font-extrabold text-sm font-mono">
-                          अंदाजे खर्च: ₹{(tp.finalTreatmentCost || tp.final_treatment_cost || tp.estimatedTotal || tp.estimated_total || 0).toLocaleString("en-IN")}
+                          Estimate: ₹{(tp.finalTreatmentCost || tp.final_treatment_cost || tp.estimatedTotal || tp.estimated_total || 0).toLocaleString("en-IN")}
                         </span>
                       </div>
                       <div className="space-y-1 pt-1">
@@ -360,7 +379,7 @@ export default function PatientDossierPage() {
                         ))}
                       </div>
                       {(tp.notes || tp.patient_preferred_notes) && (
-                        <p className="text-[11px] text-slate-500 pt-1">टिप्पणी: {tp.notes || tp.patient_preferred_notes}</p>
+                        <p className="text-[11px] text-slate-500 pt-1">Notes: {tp.notes || tp.patient_preferred_notes}</p>
                       )}
                     </div>
                   ))
@@ -368,23 +387,23 @@ export default function PatientDossierPage() {
               </div>
             )}
 
-            {/* ५. डिजिटल कन्सेंट व्ह्यू */}
+            {/* Tab 5: Digital Consents */}
             {activeTab === "consents" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  डिजिटल संमतीपत्रे (Signed Consents)
+                  Digitally Authenticated Consents
                 </h3>
                 {consents.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">या पेशंटचे कोणतेही संमतीपत्र सेव्ह केलेले नाही.</p>
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No informed digital consents on file.</p>
                 ) : (
                   consents.map((c) => (
                     <div key={c.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between text-xs shadow-2xs">
                       <div>
                         <p className="font-bold text-slate-900 text-sm">{c.procedureName || c.procedure_name || "Dental Consent Form"}</p>
-                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">दिनांक: {c.date}</p>
+                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">Date: {c.date}</p>
                       </div>
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
-                        <CheckCircle2 className="size-3.5" /> Authenticated & Saved
+                        <CheckCircle2 className="size-3.5" /> Authenticated & Signed
                       </span>
                     </div>
                   ))
@@ -392,20 +411,20 @@ export default function PatientDossierPage() {
               </div>
             )}
 
-            {/* ६. वर्क डन व्ह्यू */}
+            {/* Tab 6: Workdone Log */}
             {activeTab === "workdone" && (
               <div className="space-y-3">
                 <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                  पूर्ण झालेले उपचार (Treatment History)
+                  Clinical Workdone & Procedure History
                 </h3>
                 {workdone.length === 0 ? (
-                  <p className="text-xs text-slate-400 py-16 text-center font-medium">कोणतीही वर्क-डन नोंद उपलब्ध नाही.</p>
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical procedures logged yet.</p>
                 ) : (
                   workdone.map((w) => (
                     <div key={w.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5 text-xs">
                       <div className="flex justify-between items-center">
                         <span className="font-extrabold text-slate-900 text-sm">
-                          {w.procedureDone || w.procedure_done} {(w.toothNo || w.tooth_no) ? `(दात क्र: ${w.toothNo || w.tooth_no})` : ""}
+                          {w.procedureDone || w.procedure_done} {(w.toothNo || w.tooth_no) ? `(Tooth: ${w.toothNo || w.tooth_no})` : ""}
                         </span>
                         <span className="text-[11px] text-slate-500 font-mono font-semibold">{w.date}</span>
                       </div>
@@ -418,42 +437,42 @@ export default function PatientDossierPage() {
               </div>
             )}
 
-            {/* ७. बिलिंग व पेमेंट इतिहास व्ह्यू */}
+            {/* Tab 7: Billing & Ledger */}
             {activeTab === "billing" && (
               <div className="space-y-5">
-                {/* इनव्हॉइसेस */}
+                {/* Invoices List */}
                 <div className="space-y-2.5">
                   <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                    उपचार इनव्हॉइसेस (Bills)
+                    Treatment Invoices & Bills
                   </h4>
                   {bills.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-4 font-medium">कोणतेही बिल तयार केलेले नाही.</p>
+                    <p className="text-xs text-slate-400 py-4 font-medium">No invoices generated for this patient.</p>
                   ) : (
                     bills.map((b) => (
                       <div key={b.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex justify-between items-center text-xs shadow-2xs">
                         <div>
                           <p className="font-extrabold text-slate-900">{b.billNo || b.bill_no} · {b.date}</p>
                           <p className="text-[11px] text-slate-500 mt-0.5">
-                            एकूण बिल: ₹{b.finalAmount || b.final_amount || b.totalAmount || b.total_amount} · भरलेले: ₹{b.paidAmount || b.paid_amount}
+                            Total: ₹{b.finalAmount || b.final_amount || b.totalAmount || b.total_amount} · Paid: ₹{b.paidAmount || b.paid_amount}
                           </p>
                         </div>
                         <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] border ${
                           (b.balanceDue || b.balance_due) > 0 ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-emerald-50 text-emerald-700 border-emerald-200"
                         }`}>
-                          {(b.balanceDue || b.balance_due) > 0 ? `बाकी: ₹${b.balanceDue || b.balance_due}` : "Paid Fully"}
+                          {(b.balanceDue || b.balance_due) > 0 ? `Due: ₹${b.balanceDue || b.balance_due}` : "Paid Fully"}
                         </span>
                       </div>
                     ))
                   )}
                 </div>
 
-                {/* पेमेंट पावत्या */}
+                {/* Receipts History */}
                 <div className="space-y-2.5 pt-3 border-t border-slate-200">
                   <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
-                    पेमेंट रिसिट्स व पावत्या
+                    Payment Receipts & Vouchers
                   </h4>
                   {receipts.length === 0 ? (
-                    <p className="text-xs text-slate-400 py-4 font-medium">कोणत्याही पेमेंट रिसिट्स उपलब्ध नाहीत.</p>
+                    <p className="text-xs text-slate-400 py-4 font-medium">No payment receipts documented.</p>
                   ) : (
                     receipts.map((rec) => (
                       <div key={rec.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex justify-between items-center text-xs">
@@ -474,7 +493,7 @@ export default function PatientDossierPage() {
         </>
       ) : (
         <div className="bg-white p-16 text-center rounded-2xl border border-slate-200 text-slate-400 text-xs font-medium">
-          कृपया वरील सर्च बारमधून पेशंट निवडा.
+          Please select a patient from the search bar above to view complete dossier.
         </div>
       )}
     </div>
