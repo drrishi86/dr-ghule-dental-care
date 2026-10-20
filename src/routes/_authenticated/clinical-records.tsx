@@ -1287,7 +1287,6 @@ function ClinicalRecordsClientOnly() {
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
                 <th className="px-3.5 py-3.5 w-12 text-center">#</th>
-                <th className="px-4 py-3.5 min-w-[130px]">Exam Date &amp; Reg ID</th>
                 <th className="px-4 py-3.5 min-w-[200px]">Patient Profile</th>
                 <th className="px-4 py-3.5 min-w-[220px]">Chief Complaint &amp; History</th>
                 <th className="px-4 py-3.5 min-w-[190px]">Diagnosis &amp; Charted Teeth</th>
@@ -1318,22 +1317,8 @@ function ClinicalRecordsClientOnly() {
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-                      <td className="px-4 py-3.5">
-                        <div className="space-y-0.5 font-mono">
-                          <span className="font-bold text-slate-800 text-[11px] block">
-                            {rec.date}
-                          </span>
-                          <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px]">
-                            {pat?.registrationId || "—"}
-                          </span>
-                          {rec.episodeId && (
-                            <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rec.episodeId}>
-                              {rec.episodeId}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5">
+                      {/* Unified Patient Profile Column */}
+                      <td className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="text-sm font-bold text-slate-900 leading-tight">
                             {pat?.name || "Unknown Patient"}
@@ -1351,6 +1336,9 @@ function ClinicalRecordsClientOnly() {
                             <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
                               ID: {pat?.registrationId || "—"}
                             </span>
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-600 font-semibold pt-0.5">
+                            📅 Exam Date: <span className="text-slate-900 font-bold">{rec.date}</span>
                           </div>
                           {rec.episodeId && (
                             <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[160px] truncate" title={rec.episodeId}>
