@@ -16,7 +16,8 @@ import {
   CheckCircle2,
   Image as ImageIcon,
   Clock,
-  FolderOpen
+  FolderOpen,
+  Phone
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -463,11 +464,11 @@ export function ReportsPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-36">Date & Reg ID</th>
+                <th className="px-3.5 py-3.5 w-12 text-center">#</th>
                 <th className="px-5 py-3.5 min-w-[200px]">Patient Profile</th>
                 <th className="px-4 py-3.5 w-32">Report Type</th>
                 <th className="px-4 py-3.5 w-32">Attachments</th>
-                <th className="px-4 py-3.5">Diagnostic Notes</th>
+                <th className="px-4 py-3.5">Notes</th>
                 <th className="px-5 py-3.5 text-right w-28">Actions</th>
               </tr>
             </thead>
@@ -485,36 +486,41 @@ export function ReportsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredReports.map((rep) => {
+                filteredReports.map((rep, index) => {
                   const pat = patients.find((p) => String(p.id) === String(rep.patientId)) || patients[0];
                   const hasFiles = Boolean(rep.fileUrls && rep.fileUrls.length > 0);
-
                   return (
                     <tr key={rep.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono">
-                        <span className="font-bold text-slate-800 text-xs block">{rep.date}</span>
-                        <span className="inline-block mt-0.5 rounded-md bg-blue-50 border border-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700 w-fit">
-                          {pat?.registrationId || rep.registrationId || "—"}
-                        </span>
-                        {/* Phase 3 Episode ID in Ledger */}
-                        {rep.episodeId && (
-                          <span className="block mt-1 text-[9px] font-mono text-slate-400 truncate w-24" title={rep.episodeId}>
-                            {rep.episodeId}
-                          </span>
-                        )}
+                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                        {index + 1}
                       </td>
-
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                            {(pat?.name || rep.patientName || "P").charAt(0).toUpperCase()}
+                        <div className="space-y-0.5">
+                          <div className="text-sm font-bold text-slate-900 leading-tight">
+                            {pat?.name || rep.patientName || "Unknown Patient"}
                           </div>
-                          <div>
-                            <div className="font-bold text-slate-900 text-xs">{pat?.name || rep.patientName || "Unknown Patient"}</div>
-                            <div className="text-[10px] text-slate-400 font-mono">
-                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                          <div className="text-[11px] text-slate-500 font-medium">
+                            {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                          </div>
+                          {pat?.mobile && (
+                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
+                              <Phone className="size-3 text-slate-400" />
+                              {pat.mobile}
                             </div>
+                          )}
+                          <div className="pt-0.5">
+                            <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
+                              ID: {pat?.registrationId || rep.registrationId || "—"}
+                            </span>
                           </div>
+                          <div className="text-[11px] font-mono text-slate-600 font-semibold pt-0.5">
+                            📅 Date of Report: <span className="text-slate-900 font-bold">{rep.date}</span>
+                          </div>
+                          {rep.episodeId && (
+                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[160px] truncate" title={rep.episodeId}>
+                              Case: {rep.episodeId.startsWith("ep_") || rep.episodeId.includes("-") ? "1st Visit - Consultation" : rep.episodeId}
+                            </div>
+                          )}
                         </div>
                       </td>
 
@@ -727,9 +733,29 @@ export function ReportsPage() {
               {/* File Upload Area */}
               <div className="space-y-1.5">
                 <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                  Attach Diagnostic Files (Optional)
+                  Attach Diagnostic Files
                 </label>
-                <label className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all">
+                <label
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                  onDragEnter={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                      const pseudoEvent = {
+                        target: { files: e.dataTransfer.files },
+                      } as unknown as React.ChangeEvent<HTMLInputElement>;
+                      handleFileUpload(pseudoEvent);
+                    }
+                  }}
+                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-6 text-center hover:bg-blue-50/40 hover:border-blue-400 cursor-pointer transition-all"
+                >
                   <Upload className="size-6 text-blue-600 mb-2" />
                   <span className="font-bold text-slate-800 text-xs">Click to browse or drag and drop investigation files</span>
                   <span className="text-[11px] text-slate-500 font-medium mt-0.5">Attach multiple digital X-rays, RVG scans, photos, or PDF lab reports</span>
@@ -771,7 +797,7 @@ export function ReportsPage() {
               {/* Notes Box */}
               <div className="space-y-1.5">
                 <label className="block font-bold text-slate-700 uppercase text-[10px] tracking-wider">
-                  Diagnostic Findings & Radiographic Notes
+                  Notes
                 </label>
                 <textarea
                   rows={3}
@@ -878,7 +904,7 @@ export function ReportsPage() {
                     <span className="font-mono font-bold">TYPE: {viewingReport.reportType}</span>
                   </div>
 
-                  {/* Diagnostic Findings & Radiographic Notes */}
+                  {/* Notes */}
                   <div className="border border-slate-400 p-2.5 text-xs mb-3 space-y-1">
                     <p className="font-bold text-slate-900 uppercase text-[10px] tracking-wider border-b border-slate-200 pb-1 mb-1">
                       Diagnostic Findings / Radiographic Observations:

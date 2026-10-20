@@ -366,6 +366,8 @@ function ClinicalRecordsClientOnly() {
   const [activeTooth, setActiveTooth] = useState<number | null>(null);
   const [batchSelectedTeeth, setBatchSelectedTeeth] = useState<number[]>([]);
   const [isBatchMode, setIsBatchMode] = useState(false);
+  const [editingConditionName, setEditingConditionName] = useState<string | null>(null);
+  const [editingConditionValue, setEditingConditionValue] = useState("");
   const [manualToothInput, setManualToothInput] = useState("");
   const [iopaToothInput, setIopaToothInput] = useState("");
   const [iopaTeeth, setIopaTeeth] = useState<string[]>([]);
@@ -2215,17 +2217,108 @@ function ClinicalRecordsClientOnly() {
                           Click any condition tag below to stamp it onto <strong>all {batchSelectedTeeth.length} selected teeth</strong>:
                         </p>
                         <div className="flex flex-wrap gap-1.5 items-center">
-                          {toothConditionsMaster.map((cond) => (
-                            <button
-                              key={cond}
-                              type="button"
-                              onClick={() => handleBatchStampCondition(cond)}
-                              disabled={batchSelectedTeeth.length === 0}
-                              className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white hover:bg-amber-100 text-slate-800 border border-amber-200 shadow-2xs transition hover:scale-102 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              + {cond}
-                            </button>
-                          ))}
+                          {/* New Tag Add Icon Button */}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newTag = prompt("Enter new Condition Tag:");
+                              if (newTag && newTag.trim()) {
+                                const clean = newTag.trim();
+                                if (!toothConditionsMaster.includes(clean)) {
+                                  setToothConditionsMaster([...toothConditionsMaster, clean]);
+                                }
+                              }
+                            }}
+                            title="Add New Condition Tag"
+                            className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 shadow-2xs cursor-pointer"
+                          >
+                            <Plus className="size-3.5" />
+                          </button>
+
+                          {toothConditionsMaster.map((cond) => {
+                            const isBeingEdited = editingConditionName === cond;
+                            return (
+                              <div
+                                key={cond}
+                                className="inline-flex items-center gap-1 bg-white border border-amber-200 rounded-lg px-2 py-1 shadow-2xs text-[10px] font-bold text-slate-800"
+                              >
+                                {isBeingEdited ? (
+                                  <input
+                                    type="text"
+                                    value={editingConditionValue}
+                                    onChange={(e) => setEditingConditionValue(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        const trimmed = editingConditionValue.trim();
+                                        if (trimmed && trimmed !== cond) {
+                                          setToothConditionsMaster(
+                                            toothConditionsMaster.map((c) => (c === cond ? trimmed : c))
+                                          );
+                                        }
+                                        setEditingConditionName(null);
+                                      }
+                                    }}
+                                    autoFocus
+                                    className="w-24 border border-amber-400 rounded px-1 text-[10px] outline-none"
+                                  />
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleBatchStampCondition(cond)}
+                                    disabled={batchSelectedTeeth.length === 0}
+                                    title="Click to stamp condition on selected teeth"
+                                    className="cursor-pointer hover:text-amber-700 disabled:opacity-50"
+                                  >
+                                    {cond}
+                                  </button>
+                                )}
+
+                                {isBeingEdited ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const trimmed = editingConditionValue.trim();
+                                      if (trimmed && trimmed !== cond) {
+                                        setToothConditionsMaster(
+                                          toothConditionsMaster.map((c) => (c === cond ? trimmed : c))
+                                        );
+                                      }
+                                      setEditingConditionName(null);
+                                    }}
+                                    className="text-emerald-600 hover:text-emerald-800 p-0.5 cursor-pointer"
+                                    title="Save"
+                                  >
+                                    <Check className="size-3" />
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingConditionName(cond);
+                                      setEditingConditionValue(cond);
+                                    }}
+                                    className="text-slate-400 hover:text-indigo-600 p-0.5 cursor-pointer ml-1"
+                                    title="Edit Tag"
+                                  >
+                                    <Edit2 className="size-2.5" />
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (confirm(`Are you sure you want to delete the tag "${cond}"?`)) {
+                                      setToothConditionsMaster(toothConditionsMaster.filter((c) => c !== cond));
+                                    }
+                                  }}
+                                  className="text-slate-400 hover:text-rose-600 p-0.5 cursor-pointer font-bold"
+                                  title="Delete Tag"
+                                >
+                                  <X className="size-3" />
+                                </button>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
                     )}
