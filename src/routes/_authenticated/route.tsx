@@ -29,6 +29,7 @@ import {
   PenTool,
   Clock,
   MessageCircle,
+  FolderHeart,
 } from "lucide-react";
 import {
   getCurrentUserSession,
@@ -64,13 +65,11 @@ export const Route = createFileRoute("/_authenticated")({
 const ADMIN_PASSWORD_KEY = "clinic_admin_password";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 
-// Zero-Storage Pure Web Audio Medical Alert Chime
 const playMedicalAlertChime = () => {
   try {
     const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    // First Note: 587.33 Hz (D5) - Soft caution
     const osc1 = ctx.createOscillator();
     const gain1 = ctx.createGain();
     osc1.type = "sine";
@@ -81,7 +80,7 @@ const playMedicalAlertChime = () => {
     gain1.connect(ctx.destination);
     osc1.start();
     osc1.stop(ctx.currentTime + 0.35);
-    // Second Note: 880 Hz (A5) - High alertness chime
+
     const osc2 = ctx.createOscillator();
     const gain2 = ctx.createGain();
     osc2.type = "sine";
@@ -95,7 +94,6 @@ const playMedicalAlertChime = () => {
   } catch {}
 };
 
-// Client-Only Safe Wrapper for LiveSessionSecurity
 function ClientOnlySecurity() {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
@@ -113,7 +111,6 @@ export function AuthenticatedLayout() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
 
-  // Synchronous initial read of active patient
   const [activePatient, setActivePatient] = useState<Patient | null>(() => {
     if (typeof window === "undefined") return null;
     const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId();
@@ -122,7 +119,6 @@ export function AuthenticatedLayout() {
     return pts.find((p) => String(p.id) === String(lockedId)) || null;
   });
 
-  // Patient alert banner auto-dismiss timer state
   const [showPatientBanner, setShowPatientBanner] = useState(false);
   const bannerTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -134,10 +130,9 @@ export function AuthenticatedLayout() {
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     bannerTimerRef.current = setTimeout(() => {
       setShowPatientBanner(false);
-    }, 10000); // 10 seconds display time
+    }, 10000);
   };
 
-  // Continuous Concise Day, Date and Time
   const [liveClock, setLiveClock] = useState(new Date());
   useEffect(() => {
     const timer = setInterval(() => setLiveClock(new Date()), 1000);
@@ -180,7 +175,6 @@ export function AuthenticatedLayout() {
     }
   };
 
-  // Aggregated Medical Conditions Parser for Active Patient
   const patientMedicalAlerts = useMemo(() => {
     if (!activePatient) return [];
     const rawList: string[] = [];
@@ -208,9 +202,7 @@ export function AuthenticatedLayout() {
           });
       }
     };
-
     parseField((activePatient as any).medicalHistory);
-
     try {
       const savedRecs = localStorage.getItem(CLINICAL_RECORDS_KEY);
       if (savedRecs) {
@@ -228,7 +220,6 @@ export function AuthenticatedLayout() {
         }
       }
     } catch {}
-
     return Array.from(new Set(rawList.filter(Boolean)));
   }, [activePatient]);
 
@@ -244,7 +235,6 @@ export function AuthenticatedLayout() {
         triggerPatientBanner(hasAlerts);
       }
     };
-
     updateActivePatientFromStorage();
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
     return () => {
@@ -272,7 +262,6 @@ export function AuthenticatedLayout() {
         setIsCloudReachable(false);
       }
     };
-
     const handleOnline = () => {
       setIsOnline(true);
       checkSupabaseHeartbeat();
@@ -282,12 +271,10 @@ export function AuthenticatedLayout() {
       setIsOnline(false);
       setIsCloudReachable(false);
     };
-
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     checkSupabaseHeartbeat();
     const interval = setInterval(checkSupabaseHeartbeat, 30000);
-
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
@@ -352,6 +339,7 @@ export function AuthenticatedLayout() {
   useEffect(() => {
     if (user?.role === "receptionist") {
       const dentistOnlyPaths = [
+        "/patient-dossier",
         "/expenses",
         "/clinical-records",
         "/reports",
@@ -431,6 +419,7 @@ export function AuthenticatedLayout() {
 
   const allNavLinks = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard, receptionistAllowed: true, group: "General" },
+    { label: "Patient Dossier (360°)", path: "/patient-dossier", icon: FolderHeart, receptionistAllowed: false, group: "Clinical" },
     { label: "Registration", path: "/registration", icon: Users, receptionistAllowed: true, group: "Patients" },
     { label: "Appointments", path: "/appointments", icon: Calendar, receptionistAllowed: true, group: "Patients" },
     { label: "Clinical Records", path: "/clinical-records", icon: Stethoscope, receptionistAllowed: false, group: "Clinical" },
@@ -500,7 +489,7 @@ export function AuthenticatedLayout() {
   return (
     <div className="flex flex-col lg:flex-row min-h-screen bg-slate-50/60 font-sans text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900 overflow-x-hidden">
       
-      {/* ---------------- 1. MOBILE TOP HEADER ---------------- */}
+      {/* 1. MOBILE TOP HEADER */}
       <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between shadow-xs">
         <div className="flex items-center gap-3">
           <button
@@ -520,7 +509,6 @@ export function AuthenticatedLayout() {
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
-          {/* Mobile WA Hub Quick Access */}
           <button
             type="button"
             onClick={() => setIsUniversalWaOpen(true)}
@@ -549,7 +537,7 @@ export function AuthenticatedLayout() {
         </div>
       </header>
 
-      {/* ---------------- 2. MOBILE SLIDE-OVER DRAWER ---------------- */}
+      {/* 2. MOBILE SLIDE-OVER DRAWER */}
       <div
         className={`fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity duration-300 lg:hidden z-50 ${
           mobileMenuOpen ? "opacity-100" : "opacity-0 pointer-events-none"
@@ -666,7 +654,7 @@ export function AuthenticatedLayout() {
         </div>
       </div>
 
-      {/* ---------------- 3. DESKTOP VERTICAL SIDEBAR ---------------- */}
+      {/* 3. DESKTOP VERTICAL SIDEBAR */}
       <aside className="hidden lg:flex w-64 bg-white border-r border-slate-200/80 flex-col shrink-0 justify-between h-screen sticky top-0 overflow-y-auto shadow-[1px_0_4px_rgba(0,0,0,0.02)] z-30">
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-3 p-3 bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/20 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -810,7 +798,7 @@ export function AuthenticatedLayout() {
         </div>
       </aside>
 
-      {/* ---------------- 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER ---------------- */}
+      {/* 4. MAIN CONTENT AREA & GLOBAL PATIENT BANNER */}
       <main className="flex-1 overflow-y-auto px-4 sm:px-8 py-4 sm:py-6 max-w-7xl pb-28 lg:pb-10 space-y-4">
         
         {/* Centered Prominent Clinic Header */}
@@ -827,8 +815,6 @@ export function AuthenticatedLayout() {
               <Clock className="size-3 text-blue-600" />
               <span>{conciseClock}</span>
             </div>
-
-            {/* UNIVERSAL FIXED WHATSAPP HUB BUTTON */}
             <button
               type="button"
               onClick={() => setIsUniversalWaOpen(true)}
@@ -879,15 +865,14 @@ export function AuthenticatedLayout() {
             </button>
           </div>
         )}
-
         <Outlet key={user.role} />
       </main>
 
-      {/* ---------------- 5. MOBILE BOTTOM NAVIGATION ---------------- */}
+      {/* 5. MOBILE BOTTOM NAVIGATION */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_15px_rgba(0,0,0,0.03)] safe-area-pb">
         <div className="flex items-center justify-around px-2 py-2">
           {visibleNavLinks
-            .filter((item) => ["/dashboard", "/registration", user?.role === "dentist" ? "/workdone" : "/appointments", "/billing"].includes(item.path))
+            .filter((item) => ["/dashboard", "/patient-dossier", "/registration", user?.role === "dentist" ? "/workdone" : "/appointments", "/billing"].includes(item.path))
             .map((item) => {
               const active = currentPath === item.path;
               const Icon = item.icon;
@@ -903,7 +888,7 @@ export function AuthenticatedLayout() {
                     <Icon className={`size-[18px] transition-transform ${active ? "text-blue-600 fill-blue-600/20 scale-110" : ""}`} />
                   </div>
                   <span className={`text-[9px] font-bold tracking-tight truncate w-full text-center ${active ? "text-blue-700" : ""}`}>
-                    {item.label === "Registration" ? "Patients" : item.label === "Appointments" ? "Schedule" : item.label}
+                    {item.label === "Patient Dossier (360°)" ? "Dossier" : item.label === "Registration" ? "Patients" : item.label === "Appointments" ? "Schedule" : item.label}
                   </span>
                 </Link>
               );
@@ -911,7 +896,7 @@ export function AuthenticatedLayout() {
         </div>
       </nav>
 
-      {/* ---------------- 6. SMART AUTO-BACKUP ON EXIT MODAL ---------------- */}
+      {/* 6. SMART AUTO-BACKUP ON EXIT MODAL */}
       {showExitBackupModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-150">
           <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
@@ -955,7 +940,7 @@ export function AuthenticatedLayout() {
         </div>
       )}
 
-      {/* ---------------- 7. ROLE SWITCH PASSWORD MODAL ---------------- */}
+      {/* 7. ROLE SWITCH PASSWORD MODAL */}
       {showRolePasswordModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
@@ -996,13 +981,12 @@ export function AuthenticatedLayout() {
         </div>
       )}
 
-      {/* ---------------- 8. UNIVERSAL WHATSAPP DISPATCH HUB MODAL ---------------- */}
+      {/* 8. UNIVERSAL WHATSAPP DISPATCH HUB MODAL */}
       <UniversalWhatsAppHub
         isOpen={isUniversalWaOpen}
         onClose={() => setIsUniversalWaOpen(false)}
         patient={activePatient}
       />
-
     </div>
   );
 }

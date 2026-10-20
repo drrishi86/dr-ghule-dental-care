@@ -1,0 +1,447 @@
+import { createFileRoute } from "@tanstack/react-router";
+import React, { useState, useEffect } from "react";
+import { 
+  Search, User, FileText, Activity, Pill, 
+  ClipboardList, CheckCircle2, Receipt, 
+  Phone, MapPin, CheckSquare, PenTool,
+  Calendar, Eye, AlertCircle
+} from "lucide-react";
+import { 
+  getLocalPatients,
+  getClinicalRecords,
+  getReports,
+  getPrescriptions,
+  getTreatmentPlans,
+  getConsents,
+  getWorkdone,
+  getBills,
+  getReceipts,
+  setActivePatientId,
+  getActivePatientId,
+  Patient
+} from "@/lib/clinicStore";
+
+export const Route = createFileRoute("/_authenticated/patient-dossier")({
+  component: PatientDossierPage,
+});
+
+export default function PatientDossierPage() {
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+  const [activeTab, setActiveTab] = useState<
+    "clinical" | "reports" | "prescriptions" | "plans" | "consents" | "workdone" | "billing"
+  >("clinical");
+
+  // पेशंटचा डेटा
+  const [clinicalRecords, setClinicalRecords] = useState<any[]>([]);
+  const [reports, setReports] = useState<any[]>([]);
+  const [prescriptions, setPrescriptions] = useState<any[]>([]);
+  const [treatmentPlans, setTreatmentPlans] = useState<any[]>([]);
+  const [consents, setConsents] = useState<any[]>([]);
+  const [workdone, setWorkdone] = useState<any[]>([]);
+  const [bills, setBills] = useState<any[]>([]);
+  const [receipts, setReceipts] = useState<any[]>([]);
+
+  useEffect(() => {
+    const allPatients = getLocalPatients();
+    setPatients(allPatients);
+
+    // सध्याचा ॲक्टिव्ह पेशंट आधी लोड करणे किंवा पहिला पेशंट निवडणे
+    const currentActiveId = getActivePatientId() || localStorage.getItem("clinic_active_patient_id");
+    if (currentActiveId) {
+      const match = allPatients.find((p) => String(p.id) === String(currentActiveId));
+      if (match) {
+        handleSelectPatient(match);
+        return;
+      }
+    }
+    if (allPatients.length > 0) {
+      handleSelectPatient(allPatients[0]);
+    }
+  }, []);
+
+  const handleSelectPatient = (pat: Patient) => {
+    setSelectedPatient(pat);
+    setActivePatientId(pat.id);
+
+    // निवडलेल्या पेशंटचे सर्व डेटा फिल्टर करणे
+    try {
+      setClinicalRecords(getClinicalRecords().filter((r: any) => String(r.patientId) === String(pat.id)));
+      setReports(getReports().filter((r: any) => String(r.patientId) === String(pat.id)));
+      setPrescriptions(getPrescriptions().filter((r: any) => String(r.patientId) === String(pat.id)));
+      setTreatmentPlans(getTreatmentPlans().filter((r: any) => String(r.patientId) === String(pat.id)));
+      setConsents(getConsents().filter((r: any) => String(r.patientId) === String(pat.id)));
+      setWorkdone(getWorkdone().filter((r: any) => String(r.patientId) === String(pat.id)));
+      setBills(getBills().filter((r: any) => String(r.patientId) === String(pat.id)));
+      setReceipts(getReceipts().filter((r: any) => String(r.patientId) === String(pat.id)));
+    } catch (e) {
+      console.error("Error loading patient records:", e);
+    }
+  };
+
+  const filteredPatients = patients.filter((p) => {
+    const q = searchQuery.toLowerCase();
+    return (
+      p.name?.toLowerCase().includes(q) ||
+      p.registrationId?.toLowerCase().includes(q) ||
+      p.mobile?.includes(q)
+    );
+  });
+
+  const tabs = [
+    { id: "clinical", label: "क्लिनिकल रेकॉर्ड्स", icon: Activity, count: clinicalRecords.length },
+    { id: "reports", label: "रिपोर्ट्स व X-Ray", icon: FileText, count: reports.length },
+    { id: "prescriptions", label: "प्रिस्क्रिप्शन", icon: Pill, count: prescriptions.length },
+    { id: "plans", label: "ट्रीटमेंट प्लॅन", icon: ClipboardList, count: treatmentPlans.length },
+    { id: "consents", label: "डिजिटल कन्सेंट", icon: PenTool, count: consents.length },
+    { id: "workdone", label: "वर्क डन", icon: CheckSquare, count: workdone.length },
+    { id: "billing", label: "बिलिंग व पेमेंट्स", icon: Receipt, count: bills.length },
+  ];
+
+  return (
+    <div className="space-y-4 font-sans text-slate-800">
+      
+      {/* १. सर्च बार आणि क्विक पेशंट पिकर */}
+      <div className="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row gap-3 items-center justify-between">
+        <div className="relative w-full sm:w-96">
+          <Search className="absolute left-3 top-2.5 size-4 text-slate-400" />
+          <input
+            type="text"
+            placeholder="पेशंटचे नाव, Reg ID किंवा मोबाईल नंबर..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full pl-9 pr-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 focus:outline-none focus:border-indigo-600 bg-slate-50/70"
+          />
+        </div>
+        <div className="flex gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 no-scrollbar">
+          {filteredPatients.slice(0, 5).map((p) => (
+            <button
+              key={p.id}
+              onClick={() => handleSelectPatient(p)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer border ${
+                selectedPatient?.id === p.id
+                  ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              }`}
+            >
+              {p.name} ({p.registrationId})
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {selectedPatient ? (
+        <>
+          {/* २. निवडलेल्या पेशंटचे प्रोफाइल कार्ड (TOP BAR) */}
+          <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3.5">
+              <div className="size-11 sm:size-12 rounded-2xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 font-black text-base shadow-2xs">
+                {selectedPatient.name?.slice(0, 2).toUpperCase()}
+              </div>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
+                    {selectedPatient.name}
+                  </h2>
+                  <span className="bg-blue-50 text-blue-700 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-blue-100">
+                    {selectedPatient.registrationId}
+                  </span>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-medium text-slate-500 mt-1 flex-wrap">
+                  <span>{selectedPatient.age} वर्षे · {selectedPatient.gender}</span>
+                  <span className="flex items-center gap-1 font-mono text-slate-700 font-semibold">
+                    <Phone className="size-3 text-slate-400" /> {selectedPatient.mobile}
+                  </span>
+                  {selectedPatient.address && (
+                    <span className="flex items-center gap-1 text-slate-600">
+                      <MapPin className="size-3 text-slate-400" /> {selectedPatient.address}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <div className="text-right">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                  शिल्लक बाकी (Due)
+                </span>
+                <span className={`text-base font-black font-mono ${
+                  Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-600"
+                }`}>
+                  ₹{Number(selectedPatient.outstandingBalance || 0).toLocaleString("en-IN")}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* ३. हॉरिझॉन्टल मॉड्यूल्स बार */}
+          <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto no-scrollbar pb-1.5">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                    isActive
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-500/20 translate-y-[-1px]"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  <Icon className="size-3.5" />
+                  <span>{tab.label}</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
+                    isActive ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"
+                  }`}>
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ४. निवडलेल्या मॉड्यूलचा व्ह्यू कंटेनर */}
+          <div className="bg-white p-5 rounded-2xl border border-slate-200/90 shadow-xs min-h-[420px]">
+            
+            {/* १. क्लिनिकल रेकॉर्ड्स व्ह्यू */}
+            {activeTab === "clinical" && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                  क्लिनिकल तपासण्या व निदान इतिहास
+                </h3>
+                {clinicalRecords.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">या पेशंटचे कोणतेही क्लिनिकल रेकॉर्ड नोंदवलेले नाही.</p>
+                ) : (
+                  clinicalRecords.map((r) => (
+                    <div key={r.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2 text-xs">
+                      <div className="flex justify-between items-center border-b border-slate-200/80 pb-2">
+                        <span className="font-bold text-slate-900 text-sm">{r.chiefComplaint || "Routine Dental Examination"}</span>
+                        <span className="text-[11px] text-slate-500 font-mono font-semibold">{r.date}</span>
+                      </div>
+                      {r.historyOfPresentIllness && (
+                        <p className="text-slate-600"><span className="font-bold text-slate-700">तक्रार इतिहास:</span> {r.historyOfPresentIllness}</p>
+                      )}
+                      {r.clinicalNotes && (
+                        <p className="text-slate-700 font-medium bg-white p-2.5 rounded-lg border border-slate-200/60">
+                          <span className="font-bold text-slate-800">क्लिनिकल नोट्स:</span> {r.clinicalNotes}
+                        </p>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* २. रिपोर्ट्स व X-Ray व्ह्यू */}
+            {activeTab === "reports" && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                  X-Rays, IOPA व लॅब रिपोर्ट्स
+                </h3>
+                {reports.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">कोणतेही डिजिटल X-Rays किंवा लॅब रिपोर्ट्स उपलब्ध नाहीत.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {reports.map((rep) => (
+                      <div key={rep.id} className="p-3 rounded-xl border border-slate-200 bg-white space-y-2 shadow-2xs">
+                        <div className="flex justify-between items-center text-xs font-bold text-slate-800">
+                          <span className="truncate">{rep.reportType}</span>
+                          <span className="text-[10px] text-slate-400 font-mono">{rep.date}</span>
+                        </div>
+                        {rep.fileUrls?.[0] ? (
+                          <a href={rep.fileUrls[0]} target="_blank" rel="noopener noreferrer" className="block relative group">
+                            <img src={rep.fileUrls[0]} alt="X-ray" className="h-40 w-full object-cover rounded-lg border border-slate-100" />
+                            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition rounded-lg">
+                              मोठ्या व्ह्यूमध्ये पहा
+                            </div>
+                          </a>
+                        ) : (
+                          <div className="h-28 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 text-xs font-medium">
+                            फाईल उपलब्ध नाही
+                          </div>
+                        )}
+                        {rep.notes && <p className="text-[11px] text-slate-600 truncate">{rep.notes}</p>}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ३. प्रिस्क्रिप्शन व्ह्यू */}
+            {activeTab === "prescriptions" && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                  औषधोपचार इतिहास (Prescriptions)
+                </h3>
+                {prescriptions.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">या पेशंटला कोणतेही औषधोपचार दिलेले नाहीत.</p>
+                ) : (
+                  prescriptions.map((rx) => (
+                    <div key={rx.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2 text-xs">
+                      <div className="flex justify-between items-center font-bold text-slate-800 border-b pb-2 border-slate-200/80">
+                        <span>प्रिस्क्रिप्शन दिनांक: {rx.date}</span>
+                        {rx.nextVisit && <span className="text-indigo-600 font-semibold">पुढील भेट: {rx.nextVisit}</span>}
+                      </div>
+                      <div className="space-y-1.5 pt-1">
+                        {rx.items?.map((med: any, i: number) => (
+                          <div key={i} className="flex justify-between items-center text-slate-700 bg-white p-2 rounded-lg border border-slate-100">
+                            <span className="font-bold text-slate-900">• {med.name} ({med.type})</span>
+                            <span className="font-mono text-slate-600 font-semibold">{med.freq} · {med.duration} · {med.timing}</span>
+                          </div>
+                        ))}
+                      </div>
+                      {rx.instructions && (
+                        <p className="text-[11px] text-slate-500 pt-1">सूचना: {rx.instructions}</p>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* ४. ट्रीटमेंट प्लॅन व्ह्यू */}
+            {activeTab === "plans" && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                  नियोजित ट्रीटमेंट प्लॅन्स व खर्च अंदाज
+                </h3>
+                {treatmentPlans.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">कोणताही ट्रीटमेंट प्लॅन नोंदवलेला नाही.</p>
+                ) : (
+                  treatmentPlans.map((tp) => (
+                    <div key={tp.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs">
+                      <div className="flex justify-between items-center font-bold text-slate-900 border-b pb-2 border-slate-200/80">
+                        <span>प्लॅन दिनांक: {tp.date}</span>
+                        <span className="text-indigo-700 font-extrabold text-sm font-mono">
+                          अंदाजे खर्च: ₹{(tp.finalTreatmentCost || tp.estimatedTotal || 0).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                      <div className="space-y-1 pt-1">
+                        {(tp.procedures || tp.items || []).map((proc: any, i: number) => (
+                          <div key={i} className="flex justify-between items-center text-slate-700 bg-white p-2 rounded-lg border border-slate-100">
+                            <span className="font-semibold">• {proc.procedure || proc.name || "Dental Procedure"}</span>
+                            <span className="font-mono font-bold text-slate-900">₹{proc.cost || proc.fee || 0}</span>
+                          </div>
+                        ))}
+                      </div>
+                      {tp.notes && <p className="text-[11px] text-slate-500 pt-1">टिप्पणी: {tp.notes}</p>}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* ५. डिजिटल कन्सेंट व्ह्यू */}
+            {activeTab === "consents" && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                  डिजिटल संमतीपत्रे (Signed Consents)
+                </h3>
+                {consents.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">या पेशंटचे कोणतेही संमतीपत्र सेव्ह केलेले नाही.</p>
+                ) : (
+                  consents.map((c) => (
+                    <div key={c.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex items-center justify-between text-xs shadow-2xs">
+                      <div>
+                        <p className="font-bold text-slate-900 text-sm">{c.procedureName || "Dental Consent Form"}</p>
+                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">दिनांक: {c.date}</p>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl">
+                        <CheckCircle2 className="size-3.5" /> Authenticated & Saved
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* ६. वर्क डन व्ह्यू */}
+            {activeTab === "workdone" && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                  पूर्ण झालेले उपचार (Treatment History)
+                </h3>
+                {workdone.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">कोणतीही वर्क-डन नोंद उपलब्ध नाही.</p>
+                ) : (
+                  workdone.map((w) => (
+                    <div key={w.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5 text-xs">
+                      <div className="flex justify-between items-center">
+                        <span className="font-extrabold text-slate-900 text-sm">
+                          {w.procedureDone} {w.toothNo ? `(दात क्र: ${w.toothNo})` : ""}
+                        </span>
+                        <span className="text-[11px] text-slate-500 font-mono font-semibold">{w.date}</span>
+                      </div>
+                      {w.clinicalNotes && <p className="text-slate-600 bg-white p-2 rounded-lg border border-slate-200/50">{w.clinicalNotes}</p>}
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {/* ७. बिलिंग व पेमेंट इतिहास व्ह्यू */}
+            {activeTab === "billing" && (
+              <div className="space-y-5">
+                {/* इनव्हॉइसेस */}
+                <div className="space-y-2.5">
+                  <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                    उपचार इनव्हॉइसेस (Bills)
+                  </h4>
+                  {bills.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-4 font-medium">कोणतेही बिल तयार केलेले नाही.</p>
+                  ) : (
+                    bills.map((b) => (
+                      <div key={b.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex justify-between items-center text-xs shadow-2xs">
+                        <div>
+                          <p className="font-extrabold text-slate-900">{b.billNo} · {b.date}</p>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            एकूण बिल: ₹{b.finalAmount || b.totalAmount} · भरलेले: ₹{b.paidAmount}
+                          </p>
+                        </div>
+                        <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] border ${
+                          b.balanceDue > 0 ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        }`}>
+                          {b.balanceDue > 0 ? `बाकी: ₹${b.balanceDue}` : "Paid Fully"}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* पेमेंट रिसिट्स */}
+                <div className="space-y-2.5 pt-3 border-t border-slate-200">
+                  <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                    पेमेंट रिसिट्स व पावत्या
+                  </h4>
+                  {receipts.length === 0 ? (
+                    <p className="text-xs text-slate-400 py-4 font-medium">कोणत्याही पेमेंट रिसिट्स उपलब्ध नाहीत.</p>
+                  ) : (
+                    receipts.map((rec) => (
+                      <div key={rec.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/50 flex justify-between items-center text-xs">
+                        <div>
+                          <p className="font-bold text-slate-800">{rec.receiptNo} ({rec.paymentMode || "Cash"})</p>
+                          <p className="text-[10px] text-slate-400 font-mono mt-0.5">{rec.date}</p>
+                        </div>
+                        <span className="font-black text-emerald-600 font-mono text-sm">
+                          + ₹{Number(rec.amount || 0).toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="bg-white p-16 text-center rounded-2xl border border-slate-200 text-slate-400 text-xs font-medium">
+          कृपया वरील सर्च बारमधून पेशंट निवडा.
+        </div>
+      )}
+    </div>
+  );
+}
