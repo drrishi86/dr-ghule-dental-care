@@ -31,6 +31,8 @@ import {
   HandCoins,
   ShieldCheck,
   Filter,
+  Phone,
+  History,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -306,6 +308,7 @@ function BillingClientOnly() {
   const [fastCollectAmount, setFastCollectAmount] = useState<number | "">("");
   const [fastCollectMode, setFastCollectMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("UPI");
   const [fastCollectDate, setFastCollectDate] = useState("");
+  const [historyModalBill, setHistoryModalBill] = useState<BillRecord | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
 
@@ -1421,34 +1424,47 @@ function BillingClientOnly() {
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-
                       <td className="px-5 py-3.5">
                         <div className="space-y-0.5">
-                          <div className="font-extrabold text-slate-900 text-xs sm:text-sm">
+                          <div className="font-extrabold text-slate-900 text-sm leading-tight">
                             {pat?.name || bill.patientName || "Unknown Patient"}
                           </div>
-                          <div className="text-[10px] font-mono text-slate-500 font-semibold">
-                            ID: {pat?.registrationId || bill.registrationId || "—"} · {pat?.age ? `${pat.age}y` : ""} {pat?.gender ? `· ${pat.gender.charAt(0)}` : ""}
+                          <div className="text-[11px] text-slate-500 font-medium">
+                            {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
                           </div>
+                          {pat?.mobile && (
+                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
+                              <Phone className="size-3 text-slate-400" />
+                              {pat.mobile}
+                            </div>
+                          )}
+                          <div className="pt-0.5">
+                            <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
+                              ID: {pat?.registrationId || bill.registrationId || "—"}
+                            </span>
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-600 font-semibold pt-0.5">
+                            📅 Date of Bill: <span className="text-slate-900 font-bold">{bill.date}</span>
+                          </div>
+                          {bill.episodeId && (
+                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[170px] truncate" title={bill.episodeId}>
+                              Case: {bill.episodeId.startsWith("ep_") || bill.episodeId.includes("-") ? "1st Visit - Consultation" : bill.episodeId}
+                            </div>
+                          )}
                         </div>
                       </td>
-
                       <td className="px-4 py-3.5 text-[11px] font-medium text-slate-700 max-w-xs truncate" title={episodeSummary}>
                         {episodeSummary}
                       </td>
-
                       <td className="px-3 py-3.5 font-mono text-[11px] font-bold text-blue-700 whitespace-nowrap">
                         <span className="bg-blue-50 px-2 py-0.5 rounded border border-blue-100 block w-fit">
                           {bill.billNo || (bill as any).bill_no}
                         </span>
-                        <span className="text-[9px] font-mono text-slate-400 block mt-0.5">{bill.date}</span>
                       </td>
-
                       <td className="px-4 py-3.5 font-mono text-right font-semibold text-slate-800 tabular-nums">₹{billTot}</td>
                       <td className="px-4 py-3.5 font-mono text-right font-bold text-emerald-700 tabular-nums">
                         ₹{totalActuallyPaid}
                       </td>
-
                       <td className="px-4 py-3.5 font-mono text-right font-bold tabular-nums">
                         {currentBalance > 0 ? (
                           <span className="bg-rose-50 text-rose-700 px-2 py-0.5 rounded border border-rose-100">
@@ -1458,7 +1474,6 @@ function BillingClientOnly() {
                           <span className="text-emerald-700 font-extrabold">₹0</span>
                         )}
                       </td>
-
                       <td className="px-4 py-3.5 text-center">
                         {currentBalance > 0 ? (
                           <span className="text-[10px] bg-rose-50 text-rose-700 border border-rose-200 px-2 py-0.5 rounded font-bold">
@@ -1470,9 +1485,18 @@ function BillingClientOnly() {
                           </span>
                         )}
                       </td>
-
                       <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5">
+                          {/* 1-Click Payment History Button */}
+                          <button
+                            type="button"
+                            onClick={() => setHistoryModalBill(bill)}
+                            title="View Complete Date-wise Payment History"
+                            className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer transition shadow-2xs"
+                          >
+                            <History className="size-3.5" />
+                          </button>
+
                           {currentBalance > 0 && (
                             <button
                               type="button"
@@ -2316,15 +2340,132 @@ function BillingClientOnly() {
         </div>
       )}
 
-      {/* Central Universal WhatsApp Dispatch Hub */}
-      <UniversalWhatsAppHub
-        isOpen={isUniversalWaOpen}
-        onClose={() => {
-          setIsUniversalWaOpen(false);
-          setUniversalWaPatient(null);
-        }}
-        patient={universalWaPatient}
-      />
+      {/* 7. COMPLETE DATE-WISE PAYMENT HISTORY MODAL */}
+      {historyModalBill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans animate-in fade-in">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center border border-indigo-100 shadow-2xs">
+                  <History className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">Patient Payment Ledger</h3>
+                  <p className="text-[10px] text-slate-500 font-medium">
+                    Bill No: <span className="font-mono font-bold text-indigo-700">{historyModalBill.billNo}</span>
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryModalBill(null)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1 rounded-lg hover:bg-slate-100"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            {/* Patient Header Box */}
+            <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="font-extrabold text-sm text-slate-900">{historyModalBill.patientName}</span>
+                <span className="text-[10px] font-mono font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded border border-blue-100">
+                  ID: {historyModalBill.registrationId || "—"}
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500">
+                Episode / Bill Date: <span className="font-bold text-slate-800">{historyModalBill.date}</span>
+              </div>
+            </div>
+
+            {/* Date-wise Receipts Table */}
+            {(() => {
+              const billReceipts = Array.isArray(receipts)
+                ? receipts.filter(
+                    (r) =>
+                      r &&
+                      String(r.patientId || r.patient_id) === String(historyModalBill.patientId) &&
+                      (r.billNo === historyModalBill.billNo || (r as any).bill_no === historyModalBill.billNo)
+                  )
+                : [];
+              const totalPaid = billReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0);
+              const billTotal = Number(historyModalBill.totalAmount || 0);
+              const balDue = Math.max(0, billTotal - totalPaid);
+
+              return (
+                <div className="space-y-3">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 block">
+                    Encounter Payment Receipts ({billReceipts.length})
+                  </span>
+
+                  {billReceipts.length === 0 ? (
+                    <div className="p-6 text-center text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                      या बिलासाठी अद्याप कोणतीही पावती जमा झालेली नाही (No receipts recorded).
+                    </div>
+                  ) : (
+                    <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-2xs">
+                      <table className="w-full text-left text-[11px]">
+                        <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase text-[9px]">
+                          <tr>
+                            <th className="px-3 py-2">Date</th>
+                            <th className="px-3 py-2">Receipt No</th>
+                            <th className="px-3 py-2">Mode</th>
+                            <th className="px-3 py-2 text-right">Amount (₹)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {billReceipts.map((r, i) => (
+                            <tr key={r.id || i} className="hover:bg-slate-50">
+                              <td className="px-3 py-2 font-mono font-semibold text-slate-700">{r.date || "—"}</td>
+                              <td className="px-3 py-2 font-mono font-bold text-indigo-700">{r.receiptNo || r.receipt_no}</td>
+                              <td className="px-3 py-2 font-semibold text-slate-600">
+                                <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px]">
+                                  {r.modeOfPayment || r.payment_mode || "Cash"}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 font-mono font-extrabold text-emerald-700 text-right">
+                                ₹{Number(r.amount || 0).toLocaleString("en-IN")}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {/* Financial Summary */}
+                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 space-y-1.5 font-mono text-xs">
+                    <div className="flex justify-between text-slate-600">
+                      <span>Total Billed Amount:</span>
+                      <span className="font-bold text-slate-900">₹{billTotal.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between text-emerald-700 font-bold">
+                      <span>Total Paid to Date:</span>
+                      <span>₹{totalPaid.toLocaleString("en-IN")}</span>
+                    </div>
+                    <div className="flex justify-between items-center pt-2 border-t border-slate-200 font-extrabold">
+                      <span className="font-sans uppercase text-[11px] text-slate-800">Remaining Balance:</span>
+                      <span className={`text-base ${balDue > 0 ? "text-rose-600" : "text-emerald-700"}`}>
+                        ₹{balDue.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="pt-2 border-t border-slate-100 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setHistoryModalBill(null)}
+                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs cursor-pointer shadow-xs transition"
+              >
+                Close History
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
