@@ -148,7 +148,7 @@ export function MasterEntriesPage() {
   const currentSession = getCurrentUserSession();
   const isOwner = currentSession?.role?.toLowerCase() !== "receptionist";
 
-  // MASTER FACTORY RESET STATES (OWNER ONLY)
+  // MASTER FACTORY RESET STATES
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [resetPasswordInput, setResetPasswordInput] = useState("");
   const [resetConfirmWord, setResetConfirmWord] = useState("");
@@ -3971,19 +3971,17 @@ export function MasterEntriesPage() {
               <div className="w-full max-w-md bg-white rounded-3xl p-6 shadow-2xl border border-rose-200 space-y-4 text-xs font-sans">
                 <div className="flex items-center gap-3 border-b border-rose-100 pb-3">
                   <div className="size-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
-                    <ShieldAlert className="size-6" />
+                    <AlertTriangle className="size-6" />
                   </div>
                   <div>
                     <h2 className="font-black text-rose-900 text-sm">कडक इशारा: फॅक्टरी डेटा रिसेट</h2>
                     <p className="text-[10px] text-slate-500">हा बदल कायमस्वरूपी असून पूर्ववत करता येणार नाही.</p>
                   </div>
                 </div>
-
                 <div className="bg-rose-50 border border-rose-200 p-3 rounded-xl text-rose-900 space-y-1">
                   <p className="font-bold">• सर्व चाचणी पेशंट्स, फायली व पावत्या कायमच्या डिलीट होतील.</p>
                   <p className="font-bold">• रजिस्ट्रेशन, बिल आणि पावती क्रमांक पुन्हा १ वरून सुरू होतील.</p>
                 </div>
-
                 <div className="space-y-3 pt-1">
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
@@ -4001,7 +3999,6 @@ export function MasterEntriesPage() {
                       autoFocus
                     />
                   </div>
-
                   <div>
                     <label className="block text-[10px] font-bold uppercase text-slate-600 mb-1">
                       २. पुष्टी करण्यासाठी इंग्रजीत <span className="text-rose-600 font-extrabold">RESET</span> टाईप करा:
@@ -4017,14 +4014,12 @@ export function MasterEntriesPage() {
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs font-mono font-bold uppercase outline-none focus:border-rose-500 bg-white"
                     />
                   </div>
-
                   {resetErrorMsg && (
                     <p className="text-rose-600 font-bold text-[11px] bg-rose-50 p-2 rounded-lg border border-rose-200">
                       ⚠️ {resetErrorMsg}
                     </p>
                   )}
                 </div>
-
                 <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                   <button
                     type="button"
