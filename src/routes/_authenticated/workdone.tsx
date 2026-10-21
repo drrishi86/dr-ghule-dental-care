@@ -1000,13 +1000,8 @@ function WorkdoneClientOnly() {
   };
   // एकापेक्षा जास्त दात असल्यास Splinted किंवा Separate निवडणे सक्तीचे करणे
     for (const row of labOrderRows) {
-      const teethArr = (row.toothNo || "")
-        .replace(/[^0-9, -]/g, "")
-        .split(/[,-]/)
-        .map(t => parseInt(t.trim(), 10))
-        .filter(t => !isNaN(t));
-
-      if (teethArr.length > 1 && !row.splintChoice) {
+      const isMulti = (row.toothNo || "").includes(",") || (row.toothNo || "").includes("-") || (row.toothNo || "").trim().length > 2;
+      if (isMulti && !row.splintChoice) {
         alert(
           `Unit #${row.toothNo} मध्ये एकापेक्षा जास्त दात आहेत!\n\nकृपया हे युनिट्स 'Splinted (एकत्र जोडलेले)' करायचे आहेत की 'Separate (स्वतंत्र)' ठेवायचे आहेत, याचा पर्याय निवडा.`
         );
@@ -2063,47 +2058,36 @@ function WorkdoneClientOnly() {
                             />
                             Multi-Unit Bridge
                           </label>
-                          {/* एकापेक्षा जास्त दात असल्यास कंपलसरी निवड */}
-                          {(() => {
-                            const teethArr = (row.toothNo || "")
-                              .replace(/[^0-9, -]/g, "")
-                              .split(/[,-]/)
-                              .map((t) => parseInt(t.trim(), 10))
-                              .filter((t) => !isNaN(t));
-
-                            if (teethArr.length > 1) {
-                              return (
-                                <div className="flex items-center gap-1 bg-amber-50 border border-amber-300 p-1 rounded-lg">
-                                  <span className="text-[10px] font-extrabold text-amber-900 uppercase">
-                                    Units Joint: *
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleUpdateLabRow(row._tempId, "splintChoice", "Splinted")}
-                                    className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
-                                      row.splintChoice === "Splinted"
-                                        ? "bg-amber-600 text-white shadow-2xs"
-                                        : "bg-white text-slate-700 border border-slate-200"
-                                    }`}
-                                  >
-                                    🔗 Splinted (जोडलेले)
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleUpdateLabRow(row._tempId, "splintChoice", "Separate")}
-                                    className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
-                                      row.splintChoice === "Separate"
-                                        ? "bg-indigo-600 text-white shadow-2xs"
-                                        : "bg-white text-slate-700 border border-slate-200"
-                                    }`}
-                                  >
-                                    ✂️ Separate (स्वतंत्र)
-                                  </button>
-                                </div>
-                              );
-                            }
-                            return null;
-                          })()}
+                          {/* एकापेक्षा जास्त दात असल्यास थेट स्वच्छ टॉगल बटन्स */}
+                          {((row.toothNo || "").includes(",") || (row.toothNo || "").includes("-") || (row.toothNo || "").trim().length > 2) && (
+                            <div className="flex items-center gap-1 bg-amber-50 border border-amber-300 p-1 rounded-lg">
+                              <span className="text-[10px] font-extrabold text-amber-900 uppercase">
+                                Units Joint: *
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateLabRow(row._tempId, "splintChoice", "Splinted")}
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
+                                  row.splintChoice === "Splinted"
+                                    ? "bg-amber-600 text-white shadow-2xs"
+                                    : "bg-white text-slate-700 border border-slate-200"
+                                }`}
+                              >
+                                🔗 Splinted (जोडलेले)
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleUpdateLabRow(row._tempId, "splintChoice", "Separate")}
+                                className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
+                                  row.splintChoice === "Separate"
+                                    ? "bg-indigo-600 text-white shadow-2xs"
+                                    : "bg-white text-slate-700 border border-slate-200"
+                                }`}
+                              >
+                                ✂️ Separate (स्वतंत्र)
+                              </button>
+                            </div>
+                          )}
                         </div>
                         {labOrderRows.length > 1 && (
                           <button
