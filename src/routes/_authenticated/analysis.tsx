@@ -760,79 +760,104 @@ export function AnalysisPage() {
         </div>
       </div>
 
-      {/* 2. TOP-LEVEL FINANCIAL HEALTH KPI CARDS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
-        <div className="bg-gradient-to-br from-emerald-50/50 to-white p-4.5 rounded-2xl border border-emerald-100 shadow-xs flex flex-col justify-between">
+      {/* 2. TOP-LEVEL FINANCIAL HEALTH KPI CARDS (CAPITALIZE EACH WORD) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print font-sans">
+        {/* Card 1: Total Revenue Collected (Solid Emerald Jade) */}
+        <div 
+          style={{ backgroundColor: "#059669", color: "#ffffff" }}
+          className="p-4.5 rounded-2xl shadow-md hover:shadow-lg transition-all flex flex-col justify-between"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-[12px] font-bold text-emerald-100">
               Total Revenue Collected
             </span>
-            <span className="p-2 rounded-xl bg-emerald-50 text-emerald-600 border border-emerald-100 shadow-2xs">
+            <span className="p-2 rounded-xl bg-white/20 text-white shadow-2xs">
               <IndianRupee className="size-4" />
             </span>
           </div>
-          <p className="font-mono tabular-nums text-2xl font-extrabold text-emerald-600 mt-2">
+          <p className="font-mono tabular-nums text-3xl font-black text-white mt-2">
             ₹{totalRevenueCollected.toLocaleString("en-IN")}
           </p>
-          <span className="text-[11px] text-slate-400 font-medium mt-1">
-            Settled receipts &amp; instalments (FY {selectedFY})
-          </span>
+          <div className="mt-2 pt-2 border-t border-white/20">
+            <span className="text-[10px] text-emerald-100 font-bold block truncate">
+              ▲ Settled Receipts &amp; Instalments (FY {selectedFY})
+            </span>
+          </div>
         </div>
-        <div className="bg-gradient-to-br from-rose-50/50 to-white p-4.5 rounded-2xl border border-rose-100 shadow-xs flex flex-col justify-between">
+
+        {/* Card 2: Total Clinic Expenses (Solid Coral Rose) */}
+        <div 
+          style={{ backgroundColor: "#E11D48", color: "#ffffff" }}
+          className="p-4.5 rounded-2xl shadow-md hover:shadow-lg transition-all flex flex-col justify-between"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-[12px] font-bold text-rose-100">
               Total Clinic Expenses
             </span>
-            <span className="p-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-100 shadow-2xs">
+            <span className="p-2 rounded-xl bg-white/20 text-white shadow-2xs">
               <Wallet className="size-4" />
             </span>
           </div>
-          <p className="font-mono tabular-nums text-2xl font-extrabold text-rose-600 mt-2">
+          <p className="font-mono tabular-nums text-3xl font-black text-white mt-2">
             ₹{totalClinicExpenses.toLocaleString("en-IN")}
           </p>
-          <span className="text-[11px] text-slate-400 font-medium mt-1">
-            Lab, materials, salaries &amp; overheads (FY {selectedFY})
-          </span>
+          <div className="mt-2 pt-2 border-t border-white/20">
+            <span className="text-[10px] text-rose-100 font-bold block truncate">
+              ● Materials, Salaries &amp; Overheads (FY {selectedFY})
+            </span>
+          </div>
         </div>
-        <div className="bg-gradient-to-br from-blue-50/50 to-white p-4.5 rounded-2xl border border-blue-100 shadow-xs flex flex-col justify-between">
+
+        {/* Card 3: Net Clinic Balance Margin (Pure White Crisp Card) */}
+        <div 
+          style={{ backgroundColor: "#ffffff" }}
+          className="p-4.5 rounded-2xl border-2 border-slate-300 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-[12px] font-bold text-slate-600">
               Net Clinic Balance Margin
             </span>
-            <span className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100 shadow-2xs">
+            <span className="p-2 rounded-xl bg-slate-100 text-blue-700 shadow-2xs">
               <TrendingUp className="size-4" />
             </span>
           </div>
           <p
-            className={`font-mono tabular-nums text-2xl font-extrabold mt-2 ${
+            className={`font-mono tabular-nums text-3xl font-black mt-2 ${
               netClinicMargin >= 0 ? "text-emerald-600" : "text-rose-600"
             }`}
           >
             ₹{netClinicMargin.toLocaleString("en-IN")}
           </p>
-          <span className="text-[11px] text-slate-400 font-medium mt-1">
-            Net earnings after operating expenses
-          </span>
+          <div className="mt-2 pt-2 border-t border-slate-100">
+            <span className="text-[10px] text-slate-500 font-bold block truncate">
+              {netClinicMargin >= 0 ? "▲ Positive Operating Net Margin" : "▼ Negative Retained Cashflow"}
+            </span>
+          </div>
         </div>
+
+        {/* Card 4: Outstanding Patient Dues (Vibrant Sunset Orange) */}
         <div
           onClick={() => setActiveSectionTab("dues")}
-          className="bg-gradient-to-br from-amber-50/50 to-white p-4.5 rounded-2xl border border-amber-100 shadow-xs flex flex-col justify-between cursor-pointer group"
+          style={{ backgroundColor: "#FF6A1A", color: "#ffffff" }}
+          className="p-4.5 rounded-2xl shadow-md hover:shadow-xl transition-all flex flex-col justify-between cursor-pointer group"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <span className="text-[12px] font-bold text-white/95">
               Outstanding Patient Dues
             </span>
-            <span className="p-2 rounded-xl bg-amber-50 text-amber-600 border border-amber-100 shadow-2xs group-hover:scale-105 transition-transform">
+            <span className="p-2 rounded-xl bg-white/20 text-white shadow-2xs group-hover:scale-105 transition-transform">
               <AlertCircle className="size-4" />
             </span>
           </div>
-          <p className="font-mono tabular-nums text-2xl font-extrabold text-amber-500 mt-2">
+          <p className="font-mono tabular-nums text-3xl font-black text-white mt-2">
             ₹{balanceDuePatients.reduce((sum, p) => sum + (p.outstandingBalance || 0), 0).toLocaleString("en-IN")}
           </p>
-          <span className="text-[11px] text-amber-700 font-bold mt-1 flex items-center justify-between">
-            <span>{balanceDuePatients.length} patient case(s) with pending balance</span>
-            <ArrowRight className="size-3 text-amber-500 group-hover:translate-x-1 transition-transform" />
-          </span>
+          <div className="mt-2 pt-2 border-t border-white/25 flex items-center justify-between">
+            <span className="text-[10px] font-bold text-white">
+              ▲ {balanceDuePatients.length} Unsettled Case(s)
+            </span>
+            <ArrowRight className="size-3.5 text-white group-hover:translate-x-1 transition-transform" />
+          </div>
         </div>
       </div>
 

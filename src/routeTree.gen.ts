@@ -21,6 +21,7 @@ import { Route as AuthenticatedConsentsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedExpensesRouteImport } from './routes/_authenticated/expenses'
 import { Route as AuthenticatedMasterEntriesRouteImport } from './routes/_authenticated/master-entries'
+import { Route as AuthenticatedPatientDossierRouteImport } from './routes/_authenticated/patient-dossier'
 import { Route as AuthenticatedPrescriptionsRouteImport } from './routes/_authenticated/prescriptions'
 import { Route as AuthenticatedRegistrationRouteImport } from './routes/_authenticated/registration'
 import { Route as AuthenticatedReportsRouteImport } from './routes/_authenticated/reports'
@@ -91,6 +92,12 @@ const AuthenticatedMasterEntriesRoute =
     path: '/master-entries',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedPatientDossierRoute =
+  AuthenticatedPatientDossierRouteImport.update({
+    id: '/patient-dossier',
+    path: '/patient-dossier',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPrescriptionsRoute =
   AuthenticatedPrescriptionsRouteImport.update({
     id: '/prescriptions',
@@ -137,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/master-entries': typeof AuthenticatedMasterEntriesRoute
+  '/patient-dossier': typeof AuthenticatedPatientDossierRoute
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/registration': typeof AuthenticatedRegistrationRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -156,6 +164,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/expenses': typeof AuthenticatedExpensesRoute
   '/master-entries': typeof AuthenticatedMasterEntriesRoute
+  '/patient-dossier': typeof AuthenticatedPatientDossierRoute
   '/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/registration': typeof AuthenticatedRegistrationRoute
   '/reports': typeof AuthenticatedReportsRoute
@@ -177,6 +186,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/expenses': typeof AuthenticatedExpensesRoute
   '/_authenticated/master-entries': typeof AuthenticatedMasterEntriesRoute
+  '/_authenticated/patient-dossier': typeof AuthenticatedPatientDossierRoute
   '/_authenticated/prescriptions': typeof AuthenticatedPrescriptionsRoute
   '/_authenticated/registration': typeof AuthenticatedRegistrationRoute
   '/_authenticated/reports': typeof AuthenticatedReportsRoute
@@ -198,6 +208,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/expenses'
     | '/master-entries'
+    | '/patient-dossier'
     | '/prescriptions'
     | '/registration'
     | '/reports'
@@ -217,6 +228,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/expenses'
     | '/master-entries'
+    | '/patient-dossier'
     | '/prescriptions'
     | '/registration'
     | '/reports'
@@ -237,6 +249,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/expenses'
     | '/_authenticated/master-entries'
+    | '/_authenticated/patient-dossier'
     | '/_authenticated/prescriptions'
     | '/_authenticated/registration'
     | '/_authenticated/reports'
@@ -338,6 +351,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedMasterEntriesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/patient-dossier': {
+      id: '/_authenticated/patient-dossier'
+      path: '/patient-dossier'
+      fullPath: '/patient-dossier'
+      preLoaderRoute: typeof AuthenticatedPatientDossierRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/prescriptions': {
       id: '/_authenticated/prescriptions'
       path: '/prescriptions'
@@ -393,6 +413,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedExpensesRoute: typeof AuthenticatedExpensesRoute
   AuthenticatedMasterEntriesRoute: typeof AuthenticatedMasterEntriesRoute
+  AuthenticatedPatientDossierRoute: typeof AuthenticatedPatientDossierRoute
   AuthenticatedPrescriptionsRoute: typeof AuthenticatedPrescriptionsRoute
   AuthenticatedRegistrationRoute: typeof AuthenticatedRegistrationRoute
   AuthenticatedReportsRoute: typeof AuthenticatedReportsRoute
@@ -410,6 +431,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedExpensesRoute: AuthenticatedExpensesRoute,
   AuthenticatedMasterEntriesRoute: AuthenticatedMasterEntriesRoute,
+  AuthenticatedPatientDossierRoute: AuthenticatedPatientDossierRoute,
   AuthenticatedPrescriptionsRoute: AuthenticatedPrescriptionsRoute,
   AuthenticatedRegistrationRoute: AuthenticatedRegistrationRoute,
   AuthenticatedReportsRoute: AuthenticatedReportsRoute,

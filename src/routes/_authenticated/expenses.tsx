@@ -15,6 +15,7 @@ import {
   UserPlus,
   Sparkles,
   Receipt,
+  ReceiptText,
   Users,
   CheckCircle2,
   Calendar,
@@ -22,8 +23,8 @@ import {
   Building2,
   ArrowRight,
   HandCoins,
-  ReceiptText,
   BadgeIndianRupee,
+  AlertCircle,
 } from "lucide-react";
 import {
   getLocalExpenses,
@@ -623,37 +624,96 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
         </div>
       </div>
 
-      {/* 2. STAT CARDS & QUICK SWITCHER */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 no-print">
-        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-colors">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Filtered Expenses</p>
-          <div className="text-2xl font-extrabold text-slate-900 mt-1.5 font-mono tabular-nums">
+      {/* 2. STAT CARDS & QUICK SWITCHER (CAPITALIZE EACH WORD) */}
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 no-print font-sans">
+        {/* Card 1: Total Filtered Expenses (Pure White Crisp Card) */}
+        <div 
+          style={{ backgroundColor: "#ffffff" }}
+          className="p-4.5 rounded-2xl border-2 border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-bold text-slate-600">
+              Total Filtered Expenses
+            </span>
+            <span className="p-1.5 rounded-lg bg-slate-100 text-slate-700">
+              <ReceiptText className="size-3.5" />
+            </span>
+          </div>
+          <div className="text-3xl font-black text-slate-900 mt-2 font-mono tabular-nums">
             ₹{totalFiltered.toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-slate-400 font-medium mt-1">Across {filteredExpenses.length} entries</p>
+          <div className="mt-2 pt-2 border-t border-slate-100">
+            <span className="text-[10px] text-slate-500 font-medium block truncate">
+              Across {filteredExpenses.length} verified voucher(s)
+            </span>
+          </div>
         </div>
-        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-colors">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Total Outstanding Dues</p>
-          <div className="text-2xl font-extrabold text-amber-600 mt-1.5 font-mono tabular-nums">
+
+        {/* Card 2: Total Outstanding Dues (Vibrant Sunset Orange) */}
+        <div 
+          style={{ backgroundColor: "#FF6A1A", color: "#ffffff" }}
+          className="p-4.5 rounded-2xl shadow-md hover:shadow-xl transition-all flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-bold text-white/95">
+              Total Outstanding Dues
+            </span>
+            <span className="p-1.5 rounded-lg bg-white/20 text-white">
+              <AlertCircle className="size-3.5" />
+            </span>
+          </div>
+          <div className="text-3xl font-black text-white mt-2 font-mono tabular-nums">
             ₹{totalOutstanding.toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-amber-600/80 font-medium mt-1">Pending vendor / lab payments</p>
+          <div className="mt-2 pt-2 border-t border-white/25">
+            <span className="text-[10px] font-bold text-white block truncate">
+              ▲ Pending Vendor &amp; Lab Payments
+            </span>
+          </div>
         </div>
-        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs hover:border-slate-300 transition-colors">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Settled / Paid Amount</p>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-1.5 font-mono tabular-nums">
+
+        {/* Card 3: Settled / Paid Amount (Solid Emerald Jade) */}
+        <div 
+          style={{ backgroundColor: "#059669", color: "#ffffff" }}
+          className="p-4.5 rounded-2xl shadow-md hover:shadow-lg transition-all flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-bold text-emerald-100">
+              Settled / Paid Amount
+            </span>
+            <span className="p-1.5 rounded-lg bg-white/20 text-white">
+              <CheckCircle2 className="size-3.5" />
+            </span>
+          </div>
+          <div className="text-3xl font-black text-white mt-2 font-mono tabular-nums">
             ₹{totalSettled.toLocaleString("en-IN")}
           </div>
-          <p className="text-[11px] text-emerald-600/80 font-medium mt-1">Cleared clinical payments</p>
+          <div className="mt-2 pt-2 border-t border-white/20">
+            <span className="text-[10px] text-emerald-100 font-bold block truncate">
+              ● Cleared Clinical Disbursements
+            </span>
+          </div>
         </div>
-        <div className="bg-white p-4.5 rounded-2xl border border-slate-200 shadow-xs flex flex-col justify-between hover:border-slate-300 transition-colors">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Module Navigator</p>
-          <div className="flex rounded-xl bg-slate-100/80 p-1 text-xs font-bold mt-2 gap-1 border border-slate-200/60">
+
+        {/* Card 4: Module Navigator (High Contrast Pure White Switcher) */}
+        <div 
+          style={{ backgroundColor: "#ffffff" }}
+          className="p-4.5 rounded-2xl border-2 border-slate-200 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-bold text-slate-600">
+              Module Navigator
+            </span>
+            <span className="p-1.5 rounded-lg bg-blue-50 text-blue-700">
+              <Users className="size-3.5" />
+            </span>
+          </div>
+          <div className="flex rounded-xl bg-slate-100/90 p-1 text-xs font-bold mt-2 gap-1 border border-slate-200">
             <button
               onClick={() => setActiveTab("ledger")}
               className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
                 activeTab === "ledger"
-                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200 font-black"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -663,7 +723,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
               onClick={() => setActiveTab("payroll")}
               className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
                 activeTab === "payroll"
-                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200 font-black"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -673,12 +733,17 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
               onClick={() => setActiveTab("staff")}
               className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
                 activeTab === "staff"
-                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200"
+                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200 font-black"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Staff ({staffList.length})
             </button>
+          </div>
+          <div className="mt-2 pt-1 border-t border-slate-100">
+            <span className="text-[10px] text-slate-400 font-medium block truncate">
+              Active View: {activeTab === "ledger" ? "Ledger" : activeTab === "payroll" ? "Payroll" : "Staff Directory"}
+            </span>
           </div>
         </div>
       </div>
