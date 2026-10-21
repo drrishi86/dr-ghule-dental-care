@@ -4,7 +4,8 @@ import {
   Database, Plus, Trash2, Edit2, Save, X, CheckCircle2, DollarSign,
   Pill, Activity, HeartPulse, Printer, Sparkles, Columns, Check, Search,
   Settings2, ArrowDownAZ, ShieldCheck, Lock, Wrench, Layers, Scissors,
-  Truck, Palette, Eye, RotateCcw, Tag, Calculator, AlertTriangle, RefreshCw
+  Truck, Palette, Eye, RotateCcw, Tag, Calculator, AlertTriangle, RefreshCw,
+  UserCheck
 } from "lucide-react";
 import {
   MASTER_PROCEDURES, MASTER_CONDITIONS, getClinicLetterheadConfig, setClinicLetterheadConfig,
@@ -15,7 +16,6 @@ import {
   ConsultantDoctorProfile, getLocalConsultantsDirectory, saveLocalConsultantsDirectory,
   executeMasterFactoryReset, getCurrentUserSession
 } from "@/lib/clinicStore";
-import { UserCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
@@ -58,14 +58,15 @@ export interface FormularyDropdownsConfig { types: string[]; frequencies: string
 export const DEFAULT_BONE_GRAFT_TYPES = ["Xenograft (Bovine)", "Allograft (DFDBA / FDBA)", "Synthetic (Alloplast - Bioactive Glass)", "Synthetic (Beta-TCP / HA)", "Autograft Bone Scraping / Block"];
 export const DEFAULT_MEMBRANE_TYPES = ["Resorbable Porcine Collagen", "Resorbable Bovine Collagen", "Non-Resorbable (dPTFE)", "Non-Resorbable (ePTFE)", "Titanium-Reinforced PTFE", "Titanium Mesh", "Pericardium Membrane"];
 export const DEFAULT_SUTURE_TYPES = ["Braided Synthetic Absorbable (Vicryl / PGA)", "Monofilament Synthetic Absorbable (Monocryl)", "Monofilament Non-Absorbable (Prolene / Polypropylene)", "PTFE Non-Absorbable (Cytoplast)", "Natural Non-Absorbable (Black Braided Silk)"];
+
 export const DEFAULT_DENTAL_LABS: DentalLabMasterItem[] = [
   { id: "lab_1", name: "DentCare Dental Lab", contactPerson: "Customer Care", phone: "0484-2790000", turnaroundDays: 5 },
   { id: "lab_2", name: "Katana CAD/CAM Milling Centre", contactPerson: "Lab Dispatch", phone: "9822011223", turnaroundDays: 4 },
   { id: "lab_3", name: "Illusion Dental Laboratory", contactPerson: "Coordinator", phone: "022-41122334", turnaroundDays: 5 },
   { id: "lab_4", name: "Local Prosthetics Lab", contactPerson: "Technician", phone: "9422001122", turnaroundDays: 3 },
 ];
+
 export const DEFAULT_PROSTHESIS_TYPES: string[] = [
-  // 1. Zirconia & Metal-Free All-Ceramic (Katara / Illusion Standard)
   "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
   "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
   "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
@@ -74,16 +75,12 @@ export const DEFAULT_PROSTHESIS_TYPES: string[] = [
   "IPS E-max CAD Ceramic Crown / Monolithic",
   "IPS E-max Aesthetic Veneer / Laminate",
   "IPS E-max Ceramic Inlay / Onlay",
-  
-  // 2. Conventional Metal & PFM Restorations
   "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
   "Premium Ceramic PFM Crown (CAD/CAM Milled)",
   "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
   "Full Cast Metal Multi-Unit Bridge",
   "Temporary PMMA Milled Crown / Trial Bridge",
   "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)",
-
-  // 3. Implant Supported Fixed & Hybrid Prostheses (Katara Czar / Illusion)
   "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
   "Implant Cement-Retained Zirconia Crown",
   "Implant Screw-Retained PFM Crown",
@@ -92,10 +89,8 @@ export const DEFAULT_PROSTHESIS_TYPES: string[] = [
   "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
   "Implant MUA Supported Full Arch Prosthesis (All-on-4/6)",
   "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
-  "Implant Hader / Dolder Bar Supported Overdenture (Clip-retained)",
+  "Implant Hader / Dolder Bar Supported Overdenture",
   "Implant Ball / Locator Supported Overdenture",
-
-  // 4. Removable Partial & Complete Dentures (RPD / CD)
   "Cast Partial Denture - Bego / Wironit Framework",
   "Cast Partial Denture with Precision Attachments",
   "Flexible Partial Denture (Valplast / Lucitone FRS)",
@@ -105,25 +100,40 @@ export const DEFAULT_PROSTHESIS_TYPES: string[] = [
   "Clear Aligners Setup / Retainer Splint",
   "Night Guard / Occlusal Splint (Dual Laminate)"
 ];
-export const DEFAULT_IMPLANT_PROSTHESIS = ["Screw-Retained Zirconia Crown", "Cement-Retained Zirconia Crown", "Screw-Retained PFM Crown", "Cement-Retained PFM Crown", "Implant Supported Overdenture (Ball/Locator)", "Hybrid Denture (Milled Bar/All-on-X)", "MUA Supported Full Arch Prosthesis", "Custom Titanium Abutment + Crown", "Ti-Base Supported Crown", "Temporary PMMA Crown", "Cast Partial Denture over Implants"];
-export const DEFAULT_SHADE_GUIDE: string[] = ["A1", "A2", "A3", "A3.5", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D2", "D3", "D4", "Bleach BL1", "Bleach BL2", "Bleach BL3", "Bleach BL4", "3D Master 1M1", "3D Master 2M2", "3D Master 3M2", "3D Master 4M2"];
+
+export const DEFAULT_IMPLANT_PROSTHESIS = [
+  "Screw-Retained Zirconia Crown", "Cement-Retained Zirconia Crown", "Screw-Retained PFM Crown",
+  "Cement-Retained PFM Crown", "Implant Supported Overdenture (Ball/Locator)", "Hybrid Denture (Milled Bar/All-on-X)",
+  "MUA Supported Full Arch Prosthesis", "Custom Titanium Abutment + Crown", "Ti-Base Supported Crown",
+  "Temporary PMMA Crown", "Cast Partial Denture over Implants"
+];
+
+export const DEFAULT_SHADE_GUIDE: string[] = [
+  "A1", "A2", "A3", "A3.5", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D2", "D3", "D4",
+  "Bleach BL1", "Bleach BL2", "Bleach BL3", "Bleach BL4", "3D Master 1M1", "3D Master 2M2", "3D Master 3M2", "3D Master 4M2"
+];
+
 export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
   { id: "imp_1", companyName: "Bredent", implantSystem: "blueSKY", implantType: "Subcrestal Internal Torq-Tite", sizes: "Ø 3.5, 4.0, 4.5, 5.5 mm | Length: 8, 10, 12, 14 mm", abutmentTypes: "Straight, 15°/25° Angled, Multi-Unit (MUA), Ti-Base, Elegance", notes: "Platform switching, Osseo Connect surface" },
   { id: "imp_2", companyName: "Bredent", implantSystem: "copaSKY", implantType: "Ultrashort / Low Bone Height", sizes: "Ø 4.0, 5.2 mm | Length: 5.2, 6.0, 8.0 mm", abutmentTypes: "Straight, Angled, Multi-Unit (MUA), copaSKY Elegance", notes: "Ideal for resorbed posterior ridges" },
   { id: "imp_3", companyName: "Osstem", implantSystem: "TS III SA", implantType: "Tapered Internal 11° Morse Taper", sizes: "Ø 3.5, 4.0, 4.5, 5.0 mm | Length: 8.5, 10, 11.5, 13 mm", abutmentTypes: "Transfer, Dual, Angled, Multi-Unit, FreeForm Custom", notes: "SA surface / 11° Morse taper connection" },
   { id: "imp_4", companyName: "Straumann", implantSystem: "BLX", implantType: "Fully Tapered Bone Level", sizes: "Ø 3.5, 3.75, 4.0, 4.5 mm | Length: 8, 10, 12, 14 mm", abutmentTypes: "Variobase, TorcTite, Multi-Unit, Novaloc", notes: "Roxolid SLActive high-performance implant alloy" },
 ];
+
 export const DEFAULT_FORMULARY_DROPDOWNS: FormularyDropdownsConfig = {
   types: ["Tablet", "Capsule", "Syrup", "Mouthwash", "Gel", "Drops", "Paint", "Injection", "ToothPaste"],
   frequencies: ["1-0-1", "1-1-1", "1-0-0", "0-0-1", "0-1-0", "SOS", "Stat"],
   durations: ["3 days", "5 days", "7 days", "10 days", "14 days", "As needed (SOS)", "1 Month"],
   timings: ["After Food", "Before Food", "Anytime"],
 };
+
 const DEFAULT_FORMULARY_COLUMNS: FormularyColumnConfig[] = [];
+
 interface TwoDoctorsLetterheadConfig extends LetterheadConfig {
   doctor1Name?: string; doctor1Qualifications?: string; doctor1RegNo?: string;
   doctor2Name?: string; doctor2Qualifications?: string; doctor2RegNo?: string;
 }
+
 const DEFAULT_TWO_DOCTORS_CONFIG: TwoDoctorsLetterheadConfig = {
   clinicName: "Dr. Ghule Dental Care & Root Canal Centre", tagline: "Centre of Excellence for Microdentistry, Root Canal Treatment & Dental Implants",
   doctorName: "Dr. Hrishikesh Ghule (M.D.S) · Dr. Ashwini Shep Ghule (B.D.S)", qualifications: "Consultant Dental Surgeons",
@@ -144,11 +154,10 @@ function sortMedicinesAlphabetically(list: MasterMedicineRecord[]) {
 }
 
 export function MasterEntriesPage() {
-  // CURRENT USER SESSION & OWNER CHECK
   const currentSession = getCurrentUserSession();
   const isOwner = currentSession?.role?.toLowerCase() !== "receptionist";
 
-  // MASTER FACTORY RESET STATES
+  // FACTORY RESET STATE (फक्त १ वेळा स्वच्छपणे)
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [resetPasswordInput, setResetPasswordInput] = useState("");
   const [resetConfirmWord, setResetConfirmWord] = useState("");
@@ -158,22 +167,18 @@ export function MasterEntriesPage() {
   const handleExecuteFactoryReset = async () => {
     setResetErrorMsg("");
     const storedAdminPassword = localStorage.getItem(ADMIN_PASSWORD_KEY) || actualAdminPassword || "ADMIN123";
-
     if (resetPasswordInput !== storedAdminPassword) {
       setResetErrorMsg("चुकीचा ॲडमिन पासवर्ड! ॲक्सेस नाकारण्यात आला.");
       return;
     }
-
     if (resetConfirmWord.trim().toUpperCase() !== "RESET") {
       setResetErrorMsg("कृपया खात्री करण्यासाठी 'RESET' हा शब्द तंतोतंत टाईप करा.");
       return;
     }
-
     setIsResettingData(true);
     try {
       const result = await executeMasterFactoryReset();
       setIsResettingData(false);
-
       if (result.success) {
         alert("✅ क्लिनिक सॉफ्टवेअर पूर्णपणे फॅक्टरी रिसेट झाले आहे. आता ॲप नव्याने सुरू होईल.");
         setIsResetModalOpen(false);
@@ -186,9 +191,10 @@ export function MasterEntriesPage() {
       setResetErrorMsg(err?.message || "फॅक्टरी रिसेट करताना त्रुटी आली.");
     }
   };
+
   const [activeTab, setActiveTab] = useState<"consultants" | "dentalLabs" | "implantLibrary" | "letterhead" | "whatsappTemplates" | "procedures" | "medicines" | "conditions" | "medical" | "security">("consultants");
 
-  // CONSULTANT DOCTORS DIRECTORY STATE
+  // CONSULTANTS STATE (Fixed Fee & Percent Support)
   const [consultants, setConsultants] = useState<any[]>(() => {
     return getLocalConsultantsDirectory();
   });
@@ -201,14 +207,8 @@ export function MasterEntriesPage() {
   const [editingConsultantId, setEditingConsultantId] = useState<string | null>(null);
 
   const SPECIALTY_OPTIONS = [
-    "Oral & Maxillofacial Surgery",
-    "Orthodontics",
-    "Implantology",
-    "Prosthodontics",
-    "Pedodontics",
-    "Periodontics",
-    "Endodontics",
-    "Oral Medicine & Radiology"
+    "Oral & Maxillofacial Surgery", "Orthodontics", "Implantology", "Prosthodontics",
+    "Pedodontics", "Periodontics", "Endodontics", "Oral Medicine & Radiology"
   ];
 
   const handleSaveConsultant = async () => {
@@ -234,7 +234,6 @@ export function MasterEntriesPage() {
     setConsultants(updated);
     saveLocalConsultantsDirectory(updated);
     await syncSettingToCloud("consultants_directory", updated);
-    // Reset Form
     setNewConsultantName("");
     setNewConsultantSpecialty(SPECIALTY_OPTIONS[0]);
     setNewConsultantMobile("");
@@ -262,7 +261,7 @@ export function MasterEntriesPage() {
     await syncSettingToCloud("consultants_directory", updated);
   };
 
-  // DENTAL LABS MASTER STATE
+  // DENTAL LABS MASTER STATE (With Edit Functionality)
   const [dentalLabs, setDentalLabs] = useState<DentalLabMasterItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_DENTAL_LABS;
     const saved = localStorage.getItem(DENTAL_LABS_MASTER_KEY);
@@ -288,7 +287,7 @@ export function MasterEntriesPage() {
   });
   const [newShadeName, setNewShadeName] = useState("");
 
-  // 1. LETTERHEAD STATE
+  // LETTERHEAD STATE
   const [letterhead, setLetterhead] = useState<TwoDoctorsLetterheadConfig>(() => {
     const base = getClinicLetterheadConfig();
     return {
@@ -304,7 +303,7 @@ export function MasterEntriesPage() {
   });
   const [letterheadSaved, setLetterheadSaved] = useState(false);
 
-  // 2. PROCEDURES & COSTS STATE
+  // PROCEDURES STATE
   const [procedures, setProcedures] = useState<{ name: string; defaultCost: number; cost: number }[]>(() => {
     if (typeof window === "undefined") return sortProceduresAlphabetically(MASTER_PROCEDURES.map((p) => ({ name: p, defaultCost: 1000, cost: 1000 })));
     const saved = localStorage.getItem(PROCEDURES_KEY);
@@ -330,7 +329,7 @@ export function MasterEntriesPage() {
   const [editProcName, setEditProcName] = useState("");
   const [editProcCost, setEditProcCost] = useState<number>(0);
 
-  // 3. DENTAL IMPLANT LIBRARY STATE
+  // IMPLANT LIBRARY STATE
   const [implantSystems, setImplantSystems] = useState<ImplantSystemMasterItem[]>(() => {
     if (typeof window === "undefined") return DEFAULT_IMPLANT_SYSTEMS;
     const saved = localStorage.getItem(IMPLANT_LIBRARY_KEY);
@@ -377,6 +376,7 @@ export function MasterEntriesPage() {
     const saved = localStorage.getItem(IMPLANT_EXTRA_COLS_KEY);
     return saved ? JSON.parse(saved) : [];
   });
+
   const [impCompany, setImpCompany] = useState("");
   const [impSystem, setImpSystem] = useState("");
   const [impType, setImpType] = useState("");
@@ -385,6 +385,7 @@ export function MasterEntriesPage() {
   const [impNotes, setImpNotes] = useState("");
   const [impCustomFields, setImpCustomFields] = useState<Record<string, string>>({});
   const [editingImpId, setEditingImpId] = useState<string | null>(null);
+
   const [bgBrand, setBgBrand] = useState("");
   const [bgType, setBgType] = useState(DEFAULT_BONE_GRAFT_TYPES[0]);
   const [bgDetails, setBgDetails] = useState("");
@@ -401,7 +402,7 @@ export function MasterEntriesPage() {
   const [newImpColName, setNewImpColName] = useState("");
   const [showImpColModal, setShowImpColModal] = useState(false);
 
-  // 4. TOOTH CONDITIONS STATE
+  // CONDITIONS & MEDICAL STATE
   const [conditions, setConditions] = useState<string[]>(() => {
     if (typeof window === "undefined") return MASTER_CONDITIONS;
     const saved = localStorage.getItem(CONDITIONS_KEY);
@@ -411,7 +412,6 @@ export function MasterEntriesPage() {
   const [editingConditionIdx, setEditingConditionIdx] = useState<number | null>(null);
   const [editConditionVal, setEditConditionVal] = useState("");
 
-  // 5. MEDICAL HISTORY STATE
   const [medicalConditions, setMedicalConditions] = useState<string[]>(() => {
     if (typeof window === "undefined") return DEFAULT_MEDICAL_CONDITIONS_SEED;
     const saved = localStorage.getItem(MEDICAL_KEY);
@@ -429,7 +429,7 @@ export function MasterEntriesPage() {
   const [editingMedicalIdx, setEditingMedicalIdx] = useState<number | null>(null);
   const [editMedicalVal, setEditMedicalVal] = useState("");
 
-  // 6. DRUG FORMULARY STATE
+  // DRUG FORMULARY STATE
   const [formularyColumns, setFormularyColumns] = useState<FormularyColumnConfig[]>(() => {
     if (typeof window === "undefined") return DEFAULT_FORMULARY_COLUMNS;
     const saved = localStorage.getItem(FORMULARY_COLUMNS_KEY);
@@ -467,7 +467,7 @@ export function MasterEntriesPage() {
   const [editingColId, setEditingColId] = useState<string | null>(null);
   const [editingColLabel, setEditingColLabel] = useState("");
 
-  // 7. SECURITY & ACCESS STATE
+  // SECURITY STATE
   const [actualAdminPassword, setActualAdminPassword] = useState(() => {
     if (typeof window === "undefined") return "ADMIN123";
     return localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
@@ -485,22 +485,19 @@ export function MasterEntriesPage() {
   const [confirmPinInput, setConfirmPinInput] = useState("");
   const [pinSuccess, setPinSuccess] = useState(false);
 
-  // 8. MASTER WHATSAPP TEMPLATES STATE
+  // WHATSAPP TEMPLATES STATE
   const [whatsappTemplates, setWhatsappTemplates] = useState<Record<string, WhatsAppTemplateConfig>>(() => {
     return getLocalWhatsAppTemplates();
   });
   const [editingWaKey, setEditingWaKey] = useState<string>("registration_welcome");
   const [waCategoryFilter, setWaCategoryFilter] = useState<"All" | "Registration" | "Appointment" | "Post-Op" | "Billing">("All");
   const [waSaveSuccess, setWaSaveSuccess] = useState(false);
-  
-  // Custom Template Creation State
   const [isCreateWaModalOpen, setIsCreateWaModalOpen] = useState(false);
   const [newWaKey, setNewWaKey] = useState("");
   const [newWaTitle, setNewWaTitle] = useState("");
   const [newWaCategory, setNewWaCategory] = useState<"Registration" | "Appointment" | "Post-Op" | "Billing">("Post-Op");
   const [newWaDesc, setNewWaDesc] = useState("");
   const [newVariableInput, setNewVariableInput] = useState("");
-
   const [previewValues, setPreviewValues] = useState<Record<string, string>>({
     patientName: "Hrishi Ghule", registrationId: "2026-09-5781", regDate: "09-Oct-2026",
     clinicAddress: "1st Floor, Varad Height, Beside Thorat Hospital, Tathagat Chowk, Ambajogai.",
@@ -518,11 +515,10 @@ export function MasterEntriesPage() {
     const timingVal = raw.timing || "After Food";
     const custom: Record<string, string> = { ...(raw.customFields || {}) };
     if (raw.drugInteractions && !custom.drugInteractions) custom.drugInteractions = raw.drugInteractions;
-    
     return {
       id: raw.id || `med_${Date.now()}_${idx}`, name: raw.name || "", type: raw.type || "Tablet",
       dosage: dosageVal, strength: dosageVal, freq: freqVal, frequency: freqVal, duration: raw.duration || "5 days",
-      timing: timingVal, specificInstructions: specInst, instructions: specInst, 
+      timing: timingVal, specificInstructions: specInst, instructions: specInst,
       therapeuticCategory: raw.therapeuticCategory || "",
       baseDosePerKg: raw.baseDosePerKg || "",
       maximumDose: raw.maximumDose || "",
@@ -561,11 +557,9 @@ export function MasterEntriesPage() {
   const [medMaximumDose, setMedMaximumDose] = useState("");
   const [medDrugInteractions, setMedDrugInteractions] = useState("");
   const [medSideEffects, setMedSideEffects] = useState("");
-  
   const [medCalcDosePerKg, setMedCalcDosePerKg] = useState<string>("");
   const [medCalcContentMg, setMedCalcContentMg] = useState<string>("");
   const [medCalcVolumeMl, setMedCalcVolumeMl] = useState<string>("");
-
   const [medCustomFields, setMedCustomFields] = useState<Record<string, string>>({});
   const [medSearch, setMedSearch] = useState("");
   const medFormRef = useRef<HTMLDivElement>(null);
@@ -580,7 +574,6 @@ export function MasterEntriesPage() {
             setEditingWaKey(Object.keys(cloudWa)[0] || "registration_welcome");
           }
         }
-
         const { data, error } = await supabase.from("clinic_settings").select("*");
         if (!error && data) {
           data.forEach((row: any) => {
@@ -651,10 +644,7 @@ export function MasterEntriesPage() {
   const handleUpdateCurrentWaTemplateText = (newText: string) => {
     const updated = {
       ...whatsappTemplates,
-      [editingWaKey]: {
-        ...currentWaTemplate,
-        template: newText,
-      },
+      [editingWaKey]: { ...currentWaTemplate, template: newText },
     };
     setWhatsappTemplates(updated);
   };
@@ -668,10 +658,7 @@ export function MasterEntriesPage() {
     }
     const updated = {
       ...whatsappTemplates,
-      [editingWaKey]: {
-        ...currentWaTemplate,
-        variables: [...currentWaTemplate.variables, v],
-      },
+      [editingWaKey]: { ...currentWaTemplate, variables: [...currentWaTemplate.variables, v] },
     };
     setWhatsappTemplates(updated);
     setNewVariableInput("");
@@ -733,10 +720,7 @@ export function MasterEntriesPage() {
 
   const handleResetCurrentWaTemplate = () => {
     if (confirm(`Reset "${currentWaTemplate.title}" to standard clinic default?`)) {
-      const updated = {
-        ...whatsappTemplates,
-        [editingWaKey]: DEFAULT_WHATSAPP_TEMPLATES[editingWaKey],
-      };
+      const updated = { ...whatsappTemplates, [editingWaKey]: DEFAULT_WHATSAPP_TEMPLATES[editingWaKey] };
       setWhatsappTemplates(updated);
     }
   };
@@ -750,6 +734,7 @@ export function MasterEntriesPage() {
     }
   };
 
+  // DENTAL LABS ADD & EDIT
   const handleAddDentalLab = async () => {
     if (!newLabName.trim()) return;
     const item: DentalLabMasterItem = {
@@ -757,22 +742,22 @@ export function MasterEntriesPage() {
       name: newLabName.trim(),
       contactPerson: newLabContact.trim() || undefined,
       phone: newLabPhone.trim() || undefined,
-      turnaroundDays: Number(newLabDays) || 4,
+      turnaroundDays: Number(newLabDays) || 4
     };
     let updated: DentalLabMasterItem[];
     if (editingLabId) {
-      updated = dentalLabs.map((l) => (l.id === editingLabId ? item : l));
+      updated = dentalLabs.map(l => l.id === editingLabId ? item : l);
     } else {
       updated = [...dentalLabs, item];
     }
     setDentalLabs(updated);
     localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated));
     await syncSettingToCloud("dental_labs", updated);
-    setEditingLabId(null);
     setNewLabName("");
     setNewLabContact("");
     setNewLabPhone("");
     setNewLabDays(4);
+    setEditingLabId(null);
   };
 
   const handleDeleteDentalLab = async (id: string) => {
@@ -1087,24 +1072,11 @@ export function MasterEntriesPage() {
   };
 
   const resetMedicineForm = () => {
-    setEditingMedIndex(null); 
-    setMedName(""); 
-    setMedType(formularyDropdowns.types[0] || "Tablet"); 
-    setMedDosage("");
-    setMedFreq(formularyDropdowns.frequencies[0] || "1-0-1"); 
-    setMedDuration(formularyDropdowns.durations[1] || formularyDropdowns.durations[0] || "5 days");
-    setMedTiming(formularyDropdowns.timings[0] || "After Food"); 
-    setMedSpecificInstructions(""); 
-    setMedTherapeuticCategory("");
-    setMedBaseDosePerKg("");
-    setMedMaximumDose("");
-    setMedDrugInteractions("");
-    setMedSideEffects("");
-    setMedCalcDosePerKg("");
-    setMedCalcContentMg("");
-    setMedCalcVolumeMl("");
-    setMedCustomFields({}); 
-    setActiveDropdownManager(null);
+    setEditingMedIndex(null); setMedName(""); setMedType(formularyDropdowns.types[0] || "Tablet"); setMedDosage("");
+    setMedFreq(formularyDropdowns.frequencies[0] || "1-0-1"); setMedDuration(formularyDropdowns.durations[1] || formularyDropdowns.durations[0] || "5 days");
+    setMedTiming(formularyDropdowns.timings[0] || "After Food"); setMedSpecificInstructions(""); setMedTherapeuticCategory("");
+    setMedBaseDosePerKg(""); setMedMaximumDose(""); setMedDrugInteractions(""); setMedSideEffects("");
+    setMedCalcDosePerKg(""); setMedCalcContentMg(""); setMedCalcVolumeMl(""); setMedCustomFields({}); setActiveDropdownManager(null);
   };
 
   const saveMedicinesToStoreAndCloud = async (updated: MasterMedicineRecord[]) => {
@@ -1119,20 +1091,10 @@ export function MasterEntriesPage() {
     const cleanInst = medSpecificInstructions.trim();
     const record: MasterMedicineRecord = {
       id: editingMedIndex !== null ? medicines[editingMedIndex].id : `med_${Date.now()}`,
-      name: medName.trim(), 
-      type: medType, 
-      dosage: cleanDosage, 
-      strength: cleanDosage, 
-      freq: medFreq, 
-      frequency: medFreq,
-      duration: medDuration, 
-      timing: medTiming, 
-      specificInstructions: cleanInst, 
-      instructions: cleanInst, 
-      therapeuticCategory: medTherapeuticCategory.trim(),
-      baseDosePerKg: medBaseDosePerKg.trim(),
-      maximumDose: medMaximumDose.trim(),
-      drugInteractions: medDrugInteractions.trim(),
+      name: medName.trim(), type: medType, dosage: cleanDosage, strength: cleanDosage, freq: medFreq, frequency: medFreq,
+      duration: medDuration, timing: medTiming, specificInstructions: cleanInst, instructions: cleanInst,
+      therapeuticCategory: medTherapeuticCategory.trim(), baseDosePerKg: medBaseDosePerKg.trim(),
+      maximumDose: medMaximumDose.trim(), drugInteractions: medDrugInteractions.trim(),
       calcDosePerKg: medCalcDosePerKg !== "" ? Number(medCalcDosePerKg) : undefined,
       calcContentMg: medCalcContentMg !== "" ? Number(medCalcContentMg) : undefined,
       calcVolumeMl: medCalcVolumeMl !== "" ? Number(medCalcVolumeMl) : undefined,
@@ -1146,22 +1108,12 @@ export function MasterEntriesPage() {
 
   const handleStartEditMedicine = (idx: number) => {
     const m = medicines[idx];
-    setEditingMedIndex(idx); 
-    setMedName(m.name || ""); 
-    setMedType(m.type || "Tablet"); 
-    setMedDosage(m.dosage || m.strength || "");
-    setMedFreq(m.freq || m.frequency || "1-0-1"); 
-    setMedDuration(m.duration || "5 days"); 
-    setMedTiming(m.timing || "After Food");
-    setMedSpecificInstructions(m.specificInstructions ?? m.instructions ?? ""); 
-    setMedTherapeuticCategory(m.therapeuticCategory || "");
-    setMedBaseDosePerKg(m.baseDosePerKg || "");
-    setMedMaximumDose(m.maximumDose || "");
-    setMedDrugInteractions(m.drugInteractions || "");
-    setMedSideEffects(m.customFields?.sideEffects || "");
-    setMedCalcDosePerKg(m.calcDosePerKg ? String(m.calcDosePerKg) : "");
-    setMedCalcContentMg(m.calcContentMg ? String(m.calcContentMg) : "");
-    setMedCalcVolumeMl(m.calcVolumeMl ? String(m.calcVolumeMl) : "");
+    setEditingMedIndex(idx); setMedName(m.name || ""); setMedType(m.type || "Tablet"); setMedDosage(m.dosage || m.strength || "");
+    setMedFreq(m.freq || m.frequency || "1-0-1"); setMedDuration(m.duration || "5 days"); setMedTiming(m.timing || "After Food");
+    setMedSpecificInstructions(m.specificInstructions ?? m.instructions ?? ""); setMedTherapeuticCategory(m.therapeuticCategory || "");
+    setMedBaseDosePerKg(m.baseDosePerKg || ""); setMedMaximumDose(m.maximumDose || ""); setMedDrugInteractions(m.drugInteractions || "");
+    setMedSideEffects(m.customFields?.sideEffects || ""); setMedCalcDosePerKg(m.calcDosePerKg ? String(m.calcDosePerKg) : "");
+    setMedCalcContentMg(m.calcContentMg ? String(m.calcContentMg) : ""); setMedCalcVolumeMl(m.calcVolumeMl ? String(m.calcVolumeMl) : "");
     setMedCustomFields({ ...(m.customFields || {}) });
     medFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -1183,7 +1135,6 @@ export function MasterEntriesPage() {
     if (waCategoryFilter === "All") return true;
     return whatsappTemplates[k]?.category === waCategoryFilter;
   });
-
   return (
     <div className="space-y-6 font-sans text-xs">
       {/* 1. TOP EXECUTIVE HEADER */}
@@ -1205,6 +1156,7 @@ export function MasterEntriesPage() {
           </span>
         </div>
       </div>
+
       {/* 2. Elevated Sub-Module Tab Navigator */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
         <button
@@ -1251,7 +1203,6 @@ export function MasterEntriesPage() {
           <Printer className="size-3.5" />
           <span>Letterhead & Print Header</span>
         </button>
-        {/* Dedicated WhatsApp Templates Tab */}
         <button
           onClick={() => setActiveTab("whatsappTemplates")}
           className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition-all cursor-pointer text-xs ${
@@ -1319,6 +1270,7 @@ export function MasterEntriesPage() {
           <span>Security & Access</span>
         </button>
       </div>
+
       {/* TAB 0: CONSULTANT DOCTORS DIRECTORY (Add, View, Edit, Delete) */}
       {activeTab === "consultants" && (
         <div className="space-y-6">
@@ -1333,7 +1285,7 @@ export function MasterEntriesPage() {
                     Consultant Doctors Master Directory
                   </h2>
                   <p className="text-[11px] text-slate-500 font-medium">
-                    Manage multiple consultant doctors across specialties (Oral Surgery, Ortho, Prostho, etc.) without altering code.
+                    Manage multiple consultant doctors across specialties with percentage share or fixed payout.
                   </p>
                 </div>
               </div>
@@ -1458,7 +1410,7 @@ export function MasterEntriesPage() {
                     <th className="px-4 py-3">Consultant Doctor Name</th>
                     <th className="px-4 py-3">Specialty / Department</th>
                     <th className="px-4 py-3">Mobile</th>
-                    <th className="px-4 py-3 text-center">Default Share</th>
+                    <th className="px-4 py-3 text-center">Default Share / Fee</th>
                     <th className="px-5 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -1513,6 +1465,7 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
+
       {/* NEW TAB: MASTER WHATSAPP TEMPLATES STUDIO */}
       {activeTab === "whatsappTemplates" && (
         <div className="space-y-6">
@@ -1581,10 +1534,8 @@ export function MasterEntriesPage() {
                 </button>
               ))}
             </div>
-            {/* Two-Column Editor Layout: Left Template List / Right Live Editor & Preview */}
+            {/* Two-Column Editor Layout */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-2">
-              
-              {/* Left Column: Template Cards List (4 cols) */}
               <div className="lg:col-span-4 space-y-2 max-h-[620px] overflow-y-auto pr-1">
                 {filteredWaKeys.map((key) => {
                   const item = whatsappTemplates[key];
@@ -1608,14 +1559,11 @@ export function MasterEntriesPage() {
                           {item.category}
                         </span>
                       </div>
-                      <p className="text-[10px] text-slate-500 line-clamp-1">
-                        {item.description}
-                      </p>
+                      <p className="text-[10px] text-slate-500 line-clamp-1">{item.description}</p>
                     </div>
                   );
                 })}
               </div>
-              {/* Right Column: Active Template Editor & Live Preview (8 cols) */}
               <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-slate-50/40 p-4.5 space-y-4 shadow-2xs">
                 {currentWaTemplate ? (
                   <>
@@ -1624,9 +1572,7 @@ export function MasterEntriesPage() {
                         <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 block mb-0.5">
                           Editing: {currentWaTemplate.category} Module
                         </span>
-                        <h3 className="text-base font-extrabold text-slate-900">
-                          {currentWaTemplate.title}
-                        </h3>
+                        <h3 className="text-base font-extrabold text-slate-900">{currentWaTemplate.title}</h3>
                       </div>
                       <div className="flex items-center gap-2">
                         {isDefaultTemplate ? (
@@ -1650,14 +1596,10 @@ export function MasterEntriesPage() {
                         )}
                       </div>
                     </div>
-                    {/* Variable Tags Insertion Chips */}
                     <div>
-                      <div className="flex items-center justify-between mb-1.5">
-                        <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                          Click to Insert Variable Tag at End:
-                        </label>
-                      </div>
-                      
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Click to Insert Variable Tag at End:
+                      </label>
                       <div className="flex flex-wrap gap-1.5">
                         {currentWaTemplate.variables.map((v) => (
                           <button
@@ -1672,26 +1614,23 @@ export function MasterEntriesPage() {
                           </button>
                         ))}
                       </div>
-                      
-                      {/* Add Custom Variable Field */}
                       <div className="flex items-center gap-1.5 mt-2.5 pt-2.5 border-t border-slate-200">
-                        <input 
-                          type="text" 
-                          value={newVariableInput} 
-                          onChange={(e) => setNewVariableInput(e.target.value)} 
-                          placeholder="New variable (e.g. followUpTime)..." 
-                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono outline-none focus:border-emerald-500 w-48 shadow-2xs" 
+                        <input
+                          type="text"
+                          value={newVariableInput}
+                          onChange={(e) => setNewVariableInput(e.target.value)}
+                          placeholder="New variable (e.g. followUpTime)..."
+                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-mono outline-none focus:border-emerald-500 w-48 shadow-2xs"
                         />
-                        <button 
-                          type="button" 
-                          onClick={handleAddVariable} 
+                        <button
+                          type="button"
+                          onClick={handleAddVariable}
                           className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-3 py-1.5 rounded-lg text-xs cursor-pointer transition shadow-2xs"
                         >
                           Add Custom Tag
                         </button>
                       </div>
                     </div>
-                    {/* Template Textarea */}
                     <div>
                       <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
                         WhatsApp Message Text Body:
@@ -1704,7 +1643,6 @@ export function MasterEntriesPage() {
                         placeholder="Enter message template..."
                       />
                     </div>
-                    {/* Live Simulated Preview Bubble */}
                     <div className="space-y-2 pt-2 border-t border-slate-200">
                       <div className="flex items-center justify-between">
                         <span className="font-extrabold text-xs text-slate-800 flex items-center gap-1.5">
@@ -1730,6 +1668,7 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
+
       {/* NEW TEMPLATE MODAL */}
       {isCreateWaModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
@@ -1746,29 +1685,29 @@ export function MasterEntriesPage() {
             <div className="space-y-3.5 text-xs">
               <div>
                 <label className="block font-bold mb-1 text-slate-700">Template Title *</label>
-                <input 
-                  type="text" 
-                  value={newWaTitle} 
-                  onChange={e => setNewWaTitle(e.target.value)} 
-                  placeholder="e.g. Scaling Care Instructions" 
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 font-semibold shadow-2xs" 
+                <input
+                  type="text"
+                  value={newWaTitle}
+                  onChange={(e) => setNewWaTitle(e.target.value)}
+                  placeholder="e.g. Scaling Care Instructions"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 font-semibold shadow-2xs"
                 />
               </div>
               <div>
                 <label className="block font-bold mb-1 text-slate-700">Unique Key (No spaces) *</label>
-                <input 
-                  type="text" 
-                  value={newWaKey} 
-                  onChange={e => setNewWaKey(e.target.value.replace(/\s+/g, '_').toLowerCase())} 
-                  placeholder="e.g. postop_scaling" 
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 font-mono font-bold shadow-2xs text-emerald-700" 
+                <input
+                  type="text"
+                  value={newWaKey}
+                  onChange={(e) => setNewWaKey(e.target.value.replace(/\s+/g, "_").toLowerCase())}
+                  placeholder="e.g. postop_scaling"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 font-mono font-bold shadow-2xs text-emerald-700"
                 />
               </div>
               <div>
                 <label className="block font-bold mb-1 text-slate-700">Category *</label>
-                <select 
-                  value={newWaCategory} 
-                  onChange={e => setNewWaCategory(e.target.value as any)} 
+                <select
+                  value={newWaCategory}
+                  onChange={(e) => setNewWaCategory(e.target.value as any)}
                   className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 shadow-2xs font-semibold bg-slate-50"
                 >
                   <option value="Post-Op">Post-Op</option>
@@ -1779,24 +1718,24 @@ export function MasterEntriesPage() {
               </div>
               <div>
                 <label className="block font-bold mb-1 text-slate-700">Short Description</label>
-                <input 
-                  type="text" 
-                  value={newWaDesc} 
-                  onChange={e => setNewWaDesc(e.target.value)} 
-                  placeholder="e.g. Sent after deep scaling" 
-                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 shadow-2xs" 
+                <input
+                  type="text"
+                  value={newWaDesc}
+                  onChange={(e) => setNewWaDesc(e.target.value)}
+                  placeholder="e.g. Sent after deep scaling"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 outline-none focus:border-emerald-500 shadow-2xs"
                 />
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-              <button 
-                onClick={() => setIsCreateWaModalOpen(false)} 
+              <button
+                onClick={() => setIsCreateWaModalOpen(false)}
                 className="rounded-xl border border-slate-200 px-4 py-2.5 font-bold text-xs text-slate-600 hover:bg-slate-50 cursor-pointer shadow-2xs"
               >
                 Cancel
               </button>
-              <button 
-                onClick={handleCreateWaTemplate} 
+              <button
+                onClick={handleCreateWaTemplate}
                 className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 font-bold text-xs text-white cursor-pointer shadow-sm"
               >
                 Create Template
@@ -1805,45 +1744,36 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-      {/* TAB: DENTAL LABS & SHADES MASTER */}
+      {/* TAB: DENTAL LABS & SHADES MASTER (With Edit Lab & Extensive Prosthesis Catalog) */}
       {activeTab === "dentalLabs" && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {/* 1. LAB PARTNERS DIRECTORY */}
-            <td className="px-4 py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingLabId(lab.id);
-                                setNewLabName(lab.name);
-                                setNewLabPhone(lab.phone || "");
-                                setNewLabContact(lab.contactPerson || "");
-                                setNewLabDays(lab.turnaroundDays || 4);
-                              }}
-                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer shadow-2xs"
-                              title="Edit Laboratory Details"
-                            >
-                              <Edit2 className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDentalLab(lab.id)}
-                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer shadow-2xs"
-                              title="Delete Laboratory"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        </td>
+            <div className="lg:col-span-2 rounded-2xl border border-indigo-200 bg-white p-5 shadow-xs space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="size-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100 shadow-2xs">
+                    <Truck className="size-4" />
+                  </div>
+                  <div>
+                    <h3 className="font-extrabold text-sm text-slate-900">Commercial Dental Laboratories</h3>
+                    <p className="text-[11px] text-slate-500 font-medium">Outsourced milling centres and lab partners.</p>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
+                  {dentalLabs.length} Labs
+                </span>
+              </div>
               
-              {/* Add Lab Form */}
+              {/* Add / Edit Lab Form */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80">
                 <div className="sm:col-span-2">
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Laboratory Name *</label>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                    {editingLabId ? "Edit Laboratory Name *" : "Laboratory Name *"}
+                  </label>
                   <input
                     type="text"
-                    placeholder="e.g. DentCare, Katana CAD/CAM..."
+                    placeholder="उदा. DentCare, Katara CAD/CAM..."
                     value={newLabName}
                     onChange={(e) => setNewLabName(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
@@ -1875,11 +1805,27 @@ export function MasterEntriesPage() {
                       onClick={handleAddDentalLab}
                       className="flex-1 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-2xs transition cursor-pointer"
                     >
-                      + Add
+                      {editingLabId ? "Update" : "+ Add"}
                     </button>
+                    {editingLabId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingLabId(null);
+                          setNewLabName("");
+                          setNewLabContact("");
+                          setNewLabPhone("");
+                          setNewLabDays(4);
+                        }}
+                        className="px-2 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 font-bold hover:bg-slate-50 shadow-2xs cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
+
               {/* Labs Table */}
               <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                 <table className="w-full text-left text-xs">
@@ -1902,13 +1848,30 @@ export function MasterEntriesPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteDentalLab(lab.id)}
-                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
-                          >
-                            <Trash2 className="size-3.5" />
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingLabId(lab.id);
+                                setNewLabName(lab.name);
+                                setNewLabPhone(lab.phone || "");
+                                setNewLabContact(lab.contactPerson || "");
+                                setNewLabDays(lab.turnaroundDays || 4);
+                              }}
+                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer shadow-2xs"
+                              title="Edit Laboratory"
+                            >
+                              <Edit2 className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDentalLab(lab.id)}
+                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer shadow-2xs"
+                              title="Delete Laboratory"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -1916,6 +1879,7 @@ export function MasterEntriesPage() {
                 </table>
               </div>
             </div>
+
             {/* 2. SHADE GUIDE MASTER */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -1964,12 +1928,18 @@ export function MasterEntriesPage() {
               </div>
             </div>
           </div>
-          {/* 3. PROSTHESIS TYPES DIRECTORY */}
+
+          {/* 3. PROSTHESIS TYPES DIRECTORY (Katara / Illusion Extended Catalog) */}
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">
-                Prosthesis Work-Order Options ({prosthesisTypes.length})
-              </h3>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-2">
+              <div>
+                <h3 className="font-extrabold text-xs text-slate-900 uppercase tracking-wider">
+                  Prosthesis Work-Order Options ({prosthesisTypes.length})
+                </h3>
+                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                  Synchronized with Create Lab Slip in Work Done module.
+                </p>
+              </div>
               <div className="flex items-center gap-2">
                 <input
                   type="text"
@@ -1987,11 +1957,11 @@ export function MasterEntriesPage() {
                 </button>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 max-h-80 overflow-y-auto pr-1">
               {prosthesisTypes.map((pt) => (
                 <span
                   key={pt}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs"
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs hover:bg-slate-100 transition"
                 >
                   <span>{pt}</span>
                   <button
@@ -2007,6 +1977,7 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
+
       {/* TAB 2: DENTAL IMPLANT LIBRARY */}
       {activeTab === "implantLibrary" && (
         <div className="space-y-6">
@@ -2565,6 +2536,7 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
+
       {/* TAB 3: LETTERHEAD TAB */}
       {activeTab === "letterhead" && (
         <div className="space-y-5">
@@ -2738,1201 +2710,589 @@ export function MasterEntriesPage() {
           </div>
         </div>
       )}
-      {/* TAB 4: PROCEDURES TAB */}
+      {/* TAB 4: PROCEDURES & COSTS MASTER */}
       {activeTab === "procedures" && (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-slate-300 transition-colors">
-            <input
-              type="text"
-              placeholder="New Procedure name (e.g. Laser Gingivectomy)..."
-              value={newProcName}
-              onChange={(e) => setNewProcName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleAddProcedure();
-              }}
-              className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs"
-            />
-            <div className="flex items-center gap-2">
-              <span className="font-mono tabular-nums font-bold text-slate-400">₹</span>
-              <input
-                type="number"
-                min={0}
-                placeholder="Default Cost"
-                value={newProcCost}
-                onChange={(e) => setNewProcCost(Number(e.target.value))}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleAddProcedure();
-                }}
-                className="w-28 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono tabular-nums outline-none focus:border-blue-600 shadow-2xs"
-              />
-              <button
-                type="button"
-                onClick={handleAddProcedure}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap"
-              >
-                <Plus className="size-3.5" />
-                Add Procedure
-              </button>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
-            <Search className="size-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search procedure name..."
-              value={procSearch}
-              onChange={(e) => setProcSearch(e.target.value)}
-              className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
-            />
-            {procSearch && (
-              <button
-                onClick={() => setProcSearch("")}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            )}
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/60 shrink-0">
-              <ArrowDownAZ className="size-3.5" />
-              Sorted A–Z
-            </span>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold tracking-wider text-slate-600">
-                <tr>
-                  <th className="px-4 py-3.5 w-12">#</th>
-                  <th className="px-4 py-3.5">Dental Procedure (A–Z)</th>
-                  <th className="px-4 py-3.5 w-44 text-right">Default Cost (₹)</th>
-                  <th className="px-5 py-3.5 w-28 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {procedures.map((p, idx) => {
-                  if (
-                    procSearch.trim() &&
-                    !p.name.toLowerCase().includes(procSearch.trim().toLowerCase())
-                  ) {
-                    return null;
-                  }
-                  const isEditing = editingProcIdx === idx;
-                  return (
-                    <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono tabular-nums text-slate-400 font-semibold">{idx + 1}</td>
-                      <td className="px-4 py-3.5 font-bold text-slate-900">
-                        {isEditing ? (
-                          <input
-                            type="text"
-                            value={editProcName}
-                            onChange={(e) => setEditProcName(e.target.value)}
-                            className="w-full rounded-xl border border-blue-600 bg-white px-3 py-1.5 text-xs outline-none"
-                            autoFocus
-                          />
-                        ) : (
-                          p.name
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono tabular-nums text-right font-extrabold text-emerald-600">
-                        {isEditing ? (
-                          <input
-                            type="number"
-                            min={0}
-                            value={editProcCost}
-                            onChange={(e) => setEditProcCost(Number(e.target.value))}
-                            className="w-28 rounded-xl border border-blue-600 bg-white px-2.5 py-1 text-xs font-mono tabular-nums text-right outline-none"
-                          />
-                        ) : (
-                          `₹${p.defaultCost.toLocaleString("en-IN")}`
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        {isEditing ? (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleSaveEditProc(idx)}
-                              title="Save Changes"
-                              className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer shadow-2xs"
-                            >
-                              <Check className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingProcIdx(null)}
-                              title="Cancel"
-                              className="p-1.5 rounded-lg bg-slate-100 text-slate-600 hover:text-slate-900 cursor-pointer"
-                            >
-                              <X className="size-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditProc(idx)}
-                              title="Edit Procedure & Cost"
-                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                            >
-                              <Edit2 className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteProcedure(idx)}
-                              title="Delete Procedure"
-                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-      {/* TAB 5: DRUG FORMULARY MASTER */}
-      {activeTab === "medicines" && (
-        <div className="space-y-5" ref={medFormRef}>
-          <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-5 space-y-3.5 shadow-2xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 hover:border-slate-300 transition-colors">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
               <div>
-                <h3 className="font-extrabold text-xs text-slate-900 flex items-center gap-2">
-                  <Columns className="size-4 text-indigo-600" />
-                  Drug Formulary Custom Columns ({formularyColumns.length})
-                </h3>
-                <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                  Add, rename, or delete clinical reference columns. Columns marked{" "}
-                  <strong className="text-indigo-600">&quot;Show in Rx Reference&quot;</strong> appear inside the Rx builder but are <strong>never printed</strong>.
+                <h2 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                  <DollarSign className="size-4 text-emerald-600" />
+                  Clinical Procedures & Standard Fee Master
+                </h2>
+                <p className="text-[11px] text-slate-500 font-medium">
+                  Configured list auto-populates Treatment Planning, Work Done, and Billing items. Sorted Alphabetically (A-Z).
                 </p>
+              </div>
+              <span className="text-xs font-bold font-mono text-emerald-800 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">
+                {procedures.length} Procedures
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80">
+              <div className="sm:col-span-2">
+                <input
+                  type="text"
+                  placeholder="New Procedure Name (e.g. Laser Depigmentation)..."
+                  value={newProcName}
+                  onChange={(e) => setNewProcName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleAddProcedure();
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-emerald-500 shadow-2xs"
+                />
+              </div>
+              <div>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-slate-400 font-bold">₹</span>
+                  <input
+                    type="number"
+                    placeholder="Fee (₹)..."
+                    value={newProcCost}
+                    onChange={(e) => setNewProcCost(Number(e.target.value) || 0)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleAddProcedure();
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-white pl-7 pr-3 py-2 text-xs font-mono font-bold outline-none focus:border-emerald-500 shadow-2xs text-emerald-700"
+                  />
+                </div>
               </div>
               <button
                 type="button"
-                onClick={() => setIsColumnManagerOpen(!isColumnManagerOpen)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 cursor-pointer shrink-0"
+                onClick={handleAddProcedure}
+                className="py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition"
               >
-                <Columns className="size-3.5" />
-                {isColumnManagerOpen ? "Hide Column Manager" : "+ Add / Edit Columns"}
+                + Add Procedure
               </button>
             </div>
-            {isColumnManagerOpen && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-4.5 space-y-3.5 shadow-xs">
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pb-3.5 border-b border-slate-100">
-                  <input
-                    type="text"
-                    placeholder="New Column Name (e.g. Contraindications, Pregnancy Category)..."
-                    value={newColLabel}
-                    onChange={(e) => setNewColLabel(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleAddFormularyColumn();
-                    }}
-                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-600 shadow-2xs font-medium"
-                  />
-                  <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 px-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={newColShowInRx}
-                      onChange={(e) => setNewColShowInRx(e.target.checked)}
-                      className="rounded"
-                    />
-                    Show in &quot;Add Medication&quot; (Not Printed)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddFormularyColumn}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2 text-xs font-bold text-white shadow-2xs transition cursor-pointer"
-                  >
-                    <Plus className="size-3.5" />
-                    Add Column
-                  </button>
-                </div>
-                <div className="space-y-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                    Active Formulary Columns:
-                  </span>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                    {formularyColumns.map((col) => {
-                      const isEditingCol = editingColId === col.id;
-                      return (
-                        <div
-                          key={col.id}
-                          className="flex items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 shadow-2xs"
-                        >
-                          {isEditingCol ? (
-                            <div className="flex items-center gap-1.5 flex-1">
-                              <input
-                                type="text"
-                                value={editingColLabel}
-                                onChange={(e) => setEditingColLabel(e.target.value)}
-                                className="flex-1 rounded-lg border border-indigo-600 bg-white px-2.5 py-1 text-xs outline-none font-medium"
-                                autoFocus
-                              />
+            <div className="relative">
+              <Search className="size-3.5 absolute left-3 top-2.5 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search procedures list..."
+                value={procSearch}
+                onChange={(e) => setProcSearch(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-9 pr-3 py-1.5 text-xs outline-none focus:border-emerald-500 shadow-2xs"
+              />
+            </div>
+            <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3 w-12 text-center">#</th>
+                    <th className="px-4 py-3">Procedure Name</th>
+                    <th className="px-4 py-3 text-right">Standard Fee (₹)</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {procedures
+                    .filter((p) => p.name.toLowerCase().includes(procSearch.toLowerCase()))
+                    .map((p, idx) => (
+                      <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-2.5 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                        <td className="px-4 py-2.5 font-bold text-slate-900">
+                          {editingProcIdx === idx ? (
+                            <input
+                              type="text"
+                              value={editProcName}
+                              onChange={(e) => setEditProcName(e.target.value)}
+                              className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs outline-none focus:border-emerald-500"
+                            />
+                          ) : (
+                            p.name
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-700">
+                          {editingProcIdx === idx ? (
+                            <input
+                              type="number"
+                              value={editProcCost}
+                              onChange={(e) => setEditProcCost(Number(e.target.value) || 0)}
+                              className="w-24 text-right rounded-lg border border-slate-300 px-2 py-1 text-xs outline-none focus:border-emerald-500"
+                            />
+                          ) : (
+                            `₹${Number(p.defaultCost || p.cost || 0).toLocaleString("en-IN")}`
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                          {editingProcIdx === idx ? (
+                            <div className="inline-flex items-center gap-1">
                               <button
                                 type="button"
-                                onClick={() => handleSaveRenameColumn(col.id)}
-                                className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer shadow-2xs"
+                                onClick={() => handleSaveEditProc(idx)}
+                                className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
                               >
                                 <Check className="size-3.5" />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setEditingColId(null)}
-                                className="p-1 rounded bg-slate-200 text-slate-600 cursor-pointer"
+                                onClick={() => setEditingProcIdx(null)}
+                                className="p-1 rounded bg-slate-200 text-slate-600 hover:bg-slate-300 cursor-pointer"
                               >
                                 <X className="size-3.5" />
                               </button>
                             </div>
                           ) : (
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span className="font-bold text-slate-900 truncate">{col.label}</span>
+                            <div className="inline-flex items-center gap-1">
                               <button
                                 type="button"
-                                onClick={() => handleToggleColumnShowInRx(col.id)}
-                                className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition cursor-pointer ${
-                                  col.showInRxReference
-                                    ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                    : "bg-slate-100 text-slate-500 border-slate-200"
-                                }`}
-                              >
-                                {col.showInRxReference ? "✓ Shown in Rx" : "Hidden"}
-                              </button>
-                            </div>
-                          )}
-                          {!isEditingCol && (
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingColId(col.id);
-                                  setEditingColLabel(col.label);
-                                }}
+                                onClick={() => handleStartEditProc(idx)}
                                 className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
                               >
                                 <Edit2 className="size-3.5" />
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteFormularyColumn(col.id)}
+                                onClick={() => handleDeleteProcedure(idx)}
                                 className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
                               >
                                 <Trash2 className="size-3.5" />
                               </button>
                             </div>
                           )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4 hover:border-slate-300 transition-colors">
-            <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3.5 gap-2">
-              <h3 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
-                <Pill className="size-4 text-blue-600" />
-                {editingMedIndex !== null
-                  ? `Editing Medicine: ${medicines[editingMedIndex]?.name}`
-                  : "Add New Medicine to Drug Formulary"}
-              </h3>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] font-bold text-slate-400 mr-1 uppercase tracking-wider">
-                  Options:
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdownManager(activeDropdownManager === "types" ? null : "types");
-                    setEditingDropdownIdx(null);
-                    setNewDropdownOptionText("");
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${
-                    activeDropdownManager === "types"
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <Settings2 className="size-3" />
-                  1. Types
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdownManager(
-                      activeDropdownManager === "frequencies" ? null : "frequencies"
-                    );
-                    setEditingDropdownIdx(null);
-                    setNewDropdownOptionText("");
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${
-                    activeDropdownManager === "frequencies"
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <Settings2 className="size-3" />
-                  2. Frequency
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdownManager(
-                      activeDropdownManager === "durations" ? null : "durations"
-                    );
-                    setEditingDropdownIdx(null);
-                    setNewDropdownOptionText("");
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${
-                    activeDropdownManager === "durations"
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <Settings2 className="size-3" />
-                  3A. Duration
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveDropdownManager(
-                      activeDropdownManager === "timings" ? null : "timings"
-                    );
-                    setEditingDropdownIdx(null);
-                    setNewDropdownOptionText("");
-                  }}
-                  className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${
-                    activeDropdownManager === "timings"
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  }`}
-                >
-                  <Settings2 className="size-3" />
-                  3B. Timing
-                </button>
-                {editingMedIndex !== null && (
-                  <button
-                    type="button"
-                    onClick={resetMedicineForm}
-                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-500 hover:bg-slate-50 cursor-pointer ml-1"
-                  >
-                    <X className="size-3.5" />
-                    Cancel Edit
-                  </button>
-                )}
-              </div>
-            </div>
-            {/* Glassmorphic Options Dropdown Manager */}
-            {activeDropdownManager && (
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/60 backdrop-blur-md p-4 space-y-3.5 shadow-sm">
-                <div className="flex items-center justify-between border-b border-blue-200/60 pb-2">
-                  <span className="font-extrabold text-xs text-blue-800 flex items-center gap-2">
-                    <Settings2 className="size-4 text-blue-600" />
-                    Manage {dropdownCategoryTitles[activeDropdownManager]}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setActiveDropdownManager(null)}
-                    className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    placeholder={`Add new option to ${activeDropdownManager}...`}
-                    value={newDropdownOptionText}
-                    onChange={(e) => setNewDropdownOptionText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddDropdownOption(activeDropdownManager);
-                      }
-                    }}
-                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs font-medium"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleAddDropdownOption(activeDropdownManager)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 transition cursor-pointer"
-                  >
-                    <Plus className="size-3.5" />
-                    Add Option
-                  </button>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {formularyDropdowns[activeDropdownManager].map((opt, optIdx) => {
-                    const isEditingOpt = editingDropdownIdx === optIdx;
-                    return (
-                      <span
-                        key={optIdx}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-800 shadow-2xs"
-                      >
-                        {isEditingOpt ? (
-                          <>
-                            <input
-                              type="text"
-                              value={editingDropdownText}
-                              onChange={(e) => setEditingDropdownText(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleSaveEditDropdownOption(activeDropdownManager, optIdx);
-                                }
-                              }}
-                              className="w-28 rounded-lg border border-blue-600 bg-white px-2 py-0.5 text-xs outline-none font-medium"
-                              autoFocus
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleSaveEditDropdownOption(activeDropdownManager, optIdx)}
-                              className="text-emerald-600 hover:text-emerald-700 cursor-pointer"
-                            >
-                              <Check className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingDropdownIdx(null)}
-                              className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                            >
-                              <X className="size-3.5" />
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <span>{opt}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setEditingDropdownIdx(optIdx);
-                                setEditingDropdownText(opt);
-                              }}
-                              className="text-amber-600 hover:text-amber-700 ml-1 cursor-pointer"
-                            >
-                              <Edit2 className="size-3" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDropdownOption(activeDropdownManager, optIdx)}
-                              className="text-rose-600 hover:text-rose-700 cursor-pointer"
-                            >
-                              <Trash2 className="size-3" />
-                            </button>
-                          </>
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Medicine Name *
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Augmentin 625mg..."
-                  value={medName}
-                  onChange={(e) => setMedName(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-blue-600 shadow-2xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Type
-                </label>
-                <select
-                  value={medType}
-                  onChange={(e) => setMedType(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs font-semibold"
-                >
-                  {formularyDropdowns.types.map((t) => (
-                    <option key={t} value={t}>{t}</option>
-                  ))}
-                  {!formularyDropdowns.types.includes(medType) && medType && (
-                    <option value={medType}>{medType}</option>
-                  )}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Strength / Dosage
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 625 mg"
-                  value={medDosage}
-                  onChange={(e) => setMedDosage(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono tabular-nums outline-none focus:border-blue-600 shadow-2xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Frequency
-                </label>
-                <select
-                  value={medFreq}
-                  onChange={(e) => setMedFreq(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono tabular-nums font-bold outline-none focus:border-blue-600 shadow-2xs text-blue-700"
-                >
-                  {formularyDropdowns.frequencies.map((f) => (
-                    <option key={f} value={f}>{f}</option>
-                  ))}
-                  {!formularyDropdowns.frequencies.includes(medFreq) && medFreq && (
-                    <option value={medFreq}>{medFreq}</option>
-                  )}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                  Duration & Timing
-                </label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <select
-                    value={medDuration}
-                    onChange={(e) => setMedDuration(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-[11px] outline-none focus:border-blue-600 shadow-2xs font-medium"
-                  >
-                    {formularyDropdowns.durations.map((d) => (
-                      <option key={d} value={d}>{d}</option>
-                    ))}
-                    {!formularyDropdowns.durations.includes(medDuration) && medDuration && (
-                      <option value={medDuration}>{medDuration}</option>
-                    )}
-                  </select>
-                  <select
-                    value={medTiming}
-                    onChange={(e) => setMedTiming(e.target.value)}
-                    className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-[11px] font-semibold outline-none focus:border-blue-600 shadow-2xs"
-                  >
-                    {formularyDropdowns.timings.map((t) => (
-                      <option key={t} value={t}>{t}</option>
-                    ))}
-                    {!formularyDropdowns.timings.includes(medTiming) && medTiming && (
-                      <option value={medTiming}>{medTiming}</option>
-                    )}
-                  </select>
-                </div>
-              </div>
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                Specific Instructions
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Dissolve in half glass of warm water..."
-                value={medSpecificInstructions}
-                onChange={(e) => setMedSpecificInstructions(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs font-medium text-slate-900"
-              />
-            </div>
-            {/* Second Row: Clinical Reference & Dosage Guide (Never Printed on Patient Rx) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3.5 p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100 mt-4 mb-4 relative">
-              <div className="md:col-span-2 lg:col-span-5 pb-2 border-b border-indigo-100/60 flex items-center justify-between">
-                <span className="font-extrabold text-[11px] uppercase tracking-wider text-indigo-900 flex items-center gap-1.5">
-                  <Activity className="size-3.5 text-indigo-600" />
-                  Clinical Reference & Dosage Guide (Hidden from Patient Rx)
-                </span>
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Therapeutic Category *
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Desensitizing Toothpaste"
-                  value={medTherapeuticCategory}
-                  onChange={(e) => setMedTherapeuticCategory(e.target.value)}
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Standard Dose Guideline
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. 10mg/kg divided TID"
-                  value={medBaseDosePerKg}
-                  onChange={(e) => setMedBaseDosePerKg(e.target.value)}
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Maximum Dose
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Max 60mg/kg/day"
-                  value={medMaximumDose}
-                  onChange={(e) => setMedMaximumDose(e.target.value)}
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Drug Interactions
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Avoid alcohol, Warfarin"
-                  value={medDrugInteractions}
-                  onChange={(e) => setMedDrugInteractions(e.target.value)}
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
-                />
-              </div>
-              <div>
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                  Side Effects
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Nausea, Dizziness"
-                  value={medSideEffects}
-                  onChange={(e) => setMedSideEffects(e.target.value)}
-                  className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs text-indigo-950 placeholder:text-slate-400"
-                />
-              </div>
-
-              {/* NEW MATH FIELDS FOR SYRUPS/LIQUIDS */}
-              {(medType === "Syrup" || medType === "Drops" || medType === "Injection") && (
-                <div className="md:col-span-2 lg:col-span-5 mt-2 p-3 bg-white rounded-xl border border-indigo-100 flex flex-col gap-2">
-                  <div className="flex items-center gap-1.5 mb-1 text-indigo-700">
-                    <Calculator className="size-3.5" />
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider">
-                      Pediatric Auto-Calculator Variables (For accurate ml calculation)
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-1">Target Dose per Kg (mg)</label>
-                      <input 
-                        type="number" 
-                        placeholder="e.g. 25" 
-                        value={medCalcDosePerKg} 
-                        onChange={e => setMedCalcDosePerKg(e.target.value)} 
-                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-1">Syrup / Drug Content (mg)</label>
-                      <input 
-                        type="number" 
-                        placeholder="e.g. 125" 
-                        value={medCalcContentMg} 
-                        onChange={e => setMedCalcContentMg(e.target.value)} 
-                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[10px] font-bold text-slate-600 mb-1">Base Volume (ml)</label>
-                      <input 
-                        type="number" 
-                        placeholder="e.g. 5" 
-                        value={medCalcVolumeMl} 
-                        onChange={e => setMedCalcVolumeMl(e.target.value)} 
-                        className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-mono font-semibold outline-none focus:border-indigo-600 shadow-2xs" 
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-            {formularyColumns.length > 0 && (
-              <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 space-y-2.5 shadow-2xs">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  {formularyColumns.map((col) => (
-                    <div key={col.id}>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        {col.label}
-                      </label>
-                      <input
-                        type="text"
-                        placeholder={`Enter ${col.label}...`}
-                        value={medCustomFields[col.id] || ""}
-                        onChange={(e) =>
-                          setMedCustomFields({
-                            ...medCustomFields,
-                            [col.id]: e.target.value,
-                          })
-                        }
-                        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-indigo-600 shadow-2xs font-medium"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div className="flex justify-end pt-1">
-              <button
-                type="button"
-                onClick={handleSaveMedicine}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-              >
-                <Save className="size-3.5" />
-                {editingMedIndex !== null ? "Update Medicine in Formulary" : "+ Save Medicine to Formulary"}
-              </button>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-xs hover:border-slate-300 transition-colors">
-            <Search className="size-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by Therapeutic Category (e.g. 'astringent', 'desensitizing'), or Medicine Name..."
-              value={medSearch}
-              onChange={(e) => setMedSearch(e.target.value)}
-              className="w-full bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400 font-medium"
-            />
-            {medSearch && (
-              <button
-                onClick={() => setMedSearch("")}
-                className="text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
-                <X className="size-4" />
-              </button>
-            )}
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200/60 shrink-0">
-              <ArrowDownAZ className="size-3.5" />
-              Sorted A–Z
-            </span>
-          </div>
-          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-xs hover:border-slate-300 transition-colors">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold tracking-wider text-slate-600">
-                  <tr>
-                    <th className="px-4 py-3.5 w-12">#</th>
-                    <th className="px-4 py-3.5 min-w-[200px]">Medicine Name & Type (A–Z)</th>
-                    <th className="px-4 py-3.5">Therapeutic Category</th>
-                    <th className="px-4 py-3.5">Dosage / Freq / Duration</th>
-                    <th className="px-4 py-3.5 min-w-[150px]">Timing & Instructions</th>
-                    <th className="px-4 py-3.5 min-w-[180px]">Clinical Ref & Safety Alerts</th>
-                    {formularyColumns.map((col) => (
-                      <th key={col.id} className="px-4 py-3.5 text-indigo-700 min-w-[160px]">
-                        {col.label}
-                      </th>
-                    ))}
-                    <th className="px-5 py-3.5 w-24 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700">
-                  {medicines.map((m, idx) => {
-                    const searchTarget = JSON.stringify(m).toLowerCase();
-                    if (
-                      medSearch.trim() &&
-                      !searchTarget.includes(medSearch.trim().toLowerCase())
-                    ) {
-                      return null;
-                    }
-                    const isEditing = editingMedIndex === idx;
-                    return (
-                      <tr
-                        key={m.id || idx}
-                        className={`hover:bg-slate-50/80 transition-colors ${
-                          isEditing ? "bg-amber-50/60" : ""
-                        }`}
-                      >
-                        <td className="px-4 py-3.5 font-mono tabular-nums text-slate-400 font-semibold">{idx + 1}</td>
-                        <td className="px-4 py-3.5">
-                          <div className="flex items-center gap-2.5">
-                            <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100 text-blue-700 font-extrabold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                              {m.name.charAt(0).toUpperCase()}
-                            </div>
-                            <div>
-                              <div className="font-bold text-slate-900">{m.name}</div>
-                              <span className="inline-block mt-0.5 rounded-md bg-blue-50 border border-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-700">
-                                {m.type || "Tablet"}
-                              </span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          {m.therapeuticCategory ? (
-                            <span className="inline-block font-extrabold text-[10px] text-indigo-700 bg-indigo-50 border border-indigo-200 rounded px-2 py-0.5">
-                              {m.therapeuticCategory}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 italic text-[10px]">None</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 font-mono">
-                          <div className="font-bold text-slate-900 tabular-nums">{m.dosage || m.strength}</div>
-                          <div className="text-blue-700 font-bold mt-0.5">{m.freq || m.frequency}</div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">{m.duration || "5 days"}</div>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className="font-bold text-slate-800 block text-[11px]">{m.timing || "After Food"}</span>
-                          {(m.specificInstructions || m.instructions) && (
-                            <span className="text-[11px] text-slate-500 block mt-0.5 font-medium">
-                              {m.specificInstructions || m.instructions}
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-[10px] text-slate-600 font-medium space-y-1">
-                          {m.calcDosePerKg ? (
-                             <div><strong className="text-indigo-800">Auto-Math:</strong> {m.calcDosePerKg} mg/kg</div>
-                          ) : m.baseDosePerKg ? (
-                             <div><strong className="text-indigo-800">Per Kg:</strong> {m.baseDosePerKg}</div>
-                          ) : null}
-                          {m.maximumDose && <div><strong className="text-indigo-800">Max:</strong> {m.maximumDose}</div>}
-                          {m.drugInteractions && <div><strong className="text-rose-700">Interacts:</strong> {m.drugInteractions}</div>}
-                          {m.customFields?.sideEffects && <div><strong className="text-amber-700">Side Effects:</strong> {m.customFields.sideEffects}</div>}
-                        </td>
-                        {formularyColumns.map((col) => (
-                          <td key={col.id} className="px-4 py-3.5 text-[11px] text-slate-600 font-medium">
-                            {m.customFields?.[col.id] || "—"}
-                          </td>
-                        ))}
-                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleStartEditMedicine(idx)}
-                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
-                            >
-                              <Edit2 className="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteMedicine(idx)}
-                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
-                            >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          </div>
                         </td>
                       </tr>
-                    );
-                  })}
+                    ))}
                 </tbody>
               </table>
             </div>
           </div>
         </div>
       )}
-      {/* TAB 6: CONDITIONS */}
-      {activeTab === "conditions" && (
+
+      {/* TAB 5: DRUG FORMULARY MASTER */}
+      {activeTab === "medicines" && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-slate-300 transition-colors">
-            <input
-              type="text"
-              placeholder="Tooth Condition (e.g. Internal Resorption)..."
-              value={newCondition}
-              onChange={(e) => setNewCondition(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleAddCondition();
-              }}
-              className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs"
-            />
-            <button
-              onClick={handleAddCondition}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-            >
-              <Plus className="size-3.5" />
-              Add Condition
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2.5 p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
-            {conditions.map((c, idx) => {
-              const isEditing = editingConditionIdx === idx;
-              return (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs font-bold text-slate-800 shadow-2xs hover:border-slate-300 hover:bg-slate-100 transition-all"
-                >
-                  {isEditing ? (
-                    <>
-                      <input
-                        type="text"
-                        value={editConditionVal}
-                        onChange={(e) => setEditConditionVal(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleSaveEditCondition(idx);
-                        }}
-                        className="rounded-lg border border-blue-600 bg-white px-2.5 py-0.5 text-xs outline-none font-medium"
-                        autoFocus
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleSaveEditCondition(idx)}
-                        className="text-emerald-600 hover:text-emerald-700 cursor-pointer"
-                      >
-                        <Check className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingConditionIdx(null)}
-                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span>{c}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingConditionIdx(idx);
-                          setEditConditionVal(c);
-                        }}
-                        title="Edit Condition"
-                        className="text-amber-600 hover:text-amber-700 ml-1 cursor-pointer"
-                      >
-                        <Edit2 className="size-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCondition(idx)}
-                        title="Delete Condition"
-                        className="text-rose-500 hover:text-rose-700 cursor-pointer"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </>
-                  )}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {/* TAB 7: MEDICAL HISTORY */}
-      {activeTab === "medical" && (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs hover:border-slate-300 transition-colors">
-            <input
-              type="text"
-              placeholder="Medical condition (e.g. Hyperthyroidism)..."
-              value={newMedical}
-              onChange={(e) => setNewMedical(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") handleAddMedical();
-              }}
-              className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 font-medium shadow-2xs"
-            />
-            <button
-              onClick={handleAddMedical}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4.5 py-2 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
-            >
-              <Plus className="size-3.5" />
-              Add Condition
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-2.5 p-5 rounded-2xl border border-slate-200 bg-white shadow-xs">
-            {medicalConditions.map((m, idx) => {
-              const isEditing = editingMedicalIdx === idx;
-              return (
-                <span
-                  key={idx}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs font-bold text-slate-800 shadow-2xs hover:border-slate-300 hover:bg-slate-100 transition-all"
-                >
-                  {isEditing ? (
-                    <>
-                      <input
-                        type="text"
-                        value={editMedicalVal}
-                        onChange={(e) => setEditMedicalVal(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") handleSaveEditMedical(idx);
-                        }}
-                        className="rounded-lg border border-blue-600 bg-white px-2.5 py-0.5 text-xs outline-none font-medium"
-                        autoFocus
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleSaveEditMedical(idx)}
-                        className="text-emerald-600 hover:text-emerald-700 cursor-pointer"
-                      >
-                        <Check className="size-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingMedicalIdx(null)}
-                        className="text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <span>{m}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingMedicalIdx(idx);
-                          setEditMedicalVal(m);
-                        }}
-                        title="Edit Medical Condition"
-                        className="text-amber-600 hover:text-amber-700 ml-1 cursor-pointer"
-                      >
-                        <Edit2 className="size-3" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteMedical(idx)}
-                        title="Delete Medical Condition"
-                        className="text-rose-500 hover:text-rose-700 cursor-pointer"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </>
-                  )}
-                </span>
-              );
-            })}
-          </div>
-        </div>
-      )}
-      {/* TAB 8: SECURITY & ACCESS TAB */}
-      {activeTab === "security" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Card 1: Owner Admin Passphrase */}
-          <div className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-xs space-y-4 hover:border-indigo-300 transition-colors">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3.5">
-              <div className="size-10 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100 shadow-2xs">
-                <Lock className="size-5" />
-              </div>
+          <div ref={medFormRef} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
               <div>
-                <h2 className="font-extrabold text-sm text-slate-900">Clinic Master Password</h2>
+                <h2 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                  <Pill className="size-4 text-blue-600" />
+                  Prescription Drug Formulary Master
+                </h2>
                 <p className="text-[11px] text-slate-500 font-medium">
-                  Used by the Owner Dentist to switch modes, delete patients, and delete clinical records.
+                  Standard dosages, frequencies, timings, and pediatric syrup dosing calculation rules.
                 </p>
               </div>
-            </div>
-            {pwdSuccess && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-center gap-2 text-emerald-700 font-bold text-xs shadow-2xs">
-                <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
-                <span>Master password successfully updated and secured across all modules!</span>
-              </div>
-            )}
-            <div className="space-y-3.5">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Current Password *</label>
-                <input
-                  type="password"
-                  placeholder="Enter your existing master password"
-                  value={currentPwdInput}
-                  onChange={(e) => setCurrentPwdInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-mono tabular-nums shadow-2xs"
-                />
-              </div>
-              <div className="pt-1">
-                <label className="block font-bold text-slate-700 mb-1">New Master Password *</label>
-                <input
-                  type="password"
-                  placeholder="Enter new password (min 4 chars)"
-                  value={newPwdInput}
-                  onChange={(e) => setNewPwdInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-extrabold text-indigo-700 font-mono tabular-nums shadow-2xs"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Confirm New Password *</label>
-                <input
-                  type="password"
-                  placeholder="Re-enter new password"
-                  value={confirmPwdInput}
-                  onChange={(e) => setConfirmPwdInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-indigo-500 tracking-widest font-extrabold text-indigo-700 font-mono tabular-nums shadow-2xs"
-                />
-              </div>
-              <div className="pt-2">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleUpdatePassword}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+                  onClick={() => setIsColumnManagerOpen(!isColumnManagerOpen)}
+                  className="px-3 py-1.5 border border-slate-200 bg-slate-50 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer shadow-2xs"
                 >
-                  <ShieldCheck className="size-4" />
-                  Save & Secure New Password
+                  <Columns className="size-3.5 inline mr-1" />
+                  Custom Columns
+                </button>
+                <span className="text-xs font-bold font-mono text-blue-800 bg-blue-50 px-3 py-1 rounded-xl border border-blue-200">
+                  {medicines.length} Drugs
+                </span>
+              </div>
+            </div>
+
+            {/* Drug Add/Edit Form */}
+            <div className="bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 space-y-3.5">
+              <span className="font-extrabold text-xs text-slate-900 block">
+                {editingMedIndex !== null ? "Edit Drug Formulary Entry" : "+ Add New Prescription Drug"}
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Drug / Brand Name *</label>
+                  <input
+                    type="text"
+                    placeholder="उदा. Tab. Augmentin 625mg..."
+                    value={medName}
+                    onChange={(e) => setMedName(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-blue-600 shadow-2xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Form / Type</label>
+                  <select
+                    value={medType}
+                    onChange={(e) => setMedType(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs"
+                  >
+                    {formularyDropdowns.types.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Strength / Dosage</label>
+                  <input
+                    type="text"
+                    placeholder="उदा. 625 mg, 500 mg..."
+                    value={medDosage}
+                    onChange={(e) => setMedDosage(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-blue-600 shadow-2xs"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Frequency</label>
+                  <select
+                    value={medFreq}
+                    onChange={(e) => setMedFreq(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs"
+                  >
+                    {formularyDropdowns.frequencies.map((f) => <option key={f} value={f}>{f}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Duration</label>
+                  <select
+                    value={medDuration}
+                    onChange={(e) => setMedDuration(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs"
+                  >
+                    {formularyDropdowns.durations.map((d) => <option key={d} value={d}>{d}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Meal Timing</label>
+                  <select
+                    value={medTiming}
+                    onChange={(e) => setMedTiming(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs"
+                  >
+                    {formularyDropdowns.timings.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Specific Instructions / Remarks</label>
+                <input
+                  type="text"
+                  placeholder="उदा. कोमट पाण्यासोबत घेणे, जेवणानंतर लगेच घेणे..."
+                  value={medSpecificInstructions}
+                  onChange={(e) => setMedSpecificInstructions(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs outline-none focus:border-blue-600 shadow-2xs"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                {editingMedIndex !== null && (
+                  <button
+                    type="button"
+                    onClick={resetMedicineForm}
+                    className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer shadow-2xs"
+                  >
+                    Cancel
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleSaveMedicine}
+                  className="px-5 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition"
+                >
+                  {editingMedIndex !== null ? "Update Drug Record" : "+ Save Drug to Formulary"}
                 </button>
               </div>
             </div>
+
+            {/* Medicines List Table */}
+            <div className="relative">
+              <Search className="size-3.5 absolute left-3 top-2.5 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search drug formulary..."
+                value={medSearch}
+                onChange={(e) => setMedSearch(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-9 pr-3 py-1.5 text-xs outline-none focus:border-blue-500 shadow-2xs"
+              />
+            </div>
+            <div className="rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-600">
+                  <tr>
+                    <th className="px-4 py-3">Drug Name</th>
+                    <th className="px-4 py-3">Type</th>
+                    <th className="px-4 py-3">Frequency</th>
+                    <th className="px-4 py-3">Duration</th>
+                    <th className="px-4 py-3">Timing</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  {medicines
+                    .filter((m) => m.name.toLowerCase().includes(medSearch.toLowerCase()))
+                    .map((m, idx) => (
+                      <tr key={m.id || idx} className="hover:bg-slate-50/80 transition-colors">
+                        <td className="px-4 py-2.5 font-bold text-slate-900">{m.name}</td>
+                        <td className="px-4 py-2.5"><span className="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 font-bold">{m.type}</span></td>
+                        <td className="px-4 py-2.5 font-mono text-slate-600">{m.freq || m.frequency}</td>
+                        <td className="px-4 py-2.5 text-slate-600">{m.duration}</td>
+                        <td className="px-4 py-2.5 text-slate-600">{m.timing}</td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => handleStartEditMedicine(idx)}
+                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                            >
+                              <Edit2 className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMedicine(idx)}
+                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-          {/* Card 2: Front Desk / Staff PIN */}
-          <div className="rounded-2xl border border-sky-200 bg-white p-5 shadow-xs space-y-4 hover:border-sky-300 transition-colors">
-            <div className="flex items-center gap-3 border-b border-slate-100 pb-3.5">
-              <div className="size-10 rounded-2xl bg-sky-50 text-sky-700 flex items-center justify-center border border-sky-100 shadow-2xs">
-                <ShieldCheck className="size-5" />
-              </div>
+        </div>
+      )}
+
+      {/* TAB 6: TOOTH CONDITIONS MASTER */}
+      {activeTab === "conditions" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h2 className="font-extrabold text-sm text-slate-900">Front Desk / Staff PIN</h2>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Used by receptionists to unlock the portal front door. Does not allow deletions.
-                </p>
+                <h2 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                  <Activity className="size-4 text-blue-600" />
+                  Tooth Diagnosis & Conditions Master
+                </h2>
+                <p className="text-[11px] text-slate-500 font-medium">Quick selection options for Tooth Status in Diagnosis & Examination.</p>
+              </div>
+              <span className="text-xs font-bold font-mono text-blue-800 bg-blue-50 px-3 py-1 rounded-xl border border-blue-200">
+                {conditions.length} Conditions
+              </span>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="New tooth condition (e.g. Cervical Abrasion)..."
+                value={newCondition}
+                onChange={(e) => setNewCondition(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleAddCondition();
+                }}
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-blue-500 shadow-2xs"
+              />
+              <button
+                type="button"
+                onClick={handleAddCondition}
+                className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer"
+              >
+                + Add Condition
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {conditions.map((cond, idx) => (
+                <span
+                  key={idx}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 shadow-2xs"
+                >
+                  <span>{cond}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCondition(idx)}
+                    className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 7: MEDICAL HISTORY MASTER */}
+      {activeTab === "medical" && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="font-extrabold text-sm text-slate-900 flex items-center gap-2">
+                  <HeartPulse className="size-4 text-rose-600" />
+                  Medical History & Alert Tags Master
+                </h2>
+                <p className="text-[11px] text-slate-500 font-medium">Pre-populated medical conditions tagged on Patient Registration & Profiles.</p>
+              </div>
+              <span className="text-xs font-bold font-mono text-rose-800 bg-rose-50 px-3 py-1 rounded-xl border border-rose-200">
+                {medicalConditions.length} Conditions
+              </span>
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                placeholder="New medical alert (e.g. Penicillin Allergy)..."
+                value={newMedical}
+                onChange={(e) => setNewMedical(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleAddMedical();
+                }}
+                className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-rose-500 shadow-2xs"
+              />
+              <button
+                type="button"
+                onClick={handleAddMedical}
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer"
+              >
+                + Add Medical Tag
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {medicalConditions.map((med, idx) => (
+                <span
+                  key={idx}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-50/70 border border-rose-200 text-xs font-bold text-rose-900 shadow-2xs"
+                >
+                  <span>{med}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteMedical(idx)}
+                    className="text-rose-400 hover:text-rose-700 font-bold cursor-pointer"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: SECURITY & ACCESS */}
+      {activeTab === "security" && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            {/* Admin Password Card */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                <div className="size-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100">
+                  <Lock className="size-4" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-900">Admin Master Password</h3>
+                  <p className="text-[10px] text-slate-500">Required for sensitive clinic actions, billing edits, and database reset.</p>
+                </div>
+              </div>
+              {pwdSuccess && (
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 text-xs font-bold">
+                  ✓ Admin password successfully updated!
+                </div>
+              )}
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Current Admin Password</label>
+                  <input
+                    type="password"
+                    value={currentPwdInput}
+                    onChange={(e) => setCurrentPwdInput(e.target.value)}
+                    placeholder="Enter current password..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">New Password</label>
+                  <input
+                    type="password"
+                    value={newPwdInput}
+                    onChange={(e) => setNewPwdInput(e.target.value)}
+                    placeholder="Min 4 characters..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Confirm New Password</label>
+                  <input
+                    type="password"
+                    value={confirmPwdInput}
+                    onChange={(e) => setConfirmPwdInput(e.target.value)}
+                    placeholder="Re-type new password..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleUpdatePassword}
+                  className="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition"
+                >
+                  Update Admin Password
+                </button>
               </div>
             </div>
-            {pinSuccess && (
-              <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-center gap-2 text-emerald-700 font-bold text-xs shadow-2xs">
-                <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
-                <span>Staff PIN successfully updated!</span>
+
+            {/* Staff PIN Card */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+              <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                <div className="size-8 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center border border-purple-100">
+                  <ShieldCheck className="size-4" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-900">Staff Quick Access PIN</h3>
+                  <p className="text-[10px] text-slate-500">For receptionist/chairside assistant login without full admin rights.</p>
+                </div>
               </div>
-            )}
-            <div className="space-y-3.5">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Owner Admin Password (Authorization) *</label>
-                <input
-                  type="password"
-                  placeholder="Enter Admin Password to authorize change"
-                  value={adminAuthForPinInput}
-                  onChange={(e) => setAdminAuthForPinInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-mono tabular-nums shadow-2xs"
-                />
-              </div>
-              <div className="pt-1">
-                <label className="block font-bold text-slate-700 mb-1">New Staff PIN *</label>
-                <input
-                  type="password"
-                  placeholder="Enter new Staff PIN (min 4 chars)"
-                  value={newPinInput}
-                  onChange={(e) => setNewPinInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-extrabold text-sky-700 font-mono tabular-nums shadow-2xs"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Confirm New Staff PIN *</label>
-                <input
-                  type="password"
-                  placeholder="Re-enter new Staff PIN"
-                  value={confirmPinInput}
-                  onChange={(e) => setConfirmPinInput(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 outline-none focus:border-sky-500 tracking-widest font-extrabold text-sky-700 font-mono tabular-nums shadow-2xs"
-                />
-              </div>
-              <div className="pt-2">
+              {pinSuccess && (
+                <div className="p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-700 text-xs font-bold">
+                  ✓ Staff PIN successfully updated!
+                </div>
+              )}
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Admin Master Password (Authorization)</label>
+                  <input
+                    type="password"
+                    value={adminAuthForPinInput}
+                    onChange={(e) => setAdminAuthForPinInput(e.target.value)}
+                    placeholder="Enter Admin Master Password..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:border-purple-600 shadow-2xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">New Staff PIN</label>
+                  <input
+                    type="password"
+                    value={newPinInput}
+                    onChange={(e) => setNewPinInput(e.target.value)}
+                    placeholder="e.g. 1234 or CLINIC123..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:border-purple-600 shadow-2xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Confirm Staff PIN</label>
+                  <input
+                    type="password"
+                    value={confirmPinInput}
+                    onChange={(e) => setConfirmPinInput(e.target.value)}
+                    placeholder="Re-type new staff PIN..."
+                    className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-mono outline-none focus:border-purple-600 shadow-2xs"
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={handleUpdateStaffPin}
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer"
+                  className="w-full py-2 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition"
                 >
-                  <ShieldCheck className="size-4" />
-                  Save & Secure Staff PIN
+                  Update Staff PIN
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Card 3: Danger Zone - Master Factory Reset (Dentist / Owner Only) */}
+          {/* DANGER ZONE: FACTORY RESET (Owner Only) */}
           {isOwner && (
-            <div className="lg:col-span-2 rounded-2xl border-2 border-rose-300 bg-rose-50/40 p-5 shadow-xs space-y-4 hover:border-rose-400 transition-colors">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200/80 pb-3.5">
+            <div className="rounded-3xl border-2 border-rose-300 bg-rose-50/50 p-6 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-200 pb-4">
                 <div className="flex items-center gap-3">
-                  <div className="size-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center border border-rose-200 shadow-2xs">
-                    <AlertTriangle className="size-5" />
+                  <div className="size-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center border border-rose-300 shadow-2xs">
+                    <AlertTriangle className="size-6 text-rose-600" />
                   </div>
                   <div>
-                    <h2 className="font-black text-sm text-rose-950">
-                      Danger Zone: Master Factory Reset (Back to Zero)
-                    </h2>
+                    <h3 className="text-base font-black text-rose-950">
+                      Danger Zone: Clinic Factory Data Reset
+                    </h3>
                     <p className="text-[11px] text-rose-700 font-medium">
-                      सॉफ्टवेअरमधील सर्व चाचणी पेशंट्स, इनव्हॉइसेस, पावत्या आणि नंबर्स पूर्णपणे पुसून ॲप 'डे-१' सारखे कोरे करण्यासाठी.
+                      Purge all test patients, treatments, radiographs, prescriptions, and reset invoice numbering to 1.
                     </p>
                   </div>
                 </div>
@@ -3944,13 +3304,12 @@ export function MasterEntriesPage() {
                     setResetConfirmWord("");
                     setResetErrorMsg("");
                   }}
-                  className="inline-flex items-center gap-1.5 px-4.5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold shadow-sm hover:shadow transition-all duration-200 hover:-translate-y-0.5 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-extrabold text-xs shadow-md shadow-rose-600/20 cursor-pointer transition hover:-translate-y-0.5"
                 >
-                  <RefreshCw className="size-3.5" />
+                  <RefreshCw className="size-4" />
                   <span>Factory Reset App →</span>
                 </button>
               </div>
-
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] text-rose-900 font-medium">
                 <div className="bg-white/80 p-3 rounded-xl border border-rose-200">
                   • <strong>सर्व चाचणी डेटा शून्य:</strong> सर्व पेशंट्स, तपासण्या, एक्स-रे, प्रिस्क्रिप्शन, वर्कडन आणि बिल्स पूर्णपणे पुसले जातील.
