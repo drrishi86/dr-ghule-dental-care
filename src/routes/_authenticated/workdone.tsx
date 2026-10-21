@@ -798,16 +798,14 @@ function WorkdoneClientOnly() {
   const handleSplintChoiceChange = (rowId: string, choice: "Splinted" | "Separate") => {
     setLabOrderRows(prev => prev.map(r => {
       if (r._tempId === rowId) {
-        // आधीचा कोणताही SPLINTED किंवा SEPARATE टॅग स्वच्छ काढून टाकणे
+        // बॉक्समधील जुने आलेले सर्व टॅग्ज पूर्णपणे काढून टाकणे
         const cleanedNotes = (r.labNotes || "")
-          .replace(/\[Units:\s*(SPLINTED\vert{}SEPARATE)\]/gi, "")
+          .replace(/\[Units:\s*(SPLINTED|SEPARATE)\]/gi, "")
           .trim();
-        const tag = choice === "Splinted" ? "[Units: SPLINTED]" : "[Units: SEPARATE]";
-        const newNotes = cleanedNotes ? `${tag} ${cleanedNotes}` : tag;
         return {
           ...r,
           splintChoice: choice,
-          labNotes: newNotes,
+          labNotes: cleanedNotes, // बॉक्समध्ये कचरा दिसणार नाही
         };
       }
       return r;
@@ -976,6 +974,13 @@ function WorkdoneClientOnly() {
 
     const promises = labOrderRows.map(row => {
       let compiledNotes = row.labNotes || "";
+      // जुना कोणताही टॅग काढून फक्त सध्या निवडलेला एकच टॅग लावणे
+      compiledNotes = compiledNotes.replace(/\[Units:\s*(SPLINTED\vert{}SEPARATE)\]/gi, "").trim();
+      const isMulti = (row.toothNo || "").includes(",") || (row.toothNo || "").includes("-") || (row.toothNo || "").trim().length > 2;
+      if (isMulti) {
+        const choiceTag = row.splintChoice === "Separate" ? "[Units: SEPARATE]" : "[Units: SPLINTED]";
+        compiledNotes = `${choiceTag} ${compiledNotes}`.trim();
+      }
       
       // Mandatory Noticeable Glazed Tissue Surface Note for All & Multi-Unit Prosthesis
       const glazedNotice = "✨ [TISSUE SURFACE: HIGHLY GLAZED & POLISHED (MANDATORY)]";
@@ -2073,7 +2078,7 @@ function WorkdoneClientOnly() {
                             Multi-Unit Bridge
                           </label>
 
-                          {/* एकापेक्षा जास्त दात असल्यास सुरक्षित टॉगल बटन्स */}
+                          {/* एकापेक्षा जास्त दात असल्यास थेट टॉगल */}
                           <div className="flex items-center gap-1 bg-amber-50 border border-amber-200 p-1 rounded-lg">
                             <span className="text-[10px] font-bold text-amber-900">
                               Joint:
@@ -2081,10 +2086,10 @@ function WorkdoneClientOnly() {
                             <button
                               type="button"
                               onClick={() => handleSplintChoiceChange(row._tempId, "Splinted")}
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
+                              className={`px-2.5 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
                                 (row.splintChoice || "Splinted") === "Splinted"
-                                  ? "bg-amber-600 text-white shadow-2xs"
-                                  : "bg-white text-slate-700 border border-slate-200"
+                                  ? "bg-amber-600 text-white shadow-xs ring-1 ring-amber-400"
+                                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                               }`}
                             >
                               🔗 Splinted
@@ -2092,10 +2097,10 @@ function WorkdoneClientOnly() {
                             <button
                               type="button"
                               onClick={() => handleSplintChoiceChange(row._tempId, "Separate")}
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
+                              className={`px-2.5 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
                                 row.splintChoice === "Separate"
-                                  ? "bg-indigo-600 text-white shadow-2xs"
-                                  : "bg-white text-slate-700 border border-slate-200"
+                                  ? "bg-indigo-600 text-white shadow-xs ring-1 ring-indigo-400"
+                                  : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                               }`}
                             >
                               ✂️ Separate
