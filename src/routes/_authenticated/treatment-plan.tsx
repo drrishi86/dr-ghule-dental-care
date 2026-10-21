@@ -1731,116 +1731,35 @@ function TreatmentPlanClientOnly() {
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 space-y-3 shadow-2xs">
-                  <div className="flex items-center justify-between">
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={isConsultantCase}
-                        onChange={(e) => setIsConsultantCase(e.target.checked)}
-                        className="size-4 rounded text-blue-600 border-slate-300 focus:ring-blue-500 cursor-pointer"
-                      />
-                      <span className="font-bold text-xs text-slate-800">
-                        Consultant Case Breakdown (Fee, Lab &amp; Consumables)
-                      </span>
-                    </label>
-                  </div>
+                {/* Clean Consultant Case Tag (Linked directly to Master Directory & Expenses) */}
+                <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-2xs">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={isConsultantCase}
+                      onChange={(e) => setIsConsultantCase(e.target.checked)}
+                      className="size-4 rounded text-purple-600 border-purple-300 focus:ring-purple-500 cursor-pointer"
+                    />
+                    <span className="font-extrabold text-xs text-purple-950 flex items-center gap-1.5">
+                      <UserCheck className="size-3.5 text-purple-600" />
+                      Consultant Doctor Procedure / Case
+                    </span>
+                  </label>
+
                   {isConsultantCase && (
-                    <div className="space-y-3 pt-2 border-t border-slate-200">
-                      <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5">
-                        <div className="sm:col-span-1">
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Consultant</label>
-                          <select
-                            value={consultantDoctorName}
-                            onChange={(e) => setConsultantDoctorName(e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600 shadow-2xs"
-                          >
-                            {consultantsList.map((c) => (
-                              <option key={c.id} value={`${c.name} (${c.specialty})`}>
-                                {c.name} ({c.specialty})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="sm:col-span-1">
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Fee Type</label>
-                          <select
-                            value={consultantPayoutType}
-                            onChange={(e) => setConsultantPayoutType(e.target.value as "percentage" | "fixed")}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-semibold text-slate-800 outline-none focus:border-blue-600"
-                          >
-                            <option value="percentage">Percentage (%)</option>
-                            <option value="fixed">Fixed Amount (₹)</option>
-                          </select>
-                        </div>
-                        <div className="sm:col-span-1">
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
-                            {consultantPayoutType === "percentage" ? "Share (%)" : "Fee (₹)"}
-                          </label>
-                          {consultantPayoutType === "percentage" ? (
-                            <input
-                              type="number"
-                              min={0}
-                              max={100}
-                              value={consultantSharePercent}
-                              onChange={(e) => setConsultantSharePercent(Number(e.target.value) || 0)}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
-                            />
-                          ) : (
-                            <input
-                              type="number"
-                              min={0}
-                              placeholder="0"
-                              value={consultantFixedFee === 0 ? "" : consultantFixedFee}
-                              onChange={(e) => setConsultantFixedFee(Number(e.target.value) || 0)}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
-                            />
-                          )}
-                        </div>
-                        <div className="sm:col-span-1">
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Lab Cost (₹)</label>
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="0"
-                            value={caseLabCost === 0 ? "" : caseLabCost}
-                            onChange={(e) => setCaseLabCost(Number(e.target.value) || 0)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
-                          />
-                        </div>
-                        <div className="sm:col-span-1">
-                          <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Material / Implants (₹)</label>
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="0"
-                            value={caseMaterialCost === 0 ? "" : caseMaterialCost}
-                            onChange={(e) => setCaseMaterialCost(Number(e.target.value) || 0)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-mono font-bold text-slate-800 outline-none text-right focus:border-blue-600"
-                          />
-                        </div>
-                      </div>
-                      {(() => {
-                        const targetGross = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
-                        const cFee = consultantPayoutType === "percentage"
-                          ? (targetGross * consultantSharePercent) / 100
-                          : consultantFixedFee;
-                        const totalDirectCosts = cFee + caseLabCost + caseMaterialCost;
-                        const clinicNetRetained = Math.max(0, targetGross - totalDirectCosts);
-                        return (
-                          <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200 text-xs">
-                            <span className="text-slate-600">
-                              Consultant Pay: <strong className="font-mono text-purple-700">₹{cFee}</strong>
-                            </span>
-                            <span className="text-slate-600">
-                              Lab &amp; Consumables: <strong className="font-mono text-amber-700">₹{caseLabCost + caseMaterialCost}</strong>
-                            </span>
-                            <span className="font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
-                              Clinic Net: <strong className="font-mono text-emerald-700">₹{clinicNetRetained}</strong>
-                            </span>
-                          </div>
-                        );
-                      })()}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-[10px] font-bold uppercase text-purple-700">Assign Consultant:</span>
+                      <select
+                        value={consultantDoctorName}
+                        onChange={(e) => setConsultantDoctorName(e.target.value)}
+                        className="rounded-xl border border-purple-300 bg-white px-3 py-1.5 text-xs font-bold text-purple-950 outline-none focus:border-purple-600 shadow-2xs"
+                      >
+                        {consultantsList.map((c: any) => (
+                          <option key={c.id} value={`${c.name} (${c.specialty})`}>
+                            {c.name} ({c.specialty}) {c.fixedFee ? `· Fixed ₹${c.fixedFee}` : `· ${c.defaultSharePercent || 35}%`}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   )}
                 </div>

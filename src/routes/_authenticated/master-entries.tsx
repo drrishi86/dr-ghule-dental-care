@@ -64,7 +64,47 @@ export const DEFAULT_DENTAL_LABS: DentalLabMasterItem[] = [
   { id: "lab_3", name: "Illusion Dental Laboratory", contactPerson: "Coordinator", phone: "022-41122334", turnaroundDays: 5 },
   { id: "lab_4", name: "Local Prosthetics Lab", contactPerson: "Technician", phone: "9422001122", turnaroundDays: 3 },
 ];
-export const DEFAULT_PROSTHESIS_TYPES: string[] = ["Zirconia Monolithic Crown (Multi-Layer)", "Zirconia Ultra-Translucent Anterior Crown", "DMLS PFM Crown (Cobalt-Chrome)", "E-max Ceramic Veneer / Laminate", "E-max Ceramic Inlay / Onlay", "Implant Screw-Retained Crown with Ti-Base", "Implant Custom Titanium Abutment + Crown", "Cast Partial Denture (Bego / Wironit)", "Lucitone Complete Denture", "Clear Aligners Stage Setup"];
+export const DEFAULT_PROSTHESIS_TYPES: string[] = [
+  // 1. Zirconia & Metal-Free All-Ceramic (Katara / Illusion Standard)
+  "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+  "Zirconia Ultra-Translucent Anterior Aesthetic Crown",
+  "Zirconia High-Strength Posterior Molar Crown (1200 MPa)",
+  "Zirconia Multi-Unit Bridge (Solid Milled)",
+  "PFZ - Porcelain Veneered Zirconia (E-max Ceram Layered)",
+  "IPS E-max CAD Ceramic Crown / Monolithic",
+  "IPS E-max Aesthetic Veneer / Laminate",
+  "IPS E-max Ceramic Inlay / Onlay",
+  
+  // 2. Conventional Metal & PFM Restorations
+  "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)",
+  "Premium Ceramic PFM Crown (CAD/CAM Milled)",
+  "Full Cast Metal Crown (Nickel-Free / Co-Cr)",
+  "Full Cast Metal Multi-Unit Bridge",
+  "Temporary PMMA Milled Crown / Trial Bridge",
+  "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)",
+
+  // 3. Implant Supported Fixed & Hybrid Prostheses (Katara Czar / Illusion)
+  "Implant Screw-Retained Zirconia Crown (with Ti-Base)",
+  "Implant Cement-Retained Zirconia Crown",
+  "Implant Screw-Retained PFM Crown",
+  "Implant Cement-Retained PFM Crown",
+  "Implant Custom Titanium Abutment + Zirconia Crown",
+  "Implant Ti-Base Multi-Unit Bridge (Screw Retained)",
+  "Implant MUA Supported Full Arch Prosthesis (All-on-4/6)",
+  "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)",
+  "Implant Hader / Dolder Bar Supported Overdenture (Clip-retained)",
+  "Implant Ball / Locator Supported Overdenture",
+
+  // 4. Removable Partial & Complete Dentures (RPD / CD)
+  "Cast Partial Denture - Bego / Wironit Framework",
+  "Cast Partial Denture with Precision Attachments",
+  "Flexible Partial Denture (Valplast / Lucitone FRS)",
+  "Complete Denture - BPS High-Impact Injection Milled",
+  "Complete Denture - Lucitone 199 Premium Acrylic",
+  "Complete Denture - Standard High-Impact",
+  "Clear Aligners Setup / Retainer Splint",
+  "Night Guard / Occlusal Splint (Dual Laminate)"
+];
 export const DEFAULT_IMPLANT_PROSTHESIS = ["Screw-Retained Zirconia Crown", "Cement-Retained Zirconia Crown", "Screw-Retained PFM Crown", "Cement-Retained PFM Crown", "Implant Supported Overdenture (Ball/Locator)", "Hybrid Denture (Milled Bar/All-on-X)", "MUA Supported Full Arch Prosthesis", "Custom Titanium Abutment + Crown", "Ti-Base Supported Crown", "Temporary PMMA Crown", "Cast Partial Denture over Implants"];
 export const DEFAULT_SHADE_GUIDE: string[] = ["A1", "A2", "A3", "A3.5", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D2", "D3", "D4", "Bleach BL1", "Bleach BL2", "Bleach BL3", "Bleach BL4", "3D Master 1M1", "3D Master 2M2", "3D Master 3M2", "3D Master 4M2"];
 export const DEFAULT_IMPLANT_SYSTEMS: ImplantSystemMasterItem[] = [
@@ -149,13 +189,15 @@ export function MasterEntriesPage() {
   const [activeTab, setActiveTab] = useState<"consultants" | "dentalLabs" | "implantLibrary" | "letterhead" | "whatsappTemplates" | "procedures" | "medicines" | "conditions" | "medical" | "security">("consultants");
 
   // CONSULTANT DOCTORS DIRECTORY STATE
-  const [consultants, setConsultants] = useState<ConsultantDoctorProfile[]>(() => {
+  const [consultants, setConsultants] = useState<any[]>(() => {
     return getLocalConsultantsDirectory();
   });
   const [newConsultantName, setNewConsultantName] = useState("");
   const [newConsultantSpecialty, setNewConsultantSpecialty] = useState("Oral & Maxillofacial Surgery");
   const [newConsultantMobile, setNewConsultantMobile] = useState("");
+  const [newConsultantPayoutType, setNewConsultantPayoutType] = useState<"percentage" | "fixed">("percentage");
   const [newConsultantShare, setNewConsultantShare] = useState<number>(35);
+  const [newConsultantFixedFee, setNewConsultantFixedFee] = useState<number>(0);
   const [editingConsultantId, setEditingConsultantId] = useState<string | null>(null);
 
   const SPECIALTY_OPTIONS = [
@@ -171,18 +213,19 @@ export function MasterEntriesPage() {
 
   const handleSaveConsultant = async () => {
     if (!newConsultantName.trim()) {
-      alert("Please enter Consultant Doctor's Name.");
+      alert("कृपया कन्सल्टंट डॉक्टरांचे नाव टाका.");
       return;
     }
-    const item: ConsultantDoctorProfile = {
+    const item: any = {
       id: editingConsultantId || `c_${Date.now()}`,
       name: newConsultantName.trim(),
       specialty: newConsultantSpecialty.trim(),
       mobile: newConsultantMobile.trim() || undefined,
-      defaultSharePercent: Number(newConsultantShare) || 35,
+      payoutType: newConsultantPayoutType,
+      defaultSharePercent: newConsultantPayoutType === "percentage" ? (Number(newConsultantShare) || 0) : undefined,
+      fixedFee: newConsultantPayoutType === "fixed" ? (Number(newConsultantFixedFee) || 0) : undefined,
     };
-
-    let updated: ConsultantDoctorProfile[];
+    let updated: any[];
     if (editingConsultantId) {
       updated = consultants.map((c) => (c.id === editingConsultantId ? item : c));
     } else {
@@ -191,21 +234,24 @@ export function MasterEntriesPage() {
     setConsultants(updated);
     saveLocalConsultantsDirectory(updated);
     await syncSettingToCloud("consultants_directory", updated);
-
     // Reset Form
     setNewConsultantName("");
     setNewConsultantSpecialty(SPECIALTY_OPTIONS[0]);
     setNewConsultantMobile("");
+    setNewConsultantPayoutType("percentage");
     setNewConsultantShare(35);
+    setNewConsultantFixedFee(0);
     setEditingConsultantId(null);
   };
 
-  const handleStartEditConsultant = (c: ConsultantDoctorProfile) => {
+  const handleStartEditConsultant = (c: any) => {
     setEditingConsultantId(c.id);
     setNewConsultantName(c.name);
     setNewConsultantSpecialty(c.specialty);
     setNewConsultantMobile(c.mobile || "");
-    setNewConsultantShare(c.defaultSharePercent || 35);
+    setNewConsultantPayoutType(c.payoutType || (c.fixedFee ? "fixed" : "percentage"));
+    setNewConsultantShare(c.defaultSharePercent ?? 35);
+    setNewConsultantFixedFee(c.fixedFee ?? 0);
   };
 
   const handleDeleteConsultant = async (id: string) => {
@@ -222,6 +268,7 @@ export function MasterEntriesPage() {
     const saved = localStorage.getItem(DENTAL_LABS_MASTER_KEY);
     return saved ? JSON.parse(saved) : DEFAULT_DENTAL_LABS;
   });
+  const [editingLabId, setEditingLabId] = useState<string | null>(null);
   const [newLabName, setNewLabName] = useState("");
   const [newLabContact, setNewLabContact] = useState("");
   const [newLabPhone, setNewLabPhone] = useState("");
@@ -705,10 +752,27 @@ export function MasterEntriesPage() {
 
   const handleAddDentalLab = async () => {
     if (!newLabName.trim()) return;
-    const item: DentalLabMasterItem = { id: `lab_${Date.now()}`, name: newLabName.trim(), contactPerson: newLabContact.trim() || undefined, phone: newLabPhone.trim() || undefined, turnaroundDays: Number(newLabDays) || 4 };
-    const updated = [...dentalLabs, item];
-    setDentalLabs(updated); localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated)); await syncSettingToCloud("dental_labs", updated);
-    setNewLabName(""); setNewLabContact(""); setNewLabPhone(""); setNewLabDays(4);
+    const item: DentalLabMasterItem = {
+      id: editingLabId || `lab_${Date.now()}`,
+      name: newLabName.trim(),
+      contactPerson: newLabContact.trim() || undefined,
+      phone: newLabPhone.trim() || undefined,
+      turnaroundDays: Number(newLabDays) || 4,
+    };
+    let updated: DentalLabMasterItem[];
+    if (editingLabId) {
+      updated = dentalLabs.map((l) => (l.id === editingLabId ? item : l));
+    } else {
+      updated = [...dentalLabs, item];
+    }
+    setDentalLabs(updated);
+    localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(updated));
+    await syncSettingToCloud("dental_labs", updated);
+    setEditingLabId(null);
+    setNewLabName("");
+    setNewLabContact("");
+    setNewLabPhone("");
+    setNewLabDays(4);
   };
 
   const handleDeleteDentalLab = async (id: string) => {
@@ -1283,14 +1347,14 @@ export function MasterEntriesPage() {
               <span className="font-extrabold text-xs text-slate-800 block">
                 {editingConsultantId ? "Edit Consultant Doctor Profile" : "+ Register New Consultant Doctor"}
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
                 <div className="sm:col-span-1">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                     Doctor Full Name *
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Dr. Rahul Laturiya"
+                    placeholder="उदा. Dr. Rahul Laturiya"
                     value={newConsultantName}
                     onChange={(e) => setNewConsultantName(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-900 outline-none focus:border-purple-600 shadow-2xs"
@@ -1298,7 +1362,7 @@ export function MasterEntriesPage() {
                 </div>
                 <div className="sm:col-span-1">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    Faculty / Specialty *
+                    Specialty *
                   </label>
                   <select
                     value={newConsultantSpecialty}
@@ -1312,11 +1376,11 @@ export function MasterEntriesPage() {
                 </div>
                 <div className="sm:col-span-1">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    Contact Mobile (Optional)
+                    Contact Mobile
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. 9822011223"
+                    placeholder="उदा. 9822011223"
                     value={newConsultantMobile}
                     onChange={(e) => setNewConsultantMobile(e.target.value)}
                     className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono outline-none focus:border-purple-600 shadow-2xs"
@@ -1324,39 +1388,63 @@ export function MasterEntriesPage() {
                 </div>
                 <div className="sm:col-span-1">
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                    Default Share (%)
+                    Payout Type & Share *
                   </label>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={newConsultantShare}
-                      onChange={(e) => setNewConsultantShare(Number(e.target.value) || 0)}
-                      className="w-24 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold text-right outline-none focus:border-purple-600 shadow-2xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleSaveConsultant}
-                      className="flex-1 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition"
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      value={newConsultantPayoutType}
+                      onChange={(e) => setNewConsultantPayoutType(e.target.value as any)}
+                      className="rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-bold text-slate-800 outline-none focus:border-purple-600 shadow-2xs"
                     >
-                      {editingConsultantId ? "Update" : "+ Save"}
-                    </button>
-                    {editingConsultantId && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingConsultantId(null);
-                          setNewConsultantName("");
-                          setNewConsultantMobile("");
-                          setNewConsultantShare(35);
-                        }}
-                        className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer shadow-2xs"
-                      >
-                        ✕
-                      </button>
+                      <option value="percentage">Share (%)</option>
+                      <option value="fixed">Fixed (₹)</option>
+                    </select>
+                    {newConsultantPayoutType === "percentage" ? (
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={newConsultantShare}
+                        onChange={(e) => setNewConsultantShare(Number(e.target.value) || 0)}
+                        placeholder="%"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-mono font-bold text-right outline-none focus:border-purple-600 shadow-2xs"
+                      />
+                    ) : (
+                      <input
+                        type="number"
+                        min={0}
+                        value={newConsultantFixedFee}
+                        onChange={(e) => setNewConsultantFixedFee(Number(e.target.value) || 0)}
+                        placeholder="₹"
+                        className="w-full rounded-xl border border-slate-300 bg-white px-2 py-2 text-xs font-mono font-bold text-right outline-none focus:border-purple-600 shadow-2xs text-purple-700"
+                      />
                     )}
                   </div>
+                </div>
+                <div className="sm:col-span-1 flex items-end gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleSaveConsultant}
+                    className="flex-1 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl font-bold text-xs shadow-2xs cursor-pointer transition"
+                  >
+                    {editingConsultantId ? "Update" : "+ Save Doctor"}
+                  </button>
+                  {editingConsultantId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingConsultantId(null);
+                        setNewConsultantName("");
+                        setNewConsultantMobile("");
+                        setNewConsultantPayoutType("percentage");
+                        setNewConsultantShare(35);
+                        setNewConsultantFixedFee(0);
+                      }}
+                      className="px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50 cursor-pointer shadow-2xs"
+                    >
+                      ✕
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -1393,7 +1481,9 @@ export function MasterEntriesPage() {
                       </td>
                       <td className="px-4 py-3 font-mono text-slate-600">{c.mobile || "—"}</td>
                       <td className="px-4 py-3 text-center font-mono font-bold text-emerald-700">
-                        {c.defaultSharePercent ? `${c.defaultSharePercent}%` : "35%"}
+                        {c.payoutType === "fixed" || c.fixedFee
+                          ? `₹${Number(c.fixedFee || 0).toLocaleString("en-IN")} (Fixed)`
+                          : `${c.defaultSharePercent || 35}%`}
                       </td>
                       <td className="px-5 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
@@ -1720,21 +1810,32 @@ export function MasterEntriesPage() {
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {/* 1. LAB PARTNERS DIRECTORY */}
-            <div className="lg:col-span-2 rounded-2xl border border-indigo-200 bg-white p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="size-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-100 shadow-2xs">
-                    <Truck className="size-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-extrabold text-sm text-slate-900">Commercial Dental Laboratories</h3>
-                    <p className="text-[11px] text-slate-500 font-medium">Outsourced milling centres and lab partners.</p>
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg border border-indigo-100">
-                  {dentalLabs.length} Labs
-                </span>
-              </div>
+            <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingLabId(lab.id);
+                                setNewLabName(lab.name);
+                                setNewLabPhone(lab.phone || "");
+                                setNewLabContact(lab.contactPerson || "");
+                                setNewLabDays(lab.turnaroundDays || 4);
+                              }}
+                              className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer shadow-2xs"
+                              title="Edit Laboratory Details"
+                            >
+                              <Edit2 className="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDentalLab(lab.id)}
+                              className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer shadow-2xs"
+                              title="Delete Laboratory"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          </div>
+                        </td>
               
               {/* Add Lab Form */}
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200/80">
