@@ -358,10 +358,10 @@ function WorkdoneClientOnly() {
   const [labInstructionsList, setLabInstructionsList] = useState<string[]>(DEFAULT_INSTRUCTIONS);
   const [implantProsthesisList, setImplantProsthesisList] = useState<string[]>(DEFAULT_IMPLANT_PROSTHESIS);
 
-  // Canvas Shade Mapper State
+  // Canvas Shade Mapper State with Undo & 9-Part Grid
   const [isShadeMapModalOpen, setIsShadeMapModalOpen] = useState(false);
   const [activeTool, setActiveTool] = useState<
-    "select" | "pencil" | "brush" | "eraser" | "text" | "line" | "arrow" | "curve" | "rectangle" | "square" | "oval" | "circle" | "crop"
+    "select" | "pencil" | "brush" | "eraser" | "text" | "line" | "arrow" | "curve" | "rectangle" | "square" | "oval" | "circle" | "crop" | "grid9"
   >("pencil");
   const [drawingColor, setDrawingColor] = useState("#d97706");
   const [penLineWidth, setPenLineWidth] = useState(3);
@@ -370,6 +370,7 @@ function WorkdoneClientOnly() {
   const [shadeNotes, setShadeNotes] = useState("");
   const [canvasTextPrompt, setCanvasTextPrompt] = useState("");
   const [cropBox, setCropBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [undoStack, setUndoStack] = useState<ImageData[]>([]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isInteractingRef = useRef(false);
   const startPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -1366,32 +1367,159 @@ function WorkdoneClientOnly() {
     reader.readAsDataURL(file);
   };
 
+  // कॅनव्हासची चालू स्थिती Undo स्टॅकमध्ये सेव्ह करणे
+  const pushToUndoStack = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const current = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    setUndoStack((prev) => [...prev.slice(-25), current]); // शेवटच्या २५ ॲक्शन्स लक्षात ठेवेल
+  };
+
+  const handleCanvasUndo = () => {
+    if (undoStack.length === 0) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const previous = undoStack[undoStack.length - 1];
+    ctx.putImageData(previous, 0, 0);
+    setUndoStack((prev) => prev.slice(0, -1));
+  };
+
   const handleCanvasClear = () => {
-    const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext("2d"); if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height); setCropBox(null);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    pushToUndoStack();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    setCropBox(null);
   };
-  useEffect(() => { if (isShadeMapModalOpen) { setTimeout(() => handleCanvasClear(), 50); } }, [isShadeMapModalOpen]);
 
-  const getCanvasPoint = (e: any) => {
-    const canvas = canvasRef.current; if (!canvas) return { x: 0, y: 0 }; const rect = canvas.getBoundingClientRect();
-    let clientX = e.clientX; let clientY = e.clientY;
-    if (e.touches && e.touches.length > 0) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; } else if (e.changedTouches && e.changedTouches.length > 0) { clientX = e.changedTouches[0].clientX; clientY = e.changedTouches[0].clientY; }
-    return { x: ((clientX - rect.left) / rect.width) * canvas.width, y: ((clientY - rect.top) / rect.height) * canvas.height };
-  };
-
-  const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    if ("touches" in e) e.stopPropagation();
-    const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext("2d"); if (!ctx) return;
-    const pt = getCanvasPoint(e); isInteractingRef.current = true; startPointRef.current = pt;
-    if (activeTool === "text") {
-      const textToStamp = canvasTextPrompt.trim() || prompt("Enter text to stamp on canvas:") || "";
-      if (textToStamp) { ctx.fillStyle = drawingColor; ctx.font = `bold ${Math.max(14, penLineWidth * 4)}px sans-serif`; ctx.fillText(textToStamp, pt.x, pt.y); }
-      isInteractingRef.current = false; return;
+  useEffect(() => {
+    if (isShadeMapModalOpen) {
+      setTimeout(() => {
+        handleCanvasClear();
+        setUndoStack([]);
+      }, 50);
     }
+  }, [isShadeMapModalOpen]);
+
+  // हाय-प्रिसिजन टच व माऊस कॅलिब्रेशन
+  const getCanvasPoint = (e: any) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return { x: 0, y: 0 };
+    const rect = canvas.getBoundingClientRect();
+    let clientX = e.clientX;
+    let clientY = e.clientY;
+    if (e.touches && e.touches.length > 0) {
+      clientX = e.touches[0].clientX;
+      clientY = e.touches[0].clientY;
+    } else if (e.changedTouches && e.changedTouches.length > 0) {
+      clientX = e.changedTouches[0].clientX;
+      clientY = e.changedTouches[0].clientY;
+    }
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  };
+
+  // ९-पार्ट्स डेंटल ग्रिड ड्रॉ करणे
+  const draw9PartToothGrid = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number
+  ) => {
+    const dx = w / 3;
+    const dy = h / 3;
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = drawingColor;
+    ctx.setLineDash([4, 4]);
+
+    // बाहेरील चौकट
+    ctx.strokeRect(x, y, w, h);
+
+    // उभे २ कॉलम्स
+    ctx.beginPath();
+    ctx.moveTo(x + dx, y);
+    ctx.lineTo(x + dx, y + h);
+    ctx.moveTo(x + 2 * dx, y);
+    ctx.lineTo(x + 2 * dx, y + h);
+
+    // आडव्या २ रेषा (Cervical, Middle, Incisal third)
+    ctx.moveTo(x, y + dy);
+    ctx.lineTo(x + w, y + dy);
+    ctx.moveTo(x, y + 2 * dy);
+    ctx.lineTo(x + w, y + 2 * dy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // लहान झोन लेबल्स (डॉक्टर व लॅबच्या संदर्भासाठी)
+    ctx.font = "bold 9px sans-serif";
+    ctx.fillStyle = drawingColor;
+    ctx.fillText("Cervical", x + 3, y + 10);
+    ctx.fillText("Middle", x + 3, y + dy + 10);
+    ctx.fillText("Incisal", x + 3, y + 2 * dy + 10);
+  };
+
+  const handleCanvasMouseDown = (
+    e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>
+  ) => {
+    if ("touches" in e) e.stopPropagation();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    pushToUndoStack();
+    const pt = getCanvasPoint(e);
+    isInteractingRef.current = true;
+    startPointRef.current = pt;
+
+    if (activeTool === "text") {
+      const textToStamp =
+        canvasTextPrompt.trim() || prompt("कॅनव्हासवर नोंदवण्यासाठी शेड / नोट टाईप करा:") || "";
+      if (textToStamp) {
+        ctx.fillStyle = drawingColor;
+        ctx.font = `bold ${Math.max(13, penLineWidth * 4)}px sans-serif`;
+        // बॅकग्राउंडसाठी हलका पांढरा पॅच जेणेकरून मजकूर स्पष्ट वाचता येईल
+        const textMetrics = ctx.measureText(textToStamp);
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.fillRect(pt.x - 2, pt.y - 12, textMetrics.width + 4, 16);
+        ctx.fillStyle = drawingColor;
+        ctx.fillText(textToStamp, pt.x, pt.y);
+      }
+      isInteractingRef.current = false;
+      return;
+    }
+
     snapshotDataRef.current = ctx.getImageData(0, 0, canvas.width, canvas.height);
     if (activeTool === "pencil" || activeTool === "brush" || activeTool === "eraser") {
-      ctx.beginPath(); ctx.moveTo(pt.x, pt.y); ctx.lineCap = "round"; ctx.lineJoin = "round";
-      if (activeTool === "eraser") { ctx.lineWidth = penLineWidth * 8; ctx.strokeStyle = "#ffffff"; ctx.globalAlpha = 1.0; } else if (activeTool === "brush") { ctx.lineWidth = penLineWidth * 4; ctx.strokeStyle = drawingColor; ctx.globalAlpha = brushOpacity; } else { ctx.lineWidth = penLineWidth; ctx.strokeStyle = drawingColor; ctx.globalAlpha = 1.0; }
+      ctx.beginPath();
+      ctx.moveTo(pt.x, pt.y);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      if (activeTool === "eraser") {
+        ctx.lineWidth = penLineWidth * 7;
+        ctx.strokeStyle = "#ffffff";
+        ctx.globalAlpha = 1.0;
+      } else if (activeTool === "brush") {
+        ctx.lineWidth = penLineWidth * 4;
+        ctx.strokeStyle = drawingColor;
+        ctx.globalAlpha = brushOpacity;
+      } else {
+        ctx.lineWidth = penLineWidth;
+        ctx.strokeStyle = drawingColor;
+        ctx.globalAlpha = 1.0;
+      }
     }
   };
 
@@ -1408,7 +1536,9 @@ function WorkdoneClientOnly() {
     if (!start || !snapshotDataRef.current) return;
     ctx.putImageData(snapshotDataRef.current, 0, 0); ctx.lineWidth = penLineWidth; ctx.strokeStyle = drawingColor; ctx.globalAlpha = 1.0;
     const dx = pt.x - start.x; const dy = pt.y - start.y;
-    if (activeTool === "line") { ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(pt.x, pt.y); ctx.stroke(); } else if (activeTool === "arrow") { ctx.beginPath(); drawArrow(ctx, start.x, start.y, pt.x, pt.y); ctx.stroke(); } else if (activeTool === "curve") { ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.quadraticCurveTo((start.x + pt.x) / 2, start.y - 40, pt.x, pt.y); ctx.stroke(); } else if (activeTool === "rectangle") { ctx.strokeRect(start.x, start.y, dx, dy); } else if (activeTool === "square") { const side = Math.min(Math.abs(dx), Math.abs(dy)); ctx.strokeRect(start.x, start.y, Math.sign(dx) * side, Math.sign(dy) * side); } else if (activeTool === "oval") { ctx.beginPath(); ctx.ellipse(start.x + dx / 2, start.y + dy / 2, Math.abs(dx / 2), Math.abs(dy / 2), 0, 0, 2 * Math.PI); ctx.stroke(); } else if (activeTool === "circle") { const radius = Math.sqrt(dx * dx + dy * dy) / 2; ctx.beginPath(); ctx.arc(start.x + dx / 2, start.y + dy / 2, radius, 0, 2 * Math.PI); ctx.stroke(); } else if (activeTool === "crop") { setCropBox({ x: Math.min(start.x, pt.x), y: Math.min(start.y, pt.y), w: Math.abs(dx), h: Math.abs(dy) }); ctx.setLineDash([6, 6]); ctx.strokeStyle = "#2563eb"; ctx.strokeRect(Math.min(start.x, pt.x), Math.min(start.y, pt.y), Math.abs(dx), Math.abs(dy)); ctx.setLineDash([]); }
+    if (activeTool === "line") { ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.lineTo(pt.x, pt.y); ctx.stroke(); } else if (activeTool === "arrow") { ctx.beginPath(); drawArrow(ctx, start.x, start.y, pt.x, pt.y); ctx.stroke(); } else if (activeTool === "curve") { ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.quadraticCurveTo((start.x + pt.x) / 2, start.y - 40, pt.x, pt.y); ctx.stroke(); } else if (activeTool === "rectangle") { ctx.strokeRect(start.x, start.y, dx, dy); } else if (activeTool === "square") { const side = Math.min(Math.abs(dx), Math.abs(dy)); ctx.strokeRect(start.x, start.y, Math.sign(dx) * side, Math.sign(dy) * side); } else if (activeTool === "oval") { ctx.beginPath(); ctx.ellipse(start.x + dx / 2, start.y + dy / 2, Math.abs(dx / 2), Math.abs(dy / 2), 0, 0, 2 * Math.PI); ctx.stroke(); } else if (activeTool === "circle") { const radius = Math.sqrt(dx * dx + dy * dy) / 2; ctx.beginPath(); ctx.arc(start.x + dx / 2, start.y + dy / 2, radius, 0, 2 * Math.PI); ctx.stroke(); } else if (activeTool === "crop") { setCropBox({ x: Math.min(start.x, pt.x), y: Math.min(start.y, pt.y), w: Math.abs(dx), h: Math.abs(dy) }); ctx.setLineDash([6, 6]); ctx.strokeStyle = "#2563eb"; ctx.strokeRect(Math.min(start.x, pt.x), Math.min(start.y, pt.y), Math.abs(dx), Math.abs(dy)); ctx.setLineDash([]); }else if (activeTool === "grid9") {
+  draw9PartToothGrid(ctx, Math.min(start.x, pt.x), Math.min(start.y, pt.y), Math.abs(dx), Math.abs(dy));
+}
   };
 
   const handleCanvasMouseUp = () => {
@@ -2686,6 +2816,32 @@ function WorkdoneClientOnly() {
                 >
                   <Crop className="size-3.5" />
                   Crop
+                </button>
+                {/* 9-Part Tooth Shade Grid Tool */}
+                <button
+                  type="button"
+                  onClick={() => setActiveTool("grid9")}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer ${
+                    activeTool === "grid9"
+                      ? "bg-indigo-600 text-white shadow-xs"
+                      : "bg-white text-indigo-700 border border-indigo-200 hover:bg-indigo-50"
+                  }`}
+                  title="3x3 Tooth Zone Matrix (Cervical, Middle, Incisal third)"
+                >
+                  <Grid className="size-3.5" />
+                  9-Zone Grid
+                </button>
+
+                {/* Undo Button */}
+                <button
+                  type="button"
+                  onClick={handleCanvasUndo}
+                  disabled={undoStack.length === 0}
+                  className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg text-slate-800 font-bold flex items-center gap-1 cursor-pointer shadow-2xs text-[11px] disabled:opacity-40 disabled:cursor-not-allowed"
+                  title="Undo last action"
+                >
+                  <RotateCcw className="size-3" />
+                  Undo ({undoStack.length})
                 </button>
                 {activeTool === "crop" && cropBox && (
                   <button
