@@ -16,6 +16,7 @@ import {
   Download,
   Users,
   Stethoscope,
+  Phone,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -659,9 +660,9 @@ export function ConsentsPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-28">Date Signed</th>
-                <th className="px-5 py-3.5 min-w-[200px]">Patient Profile</th>
-                <th className="px-5 py-3.5">Procedure Consent</th>
+                <th className="px-3.5 py-3.5 w-12 text-center">#</th>
+                <th className="px-5 py-3.5 min-w-[220px]">Patient Profile</th>
+                <th className="px-4 py-3.5">Consent Title & Form</th>
                 <th className="px-4 py-3.5 text-center">Signatures</th>
                 <th className="px-5 py-3.5 text-right">Actions</th>
               </tr>
@@ -688,32 +689,33 @@ export function ConsentsPage() {
 
                   return (
                     <tr key={consent.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] text-slate-400 font-bold">#{filteredConsents.length - idx}</span>
-                          <span>{consent.date}</span>
-                        </div>
+                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                        {idx + 1}
                       </td>
                       <td className="px-5 py-3.5">
                         <div className="space-y-0.5">
-                          <div className="font-extrabold text-slate-900 text-xs sm:text-sm">
-                            {consent.patientName}
+                          <div className="font-extrabold text-slate-900 text-sm leading-tight">
+                            {pat?.name || consent.patientName || "Unknown Patient"}
                           </div>
                           <div className="text-[11px] text-slate-500 font-medium">
                             {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
                           </div>
                           {pat?.mobile && (
-                            <div className="text-[10px] font-mono text-slate-600 font-semibold">
-                              📞 {pat.mobile}
+                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
+                              <Phone className="size-3 text-slate-400" />
+                              {pat.mobile}
                             </div>
                           )}
                           <div className="pt-0.5">
                             <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
-                              ID: {consent.registrationId || pat?.registrationId || "—"}
+                              ID: {pat?.registrationId || consent.registrationId || "—"}
                             </span>
                           </div>
+                          <div className="text-[11px] font-mono text-slate-600 font-semibold pt-0.5">
+                            📅 Date of Consent: <span className="text-slate-900 font-bold">{consent.date}</span>
+                          </div>
                           {consent.episodeId && (
-                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[160px] truncate" title={consent.episodeId}>
+                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[170px] truncate" title={consent.episodeId}>
                               Case: {consent.episodeId.startsWith("ep_") || consent.episodeId.includes("-") ? "1st Visit - Consultation" : consent.episodeId}
                             </div>
                           )}
