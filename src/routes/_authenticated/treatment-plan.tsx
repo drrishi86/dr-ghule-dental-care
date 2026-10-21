@@ -21,6 +21,7 @@ import {
   CheckCircle2,
   Copy,
   UserCheck,
+  Phone,
 } from "lucide-react";
 import {
   getActivePatientId,
@@ -1120,7 +1121,7 @@ function TreatmentPlanClientOnly() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-4 py-3.5 w-24">Date</th>
+                <th className="px-3.5 py-3.5 w-12 text-center">#</th>
                 <th className="px-5 py-3.5 min-w-[220px]">Patient Profile</th>
                 <th className="px-4 py-3.5">Proposed Plan</th>
                 <th className="px-4 py-3.5">Patient Accepted Plan</th>
@@ -1169,39 +1170,40 @@ function TreatmentPlanClientOnly() {
 
                   return (
                     <tr key={plan.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3.5 font-mono text-slate-700 font-semibold whitespace-nowrap">
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-[10px] text-slate-400 font-bold">#{filteredPlans.length - idx}</span>
-                          <span>{plan.date}</span>
-                        </div>
+                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
+                        {idx + 1}
                       </td>
                       <td className="px-5 py-3.5">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-bold text-slate-900 text-xs sm:text-sm">
-                              {pat?.name || plan.patientName || (plan as any).patient_name || "Patient"}
-                            </span>
-                            <span className="text-[11px] text-slate-500 font-medium">
-                              ({pat?.age ? `${pat.age}y` : ""} {pat?.gender ? `· ${pat.gender.charAt(0)}` : ""})
-                            </span>
+                        <div className="space-y-0.5">
+                          <div className="font-extrabold text-slate-900 text-sm leading-tight">
+                            {pat?.name || plan.patientName || (plan as any).patient_name || "Unknown Patient"}
                           </div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-1.5 py-0.2 rounded shadow-2xs">
+                          <div className="text-[11px] text-slate-500 font-medium">
+                            {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                          </div>
+                          {pat?.mobile && (
+                            <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
+                              <Phone className="size-3 text-slate-400" />
+                              {pat.mobile}
+                            </div>
+                          )}
+                          <div className="pt-0.5">
+                            <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
                               ID: {pat?.registrationId || plan.registrationId || (plan as any).registration_id || "—"}
                             </span>
-                            {matchedEpisode ? (
-                              <span className="inline-flex items-center gap-1 text-[9px] font-bold text-indigo-700 bg-indigo-50/80 border border-indigo-200/60 px-1.5 py-0.2 rounded" title={matchedEpisode.chiefComplaint}>
-                                <FolderOpen className="size-2.5" />
-                                <span className="truncate max-w-[130px]">{matchedEpisode.chiefComplaint}</span>
-                              </span>
-                            ) : plan.episodeId ? (
-                              <span className="text-[9px] font-mono text-slate-400 truncate max-w-[120px]">
-                                {plan.episodeId}
-                              </span>
-                            ) : (
-                              <span className="text-[9px] text-slate-400 italic">Primary Episode</span>
-                            )}
                           </div>
+                          <div className="text-[11px] font-mono text-slate-600 font-semibold pt-0.5">
+                            📅 Date of Plan: <span className="text-slate-900 font-bold">{plan.date}</span>
+                          </div>
+                          {matchedEpisode ? (
+                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[170px] truncate" title={matchedEpisode.chiefComplaint}>
+                              Case: {matchedEpisode.chiefComplaint}
+                            </div>
+                          ) : plan.episodeId ? (
+                            <div className="text-[9px] font-mono text-indigo-700 font-bold bg-indigo-50/70 border border-indigo-100 px-1.5 py-0.2 rounded w-fit max-w-[170px] truncate">
+                              Case: {plan.episodeId.startsWith("ep_") || plan.episodeId.includes("-") ? "1st Visit - Consultation" : plan.episodeId}
+                            </div>
+                          ) : null}
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
