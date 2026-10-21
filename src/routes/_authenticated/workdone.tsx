@@ -2143,73 +2143,33 @@ function WorkdoneClientOnly() {
                         </div>
 
                         <div className="sm:col-span-4">
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="text-[10px] font-bold uppercase text-slate-700">Dental Laboratory *</label>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const val = prompt("Enter new Dental Laboratory partner to save:");
-                                if (val) handleAddCustomLab(val);
-                              }}
-                              className="text-[9px] text-indigo-600 font-bold hover:underline cursor-pointer"
-                            >
-                              + New
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <select
-                              value={row.selectedLabName}
-                              onChange={(e) => handleUpdateLabRow(row._tempId, "selectedLabName", e.target.value)}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
-                            >
-                              {labListMaster.map((lab) => (
-                                <option key={lab} value={lab}>{lab}</option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveCustomLab(row.selectedLabName)}
-                              title="Remove lab"
-                              className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl border border-slate-200 cursor-pointer bg-white"
-                            >
-                              <X className="size-3.5" />
-                            </button>
-                          </div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-700 mb-1">
+                            Dental Laboratory *
+                          </label>
+                          <select
+                            value={row.selectedLabName}
+                            onChange={(e) => handleUpdateLabRow(row._tempId, "selectedLabName", e.target.value)}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                          >
+                            {labListMaster.map((lab) => (
+                              <option key={lab} value={lab}>{lab}</option>
+                            ))}
+                          </select>
                         </div>
 
                         <div className="sm:col-span-5">
-                          <div className="flex items-center justify-between mb-1">
-                            <label className="text-[10px] font-bold uppercase text-slate-700">Prosthesis Type *</label>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const val = prompt("Enter new Prosthesis Type to save:");
-                                if (val) handleAddCustomProsthesis(val);
-                              }}
-                              className="text-[9px] text-indigo-600 font-bold hover:underline cursor-pointer"
-                            >
-                              + New
-                            </button>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <select
-                              value={row.selectedProsthesis}
-                              onChange={(e) => handleUpdateLabRow(row._tempId, "selectedProsthesis", e.target.value)}
-                              className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs"
-                            >
-                              {prosthListMaster.map((pr) => (
-                                <option key={pr} value={pr}>{pr}</option>
-                              ))}
-                            </select>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveCustomProsthesis(row.selectedProsthesis)}
-                              title="Remove type"
-                              className="p-2 text-rose-500 hover:bg-rose-50 rounded-xl border border-slate-200 cursor-pointer bg-white"
-                            >
-                              <X className="size-3.5" />
-                            </button>
-                          </div>
+                          <label className="block text-[10px] font-bold uppercase text-slate-700 mb-1">
+                            Prosthesis Type *
+                          </label>
+                          <select
+                            value={row.selectedProsthesis}
+                            onChange={(e) => handleUpdateLabRow(row._tempId, "selectedProsthesis", e.target.value)}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs"
+                          >
+                            {prosthListMaster.map((pr) => (
+                              <option key={pr} value={pr}>{pr}</option>
+                            ))}
+                          </select>
                         </div>
                       </div>
 
