@@ -795,6 +795,24 @@ function WorkdoneClientOnly() {
   };
 
   const handleUpdateLabRow = (id: string, field: keyof DraftLabOrder, value: any) => { setLabOrderRows(prev => prev.map(r => r._tempId === id ? { ...r, [field]: value } : r)); };
+  const handleSplintChoiceChange = (rowId: string, choice: "Splinted" | "Separate") => {
+    setLabOrderRows(prev => prev.map(r => {
+      if (r._tempId === rowId) {
+        // आधीचा कोणताही SPLINTED किंवा SEPARATE टॅग स्वच्छ काढून टाकणे
+        const cleanedNotes = (r.labNotes || "")
+          .replace(/\[Units:\s*(SPLINTED\vert{}SEPARATE)\]/gi, "")
+          .trim();
+        const tag = choice === "Splinted" ? "[Units: SPLINTED]" : "[Units: SEPARATE]";
+        const newNotes = cleanedNotes ? `${tag} ${cleanedNotes}` : tag;
+        return {
+          ...r,
+          splintChoice: choice,
+          labNotes: newNotes,
+        };
+      }
+      return r;
+    }));
+  };
   const handleRemoveLabRow = (id: string) => { if (labOrderRows.length > 1) { setLabOrderRows(prev => prev.filter(r => r._tempId !== id)); } };
 
   const handleAddCustomLab = async (customName: string) => {
@@ -998,17 +1016,7 @@ function WorkdoneClientOnly() {
     setLabOrders(Array.isArray(refreshed) ? refreshed : []);
     setIsLabOrderModalOpen(false);
   };
-  // एकापेक्षा जास्त दात असल्यास आपोआप Splinted किंवा Separate नोंदवणे
-    for (const row of labOrderRows) {
-      const cleanTeeth = (row.toothNo || "").replace(/[^0-9]/g, " ").trim().split(/\s+/).filter(Boolean);
-      if (cleanTeeth.length > 1) {
-        const choice = row.splintChoice || "Splinted";
-        if (!row.labNotes.includes("Splinted") && !row.labNotes.includes("Separate")) {
-          row.labNotes = `[Units: ${choice.toUpperCase()}] ${row.labNotes || ""}`.trim();
-        }
-      }
-    }
-
+  
   const handleQuickUpdateLabStatus = async (order: LabOrderRecord, nextStatus: LabOrderRecord["status"]) => {
     const updated = { ...order, status: nextStatus }; await upsertLabOrderToCloud(updated);
     const refreshed = await syncLabOrdersFromCloud(); setLabOrders(Array.isArray(refreshed) ? refreshed : []);
@@ -2072,7 +2080,7 @@ function WorkdoneClientOnly() {
                             </span>
                             <button
                               type="button"
-                              onClick={() => handleUpdateLabRow(row._tempId, "splintChoice", "Splinted")}
+                              onClick={() => handleSplintChoiceChange(row._tempId, "Splinted")}
                               className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
                                 (row.splintChoice || "Splinted") === "Splinted"
                                   ? "bg-amber-600 text-white shadow-2xs"
@@ -2083,7 +2091,7 @@ function WorkdoneClientOnly() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleUpdateLabRow(row._tempId, "splintChoice", "Separate")}
+                              onClick={() => handleSplintChoiceChange(row._tempId, "Separate")}
                               className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
                                 row.splintChoice === "Separate"
                                   ? "bg-indigo-600 text-white shadow-2xs"
