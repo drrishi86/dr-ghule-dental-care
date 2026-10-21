@@ -253,6 +253,7 @@ interface DraftLabOrder {
   _tempId: string;
   toothNo: string;
   isBridge: boolean;
+  splintChoice?: "Splinted" | "Separate" | "";
   selectedLabName: string;
   selectedProsthesis: string;
   selectedShade: string;
@@ -782,7 +783,7 @@ function WorkdoneClientOnly() {
     if (!pId) { alert("Please select and lock a patient on the Dashboard first."); return; }
     setEditingLabOrderId(null); setLabIssueDate(todayIso); setDrawnShadeDataUrl(null); setShadeNotes(""); setCanvasTextPrompt(""); setCropBox(null); setActiveTool("pencil");
     const d = new Date(); d.setDate(d.getDate() + 4); const expDate = d.toISOString().split("T")[0];
-    setLabOrderRows([{ _tempId: Date.now().toString(), toothNo: "", isBridge: false, selectedLabName: labListMaster[0] || "DentCare Dental Lab", selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)", selectedShade: "A2", labDispatchDate: todayIso, labExpectedDate: expDate, labStatus: "Impression Sent", labNotes: "" }]);
+    setLabOrderRows([{ _tempId: Date.now().toString(), toothNo: "", isBridge: false, splintChoice: "", selectedLabName: labListMaster[0] || "DentCare Dental Lab", selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)", selectedShade: "A2", labDispatchDate: todayIso, labExpectedDate: expDate, labStatus: "Impression Sent", labNotes: "" }]);
     setIsLabOrderModalOpen(true);
   };
 
@@ -997,6 +998,21 @@ function WorkdoneClientOnly() {
     setLabOrders(Array.isArray(refreshed) ? refreshed : []);
     setIsLabOrderModalOpen(false);
   };
+  // एकापेक्षा जास्त दात असल्यास Splinted किंवा Separate निवडणे सक्तीचे करणे
+    for (const row of labOrderRows) {
+      const teethArr = (row.toothNo || "")
+        .replace(/[^0-9, -]/g, "")
+        .split(/[,-]/)
+        .map(t => parseInt(t.trim(), 10))
+        .filter(t => !isNaN(t));
+
+      if (teethArr.length > 1 && !row.splintChoice) {
+        alert(
+          `Unit #${row.toothNo} मध्ये एकापेक्षा जास्त दात आहेत!\n\nकृपया हे युनिट्स 'Splinted (एकत्र जोडलेले)' करायचे आहेत की 'Separate (स्वतंत्र)' ठेवायचे आहेत, याचा पर्याय निवडा.`
+        );
+        return;
+      }
+    }
 
   const handleQuickUpdateLabStatus = async (order: LabOrderRecord, nextStatus: LabOrderRecord["status"]) => {
     const updated = { ...order, status: nextStatus }; await upsertLabOrderToCloud(updated);
@@ -1842,9 +1858,9 @@ function WorkdoneClientOnly() {
               <thead className="border-b border-indigo-100 bg-indigo-50/50 text-indigo-900 uppercase text-[10px] font-bold tracking-wider">
                 <tr>
                   <th className="px-3.5 py-3.5 w-12 text-center">#</th>
-                  <th className="px-5 py-3.5 min-w-[200px]">Patient Profile</th>
+                  <th className="px-5 py-3.5 min-w-[220px]">Patient Profile</th>
                   <th className="px-4 py-3.5 w-28">Slip No</th>
-                  <th className="px-3.5 py-3.5 w-20 text-center">Tooth #</th>
+                  <th className="px-3.5 py-3.5 w-24 text-center">Tooth #</th>
                   <th className="px-4 py-3.5 min-w-[150px]">Lab Partner</th>
                   <th className="px-4 py-3.5 min-w-[200px]">Prosthesis &amp; Shade</th>
                   <th className="px-4 py-3.5 w-32">Dates (Sent / Due)</th>
@@ -1875,6 +1891,9 @@ function WorkdoneClientOnly() {
                             <div className="font-extrabold text-slate-900 text-sm leading-tight">
                               {order.patientName || pat?.name || "Unknown Patient"}
                             </div>
+                            <div className="text-[11px] text-slate-500 font-medium">
+                              {pat?.age ? `${pat.age} yrs` : ""} {pat?.gender ? `· ${pat.gender}` : ""}
+                            </div>
                             {pat?.mobile && (
                               <div className="text-[10px] font-mono text-slate-600 flex items-center gap-1 font-semibold">
                                 <Phone className="size-3 text-slate-400" />
@@ -1885,6 +1904,9 @@ function WorkdoneClientOnly() {
                               <span className="inline-block bg-blue-50 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-100 text-[10px] font-mono">
                                 ID: {order.registrationId || pat?.registrationId || "—"}
                               </span>
+                            </div>
+                            <div className="text-[11px] font-mono text-slate-600 font-semibold pt-0.5">
+                              📅 Sent: <span className="text-slate-900 font-bold">{order.dispatchDate || "—"}</span>
                             </div>
                           </div>
                         </td>
@@ -2041,6 +2063,47 @@ function WorkdoneClientOnly() {
                             />
                             Multi-Unit Bridge
                           </label>
+                          {/* एकापेक्षा जास्त दात असल्यास कंपलसरी निवड */}
+                          {(() => {
+                            const teethArr = (row.toothNo || "")
+                              .replace(/[^0-9, -]/g, "")
+                              .split(/[,-]/)
+                              .map((t) => parseInt(t.trim(), 10))
+                              .filter((t) => !isNaN(t));
+
+                            if (teethArr.length > 1) {
+                              return (
+                                <div className="flex items-center gap-1 bg-amber-50 border border-amber-300 p-1 rounded-lg">
+                                  <span className="text-[10px] font-extrabold text-amber-900 uppercase">
+                                    Units Joint: *
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateLabRow(row._tempId, "splintChoice", "Splinted")}
+                                    className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
+                                      row.splintChoice === "Splinted"
+                                        ? "bg-amber-600 text-white shadow-2xs"
+                                        : "bg-white text-slate-700 border border-slate-200"
+                                    }`}
+                                  >
+                                    🔗 Splinted (जोडलेले)
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleUpdateLabRow(row._tempId, "splintChoice", "Separate")}
+                                    className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer transition ${
+                                      row.splintChoice === "Separate"
+                                        ? "bg-indigo-600 text-white shadow-2xs"
+                                        : "bg-white text-slate-700 border border-slate-200"
+                                    }`}
+                                  >
+                                    ✂️ Separate (स्वतंत्र)
+                                  </button>
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
                         {labOrderRows.length > 1 && (
                           <button
