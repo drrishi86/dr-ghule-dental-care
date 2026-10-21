@@ -2001,8 +2001,9 @@ function WorkdoneClientOnly() {
                 </button>
               </div>
             </div>
+
             <div className="p-5 space-y-4 overflow-y-auto font-sans text-xs bg-slate-50/30">
-              {/* Clean Patient Header (Avatar Removed) */}
+              {/* Clean Patient Profile Header (No Avatar) */}
               <div className="p-3 bg-gradient-to-r from-indigo-50/50 to-white border border-indigo-100 rounded-xl shadow-2xs">
                 <span className="flex items-center gap-1 text-[10px] uppercase font-bold text-indigo-400 block mb-0.5 tracking-wider">
                   <Lock className="size-3" /> Locked Patient Profile
@@ -2015,6 +2016,7 @@ function WorkdoneClientOnly() {
                 </div>
               </div>
 
+              {/* Top Controls: HD Shade Map Studio & Add Unit */}
               <div className="flex items-center justify-between pb-2 border-b border-slate-200">
                 <span className="font-extrabold text-slate-700 uppercase tracking-wider text-[11px]">
                   Restorations ({labOrderRows.length})
@@ -2039,13 +2041,17 @@ function WorkdoneClientOnly() {
                 </div>
               </div>
 
+              {/* Restorations Units List */}
               <div className="space-y-4">
                 {labOrderRows.map((row, idx) => {
                   const customShades = shadeListMaster.filter(s => !VITA_CLASSIC.includes(s) && !VITA_3D_MASTER.includes(s));
+                  const isMultiTooth = (row.toothNo || "").includes(",") || (row.toothNo || "").includes("-") || (row.toothNo || "").trim().length > 2;
+
                   return (
                     <div key={row._tempId} className="p-4 bg-white border border-slate-200 shadow-sm rounded-2xl space-y-3 relative">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <div className="flex items-center gap-3">
+                      {/* Unit Header with Bridge & Splint Toggles */}
+                      <div className="flex items-center justify-between pb-2 border-b border-slate-100 flex-wrap gap-2">
+                        <div className="flex items-center gap-3 flex-wrap">
                           <span className="font-bold text-slate-800 text-[11px] uppercase">
                             Unit #{idx + 1}
                           </span>
@@ -2058,8 +2064,9 @@ function WorkdoneClientOnly() {
                             />
                             Multi-Unit Bridge
                           </label>
-                          {/* एकापेक्षा जास्त दात असल्यास थेट स्वच्छ टॉगल बटन्स */}
-                          {((row.toothNo || "").includes(",") || (row.toothNo || "").includes("-") || (row.toothNo || "").trim().length > 2) && (
+
+                          {/* Splinted vs Separate Compulsory Toggle */}
+                          {isMultiTooth && (
                             <div className="flex items-center gap-1 bg-amber-50 border border-amber-300 p-1 rounded-lg">
                               <span className="text-[10px] font-extrabold text-amber-900 uppercase">
                                 Units Joint: *
@@ -2089,6 +2096,7 @@ function WorkdoneClientOnly() {
                             </div>
                           )}
                         </div>
+
                         {labOrderRows.length > 1 && (
                           <button
                             type="button"
@@ -2100,7 +2108,7 @@ function WorkdoneClientOnly() {
                         )}
                       </div>
 
-                      {/* 1. वरची ओळ: Tooth, Lab Partner आणि Prosthesis Type */}
+                      {/* Row 1: Tooth, Laboratory, Prosthesis Type */}
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                         <div className="sm:col-span-3">
                           <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tooth / Site # *</label>
@@ -2194,7 +2202,7 @@ function WorkdoneClientOnly() {
                         </div>
                       </div>
 
-                      {/* 2. मुख्य हॉरिझॉन्टल लाईन: VITA Shade, Stage (Editable/Addable), Dispatch आणि Due */}
+                      {/* Row 2: VITA Shade, Stage, Dispatch, Due */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
                         <div>
                           <div className="flex items-center justify-between mb-1">
@@ -2239,14 +2247,13 @@ function WorkdoneClientOnly() {
                           </div>
                         </div>
 
-                        {/* Stage Column with Easy Edit/Add Provision */}
                         <div>
                           <div className="flex items-center justify-between mb-1">
                             <label className="text-[10px] font-bold uppercase text-indigo-900">Stage *</label>
                             <button
                               type="button"
                               onClick={() => {
-                                const val = prompt("Enter new Custom Stage to add (उदा. Wax Try-in / Framework):");
+                                const val = prompt("Enter new Custom Stage to add (उदा. Wax Try-in):");
                                 if (val) handleAddCustomStage(row._tempId, val);
                               }}
                               className="text-[9px] text-indigo-600 font-extrabold hover:underline cursor-pointer"
@@ -2301,7 +2308,7 @@ function WorkdoneClientOnly() {
                         </div>
                       </div>
 
-                      {/* 3. खाली आणलेली हॉरिझॉन्टल 'Instructions & Presets' पट्टी (एका नजरेत दिसणारी) */}
+                      {/* Row 3: Horizontal Instructions & Presets */}
                       <div className="pt-2 border-t border-slate-100 space-y-2">
                         <div className="flex items-center justify-between">
                           <label className="block text-[10px] font-extrabold uppercase text-slate-700 tracking-wider">
@@ -2319,7 +2326,6 @@ function WorkdoneClientOnly() {
                           </button>
                         </div>
                         
-                        {/* Horizontal Pill Row */}
                         <div className="flex flex-wrap gap-1.5 p-2 bg-slate-50/80 rounded-xl border border-slate-200">
                           {labInstructionsList.map((inst) => {
                             const isSelected = (row.labNotes || "").includes(inst);
@@ -2368,323 +2374,9 @@ function WorkdoneClientOnly() {
                   );
                 })}
               </div>
-              <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                <span className="font-extrabold text-slate-700 uppercase tracking-wider text-[11px]">
-                  Restorations ({labOrderRows.length})
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsShadeMapModalOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-bold border border-amber-200 hover:bg-amber-100 shadow-2xs cursor-pointer"
-                  >
-                    <ImageIcon className="size-3.5 text-amber-500" />
-                    HD Shade Map Studio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleAddLabRow}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 hover:bg-indigo-100 shadow-2xs cursor-pointer"
-                  >
-                    <Plus className="size-3.5" />
-                    Add Unit / Tooth
-                  </button>
-                </div>
-              </div>
-              <div className="space-y-3">
-                {labOrderRows.map((row, idx) => {
-                  const customShades = shadeListMaster.filter(s => !VITA_CLASSIC.includes(s) && !VITA_3D_MASTER.includes(s));
-                  return (
-                    <div key={row._tempId} className="p-3 bg-white border border-slate-200 shadow-sm rounded-xl space-y-3 relative">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                        <div className="flex items-center gap-3">
-                          <span className="font-bold text-slate-800 text-[11px] uppercase">
-                            Unit #{idx + 1}
-                          </span>
-                          <label className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-indigo-700 bg-indigo-50 px-2 py-1 rounded-md border border-indigo-100">
-                            <input
-                              type="checkbox"
-                              checked={row.isBridge}
-                              onChange={(e) => handleUpdateLabRow(row._tempId, "isBridge", e.target.checked)}
-                              className="accent-indigo-600 size-3"
-                            />
-                            Multi-Unit Bridge
-                          </label>
-                        </div>
-                        {labOrderRows.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveLabRow(row._tempId)}
-                            className="text-rose-500 hover:text-rose-700 p-1 bg-rose-50 rounded-md cursor-pointer"
-                          >
-                            <X className="size-3.5" />
-                          </button>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                        <div className="space-y-2.5 col-span-1">
-                          <div>
-                            <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Tooth / Site # *</label>
-                            <div className="flex items-center gap-1.5">
-                              <input
-                                type="text"
-                                placeholder="e.g. 16, 21-22"
-                                value={row.toothNo}
-                                onChange={(e) => handleUpdateLabRow(row._tempId, "toothNo", e.target.value)}
-                                className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-mono font-bold outline-none focus:border-indigo-600 shadow-2xs"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setLabOrderToothTarget(row._tempId)}
-                                title="Arch Selector"
-                                className="p-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 cursor-pointer shadow-2xs shrink-0"
-                              >
-                                <Grid className="size-3.5 text-indigo-600" />
-                              </button>
-                            </div>
-                          </div>
-                          <div>
-                            <div className="flex items-center justify-between mb-1">
-                              <label className="text-[10px] font-bold uppercase text-amber-900">VITA / Tooth Shade *</label>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const val = prompt("Enter new Custom Shade:");
-                                  if (val) handleAddCustomShade(val);
-                                }}
-                                className="text-[9px] text-amber-600 font-bold hover:underline cursor-pointer"
-                              >
-                                + New
-                              </button>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <select
-                                value={row.selectedShade}
-                                onChange={(e) => handleUpdateLabRow(row._tempId, "selectedShade", e.target.value)}
-                                className="w-full rounded-lg border border-amber-300 bg-amber-50/30 px-2 py-1.5 text-xs font-mono font-bold outline-none text-amber-900 shadow-2xs"
-                              >
-                                <optgroup label="VITA Classic">
-                                  {VITA_CLASSIC.map((sh) => <option key={sh} value={sh}>{sh}</option>)}
-                                </optgroup>
-                                <optgroup label="VITA 3D Master">
-                                  {VITA_3D_MASTER.map((sh) => <option key={sh} value={sh}>{sh}</option>)}
-                                </optgroup>
-                                {customShades.length > 0 && (
-                                  <optgroup label="Custom Shades">
-                                    {customShades.map((sh) => <option key={sh} value={sh}>{sh}</option>)}
-                                  </optgroup>
-                                )}
-                              </select>
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveCustomShade(row.selectedShade)}
-                                title="Remove custom shade"
-                                className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg border border-amber-200 cursor-pointer bg-white"
-                              >
-                                <X className="size-3" />
-                              </button>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="space-y-2.5 col-span-1 md:col-span-2">
-                          <div className="grid grid-cols-2 gap-3">
-                            <div>
-                              <div className="flex items-center justify-between mb-1">
-                                <label className="text-[10px] font-bold uppercase text-slate-700">Dental Laboratory *</label>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const val = prompt("Enter new Dental Laboratory partner to save:");
-                                    if (val) handleAddCustomLab(val);
-                                  }}
-                                  className="text-[9px] text-indigo-600 font-bold hover:underline cursor-pointer"
-                                >
-                                  + New
-                                </button>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <select
-                                  value={row.selectedLabName}
-                                  onChange={(e) => handleUpdateLabRow(row._tempId, "selectedLabName", e.target.value)}
-                                  className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
-                                >
-                                  {labListMaster.map((lab) => (
-                                    <option key={lab} value={lab}>{lab}</option>
-                                  ))}
-                                </select>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveCustomLab(row.selectedLabName)}
-                                  title="Remove lab"
-                                  className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg border border-slate-200 cursor-pointer bg-white"
-                                >
-                                  <X className="size-3" />
-                                </button>
-                              </div>
-                            </div>
-                            <div>
-                              <div className="flex items-center justify-between mb-1">
-                                <label className="text-[10px] font-bold uppercase text-slate-700">Prosthesis Type *</label>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const val = prompt("Enter new Prosthesis Type to save:");
-                                    if (val) handleAddCustomProsthesis(val);
-                                  }}
-                                  className="text-[9px] text-indigo-600 font-bold hover:underline cursor-pointer"
-                                >
-                                  + New
-                                </button>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <select
-                                  value={row.selectedProsthesis}
-                                  onChange={(e) => handleUpdateLabRow(row._tempId, "selectedProsthesis", e.target.value)}
-                                  className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold outline-none focus:border-indigo-600 shadow-2xs"
-                                >
-                                  {prosthListMaster.map((pr) => (
-                                    <option key={pr} value={pr}>{pr}</option>
-                                  ))}
-                                </select>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveCustomProsthesis(row.selectedProsthesis)}
-                                  title="Remove type"
-                                  className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg border border-slate-200 cursor-pointer bg-white"
-                                >
-                                  <X className="size-3" />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-3 gap-3">
-                            <div>
-                              <div className="flex items-center justify-between mb-1">
-                                <label className="text-[10px] font-bold uppercase text-slate-500">Stage</label>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    const val = prompt("Enter new Custom Stage:");
-                                    if (val) handleAddCustomStage(row._tempId, val);
-                                  }}
-                                  className="text-[9px] text-indigo-600 font-bold hover:underline cursor-pointer"
-                                >
-                                  + Custom
-                                </button>
-                              </div>
-                              <div className="flex items-center gap-1">
-                                <select
-                                  value={row.labStatus}
-                                  onChange={(e) => handleUpdateLabRow(row._tempId, "labStatus", e.target.value)}
-                                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
-                                >
-                                  {initialStagesList.map((st) => (
-                                    <option key={st} value={st}>{st}</option>
-                                  ))}
-                                </select>
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveCustomStage(row.labStatus)}
-                                  title="Remove stage"
-                                  className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg border border-slate-200 cursor-pointer bg-white"
-                                >
-                                  <X className="size-3" />
-                                </button>
-                              </div>
-                            </div>
-                            <div>
-                              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Dispatch</label>
-                              <input
-                                type="date"
-                                min={todayIso}
-                                value={row.labDispatchDate}
-                                onChange={(e) => handleUpdateLabRow(row._tempId, "labDispatchDate", e.target.value)}
-                                className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[10px] font-mono outline-none focus:border-indigo-600 shadow-2xs"
-                              />
-                            </div>
-                            <div>
-                              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Due</label>
-                              <input
-                                type="date"
-                                min={row.labDispatchDate || todayIso}
-                                value={row.labExpectedDate}
-                                onChange={(e) => handleUpdateLabRow(row._tempId, "labExpectedDate", e.target.value)}
-                                className="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[10px] font-mono font-bold text-indigo-700 outline-none focus:border-indigo-600 shadow-2xs"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                        <div className="space-y-2.5 col-span-1">
-                          <div>
-                            <div className="flex items-center justify-between mb-1.5">
-                              <label className="block text-[10px] font-bold uppercase text-slate-700">
-                                Instructions &amp; Presets (Click to Add/Remove):
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const val = prompt("Enter new custom lab instruction preset:");
-                                  if (val) handleAddCustomInstruction(val);
-                                }}
-                                className="text-[10px] font-extrabold text-indigo-600 hover:underline cursor-pointer"
-                              >
-                                + Add Preset
-                              </button>
-                            </div>
-                            
-                            {/* Toggleable Pills with Visual Color Change (Endo Style) */}
-                            <div className="flex flex-wrap gap-1.5 mb-2 max-h-24 overflow-y-auto p-1.5 bg-slate-50 rounded-xl border border-slate-200">
-                              {labInstructionsList.map((inst) => {
-                                const isSelected = (row.labNotes || "").includes(inst);
-                                return (
-                                  <button
-                                    key={inst}
-                                    type="button"
-                                    onClick={() => {
-                                      const currentNotes = (row.labNotes || "").split(", ").map(s => s.trim()).filter(Boolean);
-                                      let updated: string[];
-                                      if (currentNotes.includes(inst)) {
-                                        updated = currentNotes.filter(s => s !== inst);
-                                      } else {
-                                        updated = [...currentNotes, inst];
-                                      }
-                                      handleUpdateLabRow(row._tempId, "labNotes", updated.join(", "));
-                                    }}
-                                    onContextMenu={(e) => {
-                                      e.preventDefault();
-                                      if (confirm(`Do you want to permanently delete preset "${inst}" from list?`)) {
-                                        handleRemoveCustomInstruction(inst);
-                                      }
-                                    }}
-                                    title="Click to toggle note in box | Right-click to delete preset"
-                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition shadow-2xs flex items-center gap-1 cursor-pointer ${
-                                      isSelected
-                                        ? "bg-indigo-600 text-white border border-indigo-700 ring-2 ring-indigo-300"
-                                        : "bg-white text-slate-700 border border-slate-200 hover:bg-indigo-50 hover:text-indigo-900"
-                                    }`}
-                                  >
-                                    <span>{isSelected ? "✓" : "+"}</span>
-                                    <span>{inst}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                            
-                            <textarea
-                              placeholder="Instructions auto-populate here on clicking above pills, or type custom notes..."
-                              value={row.labNotes}
-                              onChange={(e) => handleUpdateLabRow(row._tempId, "labNotes", e.target.value)}
-                              className="w-full rounded-xl border border-slate-300 bg-white p-2.5 text-[11px] outline-none focus:border-indigo-600 shadow-inner font-medium resize-y min-h-[70px]"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
             </div>
-            {/* Footer Actions */}
+
+            {/* Footer Buttons */}
             <div className="flex justify-end gap-2.5 bg-slate-50 px-5 py-4 border-t border-slate-200 shrink-0">
               <button
                 type="button"
