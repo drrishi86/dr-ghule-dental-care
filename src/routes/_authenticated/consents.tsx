@@ -77,7 +77,7 @@ async function generateSignedPdfUrl(
   const { width } = targetPage.getSize();
 
   // १. डॉक्टर स्वाक्षरी (डावीकडे - x: ~60)
-  if (signatures.doctor) {
+  if (signatures.doctor && signatures.doctor.startsWith("data:image")) {
     try {
       const docImg = await pdfDoc.embedPng(signatures.doctor);
       targetPage.drawImage(docImg, {
@@ -1031,6 +1031,9 @@ export function ConsentsPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    if (embeddedPdfUrl && embeddedPdfUrl.startsWith("blob:")) {
+                      URL.revokeObjectURL(embeddedPdfUrl);
+                    }
                     setViewingConsent(null);
                     setEmbeddedPdfUrl(null);
                   }}
