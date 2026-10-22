@@ -62,7 +62,7 @@ export interface StaffMember {
 
 const EXPENSES_STORAGE_KEY = "clinic_expenses_data";
 const STAFF_STORAGE_KEY = "clinic_staff_directory";
-
+const RECEIPTS_STORAGE_KEY = "clinic_receipts_data";
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December"
@@ -311,6 +311,38 @@ export function ExpensesView() {
   const totalSettled = filteredExpenses
     .filter((e) => e.status !== "Due")
     .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+  // Billing ➔ Expenses Day-End Cash Draw Calculator
+  const todaySlash = new Date().toLocaleDateString("en-IN");
+  const todayHyphen = new Date().toLocaleDateString("en-GB");
+
+  const todayCashCollected = (() => {
+    try {
+      const rawRecs = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      const recs: any[] = rawRecs ? JSON.parse(rawRecs) : [];
+      return recs
+        .filter((r) => {
+          const rDate = String(r.date || "").trim();
+          const isToday = rDate === todaySlash || rDate === todayHyphen;
+          const isCash = String(r.modeOfPayment || r.mode_of_payment || r.paymentMode || "").toLowerCase() === "cash";
+          return isToday && isCash;
+        })
+        .reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    } catch {
+      return 0;
+    }
+  })();
+
+  const todayCashSpent = expenses
+    .filter((e) => {
+      const eDate = String(e.date || "").trim();
+      const isToday = eDate === todaySlash || eDate === todayHyphen;
+      const isCash = String(e.paymentMode || "").toLowerCase() === "cash";
+      return isToday && isCash && e.status !== "Due";
+    })
+    .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+  const netCashInHandToday = Math.max(0, todayCashCollected - todayCashSpent);
 
   const getStaffAdvanceForMonth = (staffName: string, monthName: string) => {
     return expenses
@@ -628,6 +660,39 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
               </button>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* DAY-END CASH DRAWER SUMMARY (LIVE CASH-IN-HAND COUNTER) */}
+      <div className="bg-gradient-to-r from-emerald-900 via-teal-900 to-slate-900 text-white p-4.5 rounded-3xl shadow-xl border border-emerald-700/50 flex flex-col sm:flex-row items-center justify-between gap-4 no-print">
+        <div className="flex items-center gap-3.5">
+          <div className="size-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-400/30 shadow-inner">
+            <BadgeIndianRupee className="size-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                Today&apos;s Physical Cash Counter (गल्ला शिल्लक)
+              </span>
+              <span className="inline-block size-2 rounded-full bg-emerald-400 animate-pulse" />
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-white mt-0.5">
+              ₹{netCashInHandToday.toLocaleString("en-IN")}
+            </h2>
+            <p className="text-[10px] text-emerald-200/80 font-medium">
+              Net In-Hand Cash to be tallied at clinic closing
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3 w-full sm:w-auto justify-end border-t sm:border-t-0 border-emerald-800/80 pt-3 sm:pt-0">
+          <div className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-right font-mono">
+            <span className="text-[9px] text-emerald-200 block font-bold uppercase">Cash In (आज जमा):</span>
+            <span className="text-xs font-black text-emerald-300">+₹{todayCashCollected.toLocaleString("en-IN")}</span>
+          </div>
+          <div className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/15 text-right font-mono">
+            <span className="text-[9px] text-rose-200 block font-bold uppercase">Cash Out (आज खर्च):</span>
+            <span className="text-xs font-black text-rose-300">-₹{todayCashSpent.toLocaleString("en-IN")}</span>
+          </div>
         </div>
       </div>
 

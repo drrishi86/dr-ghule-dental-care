@@ -569,9 +569,12 @@ function WorkdoneClientOnly() {
     }
   }, [loading]);
 
+  const [structuredPlannedProcs, setStructuredPlannedProcs] = useState<{ id: string; name: string; tooth: string; status: string; planId: string }[]>([]);
+
   const loadPlannedProceduresForPatient = (patId: string) => {
     if (!patId) {
       setPlannedProcedures([]);
+      setStructuredPlannedProcs([]);
       return;
     }
     try {
@@ -580,20 +583,43 @@ function WorkdoneClientOnly() {
       const plans = JSON.parse(savedPlans);
       if (!Array.isArray(plans)) return;
       const patientPlans = plans.filter((p: any) => String(p.patient_id || p.patientId) === String(patId));
-      const procs: string[] = [];
+      const procsList: { id: string; name: string; tooth: string; status: string; planId: string }[] = [];
+      const labelStrings: string[] = [];
+
       patientPlans.forEach((plan: any) => {
-        if (Array.isArray(plan.procedures)) {
-          plan.procedures.forEach((pr: any) => {
-            const name = pr.procedure || pr.procedureName;
-            const t = pr.toothNo || pr.tooth;
-            if (name) procs.push(`${name}${t ? ` (Tooth #${t})` : ""}`);
+        let procsArray = plan.procedures;
+        if (!Array.isArray(procsArray) && Array.isArray(plan.items)) procsArray = plan.items;
+        if (!Array.isArray(procsArray) && Array.isArray(plan.patientPreferredProcedures)) procsArray = plan.patientPreferredProcedures;
+
+        if (Array.isArray(procsArray)) {
+          procsArray.forEach((pr: any, pIdx: number) => {
+            const name = pr.procedure || pr.procedureName || pr.treatmentName || "Dental Procedure";
+            const tooth = String(pr.toothNo || pr.tooth || "").trim();
+            const status = pr.status || "Pending";
+            const id = pr.id || `pl_pr_${plan.id}_${pIdx}`;
+            
+            procsList.push({ id, name, tooth, status, planId: String(plan.id) });
+            labelStrings.push(`${name}${tooth ? ` (#${tooth})` : ""}`);
           });
         }
       });
-      setPlannedProcedures(Array.from(new Set(procs)));
+
+      setStructuredPlannedProcs(procsList);
+      setPlannedProcedures(Array.from(new Set(labelStrings)));
     } catch (e) {
       console.error("Error loading planned procedures:", e);
     }
+  };
+
+  const handleApplyPlannedProcedure = (planned: { id: string; name: string; tooth: string }) => {
+    setWorkLogRows((prevRows) => {
+      if (prevRows.length === 0) return prevRows;
+      const targetRow = prevRows[0];
+      const currentDesc = targetRow.procedureDone ? `${targetRow.procedureDone}\n• ${planned.name}` : planned.name;
+      const mergedTooth = targetRow.toothNo ? (planned.tooth && !targetRow.toothNo.includes(planned.tooth) ? `${targetRow.toothNo}, ${planned.tooth}` : targetRow.toothNo) : planned.tooth;
+
+      return prevRows.map((r, idx) => idx === 0 ? { ...r, toothNo: mergedTooth, procedureDone: currentDesc } : r);
+    });
   };
 
   const applyWorkdoneProtocol = (protocol: typeof WORKDONE_PROTOCOLS[0]) => {
@@ -2820,19 +2846,27 @@ function WorkdoneClientOnly() {
                   {prot.name}
                 </button>
               ))}
-              {plannedProcedures.map((proc, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => {
-                    const targetRowId = workLogRows[0]?.id;
-                    if (targetRowId) handleUpdateRow(targetRowId, "procedureDone", proc);
-                  }}
-                  className="px-2.5 py-1 rounded-lg border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 font-bold text-[10px] whitespace-nowrap cursor-pointer shadow-2xs"
-                >
-                  + {proc}
-                </button>
-              ))}
+              {structuredPlannedProcs.length > 0 && (
+                <div className="flex items-center gap-1.5 pl-2 border-l border-slate-200">
+                  <span className="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider shrink-0">📋 Planned:</span>
+                  {structuredPlannedProcs.map((item, idx) => (
+                    <button
+                      key={item.id || idx}
+                      type="button"
+                      onClick={() => handleApplyPlannedProcedure(item)}
+                      title={`Click to auto-fill ${item.name} into workdone`}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[10px] whitespace-nowrap cursor-pointer shadow-2xs transition flex items-center gap-1 border ${
+                        item.status === "Done" || item.status === "Completed"
+                          ? "bg-slate-100 text-slate-500 border-slate-200 line-through"
+                          : "bg-emerald-50 text-emerald-800 border-emerald-300 hover:bg-emerald-100 ring-1 ring-emerald-200"
+                      }`}
+                    >
+                      <span>+ {item.name}</span>
+                      {item.tooth ? <span className="font-mono text-emerald-950 font-black">#{item.tooth}</span> : null}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* MAXIMIZED MAIN OPERATIVE ENTRIES WORKSPACE */}
