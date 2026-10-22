@@ -1121,11 +1121,7 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
     const localPatients = getLocalPatients();
     const localMap = new Map(localPatients.map(p => [p.id, p]));
-    const { data, error } = await supabase
-      .from("patients")
-      .select("id, registration_id, name, age, gender, mobile, address, medical_history, outstanding_balance, total_paid, created_at, referred_by, doctor_name, is_complimentary, consultation_fee, iopa_count, iopa_charges, treatment_charges, total_charges, dob, weight, follow_up_date, follow_up_status, follow_up_visited, follow_up_notes")
-      .order("created_at", { ascending: false })
-      .limit(1000);
+    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false }).limit(1000);
     if (!error && data) {
       const formatted: Patient[] = data.map((d: any) => {
         const localP = localMap.get(d.id) || {} as Partial<Patient>;
@@ -2866,61 +2862,59 @@ export function formatEpisodeDisplayName(episode: EpisodeRecord | null | undefin
   return rawName.substring(0, 32);
 }
 // =========================================================
-// SUPABASE REALTIME 2-WAY AUTO-SYNC ENGINE
+// SUPABASE REALTIME 2-WAY AUTO-SYNC ENGINE (CRASH-PROOF)
 // =========================================================
+let activeRealtimeChannel: any = null;
+
 export function initializeClinicRealtimeSync(onUpdateCallback?: (table: string) => void) {
   if (typeof window === "undefined" || !supabase) return () => {};
 
-  const channel = supabase
-    .channel("clinic-realtime-vault")
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "patients" },
-      async () => {
-        await syncPatientsFromCloud();
-        window.dispatchEvent(new Event("clinic_patients_updated"));
-        if (onUpdateCallback) onUpdateCallback("patients");
-      }
-    )
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "bills" },
-      async () => {
-        await syncBillsFromCloud();
-        window.dispatchEvent(new Event("clinic_bills_updated"));
-        if (onUpdateCallback) onUpdateCallback("bills");
-      }
-    )
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "receipts" },
-      async () => {
-        await syncReceiptsFromCloud();
-        window.dispatchEvent(new Event("clinic_receipts_updated"));
-        if (onUpdateCallback) onUpdateCallback("receipts");
-      }
-    )
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "appointments" },
-      async () => {
-        await syncAppointmentsFromCloud();
-        window.dispatchEvent(new Event("clinic_appointments_updated"));
-        if (onUpdateCallback) onUpdateCallback("appointments");
-      }
-    )
-    .on(
-      "postgres_changes",
-      { event: "*", schema: "public", table: "workdone" },
-      async () => {
-        await syncWorkdoneFromCloud();
-        window.dispatchEvent(new Event("clinic_workdone_updated"));
-        if (onUpdateCallback) onUpdateCallback("workdone");
-      }
-    )
-    .subscribe();
+  if (activeRealtimeChannel) {
+    try {
+      supabase.removeChannel(activeRealtimeChannel);
+    } catch {}
+    activeRealtimeChannel = null;
+  }
+
+  const channelId = `clinic-realtime-${Date.now()}`;
+  const channel = supabase.channel(channelId);
+
+  channel
+    .on("postgres_changes", { event: "*", schema: "public", table: "patients" }, async () => {
+      await syncPatientsFromCloud();
+      window.dispatchEvent(new Event("clinic_patients_updated"));
+      if (onUpdateCallback) onUpdateCallback("patients");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "bills" }, async () => {
+      await syncBillsFromCloud();
+      window.dispatchEvent(new Event("clinic_bills_updated"));
+      if (onUpdateCallback) onUpdateCallback("bills");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "receipts" }, async () => {
+      await syncReceiptsFromCloud();
+      window.dispatchEvent(new Event("clinic_receipts_updated"));
+      if (onUpdateCallback) onUpdateCallback("receipts");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "appointments" }, async () => {
+      await syncAppointmentsFromCloud();
+      window.dispatchEvent(new Event("clinic_appointments_updated"));
+      if (onUpdateCallback) onUpdateCallback("appointments");
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "workdone" }, async () => {
+      await syncWorkdoneFromCloud();
+      window.dispatchEvent(new Event("clinic_workdone_updated"));
+      if (onUpdateCallback) onUpdateCallback("workdone");
+    });
+
+  channel.subscribe();
+  activeRealtimeChannel = channel;
 
   return () => {
-    supabase.removeChannel(channel);
+    if (activeRealtimeChannel) {
+      try {
+        supabase.removeChannel(activeRealtimeChannel);
+      } catch {}
+      activeRealtimeChannel = null;
+    }
   };
 }
