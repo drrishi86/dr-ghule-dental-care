@@ -388,7 +388,8 @@ export function CompleteReportPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-5 py-3.5 min-w-[250px]">Patient Profile</th>
+                <th className="px-3.5 py-3.5 w-12 text-center">Sr. No.</th>
+                <th className="px-5 py-3.5 min-w-[260px]">Patient Profile</th>
                 <th className="px-4 py-3.5 w-48 text-center">Clinical Archives</th>
                 <th className="px-4 py-3.5 text-right w-32">Balance Due</th>
                 <th className="px-5 py-3.5 text-right w-44">Actions</th>
@@ -408,21 +409,45 @@ export function CompleteReportPage() {
                   </td>
                 </tr>
               ) : (
-                filteredPatients.map((p) => {
+                filteredPatients.map((p, index) => {
                   const patExams = clinicalRecords.filter((r) => String(r.patientId) === String(p.id));
                   const patReps = reports.filter((r) => String(r.patientId) === String(p.id));
+                  const regDateFormatted = p.createdAt
+                    ? new Date(p.createdAt).toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : "—";
+
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      {/* 1st Column: Sr. No. */}
+                      <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400 text-xs">
+                        {index + 1}
+                      </td>
+
+                      {/* 2nd Column: Patient Profile (Avatar Removed, One below the other) */}
                       <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="size-8 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-100/70 text-blue-700 font-bold flex items-center justify-center shrink-0 border border-blue-200/60 shadow-2xs">
-                            {(p.name || "P").charAt(0).toUpperCase()}
+                        <div className="space-y-1">
+                          <div className="font-extrabold text-slate-900 text-sm leading-tight">
+                            {p.name}
                           </div>
-                          <div>
-                            <div className="font-extrabold text-slate-900">{p.name}</div>
-                            <div className="text-[10px] font-mono text-slate-500 font-semibold mt-0.5">
-                              ID: <span className="text-blue-600">{p.registrationId}</span> · {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""} · 📞 {p.mobile}
-                            </div>
+                          <div className="text-[11px] text-slate-600 font-medium">
+                            {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
+                          </div>
+                          <div className="text-[11px] font-mono font-semibold text-slate-700 flex items-center gap-1">
+                            <Phone className="size-3 text-slate-400" />
+                            {p.mobile || "—"}
+                          </div>
+                          <div className="pt-0.5">
+                            <span className="inline-block font-mono text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded shadow-2xs">
+                              ID: {p.registrationId || "—"}
+                            </span>
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500 font-semibold pt-0.5 flex items-center gap-1">
+                            <Clock className="size-3 text-slate-400" />
+                            <span>Date of Registration: {regDateFormatted}</span>
                           </div>
                         </div>
                       </td>

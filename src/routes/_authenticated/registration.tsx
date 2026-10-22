@@ -1049,9 +1049,10 @@ export function RegistrationPage() {
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200 bg-slate-50 text-slate-600 uppercase text-[10px] font-bold tracking-wider">
               <tr>
-                <th className="px-3 py-3 w-10 text-center">#</th>
-                <th className="px-4 py-3 min-w-[260px]">Patient Profile</th>
-                <th className="px-4 py-3 min-w-[170px]">Billing & Dues</th>
+                <th className="px-3 py-3 w-10 text-center">Sr. No.</th>
+                <th className="px-4 py-3 min-w-[240px]">Patient Profile</th>
+                <th className="px-4 py-3 min-w-[160px]">Referred By</th>
+                <th className="px-4 py-3 min-w-[160px]">Billing & Dues</th>
                 <th className="px-5 py-3 text-right min-w-[120px]">Actions</th>
               </tr>
             </thead>
@@ -1088,76 +1089,72 @@ export function RegistrationPage() {
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      {/* 1st Column: Sr. No. */}
                       <td className="px-3 py-3 text-center font-mono font-bold text-slate-400 text-[11px]">
                         {index + 1}
                       </td>
+
+                      {/* 2nd Column: Patient Profile (Name, Age & Gender, Mobile, Reg ID, Reg Date one below the other) */}
                       <td className="px-4 py-3">
                         <div className="space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => setViewingPatientProfile(p)}
-                              title="Click to view full Patient Profile Dossier"
-                              className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-xs sm:text-sm leading-tight hover:underline"
-                            >
-                              {p.name}
-                            </button>
-                            <span className="text-[11px] text-slate-500 font-medium">
-                              ({p.age ? `${p.age}y` : ""} {p.gender ? `· ${p.gender.charAt(0)}` : ""})
-                            </span>
+                          <button
+                            type="button"
+                            onClick={() => setViewingPatientProfile(p)}
+                            title="Click to view full Patient Profile Dossier"
+                            className="text-left font-extrabold text-slate-900 hover:text-blue-600 transition-colors cursor-pointer text-xs sm:text-sm leading-tight hover:underline block"
+                          >
+                            {p.name}
+                          </button>
+                          <div className="text-[11px] text-slate-600 font-medium">
+                            {p.age ? `${p.age} yrs` : ""} {p.gender ? `· ${p.gender}` : ""}
                           </div>
-
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] text-slate-600 font-medium">
-                            {p.mobile && (
-                              <span className="font-mono font-semibold flex items-center gap-1 text-slate-700">
-                                <Phone className="size-2.5 text-slate-400" />
-                                {p.mobile}
-                              </span>
-                            )}
-                            <span className="font-mono text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-1.5 py-0.2 rounded shadow-2xs">
+                          <div className="text-[11px] font-mono font-semibold text-slate-700 flex items-center gap-1">
+                            <Phone className="size-3 text-slate-400" />
+                            {p.mobile || "—"}
+                          </div>
+                          <div className="pt-0.5">
+                            <span className="inline-block font-mono text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200/80 px-2 py-0.5 rounded shadow-2xs">
                               ID: {officialRegNo}
                             </span>
                           </div>
-
-                          <div className="flex flex-wrap items-center gap-2 text-[10px] text-slate-500 pt-0.5">
-                            <span className="flex items-center gap-1 text-slate-400">
-                              <Calendar className="size-2.5" />
-                              <span>Adm: {regDateFormatted}</span>
-                            </span>
-                            {(p as any).followUpDate && (
-                              <span className="font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.2 rounded flex items-center gap-1">
-                                <CalendarCheck className="size-2.5 text-indigo-600" />
-                                <span>Next: {(p as any).followUpDate}</span>
-                              </span>
-                            )}
-                            {regTime && (
-                              <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded">
-                                WA: {regTime}
-                              </span>
-                            )}
+                          <div className="text-[10px] font-mono text-slate-500 font-semibold pt-0.5 flex items-center gap-1">
+                            <Calendar className="size-3 text-slate-400" />
+                            <span>Date of Registration: {regDateFormatted}</span>
                           </div>
+                        </div>
+                      </td>
 
-                          {hasReferrer && (
-                            <div className="pt-0.5 flex items-center gap-1.5 flex-wrap">
-                              <span className="text-[9px] text-indigo-800 bg-indigo-50 border border-indigo-200 rounded px-1.5 py-0.2 font-bold">
-                                Ref: {refRole === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
+                      {/* 3rd Column: Referred By */}
+                      <td className="px-4 py-3 align-top">
+                        <div className="space-y-1 pt-1">
+                          {hasReferrer ? (
+                            <>
+                              <span className="inline-block text-[10px] text-indigo-900 bg-indigo-50 border border-indigo-200 rounded-md px-2 py-0.5 font-bold">
+                                {refRole === "Doctor" && !rawDocName.toLowerCase().startsWith("dr") ? "Dr. " : ""}{rawDocName}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() => handleSendReferralGratitudeWhatsApp(p, refRole, rawDocName)}
-                                className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-1.5 py-0.2 cursor-pointer shadow-2xs transition"
-                                title={`Send Referral Gratitude to ${rawDocName}`}
-                              >
-                                <WhatsAppIcon className="size-2.5" />
-                                <span>Send Gratitude</span>
-                              </button>
-                            </div>
+                              <div className="pt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSendReferralGratitudeWhatsApp(p, refRole, rawDocName)}
+                                  className="inline-flex items-center gap-1 text-[9px] font-black text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 rounded px-2 py-0.5 cursor-pointer shadow-2xs transition"
+                                  title={`Send Referral Gratitude to ${rawDocName}`}
+                                >
+                                  <WhatsAppIcon className="size-2.5" />
+                                  <span>Send Gratitude</span>
+                                </button>
+                              </div>
+                            </>
+                          ) : (
+                            <span className="text-[11px] text-slate-500 font-medium">
+                              {(p as any).referredBy || "Self"}
+                            </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3">
-                        <div className="space-y-1">
+                      {/* 4th Column: Billing & Dues */}
+                      <td className="px-4 py-3 align-top">
+                        <div className="space-y-1 pt-1">
                           <div className="font-mono text-xs">
                             <span className="text-[10px] text-slate-400 mr-1">Bill:</span>
                             <span className="font-bold text-slate-900">₹{totalChargesNum.toLocaleString("en-IN")}</span>
@@ -1180,7 +1177,8 @@ export function RegistrationPage() {
                         </div>
                       </td>
 
-                      <td className="px-5 py-3 text-right whitespace-nowrap">
+                      {/* 5th Column: Actions */}
+                      <td className="px-5 py-3 text-right whitespace-nowrap align-top">
                         <div className="inline-flex items-center gap-1.5 justify-end">
                           <ActionSuiteButtons
                             showModulesDropdown={true}

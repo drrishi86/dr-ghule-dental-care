@@ -213,33 +213,30 @@ export default function PatientDossierPage() {
 
       {selectedPatient ? (
         <>
-          {/* Patient Profile Header */}
+          {/* Patient Profile Header (Avatar Removed, One below the other) */}
           <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-3.5">
-              <div className="size-11 sm:size-12 rounded-2xl bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-700 font-black text-base shadow-2xs">
-                {selectedPatient.name?.slice(0, 2).toUpperCase()}
+            <div className="space-y-1">
+              <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
+                {selectedPatient.name}
+              </h2>
+              <div className="text-xs font-medium text-slate-600">
+                {selectedPatient.age ? `${selectedPatient.age} yrs` : ""} {selectedPatient.gender ? `· ${selectedPatient.gender}` : ""}
               </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                    {selectedPatient.name}
-                  </h2>
-                  <span className="bg-blue-50 text-blue-700 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-blue-100">
-                    {selectedPatient.registrationId}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 text-xs font-medium text-slate-500 mt-1 flex-wrap">
-                  <span>{selectedPatient.age} Yrs · {selectedPatient.gender}</span>
-                  <span className="flex items-center gap-1 font-mono text-slate-700 font-semibold">
-                    <Phone className="size-3 text-slate-400" /> {selectedPatient.mobile}
-                  </span>
-                  {selectedPatient.address && (
-                    <span className="flex items-center gap-1 text-slate-600">
-                      <MapPin className="size-3 text-slate-400" /> {selectedPatient.address}
-                    </span>
-                  )}
-                </div>
+              <div className="flex items-center gap-1.5 font-mono text-xs text-slate-700 font-semibold">
+                <Phone className="size-3.5 text-slate-400" />
+                <span>{selectedPatient.mobile || "No Mobile"}</span>
               </div>
+              <div className="pt-0.5">
+                <span className="inline-block bg-blue-50 text-blue-700 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-blue-100">
+                  ID: {selectedPatient.registrationId}
+                </span>
+              </div>
+              {selectedPatient.address && (
+                <div className="flex items-center gap-1 text-[11px] text-slate-500 pt-0.5">
+                  <MapPin className="size-3 text-slate-400" />
+                  <span>{selectedPatient.address}</span>
+                </div>
+              )}
             </div>
 
             <div className="flex items-center gap-4">
