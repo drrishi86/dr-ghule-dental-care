@@ -886,13 +886,17 @@ export function PrescriptionsPage() {
       localStorage.setItem("clinic_active_patient_id", patId);
     }
     setIsModalOpen(false);
-
     if (proceedToTreatmentPlan) {
       if (typeof window !== "undefined") {
+        localStorage.setItem("clinic_active_patient_id", patId);
+        if (currentEpisodeId) {
+          localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
+        }
         localStorage.setItem("clinic_auto_open_treatment_plan", "true");
       }
       navigate({ to: "/treatment-plan" });
       setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
       }, 60);
     }

@@ -1244,12 +1244,25 @@ function WorkdoneClientOnly() {
           console.error("Auto post-extraction scheduler error:", err);
         }
       }
-      setActivePatientId(patId); localStorage.setItem("clinic_active_patient_id", patId);
+      setActivePatientId(patId); 
+      localStorage.setItem("clinic_active_patient_id", patId);
+      if (safeEpId) {
+        setActiveEpisodeId(safeEpId);
+        localStorage.setItem("clinic_active_episode_id", safeEpId);
+      }
     }
     setIsModalOpen(false);
     if (proceedToBilling) {
-      if (patId) { setActivePatientId(patId); localStorage.setItem("clinic_active_patient_id", patId); }
+      if (patId) { 
+        setActivePatientId(patId); 
+        localStorage.setItem("clinic_active_patient_id", patId); 
+        localStorage.setItem("clinic_auto_open_billing", "true");
+      }
       navigate({ to: "/billing" });
+      setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
+        window.dispatchEvent(new Event("clinic_trigger_billing_modal"));
+      }, 60);
     }
   };
 
@@ -3990,8 +4003,10 @@ function WorkdoneClientOnly() {
             {/* Standardized Master ClinicLetterhead */}
             <ClinicLetterhead
               patient={{
-                name: viewingRecord.patientName,
-                registrationId: viewingRecord.registrationId,
+                name: (safePts.find((p) => String(p?.id) === String(viewingRecord.patientId)))?.name || viewingRecord.patientName,
+                registrationId: (safePts.find((p) => String(p?.id) === String(viewingRecord.patientId)))?.registrationId || viewingRecord.registrationId,
+                age: (safePts.find((p) => String(p?.id) === String(viewingRecord.patientId)))?.age,
+                gender: (safePts.find((p) => String(p?.id) === String(viewingRecord.patientId)))?.gender,
               }}
               issueDate={viewingRecord.date}
               episodeId={viewingRecord.episodeId}

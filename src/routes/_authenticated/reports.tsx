@@ -345,15 +345,17 @@ export function ReportsPage() {
     }
 
     setIsUploadModalOpen(false);
-
     if (proceedToPrescription) {
       if (typeof window !== "undefined") {
+        localStorage.setItem("clinic_active_patient_id", patId);
+        if (currentEpisodeId) localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
         localStorage.setItem("clinic_auto_open_prescription", "true");
       }
       navigate({ to: "/prescriptions" });
       setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_prescription_modal"));
-      }, 50);
+      }, 60);
     }
   };
 

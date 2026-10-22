@@ -19,14 +19,18 @@ export interface UserSession {
 export interface Patient {
   id: string;
   registrationId: string;
+  reg_number?: string;
+  patient_id?: string;
   name: string;
   age: string;
+  weight?: string | number;
   gender: string;
   mobile: string;
   address?: string;
   medicalHistory?: string;
   clinicalExamCount?: number;
   reportCount?: number;
+  totalVisits?: number;
   consultationFee?: number;
   iopaCount?: number;
   iopaCharges?: number;
@@ -38,6 +42,10 @@ export interface Patient {
   referredBy?: string;
   doctorName?: string;
   dob?: string;
+  followUpDate?: string;
+  followUpStatus?: string;
+  followUpVisited?: boolean;
+  followUpNotes?: string;
   createdAt?: string;
 }
 
@@ -315,7 +323,9 @@ export interface ConsultantDoctorProfile {
   name: string;
   specialty: string;
   mobile?: string;
+  payoutType?: "percentage" | "fixed";
   defaultSharePercent?: number;
+  fixedFee?: number;
 }
 
 export interface MasterMedicineRecord {
@@ -1136,6 +1146,11 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
           treatmentCharges: d.treatment_charges ?? localP.treatmentCharges ?? 0,
           totalCharges: d.total_charges ?? localP.totalCharges ?? 0,
           dob: d.dob || localP.dob || "",
+          weight: d.weight || (localP as any).weight || "",
+          followUpDate: d.follow_up_date || (localP as any).followUpDate || "",
+          followUpStatus: d.follow_up_status || (localP as any).followUpStatus || "",
+          followUpVisited: Boolean(d.follow_up_visited ?? (localP as any).followUpVisited ?? false),
+          followUpNotes: d.follow_up_notes || (localP as any).followUpNotes || "",
         };
       });
       const deduped = dedupeById(formatted);
@@ -1175,6 +1190,7 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
       treatment_charges: patient.treatmentCharges || 0,
       total_charges: patient.totalCharges || 0,
       dob: patient.dob || null,
+      weight: (patient as any).weight || null,
     };
     const { error } = await supabase.from("patients").upsert(payload);
     if (error && (error.code === 'PGRST204' || error?.message?.includes("column"))) {
@@ -2772,7 +2788,8 @@ export async function executeMasterFactoryReset(): Promise<{ success: boolean; m
       "clinic_receipts_data",
       "clinic_consents_data",
       "clinic_expenses_data",
-      "clinic_consultant_payouts",
+      "clinic_consultant_payouts_data",
+      "clinic_consultant_schedules_data",
       "clinic_active_patient_id",
       "clinic_active_episode_id",
       "clinic_active_charted_teeth",

@@ -738,17 +738,21 @@ export function RegistrationPage() {
     setIsRegisterModalOpen(false);
 
     if (targetRoute === "exam") {
+      localStorage.setItem("clinic_active_patient_id", patientRecord.id);
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
       setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_exam_modal"));
-      }, 50);
+      }, 60);
     } else if (targetRoute === "treatment_plan") {
+      localStorage.setItem("clinic_active_patient_id", patientRecord.id);
       localStorage.setItem("clinic_auto_open_treatment_plan", "true");
       navigate({ to: "/treatment-plan" });
       setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
-      }, 50);
+      }, 60);
     }
   };
 

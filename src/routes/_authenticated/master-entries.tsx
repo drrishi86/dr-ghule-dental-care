@@ -216,14 +216,14 @@ export function MasterEntriesPage() {
       alert("कृपया कन्सल्टंट डॉक्टरांचे नाव टाका.");
       return;
     }
-    const item: any = {
+    const item: ConsultantDoctorProfile = {
       id: editingConsultantId || `c_${Date.now()}`,
       name: newConsultantName.trim(),
       specialty: newConsultantSpecialty.trim(),
       mobile: newConsultantMobile.trim() || undefined,
       payoutType: newConsultantPayoutType,
-      defaultSharePercent: newConsultantPayoutType === "percentage" ? (Number(newConsultantShare) || 0) : undefined,
-      fixedFee: newConsultantPayoutType === "fixed" ? (Number(newConsultantFixedFee) || 0) : undefined,
+      defaultSharePercent: newConsultantPayoutType === "percentage" ? (Number(newConsultantShare) || 0) : 0,
+      fixedFee: newConsultantPayoutType === "fixed" ? (Number(newConsultantFixedFee) || 0) : 0,
     };
     let updated: any[];
     if (editingConsultantId) {
@@ -580,6 +580,10 @@ export function MasterEntriesPage() {
         const { data, error } = await supabase.from("clinic_settings").select("*");
         if (!error && data) {
           data.forEach((row: any) => {
+            if (row.key === "consultants_directory" && Array.isArray(row.value)) { 
+              setConsultants(row.value); 
+              saveLocalConsultantsDirectory(row.value); 
+            }
             if (row.key === "dental_labs" && Array.isArray(row.value)) { setDentalLabs(row.value); localStorage.setItem(DENTAL_LABS_MASTER_KEY, JSON.stringify(row.value)); }
             if (row.key === "prosthesis_types" && Array.isArray(row.value)) { setProsthesisTypes(row.value); localStorage.setItem(PROSTHESIS_TYPES_MASTER_KEY, JSON.stringify(row.value)); }
             if (row.key === "shade_guide" && Array.isArray(row.value)) { setShadeGuide(row.value); localStorage.setItem(SHADE_GUIDE_MASTER_KEY, JSON.stringify(row.value)); }

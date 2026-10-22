@@ -676,7 +676,7 @@ function TreatmentPlanClientOnly() {
         activeEp = [...patEps].sort((a, b) => new Date(a?.startDate || 0).getTime() - new Date(b?.startDate || 0).getTime())[0];
       }
       if (!activeEp) {
-        const patObj = patients.find((p) => String(p.id) === String(pId));
+        const patObj = patients.find((p) => String(p.id) === String(patId));
         const new1stVisitEp: EpisodeRecord = {
           id: `ep_1st_${Date.now()}`,
           patientId: patId,
@@ -1005,12 +1005,10 @@ function TreatmentPlanClientOnly() {
       plan.estimatedTotal ?? 
       0
     );
-
     setActivePatientId(patientToSend.id);
     try {
       localStorage.setItem("clinic_active_patient_id", patientToSend.id);
     } catch { }
-
     // ५. थेट व्हॉट्सॲपवर पाठवणे
     directLaunchClinicWhatsApp(patientToSend, "treatment_plan_summary", {
       planDetails: planLines,

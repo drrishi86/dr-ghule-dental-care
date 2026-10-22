@@ -1036,6 +1036,7 @@ function ClinicalRecordsClientOnly() {
         ...activePat,
         medicalHistory: selectedMedicalHistory,
         chartedTeeth: currentChartedTeeth,
+        treatmentCharges: activePat.treatmentCharges ?? 0,
       };
       const updatedPts = patients.map((p) => (p.id === updatedPat.id ? updatedPat : p));
       setPatients(updatedPts);
@@ -1054,17 +1055,27 @@ function ClinicalRecordsClientOnly() {
     }
 
     if (targetDestination === "reports") {
+      setActivePatientId(selectedPatientId);
+      setActiveEpisodeId(currentEpisodeId || null);
+      localStorage.setItem("clinic_active_patient_id", selectedPatientId);
+      if (currentEpisodeId) localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
       localStorage.setItem("clinic_auto_open_report", "true");
       navigate({ to: "/reports" });
       setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_report_modal"));
-      }, 50);
+      }, 60);
     } else if (targetDestination === "treatment_plan") {
+      setActivePatientId(selectedPatientId);
+      setActiveEpisodeId(currentEpisodeId || null);
+      localStorage.setItem("clinic_active_patient_id", selectedPatientId);
+      if (currentEpisodeId) localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
       localStorage.setItem("clinic_auto_open_treatment_plan", "true");
       navigate({ to: "/treatment-plan" });
       setTimeout(() => {
+        window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
-      }, 50);
+      }, 60);
     }
   };
 
