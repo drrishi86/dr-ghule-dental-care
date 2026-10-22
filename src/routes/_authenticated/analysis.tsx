@@ -266,6 +266,12 @@ export function AnalysisPage() {
   useEffect(() => {
     async function loadCloudAnalyticsData() {
       try {
+        if (typeof window !== "undefined") {
+          const localRecs = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+          if (localRecs) {
+            try { setReceipts(JSON.parse(localRecs)); } catch {}
+          }
+        }
         const [cloudPts, cloudBills, cloudWork] = await Promise.all([
           syncPatientsFromCloud(),
           syncBillsFromCloud(),
@@ -289,6 +295,12 @@ export function AnalysisPage() {
       }
     }
     loadCloudAnalyticsData();
+    window.addEventListener("clinic_expenses_changed", loadCloudAnalyticsData);
+    window.addEventListener("storage", loadCloudAnalyticsData);
+    return () => {
+      window.removeEventListener("clinic_expenses_changed", loadCloudAnalyticsData);
+      window.removeEventListener("storage", loadCloudAnalyticsData);
+    };
   }, []);
 
   const availableFinancialYears = useMemo(() => {

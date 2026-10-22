@@ -201,7 +201,13 @@ export function DashboardView() {
   useEffect(() => {
     fetchDashboardData();
     window.addEventListener("clinic_appointments_changed", fetchDashboardData);
-    return () => window.removeEventListener("clinic_appointments_changed", fetchDashboardData);
+    window.addEventListener("clinic_expenses_changed", fetchDashboardData);
+    window.addEventListener("storage", fetchDashboardData);
+    return () => {
+      window.removeEventListener("clinic_appointments_changed", fetchDashboardData);
+      window.removeEventListener("clinic_expenses_changed", fetchDashboardData);
+      window.removeEventListener("storage", fetchDashboardData);
+    };
   }, []);
 
   // 🎂 AUTOFETCH TODAY'S BIRTHDAYS (DD-MM-YYYY)
@@ -540,10 +546,16 @@ export function DashboardView() {
       else cashTotal += amt; 
     });
     let totalExpensesToday = 0;
+    let cashExpensesToday = 0;
     matchedExpenses.forEach((e) => {
-      totalExpensesToday += Number(e.amount) || 0;
+      const amt = Number(e.amount) || 0;
+      totalExpensesToday += amt;
+      const mode = (e.payment_mode || e.paymentMode || "Cash").toLowerCase();
+      if (!mode.includes("upi") && !mode.includes("bank") && !mode.includes("card") && !mode.includes("cheque") && !mode.includes("transfer")) {
+        cashExpensesToday += amt;
+      }
     });
-    const netCashDrawer = cashTotal - totalExpensesToday;
+    const netCashDrawer = cashTotal - cashExpensesToday;
     return {
       matchedReceipts,
       matchedExpenses,

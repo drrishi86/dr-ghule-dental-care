@@ -69,6 +69,20 @@ export default function PatientDossierPage() {
   const handleSelectPatient = (pat: Patient) => {
     setSelectedPatient(pat);
     setActivePatientId(pat.id);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_active_patient_id", pat.id);
+      try {
+        const rawEps = localStorage.getItem("clinic_episodes_data");
+        const safeEps = rawEps ? JSON.parse(rawEps) : [];
+        const patEps = safeEps.filter((e: any) => String(e.patientId) === String(pat.id));
+        const activeEp = patEps.find((e: any) => e.status === "Active") || patEps[0];
+        if (activeEp?.id) {
+          localStorage.setItem("clinic_active_episode_id", activeEp.id);
+        } else {
+          localStorage.removeItem("clinic_active_episode_id");
+        }
+      } catch {}
+    }
     setSearchQuery("");
     setIsSearchFocused(false);
 
@@ -93,54 +107,55 @@ export default function PatientDossierPage() {
     setActivePatientId(selectedPatient.id);
     localStorage.setItem("clinic_active_patient_id", selectedPatient.id);
     localStorage.setItem("clinic_direct_edit_clinical_id", String(recId));
+    localStorage.setItem("clinic_auto_open_exam", "true");
     navigate({ to: "/clinical-records" });
   };
-
   const triggerEditReport = (repId: string) => {
     if (!selectedPatient) return;
     setActivePatientId(selectedPatient.id);
     localStorage.setItem("clinic_active_patient_id", selectedPatient.id);
     localStorage.setItem("clinic_direct_edit_report_id", String(repId));
+    localStorage.setItem("clinic_auto_open_report", "true");
     navigate({ to: "/reports" });
   };
-
   const triggerEditPrescription = (rxId: string) => {
     if (!selectedPatient) return;
     setActivePatientId(selectedPatient.id);
     localStorage.setItem("clinic_active_patient_id", selectedPatient.id);
     localStorage.setItem("clinic_direct_edit_prescription_id", String(rxId));
+    localStorage.setItem("clinic_auto_open_prescription", "true");
     navigate({ to: "/prescriptions" });
   };
-
   const triggerEditTreatmentPlan = (planId: string) => {
     if (!selectedPatient) return;
     setActivePatientId(selectedPatient.id);
     localStorage.setItem("clinic_active_patient_id", selectedPatient.id);
     localStorage.setItem("clinic_direct_edit_treatment_plan_id", String(planId));
+    localStorage.setItem("clinic_auto_open_treatment_plan", "true");
     navigate({ to: "/treatment-plan" });
   };
-
   const triggerEditConsent = (consentId: string) => {
     if (!selectedPatient) return;
     setActivePatientId(selectedPatient.id);
     localStorage.setItem("clinic_active_patient_id", selectedPatient.id);
     localStorage.setItem("clinic_direct_edit_consent_id", String(consentId));
+    localStorage.setItem("clinic_auto_open_consent", "true");
     navigate({ to: "/consents" });
   };
-
   const triggerEditWorkdone = (workId: string) => {
     if (!selectedPatient) return;
     setActivePatientId(selectedPatient.id);
     localStorage.setItem("clinic_active_patient_id", selectedPatient.id);
     localStorage.setItem("clinic_direct_edit_workdone_id", String(workId));
+    localStorage.setItem("clinic_auto_open_workdone", "true");
     navigate({ to: "/workdone" });
   };
-
   const triggerEditBill = (billNo: string) => {
     if (!selectedPatient) return;
     setActivePatientId(selectedPatient.id);
     localStorage.setItem("clinic_active_patient_id", selectedPatient.id);
     localStorage.setItem("clinic_direct_edit_bill_no", String(billNo));
+    localStorage.setItem("clinic_auto_open_billing", "true");
     navigate({ to: "/billing" });
   };
 

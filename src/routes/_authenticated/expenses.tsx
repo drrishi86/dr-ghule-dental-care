@@ -390,8 +390,11 @@ export function ExpensesView() {
     setExpenses(updated);
     localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(updated));
     saveLocalExpenses(updated as ExpenseRecord[]);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("clinic_expenses_changed"));
+      window.dispatchEvent(new Event("storage"));
+    }
     setShowAddModal(false);
-
     // २. क्लाउड सिंक
     try {
       await supabase.from("expenses").upsert({
@@ -486,6 +489,10 @@ export function ExpensesView() {
       setExpenses(updated);
       localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(updated));
       saveLocalExpenses(updated as ExpenseRecord[]);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("clinic_expenses_changed"));
+        window.dispatchEvent(new Event("storage"));
+      }
       try {
         await supabase.from("expenses").delete().eq("id", deleteTargetId);
       } catch (err) {

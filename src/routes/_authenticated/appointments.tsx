@@ -379,11 +379,11 @@ export function AppointmentsPage() {
       const list = JSON.parse(savedWd);
       if (!Array.isArray(list)) return [];
       return list
-        .filter((w: any) => w.nextAppointmentDate && w.nextAppointmentTimeSlot)
+        .filter((w: any) => w.nextAppointmentDate && (w.nextAppointmentSlot || w.nextAppointmentsSlot || w.nextAppointmentTimeSlot))
         .map((w: any) => ({
           date: w.nextAppointmentDate,
-          timeSlot: w.nextAppointmentTimeSlot,
-          assignedDoctor: w.assignedDoctor || "Dr. Hrishikesh Ghule",
+          timeSlot: w.nextAppointmentSlot || w.nextAppointmentsSlot || w.nextAppointmentTimeSlot,
+          assignedDoctor: w.performedBy || w.assignedDoctor || "Dr. Hrishikesh Ghule",
           patientName: w.patientName || "Patient (Workdone sitting)",
         }));
     } catch {
@@ -524,7 +524,9 @@ export function AppointmentsPage() {
     setActivePatientId(pat.id);
     setIsBookModalOpen(false);
     if (typeof window !== "undefined") {
+      localStorage.setItem("clinic_appointments_data", JSON.stringify(updatedApps));
       window.dispatchEvent(new Event("clinic_appointments_changed"));
+      window.dispatchEvent(new Event("storage"));
     }
 
     // ३. क्लाउडवर बॅकएंडला सुरक्षित पाठवणे

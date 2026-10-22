@@ -577,7 +577,11 @@ export function CompleteReportPage() {
               <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                 <button
                   type="button"
-                  onClick={() => setCurrentEpisodeId(null)}
+                  onClick={() => {
+                    setCurrentEpisodeId(null);
+                    if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(null);
+                    try { localStorage.removeItem("clinic_active_episode_id"); } catch { }
+                  }}
                   className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-1.5 ${
                     currentEpisodeId === null
                       ? "bg-slate-900 text-white shadow-md scale-102"
@@ -602,7 +606,11 @@ export function CompleteReportPage() {
                       <button
                         key={ep.id}
                         type="button"
-                        onClick={() => setCurrentEpisodeId(ep.id)}
+                        onClick={() => {
+                          setCurrentEpisodeId(ep.id);
+                          if (typeof setActiveEpisodeId === "function") setActiveEpisodeId(ep.id);
+                          try { localStorage.setItem("clinic_active_episode_id", ep.id); } catch { }
+                        }}
                         className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-2xs whitespace-nowrap flex items-center gap-2 border ${
                           isSelected
                             ? "bg-indigo-600 text-white border-indigo-700 shadow-md scale-102 font-extrabold"

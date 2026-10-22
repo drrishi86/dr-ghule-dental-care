@@ -1165,26 +1165,28 @@ function BillingClientOnly() {
         // ६. नवीन जोडलेली सुरक्षा: पेशंटच्या मास्टर प्रोफाईलमध्ये लेजर (Outstanding Dues) थेट सिंक करणे
         const updatedPatients = patients.map((p) => {
           if (String(p.id) === String(patId)) {
-            const patUpdated = {
+            const patUpdated: Patient = {
               ...p,
+              treatmentCharges: treatmentsTotal,
               totalCharges: totalAmount,
               totalPaid: updatedEpisodePaid,
               outstandingBalance: updatedBalanceDue,
             };
-
             supabase.from("patients").update({
+              treatment_charges: treatmentsTotal,
               total_charges: totalAmount,
               total_paid: updatedEpisodePaid,
               outstanding_balance: updatedBalanceDue,
             }).eq("id", patId).then();
-
             return patUpdated;
           }
           return p;
         });
-
         setPatients(updatedPatients);
-        try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); } catch { }
+        try { 
+          localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); 
+          window.dispatchEvent(new Event("clinic_active_patient_changed"));
+        } catch { }
 
         // ७. मॉडेल बंद करणे आणि व्हॉट्सॲप / प्रिंट ॲक्शन्स पार पाडणे
         setActivePatientId(patId);
