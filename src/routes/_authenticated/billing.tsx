@@ -1420,7 +1420,7 @@ function BillingClientOnly() {
                 <th className="px-4 py-3.5 text-right w-24">Paid</th>
                 <th className="px-4 py-3.5 text-right w-24">Balance Due</th>
                 <th className="px-4 py-3.5 text-center w-20">Status</th>
-                <th className="px-5 py-3.5 text-right min-w-[150px]">Actions</th>
+                <th className="px-5 py-3.5 text-right min-w-[210px]">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1544,10 +1544,10 @@ function BillingClientOnly() {
                               type="button"
                               onClick={() => openFastCollectDrawer(bill)}
                               title={`Instant Collect ₹${currentBalance}`}
-                              className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-extrabold shadow-2xs transition flex items-center gap-1 cursor-pointer mr-1"
+                              className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black shadow-2xs transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
                             >
-                              <HandCoins className="size-3" />
-                              <span>Collect ₹{currentBalance}</span>
+                              <HandCoins className="size-3 shrink-0" />
+                              <span>₹{currentBalance}</span>
                             </button>
                           )}
                           <ActionSuiteButtons
@@ -1572,7 +1572,9 @@ function BillingClientOnly() {
                             onShare={() => {
                               sendInvoiceWhatsApp(bill);
                             }}
-                            onDelete={() => handleDeleteClick(bill.billNo || (bill as any).bill_no)}
+                            onDelete={!isReceptionist ? () => handleDeleteClick(bill.billNo || (bill as any).bill_no) : undefined}
+                            canDelete={!isReceptionist}
+                            deleteDisabledTooltip="Permission Denied: Only Owner Dentist can delete invoices"
                             viewTitle="View Bill &amp; Receipts"
                             editTitle="Update Ledger / Add Payment"
                             printTitle="Print Official Invoice / Receipt"
