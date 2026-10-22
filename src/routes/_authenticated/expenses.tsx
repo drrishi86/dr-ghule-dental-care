@@ -154,8 +154,8 @@ export function ExpensesView() {
   const [deleteStaffId, setDeleteStaffId] = useState<string | null>(null);
   const [adminPasswordInput, setAdminPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState("");
-
   const user = getCurrentUserSession();
+  const isReceptionist = user?.role?.toLowerCase() === "receptionist";
 
   useEffect(() => {
     try {
@@ -726,26 +726,30 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
             >
               Ledger
             </button>
-            <button
-              onClick={() => setActiveTab("payroll")}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
-                activeTab === "payroll"
-                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200 font-black"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Payroll
-            </button>
-            <button
-              onClick={() => setActiveTab("staff")}
-              className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
-                activeTab === "staff"
-                  ? "bg-white text-blue-700 shadow-2xs border border-slate-200 font-black"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              Staff ({staffList.length})
-            </button>
+            {!isReceptionist && (
+              <>
+                <button
+                  onClick={() => setActiveTab("payroll")}
+                  className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    activeTab === "payroll"
+                      ? "bg-white text-blue-700 shadow-2xs border border-slate-200 font-black"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Payroll
+                </button>
+                <button
+                  onClick={() => setActiveTab("staff")}
+                  className={`flex-1 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    activeTab === "staff"
+                      ? "bg-white text-blue-700 shadow-2xs border border-slate-200 font-black"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  Staff ({staffList.length})
+                </button>
+              </>
+            )}
           </div>
           <div className="mt-2 pt-1 border-t border-slate-100">
             <span className="text-[10px] text-slate-400 font-medium block truncate">

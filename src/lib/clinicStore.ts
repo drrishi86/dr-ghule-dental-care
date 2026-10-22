@@ -1121,7 +1121,11 @@ export async function syncPatientsFromCloud(): Promise<Patient[]> {
   try {
     const localPatients = getLocalPatients();
     const localMap = new Map(localPatients.map(p => [p.id, p]));
-    const { data, error } = await supabase.from("patients").select("*").order("created_at", { ascending: false }).limit(1000);
+    const { data, error } = await supabase
+      .from("patients")
+      .select("id, registration_id, name, age, gender, mobile, address, medical_history, outstanding_balance, total_paid, created_at, referred_by, doctor_name, is_complimentary, consultation_fee, iopa_count, iopa_charges, treatment_charges, total_charges, dob, weight, follow_up_date, follow_up_status, follow_up_visited, follow_up_notes")
+      .order("created_at", { ascending: false })
+      .limit(1000);
     if (!error && data) {
       const formatted: Patient[] = data.map((d: any) => {
         const localP = localMap.get(d.id) || {} as Partial<Patient>;
@@ -1347,7 +1351,11 @@ export function saveLocalBills(bills: BillRecord[]): void {
 
 export async function syncBillsFromCloud(): Promise<BillRecord[]> {
   try {
-    const { data, error } = await supabase.from("bills").select("*").order("created_at", { ascending: false }).limit(1000);
+    const { data, error } = await supabase
+      .from("bills")
+      .select("id, bill_no, patient_id, episode_id, patient_name, registration_id, date, consultation_fee, iopa_fee, treatments_total, discount, total_amount, paid_amount, balance_due, outstanding_balance, status, items, receipts, created_at")
+      .order("created_at", { ascending: false })
+      .limit(1000);
     if (!error && data) {
       const formatted: BillRecord[] = data.map((d: any) => ({
         id: d.id,
@@ -1817,7 +1825,11 @@ export function saveLocalWorkdone(items: WorkdoneItem[]): void {
 
 export async function syncWorkdoneFromCloud(): Promise<WorkdoneItem[]> {
   try {
-    const { data, error } = await supabase.from("workdone").select("*").order("created_at", { ascending: false }).limit(1000);
+    const { data, error } = await supabase
+      .from("workdone")
+      .select("id, patient_id, patient_name, registration_id, date, procedure_done, tooth_no, clinical_notes, next_appointment_date, next_appointment_slot, status, performed_by, created_at")
+      .order("created_at", { ascending: false })
+      .limit(1000);
     if (!error && data) {
       const formatted: WorkdoneItem[] = data.map((d: any) => ({
         id: d.id,

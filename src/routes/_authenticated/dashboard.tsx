@@ -848,7 +848,7 @@ export function DashboardView() {
                 </div>
               ))}
 
-              {/* Total Revenue - Solid Emerald Card */}
+              {/* Total Revenue - Solid Emerald Card (RBAC Protected) */}
               <div 
                 style={{ backgroundColor: "#059669", color: "#ffffff" }}
                 className="rounded-2xl p-4 shadow-md hover:shadow-lg transition-all col-span-2 sm:col-span-1 flex flex-col justify-between"
@@ -859,11 +859,11 @@ export function DashboardView() {
                     <span className="size-2 rounded-full bg-emerald-200 animate-ping" />
                   </div>
                   <span className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight mt-1.5 block">
-                    ₹{loading ? "..." : totalAllTimeCollections.toLocaleString("en-IN")}
+                    {isReceptionist ? "••••••" : (loading ? "..." : `₹${totalAllTimeCollections.toLocaleString("en-IN")}`)}
                   </span>
                 </div>
                 <div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-white bg-white/20 px-2.5 py-0.5 rounded-full w-fit border border-white/30">
-                  <span>▲ Realized Vault</span>
+                  <span>{isReceptionist ? "🔒 Owner Doctor Only" : "▲ Realized Vault"}</span>
                 </div>
               </div>
             </div>
