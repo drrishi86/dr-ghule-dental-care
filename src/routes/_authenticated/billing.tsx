@@ -835,8 +835,11 @@ function BillingClientOnly() {
     : 0;
   const numConsultationFee = Number(consultationFee) || 0;
   const numIopaFee = Number(iopaFee) || 0;
+  const grossServicesTotal = numConsultationFee + numIopaFee + treatmentsTotal;
+
   const numBillDiscount = Number(billDiscount) || 0;
-  const totalAmount = Math.max(0, numConsultationFee + numIopaFee + treatmentsTotal - numBillDiscount);
+  const isDiscountInvalid = numBillDiscount > grossServicesTotal;
+  const totalAmount = Math.max(0, grossServicesTotal - numBillDiscount);
   
   const historicalPaidTotal = Array.isArray(historicalReceipts)
     ? historicalReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0)
@@ -844,8 +847,28 @@ function BillingClientOnly() {
   
   const maxAllowablePayment = Math.max(0, totalAmount - historicalPaidTotal);
   const paymentTodayNum = Number(newPaymentAmount) || 0;
+  const isOverpaymentAttempt = paymentTodayNum > maxAllowablePayment;
   const totalPaidAfterToday = historicalPaidTotal + paymentTodayNum;
   const outstandingBalanceAfterToday = Math.max(0, totalAmount - totalPaidAfterToday);
+
+  const handleDiscountChange = (rawVal: string) => {
+    if (rawVal === "") {
+      setBillDiscount(0);
+      return;
+    }
+    const val = Number(rawVal);
+    if (val < 0) {
+      alert("⚠️ सवलत / डिस्काउंट कधीही वजा (नकारात्मक) असू शकत नाही.");
+      setBillDiscount(0);
+      return;
+    }
+    if (val > grossServicesTotal) {
+      alert(`🚨 अवैध डिस्काउंट अलर्ट!\n\nएकूण उपचारांचे शुल्क ₹${grossServicesTotal} आहे. डिस्काउंट या रकमेपेक्षा जास्त असू शकत नाही. रक्कम मर्यादित करण्यात आली आहे.`);
+      setBillDiscount(grossServicesTotal);
+      return;
+    }
+    setBillDiscount(val);
+  };
 
   const handlePaymentAmountChange = (rawVal: string) => {
     if (rawVal === "") {
@@ -853,8 +876,13 @@ function BillingClientOnly() {
       return;
     }
     const val = Number(rawVal);
+    if (val < 0) {
+      alert("⚠️ भरलेली रक्कम कधीही नकारात्मक असू शकत नाही.");
+      setNewPaymentAmount("");
+      return;
+    }
     if (val > maxAllowablePayment) {
-      alert(`Overpayment Blocked: The maximum remaining balance for this bill is ₹${maxAllowablePayment}. Adjusted to match.`);
+      alert(`🚨 जास्त परतावा / अति-पेमेंट अलर्ट!\n\nया बिलावर जास्तीत जास्त ₹${maxAllowablePayment} शिल्लक बाकी आहे. आपण ₹${val} भरण्याचा प्रयत्न केला आहे.\nरक्कम आपोआप अचूक मर्यादित करण्यात आली आहे.`);
       setNewPaymentAmount(maxAllowablePayment);
       return;
     }
@@ -1991,18 +2019,43 @@ function BillingClientOnly() {
                     </div>
                   </div>
                   <div>
-                    <label className="block font-bold text-rose-700 mb-1 text-[10px] uppercase">Concession / Discount (₹)</label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block font-bold text-rose-700 text-[10px] uppercase">
+                        Concession / Discount (₹)
+                      </label>
+                      <span className="text-[10px] text-slate-500 font-mono font-bold">
+                        Max Allowed: ₹{grossServicesTotal}
+                      </span>
+                    </div>
                     <input
                       type="number"
                       min={0}
+                      max={grossServicesTotal}
+                      placeholder="₹0"
                       value={billDiscount === 0 ? "" : billDiscount}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setBillDiscount(val === "" ? 0 : Number(val));
-                      }}
-                      className="w-1/2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-mono font-bold text-rose-700 outline-none focus:border-rose-500 shadow-2xs"
+                      onChange={(e) => handleDiscountChange(e.target.value)}
+                      className={`w-full sm:w-1/2 rounded-lg border px-3 py-2 text-xs font-mono font-bold outline-none shadow-2xs transition ${
+                        isDiscountInvalid
+                          ? "border-rose-600 bg-rose-100 text-rose-900 ring-2 ring-rose-400"
+                          : "border-rose-300 bg-rose-50 text-rose-700 focus:border-rose-500"
+                      }`}
                     />
+                    {isDiscountInvalid && (
+                      <div className="mt-1.5 p-2 rounded-lg bg-rose-600 text-white font-bold text-[10px] flex items-center gap-1.5 animate-pulse shadow-xs">
+                        <AlertTriangle className="size-3.5 shrink-0" />
+                        <span>त्रुटी: डिस्काउंट एकूण बिलापेक्षा (₹{grossServicesTotal}) जास्त असू शकत नाही!</span>
+                      </div>
+                    )}
                   </div>
+
+                  {/* लाइव्ह अलर्ट: आधी घेतलेल्या रकमेपेक्षा जास्त भरणा रोखणे */}
+                  {isOverpaymentAttempt && (
+                    <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold text-[11px] flex items-center gap-2 animate-bounce">
+                      <AlertTriangle className="size-4 text-rose-600 shrink-0" />
+                      <span>अति-पेमेंट रोखले: उर्वरित शिल्लक ₹{maxAllowablePayment} पेक्षा जास्त रक्कम भरता येणार नाही!</span>
+                    </div>
+                  )}
+
                   <div className="bg-blue-50/50 p-4 rounded-xl border border-blue-200 mt-4 flex items-center justify-between shadow-inner">
                     <span className="font-bold text-slate-700 uppercase tracking-wider text-xs">Total Bill Value:</span>
                     <span className="font-mono text-xl font-extrabold text-blue-800 tracking-tight">₹{totalAmount.toLocaleString("en-IN")}</span>
