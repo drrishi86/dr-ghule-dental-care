@@ -22,6 +22,7 @@ import {
   User,
   Clock,
   Edit,
+  Phone,
 } from "lucide-react";
 import {
   getActivePatientId,
