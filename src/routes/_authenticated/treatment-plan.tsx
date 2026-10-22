@@ -1258,7 +1258,7 @@ function TreatmentPlanClientOnly() {
                 <X className="size-4" />
               </button>
             </div>
-            <div className={`p-5 space-y-5 overflow-y-auto ${isHistoricalReadOnly ? "pointer-events-none opacity-90" : ""}`}>
+            <div className={`p-5 space-y-5 overflow-y-auto ${isHistoricalReadOnly ? "opacity-90" : ""}`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-200">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full max-w-xl">
                   <div className="flex-1">
