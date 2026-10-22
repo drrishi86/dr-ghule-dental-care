@@ -530,6 +530,52 @@ function BillingClientOnly() {
     }
   };
 
+  const handleSyncFromWorkdone = () => {
+    if (!selectedPatientId) {
+      alert("Please select a patient first.");
+      return;
+    }
+    try {
+      const rawWorkdone = localStorage.getItem("clinic_workdone_data");
+      const allWorkdone = rawWorkdone ? JSON.parse(rawWorkdone) : [];
+      const patientWorkdone = allWorkdone.filter(
+        (w: any) => String(w.patientId || w.patient_id) === String(selectedPatientId)
+      );
+
+      if (!patientWorkdone || patientWorkdone.length === 0) {
+        alert("No clinical workdone records found for this patient.");
+        return;
+      }
+
+      const existingLabels = treatmentRows.map((r) => (r.treatment || "").toLowerCase());
+      const rowsToAdd: BillTreatmentRow[] = [];
+
+      patientWorkdone.forEach((w: any, idx: number) => {
+        const procName = w.procedureName || w.treatment || w.workdone || "Clinical Procedure";
+        const toothPart = w.toothNo || w.tooth ? ` (#${w.toothNo || w.tooth})` : "";
+        const fullLabel = `${procName}${toothPart}`;
+        
+        if (!existingLabels.includes(fullLabel.toLowerCase())) {
+          rowsToAdd.push({
+            id: `brow_workdone_${Date.now()}_${idx}`,
+            treatment: fullLabel,
+            phase: w.sitting || w.phase || "Direct / Immediate Work",
+            charges: Number(w.charges || w.cost || 0),
+          });
+        }
+      });
+
+      if (rowsToAdd.length > 0) {
+        setTreatmentRows([...treatmentRows, ...rowsToAdd]);
+      } else {
+        alert("All procedures from Workdone are already included in the bill.");
+      }
+    } catch (e) {
+      console.error(e);
+      alert("Failed to read completed workdone records.");
+    }
+  };
+
   const openGenerateBill = (patIdToUse?: string, currentBills = bills) => {
     const patId = patIdToUse && patIdToUse.trim() !== "" ? patIdToUse : "";
     
@@ -1871,17 +1917,25 @@ function BillingClientOnly() {
                       <div className="flex items-center gap-2.5">
                         <button
                           type="button"
+                          onClick={handleSyncFromWorkdone}
+                          title="Import completed procedures directly from Workdone log"
+                          className="text-[10px] text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2 py-0.5 rounded-md font-bold cursor-pointer flex items-center gap-1 transition"
+                        >
+                          <CheckCircle2 className="size-3 text-purple-600" /> + Workdone
+                        </button>
+                        <button
+                          type="button"
                           onClick={handleSyncFromTreatmentPlan}
                           className="text-[10px] text-emerald-600 font-bold hover:underline cursor-pointer flex items-center gap-1"
                         >
-                          <RefreshCw className="size-3" /> Sync Latest Plan
+                          <RefreshCw className="size-3" /> Sync Plan
                         </button>
                         <button
                           type="button"
                           onClick={handleAddRow}
                           className="text-[10px] text-blue-600 font-bold hover:underline cursor-pointer flex items-center gap-1"
                         >
-                          <Plus className="size-3" /> Add Treatment
+                          <Plus className="size-3" /> Add Row
                         </button>
                       </div>
                     </div>
