@@ -40,6 +40,7 @@ import {
   setActivePatientId,
   getLocalPatients,
   Patient,
+  initializeClinicRealtimeSync,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { LiveSessionSecurity } from "@/components/LiveSessionSecurity";
@@ -108,6 +109,22 @@ export function AuthenticatedLayout() {
   const currentPath = routerState.location.pathname;
   const navigate = useNavigate();
   const [user, setUser] = useState(() => getCurrentUserSession());
+
+  // सुप्राबेस २-वे रिअल-टाइम ऑटो-सिंक (पान रिफ्रेश न करता डेटा अपडेट होण्यासाठी)
+  useEffect(() => {
+    const stopRealtime = initializeClinicRealtimeSync();
+    return () => {
+      if (stopRealtime) stopRealtime();
+    };
+  }, []);
+
+  // सुप्राबेस २-वे रिअल-टाइम ऑटो-सिंक (पान रिफ्रेश न करता डेटा अपडेट होण्यासाठी)
+  useEffect(() => {
+    const stopRealtime = initializeClinicRealtimeSync();
+    return () => {
+      if (stopRealtime) stopRealtime();
+    };
+  }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
 

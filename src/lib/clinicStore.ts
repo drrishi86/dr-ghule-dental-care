@@ -2865,3 +2865,62 @@ export function formatEpisodeDisplayName(episode: EpisodeRecord | null | undefin
   }
   return rawName.substring(0, 32);
 }
+// =========================================================
+// SUPABASE REALTIME 2-WAY AUTO-SYNC ENGINE
+// =========================================================
+export function initializeClinicRealtimeSync(onUpdateCallback?: (table: string) => void) {
+  if (typeof window === "undefined" || !supabase) return () => {};
+
+  const channel = supabase
+    .channel("clinic-realtime-vault")
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "patients" },
+      async () => {
+        await syncPatientsFromCloud();
+        window.dispatchEvent(new Event("clinic_patients_updated"));
+        if (onUpdateCallback) onUpdateCallback("patients");
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "bills" },
+      async () => {
+        await syncBillsFromCloud();
+        window.dispatchEvent(new Event("clinic_bills_updated"));
+        if (onUpdateCallback) onUpdateCallback("bills");
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "receipts" },
+      async () => {
+        await syncReceiptsFromCloud();
+        window.dispatchEvent(new Event("clinic_receipts_updated"));
+        if (onUpdateCallback) onUpdateCallback("receipts");
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "appointments" },
+      async () => {
+        await syncAppointmentsFromCloud();
+        window.dispatchEvent(new Event("clinic_appointments_updated"));
+        if (onUpdateCallback) onUpdateCallback("appointments");
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "workdone" },
+      async () => {
+        await syncWorkdoneFromCloud();
+        window.dispatchEvent(new Event("clinic_workdone_updated"));
+        if (onUpdateCallback) onUpdateCallback("workdone");
+      }
+    )
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
