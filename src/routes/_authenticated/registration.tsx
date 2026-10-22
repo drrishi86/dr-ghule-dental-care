@@ -1779,41 +1779,62 @@ export function RegistrationPage() {
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1">Age *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold">Age *</label>
+                    <span className="text-[9px] text-slate-400 font-bold font-mono">Max 120</span>
+                  </div>
                   <input
                     type="number"
                     min={0}
                     max={120}
-                    placeholder="Age"
+                    placeholder="0-120"
                     value={age}
                     onChange={(e) => {
                       const raw = e.target.value;
                       if (raw === "") {
                         setAge("");
+                        return;
+                      }
+                      const val = Number(raw);
+                      if (val > 120) {
+                        setAge(120);
+                      } else if (val < 0) {
+                        setAge(0);
                       } else {
-                        const cleaned = raw.replace(/^0+(?=\d)/, "");
-                        setAge(Number(cleaned) || 0);
+                        setAge(val);
                       }
                     }}
                     className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1 text-slate-800">Weight (kg) <span className="text-rose-600">*</span></label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-slate-800">
+                      Weight (kg) <span className="text-rose-600">*</span>
+                    </label>
+                    <span className="text-[9px] text-slate-400 font-bold font-mono">Max 250</span>
+                  </div>
                   <input
                     type="number"
-                    min={0}
-                    max={300}
+                    min={1}
+                    max={250}
                     step="0.5"
                     required
-                    placeholder="Mandatory field"
+                    placeholder="1-250 kg"
                     value={weight}
                     onChange={(e) => {
                       const raw = e.target.value;
                       if (raw === "") {
                         setWeight("");
+                        return;
+                      }
+                      const val = Number(raw);
+                      if (val > 250) {
+                        setWeight(250);
+                      } else if (val < 0) {
+                        setWeight(1);
                       } else {
-                        setWeight(Number(raw) || "");
+                        setWeight(val);
                       }
                     }}
                     className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold ring-1 ring-inset ring-rose-500/20"
