@@ -308,13 +308,17 @@ export function ActionSuiteButtons({
 
       {/* Centralized Password Confirmation Modal */}
       {showDeleteModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3 text-xs">
-            <div className="flex items-center gap-2 text-destructive font-bold text-sm">
-              <Lock className="size-4" />
-              Owner Authentication Required
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-3xl bg-white p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-4 text-xs font-sans">
+            <div className="flex items-center gap-2.5 text-rose-600 font-extrabold text-sm">
+              <div className="p-1.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
+                <Lock className="size-4" />
+              </div>
+              <span className="text-base font-black">Owner Authentication Required</span>
             </div>
-            <p className="text-muted-foreground">{deleteDescription}</p>
+            <p className="text-slate-600 font-medium leading-relaxed break-words whitespace-normal">
+              {deleteDescription}
+            </p>
             <input
               type="password"
               placeholder="Enter password..."

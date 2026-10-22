@@ -1578,7 +1578,7 @@ function BillingClientOnly() {
                             printTitle="Print Official Invoice / Receipt"
                             shareTitle="Open WhatsApp Hub"
                             deleteTitle="Delete Invoice"
-                            deleteDescription={`Deleting invoice #${bill.billNo || (bill as any).bill_no} is restricted to the clinic owner. Please enter administrator password:`}
+                            deleteDescription={`Restricted to Clinic Owner for #${bill.billNo || (bill as any).bill_no}. Enter Admin PIN / Password:`}
                           />
                         </div>
                       </td>
