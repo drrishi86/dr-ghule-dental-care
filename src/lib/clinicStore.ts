@@ -1193,22 +1193,12 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
       weight: (patient as any).weight || null,
     };
     const { error } = await supabase.from("patients").upsert(payload);
-    if (error && (error.code === 'PGRST204' || error?.message?.includes("column"))) {
-      await supabase.from("patients").upsert({
-        id: patient.id,
-        registration_id: patient.registrationId,
-        name: patient.name,
-        age: patient.age,
-        gender: patient.gender,
-        mobile: patient.mobile,
-        address: patient.address || "",
-        medical_history: patient.medicalHistory || "",
-        outstanding_balance: patient.outstandingBalance || 0,
-        total_paid: patient.totalPaid || 0,
-      });
+    if (error) {
+      addToSyncQueue("patients", payload);
     }
   } catch (e) {
-    console.error("Cloud upsert patient failed:", e);
+    console.error("Cloud upsert patient failed, queued locally:", e);
+    addToSyncQueue("patients", patient);
   }
 }
 
@@ -1388,29 +1378,36 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
   if (idx >= 0) current[idx] = bill;
   else current.unshift(bill);
   saveLocalBills(current);
+  
+  const payload = {
+    id: bill.id || `bill_${bill.billNo}`,
+    bill_no: bill.billNo,
+    patient_id: bill.patientId,
+    episode_id: bill.episodeId || null,
+    patient_name: bill.patientName,
+    registration_id: bill.registrationId,
+    date: bill.date,
+    consultation_fee: bill.consultationFee,
+    iopa_fee: bill.iopaFee,
+    treatments_total: bill.treatmentsTotal,
+    discount: bill.discount,
+    total_amount: bill.totalAmount,
+    paid_amount: bill.paidAmount,
+    balance_due: bill.balanceDue,
+    outstanding_balance: bill.balanceDue,
+    status: bill.status,
+    items: bill.items,
+    receipts: bill.receipts,
+  };
+
   try {
-    await supabase.from("bills").upsert({
-      id: bill.id || `bill_${bill.billNo}`,
-      bill_no: bill.billNo,
-      patient_id: bill.patientId,
-      episode_id: bill.episodeId || null,
-      patient_name: bill.patientName,
-      registration_id: bill.registrationId,
-      date: bill.date,
-      consultation_fee: bill.consultationFee,
-      iopa_fee: bill.iopaFee,
-      treatments_total: bill.treatmentsTotal,
-      discount: bill.discount,
-      total_amount: bill.totalAmount,
-      paid_amount: bill.paidAmount,
-      balance_due: bill.balanceDue,
-      outstanding_balance: bill.balanceDue,
-      status: bill.status,
-      items: bill.items,
-      receipts: bill.receipts,
-    });
+    const { error } = await supabase.from("bills").upsert(payload);
+    if (error) {
+      addToSyncQueue("bills", payload);
+    }
   } catch (e) {
-    console.error("Cloud upsert bill failed:", e);
+    console.error("Cloud upsert bill failed, queued locally:", e);
+    addToSyncQueue("bills", payload);
   }
 }
 
@@ -2917,4 +2914,85 @@ export function initializeClinicRealtimeSync(onUpdateCallback?: (table: string) 
       activeRealtimeChannel = null;
     }
   };
+}
+// =========================================================
+// OFFLINE SYNC QUEUE & RETRY MECHANISM
+// =========================================================
+interface SyncQueueItem {
+  id: string;
+  table: "patients" | "bills" | "receipts" | "appointments" | "workdone";
+  payload: any;
+  timestamp: number;
+}
+
+const SYNC_QUEUE_KEY = "clinic_pending_sync_queue";
+
+function getPendingSyncQueue(): SyncQueueItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(SYNC_QUEUE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePendingSyncQueue(queue: SyncQueueItem[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(SYNC_QUEUE_KEY, JSON.stringify(queue));
+  } catch (e) {
+    console.error("Failed to save sync queue:", e);
+  }
+}
+
+export function addToSyncQueue(table: SyncQueueItem["table"], payload: any): void {
+  const queue = getPendingSyncQueue();
+  const existingIdx = queue.findIndex((item) => item.table === table && item.payload?.id === payload?.id);
+  
+  if (existingIdx >= 0) {
+    queue[existingIdx] = { id: `q_${Date.now()}`, table, payload, timestamp: Date.now() };
+  } else {
+    queue.push({ id: `q_${Date.now()}`, table, payload, timestamp: Date.now() });
+  }
+  
+  savePendingSyncQueue(queue);
+}
+
+export async function processSyncQueue(): Promise<void> {
+  if (typeof window === "undefined" || !navigator.onLine || !supabase) return;
+  
+  const queue = getPendingSyncQueue();
+  if (queue.length === 0) return;
+
+  const remainingQueue: SyncQueueItem[] = [];
+
+  for (const item of queue) {
+    try {
+      const { error } = await supabase.from(item.table).upsert(item.payload);
+      if (error) {
+        remainingQueue.push(item);
+      }
+    } catch {
+      remainingQueue.push(item);
+    }
+  }
+
+  savePendingSyncQueue(remainingQueue);
+  if (remainingQueue.length === 0) {
+    window.dispatchEvent(new Event("clinic_sync_queue_cleared"));
+  }
+}
+
+// इंटरनेट परत येताच किंवा दर ३० सेकंदांनी रांगेतील डेटा पाठवणे
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => {
+    processSyncQueue();
+  });
+  window.addEventListener("clinic_network_online", () => {
+    processSyncQueue();
+  });
+  setInterval(() => {
+    processSyncQueue();
+  }, 30000);
 }
