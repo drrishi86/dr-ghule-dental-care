@@ -622,15 +622,20 @@ export function RegistrationPage() {
   // SAVE & LOCK SEQUENTIAL PATIENT
   const handleSavePatient = async (targetRoute: "exam" | "treatment_plan" | "none" = "none") => {
     if (!firstName.trim() || !lastName.trim()) {
-      alert("Please enter both First Name and Last Name.");
+      alert("कृपया रुग्णाचे पहिले नाव आणि आडनाव दोन्ही भरणे आवश्यक आहे.");
       return;
     }
-    if (mobile.length !== 10) {
-      alert("Mobile number must be exactly 10 digits.");
+    const cleanMobile = mobile.replace(/\D/g, "");
+    if (cleanMobile.length !== 10) {
+      alert(`मोबाईल नंबर अपूर्ण किंवा चुकीचा आहे! सध्या ${cleanMobile.length} अंक भरले आहेत. मोबाईल नंबर बरोबर १० अंकांचाच असणे सक्तीचे आहे.`);
       return;
     }
-    if (!weight || weight === "") {
-      alert("Please enter the patient's weight (mandatory for safe clinical prescribing).");
+    if (!weight || weight === "" || Number(weight) <= 0 || Number(weight) > 250) {
+      alert("कृपया रुग्णाचे वैध वजन (१ ते २५० किलो दरम्यान) भरा. क्लिनिकल औषधोपचारांसाठी हे अनिवार्य आहे.");
+      return;
+    }
+    if (age !== "" && (Number(age) < 0 || Number(age) > 120)) {
+      alert("कृपया रुग्णाचे वैध वय (० ते १२० वर्षे दरम्यान) भरा.");
       return;
     }
 
@@ -1724,15 +1729,31 @@ export function RegistrationPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">Mobile Number *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold">Mobile Number *</label>
+                    <span className={`text-[10px] font-mono font-bold ${mobile.length === 10 ? "text-emerald-600" : "text-rose-600"}`}>
+                      {mobile.length}/10 digits
+                    </span>
+                  </div>
                   <input
-                    type="text"
+                    type="tel"
                     maxLength={10}
-                    placeholder="10-digit number"
+                    placeholder="10-digit number (e.g. 9067801333)"
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold"
+                    className={`w-full rounded-xl border px-3.5 py-2.5 outline-none font-mono font-bold transition-all ${
+                      mobile.length === 10
+                        ? "border-emerald-400 bg-emerald-50/20 focus:border-emerald-600 text-slate-900"
+                        : mobile.length > 0
+                        ? "border-rose-300 bg-rose-50/20 focus:border-rose-500 text-rose-900"
+                        : "border-border bg-background focus:border-primary"
+                    }`}
                   />
+                  {mobile.length > 0 && mobile.length < 10 && (
+                    <span className="text-[10px] text-rose-600 font-semibold block mt-0.5">
+                      ⚠️ आणखी {10 - mobile.length} अंक भरणे बाकी आहे
+                    </span>
+                  )}
                 </div>
                 <div>
                   <label className="block font-bold mb-1">Gender</label>
