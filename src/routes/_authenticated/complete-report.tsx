@@ -565,7 +565,7 @@ export function CompleteReportPage() {
                   .filter((ep) => String(ep.patientId) === String(viewingPatient.id))
                   .map((ep, idx) => {
                     const isSelected = currentEpisodeId === ep.id;
-                    const isActive = ep.status === "Active" || ep.status === "active";
+                    const isActive = String(ep.status || "").toLowerCase() === "active";
                     const epDateFormatted = ep.startDate
                       ? new Date(ep.startDate).toLocaleDateString("en-IN", {
                           month: "short",

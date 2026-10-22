@@ -755,9 +755,11 @@ export function DashboardView() {
         const revenuePerPatient = totalPatients > 0 ? Math.round(totalAllTimeCollections / totalPatients) : 0;
 
         const procStats: Record<string, { count: number; totalRev: number }> = {};
-        workdoneList.forEach((w) => {
-          const name = w.procedureName || "Procedure";
-          const cost = Number(w.cost || w.teeth?.length ? (Number(w.cost || 0) * (w.teeth?.length || 1)) : 0) || 1000;
+        workdoneList.forEach((w: any) => {
+          const name = w.procedureDone || w.procedureName || "Procedure";
+          const teethCount = Array.isArray(w.teeth) ? w.teeth.length : (w.toothNo ? 1 : 1);
+          const rawCost = Number(w.cost || w.charges || w.amount || 0);
+          const cost = rawCost > 0 ? (rawCost * (teethCount || 1)) : 1000;
           if (!procStats[name]) procStats[name] = { count: 0, totalRev: 0 };
           procStats[name].count += 1;
           procStats[name].totalRev += cost;
@@ -779,7 +781,7 @@ export function DashboardView() {
           }
         });
 
-        const repeatPatients = patients.filter((p) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
+        const repeatPatients = patients.filter((p: any) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
         const retentionRate = totalPatients > 0 ? Math.round((repeatPatients / totalPatients) * 100) : 0;
 
         return (

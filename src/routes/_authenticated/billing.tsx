@@ -1014,8 +1014,11 @@ function BillingClientOnly() {
           setActiveBillId(finalBillId);
         }
         setEditingBillNo(actualBillNo);
+
         let updatedReceiptsList = Array.isArray(receipts) ? [...receipts.filter(Boolean)] : [];
         const newlyAddedReceiptsToCloud: any[] = [];
+
+        // १. आज घेतलेल्या पेमेंटच्या पावत्या तयार करणे (सिंगल किंवा स्प्लिट मोड)
         if (paymentTodayNum > 0) {
           if (isSplitMode) {
             const splitModes = [
@@ -1024,6 +1027,7 @@ function BillingClientOnly() {
               { mode: "Card", amt: splitDetails.card },
               { mode: "Bank Transfer", amt: splitDetails.bank },
             ].filter((s) => s.amt > 0);
+
             splitModes.forEach((s) => {
               const newRecNo = generateReceiptNo();
               const newReceipt = {
@@ -1063,8 +1067,12 @@ function BillingClientOnly() {
           setShowUpiQr(false);
           setSplitDetails({ cash: 0, upi: 0, card: 0, bank: 0 });
         }
+
+        // २. स्थानिक पातळीवर पावत्या साठवणे
         setReceipts(updatedReceiptsList);
         try { localStorage.setItem(RECEIPTS_STORAGE_KEY, JSON.stringify(updatedReceiptsList)); } catch { }
+
+        // ३. सुप्राबेस क्लाउडवर पावत्या पाठवणे
         newlyAddedReceiptsToCloud.forEach((nr) => {
           supabase
             .from("receipts")
@@ -1083,12 +1091,15 @@ function BillingClientOnly() {
             .then(({ error }) => { if (error) console.error("Receipt save error:", error) })
             .catch(console.error);
         });
+
+        // ४. बिलाशी संबंधित एकूण जमा रकमेची अचूक बेरीज करणे
         const episodeReceipts = updatedReceiptsList.filter(
           (r) => r && String(r.patientId || r.patient_id) === String(patId) &&
             (r.billNo === actualBillNo || (r as any).bill_no === actualBillNo)
         );
         const updatedEpisodePaid = episodeReceipts.reduce((s, r) => s + (Number(r?.amount) || 0), 0);
         const updatedBalanceDue = Math.max(0, totalAmount - updatedEpisodePaid);
+
         const billRecord: BillRecord = {
           id: finalBillId as string,
           episodeId: currentEpisodeId || undefined,
@@ -1114,6 +1125,8 @@ function BillingClientOnly() {
           })),
           receipts: episodeReceipts,
         };
+
+        // ५. स्थानिक पातळीवर आणि क्लाउडवर बिल सुरक्षित सेव्ह करणे
         let updatedBills: BillRecord[];
         if (safeBillsArray.some((b) => b.id === finalBillId || b.billNo === actualBillNo)) {
           updatedBills = safeBillsArray.map((b) =>
@@ -1124,6 +1137,7 @@ function BillingClientOnly() {
         }
         setBills(updatedBills);
         try { localStorage.setItem(BILLS_STORAGE_KEY, JSON.stringify(updatedBills)); } catch { }
+
         supabase
           .from("bills")
           .upsert({
@@ -1148,9 +1162,35 @@ function BillingClientOnly() {
           .then(({ error }) => { if (error) console.error("Bill save error:", error) })
           .catch(console.error);
 
+        // ६. नवीन जोडलेली सुरक्षा: पेशंटच्या मास्टर प्रोफाईलमध्ये लेजर (Outstanding Dues) थेट सिंक करणे
+        const updatedPatients = patients.map((p) => {
+          if (String(p.id) === String(patId)) {
+            const patUpdated = {
+              ...p,
+              totalCharges: totalAmount,
+              totalPaid: updatedEpisodePaid,
+              outstandingBalance: updatedBalanceDue,
+            };
+
+            supabase.from("patients").update({
+              total_charges: totalAmount,
+              total_paid: updatedEpisodePaid,
+              outstanding_balance: updatedBalanceDue,
+            }).eq("id", patId).then();
+
+            return patUpdated;
+          }
+          return p;
+        });
+
+        setPatients(updatedPatients);
+        try { localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients)); } catch { }
+
+        // ७. मॉडेल बंद करणे आणि व्हॉट्सॲप / प्रिंट ॲक्शन्स पार पाडणे
         setActivePatientId(patId);
         closeBillModal();
         syncCentralWhatsAppDispatch(patId, updatedBalanceDue === 0 ? "cleared_receipt" : "due_reminder");
+
         if (action === "whatsapp") {
           sendInvoiceWhatsApp(billRecord);
         } else if (action === "print") {

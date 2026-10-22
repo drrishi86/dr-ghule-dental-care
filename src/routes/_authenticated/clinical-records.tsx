@@ -107,10 +107,10 @@ class ClinicalRecordsErrorBoundary extends Component<{ children: ReactNode }, { 
   static getDerivedStateFromError(error: Error) {
     return { hasError: true, error };
   }
-  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+  override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error("Clinical Records component error caught:", error, errorInfo);
   }
-  render() {
+  override render() {
     if (this.state.hasError) {
       return <ClinicalRecordsErrorFallback error={this.state.error} reset={() => this.setState({ hasError: false, error: null })} />;
     }
@@ -947,74 +947,81 @@ function ClinicalRecordsClientOnly() {
       alert("Chief Complaint is mandatory (*).");
       return;
     }
+
     const allOrthoFindings = [
       ...orthodonticFindings,
       ...(otherOrthoFinding.trim() ? [otherOrthoFinding.trim()] : []),
     ];
+
     const activeChecklistEntries = implantChecklist
       .filter((item) => item.checked || item.value.trim().length > 0)
       .map((item) => `${item.label}: ${item.value || (item.checked ? "Checked (OK)" : "N/A")}`);
+
     let compiledClinicalNotes = clinicalNotes;
     if (activeChecklistEntries.length > 0) {
       const checklistSummary = `[Implant Pre-requisites: ${activeChecklistEntries.join("; ")}]`;
       compiledClinicalNotes = compiledClinicalNotes ? `${compiledClinicalNotes} | ${checklistSummary}` : checklistSummary;
     }
-    // Remove any previously appended duplicate Arch Status tags
+
     compiledClinicalNotes = compiledClinicalNotes.replace(/\|\s*\[Arch Status - [^\]]+\]/gi, "").replace(/\[Arch Status - [^\]]+\]/gi, "").trim();
     if (maxillaArchState === "Edentulous" || mandibleArchState === "Edentulous") {
       const archStatusSummary = `[Arch Status - Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState}]`;
       compiledClinicalNotes = compiledClinicalNotes ? `${compiledClinicalNotes} | ${archStatusSummary}` : archStatusSummary;
     }
+
     const recordId = editingRecordId || `rec_${Date.now()}`;
     const originalRecord = records.find(r => r.id === editingRecordId);
     const recordDate = originalRecord ? originalRecord.date : new Date().toISOString().split("T")[0];
-    const currentChartedTeeth = Object.keys(odontogramData)
+
+    const currentChartedTeeth = Object.keys(odontogramData || {})
       .filter((k) => odontogramData[k]?.selected)
       .map(Number)
       .sort((a, b) => a - b);
     localStorage.setItem(CHARTED_TEETH_KEY, JSON.stringify(currentChartedTeeth));
+
     const newRecord: ClinicalRecord = {
       id: recordId,
       episodeId: currentEpisodeId || undefined,
       patientId: selectedPatientId,
       date: recordDate,
-      chiefComplaint,
-      historyOfPresentIllness,
-      pastMedicalHistory: selectedMedicalHistory,
-      medications,
-      physicianName,
-      physicianContact,
-      pastDentalHistory,
-      extraoralExamination: extraoralExam,
+      chiefComplaint: chiefComplaint.trim(),
+      historyOfPresentIllness: historyOfPresentIllness.trim(),
+      pastMedicalHistory: Array.isArray(selectedMedicalHistory) ? selectedMedicalHistory : [],
+      medications: medications.trim(),
+      physicianName: physicianName.trim(),
+      physicianContact: physicianContact.trim(),
+      pastDentalHistory: pastDentalHistory.trim(),
+      extraoralExamination: extraoralExam.trim(),
       dentitionType: maxillaArchState === "Edentulous" && mandibleArchState === "Edentulous" ? "Edentulous" : dentitionType,
-      odontogramData,
+      odontogramData: odontogramData || {},
       investigations: {
         radiographs: [
           ...selectedRadiographs,
           ...(iopaTeeth.length ? [`IOPA: Teeth ${iopaTeeth.join(", ")}`] : []),
           ...(cbctSelection ? [`CBCT: ${cbctSelection} ${cbctToothNo ? `(#${cbctToothNo})` : ""}`] : []),
-          ...(otherRadiograph ? [otherRadiograph] : []),
+          ...(otherRadiograph.trim() ? [otherRadiograph.trim()] : []),
         ],
         blood: [
           ...selectedBloodTests,
-          ...(otherBloodTest ? [otherBloodTest] : []),
+          ...(otherBloodTest.trim() ? [otherBloodTest.trim()] : []),
         ],
       },
-      vitals,
+      vitals: vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" },
       softTissueExamination: `Maxilla: ${maxillaArchState}, Mandible: ${mandibleArchState}`,
-      periodontalStatus: periodontalNotes,
-      occlusion: occlusionNotes,
+      periodontalStatus: periodontalNotes.trim(),
+      occlusion: occlusionNotes.trim(),
       orthodonticFindings: allOrthoFindings,
-      diagnosis: diagnosisList,
+      diagnosis: Array.isArray(diagnosisList) ? diagnosisList : [],
       prognosis: Object.entries(prognosisData || {}).map(([cat, val]) => ({
         category: cat as any,
         status: (val as any).status as any,
-        notes: (val as any).notes,
+        notes: (val as any).notes || "",
       })),
       recallPeriod: "Not Specified",
       clinicalNotes: compiledClinicalNotes,
     };
-    let updatedRecords;
+
+    let updatedRecords: ClinicalRecord[];
     if (editingRecordId) {
       updatedRecords = records.map((r) => (r.id === editingRecordId ? newRecord : r));
     } else {
@@ -1022,6 +1029,7 @@ function ClinicalRecordsClientOnly() {
     }
     setRecords(updatedRecords);
     localStorage.setItem(CLINICAL_RECORDS_KEY, JSON.stringify(updatedRecords));
+
     const activePat = patients.find(p => String(p.id) === String(selectedPatientId));
     if (activePat) {
       const updatedPat: any = {
@@ -1032,12 +1040,19 @@ function ClinicalRecordsClientOnly() {
       const updatedPts = patients.map((p) => (p.id === updatedPat.id ? updatedPat : p));
       setPatients(updatedPts);
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPts));
-      upsertPatientToCloud(updatedPat).catch(e => console.error("Cloud sync failed", e));
+      upsertPatientToCloud(updatedPat).catch(e => console.error("Cloud patient sync failed", e));
     }
+
     syncGlobalPatientId(selectedPatientId);
     window.dispatchEvent(new Event("clinic_charted_teeth_changed"));
     setIsFormOpen(false);
-    upsertClinicalRecordToCloud(newRecord).catch(e => console.error("Cloud sync failed", e));
+
+    try {
+      await upsertClinicalRecordToCloud(newRecord);
+    } catch (e) {
+      console.error("Cloud clinical record sync failed", e);
+    }
+
     if (targetDestination === "reports") {
       localStorage.setItem("clinic_auto_open_report", "true");
       navigate({ to: "/reports" });
@@ -1088,12 +1103,14 @@ function ClinicalRecordsClientOnly() {
           type="button"
           onClick={() => handleToothClick(t)}
           title={`Tooth FDI #${t} (${isDeciduous ? "Deciduous" : "Adult"})`}
-          className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${isFocused
+          className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${
+            isFocused
               ? "ring-2 ring-primary ring-offset-1 scale-105"
               : isInBatch
                 ? "ring-2 ring-amber-500 ring-offset-1 scale-105 bg-amber-400 text-white border-amber-600 shadow-sm"
                 : ""
-            } ${isTender
+          } ${
+            isTender
               ? "bg-red-500 text-white border-red-600 shadow-xs"
               : isCharted && !isInBatch
                 ? isDeciduous
@@ -1102,7 +1119,7 @@ function ClinicalRecordsClientOnly() {
                 : !isInBatch
                   ? baseColorClass
                   : ""
-            }`}
+          }`}
         >
           {t}
         </button>
@@ -1298,13 +1315,13 @@ function ClinicalRecordsClientOnly() {
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400 font-medium">
                     Syncing clinical records from cloud...
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center text-slate-400 font-medium">
+                  <td colSpan={5} className="px-4 py-12 text-center text-slate-400 font-medium">
                     No clinical examination records found. Click &quot;+ New Clinical Examination&quot; to begin.
                   </td>
                 </tr>
@@ -1319,7 +1336,6 @@ function ClinicalRecordsClientOnly() {
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">
                         {index + 1}
                       </td>
-                      {/* Unified Patient Profile Column */}
                       <td className="px-5 py-3.5">
                         <div className="space-y-0.5">
                           <div className="text-sm font-bold text-slate-900 leading-tight">
@@ -1401,7 +1417,6 @@ function ClinicalRecordsClientOnly() {
                             setTimeout(() => window.print(), 200);
                           }}
                           onShare={() => handleShareRecordWhatsApp(rec)}
-                          isSharing={isSendingWa === rec.id}
                           onDelete={() => handleDeleteRecord(rec.id)}
                           deleteDescription={`Deleting clinical examination for ${pat?.name || "Patient"} (${rec.date}) is restricted to the clinic owner. Please enter administrator password:`}
                         />
@@ -1482,10 +1497,11 @@ function ClinicalRecordsClientOnly() {
               <button
                 type="button"
                 onClick={() => setExamActiveTab("history")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${examActiveTab === "history"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "history"
                     ? "bg-blue-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                }`}
               >
                 <User className="size-3.5" />
                 <span>1. History &amp; Vitals</span>
@@ -1493,10 +1509,11 @@ function ClinicalRecordsClientOnly() {
               <button
                 type="button"
                 onClick={() => setExamActiveTab("odontogram")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${examActiveTab === "odontogram"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "odontogram"
                     ? "bg-indigo-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                }`}
               >
                 <Layers className="size-3.5" />
                 <span>2. FDI Odontogram</span>
@@ -1509,10 +1526,11 @@ function ClinicalRecordsClientOnly() {
               <button
                 type="button"
                 onClick={() => setExamActiveTab("implant")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${examActiveTab === "implant"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "implant"
                     ? "bg-sky-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                }`}
               >
                 <Wrench className="size-3.5" />
                 <span>3. Implant Pre-requisites</span>
@@ -1523,10 +1541,11 @@ function ClinicalRecordsClientOnly() {
               <button
                 type="button"
                 onClick={() => setExamActiveTab("perio")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${examActiveTab === "perio"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "perio"
                     ? "bg-amber-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                }`}
               >
                 <Activity className="size-3.5" />
                 <span>4. Perio &amp; Ortho</span>
@@ -1534,10 +1553,11 @@ function ClinicalRecordsClientOnly() {
               <button
                 type="button"
                 onClick={() => setExamActiveTab("investigations")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${examActiveTab === "investigations"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "investigations"
                     ? "bg-emerald-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                }`}
               >
                 <TestTube className="size-3.5" />
                 <span>5. Investigations</span>
@@ -1545,10 +1565,11 @@ function ClinicalRecordsClientOnly() {
               <button
                 type="button"
                 onClick={() => setExamActiveTab("diagnosis")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${examActiveTab === "diagnosis"
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  examActiveTab === "diagnosis"
                     ? "bg-purple-600 text-white shadow-xs"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
+                }`}
               >
                 <FileText className="size-3.5" />
                 <span>6. Diagnosis &amp; Prognosis</span>
@@ -1820,10 +1841,11 @@ function ClinicalRecordsClientOnly() {
                                 setSelectedMedicalHistory([...selectedMedicalHistory, cond]);
                               }
                             }}
-                            className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold border transition cursor-pointer ${isSel
+                            className={`rounded-lg px-2.5 py-1 text-[10px] font-semibold border transition cursor-pointer ${
+                              isSel
                                 ? "bg-rose-600 text-white border-rose-700 shadow-2xs"
                                 : "border-border/60 bg-white text-muted-foreground hover:bg-slate-100"
-                              }`}
+                            }`}
                           >
                             {cond}
                           </button>
@@ -2217,7 +2239,6 @@ function ClinicalRecordsClientOnly() {
                           Click any condition tag below to stamp it onto <strong>all {batchSelectedTeeth.length} selected teeth</strong>:
                         </p>
                         <div className="flex flex-wrap gap-1.5 items-center">
-                          {/* New Tag Add Icon Button */}
                           <button
                             type="button"
                             onClick={() => {
@@ -2397,10 +2418,11 @@ function ClinicalRecordsClientOnly() {
                                   !odontogramData[activeTooth.toString()]?.tender
                                 )
                               }
-                              className={`rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${odontogramData[activeTooth.toString()]?.tender
+                              className={`rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs ${
+                                odontogramData[activeTooth.toString()]?.tender
                                   ? "bg-red-500 text-white hover:bg-red-600"
                                   : "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-                                }`}
+                              }`}
                             >
                               {odontogramData[activeTooth.toString()]?.tender
                                 ? "Tender to Percussion"
@@ -2409,10 +2431,11 @@ function ClinicalRecordsClientOnly() {
                             <button
                               type="button"
                               onClick={() => handleToggleToothIopa(activeTooth)}
-                              className={`rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1.5 ${iopaTeeth.includes(activeTooth.toString())
+                              className={`rounded-xl px-4 py-1.5 text-xs font-bold transition cursor-pointer shadow-2xs flex items-center gap-1.5 ${
+                                iopaTeeth.includes(activeTooth.toString())
                                   ? "bg-blue-600 text-white border-blue-700"
                                   : "bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100"
-                                }`}
+                              }`}
                             >
                               <Radio className="size-3.5" />
                               <span>{iopaTeeth.includes(activeTooth.toString()) ? "✓ IOPA Prescribed" : "+ Order IOPA"}</span>
@@ -2438,10 +2461,11 @@ function ClinicalRecordsClientOnly() {
                                   key={surf}
                                   type="button"
                                   onClick={() => handleToggleSurface(activeTooth, surf)}
-                                  className={`rounded-xl px-3.5 py-1.5 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${isSelected
+                                  className={`rounded-xl px-3.5 py-1.5 text-[11px] font-bold border transition cursor-pointer shadow-2xs ${
+                                    isSelected
                                       ? "bg-amber-500 text-white border-amber-600 shadow-md"
                                       : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-amber-400 hover:text-amber-700"
-                                    }`}
+                                  }`}
                                 >
                                   {surf}
                                 </button>
@@ -2517,10 +2541,11 @@ function ClinicalRecordsClientOnly() {
                               return (
                                 <span
                                   key={tag}
-                                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] transition shadow-2xs ${isApplied
+                                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] transition shadow-2xs ${
+                                    isApplied
                                       ? "bg-indigo-600 text-white border-indigo-700"
                                       : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-white hover:border-indigo-300 hover:text-indigo-700"
-                                    }`}
+                                  }`}
                                 >
                                   <button
                                     type="button"
@@ -2778,7 +2803,7 @@ function ClinicalRecordsClientOnly() {
                             <span className="p-1.5 rounded-lg bg-blue-50">
                               <Eye className="size-4 text-blue-600" />
                             </span>
-                             Radiographic Investigations
+                            Radiographic Investigations
                           </h4>
                           <button
                             type="button"

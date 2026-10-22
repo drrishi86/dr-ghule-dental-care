@@ -375,9 +375,9 @@ export function ExpensesView() {
       paymentMode,
       amount: numAmount,
       status,
-      month: (category === "Salary of staff" || category === "Salary Advance") ? salaryMonth : undefined,
-      advanceDeducted: category === "Salary of staff" ? advanceDeductedAmount : 0,
-      baseSalary: baseSal,
+      month: (category === "Salary of staff" || category === "Salary Advance") ? (salaryMonth || "") : "",
+      advanceDeducted: category === "Salary of staff" ? (advanceDeductedAmount || 0) : 0,
+      baseSalary: baseSal || 0,
     };
 
     // १. LocalStorage मध्ये त्वरित कायमस्वरूपी सेव्ह (हार्ड रिफ्रेशवर सुरक्षित)
@@ -423,7 +423,7 @@ export function ExpensesView() {
       name: newStaffName.trim(),
       role: newStaffRole.trim() || "Clinic Staff",
       monthlySalary: Number(newStaffSalary) || 0,
-      contactNumber: newStaffContact.trim() || undefined,
+      contactNumber: newStaffContact.trim() || "",
       joiningDate: new Date().toISOString().slice(0, 10),
     };
     const updated = [...staffList, newStaff];
@@ -1465,7 +1465,7 @@ Tathagat Chowk, Ambajogai · +91 90678 01333`;
                         const matched = staffList.find((s) => s.name === e.target.value);
                         if (matched && !amount) {
                           if (category === "Salary of staff") {
-                            const adv = getStaffAdvanceForMonth(matched.name, salaryMonth);
+                            const adv = getStaffAdvanceForMonth(matched.name, salaryMonth || "");
                             setAdvanceDeductedAmount(adv);
                             setAmount(String(Math.max(0, matched.monthlySalary - adv)));
                           } else {

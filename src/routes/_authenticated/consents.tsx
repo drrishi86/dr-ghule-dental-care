@@ -442,16 +442,20 @@ export function ConsentsPage() {
         return;
       }
       const consentId = editingConsentId || `consent_${Date.now()}`;
-      const newConsent: ConsentRecord = {
+      const safeDate = new Date().toISOString().split("T")[0] || "";
+      const formName = selectedForm?.name || "Consent Form";
+      const formPdf = selectedForm?.filename || "consent.pdf";
+
+      const newConsent: any = {
         id: consentId,
         episodeId: currentEpisodeId || undefined,
         patientId: pat.id,
-        patientName: pat.name,
+        patientName: pat.name || "Patient",
         registrationId: pat.registrationId || "—",
-        date: new Date().toISOString().split("T")[0],
-        procedureName: selectedForm.name,
-        pdfFileName: selectedForm.filename,
-        signatureData: finalSignatures.patient,
+        date: safeDate,
+        procedureName: formName,
+        pdfFileName: formPdf,
+        signatureData: finalSignatures.patient || "",
         customFields: {
           signatures: finalSignatures,
         },
@@ -747,7 +751,6 @@ export function ConsentsPage() {
                           onEdit={() => handleEditConsent(consent)}
                           onPrint={() => handleOpenPdfPreview(consent)}
                           onShare={() => handleShareConsentWhatsApp(consent)}
-                          isSharing={isSendingWa === consent.id}
                           onDelete={() => handleDeleteConsent(consent.id)}
                           canDelete={!isReceptionist}
                           deleteDescription={`Deleting legal consent record for ${consent.patientName} (${consent.procedureName}) is restricted to the clinic owner. Please enter administrator password:`}

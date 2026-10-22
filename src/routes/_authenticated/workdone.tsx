@@ -696,7 +696,11 @@ function WorkdoneClientOnly() {
   const openNewWorkdone = (patIdToUse?: string) => {
     let pId = patIdToUse;
     if (!pId) {
-      try { pId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || (safePts.length > 0 ? safePts[0].id : ""); } catch { pId = ""; }
+      try { 
+        pId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || (safePts.length > 0 ? safePts[0].id : ""); 
+      } catch { 
+        pId = ""; 
+      }
     }
     if (pId) {
       setSelectedPatientId(pId);

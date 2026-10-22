@@ -1866,6 +1866,9 @@ export async function deleteWorkdoneFromCloud(itemId: string): Promise<void> {
   }
 }
 
+// ---------------------------------------------------------
+// EXPENSES - ROBUST LOCAL & CLOUD ENGINE
+// ---------------------------------------------------------
 export function getLocalExpenses(): ExpenseRecord[] {
   if (typeof window === "undefined") return [];
   const raw = localStorage.getItem(KEYS.EXPENSES) || localStorage.getItem("clinic_expenses");
@@ -1875,8 +1878,75 @@ export function getLocalExpenses(): ExpenseRecord[] {
 export function saveLocalExpenses(expenses: ExpenseRecord[]): void {
   if (typeof window === "undefined") return;
   const deduped = dedupeById(expenses);
-  localStorage.setItem(KEYS.EXPENSES, JSON.stringify(deduped));
-  localStorage.setItem("clinic_expenses", JSON.stringify(deduped));
+  safeSetItem(KEYS.EXPENSES, JSON.stringify(deduped));
+  safeSetItem("clinic_expenses", JSON.stringify(deduped));
+}
+
+export async function syncExpensesFromCloud(): Promise<ExpenseRecord[]> {
+  try {
+    const { data, error } = await supabase
+      .from("expenses")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (!error && data) {
+      const formatted: ExpenseRecord[] = data.map((d: any) => ({
+        id: String(d.id),
+        date: d.date || "",
+        category: d.category || "Miscellaneous",
+        description: d.description || "",
+        amount: Number(d.amount || 0),
+        paymentMode: d.payment_mode || d.paymentMode || "Cash",
+        recipient: d.recipient || "—",
+        status: (d.status as any) || "Paid",
+        month: d.month || undefined,
+      }));
+      const deduped = dedupeById(formatted);
+      saveLocalExpenses(deduped);
+      return deduped;
+    }
+  } catch (e) {
+    console.warn("Cloud expenses sync offline:", e);
+  }
+  return getLocalExpenses();
+}
+
+export async function upsertExpenseToCloud(expense: ExpenseRecord): Promise<void> {
+  const current = getLocalExpenses();
+  const idx = current.findIndex((e) => e.id === expense.id);
+  if (idx >= 0) current[idx] = expense;
+  else current.unshift(expense);
+  saveLocalExpenses(current);
+
+  try {
+    const { error } = await supabase.from("expenses").upsert({
+      id: expense.id,
+      date: expense.date,
+      description: expense.description,
+      category: expense.category,
+      recipient: expense.recipient || "—",
+      payment_mode: expense.paymentMode,
+      amount: Number(expense.amount || 0),
+      status: expense.status || "Paid",
+      month: expense.month || null,
+      updated_at: new Date().toISOString(),
+    });
+    if (error) {
+      console.error("Supabase expense upsert error:", error);
+    }
+  } catch (e) {
+    console.error("Cloud expense upsert exception:", e);
+  }
+}
+
+export async function deleteExpenseFromCloud(expenseId: string): Promise<void> {
+  const current = getLocalExpenses().filter((e) => e.id !== expenseId);
+  saveLocalExpenses(current);
+  try {
+    await supabase.from("expenses").delete().eq("id", expenseId);
+  } catch (e) {
+    console.error("Cloud delete expense failed:", e);
+  }
 }
 
 export function getLocalLabOrders(): LabOrderRecord[] {

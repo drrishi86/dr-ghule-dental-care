@@ -60,13 +60,12 @@ import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { usePatients, useInvalidatePatients } from "@/hooks/useClinicData";
 
-// --- SAFE SEQUENTIAL REGISTRATION ID ENGINE ---
+// --- SAFE SEQUENTIAL REGISTRATION ID ENGINE (UNLIMITED CLINICAL SCALE) ---
 const generateRegistrationId = (existingPatients: any[] = []) => {
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const prefix = `${year}-${month}-`;
-
   let max = 0;
   if (Array.isArray(existingPatients)) {
     existingPatients.forEach((p) => {
@@ -74,7 +73,7 @@ const generateRegistrationId = (existingPatients: any[] = []) => {
       if (regId.startsWith(prefix)) {
         const numStr = regId.replace(prefix, "").trim();
         const num = parseInt(numStr, 10);
-        if (!isNaN(num) && num < 500 && num > max) {
+        if (!isNaN(num) && num > max) {
           max = num;
         }
       }

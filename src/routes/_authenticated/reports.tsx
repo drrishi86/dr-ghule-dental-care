@@ -310,27 +310,26 @@ export function ReportsPage() {
 
   // Save report & proceed to prescriptions
   const handleSaveReport = async (proceedToPrescription: boolean = false) => {
-    const patId = selectedPatientId || (patients.length > 0 ? patients[0].id : "");
-    const pat = patients.find((p) => String(p.id) === String(patId));
-
+    const safePts = Array.isArray(patients) ? patients : [];
+    const patId = selectedPatientId || (safePts.length > 0 ? safePts[0]?.id : "") || "";
+    const pat = safePts.find((p) => String(p.id) === String(patId));
     if (!patId) {
       alert("Please select a registered patient.");
       return;
     }
-
     if (uploadedFiles.length === 0 && !reportNotes.trim()) {
       alert("Please attach at least one diagnostic scan/file OR enter diagnostic observation notes.");
       return;
     }
-
     const reportId = editingReportId || `rep_${Date.now()}`;
+    const safeDate = new Date().toISOString().split("T")[0] || "";
     const newReport: PatientReport = {
       id: reportId,
-      episodeId: currentEpisodeId || undefined, // Attaching Episode ID securely
+      episodeId: currentEpisodeId || undefined,
       patientId: patId,
-      patientName: pat?.name || "",
-      registrationId: pat?.registrationId || "",
-      date: new Date().toISOString().split("T")[0],
+      patientName: pat?.name || "Patient",
+      registrationId: pat?.registrationId || "—",
+      date: safeDate,
       reportType,
       notes: reportNotes.trim(),
       fileUrls: uploadedFiles.map((f) => f.url),
@@ -884,16 +883,17 @@ export function ReportsPage() {
             </div>
 
             {(() => {
-              const pat = patients.find((p) => String(p.id) === String(viewingReport.patientId)) || patients[0];
+              const safePts = Array.isArray(patients) ? patients : [];
+              const pat = safePts.find((p) => String(p.id) === String(viewingReport.patientId)) || safePts[0];
               return (
                 <div style={{ maxWidth: "185mm", margin: "0 auto", padding: "0 5mm" }}>
                   <ClinicLetterhead
-                    patient={{
-                      name: pat?.name || viewingReport.patientName,
-                      registrationId: pat?.registrationId || viewingReport.registrationId,
-                      age: pat?.age,
-                      gender: pat?.gender,
-                    }}
+                    patient={pat ? {
+                      name: pat.name || viewingReport.patientName || "Patient",
+                      registrationId: pat.registrationId || viewingReport.registrationId || "—",
+                      age: pat.age,
+                      gender: pat.gender,
+                    } : undefined}
                     issueDate={viewingReport.date}
                     episodeId={viewingReport.episodeId}
                   />

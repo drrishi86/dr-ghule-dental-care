@@ -497,17 +497,42 @@ export function AppointmentsPage() {
       notes: bookNotes,
       status: "Scheduled" as const,
     }));
+
+    // १. स्थानिक स्टेट व लोकल स्टोरेजमध्ये तात्काळ सुरक्षित सेव्ह करणे
     const updatedApps = [...appointments, ...newApps];
     setAppointments(updatedApps);
+    try {
+      localStorage.setItem("clinic_appointments_data", JSON.stringify(updatedApps));
+      localStorage.setItem("clinic_appointments", JSON.stringify(updatedApps));
+    } catch (e) {
+      console.warn("Local storage appointment cache warning:", e);
+    }
+
+    // २. पेशंट मास्टरमधील नेक्स्ट फॉलो-अप तारीख अद्ययावत करणे
+    const updatedPatient: any = {
+      ...pat,
+      followUpDate: bookDate,
+      followUpStatus: "Scheduled",
+      followUpNotes: `${bookVisitType} (${bookTimeSlots.join(", ")})`,
+    };
+    const updatedPatientsList = patients.map((p) => (p.id === pat.id ? updatedPatient : p));
+    setPatients(updatedPatientsList);
+    try {
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatientsList));
+    } catch (e) {}
+
     setActivePatientId(pat.id);
     setIsBookModalOpen(false);
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
+
+    // ३. क्लाउडवर बॅकएंडला सुरक्षित पाठवणे
     const promises = newApps.map((app) => upsertAppointmentToCloud(app));
+    promises.push(upsertPatientToCloud(updatedPatient));
     await Promise.all(promises);
 
-    // पद्धत २: हब बायपास करून थेट Appointment Booked मेसेज व्हॉट्सॲपवर पाठवणे व हबमध्ये नोंद करणे
+    // ४. थेट Appointment Booked मेसेज व्हॉट्सॲपवर पाठवणे
     directLaunchClinicWhatsApp(pat, "appt_booked", {
       appointmentDate: bookDate,
       appointmentTime: bookTimeSlots.join(", "),

@@ -813,12 +813,13 @@ function TreatmentPlanClientOnly() {
   const preferredFinalCost = Math.max(0, preferredEstimatedTotal - (Number(patientPreferredDiscount) || 0));
 
   const handleSaveTreatmentPlan = async (proceedToConsent: boolean = false) => {
-    const patId = selectedPatientId || getActivePatientId() || (patients.length > 0 ? patients[0].id : "");
+    const patId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "") || (patients.length > 0 ? patients[0].id : "");
     const pat = patients.find((p) => String(p.id) === String(patId));
     if (!patId || !pat) {
       alert("Please select a valid patient first.");
       return;
     }
+
     try {
       const validRows = procedureRows.filter((r) => (r.procedure || "").trim().length > 0);
       const rowsToSave = validRows.length > 0 ? validRows : procedureRows;
@@ -844,6 +845,7 @@ function TreatmentPlanClientOnly() {
 
       const planId = editingPlanId || `plan_${Date.now()}`;
       const todayIso = new Date().toISOString().split("T")[0];
+
       const newPlan: LocalTreatmentPlanRecord = {
         id: planId,
         episodeId: currentEpisodeId || undefined,
@@ -868,88 +870,58 @@ function TreatmentPlanClientOnly() {
       } else {
         updatedList = [newPlan, ...treatmentPlans];
       }
-
       setTreatmentPlans(updatedList);
       localStorage.setItem(TREATMENT_PLANS_KEY, JSON.stringify(updatedList));
-      localStorage.setItem("clinic_treatment_plans", JSON.stringify(updatedList));
 
-      window.dispatchEvent(new Event("storage"));
-      window.dispatchEvent(new Event("clinic_treatment_plans_updated"));
+      const payload: any = {
+        id: planId,
+        episode_id: currentEpisodeId || null,
+        patient_id: patId,
+        patient_name: pat?.name || "",
+        registration_id: pat?.registrationId || "",
+        date: todayIso,
+        procedures: rowsToSave,
+        items: rowsToSave,
+        estimated_total: Number(estimatedTotalCost || 0),
+        discount: Number(discountAmount || 0),
+        final_treatment_cost: Number(finalTreatmentCost || 0),
+        patient_preferred_procedures: prefRowsToSave,
+        patient_preferred_estimated_total: Number(preferredEstimatedTotal || 0),
+        patient_preferred_discount: Number(patientPreferredDiscount || 0),
+        patient_preferred_final_cost: Number(preferredFinalCost || 0),
+        notes: isConsultantCase ? `Consultant: ${consultantDoctorName}` : "",
+      };
 
-      try {
-        const payload: any = {
-          id: planId,
-          episode_id: currentEpisodeId || null,
-          patient_id: patId,
-          patient_name: pat?.name || "",
-          registration_id: pat?.registrationId || "",
-          date: todayIso,
-          procedures: rowsToSave,
-          items: rowsToSave,
-          estimated_total: estimatedTotalCost,
-          discount: discountAmount,
-          final_treatment_cost: finalTreatmentCost,
-          patient_preferred_procedures: prefRowsToSave,
-          patient_preferred_estimated_total: preferredEstimatedTotal,
-          patient_preferred_discount: patientPreferredDiscount,
-          patient_preferred_final_cost: preferredFinalCost,
-          notes: "",
-        };
+      await supabase.from("treatment_plans").upsert(payload);
 
-        const { error: upsertErr } = await supabase.from("treatment_plans").upsert(payload);
-        if (upsertErr) {
-          await supabase.from("treatment_plans").upsert({
-            id: planId,
-            episode_id: currentEpisodeId || null,
-            patient_id: patId,
-            patient_name: pat?.name || "",
-            registration_id: pat?.registrationId || "",
-            date: todayIso,
-            procedures: prefRowsToSave,
-            items: prefRowsToSave,
-            estimated_total: preferredEstimatedTotal || estimatedTotalCost,
-            discount: patientPreferredDiscount || discountAmount,
-            final_treatment_cost: preferredFinalCost || finalTreatmentCost,
-            notes: "",
-          });
-        }
-      } catch (cloudErr) {
-        console.warn("Cloud sync fallback:", cloudErr);
-      }
-
-      const effectiveTreatmentCharge = preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost;
+      const effectiveTreatmentCharge = Number(preferredFinalCost > 0 ? preferredFinalCost : finalTreatmentCost) || 0;
+      
       const updatedPatients = patients.map((p) => {
         if (String(p.id) === String(patId)) {
-          const consult = (p as any).isComplimentary ? 0 : (Number((p as any).consultationFee) ?? 200);
+          const consult = (p as any).isComplimentary ? 0 : (Number((p as any).consultationFee) || 200);
           const iopa = Number((p as any).iopaCharges) || 0;
-          const totalCharges = consult + iopa + effectiveTreatmentCharge;
+          const totalCharges = Number(consult) + Number(iopa) + Number(effectiveTreatmentCharge);
           const totalPaid = Number((p as any).totalPaid) || 0;
+          const outstandingBalance = Math.max(0, totalCharges - totalPaid);
+
           return {
             ...p,
             treatmentCharges: effectiveTreatmentCharge,
             totalCharges,
-            outstandingBalance: Math.max(0, totalCharges - totalPaid),
+            outstandingBalance,
           };
         }
         return p;
       });
+
       setPatients(updatedPatients);
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
-      await syncPatientsFromCloud();
-
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
       setIsModalOpen(false);
 
       if (proceedToConsent) {
-        try {
-          localStorage.setItem("clinic_auto_open_consent", "true");
-        } catch { }
-        navigate({ to: "/consents" }).then(() => {
-          setTimeout(() => {
-            window.dispatchEvent(new Event("clinic_trigger_consent_modal"));
-          }, 80);
-        });
+        navigate({ to: "/consents" });
       }
     } catch (e) {
       console.error("Save treatment plan error:", e);

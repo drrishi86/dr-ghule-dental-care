@@ -514,7 +514,10 @@ export function MasterEntriesPage() {
     const specInst = raw.specificInstructions ?? raw.instructions ?? "";
     const timingVal = raw.timing || "After Food";
     const custom: Record<string, string> = { ...(raw.customFields || {}) };
-    if (raw.drugInteractions && !custom.drugInteractions) custom.drugInteractions = raw.drugInteractions;
+    const rawInteractions = raw["drugInteractions"] || raw.drugInteractions;
+    if (rawInteractions && !custom["drugInteractions"]) {
+      custom["drugInteractions"] = rawInteractions;
+    }
     return {
       id: raw.id || `med_${Date.now()}_${idx}`, name: raw.name || "", type: raw.type || "Tablet",
       dosage: dosageVal, strength: dosageVal, freq: freqVal, frequency: freqVal, duration: raw.duration || "5 days",
@@ -522,7 +525,7 @@ export function MasterEntriesPage() {
       therapeuticCategory: raw.therapeuticCategory || "",
       baseDosePerKg: raw.baseDosePerKg || "",
       maximumDose: raw.maximumDose || "",
-      drugInteractions: raw.drugInteractions || custom.drugInteractions || "",
+      drugInteractions: rawInteractions || custom["drugInteractions"] || "",
       calcDosePerKg: raw.calcDosePerKg ? Number(raw.calcDosePerKg) : undefined,
       calcContentMg: raw.calcContentMg ? Number(raw.calcContentMg) : undefined,
       calcVolumeMl: raw.calcVolumeMl ? Number(raw.calcVolumeMl) : undefined,
@@ -1112,7 +1115,8 @@ export function MasterEntriesPage() {
     setMedFreq(m.freq || m.frequency || "1-0-1"); setMedDuration(m.duration || "5 days"); setMedTiming(m.timing || "After Food");
     setMedSpecificInstructions(m.specificInstructions ?? m.instructions ?? ""); setMedTherapeuticCategory(m.therapeuticCategory || "");
     setMedBaseDosePerKg(m.baseDosePerKg || ""); setMedMaximumDose(m.maximumDose || ""); setMedDrugInteractions(m.drugInteractions || "");
-    setMedSideEffects(m.customFields?.sideEffects || ""); setMedCalcDosePerKg(m.calcDosePerKg ? String(m.calcDosePerKg) : "");
+    const sideEffectsVal = m.customFields ? (m.customFields["sideEffects"] || (m.customFields as any).sideEffects || "") : "";
+    setMedSideEffects(sideEffectsVal); setMedCalcDosePerKg(m.calcDosePerKg ? String(m.calcDosePerKg) : "");
     setMedCalcContentMg(m.calcContentMg ? String(m.calcContentMg) : ""); setMedCalcVolumeMl(m.calcVolumeMl ? String(m.calcVolumeMl) : "");
     setMedCustomFields({ ...(m.customFields || {}) });
     medFormRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

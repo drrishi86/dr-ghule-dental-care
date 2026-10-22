@@ -225,8 +225,9 @@ export function AnalysisPage() {
       "Pedodontics": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
       "Diagnostic & General": { count: 0, completedCount: 0, pendingCount: 0, revenue: 0, outstanding: 0 },
     };
-    workdoneList.forEach((w) => {
-      const cls = classifyProcedureText(w.procedureDone);
+    workdoneList.forEach((w: any) => {
+      const procName = w.procedureDone || w.procedureName || w.procedure || "General Procedure";
+      const cls = classifyProcedureText(procName);
       const cat = cls.category;
       if (categories[cat]) {
         categories[cat].count += 1;
@@ -239,11 +240,12 @@ export function AnalysisPage() {
     });
     bills.forEach((b) => {
       if (Array.isArray(b.items)) {
-        b.items.forEach((item) => {
-          const cls = classifyProcedureText(item.treatmentName);
+        b.items.forEach((item: any) => {
+          const procName = item.treatmentName || item.treatment || "General Procedure";
+          const cls = classifyProcedureText(procName);
           const cat = cls.category;
           if (categories[cat]) {
-            const itemTotal = Number(item.cost || 0) * Number(item.qty || 1);
+            const itemTotal = Number(item.cost || item.amount || 0) * Number(item.qty || 1);
             categories[cat].revenue += itemTotal;
           }
         });

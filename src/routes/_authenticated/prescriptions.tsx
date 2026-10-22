@@ -818,39 +818,75 @@ export function PrescriptionsPage() {
       alert("Please prescribe at least one medication.");
       return;
     }
+
     const calculatedRecall = calculateTargetRecallDate();
     const rxId = editingPrescriptionId || `rx_${Date.now()}`;
+    const todayIso = new Date().toISOString().split("T")[0];
+
     const newRx: any = {
       id: rxId,
       episodeId: currentEpisodeId || undefined,
       patientId: patId,
       patientName: pat?.name || "",
       registrationId: pat?.registrationId || "—",
-      date: new Date().toISOString().split("T")[0],
-      items,
-      instructions: specialInstructions,
+      date: todayIso,
+      items: items.map((it) => ({
+        medicineName: it.medicineName,
+        type: it.type || "Tablet",
+        dosage: it.dosage || "—",
+        frequency: it.frequency || "1-0-1",
+        timing: it.timing || "After Food",
+        duration: it.duration || "5 days",
+        instructions: it.instructions || "",
+        strength: it.strength || "",
+      })),
+      instructions: specialInstructions.trim(),
       nextVisit: calculatedRecall,
       recallPeriod: recallPeriodPreset,
     };
-    await supabase.from("prescriptions").upsert({
-      id: newRx.id,
-      episode_id: currentEpisodeId || null, // <--- ही ओळ Supabase साठी
-      patient_id: patId,
-      patient_name: newRx.patientName,
-      date: newRx.date,
-      items: newRx.items,
-      instructions: newRx.instructions,
-      next_visit: newRx.nextVisit,
-    });
 
-    await upsertPrescriptionToCloud(newRx);
-    const updatedList = await syncPrescriptionsFromCloud();
-    setPrescriptions(updatedList);
+    // १. आधी स्थानिक पातळीवर १००% सुरक्षित सेव्ह करणे (Offline First Guarantee)
+    let currentLocalRxs: PrescriptionRecord[] = [];
+    try {
+      const rawLocal = localStorage.getItem("clinic_prescriptions_data");
+      if (rawLocal) {
+        const parsed = JSON.parse(rawLocal);
+        if (Array.isArray(parsed)) currentLocalRxs = parsed;
+      }
+    } catch {}
+
+    const existingIdx = currentLocalRxs.findIndex((r) => String(r.id) === String(rxId));
+    if (existingIdx >= 0) {
+      currentLocalRxs[existingIdx] = newRx;
+    } else {
+      currentLocalRxs = [newRx, ...currentLocalRxs];
+    }
+    setPrescriptions(currentLocalRxs);
+    localStorage.setItem("clinic_prescriptions_data", JSON.stringify(currentLocalRxs));
+    localStorage.setItem("clinic_prescriptions", JSON.stringify(currentLocalRxs));
+
+    // २. सुप्राबेस क्लाउडवर एकच अचूक पे-लोड पाठवणे
+    try {
+      await supabase.from("prescriptions").upsert({
+        id: String(newRx.id),
+        episode_id: currentEpisodeId || null,
+        patient_id: String(patId),
+        patient_name: newRx.patientName || "",
+        date: todayIso,
+        items: newRx.items || [],
+        instructions: newRx.instructions || "",
+        next_visit: newRx.nextVisit || "",
+      });
+    } catch (e) {
+      console.warn("Cloud prescription sync fallback active, local storage preserved:", e);
+    }
+
     setActivePatientId(patId);
     if (typeof window !== "undefined") {
       localStorage.setItem("clinic_active_patient_id", patId);
     }
     setIsModalOpen(false);
+
     if (proceedToTreatmentPlan) {
       if (typeof window !== "undefined") {
         localStorage.setItem("clinic_auto_open_treatment_plan", "true");
