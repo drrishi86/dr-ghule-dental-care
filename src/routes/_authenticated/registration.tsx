@@ -1745,62 +1745,68 @@ export function RegistrationPage() {
                 </div>
               </div>
 
-              {/* २. Gender */}
-              <div>
-                <label className="block font-bold mb-1">Gender *</label>
-                <select
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value as any)}
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-xs cursor-pointer"
-                >
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
+              {/* 🎯 ULTRA-COMPACT SINGLE ROW: GENDER, AGE + DOB, WEIGHT, MOBILE NUMBER */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                {/* 1. Gender (लहान कॉलम - 2 Cols) */}
+                <div className="sm:col-span-2">
+                  <label className="block font-bold mb-1 text-[11px] text-slate-700">Gender *</label>
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value as any)}
+                    className="w-full rounded-xl border border-border bg-background px-2.5 py-2 text-xs font-semibold outline-none focus:border-primary cursor-pointer shadow-2xs"
+                  >
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
 
-              {/* ३. DOB, Age, Weight */}
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold mb-1">DOB</label>
-                  <input
-                    type="date"
-                    value={dob}
-                    onChange={(e) => handleDobChange(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-2.5 py-1.5 outline-none focus:border-primary font-mono text-xs"
-                  />
-                </div>
-                <div>
+                {/* 2. Age with Integrated DOB Calendar Button (3 Cols) */}
+                <div className="sm:col-span-3">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold">Age *</label>
-                    <span className="text-[9px] text-slate-400 font-bold font-mono">Max 120</span>
+                    <label className="block font-bold text-[11px] text-slate-700">Age *</label>
+                    <span className="text-[9px] text-slate-400 font-mono font-bold">{dob ? dob : "Max 120"}</span>
                   </div>
-                  <input
-                    type="number"
-                    min={0}
-                    max={120}
-                    placeholder="0-120"
-                    value={age}
-                    onChange={(e) => {
-                      const raw = e.target.value;
-                      if (raw === "") {
-                        setAge("");
-                        return;
-                      }
-                      const val = Number(raw);
-                      if (val > 120) setAge(120);
-                      else if (val < 0) setAge(0);
-                      else setAge(val);
-                    }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-mono font-bold text-xs"
-                  />
+                  <div className="relative flex items-center">
+                    <input
+                      type="number"
+                      min={0}
+                      max={120}
+                      placeholder="Age"
+                      value={age}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === "") {
+                          setAge("");
+                          return;
+                        }
+                        const val = Number(raw);
+                        if (val > 120) setAge(120);
+                        else if (val < 0) setAge(0);
+                        else setAge(val);
+                      }}
+                      className="w-full rounded-xl border border-border bg-background pl-3 pr-8 py-2 text-xs font-mono font-bold outline-none focus:border-primary shadow-2xs"
+                    />
+                    {/* एकात्मिक DOB कॅलेंडर आयकॉन (क्लिक केल्यावर DOB निवडता येईल) */}
+                    <div className="absolute right-2 flex items-center" title="Click to pick Date of Birth (DOB)">
+                      <Calendar className="size-3.5 text-blue-600 pointer-events-none" />
+                      <input
+                        type="date"
+                        value={dob}
+                        onChange={(e) => handleDobChange(e.target.value)}
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <div>
+
+                {/* 3. Weight kg (2.5 Cols) */}
+                <div className="sm:col-span-3">
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold text-slate-800">
-                      Weight (kg) <span className="text-rose-600">*</span>
+                    <label className="block font-bold text-[11px] text-slate-800">
+                      Weight <span className="text-rose-600">*</span>
                     </label>
-                    <span className="text-[9px] text-slate-400 font-bold font-mono">Max 250</span>
+                    <span className="text-[9px] text-slate-400 font-mono font-bold">1-250 kg</span>
                   </div>
                   <input
                     type="number"
@@ -1808,7 +1814,7 @@ export function RegistrationPage() {
                     max={250}
                     step="0.5"
                     required
-                    placeholder="1-250 kg"
+                    placeholder="kg"
                     value={weight}
                     onChange={(e) => {
                       const raw = e.target.value;
@@ -1821,38 +1827,33 @@ export function RegistrationPage() {
                       else if (val < 0) setWeight(1);
                       else setWeight(val);
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-mono font-bold text-xs ring-1 ring-inset ring-rose-500/20"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono font-bold outline-none focus:border-primary shadow-2xs ring-1 ring-inset ring-rose-500/20"
                   />
                 </div>
-              </div>
 
-              {/* ४. Mobile Number */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block font-bold">Mobile Number *</label>
-                  <span className={`text-[10px] font-mono font-bold ${mobile.length === 10 ? "text-emerald-600" : "text-rose-600"}`}>
-                    {mobile.length}/10 digits
-                  </span>
+                {/* 4. Mobile Number (4.5 Cols) */}
+                <div className="sm:col-span-4">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block font-bold text-[11px] text-slate-700">Mobile *</label>
+                    <span className={`text-[10px] font-mono font-bold ${mobile.length === 10 ? "text-emerald-600" : "text-rose-600"}`}>
+                      {mobile.length}/10
+                    </span>
+                  </div>
+                  <input
+                    type="tel"
+                    maxLength={10}
+                    placeholder="10-digit number"
+                    value={mobile}
+                    onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                    className={`w-full rounded-xl border px-3 py-2 outline-none font-mono font-bold text-xs shadow-2xs transition-all ${
+                      mobile.length === 10
+                        ? "border-emerald-400 bg-emerald-50/20 text-slate-900 focus:border-emerald-600"
+                        : mobile.length > 0
+                        ? "border-rose-300 bg-rose-50/20 text-rose-900 focus:border-rose-500"
+                        : "border-border bg-background focus:border-primary"
+                    }`}
+                  />
                 </div>
-                <input
-                  type="tel"
-                  maxLength={10}
-                  placeholder="10-digit mobile number (e.g. 9067801333)"
-                  value={mobile}
-                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
-                  className={`w-full rounded-xl border px-3 py-2 outline-none font-mono font-bold text-xs transition-all ${
-                    mobile.length === 10
-                      ? "border-emerald-400 bg-emerald-50/20 focus:border-emerald-600 text-slate-900"
-                      : mobile.length > 0
-                      ? "border-rose-300 bg-rose-50/20 focus:border-rose-500 text-rose-900"
-                      : "border-border bg-background focus:border-primary"
-                  }`}
-                />
-                {mobile.length > 0 && mobile.length < 10 && (
-                  <span className="text-[10px] text-rose-600 font-semibold block mt-0.5">
-                    ⚠️ आणखी {10 - mobile.length} अंक भरणे बाकी आहे
-                  </span>
-                )}
               </div>
 
               {/* REFERRAL SECTION */}
@@ -2002,8 +2003,8 @@ export function RegistrationPage() {
               </div>
             </div>
 
-            {/* COMPACT SINGLE-LINE ACTION BUTTONS (NO VERTICAL SCROLL) */}
-            <div className="mt-3 flex items-center justify-between pt-3 border-t border-border gap-2 flex-wrap">
+            {/* 🚀 ACTION BUTTONS: SAVE & PROCEED DIRECT ACCESS (NO SCROLLING) */}
+            <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-border gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setIsRegisterModalOpen(false)}
@@ -2029,17 +2030,16 @@ export function RegistrationPage() {
                       className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-blue-500/20 transition cursor-pointer flex items-center gap-1.5"
                     >
                       <Stethoscope className="size-3.5" />
-                      <span>Proceed to Clinical Exam →</span>
+                      <span>Save & Proceed to Clinical Exam →</span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => handleSavePatient("treatment_plan")}
-                      className="rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition cursor-pointer flex items-center gap-1"
-                      title="Skip directly to Treatment Plan"
+                      className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-emerald-500/20 transition cursor-pointer flex items-center gap-1.5"
                     >
-                      <FileText className="size-3.5 text-emerald-600" />
-                      <span>Treatment Plan →</span>
+                      <FileText className="size-3.5" />
+                      <span>Save & Proceed to Treatment Plan →</span>
                     </button>
                   </>
                 )}
