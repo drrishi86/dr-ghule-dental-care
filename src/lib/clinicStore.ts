@@ -1190,7 +1190,6 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
       treatment_charges: patient.treatmentCharges || 0,
       total_charges: patient.totalCharges || 0,
       dob: patient.dob || null,
-      weight: (patient as any).weight || null,
     };
     const { error } = await supabase.from("patients").upsert(payload);
     if (error) {

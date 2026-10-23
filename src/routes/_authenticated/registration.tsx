@@ -31,6 +31,7 @@ import {
   ChevronRight,
   Loader2,
   QrCode,
+  Stethoscope,
 } from "lucide-react";
 import {
   Patient,
