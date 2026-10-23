@@ -1262,18 +1262,18 @@ function BillingClientOnly() {
           window.dispatchEvent(new Event("clinic_active_patient_changed"));
         } catch { }
 
-        // ७. मॉडेल बंद करणे आणि व्हॉट्सॲप / प्रिंट ॲक्शन्स पार पाडणे
+        // ७. मॉडेल बंद करणे आणि केवळ आवश्यकतेनुसार मॅन्युअल ॲक्शन्स पार पाडणे
         setActivePatientId(patId);
         closeBillModal();
-        syncCentralWhatsAppDispatch(patId, updatedBalanceDue === 0 ? "cleared_receipt" : "due_reminder");
-
+        
         if (action === "whatsapp") {
+          // डॉक्टरने मॅन्युअली हिरवे बटण दाबले तरच WhatsApp पाठवणे
+          syncCentralWhatsAppDispatch(patId, updatedBalanceDue === 0 ? "cleared_receipt" : "due_reminder");
           sendInvoiceWhatsApp(billRecord);
         } else if (action === "print") {
           setViewingBill(billRecord);
-        } else {
-          sendInvoiceWhatsApp(billRecord);
         }
+        // 'Save Ledger' (action === 'save') असेल तर कोणताही ऑटो-मेसेज जाणार नाही, फक्त डेटा सुरक्षित राहील!
       }
     } catch (e) {
       console.error("Save error caught in frontend:", e);

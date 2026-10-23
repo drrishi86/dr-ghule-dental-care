@@ -918,10 +918,17 @@ function TreatmentPlanClientOnly() {
       localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(updatedPatients));
       setActivePatientId(patId);
       localStorage.setItem("clinic_active_patient_id", patId);
+      if (currentEpisodeId) {
+        localStorage.setItem("clinic_active_episode_id", currentEpisodeId);
+      }
       setIsModalOpen(false);
-
       if (proceedToConsent) {
+        localStorage.setItem("clinic_auto_open_consent", "true");
         navigate({ to: "/consents" });
+        setTimeout(() => {
+          window.dispatchEvent(new Event("clinic_active_patient_changed"));
+          window.dispatchEvent(new Event("clinic_trigger_consent_modal"));
+        }, 100);
       }
     } catch (e) {
       console.error("Save treatment plan error:", e);

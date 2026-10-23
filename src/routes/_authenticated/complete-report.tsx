@@ -695,12 +695,31 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
               </div>
             </div>
 
-            {/* Printable Slip Container - Connected to Master Print Style */}
+            {/* Printable Slip Container - Seamless Full-Width & A4 Print Engine */}
             <div
               id="printable-slip-wrapper"
-              className="bg-white p-2 sm:p-4 space-y-4 print:p-0 print:border-none print:shadow-none print:block print:w-full"
+              className="bg-white p-1 sm:p-2 space-y-2.5 print:p-0 print:m-0 print:border-none print:shadow-none print:block print:w-full"
             >
-              <div style={{ maxWidth: "190mm", margin: "0 auto", padding: "0 4mm" }} className="text-slate-900 leading-normal">
+              <style>{`
+                @media print {
+                  @page {
+                    size: A4 portrait;
+                    margin: 8mm 8mm;
+                  }
+                  body {
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                  }
+                  .no-print {
+                    display: none !important;
+                  }
+                  .page-break-avoid {
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
+                  }
+                }
+              `}</style>
+              <div className="w-full max-w-[210mm] mx-auto text-slate-900 leading-snug">
                 <ClinicLetterhead
                   patient={{
                     name: viewingPatient.name,
@@ -711,15 +730,13 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                   issueDate={new Date().toISOString().split("T")[0]}
                   episodeId={currentEpisodeId || undefined}
                 />
-
                 {/* Standardized 2-Line Header Matching All Modules */}
-                <div className="-mt-3 mb-3 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2">
+                <div className="-mt-3 mb-2.5 py-0.5 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 bg-transparent flex justify-between px-2 page-break-avoid">
                   <span>COMPREHENSIVE PATIENT MEDICAL DOSSIER &amp; CLINICAL ARCHIVE</span>
                   <span className="font-mono font-bold">DATE: {new Date().toLocaleDateString("en-IN")}</span>
                 </div>
-
                 {/* File Scope Banner */}
-                <div className="border border-slate-400 px-3 py-1.5 text-xs font-bold text-slate-900 flex justify-between items-center mb-3 bg-white">
+                <div className="border border-slate-400 px-3 py-1 text-xs font-bold text-slate-900 flex justify-between items-center mb-2.5 bg-white page-break-avoid">
                   <span>
                     📂 Scope: {currentEpisodeId
                       ? (() => {
@@ -731,10 +748,9 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                       : "Complete Clinical History (All Visits)"}
                   </span>
                 </div>
-
                 {/* 1. Demographics Section */}
                 {printConfig.demographics && (
-                  <div className="border border-slate-400 p-3 bg-white space-y-2 mb-3">
+                  <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <User className="size-3.5" />
                       1. Patient Registration &amp; Demographic Profile
@@ -755,10 +771,9 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     </div>
                   </div>
                 )}
-
                 {/* 2. Clinical Examination */}
                 {printConfig.clinicalExam && targetExam && (
-                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                  <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <Stethoscope className="size-3.5" />
                       2. Clinical Examination &amp; Diagnostics
@@ -800,15 +815,14 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     </div>
                   </div>
                 )}
-
                 {/* 3. Diagnostic Reports & Scans */}
                 {printConfig.investigations && targetReports.length > 0 && (
-                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                  <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FolderArchive className="size-3.5" />
                       3. Diagnostic Investigations &amp; Scans
                     </h3>
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                       {targetReports.map((rep, i) => (
                         <div key={i} className="text-xs space-y-1.5 p-2 border border-slate-300 bg-white">
                           <div className="flex justify-between font-bold border-b border-slate-200 pb-0.5">
@@ -833,10 +847,9 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     </div>
                   </div>
                 )}
-
                 {/* 4. Prescriptions (Rx) */}
                 {printConfig.prescriptions && targetPrescriptions.length > 0 && (
-                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                  <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FileText className="size-3.5" />
                       4. Prescriptions Log (Rx)
@@ -844,28 +857,28 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     {targetPrescriptions.map((pres, i) => {
                       const items = pres.items || (pres as any).medicines || [];
                       return (
-                        <div key={i} className="space-y-1.5">
+                        <div key={i} className="space-y-1">
                           <p className="font-bold text-[10px] text-slate-600 uppercase">Issued on: {pres.date}</p>
                           <table className="w-full text-left border-collapse border border-slate-400 text-xs">
                             <thead>
                               <tr style={{ backgroundColor: "#ffffff" }}>
-                                <th className="p-1.5 w-8 text-center border border-slate-400 font-bold text-slate-900">#</th>
-                                <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Medicine &amp; Dosage</th>
-                                <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Frequency</th>
-                                <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Instructions</th>
-                                <th className="p-1.5 w-20 border border-slate-400 font-bold text-slate-900">Duration</th>
+                                <th className="p-1 w-8 text-center border border-slate-400 font-bold text-slate-900">#</th>
+                                <th className="p-1 border border-slate-400 font-bold text-slate-900">Medicine &amp; Dosage</th>
+                                <th className="p-1 border border-slate-400 font-bold text-slate-900">Frequency</th>
+                                <th className="p-1 border border-slate-400 font-bold text-slate-900">Instructions</th>
+                                <th className="p-1 w-20 border border-slate-400 font-bold text-slate-900">Duration</th>
                               </tr>
                             </thead>
                             <tbody>
                               {items.map((it: any, idx: number) => (
                                 <tr key={idx} style={{ backgroundColor: "#ffffff" }}>
-                                  <td className="p-1.5 font-mono text-center text-slate-600 border border-slate-400">{idx + 1}</td>
-                                  <td className="p-1.5 font-bold text-slate-900 border border-slate-400">
+                                  <td className="p-1 font-mono text-center text-slate-600 border border-slate-400">{idx + 1}</td>
+                                  <td className="p-1 font-bold text-slate-900 border border-slate-400">
                                     {it.medicineName || it.name} {it.dosage ? `(${it.dosage})` : ""}
                                   </td>
-                                  <td className="p-1.5 font-mono font-bold text-slate-900 border border-slate-400">{it.frequency}</td>
-                                  <td className="p-1.5 text-slate-800 border border-slate-400">{it.instructions || it.timing || "—"}</td>
-                                  <td className="p-1.5 font-semibold text-slate-900 border border-slate-400">{it.duration}</td>
+                                  <td className="p-1 font-mono font-bold text-slate-900 border border-slate-400">{it.frequency}</td>
+                                  <td className="p-1 text-slate-800 border border-slate-400">{it.instructions || it.timing || "—"}</td>
+                                  <td className="p-1 font-semibold text-slate-900 border border-slate-400">{it.duration}</td>
                                 </tr>
                               ))}
                             </tbody>
@@ -875,10 +888,9 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     })}
                   </div>
                 )}
-
                 {/* 5. Treatment Plan & Procedures */}
                 {printConfig.treatmentPlan && targetPlans.length > 0 && (
-                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                  <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <FlaskConical className="size-3.5" />
                       5. Treatment Plans &amp; Estimations
@@ -886,7 +898,7 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     {targetPlans.map((tp, i) => {
                       const procs = tp.patientPreferredProcedures || tp.procedures || tp.items || [];
                       return (
-                        <div key={i} className="space-y-1.5">
+                        <div key={i} className="space-y-1">
                           <div className="flex justify-between text-xs font-bold border-b border-slate-200 pb-0.5">
                             <span>Plan Date: {tp.date}</span>
                             <span className="font-mono text-slate-900">
@@ -896,21 +908,21 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                           <table className="w-full text-left border-collapse border border-slate-400 text-xs">
                             <thead>
                               <tr style={{ backgroundColor: "#ffffff" }}>
-                                <th className="p-1.5 w-10 text-center border border-slate-400 font-bold text-slate-900">#</th>
-                                <th className="p-1.5 w-24 text-center border border-slate-400 font-bold text-slate-900">Tooth No.</th>
-                                <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Procedure Details</th>
-                                <th className="p-1.5 text-right w-28 border border-slate-400 font-bold text-slate-900">Fee (₹)</th>
+                                <th className="p-1 w-10 text-center border border-slate-400 font-bold text-slate-900">#</th>
+                                <th className="p-1 w-24 text-center border border-slate-400 font-bold text-slate-900">Tooth No.</th>
+                                <th className="p-1 border border-slate-400 font-bold text-slate-900">Procedure Details</th>
+                                <th className="p-1 text-right w-28 border border-slate-400 font-bold text-slate-900">Fee (₹)</th>
                               </tr>
                             </thead>
                             <tbody>
                               {procs.map((p: any, pIdx: number) => (
                                 <tr key={pIdx} style={{ backgroundColor: "#ffffff" }}>
-                                  <td className="p-1.5 font-mono text-center text-slate-600 border border-slate-400">{pIdx + 1}</td>
-                                  <td className="p-1.5 font-mono font-bold text-center text-slate-900 border border-slate-400">
+                                  <td className="p-1 font-mono text-center text-slate-600 border border-slate-400">{pIdx + 1}</td>
+                                  <td className="p-1 font-mono font-bold text-center text-slate-900 border border-slate-400">
                                     {p.toothNo || p.tooth ? `#${p.toothNo || p.tooth}` : "—"}
                                   </td>
-                                  <td className="p-1.5 font-semibold text-slate-900 border border-slate-400">{p.procedure || p.procedureName}</td>
-                                  <td className="p-1.5 font-mono text-right font-bold text-slate-900 border border-slate-400">₹{p.cost}</td>
+                                  <td className="p-1 font-semibold text-slate-900 border border-slate-400">{p.procedure || p.procedureName}</td>
+                                  <td className="p-1 font-mono text-right font-bold text-slate-900 border border-slate-400">₹{p.cost}</td>
                                 </tr>
                               ))}
                             </tbody>
@@ -920,10 +932,9 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     })}
                   </div>
                 )}
-
                 {/* 6. Workdone Log */}
                 {printConfig.workdone && targetWorkdone.length > 0 && (
-                  <div className="border border-slate-400 p-3 space-y-2 mb-3 bg-white">
+                  <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <CheckSquare className="size-3.5" />
                       6. Workdone &amp; Clinical Procedures Performed
@@ -931,29 +942,28 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     <table className="w-full text-left border-collapse border border-slate-400 text-xs">
                       <thead>
                         <tr style={{ backgroundColor: "#ffffff" }}>
-                          <th className="p-1.5 w-28 border border-slate-400 font-bold text-slate-900">Date</th>
-                          <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Clinical Procedures Executed</th>
-                          <th className="p-1.5 w-28 text-center border border-slate-400 font-bold text-slate-900">Status</th>
+                          <th className="p-1 w-28 border border-slate-400 font-bold text-slate-900">Date</th>
+                          <th className="p-1 border border-slate-400 font-bold text-slate-900">Clinical Procedures Executed</th>
+                          <th className="p-1 w-28 text-center border border-slate-400 font-bold text-slate-900">Status</th>
                         </tr>
                       </thead>
                       <tbody>
                         {targetWorkdone.map((w, i) => (
                           <tr key={i} style={{ backgroundColor: "#ffffff" }}>
-                            <td className="p-1.5 font-mono text-slate-700 font-medium border border-slate-400">{w.date}</td>
-                            <td className="p-1.5 font-semibold text-slate-900 border border-slate-400">
+                            <td className="p-1 font-mono text-slate-700 font-medium border border-slate-400">{w.date}</td>
+                            <td className="p-1 font-semibold text-slate-900 border border-slate-400">
                               {(w as any).procedures || (w as any).procedureDone || (w as any).procedureName || "—"}
                             </td>
-                            <td className="p-1.5 font-bold text-center text-slate-900 border border-slate-400">{w.status}</td>
+                            <td className="p-1 font-bold text-center text-slate-900 border border-slate-400">{w.status}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
                 )}
-
                 {/* 7. Billing & Receipts */}
                 {printConfig.billing && (
-                  <div className="border border-slate-400 p-3 space-y-2.5 mb-3 bg-white">
+                  <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-2 page-break-avoid">
                     <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
                       <Receipt className="size-3.5" />
                       7. Financial Statement &amp; Receipts Ledger
@@ -992,19 +1002,19 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                         <table className="w-full text-left border-collapse border border-slate-400 text-xs">
                           <thead>
                             <tr style={{ backgroundColor: "#ffffff" }}>
-                              <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Receipt No</th>
-                              <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Date</th>
-                              <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Payment Mode</th>
-                              <th className="p-1.5 text-right border border-slate-400 font-bold text-slate-900">Amount (₹)</th>
+                              <th className="p-1 border border-slate-400 font-bold text-slate-900">Receipt No</th>
+                              <th className="p-1 border border-slate-400 font-bold text-slate-900">Date</th>
+                              <th className="p-1 border border-slate-400 font-bold text-slate-900">Payment Mode</th>
+                              <th className="p-1 text-right border border-slate-400 font-bold text-slate-900">Amount (₹)</th>
                             </tr>
                           </thead>
                           <tbody>
                             {targetReceipts.map((rec, i) => (
                               <tr key={i} style={{ backgroundColor: "#ffffff" }}>
-                                <td className="p-1.5 font-mono font-bold text-slate-900 border border-slate-400">{rec.receiptNo || rec.receipt_no}</td>
-                                <td className="p-1.5 font-mono text-slate-700 border border-slate-400">{rec.date}</td>
-                                <td className="p-1.5 text-slate-800 border border-slate-400">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
-                                <td className="p-1.5 font-mono text-right font-bold text-slate-900 border border-slate-400">
+                                <td className="p-1 font-mono font-bold text-slate-900 border border-slate-400">{rec.receiptNo || rec.receipt_no}</td>
+                                <td className="p-1 font-mono text-slate-700 border border-slate-400">{rec.date}</td>
+                                <td className="p-1 text-slate-800 border border-slate-400">{rec.modeOfPayment || rec.mode_of_payment || rec.paymentMode || "Cash"}</td>
+                                <td className="p-1 font-mono text-right font-bold text-slate-900 border border-slate-400">
                                   ₹{rec.amount}
                                 </td>
                               </tr>
@@ -1015,9 +1025,8 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     )}
                   </div>
                 )}
-
                 {/* Doctor Attestation Footer */}
-                <div className="pt-6 border-t border-slate-300 flex items-end justify-between text-xs mt-6">
+                <div className="pt-4 border-t border-slate-300 flex items-end justify-between text-xs mt-4 page-break-avoid">
                   <div className="text-left text-[10px] text-slate-500 font-mono">
                     <p>Generated: {new Date().toLocaleDateString("en-IN")}</p>
                     <p>Official Patient Medical Record Dossier</p>

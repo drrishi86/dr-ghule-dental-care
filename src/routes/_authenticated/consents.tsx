@@ -161,10 +161,14 @@ export function ConsentsPage() {
   });
   // Auto-open trigger & direct edit from Patient Dossier
   useEffect(() => {
-    if (!loading && typeof window !== "undefined") {
+    const checkAndTrigger = () => {
       const autoOpen = localStorage.getItem("clinic_auto_open_consent");
       const directEditConsentId = localStorage.getItem("clinic_direct_edit_consent_id");
-
+      const lockedId = localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
+      if (lockedId) {
+        setSelectedPatientId(lockedId);
+        setActivePatientId(lockedId);
+      }
       if (directEditConsentId) {
         localStorage.removeItem("clinic_direct_edit_consent_id");
         const matchConsent = consents.find((c) => String(c.id) === String(directEditConsentId));
@@ -177,7 +181,17 @@ export function ConsentsPage() {
         localStorage.removeItem("clinic_auto_open_consent");
         handleOpenNewConsent();
       }
+    };
+
+    if (!loading && typeof window !== "undefined") {
+      checkAndTrigger();
     }
+
+    const handleConsentTrigger = () => {
+      checkAndTrigger();
+    };
+    window.addEventListener("clinic_trigger_consent_modal", handleConsentTrigger);
+    return () => window.removeEventListener("clinic_trigger_consent_modal", handleConsentTrigger);
   }, [loading, consents]);
 
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => {
