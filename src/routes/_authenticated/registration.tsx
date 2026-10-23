@@ -631,7 +631,7 @@ export function RegistrationPage() {
       alert(`मोबाईल नंबर अपूर्ण किंवा चुकीचा आहे! सध्या ${cleanMobile.length} अंक भरले आहेत. मोबाईल नंबर बरोबर १० अंकांचाच असणे सक्तीचे आहे.`);
       return;
     }
-    if (!weight || weight === "" || Number(weight) <= 0 || Number(weight) > 250) {
+    if (!weight || String(weight) === "" || Number(weight) <= 0 || Number(weight) > 250) {
       alert("कृपया रुग्णाचे वैध वजन (१ ते २५० किलो दरम्यान) भरा. क्लिनिकल औषधोपचारांसाठी हे अनिवार्य आहे.");
       return;
     }
@@ -655,7 +655,7 @@ export function RegistrationPage() {
     }
 
     const patId = editingPatient ? editingPatient.id : (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `pat_${Date.now()}`);
-    const cleanWeight = weight !== "" && Number(weight) > 0 ? String(weight) : "";
+    const cleanWeight = String(weight) !== "" && Number(weight) > 0 ? String(weight) : "";
     const cleanDocName = doctorName.trim();
     let finalReferredBy = referredBy;
     if (cleanDocName && (referredBy === "Self" || referredBy === "Google")) {
@@ -1705,7 +1705,7 @@ export function RegistrationPage() {
                   <div className="flex items-center gap-2">
                     <span>New Patient Registration</span>
                     <span className="px-2.5 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-black border border-blue-200">
-                      {editingPatient ? editingPatient.registrationId : generateRegistrationId(patients)}
+                      {editingPatient ? (editingPatient as any).registrationId : generateRegistrationId(patients)}
                     </span>
                   </div>
                 )}

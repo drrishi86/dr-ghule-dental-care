@@ -934,7 +934,7 @@ function WorkdoneClientOnly() {
     const updated = [...customModules, newMod];
     setCustomModules(updated);
     localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(updated));
-    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated }).catch(() => {});
+    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated });
     setNewModuleName("");
     setNewModuleFirstStep("");
     setIsCreatingNewModule(false);
@@ -945,7 +945,7 @@ function WorkdoneClientOnly() {
     const updated = customModules.filter(m => m.id !== moduleId);
     setCustomModules(updated);
     localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(updated));
-    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated }).catch(() => {});
+    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated });
   };
 
   const handleAddStepToCustomModule = async (moduleId: string, stepText: string) => {
@@ -958,7 +958,7 @@ function WorkdoneClientOnly() {
     });
     setCustomModules(updated);
     localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(updated));
-    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated }).catch(() => {});
+    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated });
   };
 
   const handleDeleteStepFromCustomModule = async (moduleId: string, stepIndex: number) => {
@@ -970,8 +970,7 @@ function WorkdoneClientOnly() {
     });
     setCustomModules(updated);
     localStorage.setItem(DYNAMIC_CLINICAL_MODULES_KEY, JSON.stringify(updated));
-    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated }).catch(() => {});
-  };
+    await supabase.from("clinic_settings").upsert({ key: "dynamic_custom_modules", value: updated });  };
 
   const handleSaveLabOrder = async () => {
     if (!activePatient) { alert("Please lock a registered patient profile on the dashboard first."); return; }
@@ -4072,7 +4071,7 @@ function WorkdoneClientOnly() {
                     <p className="text-[10px] font-bold text-slate-500 uppercase">Next Scheduled Appointment:</p>
                     <p className="font-bold text-indigo-700">
                       {viewingRecord.nextAppointmentDate
-                        ? `${viewingRecord.nextAppointmentDate} at ${viewingRecord.nextAppointmentsSlot || "10:00 AM"}`
+                        ? `${viewingRecord.nextAppointmentDate} at ${viewingRecord.nextAppointmentSlot || "10:00 AM"}`
                         : "Not Scheduled / As Advised"}
                     </p>
                   </div>

@@ -479,7 +479,12 @@ function ClinicalRecordsClientOnly() {
       setOrthodonticFindings(Array.isArray(rec.orthodonticFindings) ? rec.orthodonticFindings : []);
       setDiagnosisList(Array.isArray(rec.diagnosis) ? rec.diagnosis : []);
       setClinicalNotes(rec.clinicalNotes || "");
-      setVitals(rec.vitals || { heartRate: "", pulse: "", bloodPressure: "", respiratoryRate: "" });
+      setVitals({
+        heartRate: rec.vitals?.heartRate || "",
+        pulse: rec.vitals?.pulse || "",
+        bloodPressure: rec.vitals?.bloodPressure || "",
+        respiratoryRate: rec.vitals?.respiratoryRate || "",
+      });
       const rads = Array.isArray(rec.investigations?.radiographs) ? rec.investigations!.radiographs : [];
       const plainRads = rads.filter((r) => r && typeof r === 'string' && !r.startsWith("IOPA:") && !r.startsWith("CBCT:"));
       setSelectedRadiographs(plainRads);
@@ -1381,8 +1386,8 @@ function ClinicalRecordsClientOnly() {
                 filteredRecords.map((rec, index) => {
                   const pat = patients.find((p) => String(p.id) === String(rec.patientId));
                   const teethKeys = Object.keys(rec.odontogramData || {})
-                    .filter((k) => rec.odontogramData[k]?.selected)
-                    .map((k) => `#${k}`);
+  .filter((k) => (rec.odontogramData as any)?.[k]?.selected)
+  .map((k) => `#${k}`);
                   return (
                     <tr key={rec.id} className="hover:bg-slate-50/80 transition-colors">
                       <td className="px-3.5 py-3.5 text-center font-mono font-bold text-slate-400">

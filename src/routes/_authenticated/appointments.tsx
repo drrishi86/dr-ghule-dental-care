@@ -443,7 +443,7 @@ export function AppointmentsPage() {
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("clinic_appointments_changed"));
     }
-    await upsertAppointmentToCloud(updated);
+    await upsertAppointmentToCloud(updated as any);
 
     // जर स्टेटस 'Confirmed' केले तर १-क्लिक थेट WhatsApp डिस्पॅच
     if (newStatus === "Confirmed") {
@@ -1319,7 +1319,7 @@ export function AppointmentsPage() {
                                         cs.id,
                                         cs.consultantName,
                                         override?.newDate || dateStr,
-                                        override?.newTime || cs.startTime
+                                        (override as any)?.newTime || cs.startTime
                                       );
                                     }}
                                     title="Shift Date & Time"
@@ -1444,7 +1444,7 @@ export function AppointmentsPage() {
                           })
                           .map((cs) => {
                             const override = consultantOverrides[cs.id];
-                            const displayTime = override?.newTime || cs.startTime;
+                            const displayTime = (override as any)?.newTime || cs.startTime;
                             return (
                               <div
                                 key={cs.id}

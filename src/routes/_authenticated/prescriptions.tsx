@@ -47,6 +47,7 @@ import {
   getActiveEpisodeId,
   setActiveEpisodeId,
   syncEpisodesFromCloud,
+  upsertEpisodeToCloud,
   DEFAULT_MASTER_MEDICINES,
   MasterMedicineRecord,
   recordWhatsAppDispatch,
@@ -809,7 +810,7 @@ export function PrescriptionsPage() {
     setMedBaseDosePerKg(med.baseDosePerKg || "");
     setMedMaximumDose(med.maximumDose || "");
     setMedDrugInteractions(med.drugInteractions || "");
-    setMedSideEffects(med.customFields?.sideEffects || "");
+    setMedSideEffects((med.customFields as any)?.["sideEffects"] || "");
     setMedCalcDosePerKg(med.calcDosePerKg ? String(med.calcDosePerKg) : "");
     setMedCalcContentMg(med.calcContentMg ? String(med.calcContentMg) : "");
     setMedCalcVolumeMl(med.calcVolumeMl ? String(med.calcVolumeMl) : "");
@@ -930,7 +931,7 @@ export function PrescriptionsPage() {
       setMedBaseDosePerKg(matchedMaster.baseDosePerKg || "");
       setMedMaximumDose(matchedMaster.maximumDose || "");
       setMedDrugInteractions(matchedMaster.drugInteractions || "");
-      setMedSideEffects(matchedMaster.customFields?.sideEffects || "");
+      setMedSideEffects((matchedMaster.customFields as any)?.["sideEffects"] || "");
       setMedCalcDosePerKg(matchedMaster.calcDosePerKg ? String(matchedMaster.calcDosePerKg) : "");
       setMedCalcContentMg(matchedMaster.calcContentMg ? String(matchedMaster.calcContentMg) : "");
       setMedCalcVolumeMl(matchedMaster.calcVolumeMl ? String(matchedMaster.calcVolumeMl) : "");

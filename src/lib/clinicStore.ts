@@ -70,7 +70,7 @@ export interface AppointmentRecord {
   date: string;
   timeSlot: string;
   visitType: string;
-  status: "Scheduled" | "Completed" | "Cancelled";
+  status: "Scheduled" | "Completed" | "Cancelled" | "Confirmed";
   notes?: string;
   isRecurring?: boolean;
   repeatEveryYears?: number;
@@ -228,6 +228,7 @@ export interface TreatmentPlanRecord {
   date: string;
   procedures?: any[];
   items?: TreatmentItem[];
+  patientPreferredProcedures?: any[];
   estimatedTotal?: number;
   totalAmount?: number;
   discount?: number;
@@ -1985,7 +1986,7 @@ export async function syncLabOrdersFromCloud(): Promise<LabOrderRecord[]> {
   try {
     const { data, error } = await supabase.from("clinic_settings").select("*").eq("key", "lab_orders").maybeSingle();
     if (!error && data?.value && Array.isArray(data.value)) {
-      const deduped = dedupeById(data.value);
+      const deduped = dedupeById(data.value) as LabOrderRecord[];
       saveLocalLabOrders(deduped);
       return deduped;
     }

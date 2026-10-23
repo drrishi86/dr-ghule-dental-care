@@ -1162,8 +1162,7 @@ function BillingClientOnly() {
               amount: nr.amount,
               mode_of_payment: nr.modeOfPayment,
             })
-            .then(({ error }) => { if (error) console.error("Receipt save error:", error) })
-            .catch(console.error);
+            .then(({ error }) => { if (error) console.error("Receipt save error:", error); });
         });
 
         // ४. बिलाशी संबंधित एकूण जमा रकमेची अचूक बेरीज करणे
@@ -1187,6 +1186,7 @@ function BillingClientOnly() {
           treatmentsTotal,
           discount: numBillDiscount,
           totalAmount,
+          finalAmount: totalAmount,
           paidAmount: updatedEpisodePaid,
           balanceDue: updatedBalanceDue,
           status: (updatedBalanceDue === 0 ? "Paid" : updatedEpisodePaid > 0 ? "Partial" : "Unpaid") as any,
@@ -1234,7 +1234,7 @@ function BillingClientOnly() {
             items: billRecord.items,
           })
           .then(({ error }) => { if (error) console.error("Bill save error:", error) })
-          .catch(console.error);
+          
 
         // ६. नवीन जोडलेली सुरक्षा: पेशंटच्या मास्टर प्रोफाईलमध्ये लेजर (Outstanding Dues) थेट सिंक करणे
         const updatedPatients = patients.map((p) => {
@@ -1529,7 +1529,7 @@ function BillingClientOnly() {
                   const currentBalance = Math.max(0, billTot - totalActuallyPaid);
 
                   const episodeSummary = Array.isArray(bill.items) && bill.items.length > 0
-                    ? bill.items.map(i => `${i.treatmentName || i.treatment}${i.phase && i.phase !== "Full Package" ? ` (${i.phase})` : ""}`).join(", ")
+                    ? bill.items.map((i: any) => `${i.treatmentName || i.treatment || "Procedure"}${i.phase && i.phase !== "Full Package" ? ` (${i.phase})` : ""}`).join(", ")
                     : "Consultation & Imaging";
 
                   return (
