@@ -621,6 +621,56 @@ export function PrescriptionsPage() {
     ? (activePatient as any).weight || patientWeights[activePatient.id] || ""
     : "";
 
+  // रुग्णाच्या वैद्यकीय इतिहासावरून लाईव्ह क्लिनिकल अलर्ट्स तयार करणे
+  const activePatientMedicalHistory = useMemo(() => {
+    if (!activePatient) return [];
+    const mHist = (activePatient as any).medicalHistory;
+    if (Array.isArray(mHist)) return mHist;
+    if (typeof mHist === "string") {
+      return mHist.replace(/[\[\]"']/g, "").split(/[,;]+/).map((s: string) => s.trim()).filter(Boolean);
+    }
+    return [];
+  }, [activePatient]);
+
+  const activeRxAlerts = useMemo(() => {
+    const alerts: { category: string; alert: string; color: string }[] = [];
+    activePatientMedicalHistory.forEach((cond) => {
+      const lower = cond.toLowerCase();
+      if (lower.includes("allergy") || lower.includes("penicillin") || lower.includes("amoxicillin")) {
+        alerts.push({
+          category: "⚠️ DRUG ALLERGY ALERT",
+          alert: `${cond}: रुग्णाला पेनिसिलिन / औषधांची ॲलर्जी आहे. Amoxicillin किंवा तत्सम ॲन्टिबायोटिक्स टाळा!`,
+          color: "bg-red-600 text-white border-red-700 animate-pulse font-black",
+        });
+      } else if (lower.includes("asthma") || lower.includes("copd")) {
+        alerts.push({
+          category: "Asthma Alert",
+          alert: "दमा / अस्थमा: NSAIDs (उदा. Ibuprofen, Combiflam) मुळे ब्रॉन्कोस्पाझम होऊ शकतो. Paracetamol सुरक्षित आहे.",
+          color: "bg-cyan-100 text-cyan-950 border-cyan-300 font-bold",
+        });
+      } else if (lower.includes("anti-platelet") || lower.includes("aspirin") || lower.includes("blood thinner") || lower.includes("warfarin")) {
+        alerts.push({
+          category: "Bleeding Risk",
+          alert: "रक्त पातळ करणारी औषधे सुरू आहेत. वेदनाशामक देताना रक्तस्त्रावाची काळजी घ्या.",
+          color: "bg-rose-100 text-rose-950 border-rose-400 font-bold",
+        });
+      } else if (lower.includes("diabetes")) {
+        alerts.push({
+          category: "Diabetes",
+          alert: "मधुमेह: इन्फेक्शन पटकन बरे होण्यासाठी पूर्ण अँटीबायोटिक डोस द्या. गोड सिरप टाळा.",
+          color: "bg-amber-100 text-amber-950 border-amber-400 font-bold",
+        });
+      } else if (lower.includes("pregnancy")) {
+        alerts.push({
+          category: "Pregnancy",
+          alert: "गर्भावस्थेची स्थिती: ३ऱ्या तिमाहीत NSAIDs टाळा. फक्त Paracetamol व सुरक्षित औषधे द्या.",
+          color: "bg-purple-100 text-purple-950 border-purple-400 font-bold",
+        });
+      }
+    });
+    return alerts;
+  }, [activePatientMedicalHistory]);
+
   const handleAutoCalculateDoseLegacy = (baseDoseString: string, weightKg: string | number) => {
     const wt = Number(weightKg);
     if (!wt || isNaN(wt)) {
@@ -733,6 +783,17 @@ export function PrescriptionsPage() {
   };
 
   const handleSelectMed = (med: MedicineMasterItem) => {
+    // ड्रग ॲलर्जी गार्ड चेक
+    const medNameLower = med.name.toLowerCase();
+    const hasPenicillinAllergy = activePatientMedicalHistory.some(m => {
+      const l = m.toLowerCase();
+      return l.includes("allergy") || l.includes("penicillin") || l.includes("amoxicillin");
+    });
+
+    if (hasPenicillinAllergy && (medNameLower.includes("amoxicillin") || medNameLower.includes("augmentin") || medNameLower.includes("clavam") || medNameLower.includes("ampicillin"))) {
+      alert(`🚨 गंभीर ड्रग ॲलर्जी इशारा!\n\nया रुग्णाला (${activePatient?.name}) पेनिसिलिन / अँटीबायोटिक ॲलर्जी नोंदवलेली आहे.\n'${med.name}' हे औषध देणे धोकादायक ठरू शकते. कृपया पर्यायी सुरक्षित औषध निवडा!`);
+    }
+
     setSelectedMed(med);
     setMedSearch(med.name);
     setIsMedDropdownOpen(false);
@@ -1365,6 +1426,27 @@ export function PrescriptionsPage() {
                   )}
                 </div>
               </div>
+
+              {/* LIVE MEDICAL ALERT & ALLERGY WARNING STRIP */}
+              {activeRxAlerts.length > 0 && (
+                <div className="bg-rose-50 border-2 border-rose-400 rounded-2xl p-3.5 space-y-2 shadow-sm animate-in fade-in">
+                  <div className="flex items-center gap-2 text-rose-900 font-black text-xs uppercase tracking-wider">
+                    <span className="size-2.5 rounded-full bg-rose-600 animate-ping" />
+                    <span>क्लिनिकल मेडिकल हिस्ट्री व ॲलर्जी चेतावणी (Allergy & Medical Alerts):</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {activeRxAlerts.map((al, idx) => (
+                      <div
+                        key={idx}
+                        className={`px-3 py-1.5 rounded-xl border text-xs shadow-2xs flex items-center gap-1.5 ${al.color}`}
+                      >
+                        <strong>{al.category}:</strong>
+                        <span>{al.alert}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* STREAMLINED MEDICATION BUILDER */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 space-y-4 shadow-xs">

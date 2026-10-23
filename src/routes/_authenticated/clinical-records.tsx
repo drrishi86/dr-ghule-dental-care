@@ -1207,11 +1207,11 @@ function ClinicalRecordsClientOnly() {
           alert: "Diabetes: Impaired polymorphonuclear function & delayed bone healing. Confirm patient took meals + morning insulin to prevent hypoglycemia. Prophylactic antibiotics for surgical cases.",
           color: "bg-amber-50 text-amber-950 border-amber-300",
         });
-      } else if (lower.includes("allergy")) {
+      } else if (lower.includes("allergy") || lower.includes("penicillin")) {
         alerts.push({
-          category: "Drug Hypersensitivity",
-          alert: "Allergy Alert: Strictly verify specific drug sensitivities (Penicillins, Cephalosporins, NSAIDs, Latex). Have emergency adrenaline / hydrocortisone kit available.",
-          color: "bg-orange-50 text-orange-950 border-orange-300",
+          category: "🚨 DRUG ALLERGY / अतिसंवेदनशीलता",
+          alert: "औषध ॲलर्जी इशारा: पेनिसिलिन, सेफॅलोस्पोरिन किंवा NSAIDs देण्यापूर्वी रुग्णाची ॲलर्जी नक्की तपासा. इमर्जन्सी किट उपलब्ध ठेवा.",
+          color: "bg-red-100 text-red-950 border-red-500 font-black",
         });
       } else if (lower.includes("asthma") || lower.includes("copd") || lower.includes("lung")) {
         alerts.push({
