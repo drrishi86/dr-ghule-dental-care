@@ -712,10 +712,22 @@ export function RegistrationPage() {
     }
 
     await upsertPatientToCloud(patientRecord);
+    
+    // १. पेशंट डेटा स्थानिक पातळीवर तात्काळ फोर्स-सिंक करणे (Zero Delay Sync)
+    try {
+      const rawCurrent = localStorage.getItem("clinic_patients_data");
+      const list = rawCurrent ? JSON.parse(rawCurrent) : [];
+      const updatedList = [patientRecord, ...list.filter((p: any) => p.id !== patientRecord.id)];
+      localStorage.setItem("clinic_patients_data", JSON.stringify(updatedList));
+      localStorage.setItem("clinic_patients", JSON.stringify(updatedList));
+    } catch {}
+
     invalidatePatients();
 
+    let assignedEpId = "";
     if (!editingPatient) {
       const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
+      assignedEpId = epId;
       const initialEp: EpisodeRecord = {
         id: epId,
         patientId: patientRecord.id,
@@ -733,31 +745,34 @@ export function RegistrationPage() {
       const patientEps = episodes.filter((e) => e.patientId === patientRecord.id);
       const activeEp = patientEps.find((e) => e.status === "Active") ||
         patientEps.sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())[0];
-      if (activeEp) setActiveEpisodeId(activeEp.id);
+      if (activeEp) {
+        assignedEpId = activeEp.id;
+        setActiveEpisodeId(activeEp.id);
+      }
     }
 
     setActivePatientId(patientRecord.id);
     localStorage.setItem("clinic_active_patient_id", patientRecord.id);
+    if (assignedEpId) {
+      localStorage.setItem("clinic_active_episode_id", assignedEpId);
+    }
     window.dispatchEvent(new Event("clinic_active_patient_changed"));
-
     setIsRegisterModalOpen(false);
 
     if (targetRoute === "exam") {
-      localStorage.setItem("clinic_active_patient_id", patientRecord.id);
       localStorage.setItem("clinic_auto_open_exam", "true");
       navigate({ to: "/clinical-records" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_exam_modal"));
-      }, 60);
+      }, 100);
     } else if (targetRoute === "treatment_plan") {
-      localStorage.setItem("clinic_active_patient_id", patientRecord.id);
       localStorage.setItem("clinic_auto_open_treatment_plan", "true");
       navigate({ to: "/treatment-plan" });
       setTimeout(() => {
         window.dispatchEvent(new Event("clinic_active_patient_changed"));
         window.dispatchEvent(new Event("clinic_trigger_treatment_plan_modal"));
-      }, 60);
+      }, 100);
     }
   };
 
@@ -1702,7 +1717,8 @@ export function RegistrationPage() {
                 <X className="size-4" />
               </button>
             </div>
-            <div className="space-y-3.5 text-xs">
+            <div className="space-y-3 text-xs">
+              {/* १. First Name & Last Name */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1">First Name *</label>
@@ -1712,7 +1728,7 @@ export function RegistrationPage() {
                     placeholder="First Name"
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-semibold"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-xs"
                   />
                 </div>
                 <div>
@@ -1723,51 +1739,26 @@ export function RegistrationPage() {
                     placeholder="Last Name"
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-semibold"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-xs"
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block font-bold">Mobile Number *</label>
-                    <span className={`text-[10px] font-mono font-bold ${mobile.length === 10 ? "text-emerald-600" : "text-rose-600"}`}>
-                      {mobile.length}/10 digits
-                    </span>
-                  </div>
-                  <input
-                    type="tel"
-                    maxLength={10}
-                    placeholder="10-digit number (e.g. 9067801333)"
-                    value={mobile}
-                    onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
-                    className={`w-full rounded-xl border px-3.5 py-2.5 outline-none font-mono font-bold transition-all ${
-                      mobile.length === 10
-                        ? "border-emerald-400 bg-emerald-50/20 focus:border-emerald-600 text-slate-900"
-                        : mobile.length > 0
-                        ? "border-rose-300 bg-rose-50/20 focus:border-rose-500 text-rose-900"
-                        : "border-border bg-background focus:border-primary"
-                    }`}
-                  />
-                  {mobile.length > 0 && mobile.length < 10 && (
-                    <span className="text-[10px] text-rose-600 font-semibold block mt-0.5">
-                      ⚠️ आणखी {10 - mobile.length} अंक भरणे बाकी आहे
-                    </span>
-                  )}
-                </div>
-                <div>
-                  <label className="block font-bold mb-1">Gender</label>
-                  <select
-                    value={gender}
-                    onChange={(e) => setGender(e.target.value as any)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2.5 outline-none focus:border-primary font-semibold"
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
+
+              {/* २. Gender */}
+              <div>
+                <label className="block font-bold mb-1">Gender *</label>
+                <select
+                  value={gender}
+                  onChange={(e) => setGender(e.target.value as any)}
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-xs cursor-pointer"
+                >
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
               </div>
+
+              {/* ३. DOB, Age, Weight */}
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold mb-1">DOB</label>
@@ -1775,7 +1766,7 @@ export function RegistrationPage() {
                     type="date"
                     value={dob}
                     onChange={(e) => handleDobChange(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono"
+                    className="w-full rounded-xl border border-border bg-background px-2.5 py-1.5 outline-none focus:border-primary font-mono text-xs"
                   />
                 </div>
                 <div>
@@ -1796,15 +1787,11 @@ export function RegistrationPage() {
                         return;
                       }
                       const val = Number(raw);
-                      if (val > 120) {
-                        setAge(120);
-                      } else if (val < 0) {
-                        setAge(0);
-                      } else {
-                        setAge(val);
-                      }
+                      if (val > 120) setAge(120);
+                      else if (val < 0) setAge(0);
+                      else setAge(val);
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-mono font-bold text-xs"
                   />
                 </div>
                 <div>
@@ -1829,17 +1816,42 @@ export function RegistrationPage() {
                         return;
                       }
                       const val = Number(raw);
-                      if (val > 250) {
-                        setWeight(250);
-                      } else if (val < 0) {
-                        setWeight(1);
-                      } else {
-                        setWeight(val);
-                      }
+                      if (val > 250) setWeight(250);
+                      else if (val < 0) setWeight(1);
+                      else setWeight(val);
                     }}
-                    className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 outline-none focus:border-primary font-mono font-bold ring-1 ring-inset ring-rose-500/20"
+                    className="w-full rounded-xl border border-border bg-background px-3 py-1.5 outline-none focus:border-primary font-mono font-bold text-xs ring-1 ring-inset ring-rose-500/20"
                   />
                 </div>
+              </div>
+
+              {/* ४. Mobile Number */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold">Mobile Number *</label>
+                  <span className={`text-[10px] font-mono font-bold ${mobile.length === 10 ? "text-emerald-600" : "text-rose-600"}`}>
+                    {mobile.length}/10 digits
+                  </span>
+                </div>
+                <input
+                  type="tel"
+                  maxLength={10}
+                  placeholder="10-digit mobile number (e.g. 9067801333)"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                  className={`w-full rounded-xl border px-3 py-2 outline-none font-mono font-bold text-xs transition-all ${
+                    mobile.length === 10
+                      ? "border-emerald-400 bg-emerald-50/20 focus:border-emerald-600 text-slate-900"
+                      : mobile.length > 0
+                      ? "border-rose-300 bg-rose-50/20 focus:border-rose-500 text-rose-900"
+                      : "border-border bg-background focus:border-primary"
+                  }`}
+                />
+                {mobile.length > 0 && mobile.length < 10 && (
+                  <span className="text-[10px] text-rose-600 font-semibold block mt-0.5">
+                    ⚠️ आणखी {10 - mobile.length} अंक भरणे बाकी आहे
+                  </span>
+                )}
               </div>
 
               {/* REFERRAL SECTION */}
@@ -1989,40 +2001,48 @@ export function RegistrationPage() {
               </div>
             </div>
 
-            <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-end pt-3 border-t border-border flex-wrap">
+            {/* COMPACT SINGLE-LINE ACTION BUTTONS (NO VERTICAL SCROLL) */}
+            <div className="mt-3 flex items-center justify-between pt-3 border-t border-border gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setIsRegisterModalOpen(false)}
-                className="rounded-xl border border-border px-4 py-2.5 font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-2 font-bold text-xs text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={() => handleSavePatient("none")}
-                className="rounded-xl bg-secondary px-4 py-2.5 font-bold text-secondary-foreground hover:opacity-90 cursor-pointer shadow-2xs"
-              >
-                Save Patient Only
-              </button>
-              {isDentist && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleSavePatient("treatment_plan")}
-                    className="rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 font-bold text-white shadow-xs transition cursor-pointer flex items-center gap-1.5"
-                  >
-                    <FileText className="size-3.5" />
-                    <span>Proceed to Treatment Plan →</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSavePatient("exam")}
-                    className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 font-bold text-white shadow-xs hover:opacity-95 transition cursor-pointer"
-                  >
-                    Proceed to Clinical Exam →
-                  </button>
-                </>
-              )}
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => handleSavePatient("none")}
+                  className="rounded-xl bg-slate-800 hover:bg-slate-900 px-3.5 py-2 text-xs font-bold text-white cursor-pointer shadow-2xs transition"
+                >
+                  Save Patient Only
+                </button>
+
+                {isDentist && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleSavePatient("exam")}
+                      className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-blue-500/20 transition cursor-pointer flex items-center gap-1.5"
+                    >
+                      <Stethoscope className="size-3.5" />
+                      <span>Proceed to Clinical Exam →</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleSavePatient("treatment_plan")}
+                      className="rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 text-xs font-bold text-emerald-800 transition cursor-pointer flex items-center gap-1"
+                      title="Skip directly to Treatment Plan"
+                    >
+                      <FileText className="size-3.5 text-emerald-600" />
+                      <span>Treatment Plan →</span>
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </div>

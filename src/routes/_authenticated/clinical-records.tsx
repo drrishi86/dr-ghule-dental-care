@@ -222,11 +222,33 @@ const DEFAULT_TOOTH_CONDITIONS = [
 ];
 
 const DEFAULT_MEDICAL_CONDITIONS = [
-  "Diabetes", "Hypertension", "Hypotension", "Angiography", "Angioplasty",
-  "CABG", "Allergy", "Anti-platelet Therapy", "Pregnancy", "Thyroid",
-  "Anaemia", "Asthma", "Arthritis", "Epilepsy", "Hepatitis", "Carcinoma",
-  "TB", "Leprosy", "Kidney Ailment", "Lung Ailment", "Liver Ailment",
-  "Migraine", "HIV", "Dengue", "Myocardial Infarction", "Bisphosphonates / BRONJ", "Steroid Therapy"
+  "Allergy",
+  "Anaemia",
+  "Angiography",
+  "Angioplasty",
+  "Anti-platelet Therapy",
+  "Arthritis",
+  "Asthma",
+  "Bisphosphonates / BRONJ",
+  "CABG",
+  "Carcinoma",
+  "Dengue",
+  "Diabetes",
+  "Epilepsy",
+  "Hepatitis",
+  "HIV",
+  "Hypertension",
+  "Hypotension",
+  "Kidney Ailment",
+  "Leprosy",
+  "Liver Ailment",
+  "Lung Ailment",
+  "Migraine",
+  "Myocardial Infarction",
+  "Pregnancy",
+  "Steroid Therapy",
+  "TB",
+  "Thyroid"
 ];
 
 const ADULT_TEETH = {
@@ -484,10 +506,29 @@ function ClinicalRecordsClientOnly() {
 
   const handleOpenNewExam = (patIdToUse?: string, currentRecs = records) => {
     try {
+      let localPts = patients;
+      try {
+        const rawPts = localStorage.getItem("clinic_patients_data");
+        if (rawPts) {
+          const parsed = JSON.parse(rawPts);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            localPts = parsed;
+            setPatients(parsed);
+          }
+        }
+      } catch {}
+
       const pId = patIdToUse || localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || selectedPatientId || "";
       if (pId) {
+        setSelectedPatientId(pId);
         syncGlobalPatientId(pId);
-        const safeEps = Array.isArray(episodes) ? episodes : [];
+        
+        let safeEps = Array.isArray(episodes) ? episodes : [];
+        try {
+          const rawEps = localStorage.getItem("clinic_episodes_data");
+          if (rawEps) safeEps = JSON.parse(rawEps);
+        } catch {}
+        
         const patEps = safeEps.filter(e => String(e.patientId) === String(pId));
         const activeEp = patEps.find(e => e.status === "Active") ||
           (patEps.length > 0 ? [...patEps].sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime())[0] : undefined);
