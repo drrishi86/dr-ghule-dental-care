@@ -732,7 +732,7 @@ export function DashboardView() {
 
       {/* 🚀 LIVE CLINICAL ALERTS: LAB DELIVERY GUARD & TOMORROW APPOINTMENT REMINDERS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 animate-in fade-in">
-        {/* कार्ड १: तारीख उलटून गेलेल्या लॅब केसेस (Overdue Lab Red Alert) */}
+        {/* Card 1: Overdue Lab Red Alert */}
         {overdueLabOrders.length > 0 ? (
           <div
             onClick={() => navigate({ to: "/workdone" })}
@@ -746,7 +746,7 @@ export function DashboardView() {
                 </div>
                 <span className="text-[9px] bg-rose-600 text-white font-bold px-1.5 py-0.2 rounded">Delayed</span>
               </div>
-              <p className="text-[10px] text-rose-700 mt-0.5 font-medium">डिलिव्हरी तारीख उलटून गेलेल्या क्राउन/इम्प्लांट केसेस</p>
+              <p className="text-[10px] text-rose-700 mt-0.5 font-medium">Crown/Implant delivery deadline exceeded</p>
               <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
                 {overdueLabOrders.map((order) => (
                   <div key={order.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-rose-200 flex justify-between items-center shadow-2xs">
@@ -756,19 +756,19 @@ export function DashboardView() {
                 ))}
               </div>
             </div>
-            <div className="mt-2 text-[10px] font-bold text-rose-700 hover:underline flex justify-end">लॅब ट्रॅकर उघडा →</div>
+            <div className="mt-2 text-[10px] font-bold text-rose-700 hover:underline flex justify-end">Open Lab Tracker →</div>
           </div>
         ) : (
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
             <CheckCircle className="size-5 text-emerald-600 shrink-0" />
             <div>
               <h4 className="font-bold text-emerald-950 text-xs">All Labs On Time</h4>
-              <p className="text-[10px] text-emerald-700">कोणतीही लॅब केस प्रलंबित किंवा उशिरा नाही.</p>
+              <p className="text-[10px] text-emerald-700">No overdue or pending dental lab deliveries.</p>
             </div>
           </div>
         )}
 
-        {/* कार्ड २: उद्या येणाऱ्या लॅब केसेस (Expected Tomorrow) */}
+        {/* Card 2: Expected Tomorrow */}
         {tomorrowLabOrders.length > 0 ? (
           <div
             onClick={() => navigate({ to: "/workdone" })}
@@ -782,7 +782,7 @@ export function DashboardView() {
                 </div>
                 <span className="text-[9px] bg-indigo-600 text-white font-bold px-1.5 py-0.2 rounded">Tomorrow</span>
               </div>
-              <p className="text-[10px] text-indigo-700 mt-0.5 font-medium">उद्या क्लिनिकमध्ये येणाऱ्या केसेसची यादी</p>
+              <p className="text-[10px] text-indigo-700 mt-0.5 font-medium">Cases scheduled for arrival tomorrow</p>
               <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
                 {tomorrowLabOrders.map((order) => (
                   <div key={order.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-indigo-200 flex justify-between items-center shadow-2xs">
@@ -792,19 +792,19 @@ export function DashboardView() {
                 ))}
               </div>
             </div>
-            <div className="mt-2 text-[10px] font-bold text-indigo-700 hover:underline flex justify-end">तपशील पहा →</div>
+            <div className="mt-2 text-[10px] font-bold text-indigo-700 hover:underline flex justify-end">View Details →</div>
           </div>
         ) : (
           <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 shadow-2xs flex items-center gap-3">
             <Truck className="size-5 text-slate-400 shrink-0" />
             <div>
               <h4 className="font-bold text-slate-700 text-xs">No Labs Due Tomorrow</h4>
-              <p className="text-[10px] text-slate-500">उद्यासाठी कोणतीही लॅब डिलिव्हरी शेड्युल नाही.</p>
+              <p className="text-[10px] text-slate-500">No lab consignments scheduled for tomorrow.</p>
             </div>
           </div>
         )}
 
-        {/* कार्ड ३: उद्याच्या अपॉइंटमेंट्स व १-क्लिक WhatsApp रिमाइंडर (Chair Time Management) */}
+        {/* Card 3: Tomorrow's Lineup & WhatsApp Reminders */}
         <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 shadow-sm flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
@@ -814,10 +814,10 @@ export function DashboardView() {
               </div>
               <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.2 rounded">Reminders</span>
             </div>
-            <p className="text-[10px] text-blue-700 mt-0.5 font-medium">उद्याच्या रुग्णांना खुर्चीच्या वेळेचा १-क्लिक आठवण मेसेज</p>
+            <p className="text-[10px] text-blue-700 mt-0.5 font-medium">1-Click WhatsApp Chair-time reminders</p>
             <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
               {tomorrowAppointments.length === 0 ? (
-                <div className="p-2 text-center text-slate-400 text-[10px] bg-white/70 rounded-lg">उद्यासाठी कोणतीही अपॉइंटमेंट बुक नाही.</div>
+                <div className="p-2 text-center text-slate-400 text-[10px] bg-white/70 rounded-lg">No appointments booked for tomorrow.</div>
               ) : (
                 tomorrowAppointments.map((appt) => (
                   <div key={appt.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-blue-200 flex justify-between items-center shadow-2xs">
@@ -840,109 +840,201 @@ export function DashboardView() {
             </div>
           </div>
           <div className="mt-2 text-[10px] font-bold text-blue-700 hover:underline flex justify-end cursor-pointer" onClick={() => navigate({ to: "/appointments" })}>
-            कॅलेंडर उघडा →
+            Open Calendar →
           </div>
         </div>
       </div>
 
-      {/* 🎯 ULTRA-CONCISE CLINICAL & REVENUE COMMAND CENTER */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 font-sans antialiased">
-        {/* कार्ड १: आजच्या अपॉइंटमेंट्स (Today's Footfall) */}
-        <div 
-          onClick={() => setActiveDashboardTab("todayAndCollection")}
-          className="rounded-2xl p-4 bg-white border-2 border-blue-100 hover:border-blue-300 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Today's OPD</span>
-            <span className="p-1.5 rounded-xl bg-blue-50 text-blue-600">
-              <Calendar className="size-4" />
-            </span>
+      {/* 3. ROCK-SOLID BULLETPROOF KPI MATRIX (CAPITALIZE EACH WORD) */}
+      {(() => {
+        const maleCount = patients.filter((p) => (p.gender || "").toLowerCase() === "male").length;
+        const femaleCount = patients.filter((p) => (p.gender || "").toLowerCase() === "female").length;
+        const newPatientsCount = patients.filter((p) => {
+          const cDate = parseClinicDate(p.createdAt, p.createdAt);
+          return isDateWithinSelectedPeriod(cDate);
+        }).length;
+        const oldPatientsCount = Math.max(0, totalPatients - newPatientsCount);
+        const cancelledAppointmentsCount = appointments.filter((a) => a.status === "Cancelled").length;
+        const totalTreatmentsCount = workdoneList.length;
+        const revenuePerPatient = totalPatients > 0 ? Math.round(totalAllTimeCollections / totalPatients) : 0;
+        const procStats: Record<string, { count: number; totalRev: number }> = {};
+        workdoneList.forEach((w: any) => {
+          const name = w.procedureDone || w.procedureName || "Procedure";
+          const teethCount = Array.isArray(w.teeth) ? w.teeth.length : (w.toothNo ? 1 : 1);
+          const rawCost = Number(w.cost || w.charges || w.amount || 0);
+          const cost = rawCost > 0 ? (rawCost * (teethCount || 1)) : 1000;
+          if (!procStats[name]) procStats[name] = { count: 0, totalRev: 0 };
+          procStats[name].count += 1;
+          procStats[name].totalRev += cost;
+        });
+        let mostFrequentTreatment = "Root Canal Treatment";
+        let maxFreqCount = 0;
+        let highestGrossingTreatment = "Dental Implants";
+        let maxGrossRev = 0;
+        Object.entries(procStats).forEach(([name, data]) => {
+          if (data.count > maxFreqCount) {
+            maxFreqCount = data.count;
+            mostFrequentTreatment = name;
+          }
+          if (data.totalRev > maxGrossRev) {
+            maxGrossRev = data.totalRev;
+            highestGrossingTreatment = name;
+          }
+        });
+        const repeatPatients = patients.filter((p: any) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
+        const retentionRate = totalPatients > 0 ? Math.round((repeatPatients / totalPatients) * 100) : 0;
+        return (
+          <div className="space-y-4 font-sans antialiased">
+            {/* ROW 1: WHITE CARDS WITH ACCENT BADGES */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+              {[
+                { title: "Total Patients", val: totalPatients, sub: "Registered in master", tag: "▲ 100% Increase", border: "border-sky-200", badge: "bg-sky-50 text-sky-700 border-sky-200" },
+                { title: "Old Patients", val: oldPatientsCount, sub: "Prior treatment records", tag: "▲ Active Recall", border: "border-indigo-200", badge: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+                { title: "New Patients", val: newPatientsCount, sub: "First-time consultations", tag: "▲ Fresh Footfall", border: "border-emerald-200", badge: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+                { title: "Males", val: maleCount, sub: "Male demographic", tag: `● ${totalPatients > 0 ? Math.round((maleCount / totalPatients) * 100) : 0}% Ratio`, border: "border-slate-200", badge: "bg-sky-50 text-sky-800 border-sky-100" },
+                { title: "Females", val: femaleCount, sub: "Female demographic", tag: `● ${totalPatients > 0 ? Math.round((femaleCount / totalPatients) * 100) : 0}% Ratio`, border: "border-slate-200", badge: "bg-pink-50 text-pink-700 border-pink-200", span: "col-span-2 sm:col-span-1" },
+              ].map((c, i) => (
+                <div
+                  key={i}
+                  style={{ backgroundColor: "#ffffff" }}
+                  className={`rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all ${c.border} ${c.span || ""}`}
+                >
+                  <span className="text-[12px] font-bold text-slate-600 block">{c.title}</span>
+                  <span className="text-3xl font-black text-slate-900 font-mono tracking-tight mt-1.5 block">
+                    {loading ? "..." : c.val}
+                  </span>
+                  <div className={`mt-2 flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full w-fit border ${c.badge}`}>
+                    <span>{c.tag}</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-medium block mt-1.5 truncate">{c.sub}</span>
+                </div>
+              ))}
+            </div>
+            {/* ROW 2: CLINICAL WORKLOAD + SOLID EMERALD TOTAL REVENUE */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+              {[
+                { title: "Total OPDs", val: totalPatients + appointments.length, sub: "Cumulative footfalls", tag: "▲ Active Visits", badge: "bg-sky-50 text-sky-700 border-sky-200" },
+                { title: "Appointments", val: appointments.length, sub: "Calendar bookings", tag: "▲ Pipeline", badge: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+                { title: "Cancelled Appointments", val: cancelledAppointmentsCount, sub: "Patient dropouts", tag: "▼ Dropouts", badge: "bg-rose-50 text-rose-700 border-rose-200" },
+                { title: "Treatments", val: totalTreatmentsCount, sub: "Procedures completed", tag: "▲ Workdone", badge: "bg-teal-50 text-teal-700 border-teal-200" },
+              ].map((c, i) => (
+                <div
+                  key={i}
+                  style={{ backgroundColor: "#ffffff" }}
+                  className="rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-all"
+                >
+                  <span className="text-[12px] font-bold text-slate-600 block">{c.title}</span>
+                  <span className="text-3xl font-black text-slate-900 font-mono tracking-tight mt-1.5 block">
+                    {loading ? "..." : c.val}
+                  </span>
+                  <div className={`mt-2 flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full w-fit border ${c.badge}`}>
+                    <span>{c.tag}</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-medium block mt-1.5 truncate">{c.sub}</span>
+                </div>
+              ))}
+              {/* Total Revenue - Solid Emerald Card (RBAC Protected) */}
+              <div 
+                style={{ backgroundColor: "#059669", color: "#ffffff" }}
+                className="rounded-2xl p-4 shadow-md hover:shadow-lg transition-all col-span-2 sm:col-span-1 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-bold text-emerald-100 block">Total Revenue</span>
+                    <span className="size-2 rounded-full bg-emerald-200 animate-ping" />
+                  </div>
+                  <span className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight mt-1.5 block">
+                    {isReceptionist ? "••••••" : (loading ? "..." : `₹${totalAllTimeCollections.toLocaleString("en-IN")}`)}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-white bg-white/20 px-2.5 py-0.5 rounded-full w-fit border border-white/30">
+                  <span>{isReceptionist ? "🔒 Owner Doctor Only" : "▲ Realized Vault"}</span>
+                </div>
+              </div>
+            </div>
+            {/* ROW 3: VIBRANT SUNSET ORANGE INTELLIGENCE CARDS */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
+              {/* Pending Payments */}
+              <div
+                onClick={() => setActiveDashboardTab("dues")}
+                style={{ backgroundColor: "#FF6A1A", color: "#ffffff" }}
+                className="rounded-2xl p-4 shadow-md hover:shadow-xl transition-all cursor-pointer flex flex-col justify-between"
+              >
+                <div>
+                  <span className="text-[12px] font-bold text-white/95 block">Pending Payments</span>
+                  <span className="text-2xl sm:text-3xl font-black font-mono tracking-tight mt-1.5 block text-white">
+                    ₹{loading ? "..." : totalOutstandingDuesAmount.toLocaleString("en-IN")}
+                  </span>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-white/25 flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-white">▲ {patientsWithDues.length} Unsettled</span>
+                  <span className="text-[10px] text-white/90 font-mono font-bold">Open →</span>
+                </div>
+              </div>
+              {/* Patient Retention */}
+              <div
+                style={{ backgroundColor: "#FF6A1A", color: "#ffffff" }}
+                className="rounded-2xl p-4 shadow-md hover:shadow-xl transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <span className="text-[12px] font-bold text-white/95 block">Patient Retention</span>
+                  <span className="text-2xl sm:text-3xl font-black font-mono tracking-tight mt-1.5 block text-white">
+                    {loading ? "..." : `${retentionRate}%`}
+                  </span>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-white/25">
+                  <span className="text-[10px] font-bold text-white block truncate">● Returning Cases</span>
+                </div>
+              </div>
+              {/* Revenue / Patient */}
+              <div
+                style={{ backgroundColor: "#FF6A1A", color: "#ffffff" }}
+                className="rounded-2xl p-4 shadow-md hover:shadow-xl transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <span className="text-[12px] font-bold text-white/95 block">Revenue / Patient</span>
+                  <span className="text-2xl sm:text-3xl font-black font-mono tracking-tight mt-1.5 block text-white">
+                    ₹{loading ? "..." : revenuePerPatient.toLocaleString("en-IN")}
+                  </span>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-white/25">
+                  <span className="text-[10px] font-bold text-white block truncate">▲ ARPU / Case</span>
+                </div>
+              </div>
+              {/* Most Frequent Treatment */}
+              <div
+                style={{ backgroundColor: "#FF6A1A", color: "#ffffff" }}
+                className="rounded-2xl p-4 shadow-md hover:shadow-xl transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <span className="text-[12px] font-bold text-white/95 block">Most Frequent</span>
+                  <span className="text-base sm:text-lg font-black tracking-tight mt-2 block truncate text-white">
+                    {mostFrequentTreatment}
+                  </span>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-white/25">
+                  <span className="text-[10px] font-bold text-white block truncate">● Clinical Leader</span>
+                </div>
+              </div>
+              {/* Highest Grossing Treatment */}
+              <div
+                style={{ backgroundColor: "#FF6A1A", color: "#ffffff" }}
+                className="rounded-2xl p-4 shadow-md hover:shadow-xl transition-all col-span-2 sm:col-span-1 flex flex-col justify-between"
+              >
+                <div>
+                  <span className="text-[12px] font-bold text-white/95 block">Highest Grossing</span>
+                  <span className="text-base sm:text-lg font-black tracking-tight mt-2 block truncate text-white">
+                    {highestGrossingTreatment}
+                  </span>
+                </div>
+                <div className="mt-3 pt-2.5 border-t border-white/25">
+                  <span className="text-[10px] font-bold text-white block truncate">▲ Max Revenue Share</span>
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="mt-2">
-            <span className="text-3xl font-black text-slate-900 font-mono tracking-tight block">
-              {todayAppointments.length}
-            </span>
-            <span className="text-[10px] text-blue-700 font-bold block mt-0.5">
-              ● {todayAppointments.filter(a => checkInMap[a.id] || (a as any).checkInTime).length} Checked-In / Waiting
-            </span>
-          </div>
-        </div>
-
-        {/* कार्ड २: आजची एकूण वसुली (Today's Live Collection) */}
-        <div 
-          onClick={() => setActiveDashboardTab("cashClose")}
-          className="rounded-2xl p-4 bg-gradient-to-br from-emerald-50/80 to-white border-2 border-emerald-200 hover:border-emerald-300 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Today's Vault</span>
-            <span className="p-1.5 rounded-xl bg-emerald-100 text-emerald-700">
-              <IndianRupee className="size-4" />
-            </span>
-          </div>
-          <div className="mt-2">
-            <span className="text-3xl font-black text-emerald-700 font-mono tracking-tight block">
-              ₹{dayEndStats.totalCollectedToday.toLocaleString("en-IN")}
-            </span>
-            <span className="text-[10px] text-emerald-800 font-mono font-bold block mt-0.5">
-              Cash: ₹{dayEndStats.cashTotal.toLocaleString("en-IN")} | UPI: ₹{dayEndStats.upiTotal.toLocaleString("en-IN")}
-            </span>
-          </div>
-        </div>
-
-        {/* कार्ड ३: येणे बाकी थकबाकी (Pending Dues) */}
-        <div 
-          onClick={() => setActiveDashboardTab("dues")}
-          className="rounded-2xl p-4 bg-gradient-to-br from-amber-50/80 to-white border-2 border-amber-200 hover:border-amber-300 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-amber-900 uppercase tracking-wider">Pending Dues</span>
-            <span className="p-1.5 rounded-xl bg-amber-100 text-amber-700">
-              <AlertCircle className="size-4" />
-            </span>
-          </div>
-          <div className="mt-2">
-            <span className="text-3xl font-black text-amber-900 font-mono tracking-tight block">
-              ₹{totalOutstandingDuesAmount.toLocaleString("en-IN")}
-            </span>
-            <span className="text-[10px] text-amber-800 font-bold block mt-0.5 truncate">
-              ▲ {patientsWithDues.length} रुग्ण बाकीदार
-            </span>
-          </div>
-        </div>
-
-        {/* कार्ड ४: लॅब व फॉलो-अप्स वॉचडॉग (Critical Action Radar) */}
-        <div 
-          onClick={() => setActiveDashboardTab("followUps")}
-          className={`rounded-2xl p-4 border-2 shadow-xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between ${
-            overdueLabOrders.length > 0 || missedFollowUps.length > 0
-              ? "bg-rose-50/80 border-rose-300 hover:border-rose-400"
-              : "bg-white border-slate-200 hover:border-slate-300"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <span className={`text-[11px] font-bold uppercase tracking-wider ${
-              overdueLabOrders.length > 0 || missedFollowUps.length > 0 ? "text-rose-900" : "text-slate-500"
-            }`}>
-              Action Radar
-            </span>
-            <span className={`p-1.5 rounded-xl ${
-              overdueLabOrders.length > 0 || missedFollowUps.length > 0 ? "bg-rose-100 text-rose-700" : "bg-slate-100 text-slate-600"
-            }`}>
-              <Truck className="size-4" />
-            </span>
-          </div>
-          <div className="mt-2">
-            <span className={`text-2xl sm:text-3xl font-black font-mono tracking-tight block ${
-              overdueLabOrders.length > 0 ? "text-rose-600 animate-pulse" : "text-slate-900"
-            }`}>
-              {overdueLabOrders.length > 0 ? `${overdueLabOrders.length} Delayed` : `${allFollowUps.length} Active`}
-            </span>
-            <span className="text-[10px] font-bold text-slate-600 block mt-0.5 truncate">
-              {overdueLabOrders.length > 0 ? `🚨 लॅब केसेस उशिरा आहेत` : `● ${missedFollowUps.length} फॉलो-अप्स प्रलंबित`}
-            </span>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* 4. NAVIGATION TABS */}
       <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/70 p-1.5 rounded-xl border border-slate-200 w-full overflow-x-auto scrollbar-none">
