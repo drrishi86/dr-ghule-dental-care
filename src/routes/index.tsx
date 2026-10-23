@@ -66,7 +66,7 @@ export function LoginPage() {
       setCurrentUserSession(receptionistUser);
       localStorage.setItem("clinic_session", JSON.stringify(receptionistUser));
       localStorage.setItem("clinic_user_session", JSON.stringify(receptionistUser));
-      navigate({ to: "/dashboard", search: { role: "receptionist" } });
+      navigate({ to: "/dashboard" });
     } else {
       setError(true);
       setLoading(false);

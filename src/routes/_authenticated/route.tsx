@@ -53,9 +53,6 @@ export const Route = createFileRoute("/_authenticated")({
       if (!session || !session.name) {
         throw redirect({
           to: "/",
-          search: {
-            redirect: location.href,
-          },
         });
       }
     }
