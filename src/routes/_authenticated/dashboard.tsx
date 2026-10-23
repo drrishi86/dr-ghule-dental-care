@@ -257,6 +257,27 @@ export function DashboardView() {
     );
   }, [appointments, todayStr]);
 
+  // उद्याच्या नियोजित अपॉइंटमेंट्स (टप्पा ४: Chair Time Management)
+  const tomorrowAppointments = useMemo(() => {
+    return appointments.filter(
+      (a) => a.date === tomorrowStr && 
+      a.status !== "Cancelled"
+    );
+  }, [appointments, tomorrowStr]);
+
+  const handleSendAppointmentReminder = (appt: AppointmentRecord) => {
+    const matchedPat = patients.find((p) => String(p.id) === String(appt.patientId));
+    let cleanPhone = (matchedPat?.mobile || (appt as any).mobile || "").replace(/\D/g, "");
+    if (cleanPhone.length > 10) cleanPhone = cleanPhone.slice(-10);
+
+    const reminderMsg = `*Dr. Ghule Dental Care & Root Canal Centre*\n*APPOINTMENT REMINDER / नियोजित भेट आठवण*\n---------------------------------------\nनमस्ते ${appt.patientName},\n\nआपली दातांच्या उपचाराची अपॉइंटमेंट उद्या:\n📅 *दिनांक:* ${tomorrowStr}\n⏰ *वेळ:* ${appt.timeSlot}\n🦷 *उपचार:* ${appt.visitType || "Dental Checkup / Procedure"}\n\nकृपया वेळेवर उपस्थित राहावे, जेणेकरून आपला आणि इतर रुग्णांचा वेळ वाचेल. वेळेत बदल करायचा असल्यास कृपया आधी कळवावे.\n\n📍 तथागत चौक, अंबाजोगाई\n📞 संपर्क: +91 90678 01333\n*Dr. Hrishikesh Ghule & Team*`;
+
+    const waUrl = cleanPhone.length === 10
+      ? `https://api.whatsapp.com/send?phone=91${cleanPhone}&text=${encodeURIComponent(reminderMsg)}`
+      : `https://api.whatsapp.com/send?text=${encodeURIComponent(reminderMsg)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+  };
+
   const totalPatients = patients.length;
   const patientsWithDues = patients.filter((p) => Number(p.outstandingBalance || 0) > 0);
   const totalOutstandingDuesAmount = patientsWithDues.reduce((sum, p) => sum + (Number(p.outstandingBalance) || 0), 0);
@@ -709,49 +730,120 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* DASHBOARD ALERTS: LAB TRACKER */}
-      {(overdueLabOrders.length > 0 || tomorrowLabOrders.length > 0) && (
-        <div className="flex flex-col sm:flex-row gap-3">
-          {overdueLabOrders.length > 0 && (
-            <div
-              onClick={() => navigate({ to: "/workdone" })}
-              className="flex-1 rounded-xl border border-rose-200 bg-rose-50/50 p-2.5 shadow-2xs flex items-start gap-2 cursor-pointer hover:bg-rose-50 transition-colors"
-            >
-              <AlertCircle className="size-4 text-rose-600 shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <h3 className="text-xs font-bold text-rose-900">Overdue Labs ({overdueLabOrders.length})</h3>
-                <div className="mt-1 space-y-1 max-h-16 overflow-y-auto">
-                  {overdueLabOrders.map((order) => (
-                    <div key={order.id} className="text-[10px] font-semibold text-slate-800 flex justify-between truncate pr-1">
-                      <span className="truncate">{order.patientName}</span>
-                      <span className="text-rose-600 font-mono ml-2 shrink-0">{order.expectedDate}</span>
-                    </div>
-                  ))}
+      {/* 🚀 LIVE CLINICAL ALERTS: LAB DELIVERY GUARD & TOMORROW APPOINTMENT REMINDERS */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 animate-in fade-in">
+        {/* कार्ड १: तारीख उलटून गेलेल्या लॅब केसेस (Overdue Lab Red Alert) */}
+        {overdueLabOrders.length > 0 ? (
+          <div
+            onClick={() => navigate({ to: "/workdone" })}
+            className="rounded-2xl border-2 border-rose-300 bg-rose-50/70 p-3.5 shadow-sm flex flex-col justify-between cursor-pointer hover:bg-rose-100/60 transition-all"
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-rose-900 font-black text-xs uppercase tracking-wider">
+                  <AlertCircle className="size-4 text-rose-600 animate-pulse" />
+                  <span>Overdue Lab Alert ({overdueLabOrders.length})</span>
                 </div>
+                <span className="text-[9px] bg-rose-600 text-white font-bold px-1.5 py-0.2 rounded">Delayed</span>
+              </div>
+              <p className="text-[10px] text-rose-700 mt-0.5 font-medium">डिलिव्हरी तारीख उलटून गेलेल्या क्राउन/इम्प्लांट केसेस</p>
+              <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
+                {overdueLabOrders.map((order) => (
+                  <div key={order.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-rose-200 flex justify-between items-center shadow-2xs">
+                    <span className="font-bold text-slate-900 truncate">{order.patientName} (#{order.toothNo || "Site"})</span>
+                    <span className="font-mono font-bold text-rose-600 text-[10px] shrink-0 ml-1">{order.expectedDate}</span>
+                  </div>
+                ))}
               </div>
             </div>
-          )}
-          {tomorrowLabOrders.length > 0 && (
-            <div
-              onClick={() => navigate({ to: "/workdone" })}
-              className="flex-1 rounded-xl border border-indigo-200 bg-indigo-50/50 p-2.5 shadow-2xs flex items-start gap-2 cursor-pointer hover:bg-indigo-50 transition-colors"
-            >
-              <Truck className="size-4 text-indigo-600 shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <h3 className="text-xs font-bold text-indigo-900">Expected Tomorrow ({tomorrowLabOrders.length})</h3>
-                <div className="mt-1 space-y-1 max-h-16 overflow-y-auto">
-                  {tomorrowLabOrders.map((order) => (
-                    <div key={order.id} className="text-[10px] font-semibold text-slate-800 flex justify-between truncate pr-1">
-                      <span className="truncate">{order.patientName}</span>
-                      <span className="text-indigo-600 font-mono ml-2 shrink-0">{order.labName}</span>
-                    </div>
-                  ))}
+            <div className="mt-2 text-[10px] font-bold text-rose-700 hover:underline flex justify-end">लॅब ट्रॅकर उघडा →</div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
+            <CheckCircle className="size-5 text-emerald-600 shrink-0" />
+            <div>
+              <h4 className="font-bold text-emerald-950 text-xs">All Labs On Time</h4>
+              <p className="text-[10px] text-emerald-700">कोणतीही लॅब केस प्रलंबित किंवा उशिरा नाही.</p>
+            </div>
+          </div>
+        )}
+
+        {/* कार्ड २: उद्या येणाऱ्या लॅब केसेस (Expected Tomorrow) */}
+        {tomorrowLabOrders.length > 0 ? (
+          <div
+            onClick={() => navigate({ to: "/workdone" })}
+            className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 shadow-sm flex flex-col justify-between cursor-pointer hover:bg-indigo-100/50 transition-all"
+          >
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-indigo-950 font-black text-xs uppercase tracking-wider">
+                  <Truck className="size-4 text-indigo-600" />
+                  <span>Labs Expected Tomorrow ({tomorrowLabOrders.length})</span>
                 </div>
+                <span className="text-[9px] bg-indigo-600 text-white font-bold px-1.5 py-0.2 rounded">Tomorrow</span>
+              </div>
+              <p className="text-[10px] text-indigo-700 mt-0.5 font-medium">उद्या क्लिनिकमध्ये येणाऱ्या केसेसची यादी</p>
+              <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
+                {tomorrowLabOrders.map((order) => (
+                  <div key={order.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-indigo-200 flex justify-between items-center shadow-2xs">
+                    <span className="font-bold text-slate-900 truncate">{order.patientName}</span>
+                    <span className="font-mono text-indigo-700 font-semibold text-[10px] truncate ml-1">{order.labName}</span>
+                  </div>
+                ))}
               </div>
             </div>
-          )}
+            <div className="mt-2 text-[10px] font-bold text-indigo-700 hover:underline flex justify-end">तपशील पहा →</div>
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 shadow-2xs flex items-center gap-3">
+            <Truck className="size-5 text-slate-400 shrink-0" />
+            <div>
+              <h4 className="font-bold text-slate-700 text-xs">No Labs Due Tomorrow</h4>
+              <p className="text-[10px] text-slate-500">उद्यासाठी कोणतीही लॅब डिलिव्हरी शेड्युल नाही.</p>
+            </div>
+          </div>
+        )}
+
+        {/* कार्ड ३: उद्याच्या अपॉइंटमेंट्स व १-क्लिक WhatsApp रिमाइंडर (Chair Time Management) */}
+        <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 shadow-sm flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-blue-950 font-black text-xs uppercase tracking-wider">
+                <CalendarCheck className="size-4 text-blue-600" />
+                <span>Tomorrow&apos;s Lineup ({tomorrowAppointments.length})</span>
+              </div>
+              <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.2 rounded">Reminders</span>
+            </div>
+            <p className="text-[10px] text-blue-700 mt-0.5 font-medium">उद्याच्या रुग्णांना खुर्चीच्या वेळेचा १-क्लिक आठवण मेसेज</p>
+            <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
+              {tomorrowAppointments.length === 0 ? (
+                <div className="p-2 text-center text-slate-400 text-[10px] bg-white/70 rounded-lg">उद्यासाठी कोणतीही अपॉइंटमेंट बुक नाही.</div>
+              ) : (
+                tomorrowAppointments.map((appt) => (
+                  <div key={appt.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-blue-200 flex justify-between items-center shadow-2xs">
+                    <div className="min-w-0 pr-1">
+                      <span className="font-bold text-slate-900 block truncate">{appt.patientName}</span>
+                      <span className="text-[9px] font-mono text-slate-500">{appt.timeSlot}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSendAppointmentReminder(appt)}
+                      className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[9px] flex items-center gap-1 shrink-0 shadow-2xs cursor-pointer"
+                      title="Send WhatsApp Reminder"
+                    >
+                      <WhatsAppIcon className="size-2.5" />
+                      <span>Remind</span>
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+          <div className="mt-2 text-[10px] font-bold text-blue-700 hover:underline flex justify-end cursor-pointer" onClick={() => navigate({ to: "/appointments" })}>
+            कॅलेंडर उघडा →
+          </div>
         </div>
-      )}
+      </div>
 
       {/* 3. ROCK-SOLID BULLETPROOF KPI MATRIX (CAPITALIZE EACH WORD) */}
       {(() => {

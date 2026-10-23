@@ -251,12 +251,9 @@ export function CompleteReportPage() {
   };
 
   const handleSharePatientWhatsApp = (patient: Patient) => {
-    // १. १० अंकी स्वच्छ मोबाईल नंबर मिळवणे
     let finalMobile = patient?.mobile || "";
     finalMobile = String(finalMobile).replace(/\D/g, "");
     if (finalMobile.length > 10) finalMobile = finalMobile.slice(-10);
-
-    // २. नंबर नसेल तर थेट स्क्रीनवर विचारणे (Fallback Prompt)
     if (finalMobile.length !== 10) {
       const entered = prompt(
         `रुग्णाचा (${patient.name || "Patient"}) १० अंकी मोबाईल नंबर सापडला नाही.\nकृपया १० अंकी WhatsApp नंबर टाका:`,
@@ -274,14 +271,48 @@ export function CompleteReportPage() {
       ...patient,
       mobile: finalMobile,
     };
-
     setActivePatientId(patientToSend.id);
     try {
       localStorage.setItem("clinic_active_patient_id", patientToSend.id);
     } catch { }
 
-    // ३. थेट १-क्लिक कम्प्लीट हेल्थ डॉसियर मेसेज व्हॉट्सॲपवर पाठवणे
-    directLaunchClinicWhatsApp(patientToSend, "complete_dossier");
+    // संपूर्ण प्रवासाचा सारांश एकत्र करणे
+    const examData = targetExam;
+    const diagStr = examData?.diagnosis && examData.diagnosis.length > 0 ? examData.diagnosis.join(", ") : "Routine Oral Examination";
+    const compStr = examData?.chiefComplaint || "Initial Consultation & Checkup";
+    
+    const workItems = targetWorkdone.map((w: any) => `  • ${w.date}: ${w.procedureDone || (w as any).procedures || "Dental Treatment"} (${w.status})`).join("\n");
+    const rxItems = targetPrescriptions.flatMap((p: any) => p.items || []).map((it: any) => `  • ${it.medicineName} (${it.dosage || "Std"} - ${it.frequency})`).slice(0, 4).join("\n");
+    const totalBilled = targetBills.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), Number(patient.totalCharges || 0));
+    const totalPaid = targetReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), Number(patient.totalPaid || 0));
+    const balanceDue = Math.max(0, totalBilled - totalPaid);
+
+    const dossierSummaryText = `*Dr. Ghule Dental Care & Root Canal Centre*
+*OFFICIAL DIGITAL CASE SHEET & HEALTH DOSSIER*
+---------------------------------------
+👤 *Patient:* ${patient.name} (${patient.age || "—"}y / ${patient.gender || "—"})
+📋 *Reg ID:* ${patient.registrationId}
+📅 *Dossier Date:* ${new Date().toLocaleDateString("en-IN")}
+---------------------------------------
+🩺 *Chief Complaint:* ${compStr}
+🔍 *Diagnosis:* ${diagStr}
+
+🛠️ *Treatments & Procedures Executed:*
+${workItems || "  • Examination & diagnostic phase completed"}
+
+💊 *Prescribed Medications (Rx):*
+${rxItems || "  • No active medications prescribed"}
+
+💳 *Financial Statement:*
+  • Total Treatment Billed: ₹${totalBilled.toLocaleString("en-IN")}
+  • Amount Settled: ₹${totalPaid.toLocaleString("en-IN")}
+  • Balance Outstanding: ₹${balanceDue.toLocaleString("en-IN")} ${balanceDue === 0 ? "(NIL / Settled)" : ""}
+---------------------------------------
+📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333
+_Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
+
+    const waUrl = `https://api.whatsapp.com/send?phone=91${finalMobile}&text=${encodeURIComponent(dossierSummaryText)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
   const filteredPatients = patients.filter((p) => {
