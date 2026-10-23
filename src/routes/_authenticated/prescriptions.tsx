@@ -783,7 +783,7 @@ export function PrescriptionsPage() {
   };
 
   const handleSelectMed = (med: MedicineMasterItem) => {
-    // ड्रग ॲलर्जी गार्ड चेक
+    // १. ड्रग ॲलर्जी गार्ड तपासणी
     const medNameLower = med.name.toLowerCase();
     const hasPenicillinAllergy = activePatientMedicalHistory.some(m => {
       const l = m.toLowerCase();
@@ -797,13 +797,15 @@ export function PrescriptionsPage() {
     setSelectedMed(med);
     setMedSearch(med.name);
     setIsMedDropdownOpen(false);
-    setMedType(med.type || "Tablet");
-    setMedDosage(med.dosage || med.strength || "");
-    setMedFrequency(med.freq || med.frequency || "1-0-1");
+    
+    const assignedType = med.type || "Tablet";
+    setMedType(assignedType);
+    
+    const assignedFreq = med.freq || med.frequency || "1-0-1";
+    setMedFrequency(assignedFreq);
     setMedDuration(med.duration || "5 days");
     setMedTiming(med.timing || "After Food");
     setMedInstructions(med.specificInstructions ?? med.instructions ?? "");
-
     setMedBaseDosePerKg(med.baseDosePerKg || "");
     setMedMaximumDose(med.maximumDose || "");
     setMedDrugInteractions(med.drugInteractions || "");
@@ -811,8 +813,86 @@ export function PrescriptionsPage() {
     setMedCalcDosePerKg(med.calcDosePerKg ? String(med.calcDosePerKg) : "");
     setMedCalcContentMg(med.calcContentMg ? String(med.calcContentMg) : "");
     setMedCalcVolumeMl(med.calcVolumeMl ? String(med.calcVolumeMl) : "");
-
     setMedCustomFields({ ...(med.customFields || {}) });
+
+    // =========================================================================
+    // २. स्मार्ट ऑटो-डोस इंजिन (वजन, वय, फ्रिक्वेन्सी व औषध प्रकारानुसार थेट ऑटो-डोस)
+    // =========================================================================
+    let finalAutoDosage = med.dosage || med.strength || "";
+    const ptWeight = Number(activePatientWeight) || 0;
+    const ptAge = Number(activePatient?.age) || 0;
+
+    // दिवसातून किती वेळा डोस द्यायचा आहे त्याची अचूक मोजणी
+    let dosesPerDay = 2; // Default BD (1-0-1)
+    if (assignedFreq.includes("1-1-1") || assignedFreq.toLowerCase().includes("tid")) dosesPerDay = 3;
+    else if (assignedFreq.includes("1-1-1-1") || assignedFreq.toLowerCase().includes("qid")) dosesPerDay = 4;
+    else if (assignedFreq === "1-0-0" || assignedFreq === "0-0-1" || assignedFreq === "0-1-0" || assignedFreq.toLowerCase().includes("od")) dosesPerDay = 1;
+
+    // जर रुग्णाचे वजन उपलब्ध असेल आणि औषध लिक्विड/सिरप/ड्रॉप्स असेल किंवा बालरुग्ण असेल
+    if (ptWeight > 0) {
+      // पद्धत A: जर औषधाच्या मास्टरमध्ये अचूक mg/kg आणि सिरप व्हॉल्यूम सेट असेल
+      if (med.calcDosePerKg && med.calcDosePerKg > 0) {
+        const dailyMg = ptWeight * med.calcDosePerKg;
+        const singleDoseMg = dailyMg / dosesPerDay;
+
+        if (med.calcContentMg && med.calcVolumeMl && (assignedType === "Syrup" || assignedType === "Drops" || assignedType === "Suspension")) {
+          const calculatedVolume = (singleDoseMg / med.calcContentMg) * med.calcVolumeMl;
+          const roundedVolume = calculatedVolume > 0 ? (Math.round(calculatedVolume * 2) / 2).toFixed(1) : "5.0";
+          finalAutoDosage = `${roundedVolume} ml`;
+        } else {
+          finalAutoDosage = `${Math.round(singleDoseMg)} mg`;
+        }
+      } 
+      // पद्धत B: क्लिनिकल डेंटल स्टँडर्ड्सनुसार थेट ऑटो-कॅल्क्युलेशन (Amoxicillin, Clavam, Paracetamol, Ibuprofen, इत्यादी)
+      else if (assignedType === "Syrup" || assignedType === "Drops" || ptAge < 12) {
+        // Amoxicillin / Clavam Dry Syrup (30-40 mg/kg/day | 400mg/5ml किंवा 228.5mg/5ml)
+        if (medNameLower.includes("amoxicillin") || medNameLower.includes("clavam") || medNameLower.includes("augmentin") || medNameLower.includes("mox")) {
+          const targetDailyMg = Math.min(ptWeight * 35, 1500); // 35 mg/kg/day (कमाल मर्यादा 1500mg)
+          const singleMg = targetDailyMg / dosesPerDay;
+          // Forte Syrup (400mg/5ml) स्टँडर्ड प्रमाण
+          const ml = Math.max(1.5, Math.min(10, (singleMg / 400) * 5));
+          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
+        }
+        // Paracetamol / Crocin / P-120 / P-250 (15 mg/kg प्रति डोस)
+        else if (medNameLower.includes("paracetamol") || medNameLower.includes("crocin") || medNameLower.includes("calpol") || medNameLower.includes("meftagesic") || medNameLower.includes("pcm")) {
+          const singleMg = Math.min(ptWeight * 15, 650); // 15 mg/kg per dose
+          // DS Syrup (250mg/5ml) स्टँडर्ड प्रमाण
+          const ml = Math.max(2.0, Math.min(10, (singleMg / 250) * 5));
+          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
+        }
+        // Ibuprofen / Combiflam (8-10 mg/kg प्रति डोस)
+        else if (medNameLower.includes("ibuprofen") || medNameLower.includes("combiflam") || medNameLower.includes("ibugesic")) {
+          const singleMg = Math.min(ptWeight * 8, 400);
+          // 100mg/5ml स्टँडर्ड प्रमाण
+          const ml = Math.max(2.5, Math.min(10, (singleMg / 100) * 5));
+          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
+        }
+        // Azithromycin (10 mg/kg/day एकदाच OD)
+        else if (medNameLower.includes("azithromycin") || medNameLower.includes("azithral") || medNameLower.includes("zady")) {
+          const singleMg = Math.min(ptWeight * 10, 500);
+          // 200mg/5ml प्रमाण
+          const ml = Math.max(1.5, Math.min(10, (singleMg / 200) * 5));
+          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
+        }
+        // Metronidazole (Flagyl: 20-30 mg/kg/day)
+        else if (medNameLower.includes("metronidazole") || medNameLower.includes("flagyl")) {
+          const dailyMg = Math.min(ptWeight * 25, 1200);
+          const singleMg = dailyMg / dosesPerDay;
+          // 200mg/5ml प्रमाण
+          const ml = Math.max(2.0, Math.min(10, (singleMg / 200) * 5));
+          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
+        }
+      }
+      // पद्धत C: मोठ्या रुग्णांसाठी (Adults / > 12 yrs) गोळ्या किंवा कॅप्सूल असल्यास स्टँडर्ड डोस
+      else if (assignedType === "Tablet" || assignedType === "Capsule") {
+        if (!finalAutoDosage || finalAutoDosage === "Standard" || finalAutoDosage === "As directed") {
+          finalAutoDosage = "1 Tab";
+        }
+      }
+    }
+
+    // ३. थेट सिंगल डोस बॉक्समध्ये आपोआप डोस सेट करणे (झिरो-क्लिक ऑटो-फिल)
+    setMedDosage(finalAutoDosage);
   };
 
   const handleEditAddedItem = (idx: number) => {
