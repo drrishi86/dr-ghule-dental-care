@@ -442,10 +442,25 @@ export function ConsentsPage() {
       finalSignatures[activeSignRole] = activeData;
     }
 
-    if (!finalSignatures.patient) {
-      alert("रुग्णाची स्वाक्षरी (Patient Signature) असणे आवश्यक आहे.");
-      setActiveSignRole("patient");
-      return;
+    // १. रुग्णाचे वय तपासून अल्पवयीन (Minor) आहे का ते पाहणे
+    const currentPatient = patients.find((p) => String(p.id) === String(selectedPatientId));
+    const patientAgeNum = Number(currentPatient?.age || 0);
+    const isMinorPatient = patientAgeNum > 0 && patientAgeNum < 18;
+
+    // २. मायनर रुग्णांसाठी पालक/गार्डियन किंवा स्वतः रुग्णाची सही चालवून घेणे
+    if (isMinorPatient) {
+      if (!finalSignatures.guardian && !finalSignatures.patient) {
+        alert(`हा रुग्ण (${currentPatient?.name || "Patient"}) अल्पवयीन (${patientAgeNum} वर्षे) आहे.\n\nकायदेशीर संमतीसाठी पालक / संरक्षकाची स्वाक्षरी (Guardian Signature) असणे आवश्यक आहे.`);
+        setActiveSignRole("guardian");
+        return;
+      }
+    } else {
+      // १८ वर्षांवरील रुग्णांसाठी स्वतःची किंवा पालकाची स्वाक्षरी आवश्यक
+      if (!finalSignatures.patient && !finalSignatures.guardian) {
+        alert("रुग्णाची स्वाक्षरी (Patient Signature) किंवा पालकांची स्वाक्षरी असणे आवश्यक आहे.");
+        setActiveSignRole("patient");
+        return;
+      }
     }
 
     setIsSaving(true);
@@ -951,18 +966,26 @@ export function ConsentsPage() {
                   )}
                 </div>
 
-                {/* Status Badges */}
-                <div className="flex items-center gap-3 pt-1 text-[10px] text-slate-600 font-semibold">
-                  <span className={signatures.doctor ? "text-blue-700 font-bold" : "text-slate-400"}>
-                    • १. डॉक्टर सही: {signatures.doctor ? "✓ भरली आहे" : "ऐच्छिक"}
-                  </span>
-                  <span className={signatures.patient ? "text-emerald-700 font-bold" : "text-amber-700"}>
-                    • २. रुग्ण सही: {signatures.patient ? "✓ भरली आहे" : "बाकी (Required)"}
-                  </span>
-                  <span className={signatures.guardian ? "text-emerald-700 font-bold" : "text-slate-400"}>
-                    • ३. पालक/साक्षीदार सही: {signatures.guardian ? "✓ भरली आहे" : "ऐच्छिक"}
-                  </span>
-                </div>
+                {/* Status Badges (वयानुसार मायनर व ॲडल्टचा अचूक डिस्प्ले) */}
+                {(() => {
+                  const selPat = patients.find((p) => String(p.id) === String(selectedPatientId));
+                  const patAge = Number(selPat?.age || 0);
+                  const isMinor = patAge > 0 && patAge < 18;
+
+                  return (
+                    <div className="flex items-center gap-3 pt-1 text-[10px] text-slate-600 font-semibold flex-wrap">
+                      <span className={signatures.doctor ? "text-blue-700 font-bold" : "text-slate-500"}>
+                        • १. डॉक्टर सही: {signatures.doctor ? "✓ भरली आहे" : "ऐच्छिक"}
+                      </span>
+                      <span className={signatures.patient ? "text-emerald-700 font-bold" : isMinor ? "text-slate-400 font-medium" : "text-amber-700 font-bold"}>
+                        • २. रुग्ण सही: {signatures.patient ? "✓ भरली आहे" : isMinor ? "ऐच्छिक (Minor Patient)" : "बाकी (Required)"}
+                      </span>
+                      <span className={signatures.guardian ? "text-emerald-700 font-bold" : isMinor ? "text-amber-700 font-bold" : "text-slate-500"}>
+                        • ३. पालक सही: {signatures.guardian ? "✓ भरली आहे" : isMinor ? "बाकी (Minor साठी आवश्यक)" : "ऐच्छिक"}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
 
