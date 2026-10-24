@@ -406,8 +406,8 @@ export function RegistrationPage() {
     const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
     const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
 
+    // इन-बॉक्स बॅरियर: जर पर्याय निवडला नसेल तर पॉपअप न देता इथेच थांबवणे
     if (consultCharge > 0 && !epCollectConsultationNow && !epWaiveConsultation) {
-      alert("लक्ष द्या! Consult Fee साठी 'Collect Now' किंवा 'Waive' या दोन्हीपैकी एक पर्याय निवडणे अनिवार्य आहे. फी जमा झाली असल्यास 'Collect Now' चेक करा, किंवा माफ करायची असल्यास 'Waive' चेक करा.");
       return;
     }
 
@@ -656,8 +656,8 @@ export function RegistrationPage() {
     }
 
     const currentConsultFee = Number(consultationFee) || 0;
+    // इन-बॉक्स बॅरियर: जर पर्याय निवडला नसेल तर पॉपअप न देता थांबवणे
     if (!editingPatient && currentConsultFee > 0 && !collectConsultationNow && !waiveConsultation) {
-      alert("लक्ष द्या! Consult Fee साठी 'Collect Now' किंवा 'Waive' या दोन्हीपैकी एक पर्याय निवडणे अनिवार्य आहे. रुग्णाकडून फी आत्ताच जमा झाली असल्यास 'Collect Now' टिक करा, किंवा फी माफ करायची असल्यास 'Waive' टिक करा.");
       return;
     }
 
@@ -1586,41 +1586,76 @@ export function RegistrationPage() {
                   Reception Admission & Clinic Charges
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
-                      <span className={`font-mono font-extrabold ${epWaiveConsultation ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epConsultationFee}</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                      <input
-                        type="number"
-                        min={0}
-                        value={epConsultationFee}
-                        onChange={(e) => setEpConsultationFee(Number(e.target.value) || 0)}
-                        disabled={epWaiveConsultation}
-                        className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
-                      />
-                      <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-slate-600">
-                        <input
-                          type="checkbox"
-                          checked={epCollectConsultationNow}
-                          onChange={(e) => setEpCollectConsultationNow(e.target.checked)}
-                          disabled={epWaiveConsultation}
-                          className="rounded border-slate-300 text-emerald-600 accent-emerald-600"
-                        />
-                        Collect Now
-                      </label>
-                    </div>
-                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
-                      <input
-                        type="checkbox"
-                        checked={epWaiveConsultation}
-                        onChange={(e) => setEpWaiveConsultation(e.target.checked)}
-                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
-                      />
-                      Waive
-                    </label>
-                  </div>
+                  {/* 1. Consult Fee (IOPA सारखेच Collect Now बटन आणि इन-बॉक्स बॅरियर) */}
+                  {(() => {
+                    const isConsultFeeUnresolved = (Number(epConsultationFee) || 0) > 0 && !epCollectConsultationNow && !epWaiveConsultation;
+                    return (
+                      <div className={`rounded-xl border p-3 shadow-2xs transition-all relative ${
+                        isConsultFeeUnresolved
+                          ? 'bg-amber-50/50 border-amber-400 ring-2 ring-amber-300/80 shadow-md'
+                          : epWaiveConsultation 
+                            ? 'bg-slate-50 border-slate-200 opacity-70' 
+                            : 'bg-white border-emerald-200'
+                      }`}>
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
+                          <span className={`font-mono font-extrabold ${epWaiveConsultation ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epConsultationFee}</span>
+                        </div>
+                        <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="₹"
+                            value={epConsultationFee === 0 ? "" : epConsultationFee}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, "");
+                              setEpConsultationFee(val === "" ? "" : Number(val));
+                            }}
+                            disabled={epWaiveConsultation}
+                            className="w-16 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                          />
+                          <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
+                            epCollectConsultationNow 
+                              ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                              : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                          }`}>
+                            <input
+                              type="checkbox"
+                              checked={epCollectConsultationNow}
+                              onChange={(e) => {
+                                setEpCollectConsultationNow(e.target.checked);
+                                if (e.target.checked) setEpWaiveConsultation(false);
+                              }}
+                              disabled={epWaiveConsultation}
+                              className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600 cursor-pointer"
+                            />
+                            <span>{epCollectConsultationNow ? "✓ Collected" : "Collect Now"}</span>
+                          </label>
+                        </div>
+                        <div className="flex items-center justify-between mt-2 border-t border-slate-100 pt-1.5">
+                          {isConsultFeeUnresolved ? (
+                            <span className="text-[9.5px] font-black text-rose-600 animate-pulse">
+                              ⚠️ एक पर्याय निवडा
+                            </span>
+                          ) : (
+                            <span />
+                          )}
+                          <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-rose-600">
+                            <input
+                              type="checkbox"
+                              checked={epWaiveConsultation}
+                              onChange={(e) => {
+                                setEpWaiveConsultation(e.target.checked);
+                                if (e.target.checked) setEpCollectConsultationNow(false);
+                              }}
+                              className="rounded border-rose-300 text-rose-600 accent-rose-600 cursor-pointer"
+                            />
+                            Waive
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
@@ -1713,14 +1748,24 @@ export function RegistrationPage() {
               >
                 Cancel
               </button>
-              <button
-                type="button"
-                onClick={handleCreateEpisode}
-                disabled={!newEpisodePatient}
-                className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 transition cursor-pointer disabled:opacity-50 disabled:grayscale"
-              >
-                Start Episode
-              </button>
+              {(() => {
+                const isEpBlocked = !newEpisodePatient || ((Number(epConsultationFee) || 0) > 0 && !epCollectConsultationNow && !epWaiveConsultation);
+                return (
+                  <button
+                    type="button"
+                    onClick={handleCreateEpisode}
+                    disabled={isEpBlocked}
+                    className={`rounded-xl px-5 py-2 font-bold text-white shadow-md transition ${
+                      isEpBlocked
+                        ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
+                        : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-500/20 cursor-pointer"
+                    }`}
+                    title={isEpBlocked ? "Start Episode करण्यासाठी Consult Fee चे 'Collect Now' किंवा 'Waive' निवडा" : "Start Episode"}
+                  >
+                    Start Episode
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>
@@ -1967,50 +2012,76 @@ export function RegistrationPage() {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* 1. Consult Fee */}
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
-                      <span className={`font-mono font-extrabold ${waiveConsultation ? 'line-through text-slate-400' : 'text-blue-700'}`}>₹{consultationFee || 0}</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="₹"
-                        value={consultationFee === 0 ? "" : consultationFee}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, "");
-                          setConsultationFee(val === "" ? "" : Number(val));
-                        }}
-                        disabled={waiveConsultation}
-                        className="w-20 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-blue-500"
-                      />
-                      <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
-                        collectConsultationNow 
-                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
-                          : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                  {/* 1. Consult Fee (इन-बॉक्स व्हिज्युअल बॅरियर) */}
+                  {(() => {
+                    const isRegConsultFeeUnresolved = !editingPatient && (Number(consultationFee) || 0) > 0 && !collectConsultationNow && !waiveConsultation;
+                    return (
+                      <div className={`rounded-xl border p-3 shadow-2xs transition-all relative ${
+                        isRegConsultFeeUnresolved
+                          ? 'bg-amber-50/50 border-amber-400 ring-2 ring-amber-300/80 shadow-md'
+                          : waiveConsultation 
+                            ? 'bg-slate-50 border-slate-200 opacity-70' 
+                            : 'bg-white border-blue-200'
                       }`}>
-                        <input
-                          type="checkbox"
-                          checked={collectConsultationNow}
-                          onChange={(e) => setCollectConsultationNow(e.target.checked)}
-                          disabled={waiveConsultation}
-                          className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
-                        />
-                        <span>{collectConsultationNow ? "✓ Collected" : "Collect Now"}</span>
-                      </label>
-                    </div>
-                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
-                      <input
-                        type="checkbox"
-                        checked={waiveConsultation}
-                        onChange={(e) => setWaiveConsultation(e.target.checked)}
-                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
-                      />
-                      Waive
-                    </label>
-                  </div>
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
+                          <span className={`font-mono font-extrabold ${waiveConsultation ? 'line-through text-slate-400' : 'text-blue-700'}`}>₹{consultationFee || 0}</span>
+                        </div>
+                        <div className="mt-2.5 flex items-center justify-between gap-1.5">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="₹"
+                            value={consultationFee === 0 ? "" : consultationFee}
+                            onChange={(e) => {
+                              const val = e.target.value.replace(/\D/g, "");
+                              setConsultationFee(val === "" ? "" : Number(val));
+                            }}
+                            disabled={waiveConsultation}
+                            className="w-20 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-blue-500"
+                          />
+                          <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
+                            collectConsultationNow 
+                              ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                              : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                          }`}>
+                            <input
+                              type="checkbox"
+                              checked={collectConsultationNow}
+                              onChange={(e) => {
+                                setCollectConsultationNow(e.target.checked);
+                                if (e.target.checked) setWaiveConsultation(false);
+                              }}
+                              disabled={waiveConsultation}
+                              className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600 cursor-pointer"
+                            />
+                            <span>{collectConsultationNow ? "✓ Collected" : "Collect Now"}</span>
+                          </label>
+                        </div>
+                        <div className="flex items-center justify-between mt-2 border-t border-slate-100 pt-1.5">
+                          {isRegConsultFeeUnresolved ? (
+                            <span className="text-[9.5px] font-black text-rose-600 animate-pulse">
+                              ⚠️ एक पर्याय निवडा
+                            </span>
+                          ) : (
+                            <span />
+                          )}
+                          <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-rose-600">
+                            <input
+                              type="checkbox"
+                              checked={waiveConsultation}
+                              onChange={(e) => {
+                                setWaiveConsultation(e.target.checked);
+                                if (e.target.checked) setCollectConsultationNow(false);
+                              }}
+                              className="rounded border-rose-300 text-rose-600 accent-rose-600 cursor-pointer"
+                            />
+                            Waive
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   {/* 2. IOPA Fee (With Zero-Fix & Collect Now) */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
@@ -2088,14 +2159,25 @@ export function RegistrationPage() {
                 Cancel
               </button>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleSavePatient("exam")}
-                  className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-5 py-2.5 text-xs font-extrabold text-white shadow-md shadow-blue-500/20 transition cursor-pointer flex items-center gap-2"
-                >
-                  <Stethoscope className="size-4" />
-                  <span>Save & Proceed to Clinical Exam →</span>
-                </button>
+                {(() => {
+                  const isRegBlocked = !editingPatient && (Number(consultationFee) || 0) > 0 && !collectConsultationNow && !waiveConsultation;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => handleSavePatient("exam")}
+                      disabled={isRegBlocked}
+                      className={`rounded-xl px-5 py-2.5 text-xs font-extrabold text-white shadow-md transition flex items-center gap-2 ${
+                        isRegBlocked
+                          ? "bg-slate-300 text-slate-500 cursor-not-allowed shadow-none"
+                          : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-500/20 cursor-pointer"
+                      }`}
+                      title={isRegBlocked ? "पुढे जाण्यासाठी Consult Fee चे 'Collect Now' किंवा 'Waive' निवडा" : "Save & Proceed"}
+                    >
+                      <Stethoscope className="size-4" />
+                      <span>Save & Proceed to Clinical Exam →</span>
+                    </button>
+                  );
+                })()}
               </div>
             </div>
           </div>
