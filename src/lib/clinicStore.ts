@@ -426,6 +426,55 @@ export const MASTER_CONDITIONS: string[] = [
   "Aphthous Ulcer / Stomatitis",
 ];
 
+// =========================================================
+// MASTER DYNAMIC FEE HELPERS (Consultation & IOPA)
+// =========================================================
+export function getMasterConsultationFee(): number {
+  if (typeof window === "undefined") return 200;
+  try {
+    const raw = localStorage.getItem("clinic_procedures_master");
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) {
+        const item = list.find((p: any) => {
+          const name = String(p?.name || p || "").toLowerCase();
+          return name.includes("consultation") || name.includes("consult");
+        });
+        if (item) {
+          const fee = Number(item.cost ?? item.defaultCost);
+          if (!isNaN(fee) && fee > 0) return fee;
+        }
+      }
+    }
+  } catch (e) {
+    console.error("Failed to read master consultation fee:", e);
+  }
+  return 200;
+}
+
+export function getMasterIopaFee(): number {
+  if (typeof window === "undefined") return 200;
+  try {
+    const raw = localStorage.getItem("clinic_procedures_master");
+    if (raw) {
+      const list = JSON.parse(raw);
+      if (Array.isArray(list)) {
+        const item = list.find((p: any) => {
+          const name = String(p?.name || p || "").toLowerCase();
+          return name.includes("iopa") || name.includes("x-ray") || name.includes("radiograph");
+        });
+        if (item) {
+          const fee = Number(item.cost ?? item.defaultCost);
+          if (!isNaN(fee) && fee > 0) return fee;
+        }
+      }
+    }
+  } catch (e) {
+    console.error("Failed to read master IOPA fee:", e);
+  }
+  return 200;
+}
+
 export const MASTER_PROCEDURES: string[] = [
   "Diagnostic Consultation & Digital X-Ray (IOPA)",
   "Full Mouth Ultrasonic Scaling & Polishing",
