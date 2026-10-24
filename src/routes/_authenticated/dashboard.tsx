@@ -52,6 +52,7 @@ import {
 } from "@/lib/clinicStore";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: DashboardView,
@@ -211,7 +212,7 @@ export function DashboardView() {
       localStorage.setItem("clinic_bills_data", JSON.stringify(updatedBills));
 
       // क्लाउड सिंक (Supabase)
-      await (await import("@/lib/supabase")).supabase.from("receipts").upsert({
+      await supabase.from("receipts").upsert({
         id: newReceipt.id,
         receipt_no: newReceipt.receiptNo,
         patient_id: patId,
@@ -222,7 +223,7 @@ export function DashboardView() {
         mode_of_payment: quickPayMode,
       });
 
-      await (await import("@/lib/supabase")).supabase.from("patients").update({
+      await supabase.from("patients").update({
         total_paid: newTotalPaid,
         outstanding_balance: newOutstanding,
       }).eq("id", patId);

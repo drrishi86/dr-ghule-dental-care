@@ -70,18 +70,27 @@ const generateRegistrationId = (existingPatients: any[] = []) => {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const prefix = `${year}-${month}-`;
   let max = 0;
-  if (Array.isArray(existingPatients)) {
-    existingPatients.forEach((p) => {
-      const regId = String(p?.registrationId || p?.reg_number || p?.patient_id || "");
-      if (regId.startsWith(prefix)) {
-        const numStr = regId.replace(prefix, "").trim();
-        const num = parseInt(numStr, 10);
-        if (!isNaN(num) && num > max) {
-          max = num;
-        }
-      }
-    });
+
+  // स्थानिक आणि स्टोअरमधील सर्व पेशंट्स एकत्र तपासून कमाल क्रमांक शोधणे
+  const pool = [...existingPatients];
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem("clinic_patients_data");
+      if (raw) pool.push(...JSON.parse(raw));
+    } catch {}
   }
+
+  pool.forEach((p) => {
+    const regId = String(p?.registrationId || p?.reg_number || p?.patient_id || "");
+    if (regId.startsWith(prefix)) {
+      const numStr = regId.replace(prefix, "").trim();
+      const num = parseInt(numStr, 10);
+      if (!isNaN(num) && num > max) {
+        max = num;
+      }
+    }
+  });
+
   return `${prefix}${String(max + 1).padStart(4, "0")}`;
 };
 
