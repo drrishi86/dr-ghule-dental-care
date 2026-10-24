@@ -120,6 +120,126 @@ export function DashboardView() {
   const [followUpFilterMode, setFollowUpFilterMode] = useState<"upcoming" | "missed" | "grace" | "visited" | "selected">("upcoming");
   const [cashCloseDate, setCashCloseDate] = useState<string>(todayStr);
   const [loading, setLoading] = useState(true);
+
+  // ⚡ 1-Click Fast Collect Payment Drawer States
+  const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
+  const [quickPayPatientId, setQuickPayPatientId] = useState("");
+  const [quickPaySearch, setQuickPaySearch] = useState("");
+  const [quickPayAmount, setQuickPayAmount] = useState<number | "">("");
+  const [quickPayMode, setQuickPayMode] = useState<"Cash" | "UPI" | "Card" | "Bank Transfer">("Cash");
+  const [quickPayDate, setQuickPayDate] = useState(todayStr);
+  const [isQuickPaying, setIsQuickPaying] = useState(false);
+
+  const selectedQuickPayPatient = useMemo(() => {
+    return patients.find((p) => String(p.id) === String(quickPayPatientId));
+  }, [patients, quickPayPatientId]);
+
+  const handleQuickPaySubmit = async () => {
+    if (!selectedQuickPayPatient) {
+      alert("कृपया आधी रुग्ण निवडा.");
+      return;
+    }
+    const amt = Number(quickPayAmount) || 0;
+    if (amt <= 0) {
+      alert("कृपया वैध रक्कम भरा.");
+      return;
+    }
+    const currentDue = Number(selectedQuickPayPatient.outstandingBalance || 0);
+    if (amt > currentDue) {
+      alert(`अति-पेमेंट रोखले: या रुग्णावर फक्त ₹${currentDue} बाकी शिल्लक आहे.`);
+      setQuickPayAmount(currentDue);
+      return;
+    }
+
+    setIsQuickPaying(true);
+    try {
+      const patId = selectedQuickPayPatient.id;
+      const receiptNo = `REC-${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${Date.now().toString().slice(-4)}`;
+      
+      // १. नवीन पावती तयार करणे
+      const newReceipt = {
+        id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        receiptNo,
+        patientId: patId,
+        patientName: selectedQuickPayPatient.name,
+        registrationId: selectedQuickPayPatient.registrationId || "",
+        date: quickPayDate,
+        isoDate: new Date().toISOString(),
+        amount: amt,
+        modeOfPayment: quickPayMode,
+      };
+
+      const updatedReceipts = [newReceipt, ...receipts];
+      setReceipts(updatedReceipts);
+      localStorage.setItem("clinic_receipts_data", JSON.stringify(updatedReceipts));
+
+      // २. पेशंट लेजर व बाकी रक्कम अपडेट करणे
+      const prevTotalPaid = Number(selectedQuickPayPatient.totalPaid || 0);
+      const newTotalPaid = prevTotalPaid + amt;
+      const newOutstanding = Math.max(0, currentDue - amt);
+
+      const updatedPatients = patients.map((p) => {
+        if (p.id === patId) {
+          return {
+            ...p,
+            totalPaid: newTotalPaid,
+            outstandingBalance: newOutstanding,
+          };
+        }
+        return p;
+      });
+      setPatients(updatedPatients);
+      localStorage.setItem("clinic_patients_data", JSON.stringify(updatedPatients));
+
+      // ३. बिलाशी सिंक करणे
+      const updatedBills = bills.map((b) => {
+        if (b.patientId === patId && Number(b.balanceDue || 0) > 0) {
+          const bDue = Number(b.balanceDue || 0);
+          const deduct = Math.min(amt, bDue);
+          const updatedBDue = Math.max(0, bDue - deduct);
+          const updatedBPaid = Number(b.paidAmount || 0) + deduct;
+          return {
+            ...b,
+            paidAmount: updatedBPaid,
+            balanceDue: updatedBDue,
+            status: (updatedBDue === 0 ? "Paid" : "Partial") as any,
+          };
+        }
+        return b;
+      });
+      setBills(updatedBills);
+      localStorage.setItem("clinic_bills_data", JSON.stringify(updatedBills));
+
+      // क्लाउड सिंक (Supabase)
+      await (await import("@/lib/supabase")).supabase.from("receipts").upsert({
+        id: newReceipt.id,
+        receipt_no: newReceipt.receiptNo,
+        patient_id: patId,
+        patient_name: selectedQuickPayPatient.name,
+        registration_id: selectedQuickPayPatient.registrationId || "",
+        date: quickPayDate,
+        amount: amt,
+        mode_of_payment: quickPayMode,
+      });
+
+      await (await import("@/lib/supabase")).supabase.from("patients").update({
+        total_paid: newTotalPaid,
+        outstanding_balance: newOutstanding,
+      }).eq("id", patId);
+
+      setIsQuickPayOpen(false);
+      setQuickPayPatientId("");
+      setQuickPayAmount("");
+      setQuickPaySearch("");
+      alert(`✅ ₹${amt} ची पावती (${receiptNo}) यशस्वीरित्या नोंदवली गेली!`);
+      fetchDashboardData();
+    } catch (e) {
+      console.error(e);
+      alert("पेमेंट सेव्ह करताना त्रुटी आली.");
+    } finally {
+      setIsQuickPaying(false);
+    }
+  };
   
   const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
   const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
@@ -616,7 +736,23 @@ export function DashboardView() {
             <Sparkles className="size-4 text-amber-500 animate-pulse" />
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          {/* ⚡ 1-Click Fast Collect Button */}
+          <button
+            type="button"
+            onClick={() => {
+              setQuickPayPatientId("");
+              setQuickPayAmount("");
+              setQuickPaySearch("");
+              setQuickPayDate(todayStr);
+              setIsQuickPayOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-extrabold shadow-sm hover:shadow transition-all cursor-pointer hover:-translate-y-0.5 active:scale-95"
+          >
+            <span className="size-2 rounded-full bg-white animate-ping" />
+            <span>⚡ Collect Payment</span>
+          </button>
+
           <button
             type="button"
             onClick={() => {
@@ -1628,6 +1764,153 @@ export function DashboardView() {
                 </div>
               ))
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ⚡ FAST COLLECT PAYMENT MODAL (DIRECT DASHBOARD POS) */}
+      {isQuickPayOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-emerald-200 space-y-4 text-xs font-sans animate-in fade-in">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="size-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200 shadow-2xs">
+                  <IndianRupee className="size-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">⚡ Collect Patient Payment</h3>
+                  <p className="text-[10px] text-slate-500 font-medium">इन्स्टंट पावती व लेजर ऑटो-सिंक</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQuickPayOpen(false)}
+                className="text-slate-400 hover:text-slate-700 p-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* रुग्ण निवडणे (Select Patient) */}
+            <div className="space-y-1">
+              <label className="block text-[10px] font-bold uppercase text-slate-500">रुग्ण निवडा (Choose Patient) *</label>
+              <select
+                value={quickPayPatientId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setQuickPayPatientId(id);
+                  const p = patients.find((x) => String(x.id) === id);
+                  if (p && Number(p.outstandingBalance || 0) > 0) {
+                    setQuickPayAmount(Number(p.outstandingBalance));
+                  } else {
+                    setQuickPayAmount("");
+                  }
+                }}
+                className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 font-bold text-xs outline-none focus:border-emerald-600 shadow-2xs cursor-pointer"
+              >
+                <option value="">-- रुग्ण निवडा --</option>
+                {patients.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.registrationId}) {Number(p.outstandingBalance || 0) > 0 ? `· बाकी: ₹${p.outstandingBalance}` : "· Settled"}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* शिल्लक थकबाकी माहिती (Due Display) */}
+            {selectedQuickPayPatient && (
+              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
+                <div className="flex justify-between font-bold">
+                  <span className="text-slate-600">रुग्णाचे नाव:</span>
+                  <span className="text-slate-900">{selectedQuickPayPatient.name}</span>
+                </div>
+                <div className="flex justify-between font-bold">
+                  <span className="text-slate-600">मोबाईल:</span>
+                  <span className="font-mono text-slate-800">{selectedQuickPayPatient.mobile || "—"}</span>
+                </div>
+                <div className="flex justify-between items-center pt-1 border-t border-slate-200">
+                  <span className="font-bold text-slate-700">एकूण थकीत बाकी:</span>
+                  <span className="font-mono font-black text-base text-rose-600">
+                    ₹{Number(selectedQuickPayPatient.outstandingBalance || 0).toLocaleString("en-IN")}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {/* तारीख, रक्कम व मोड इनपुट */}
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">पेमेंट तारीख</label>
+                  <input
+                    type="date"
+                    value={quickPayDate}
+                    onChange={(e) => setQuickPayDate(e.target.value)}
+                    className="w-full p-2 rounded-xl border border-slate-300 bg-white font-mono font-bold text-xs outline-none focus:border-emerald-600 shadow-2xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-emerald-800 mb-1">जमा रक्कम (₹) *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    placeholder="₹"
+                    value={quickPayAmount}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      const maxDue = selectedQuickPayPatient ? Number(selectedQuickPayPatient.outstandingBalance || 0) : 0;
+                      if (maxDue > 0 && val > maxDue) {
+                        alert(`अति-पेमेंट रोखले: या रुग्णावर फक्त ₹${maxDue} बाकी आहे.`);
+                        setQuickPayAmount(maxDue);
+                      } else {
+                        setQuickPayAmount(val || "");
+                      }
+                    }}
+                    className="w-full p-2 rounded-xl border-2 border-emerald-400 bg-emerald-50/40 font-mono font-black text-sm text-emerald-900 outline-none focus:border-emerald-600 shadow-2xs"
+                  />
+                </div>
+              </div>
+
+              {/* पेमेंट मोड बटणे */}
+              <div>
+                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">पेमेंट मोड (Mode)</label>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {(["Cash", "UPI", "Card", "Bank Transfer"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setQuickPayMode(mode)}
+                      className={`py-1.5 rounded-xl text-[10px] font-bold border transition cursor-pointer ${
+                        quickPayMode === mode
+                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* सेव्ह आणि कॅन्सल बटणे */}
+            <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsQuickPayOpen(false)}
+                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer shadow-2xs"
+              >
+                रद्द करा (Cancel)
+              </button>
+              <button
+                type="button"
+                disabled={isQuickPaying || !selectedQuickPayPatient}
+                onClick={handleQuickPaySubmit}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold shadow-md cursor-pointer transition disabled:opacity-50"
+              >
+                {isQuickPaying ? "जमा होत आहे..." : "पावती तयार करा ✓"}
+              </button>
+            </div>
           </div>
         </div>
       )}
