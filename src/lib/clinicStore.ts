@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { syncGuard } from "@/lib/syncGuard";
 
 // ---------------------------------------------------------
 // SAFE STORAGE HELPER (IndexedDB / LocalStorage Fallback)
@@ -1170,36 +1171,40 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
   if (idx >= 0) current[idx] = patient;
   else current.unshift(patient);
   saveLocalPatients(current);
-  try {
-    const payload: any = {
-      id: patient.id,
-      registration_id: patient.registrationId,
-      name: patient.name,
-      age: patient.age,
-      gender: patient.gender,
-      mobile: patient.mobile,
-      address: patient.address || "",
-      medical_history: patient.medicalHistory || "",
-      outstanding_balance: patient.outstandingBalance || 0,
-      total_paid: patient.totalPaid || 0,
-      referred_by: patient.referredBy || "Self",
-      doctor_name: patient.doctorName || "",
-      is_complimentary: patient.isComplimentary || false,
-      consultation_fee: patient.consultationFee || 0,
-      iopa_count: patient.iopaCount || 0,
-      iopa_charges: patient.iopaCharges || 0,
-      treatment_charges: patient.treatmentCharges || 0,
-      total_charges: patient.totalCharges || 0,
-      dob: patient.dob || null,
-    };
-    const { error } = await supabase.from("patients").upsert(payload);
-    if (error) {
+
+  const payload: any = {
+    id: patient.id,
+    registration_id: patient.registrationId,
+    name: patient.name,
+    age: patient.age,
+    gender: patient.gender,
+    mobile: patient.mobile,
+    address: patient.address || "",
+    medical_history: patient.medicalHistory || "",
+    outstanding_balance: patient.outstandingBalance || 0,
+    total_paid: patient.totalPaid || 0,
+    referred_by: patient.referredBy || "Self",
+    doctor_name: patient.doctorName || "",
+    is_complimentary: patient.isComplimentary || false,
+    consultation_fee: patient.consultationFee || 0,
+    iopa_count: patient.iopaCount || 0,
+    iopa_charges: patient.iopaCharges || 0,
+    treatment_charges: patient.treatmentCharges || 0,
+    total_charges: patient.totalCharges || 0,
+    dob: patient.dob || null,
+  };
+
+  await syncGuard.runSafeSync(`patient_${patient.id}`, async () => {
+    try {
+      const { error } = await supabase.from("patients").upsert(payload);
+      if (error) {
+        addToSyncQueue("patients", payload);
+      }
+    } catch (e) {
+      console.error("Cloud upsert patient failed, queued locally:", e);
       addToSyncQueue("patients", payload);
     }
-  } catch (e) {
-    console.error("Cloud upsert patient failed, queued locally:", e);
-    addToSyncQueue("patients", patient);
-  }
+  });
 }
 
 export async function deletePatientFromCloud(patientId: string): Promise<void> {
@@ -1303,23 +1308,32 @@ export async function upsertAppointmentToCloud(appt: AppointmentRecord): Promise
   if (idx >= 0) current[idx] = appt;
   else current.unshift(appt);
   saveLocalAppointments(current);
-  try {
-    await supabase.from("appointments").upsert({
-      id: appt.id,
-      patient_id: appt.patientId,
-      patient_name: appt.patientName,
-      registration_id: appt.registrationId,
-      date: appt.date,
-      time_slot: appt.timeSlot,
-      visit_type: appt.visitType,
-      status: appt.status,
-      notes: appt.notes || "",
-      is_recurring: appt.isRecurring || false,
-      repeat_every_years: appt.repeatEveryYears || null,
-    });
-  } catch (e) {
-    console.error("Cloud upsert appointment failed:", e);
-  }
+
+  const payload = {
+    id: appt.id,
+    patient_id: appt.patientId,
+    patient_name: appt.patientName,
+    registration_id: appt.registrationId,
+    date: appt.date,
+    time_slot: appt.timeSlot,
+    visit_type: appt.visitType,
+    status: appt.status,
+    notes: appt.notes || "",
+    is_recurring: appt.isRecurring || false,
+    repeat_every_years: appt.repeatEveryYears || null,
+  };
+
+  await syncGuard.runSafeSync(`appt_${appt.id}`, async () => {
+    try {
+      const { error } = await supabase.from("appointments").upsert(payload);
+      if (error) {
+        addToSyncQueue("appointments", payload);
+      }
+    } catch (e) {
+      console.error("Cloud upsert appointment failed, queued locally:", e);
+      addToSyncQueue("appointments", payload);
+    }
+  });
 }
 
 export function getLocalBills(): BillRecord[] {
@@ -1400,15 +1414,17 @@ export async function upsertBillToCloud(bill: BillRecord): Promise<void> {
     receipts: bill.receipts,
   };
 
-  try {
-    const { error } = await supabase.from("bills").upsert(payload);
-    if (error) {
+  await syncGuard.runSafeSync(`bill_${payload.id}`, async () => {
+    try {
+      const { error } = await supabase.from("bills").upsert(payload);
+      if (error) {
+        addToSyncQueue("bills", payload);
+      }
+    } catch (e) {
+      console.error("Cloud upsert bill failed, queued locally:", e);
       addToSyncQueue("bills", payload);
     }
-  } catch (e) {
-    console.error("Cloud upsert bill failed, queued locally:", e);
-    addToSyncQueue("bills", payload);
-  }
+  });
 }
 
 export function getLocalReceipts(): ReceiptRecord[] {
