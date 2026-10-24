@@ -1583,58 +1583,53 @@ export function RegistrationPage() {
                   className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 transition-all resize-none text-xs font-medium text-slate-800 shadow-2xs"
                 />
               </div>
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 space-y-3 shadow-2xs">
-                <span className="font-extrabold text-emerald-950 uppercase text-[10px] tracking-wider block mb-1">
-                  Reception Admission & Clinic Charges
-                </span>
+              <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-4 space-y-3 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-slate-900 uppercase text-[10px] tracking-wider block">
+                    Reception Admission & Clinic Charges
+                  </span>
+                  <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
+                    ⚠️ Verify 'Collect Now' before saving
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* 1. Consult Fee (IOPA सारखेच Collect Now बटन आणि इन-बॉक्स बॅरियर) */}
+                  {/* 1. Consult Fee */}
                   {(() => {
                     const isConsultFeeUnresolved = (Number(epConsultationFee) || 0) > 0 && !epCollectConsultationNow && !epWaiveConsultation;
                     return (
-                      <div className={`rounded-xl border p-3 shadow-2xs transition-all relative ${
+                      <div className={`rounded-xl border p-3 shadow-2xs transition-all relative flex flex-col justify-between ${
                         isConsultFeeUnresolved
                           ? 'bg-amber-50/50 border-amber-400 ring-2 ring-amber-300/80 shadow-md'
                           : epWaiveConsultation 
                             ? 'bg-slate-50 border-slate-200 opacity-70' 
-                            : 'bg-white border-emerald-200'
+                            : 'bg-white border-blue-200'
                       }`}>
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
-                          <span className={`font-mono font-extrabold ${epWaiveConsultation ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epConsultationFee}</span>
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
+                            <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate</span>
+                          </div>
+                          <div className="mt-3 flex items-center justify-center">
+                            <label className={`w-full flex items-center justify-center gap-1.5 cursor-pointer text-[11px] font-black py-2 rounded-xl border transition-all ${
+                              epCollectConsultationNow 
+                                ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                                : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                            }`}>
+                              <input
+                                type="checkbox"
+                                checked={epCollectConsultationNow}
+                                onChange={(e) => {
+                                  setEpCollectConsultationNow(e.target.checked);
+                                  if (e.target.checked) setEpWaiveConsultation(false);
+                                }}
+                                disabled={epWaiveConsultation}
+                                className="size-4 rounded border-slate-300 text-emerald-600 accent-emerald-600 cursor-pointer"
+                              />
+                              <span>{epCollectConsultationNow ? "✓ Fee Collected" : "Collect Now"}</span>
+                            </label>
+                          </div>
                         </div>
-                        <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            placeholder="₹"
-                            value={epConsultationFee === 0 ? "" : epConsultationFee}
-                            onChange={(e) => {
-                              const val = e.target.value.replace(/\D/g, "");
-                              setEpConsultationFee(val === "" ? "" : Number(val));
-                            }}
-                            disabled={epWaiveConsultation}
-                            className="w-16 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
-                          />
-                          <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
-                            epCollectConsultationNow 
-                              ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
-                              : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
-                          }`}>
-                            <input
-                              type="checkbox"
-                              checked={epCollectConsultationNow}
-                              onChange={(e) => {
-                                setEpCollectConsultationNow(e.target.checked);
-                                if (e.target.checked) setEpWaiveConsultation(false);
-                              }}
-                              disabled={epWaiveConsultation}
-                              className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600 cursor-pointer"
-                            />
-                            <span>{epCollectConsultationNow ? "✓ Collected" : "Collect Now"}</span>
-                          </label>
-                        </div>
-                        <div className="flex items-center justify-between mt-2 border-t border-slate-100 pt-1.5">
+                        <div className="flex items-center justify-between mt-3 border-t border-slate-100 pt-1.5">
                           {isConsultFeeUnresolved ? (
                             <span className="text-[9.5px] font-black text-rose-600 animate-pulse">
                               ⚠️ एक पर्याय निवडा
@@ -1658,38 +1653,42 @@ export function RegistrationPage() {
                       </div>
                     );
                   })()}
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
-                      <span className={`font-mono font-extrabold ${epWaiveIopa ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{(Number(epIopaCount) || 0) * 200}</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Qty"
-                        value={epIopaCount === 0 ? "" : epIopaCount}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, "");
-                          setEpIopaCount(val === "" ? "" : Number(val));
-                        }}
-                        disabled={epWaiveIopa}
-                        className="w-16 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
-                      />
-                      <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
-                        epCollectIopaNow 
-                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
-                          : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
-                      }`}>
+
+                  {/* 2. IOPA X-Ray */}
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${epWaiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px] text-slate-800">2. IOPA X-Ray</span>
+                        <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate</span>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-1.5">
                         <input
-                          type="checkbox"
-                          checked={epCollectIopaNow}
-                          onChange={(e) => setEpCollectIopaNow(e.target.checked)}
-                          disabled={epWaiveIopa || Number(epIopaCount) <= 0}
-                          className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="Qty"
+                          value={epIopaCount === 0 ? "" : epIopaCount}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/\D/g, "");
+                            setEpIopaCount(val === "" ? "" : Number(val));
+                          }}
+                          disabled={epWaiveIopa}
+                          className="w-16 rounded-xl border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold text-center outline-none focus:border-blue-500 shadow-inner"
                         />
-                        <span>{epCollectIopaNow ? "✓ Collected" : "Collect Now"}</span>
-                      </label>
+                        <label className={`flex-1 flex items-center justify-center gap-1.5 cursor-pointer text-[10px] font-black py-1.5 rounded-xl border transition-all ${
+                          epCollectIopaNow 
+                            ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                            : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                        }`}>
+                          <input
+                            type="checkbox"
+                            checked={epCollectIopaNow}
+                            onChange={(e) => setEpCollectIopaNow(e.target.checked)}
+                            disabled={epWaiveIopa || Number(epIopaCount) <= 0}
+                            className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
+                          />
+                          <span>{epCollectIopaNow ? "✓ Collected" : "Collect Now"}</span>
+                        </label>
+                      </div>
                     </div>
                     <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
                       <input
@@ -1701,10 +1700,12 @@ export function RegistrationPage() {
                       Waive
                     </label>
                   </div>
+
+                  {/* 3. Treatment Charges */}
                   <div className="rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between bg-slate-50 border-slate-200 opacity-80">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
-                      <span className="font-mono font-extrabold text-emerald-600">₹{epTreatmentCharges || 0}</span>
+                      <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Synced</span>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
@@ -1718,23 +1719,6 @@ export function RegistrationPage() {
                     <div className="text-[9px] text-emerald-700 mt-1 font-semibold italic">
                       ✓ Doctor's Treatment Plan मधून आपोआप कॅल्क्युलेट होते
                     </div>
-                  </div>
-                </div>
-                <div className="flex flex-col sm:flex-row items-center justify-between pt-2.5 border-t border-emerald-200/80 gap-2 text-xs">
-                  <div className="flex items-center gap-2 font-mono text-[11px] text-slate-600">
-                    <span>Consult: ₹{epWaiveConsultation ? 0 : epConsultationFee}</span>
-                    <span>+</span>
-                    <span>IOPA: ₹{epWaiveIopa ? 0 : epIopaCount * 200}</span>
-                    <span>+</span>
-                    <span>Tx: ₹{epWaiveTreatment ? 0 : epTreatmentCharges}</span>
-                  </div>
-                  <div className="rounded-xl bg-white px-3 py-1.5 border border-emerald-300 shadow-2xs">
-                    <span className="text-slate-600 font-sans font-bold text-[11px] mr-1.5">Total Admission Folio:</span>
-                    <strong className="text-emerald-700 font-mono text-sm font-extrabold">
-                      ₹{(epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0)) +
-                        (epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200) +
-                        (epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0))}
-                    </strong>
                   </div>
                 </div>
               </div>
@@ -2003,7 +1987,7 @@ export function RegistrationPage() {
                 />
               </div>
 
-              {/* RECEPTION ADMISSION CHARGES (WITH NOTICEABLE UNCHECKED COLLECT NOW & ZERO-FIX) */}
+              {/* RECEPTION ADMISSION CHARGES (EXACTLY UNIFORM WITH RETURNING CASE) */}
               <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-4 space-y-3 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-900 uppercase text-[10px] tracking-wider block">
@@ -2014,53 +1998,43 @@ export function RegistrationPage() {
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* 1. Consult Fee (इन-बॉक्स व्हिज्युअल बॅरियर) */}
+                  {/* 1. Consult Fee */}
                   {(() => {
                     const isRegConsultFeeUnresolved = !editingPatient && (Number(consultationFee) || 0) > 0 && !collectConsultationNow && !waiveConsultation;
                     return (
-                      <div className={`rounded-xl border p-3 shadow-2xs transition-all relative ${
+                      <div className={`rounded-xl border p-3 shadow-2xs transition-all relative flex flex-col justify-between ${
                         isRegConsultFeeUnresolved
                           ? 'bg-amber-50/50 border-amber-400 ring-2 ring-amber-300/80 shadow-md'
                           : waiveConsultation 
                             ? 'bg-slate-50 border-slate-200 opacity-70' 
                             : 'bg-white border-blue-200'
                       }`}>
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
-                          <span className={`font-mono font-extrabold ${waiveConsultation ? 'line-through text-slate-400' : 'text-blue-700'}`}>₹{consultationFee || 0}</span>
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
+                            <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate</span>
+                          </div>
+                          <div className="mt-3 flex items-center justify-center">
+                            <label className={`w-full flex items-center justify-center gap-1.5 cursor-pointer text-[11px] font-black py-2 rounded-xl border transition-all ${
+                              collectConsultationNow 
+                                ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                                : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                            }`}>
+                              <input
+                                type="checkbox"
+                                checked={collectConsultationNow}
+                                onChange={(e) => {
+                                  setCollectConsultationNow(e.target.checked);
+                                  if (e.target.checked) setWaiveConsultation(false);
+                                }}
+                                disabled={waiveConsultation}
+                                className="size-4 rounded border-slate-300 text-emerald-600 accent-emerald-600 cursor-pointer"
+                              />
+                              <span>{collectConsultationNow ? "✓ Fee Collected" : "Collect Now"}</span>
+                            </label>
+                          </div>
                         </div>
-                        <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                          <input
-                            type="text"
-                            inputMode="numeric"
-                            placeholder="₹"
-                            value={consultationFee === 0 ? "" : consultationFee}
-                            onChange={(e) => {
-                              const val = e.target.value.replace(/\D/g, "");
-                              setConsultationFee(val === "" ? "" : Number(val));
-                            }}
-                            disabled={waiveConsultation}
-                            className="w-20 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-blue-500"
-                          />
-                          <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
-                            collectConsultationNow 
-                              ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
-                              : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
-                          }`}>
-                            <input
-                              type="checkbox"
-                              checked={collectConsultationNow}
-                              onChange={(e) => {
-                                setCollectConsultationNow(e.target.checked);
-                                if (e.target.checked) setWaiveConsultation(false);
-                              }}
-                              disabled={waiveConsultation}
-                              className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600 cursor-pointer"
-                            />
-                            <span>{collectConsultationNow ? "✓ Collected" : "Collect Now"}</span>
-                          </label>
-                        </div>
-                        <div className="flex items-center justify-between mt-2 border-t border-slate-100 pt-1.5">
+                        <div className="flex items-center justify-between mt-3 border-t border-slate-100 pt-1.5">
                           {isRegConsultFeeUnresolved ? (
                             <span className="text-[9.5px] font-black text-rose-600 animate-pulse">
                               ⚠️ एक पर्याय निवडा
@@ -2085,39 +2059,41 @@ export function RegistrationPage() {
                     );
                   })()}
 
-                  {/* 2. IOPA Fee (With Zero-Fix & Collect Now) */}
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
-                      <span className={`font-mono font-extrabold ${waiveIopa ? 'line-through text-slate-400' : 'text-slate-900'}`}>₹{(Number(iopaCount) || 0) * 200}</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="Qty"
-                        value={iopaCount === 0 ? "" : iopaCount}
-                        onChange={(e) => {
-                          const val = e.target.value.replace(/\D/g, "");
-                          setIopaCount(val === "" ? "" : Number(val));
-                        }}
-                        disabled={waiveIopa}
-                        className="w-16 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-blue-500"
-                      />
-                      <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
-                        collectIopaNow 
-                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
-                          : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
-                      }`}>
+                  {/* 2. IOPA X-Ray */}
+                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${waiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-[11px] text-slate-800">2. IOPA X-Ray</span>
+                        <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate</span>
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-1.5">
                         <input
-                          type="checkbox"
-                          checked={collectIopaNow}
-                          onChange={(e) => setCollectIopaNow(e.target.checked)}
-                          disabled={waiveIopa || Number(iopaCount) <= 0}
-                          className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="Qty"
+                          value={iopaCount === 0 ? "" : iopaCount}
+                          onChange={(e) => {
+                            const val = e.target.value.replace(/\D/g, "");
+                            setIopaCount(val === "" ? "" : Number(val));
+                          }}
+                          disabled={waiveIopa}
+                          className="w-16 rounded-xl border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold text-center outline-none focus:border-blue-500 shadow-inner"
                         />
-                        <span>{collectIopaNow ? "✓ Collected" : "Collect Now"}</span>
-                      </label>
+                        <label className={`flex-1 flex items-center justify-center gap-1.5 cursor-pointer text-[10px] font-black py-1.5 rounded-xl border transition-all ${
+                          collectIopaNow 
+                            ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                            : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                        }`}>
+                          <input
+                            type="checkbox"
+                            checked={collectIopaNow}
+                            onChange={(e) => setCollectIopaNow(e.target.checked)}
+                            disabled={waiveIopa || Number(iopaCount) <= 0}
+                            className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
+                          />
+                          <span>{collectIopaNow ? "✓ Collected" : "Collect Now"}</span>
+                        </label>
+                      </div>
                     </div>
                     <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
                       <input
@@ -2129,17 +2105,19 @@ export function RegistrationPage() {
                       Waive
                     </label>
                   </div>
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between bg-slate-50 border-slate-200 opacity-80`}>
+
+                  {/* 3. Treatment Charges */}
+                  <div className="rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between bg-slate-50 border-slate-200 opacity-80">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
-                      <span className="font-mono font-extrabold text-emerald-600">₹{treatmentCharges}</span>
+                      <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Synced</span>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
                         type="number"
                         readOnly
                         disabled
-                        value={treatmentCharges}
+                        value={treatmentCharges || 0}
                         className="w-full rounded-lg border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-mono font-bold text-slate-500 cursor-not-allowed outline-none"
                       />
                     </div>
