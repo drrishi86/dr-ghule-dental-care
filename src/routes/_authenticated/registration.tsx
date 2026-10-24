@@ -38,6 +38,8 @@ import {
   generateReceiptNo,
   generateBillNo,
   setActivePatientId,
+  getMasterConsultationFee,
+  getMasterIopaFee,
   getCurrentUserSession,
   BillRecord,
   syncPatientsFromCloud,
@@ -331,7 +333,7 @@ export function RegistrationPage() {
     setReferredBy("Self");
     setDoctorName("");
     setAddress("");
-    setConsultationFee(200);
+    setConsultationFee(getMasterConsultationFee());
     setCollectConsultationNow(false); // By default unchecked
     setIopaCount(0);
     setCollectIopaNow(false); // By default unchecked
@@ -375,7 +377,7 @@ export function RegistrationPage() {
   const openNewEpisodeModal = (p: Patient | null) => {
     setNewEpisodePatient(p);
     setNewEpisodeComplaint("");
-    setEpConsultationFee(200);
+    setEpConsultationFee(getMasterConsultationFee());
     setEpCollectConsultationNow(false);
     setEpIopaCount(0);
     const syncedTxCost = p ? fetchPatientTreatmentPlanCost(p.id) : 0;
@@ -404,7 +406,7 @@ export function RegistrationPage() {
     }
 
     const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
-    const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
+    const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * getMasterIopaFee();
 
     // इन-बॉक्स बॅरियर: जर पर्याय निवडला नसेल तर पॉपअप न देता इथेच थांबवणे
     if (consultCharge > 0 && !epCollectConsultationNow && !epWaiveConsultation) {
@@ -663,7 +665,7 @@ export function RegistrationPage() {
 
     
     const consultFee = waiveConsultation ? 0 : (Number(consultationFee) || 0);
-    const iopaTotal = waiveIopa ? 0 : (Number(iopaCount) || 0) * 200;
+    const iopaTotal = waiveIopa ? 0 : (Number(iopaCount) || 0) * getMasterIopaFee();
 
     // 🚨 SafeGuard Warning: जर फी लागू असताना Collect Now अनचेक असेल
     if (!editingPatient && ((consultFee > 0 && !collectConsultationNow) || (iopaTotal > 0 && !collectIopaNow))) {
