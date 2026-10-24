@@ -1624,18 +1624,35 @@ export function RegistrationPage() {
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${epWaiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
-                      <span className={`font-mono font-extrabold ${epWaiveIopa ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epIopaCount * 200}</span>
+                      <span className={`font-mono font-extrabold ${epWaiveIopa ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{(Number(epIopaCount) || 0) * 200}</span>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
-                        type="number"
-                        min={0}
+                        type="text"
+                        inputMode="numeric"
                         placeholder="Qty"
-                        value={epIopaCount}
-                        onChange={(e) => setEpIopaCount(Math.max(0, Number(e.target.value) || 0))}
+                        value={epIopaCount === 0 ? "" : epIopaCount}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/\D/g, "");
+                          setEpIopaCount(val === "" ? "" : Number(val));
+                        }}
                         disabled={epWaiveIopa}
-                        className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                        className="w-16 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
                       />
+                      <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
+                        epCollectIopaNow 
+                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                          : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                      }`}>
+                        <input
+                          type="checkbox"
+                          checked={epCollectIopaNow}
+                          onChange={(e) => setEpCollectIopaNow(e.target.checked)}
+                          disabled={epWaiveIopa || Number(epIopaCount) <= 0}
+                          className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
+                        />
+                        <span>{epCollectIopaNow ? "✓ Collected" : "Collect Now"}</span>
+                      </label>
                     </div>
                     <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
                       <input
@@ -2061,46 +2078,24 @@ export function RegistrationPage() {
               </div>
             </div>
 
-            {/* 🚀 ACTION BUTTONS: SAVE & PROCEED DIRECT ACCESS (NO SCROLLING) */}
+            {/* 🚀 ACTION BUTTONS: SAVE & PROCEED DIRECT ACCESS (ONLY CLINICAL EXAM) */}
             <div className="mt-3 flex items-center justify-between pt-2.5 border-t border-border gap-2 flex-wrap">
               <button
                 type="button"
                 onClick={() => setIsRegisterModalOpen(false)}
-                className="rounded-xl border border-border px-3.5 py-2 font-bold text-xs text-muted-foreground hover:bg-muted cursor-pointer"
+                className="rounded-xl border border-border px-4 py-2.5 font-bold text-xs text-muted-foreground hover:bg-muted cursor-pointer"
               >
                 Cancel
               </button>
-
-              <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => handleSavePatient("none")}
-                  className="rounded-xl bg-slate-800 hover:bg-slate-900 px-3.5 py-2 text-xs font-bold text-white cursor-pointer shadow-2xs transition"
+                  onClick={() => handleSavePatient("exam")}
+                  className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-5 py-2.5 text-xs font-extrabold text-white shadow-md shadow-blue-500/20 transition cursor-pointer flex items-center gap-2"
                 >
-                  Save Patient Only
+                  <Stethoscope className="size-4" />
+                  <span>Save & Proceed to Clinical Exam →</span>
                 </button>
-
-                {isDentist && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => handleSavePatient("exam")}
-                      className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-blue-500/20 transition cursor-pointer flex items-center gap-1.5"
-                    >
-                      <Stethoscope className="size-3.5" />
-                      <span>Save & Proceed to Clinical Exam →</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleSavePatient("treatment_plan")}
-                      className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-emerald-500/20 transition cursor-pointer flex items-center gap-1.5"
-                    >
-                      <FileText className="size-3.5" />
-                      <span>Save & Proceed to Treatment Plan →</span>
-                    </button>
-                  </>
-                )}
               </div>
             </div>
           </div>
