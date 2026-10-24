@@ -376,7 +376,7 @@ export function RegistrationPage() {
     setNewEpisodePatient(p);
     setNewEpisodeComplaint("");
     setEpConsultationFee(200);
-    setEpCollectConsultationNow(true);
+    setEpCollectConsultationNow(false);
     setEpIopaCount(0);
     const syncedTxCost = p ? fetchPatientTreatmentPlanCost(p.id) : 0;
     setEpTreatmentCharges(syncedTxCost);
@@ -398,10 +398,18 @@ export function RegistrationPage() {
   };
 
   const handleCreateEpisode = async () => {
-    if (!newEpisodePatient) return;
+    if (!newEpisodePatient) {
+      alert("कृपया रुग्ण निवडा.");
+      return;
+    }
 
     const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
     const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
+
+    if (consultCharge > 0 && !epCollectConsultationNow && !epWaiveConsultation) {
+      alert("लक्ष द्या! Consult Fee साठी 'Collect Now' किंवा 'Waive' या दोन्हीपैकी एक पर्याय निवडणे अनिवार्य आहे. फी जमा झाली असल्यास 'Collect Now' चेक करा, किंवा माफ करायची असल्यास 'Waive' चेक करा.");
+      return;
+    }
 
     // 🚨 SafeGuard Warning: जर फी लागू असताना Collect Now अनचेक असेल
     if ((consultCharge > 0 && !epCollectConsultationNow) || (iopaCharge > 0 && !epCollectIopaNow)) {
@@ -647,6 +655,13 @@ export function RegistrationPage() {
       return;
     }
 
+    const currentConsultFee = Number(consultationFee) || 0;
+    if (!editingPatient && currentConsultFee > 0 && !collectConsultationNow && !waiveConsultation) {
+      alert("लक्ष द्या! Consult Fee साठी 'Collect Now' किंवा 'Waive' या दोन्हीपैकी एक पर्याय निवडणे अनिवार्य आहे. रुग्णाकडून फी आत्ताच जमा झाली असल्यास 'Collect Now' टिक करा, किंवा फी माफ करायची असल्यास 'Waive' टिक करा.");
+      return;
+    }
+
+    
     const consultFee = waiveConsultation ? 0 : (Number(consultationFee) || 0);
     const iopaTotal = waiveIopa ? 0 : (Number(iopaCount) || 0) * 200;
 
@@ -1632,34 +1647,23 @@ export function RegistrationPage() {
                       Waive
                     </label>
                   </div>
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${epWaiveTreatment ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-emerald-200'}`}>
+                  <div className="rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between bg-slate-50 border-slate-200 opacity-80">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
-                      <span className={`font-mono font-extrabold ${epWaiveTreatment ? 'line-through text-slate-400' : 'text-emerald-700'}`}>₹{epTreatmentCharges}</span>
+                      <span className="font-mono font-extrabold text-emerald-600">₹{epTreatmentCharges || 0}</span>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
                         type="number"
-                        min={0}
-                        placeholder="Amt"
-                        value={epTreatmentCharges}
-                        onChange={(e) => setEpTreatmentCharges(Math.max(0, Number(e.target.value) || 0))}
-                        disabled={epWaiveTreatment}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-emerald-500"
+                        readOnly
+                        disabled
+                        value={epTreatmentCharges || 0}
+                        className="w-full rounded-lg border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-mono font-bold text-slate-500 cursor-not-allowed outline-none"
                       />
                     </div>
-                    <div className="text-[9px] text-emerald-700 mt-1 italic">
-                      Synced from Treatment Plan
+                    <div className="text-[9px] text-emerald-700 mt-1 font-semibold italic">
+                      ✓ Doctor's Treatment Plan मधून आपोआप कॅल्क्युलेट होते
                     </div>
-                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-1 border-t border-slate-100 pt-1.5">
-                      <input
-                        type="checkbox"
-                        checked={epWaiveTreatment}
-                        onChange={(e) => setEpWaiveTreatment(e.target.checked)}
-                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
-                      />
-                      Waive
-                    </label>
                   </div>
                 </div>
                 <div className="flex flex-col sm:flex-row items-center justify-between pt-2.5 border-t border-emerald-200/80 gap-2 text-xs">
