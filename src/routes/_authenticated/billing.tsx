@@ -53,6 +53,8 @@ import {
   findPatientMatch,
   generateBillNo,
   generateReceiptNo,
+  getMasterConsultationFee,
+  getMasterIopaFee,
 } from "@/lib/clinicStore";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -390,7 +392,7 @@ function BillingClientOnly() {
 
     setConsultationFee(
       targetBill?.consultationFee ?? (targetBill as any)?.consultation_fee ??
-      (pat?.isComplimentary ? 0 : pat?.consultationFee ?? 200)
+      (pat?.isComplimentary ? 0 : pat?.consultationFee ?? getMasterConsultationFee())
     );
     setIopaFee(
       targetBill?.iopaFee ?? (targetBill as any)?.iopa_fee ??
@@ -469,7 +471,7 @@ function BillingClientOnly() {
     if (!selectedPatientId) return;
     setEditingBillNo(null);
     setActiveBillId(null);
-    setConsultationFee(200);
+    setConsultationFee(getMasterConsultationFee());
     setIopaFee(0);
     setBillDiscount(0);
     setHistoricalReceipts([]);
