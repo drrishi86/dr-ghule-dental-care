@@ -623,7 +623,7 @@ function BillingClientOnly() {
       setEditingBillNo(null);
       setActiveBillId(null);
       setCurrentEpisodeId(null);
-      setConsultationFee(0);
+      setConsultationFee(getMasterConsultationFee());
       setIopaFee(0);
       setBillDiscount(0);
       setTreatmentRows([]);
@@ -1603,29 +1603,33 @@ function BillingClientOnly() {
                           </span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          {/* 1-Click Payment History Button */}
-                          <button
-                            type="button"
-                            onClick={() => setHistoryModalBill(bill)}
-                            title="View Complete Date-wise Payment History"
-                            className="p-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer transition shadow-2xs"
-                          >
-                            <History className="size-3.5" />
-                          </button>
-
-                          {currentBalance > 0 && (
+                      <td className="px-3 py-2 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Payment History & Fast Collect (एकाखाली एक कॉम्पॅक्ट स्टॅक) */}
+                          <div className="flex flex-col gap-1 items-end">
                             <button
                               type="button"
-                              onClick={() => openFastCollectDrawer(bill)}
-                              title={`Instant Collect ₹${currentBalance}`}
-                              className="px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-black shadow-2xs transition inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                              onClick={() => setHistoryModalBill(bill)}
+                              title="View Date-wise Payment Receipts History"
+                              className="px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 cursor-pointer transition text-[9.5px] font-bold flex items-center gap-1 shadow-2xs whitespace-nowrap"
                             >
-                              <HandCoins className="size-3 shrink-0" />
-                              <span>₹{currentBalance}</span>
+                              <History className="size-3 text-indigo-600" />
+                              <span>History</span>
                             </button>
-                          )}
+                            {currentBalance > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => openFastCollectDrawer(bill)}
+                                title={`Instant Collect Remaining Due: ₹${currentBalance}`}
+                                className="px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[9.5px] font-black shadow-2xs transition flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              >
+                                <HandCoins className="size-3" />
+                                <span>Pay ₹{currentBalance}</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {/* Action Hub (View, Edit, Print, WhatsApp, Delete समोरासमोर कॉम्पॅक्ट) */}
                           <ActionSuiteButtons
                             onView={() => {
                               setViewingBill({
@@ -1914,31 +1918,45 @@ function BillingClientOnly() {
                     1. Billed Services & Multi-Sitting Milestones
                   </h3>
                   <div className="grid grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                    {/* 1. Consultation Fee (मास्टर लिस्टमधून लॉक - हाताने बदलता येणार नाही) */}
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">Consultation Fee (₹)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={consultationFee === 0 ? "" : consultationFee}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setConsultationFee(val === "" ? 0 : Number(val));
-                        }}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
-                      />
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block font-bold text-slate-700 text-[10px] uppercase">Consultation Fee</label>
+                        <span className="text-[9px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.2 rounded">✓ Master Rate</span>
+                      </div>
+                      <div className="relative flex items-center">
+                        <span className="absolute left-3 text-slate-400 font-bold text-xs">₹</span>
+                        <input
+                          type="number"
+                          readOnly
+                          disabled
+                          value={Number(consultationFee) || getMasterConsultationFee()}
+                          className="w-full rounded-lg border border-slate-200 bg-slate-100 pl-7 pr-3 py-2 text-xs font-mono font-black text-slate-700 cursor-not-allowed outline-none shadow-inner"
+                        />
+                      </div>
                     </div>
+
+                    {/* 2. IOPA X-Ray Fee (संख्या टाकल्यास मास्टर दराने आपोआप हिशोब) */}
                     <div>
-                      <label className="block font-bold text-slate-700 mb-1 text-[10px] uppercase">IOPA X-Ray Fee (₹)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={iopaFee === 0 ? "" : iopaFee}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setIopaFee(val === "" ? 0 : Number(val));
-                        }}
-                        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs"
-                      />
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block font-bold text-slate-700 text-[10px] uppercase">IOPA X-Ray (Qty × Rate)</label>
+                        <span className="text-[9px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded font-mono">
+                          ₹{Number(iopaFee) || 0}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="Qty (संख्या)"
+                          value={Number(iopaFee) > 0 ? Math.round(Number(iopaFee) / getMasterIopaFee()) : ""}
+                          onChange={(e) => {
+                            const qty = Number(e.target.value.replace(/\D/g, "")) || 0;
+                            setIopaFee(qty * getMasterIopaFee());
+                          }}
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono font-bold outline-none focus:border-blue-600 shadow-2xs placeholder:text-slate-400"
+                        />
+                      </div>
                     </div>
                   </div>
                   <div className="space-y-2.5">
