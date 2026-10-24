@@ -142,16 +142,15 @@ export function RegistrationPage() {
   const [newEpisodePatient, setNewEpisodePatient] = useState<Patient | null>(null);
 
   // Episode Charges State
-  const [epConsultationFee, setEpConsultationFee] = useState(200);
-  const [epCollectConsultationNow, setEpCollectConsultationNow] = useState(true);
-  const [epIopaCount, setEpIopaCount] = useState(0);
-  const [epTreatmentCharges, setEpTreatmentCharges] = useState(0);
-
+  const [epConsultationFee, setEpConsultationFee] = useState<number | "">(200);
+  const [epCollectConsultationNow, setEpCollectConsultationNow] = useState(false); // By Default Unchecked
+  const [epIopaCount, setEpIopaCount] = useState<number | "">(0);
+  const [epCollectIopaNow, setEpCollectIopaNow] = useState(false); // By Default Unchecked
+  const [epTreatmentCharges, setEpTreatmentCharges] = useState<number | "">(0);
   // Independent Waivers for Episode
   const [epWaiveConsultation, setEpWaiveConsultation] = useState(false);
   const [epWaiveIopa, setEpWaiveIopa] = useState(false);
   const [epWaiveTreatment, setEpWaiveTreatment] = useState(false);
-
   // Form State
   const [searchTerm, setSearchTerm] = useState("");
   const [firstName, setFirstName] = useState("");
@@ -161,17 +160,16 @@ export function RegistrationPage() {
   const [age, setAge] = useState<number | "">("");
   const [weight, setWeight] = useState<number | "">("");
   const [gender, setGender] = useState<"Male" | "Female" | "Other">("Male");
-
   // Referral State
   const [referredBy, setReferredBy] = useState<string>("Self");
   const [doctorName, setDoctorName] = useState("");
   const [address, setAddress] = useState("");
-
   // New Registration Charges State
-  const [consultationFee, setConsultationFee] = useState(200);
-  const [collectConsultationNow, setCollectConsultationNow] = useState(true);
-  const [iopaCount, setIopaCount] = useState(0);
-  const [treatmentCharges, setTreatmentCharges] = useState(0);
+  const [consultationFee, setConsultationFee] = useState<number | "">(200);
+  const [collectConsultationNow, setCollectConsultationNow] = useState(false); // By Default Unchecked
+  const [iopaCount, setIopaCount] = useState<number | "">(0);
+  const [collectIopaNow, setCollectIopaNow] = useState(false); // By Default Unchecked
+  const [treatmentCharges, setTreatmentCharges] = useState<number | "">(0);
 
   // Independent Waivers for Registration
   const [waiveConsultation, setWaiveConsultation] = useState(false);
@@ -334,8 +332,9 @@ export function RegistrationPage() {
     setDoctorName("");
     setAddress("");
     setConsultationFee(200);
-    setCollectConsultationNow(true);
+    setCollectConsultationNow(false); // By default unchecked
     setIopaCount(0);
+    setCollectIopaNow(false); // By default unchecked
     setTreatmentCharges(0);
     setWaiveConsultation(false);
     setWaiveIopa(false);
@@ -400,13 +399,21 @@ export function RegistrationPage() {
 
   const handleCreateEpisode = async () => {
     if (!newEpisodePatient) return;
-    const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
-    const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
+
     const consultCharge = epWaiveConsultation ? 0 : (Number(epConsultationFee) || 0);
     const iopaCharge = epWaiveIopa ? 0 : (Number(epIopaCount) || 0) * 200;
+
+    // 🚨 SafeGuard Warning: जर फी लागू असताना Collect Now अनचेक असेल
+    if ((consultCharge > 0 && !epCollectConsultationNow) || (iopaCharge > 0 && !epCollectIopaNow)) {
+      const confirmMsg = "लक्ष द्या! तुम्ही फीचे 'Collect Now' अनचेक ठेवले आहे.\n\nरुग्णाकडून फी आत्ताच जमा झाली असल्यास 'Cancel' करा आणि 'Collect Now' बॉक्स टिक करा.\n\nजर ही फी नंतर जमा होणार असेल (किंवा उधारी ठेवायची असेल), तरच 'OK' दाबा.";
+      if (!confirm(confirmMsg)) return;
+    }
+
+    const finalComplaint = newEpisodeComplaint.trim() || "Routine Visit / Follow-up";
+    const epId = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `00000000-0000-4000-8000-${Date.now().toString().slice(-12)}`;
     const treatCharge = epWaiveTreatment ? 0 : (Number(epTreatmentCharges) || 0);
     const initialEpisodeCharges = consultCharge + iopaCharge + treatCharge;
-    const initialEpisodePaid = (!epWaiveConsultation && epCollectConsultationNow) ? consultCharge : 0;
+    const initialEpisodePaid = ((!epWaiveConsultation && epCollectConsultationNow ? consultCharge : 0) + (!epWaiveIopa && epCollectIopaNow ? iopaCharge : 0));
     const initialEpisodeBalance = Math.max(0, initialEpisodeCharges - initialEpisodePaid);
 
     const updatedEpisodes = episodes.map(e => {
@@ -640,12 +647,18 @@ export function RegistrationPage() {
       return;
     }
 
+    const consultFee = waiveConsultation ? 0 : (Number(consultationFee) || 0);
+    const iopaTotal = waiveIopa ? 0 : (Number(iopaCount) || 0) * 200;
+
+    // 🚨 SafeGuard Warning: जर फी लागू असताना Collect Now अनचेक असेल
+    if (!editingPatient && ((consultFee > 0 && !collectConsultationNow) || (iopaTotal > 0 && !collectIopaNow))) {
+      const confirmMsg = "लक्ष द्या! तुम्ही 'Collect Now' अनचेक ठेवले आहे.\n\nरुग्णाकडून फी आत्ताच रोख/UPI द्वारे जमा झाली असल्यास 'Cancel' दाबा आणि 'Collect Now' टिक करा.\n\nजर ही फी उधारी ठेवायची असेल, तरच 'OK' दाबा.";
+      if (!confirm(confirmMsg)) return;
+    }
+
     const nextRegId = editingPatient
       ? (editingPatient.registrationId || (editingPatient as any).reg_number)
       : generateRegistrationId(patients);
-
-    const consultFee = waiveConsultation ? 0 : consultationFee;
-    const iopaTotal = waiveIopa ? 0 : iopaCount * 200;
     const syncedCost = editingPatient ? fetchPatientTreatmentPlanCost(editingPatient.id) : 0;
     const treatCharges = waiveTreatment ? 0 : (editingPatient ? syncedCost : 0);
     const totalCharges = consultFee + iopaTotal + treatCharges;
@@ -1922,27 +1935,49 @@ export function RegistrationPage() {
                 />
               </div>
 
-              {/* RECEPTION ADMISSION CHARGES */}
-              <div className="rounded-2xl border border-border bg-slate-50/70 p-4 space-y-3 shadow-inner">
-                <span className="font-extrabold text-foreground uppercase text-[10px] tracking-wider block mb-1">
-                  Reception Admission & Clinic Charges
-                </span>
+              {/* RECEPTION ADMISSION CHARGES (WITH NOTICEABLE UNCHECKED COLLECT NOW & ZERO-FIX) */}
+              <div className="rounded-2xl border border-sky-200 bg-sky-50/40 p-4 space-y-3 shadow-2xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold text-slate-900 uppercase text-[10px] tracking-wider block">
+                    Reception Admission & Clinic Charges
+                  </span>
+                  <span className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full font-bold">
+                    ⚠️ Verify 'Collect Now' before saving
+                  </span>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {/* 1. Consult Fee */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveConsultation ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
-                      <span className={`font-mono font-extrabold ${waiveConsultation ? 'line-through text-slate-400' : 'text-primary'}`}>₹{consultationFee}</span>
+                      <span className={`font-mono font-extrabold ${waiveConsultation ? 'line-through text-slate-400' : 'text-blue-700'}`}>₹{consultationFee || 0}</span>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                      <label className="flex items-center gap-1 cursor-pointer text-[10px] font-bold text-slate-600">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="₹"
+                        value={consultationFee === 0 ? "" : consultationFee}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/\D/g, "");
+                          setConsultationFee(val === "" ? "" : Number(val));
+                        }}
+                        disabled={waiveConsultation}
+                        className="w-20 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-blue-500"
+                      />
+                      <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
+                        collectConsultationNow 
+                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                          : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                      }`}>
                         <input
                           type="checkbox"
                           checked={collectConsultationNow}
                           onChange={(e) => setCollectConsultationNow(e.target.checked)}
                           disabled={waiveConsultation}
-                          className="rounded border-slate-300 text-primary accent-primary"
+                          className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
                         />
-                        Collect Now
+                        <span>{collectConsultationNow ? "✓ Collected" : "Collect Now"}</span>
                       </label>
                     </div>
                     <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
@@ -1955,21 +1990,40 @@ export function RegistrationPage() {
                       Waive
                     </label>
                   </div>
+
+                  {/* 2. IOPA Fee (With Zero-Fix & Collect Now) */}
                   <div className={`rounded-xl border p-3 shadow-2xs transition-all ${waiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[11px] text-slate-800">2. IOPA (₹200/ea)</span>
-                      <span className={`font-mono font-extrabold ${waiveIopa ? 'line-through text-slate-400' : 'text-slate-900'}`}>₹{iopaCount * 200}</span>
+                      <span className={`font-mono font-extrabold ${waiveIopa ? 'line-through text-slate-400' : 'text-slate-900'}`}>₹{(Number(iopaCount) || 0) * 200}</span>
                     </div>
                     <div className="mt-2.5 flex items-center justify-between gap-1.5">
                       <input
-                        type="number"
-                        min={0}
+                        type="text"
+                        inputMode="numeric"
                         placeholder="Qty"
-                        value={iopaCount}
-                        onChange={(e) => setIopaCount(Math.max(0, Number(e.target.value) || 0))}
+                        value={iopaCount === 0 ? "" : iopaCount}
+                        onChange={(e) => {
+                          const val = e.target.value.replace(/\D/g, "");
+                          setIopaCount(val === "" ? "" : Number(val));
+                        }}
                         disabled={waiveIopa}
-                        className="w-16 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-primary"
+                        className="w-16 rounded-lg border border-slate-300 bg-slate-50 px-2 py-1 text-xs font-mono font-bold outline-none focus:border-blue-500"
                       />
+                      <label className={`flex items-center gap-1.5 cursor-pointer text-[10px] font-black px-2 py-1 rounded-lg border transition-all ${
+                        collectIopaNow 
+                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
+                          : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
+                      }`}>
+                        <input
+                          type="checkbox"
+                          checked={collectIopaNow}
+                          onChange={(e) => setCollectIopaNow(e.target.checked)}
+                          disabled={waiveIopa || Number(iopaCount) <= 0}
+                          className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
+                        />
+                        <span>{collectIopaNow ? "✓ Collected" : "Collect Now"}</span>
+                      </label>
                     </div>
                     <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
                       <input
