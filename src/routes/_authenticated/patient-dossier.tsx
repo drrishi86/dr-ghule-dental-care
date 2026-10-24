@@ -268,25 +268,26 @@ export default function PatientDossierPage() {
             </div>
           </div>
 
-          {/* Module Navigation Tabs */}
-          <div className="flex items-center gap-2 border-b border-slate-200 overflow-x-auto no-scrollbar pb-1.5">
+          {/* Module Navigation Tabs - Zero Horizontal Scroll Grid Matrix */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 p-1 bg-slate-100/70 rounded-2xl border border-slate-200/80">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
               return (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer border ${
+                  className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
                     isActive
-                      ? "bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-500/20 translate-y-[-1px]"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                      ? "bg-indigo-600 text-white border-indigo-700 shadow-xs"
+                      : "bg-white text-slate-700 border-slate-200/60 hover:bg-slate-50 hover:text-slate-900 shadow-2xs"
                   }`}
                 >
-                  <Icon className="size-3.5" />
-                  <span>{tab.label}</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-extrabold ${
-                    isActive ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"
+                  <Icon className="size-3 shrink-0" />
+                  <span className="truncate">{tab.label.split(" ")[0]}</span>
+                  <span className={`text-[9.5px] px-1.5 py-0.2 rounded-full font-mono font-black shrink-0 ${
+                    isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
                   }`}>
                     {tab.count}
                   </span>
