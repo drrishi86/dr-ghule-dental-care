@@ -1245,7 +1245,8 @@ export async function upsertPatientToCloud(patient: Patient): Promise<void> {
 
   await syncGuard.runSafeSync(`patient_${patient.id}`, async () => {
     try {
-      const { error } = await supabase.from("patients").upsert(payload);
+      // 🚨 Fix 409 Conflict: registration_id आधीपासून असल्यास एरर न देता अपडेट करणे
+      const { error } = await supabase.from("patients").upsert(payload, { onConflict: "registration_id" });
       if (error) {
         addToSyncQueue("patients", payload);
       }

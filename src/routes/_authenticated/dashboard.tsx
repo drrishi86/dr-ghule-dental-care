@@ -121,8 +121,25 @@ export function DashboardView() {
   const [followUpFilterMode, setFollowUpFilterMode] = useState<"upcoming" | "missed" | "grace" | "visited" | "selected">("upcoming");
   const [cashCloseDate, setCashCloseDate] = useState<string>(todayStr);
   const [loading, setLoading] = useState(true);
+  
+  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
+  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
+  const [bills, setBills] = useState<BillRecord[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
+  const [receipts, setReceipts] = useState<any[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+      return saved ? JSON.parse(saved) : [];
+    } catch { return []; }
+  });
 
-  // ⚡ 1-Click Fast Collect Payment Drawer States
+  // ⚡ 1-Click Fast Collect Payment Drawer States (Safe Initialized Order)
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [quickPayPatientId, setQuickPayPatientId] = useState("");
   const [quickPaySearch, setQuickPaySearch] = useState("");
@@ -132,6 +149,7 @@ export function DashboardView() {
   const [isQuickPaying, setIsQuickPaying] = useState(false);
 
   const selectedQuickPayPatient = useMemo(() => {
+    if (!Array.isArray(patients)) return undefined;
     return patients.find((p) => String(p.id) === String(quickPayPatientId));
   }, [patients, quickPayPatientId]);
 
@@ -170,7 +188,7 @@ export function DashboardView() {
         modeOfPayment: quickPayMode,
       };
 
-      const updatedReceipts = [newReceipt, ...receipts];
+      const updatedReceipts = [newReceipt, ...(Array.isArray(receipts) ? receipts : [])];
       setReceipts(updatedReceipts);
       localStorage.setItem("clinic_receipts_data", JSON.stringify(updatedReceipts));
 
@@ -179,7 +197,7 @@ export function DashboardView() {
       const newTotalPaid = prevTotalPaid + amt;
       const newOutstanding = Math.max(0, currentDue - amt);
 
-      const updatedPatients = patients.map((p) => {
+      const updatedPatients = (Array.isArray(patients) ? patients : []).map((p) => {
         if (p.id === patId) {
           return {
             ...p,
@@ -193,7 +211,7 @@ export function DashboardView() {
       localStorage.setItem("clinic_patients_data", JSON.stringify(updatedPatients));
 
       // ३. बिलाशी सिंक करणे
-      const updatedBills = bills.map((b) => {
+      const updatedBills = (Array.isArray(bills) ? bills : []).map((b) => {
         if (b.patientId === patId && Number(b.balanceDue || 0) > 0) {
           const bDue = Number(b.balanceDue || 0);
           const deduct = Math.min(amt, bDue);
@@ -235,29 +253,12 @@ export function DashboardView() {
       alert(`✅ ₹${amt} ची पावती (${receiptNo}) यशस्वीरित्या नोंदवली गेली!`);
       fetchDashboardData();
     } catch (e) {
-      console.error(e);
+     console.error(e);
       alert("पेमेंट सेव्ह करताना त्रुटी आली.");
     } finally {
       setIsQuickPaying(false);
     }
   };
-  
-  const [patients, setPatients] = useState<Patient[]>(() => getLocalPatients());
-  const [appointments, setAppointments] = useState<AppointmentRecord[]>([]);
-  const [bills, setBills] = useState<BillRecord[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(BILLS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch { return []; }
-  });
-  const [receipts, setReceipts] = useState<any[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const saved = localStorage.getItem(RECEIPTS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : [];
-    } catch { return []; }
-  });
   const [labOrders, setLabOrders] = useState<LabOrderRecord[]>(() => {
     if (typeof window === "undefined") return [];
     try {
