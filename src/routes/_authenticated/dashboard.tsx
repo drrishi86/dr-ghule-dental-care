@@ -680,78 +680,28 @@ export function DashboardView() {
         </div>
       </div>
 
-      {/* 🌟 2. TODAY'S PATIENT BIRTHDAYS DESK */}
-      {todayBirthdays.length > 0 && (
-        <div className="rounded-2xl border border-rose-200 bg-gradient-to-r from-rose-50/70 via-pink-50/50 to-amber-50/40 p-4 shadow-sm animate-in fade-in slide-in-from-top-1">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-rose-100 pb-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="size-8 rounded-xl bg-rose-500 text-white flex items-center justify-center shadow-xs">
-                <Cake className="size-4 animate-bounce" />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <span>Today's Patient Birthdays</span>
-                  <span className="text-[10px] font-black px-2 py-0.2 rounded-full bg-rose-600 text-white">
-                    {todayBirthdays.length}
-                  </span>
-                </h3>
-                <p className="text-[10px] text-slate-500 font-medium">
-                  Auto-detected from verified registration records (DD-MM-YYYY)
-                </p>
-              </div>
-            </div>
-            <span className="text-[10px] font-bold text-rose-700 bg-white/80 px-2.5 py-1 rounded-full border border-rose-200 shadow-2xs">
-              🎉 Send instant WhatsApp Greetings
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-3">
-            {todayBirthdays.map((pt) => (
-              <div
-                key={pt.id}
-                className="bg-white/90 backdrop-blur-xs p-3 rounded-xl border border-rose-100 shadow-2xs flex items-center justify-between gap-2.5 hover:border-rose-300 transition-all"
-              >
-                <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-slate-900 truncate">{pt.name}</h4>
-                  <p className="text-[10px] font-mono text-slate-400 truncate">
-                    ID: {(pt as any).reg_number || pt.registrationId} {pt.age ? `· ${pt.age} yrs` : ""}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleSendBirthdayWhatsApp(pt)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-xs hover:scale-105 active:scale-95 transition cursor-pointer shrink-0"
-                >
-                  <WhatsAppIcon className="size-3" />
-                  <span>Wish</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 🚀 LIVE CLINICAL ALERTS: LAB DELIVERY GUARD & TOMORROW APPOINTMENT REMINDERS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 animate-in fade-in">
-        {/* Card 1: Overdue Lab Red Alert */}
+      {/* 🚀 LIVE CLINICAL ALERTS & BIRTHDAYS (COMPACT, FAINT SKY-BLUE ROW) */}
+      <div className={`grid gap-3 animate-in fade-in ${todayBirthdays.length > 0 ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4" : "grid-cols-1 sm:grid-cols-3"}`}>
+        {/* Alert 1: Lab Orders Status */}
         {overdueLabOrders.length > 0 ? (
           <div
             onClick={() => navigate({ to: "/workdone" })}
-            className="rounded-2xl border-2 border-rose-300 bg-rose-50/70 p-3.5 shadow-sm flex flex-col justify-between cursor-pointer hover:bg-rose-100/60 transition-all"
+            className="rounded-2xl border border-rose-200 bg-rose-50/60 p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer hover:bg-rose-100/60 transition-all"
           >
             <div>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-rose-900 font-black text-xs uppercase tracking-wider">
+                <div className="flex items-center gap-1.5 text-rose-900 font-bold text-xs">
                   <AlertCircle className="size-4 text-rose-600 animate-pulse" />
-                  <span>Overdue Lab Alert ({overdueLabOrders.length})</span>
+                  <span>Overdue Labs ({overdueLabOrders.length})</span>
                 </div>
-                <span className="text-[9px] bg-rose-600 text-white font-bold px-1.5 py-0.2 rounded">Delayed</span>
+                <span className="text-[9px] bg-rose-600 text-white font-black px-1.5 py-0.2 rounded">Delayed</span>
               </div>
-              <p className="text-[10px] text-rose-700 mt-0.5 font-medium">Crown/Implant delivery deadline exceeded</p>
-              <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
-                {overdueLabOrders.map((order) => (
-                  <div key={order.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-rose-200 flex justify-between items-center shadow-2xs">
-                    <span className="font-bold text-slate-900 truncate">{order.patientName} (#{order.toothNo || "Site"})</span>
-                    <span className="font-mono font-bold text-rose-600 text-[10px] shrink-0 ml-1">{order.expectedDate}</span>
+              <p className="text-[10px] text-rose-700 mt-1 font-medium">Delivery deadline exceeded</p>
+              <div className="mt-2 space-y-1 max-h-20 overflow-y-auto pr-1">
+                {overdueLabOrders.slice(0, 2).map((order) => (
+                  <div key={order.id} className="text-[10.5px] bg-white/90 p-1.5 rounded-lg border border-rose-200 flex justify-between items-center shadow-2xs">
+                    <span className="font-bold text-slate-900 truncate">{order.patientName}</span>
+                    <span className="font-mono font-bold text-rose-600 text-[9.5px]">{order.expectedDate}</span>
                   </div>
                 ))}
               </div>
@@ -759,77 +709,76 @@ export function DashboardView() {
             <div className="mt-2 text-[10px] font-bold text-rose-700 hover:underline flex justify-end">Open Lab Tracker →</div>
           </div>
         ) : (
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3.5 shadow-2xs flex items-center gap-3">
-            <CheckCircle className="size-5 text-emerald-600 shrink-0" />
+          <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5 shadow-2xs flex items-center gap-3">
+            <CheckCircle className="size-5 text-sky-600 shrink-0" />
             <div>
-              <h4 className="font-bold text-emerald-950 text-xs">All Labs On Time</h4>
-              <p className="text-[10px] text-emerald-700">No overdue or pending dental lab deliveries.</p>
+              <h4 className="font-bold text-slate-800 text-xs">All Labs On Time</h4>
+              <p className="text-[10px] text-slate-500">No overdue dental lab deliveries.</p>
             </div>
           </div>
         )}
 
-        {/* Card 2: Expected Tomorrow */}
+        {/* Alert 2: Labs Expected Tomorrow */}
         {tomorrowLabOrders.length > 0 ? (
           <div
             onClick={() => navigate({ to: "/workdone" })}
-            className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-3.5 shadow-sm flex flex-col justify-between cursor-pointer hover:bg-indigo-100/50 transition-all"
+            className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5 shadow-2xs flex flex-col justify-between cursor-pointer hover:bg-sky-100/50 transition-all"
           >
             <div>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-indigo-950 font-black text-xs uppercase tracking-wider">
-                  <Truck className="size-4 text-indigo-600" />
+                <div className="flex items-center gap-1.5 text-sky-950 font-bold text-xs">
+                  <Truck className="size-4 text-sky-600" />
                   <span>Labs Expected Tomorrow ({tomorrowLabOrders.length})</span>
                 </div>
-                <span className="text-[9px] bg-indigo-600 text-white font-bold px-1.5 py-0.2 rounded">Tomorrow</span>
+                <span className="text-[9px] bg-sky-600 text-white font-bold px-1.5 py-0.2 rounded">Tomorrow</span>
               </div>
-              <p className="text-[10px] text-indigo-700 mt-0.5 font-medium">Cases scheduled for arrival tomorrow</p>
-              <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
-                {tomorrowLabOrders.map((order) => (
-                  <div key={order.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-indigo-200 flex justify-between items-center shadow-2xs">
+              <p className="text-[10px] text-sky-700 mt-1 font-medium">Consignments scheduled for arrival</p>
+              <div className="mt-2 space-y-1 max-h-20 overflow-y-auto pr-1">
+                {tomorrowLabOrders.slice(0, 2).map((order) => (
+                  <div key={order.id} className="text-[10.5px] bg-white/90 p-1.5 rounded-lg border border-sky-100 flex justify-between items-center shadow-2xs">
                     <span className="font-bold text-slate-900 truncate">{order.patientName}</span>
-                    <span className="font-mono text-indigo-700 font-semibold text-[10px] truncate ml-1">{order.labName}</span>
+                    <span className="font-mono text-sky-700 text-[9.5px] truncate">{order.labName}</span>
                   </div>
                 ))}
               </div>
             </div>
-            <div className="mt-2 text-[10px] font-bold text-indigo-700 hover:underline flex justify-end">View Details →</div>
+            <div className="mt-2 text-[10px] font-bold text-sky-700 hover:underline flex justify-end">View Details →</div>
           </div>
         ) : (
-          <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-3.5 shadow-2xs flex items-center gap-3">
-            <Truck className="size-5 text-slate-400 shrink-0" />
+          <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5 shadow-2xs flex items-center gap-3">
+            <Truck className="size-5 text-sky-500 shrink-0" />
             <div>
-              <h4 className="font-bold text-slate-700 text-xs">No Labs Due Tomorrow</h4>
-              <p className="text-[10px] text-slate-500">No lab consignments scheduled for tomorrow.</p>
+              <h4 className="font-bold text-slate-800 text-xs">No Labs Due Tomorrow</h4>
+              <p className="text-[10px] text-slate-500">No consignments scheduled for tomorrow.</p>
             </div>
           </div>
         )}
 
-        {/* Card 3: Tomorrow's Lineup & WhatsApp Reminders */}
-        <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-3.5 shadow-sm flex flex-col justify-between">
+        {/* Alert 3: Tomorrow's Lineup */}
+        <div className="rounded-2xl border border-sky-200/80 bg-sky-50/50 p-3.5 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5 text-blue-950 font-black text-xs uppercase tracking-wider">
-                <CalendarCheck className="size-4 text-blue-600" />
+              <div className="flex items-center gap-1.5 text-sky-950 font-bold text-xs">
+                <CalendarCheck className="size-4 text-sky-600" />
                 <span>Tomorrow&apos;s Lineup ({tomorrowAppointments.length})</span>
               </div>
-              <span className="text-[9px] bg-blue-600 text-white font-bold px-1.5 py-0.2 rounded">Reminders</span>
+              <span className="text-[9px] bg-sky-600 text-white font-bold px-1.5 py-0.2 rounded">Reminders</span>
             </div>
-            <p className="text-[10px] text-blue-700 mt-0.5 font-medium">1-Click WhatsApp Chair-time reminders</p>
-            <div className="mt-2 space-y-1.5 max-h-24 overflow-y-auto pr-1">
+            <p className="text-[10px] text-sky-700 mt-1 font-medium">1-Click WhatsApp Chair-time reminders</p>
+            <div className="mt-2 space-y-1 max-h-20 overflow-y-auto pr-1">
               {tomorrowAppointments.length === 0 ? (
-                <div className="p-2 text-center text-slate-400 text-[10px] bg-white/70 rounded-lg">No appointments booked for tomorrow.</div>
+                <div className="p-1.5 text-center text-slate-400 text-[10px] bg-white/70 rounded-lg">No appointments booked for tomorrow.</div>
               ) : (
-                tomorrowAppointments.map((appt) => (
-                  <div key={appt.id} className="text-[11px] bg-white p-1.5 rounded-lg border border-blue-200 flex justify-between items-center shadow-2xs">
-                    <div className="min-w-0 pr-1">
-                      <span className="font-bold text-slate-900 block truncate">{appt.patientName}</span>
+                tomorrowAppointments.slice(0, 2).map((appt) => (
+                  <div key={appt.id} className="text-[10.5px] bg-white/90 p-1.5 rounded-lg border border-sky-100 flex justify-between items-center shadow-2xs">
+                    <div className="min-w-0 pr-1 truncate">
+                      <span className="font-bold text-slate-900 truncate block">{appt.patientName}</span>
                       <span className="text-[9px] font-mono text-slate-500">{appt.timeSlot}</span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleSendAppointmentReminder(appt)}
-                      className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[9px] flex items-center gap-1 shrink-0 shadow-2xs cursor-pointer"
-                      title="Send WhatsApp Reminder"
+                      className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[9px] flex items-center gap-1 shrink-0 shadow-2xs cursor-pointer"
                     >
                       <WhatsAppIcon className="size-2.5" />
                       <span>Remind</span>
@@ -839,13 +788,45 @@ export function DashboardView() {
               )}
             </div>
           </div>
-          <div className="mt-2 text-[10px] font-bold text-blue-700 hover:underline flex justify-end cursor-pointer" onClick={() => navigate({ to: "/appointments" })}>
+          <div className="mt-2 text-[10px] font-bold text-sky-700 hover:underline flex justify-end cursor-pointer" onClick={() => navigate({ to: "/appointments" })}>
             Open Calendar →
           </div>
         </div>
+
+        {/* Alert 4: Today's Patient Birthdays (Seamless Compact Box) */}
+        {todayBirthdays.length > 0 && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-3.5 shadow-2xs flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-rose-950 font-bold text-xs">
+                  <Cake className="size-4 text-rose-600 animate-bounce" />
+                  <span>Today's Birthdays ({todayBirthdays.length})</span>
+                </div>
+                <span className="text-[9px] bg-rose-600 text-white font-bold px-1.5 py-0.2 rounded">Wish</span>
+              </div>
+              <p className="text-[10px] text-rose-700 mt-1 font-medium">WhatsApp greeting shortcuts</p>
+              <div className="mt-2 space-y-1 max-h-20 overflow-y-auto pr-1">
+                {todayBirthdays.slice(0, 2).map((pt) => (
+                  <div key={pt.id} className="text-[10.5px] bg-white/90 p-1.5 rounded-lg border border-rose-100 flex justify-between items-center shadow-2xs">
+                    <span className="font-bold text-slate-900 truncate">{pt.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleSendBirthdayWhatsApp(pt)}
+                      className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[9px] flex items-center gap-1 shrink-0 shadow-2xs cursor-pointer"
+                    >
+                      <WhatsAppIcon className="size-2.5" />
+                      <span>Wish</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="mt-2 text-[9.5px] text-rose-600 font-medium">🎉 Keep smiles bright!</div>
+          </div>
+        )}
       </div>
 
-      {/* 3. ROCK-SOLID BULLETPROOF KPI MATRIX (CAPITALIZE EACH WORD) */}
+      {/* 3. STREAMLINED COMBINED KPI MATRIX */}
       {(() => {
         const maleCount = patients.filter((p) => (p.gender || "").toLowerCase() === "male").length;
         const femaleCount = patients.filter((p) => (p.gender || "").toLowerCase() === "female").length;
@@ -855,6 +836,7 @@ export function DashboardView() {
         }).length;
         const oldPatientsCount = Math.max(0, totalPatients - newPatientsCount);
         const cancelledAppointmentsCount = appointments.filter((a) => a.status === "Cancelled").length;
+        const activeAppointmentsCount = appointments.filter((a) => a.status !== "Cancelled").length;
         const totalTreatmentsCount = workdoneList.length;
         const revenuePerPatient = totalPatients > 0 ? Math.round(totalAllTimeCollections / totalPatients) : 0;
         const procStats: Record<string, { count: number; totalRev: number }> = {};
@@ -883,72 +865,93 @@ export function DashboardView() {
         });
         const repeatPatients = patients.filter((p: any) => Number(p.clinicalExamCount || 0) > 1 || Number(p.totalVisits || 0) > 1).length;
         const retentionRate = totalPatients > 0 ? Math.round((repeatPatients / totalPatients) * 100) : 0;
+
         return (
-          <div className="space-y-4 font-sans antialiased">
-            {/* ROW 1: WHITE CARDS WITH ACCENT BADGES */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-              {[
-                { title: "Total Patients", val: totalPatients, sub: "Registered in master", tag: "▲ 100% Increase", border: "border-sky-200", badge: "bg-sky-50 text-sky-700 border-sky-200" },
-                { title: "Old Patients", val: oldPatientsCount, sub: "Prior treatment records", tag: "▲ Active Recall", border: "border-indigo-200", badge: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-                { title: "New Patients", val: newPatientsCount, sub: "First-time consultations", tag: "▲ Fresh Footfall", border: "border-emerald-200", badge: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-                { title: "Males", val: maleCount, sub: "Male demographic", tag: `● ${totalPatients > 0 ? Math.round((maleCount / totalPatients) * 100) : 0}% Ratio`, border: "border-slate-200", badge: "bg-sky-50 text-sky-800 border-sky-100" },
-                { title: "Females", val: femaleCount, sub: "Female demographic", tag: `● ${totalPatients > 0 ? Math.round((femaleCount / totalPatients) * 100) : 0}% Ratio`, border: "border-slate-200", badge: "bg-pink-50 text-pink-700 border-pink-200", span: "col-span-2 sm:col-span-1" },
-              ].map((c, i) => (
-                <div
-                  key={i}
-                  style={{ backgroundColor: "#ffffff" }}
-                  className={`rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all ${c.border} ${c.span || ""}`}
-                >
-                  <span className="text-[12px] font-bold text-slate-600 block">{c.title}</span>
-                  <span className="text-3xl font-black text-slate-900 font-mono tracking-tight mt-1.5 block">
-                    {loading ? "..." : c.val}
-                  </span>
-                  <div className={`mt-2 flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full w-fit border ${c.badge}`}>
-                    <span>{c.tag}</span>
+          <div className="space-y-3.5 font-sans antialiased">
+            {/* ROW 1: COMBINED PATIENTS & DEMOGRAPHICS & WORKLOAD */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {/* Card 1: Total Patients (Old + New combined) */}
+              <div className="bg-white rounded-2xl p-4 border border-sky-200/90 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600">Total Patients</span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-100">
+                      Master List
+                    </span>
                   </div>
-                  <span className="text-[10px] text-slate-400 font-medium block mt-1.5 truncate">{c.sub}</span>
-                </div>
-              ))}
-            </div>
-            {/* ROW 2: CLINICAL WORKLOAD + SOLID EMERALD TOTAL REVENUE */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-              {[
-                { title: "Total OPDs", val: totalPatients + appointments.length, sub: "Cumulative footfalls", tag: "▲ Active Visits", badge: "bg-sky-50 text-sky-700 border-sky-200" },
-                { title: "Appointments", val: appointments.length, sub: "Calendar bookings", tag: "▲ Pipeline", badge: "bg-indigo-50 text-indigo-700 border-indigo-200" },
-                { title: "Cancelled Appointments", val: cancelledAppointmentsCount, sub: "Patient dropouts", tag: "▼ Dropouts", badge: "bg-rose-50 text-rose-700 border-rose-200" },
-                { title: "Treatments", val: totalTreatmentsCount, sub: "Procedures completed", tag: "▲ Workdone", badge: "bg-teal-50 text-teal-700 border-teal-200" },
-              ].map((c, i) => (
-                <div
-                  key={i}
-                  style={{ backgroundColor: "#ffffff" }}
-                  className="rounded-2xl p-4 border border-slate-200 shadow-sm hover:shadow-md transition-all"
-                >
-                  <span className="text-[12px] font-bold text-slate-600 block">{c.title}</span>
                   <span className="text-3xl font-black text-slate-900 font-mono tracking-tight mt-1.5 block">
-                    {loading ? "..." : c.val}
+                    {loading ? "..." : totalPatients}
                   </span>
-                  <div className={`mt-2 flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full w-fit border ${c.badge}`}>
-                    <span>{c.tag}</span>
-                  </div>
-                  <span className="text-[10px] text-slate-400 font-medium block mt-1.5 truncate">{c.sub}</span>
                 </div>
-              ))}
-              {/* Total Revenue - Solid Emerald Card (RBAC Protected) */}
+                <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold">
+                  <span className="text-indigo-700">Old: <strong>{oldPatientsCount}</strong></span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-emerald-700">New: <strong>{newPatientsCount}</strong></span>
+                </div>
+              </div>
+
+              {/* Card 2: Gender Demographics (Males + Females combined) */}
+              <div className="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600">Gender Ratio</span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                      Demographics
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2 mt-1.5">
+                    <span className="text-2xl font-black text-slate-900 font-mono">
+                      {maleCount} <span className="text-xs font-normal text-slate-400">M</span>
+                    </span>
+                    <span className="text-slate-300 font-light text-xl">/</span>
+                    <span className="text-2xl font-black text-pink-600 font-mono">
+                      {femaleCount} <span className="text-xs font-normal text-pink-400">F</span>
+                    </span>
+                  </div>
+                </div>
+                <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[10.5px] font-medium text-slate-500">
+                  <span>M: {totalPatients > 0 ? Math.round((maleCount / totalPatients) * 100) : 0}%</span>
+                  <span>F: {totalPatients > 0 ? Math.round((femaleCount / totalPatients) * 100) : 0}%</span>
+                </div>
+              </div>
+
+              {/* Card 3: Appointments (Active + Cancelled combined) */}
+              <div className="bg-white rounded-2xl p-4 border border-indigo-200/90 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-600">Appointments</span>
+                    <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">
+                      Pipeline
+                    </span>
+                  </div>
+                  <span className="text-3xl font-black text-slate-900 font-mono tracking-tight mt-1.5 block">
+                    {loading ? "..." : appointments.length}
+                  </span>
+                </div>
+                <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] font-semibold">
+                  <span className="text-emerald-700">Active: <strong>{activeAppointmentsCount}</strong></span>
+                  <span className="text-slate-300">|</span>
+                  <span className="text-rose-600">Cancelled: <strong>{cancelledAppointmentsCount}</strong></span>
+                </div>
+              </div>
+
+              {/* Card 4: Total Revenue (Emerald) */}
               <div 
                 style={{ backgroundColor: "#059669", color: "#ffffff" }}
-                className="rounded-2xl p-4 shadow-md hover:shadow-lg transition-all col-span-2 sm:col-span-1 flex flex-col justify-between"
+                className="rounded-2xl p-4 shadow-sm hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[12px] font-bold text-emerald-100 block">Total Revenue</span>
+                    <span className="text-xs font-bold text-emerald-100">Total Revenue</span>
                     <span className="size-2 rounded-full bg-emerald-200 animate-ping" />
                   </div>
                   <span className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight mt-1.5 block">
                     {isReceptionist ? "••••••" : (loading ? "..." : `₹${totalAllTimeCollections.toLocaleString("en-IN")}`)}
                   </span>
                 </div>
-                <div className="mt-2 flex items-center gap-1 text-[10px] font-bold text-white bg-white/20 px-2.5 py-0.5 rounded-full w-fit border border-white/30">
+                <div className="mt-3 pt-2 border-t border-white/20 flex items-center justify-between text-[10px] font-bold text-emerald-100">
                   <span>{isReceptionist ? "🔒 Owner Doctor Only" : "▲ Realized Vault"}</span>
+                  <span>Treatments: {totalTreatmentsCount}</span>
                 </div>
               </div>
             </div>
@@ -1443,13 +1446,23 @@ export function DashboardView() {
                         setSelectedFollowUpDate(dateIso);
                         setFollowUpFilterMode("selected");
                       }}
-                      className={`h-9 rounded-lg flex flex-col items-center justify-center relative transition-all border cursor-pointer ${
-                        isSelected ? "bg-indigo-600 text-white border-indigo-600 font-bold shadow-sm" : isToday ? "bg-indigo-50 text-indigo-700 border-indigo-300 font-bold" : hasMissed ? "bg-red-50 text-red-900 border-red-300 font-black hover:bg-red-100" : hasGrace ? "bg-amber-50 text-amber-900 border-amber-300 font-bold hover:bg-amber-100" : count > 0 ? "bg-emerald-50/70 text-slate-900 border-emerald-200 font-semibold hover:bg-emerald-100/70" : "bg-white text-slate-700 border-slate-100 hover:bg-slate-50"
+                      className={`h-9 rounded-xl flex flex-col items-center justify-center relative transition-all border cursor-pointer ${
+                        isSelected
+                          ? "bg-gradient-to-br from-indigo-600 to-blue-700 text-white border-indigo-700 font-black shadow-md ring-2 ring-indigo-300 scale-105"
+                          : isToday
+                            ? "bg-indigo-100 text-indigo-900 border-indigo-400 font-black ring-1 ring-indigo-300"
+                            : hasMissed
+                              ? "bg-red-50 text-red-900 border-red-300 font-black hover:bg-red-100"
+                              : hasGrace
+                                ? "bg-amber-50 text-amber-900 border-amber-300 font-bold hover:bg-amber-100"
+                                : count > 0
+                                  ? "bg-emerald-50 text-emerald-950 border-emerald-300 font-bold hover:bg-emerald-100"
+                                  : "bg-white text-slate-700 border-slate-100 hover:bg-slate-50"
                       }`}
                     >
-                      <span className="text-[10px] leading-none">{dayNum}</span>
+                      <span className="text-[11px] font-mono leading-none">{dayNum}</span>
                       {count > 0 && (
-                        <span className={`mt-0.5 size-1.5 rounded-full ${isSelected ? "bg-white" : hasMissed ? "bg-red-600" : hasGrace ? "bg-amber-600" : "bg-indigo-600"}`} />
+                        <span className={`mt-1 size-1.5 rounded-full ${isSelected ? "bg-white" : hasMissed ? "bg-red-600" : hasGrace ? "bg-amber-600" : "bg-indigo-600"}`} />
                       )}
                     </button>
                   );
