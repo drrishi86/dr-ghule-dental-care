@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useState, useEffect } from "react";
 import { 
-  Receipt, Printer, CheckCircle2, ShieldCheck, 
-  ExternalLink, Phone, MapPin, Building2, AlertTriangle, Loader2 
+  Receipt, Printer, ShieldCheck, 
+  AlertTriangle, Loader2 
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -14,8 +14,9 @@ export const Route = createFileRoute("/view-bill/$billId")({
 const CLINIC_UPI_ID = "9067801333@okbizaxis";
 const CLINIC_NAME_UPI = "Dr Ghule Dental Care";
 
-export function PublicViewBillPage() {
-  const { billId } = Route.useParams();
+function PublicViewBillPage() {
+  const params = Route.useParams() as { billId: string };
+  const billId = params.billId;
   const [bill, setBill] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
@@ -29,7 +30,6 @@ export function PublicViewBillPage() {
           return;
         }
 
-        // १. सुप्राबेसवरून थेट बिलाची माहिती मिळवणे
         const { data, error } = await supabase
           .from("bills")
           .select("*")
@@ -37,14 +37,17 @@ export function PublicViewBillPage() {
           .maybeSingle();
 
         if (error || !data) {
-          // स्थानिक मेमरी बॅकअप (जर चालू डिव्हाइसवर असेल तर)
-          const raw = localStorage.getItem("clinic_bills_data");
-          const localBills = raw ? JSON.parse(raw) : [];
-          const found = localBills.find((b: any) => b.billNo === billId || b.id === billId);
-          if (found) {
-            setBill(found);
-          } else {
-            setErrorMsg("सदर बिलाचा तपशील उपलब्ध नाही किंवा बिल क्रमांक चुकीचा आहे.");
+          try {
+            const raw = localStorage.getItem("clinic_bills_data");
+            const localBills = raw ? JSON.parse(raw) : [];
+            const found = localBills.find((b: any) => (b.billNo === billId || b.id === billId || b.bill_no === billId));
+            if (found) {
+              setBill(found);
+            } else {
+              setErrorMsg("सदर बिलाचा तपशील उपलब्ध नाही किंवा बिल क्रमांक चुकीचा आहे.");
+            }
+          } catch {
+            setErrorMsg("सदर बिलाचा तपशील उपलब्ध नाही.");
           }
         } else {
           setBill({
@@ -106,7 +109,7 @@ export function PublicViewBillPage() {
     <div className="min-h-screen bg-slate-100/70 p-3 sm:p-6 font-sans text-xs">
       <div className="max-w-2xl mx-auto bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
         
-        {/* डिजिटल इनव्हॉइस ॲक्शन बार (मोबाईल-अनुकूल) */}
+        {/* डिजिटल इनव्हॉइस ॲक्शन बार */}
         <div className="p-4 bg-slate-900 text-white flex items-center justify-between flex-wrap gap-2.5 no-print">
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-emerald-400" />
