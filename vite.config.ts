@@ -15,6 +15,29 @@ export default defineConfig({
   vite: {
     build: {
       sourcemap: false, // प्रोडक्शन बिल्डमध्ये सोर्स मॅप्स बंद ठेवणे (मूळ TypeScript कोड लपवणे)
+      chunkSizeWarningLimit: 1000,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            // मोठ्या लायब्ररी स्वतंत्र चंक्समध्ये वेगळ्या करणे (हार्ड रिफ्रेशचा वेग वाढवण्यासाठी)
+            if (id.includes("node_modules/pdf-lib")) {
+              return "vendor-pdf";
+            }
+            if (id.includes("node_modules/@supabase")) {
+              return "vendor-supabase";
+            }
+            if (id.includes("node_modules/lucide-react")) {
+              return "vendor-icons";
+            }
+            if (id.includes("node_modules/@tanstack")) {
+              return "vendor-tanstack";
+            }
+            if (id.includes("node_modules/react") || id.includes("node_modules/react-dom")) {
+              return "vendor-react-core";
+            }
+          },
+        },
+      },
     },
   },
 });
