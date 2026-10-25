@@ -1793,7 +1793,7 @@ export function RegistrationPage() {
               </button>
             </div>
             <div className="space-y-3 text-xs">
-              {/* १. First Name & Last Name */}
+              {/* १. First Name & Last Name (Auto-Capitalization) */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold mb-1">First Name *</label>
@@ -1802,8 +1802,12 @@ export function RegistrationPage() {
                     required
                     placeholder="First Name"
                     value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-xs"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const capitalized = val ? val.charAt(0).toUpperCase() + val.slice(1) : "";
+                      setFirstName(capitalized);
+                    }}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-xs capitalize"
                   />
                 </div>
                 <div>
@@ -1813,8 +1817,12 @@ export function RegistrationPage() {
                     required
                     placeholder="Last Name"
                     value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-xs"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const capitalized = val ? val.charAt(0).toUpperCase() + val.slice(1) : "";
+                      setLastName(capitalized);
+                    }}
+                    className="w-full rounded-xl border border-border bg-background px-3 py-2 outline-none focus:border-primary font-semibold text-xs capitalize"
                   />
                 </div>
               </div>

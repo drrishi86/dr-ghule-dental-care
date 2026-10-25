@@ -133,10 +133,14 @@ export function SelfRegistrationPage() {
               <input
                 type="text"
                 required
-                placeholder=""
+                placeholder="उदा. राहुल"
                 value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 focus:bg-white font-semibold transition"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const capitalized = val ? val.charAt(0).toUpperCase() + val.slice(1) : "";
+                  setFirstName(capitalized);
+                }}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 focus:bg-white font-semibold transition capitalize"
               />
             </div>
             <div>
@@ -144,10 +148,14 @@ export function SelfRegistrationPage() {
               <input
                 type="text"
                 required
-                placeholder=""
+                placeholder="उदा. जोशी"
                 value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 focus:bg-white font-semibold transition"
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const capitalized = val ? val.charAt(0).toUpperCase() + val.slice(1) : "";
+                  setLastName(capitalized);
+                }}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs outline-none focus:border-blue-600 focus:bg-white font-semibold transition capitalize"
               />
             </div>
           </div>
