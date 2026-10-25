@@ -2301,7 +2301,7 @@ export function PrescriptionsPage() {
                     </div>
                   </div>
 
-                  {/* वाचलेल्या जागेत त्वरित दिसणारा पुढील व्हिजिट प्रिव्ह्यू */}
+                  {/* पुढील व्हिजिट प्रिव्ह्यू */}
                   <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-2 text-[10.5px] font-medium text-indigo-900 space-y-0.5 shadow-2xs">
                     <span className="text-[9.5px] font-bold text-indigo-600 uppercase block">Target Review Date:</span>
                     <strong className="font-mono text-slate-900 block font-bold">
@@ -2309,6 +2309,50 @@ export function PrescriptionsPage() {
                         ? specificRecallDate
                         : calculateTargetRecallDate()}
                     </strong>
+                  </div>
+
+                  {/* ⚡ 1-Click Quick Recall Adjustment Tabs */}
+                  <div className="space-y-1 pt-1">
+                    <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                      Quick Recall Jump:
+                    </span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {[
+                        { label: "+3 Days", days: 3 },
+                        { label: "+5 Days", days: 5 },
+                        { label: "1 Week", days: 7, preset: "1 week" },
+                        { label: "2 Weeks", days: 14, preset: "2 weeks" },
+                        { label: "1 Month", days: 30, preset: "1 month" },
+                        { label: "6 Months", days: 180, preset: "6 months" },
+                      ].map((chip) => {
+                        const targetD = new Date();
+                        targetD.setDate(targetD.getDate() + chip.days);
+                        const isoStr = targetD.toISOString().split("T")[0];
+                        const isActive = specificRecallDate === isoStr || (!specificRecallDate && recallPeriodPreset === chip.preset);
+
+                        return (
+                          <button
+                            key={chip.label}
+                            type="button"
+                            onClick={() => {
+                              setSpecificRecallDate(isoStr);
+                              if (chip.preset) {
+                                setRecallPeriodPreset(chip.preset);
+                              } else {
+                                setRecallPeriodPreset(isoStr);
+                              }
+                            }}
+                            className={`py-1 px-1.5 rounded-lg text-[10px] font-bold transition-all border cursor-pointer text-center shadow-2xs ${
+                              isActive
+                                ? "bg-indigo-600 text-white border-indigo-700 ring-1 ring-indigo-300"
+                                : "bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-300 hover:text-indigo-900"
+                            }`}
+                          >
+                            {chip.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
