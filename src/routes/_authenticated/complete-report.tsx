@@ -312,7 +312,14 @@ ${rxItems || "  • No active medications prescribed"}
 _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
 
     // थेट Universal WhatsApp API द्वारे सुरक्षित नवीन विंडोमध्ये उघडणे
-    const waUrl = `https://wa.me/91${finalMobile}?text=${encodeURIComponent(dossierSummaryText)}`;
+    const liveDossierUrl = `https://dr-ghule-dental-care.vercel.app/view-dossier/${patient.id}`;
+    
+    const finalDossierMessage = `${dossierSummaryText}
+
+📄 *संपूर्ण केस शीट व अधिकृत रिपोर्ट पाहण्यासाठी / PDF डाउनलोड करा:*
+${liveDossierUrl}`;
+
+    const waUrl = `https://wa.me/91${finalMobile}?text=${encodeURIComponent(finalDossierMessage)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
