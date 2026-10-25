@@ -397,12 +397,46 @@ function TreatmentPlanClientOnly() {
   const populateRowsFromOdontogram = (patientId: string) => {
     const teeth = getAutofetchedChartedTeeth(patientId);
     if (teeth.length > 0) {
-      const generatedRows = teeth.map((tooth, idx) => ({
-        id: `proc_${Date.now()}_${idx}`,
-        toothNo: tooth,
-        procedure: "",
-        cost: 0,
-      }));
+      // 🦷 Charted data madhun procedure shodhun master rate laavne
+      let toothConditionMap: Record<string, string> = {};
+      try {
+        const rawRecs = localStorage.getItem("clinic_clinical_records_data");
+        if (rawRecs) {
+          const recs = JSON.parse(rawRecs);
+          const pRec = recs.find((r: any) => String(r.patientId) === String(patientId));
+          if (pRec && pRec.odontogramData) {
+            Object.keys(pRec.odontogramData).forEach((k) => {
+              toothConditionMap[k] = pRec.odontogramData[k]?.notes || "";
+            });
+          }
+        }
+      } catch (e) {}
+
+      const generatedRows = teeth.map((tooth, idx) => {
+        const notes = (toothConditionMap[tooth] || "").toLowerCase();
+        let defaultProc = "";
+        let defaultCost = 0;
+
+        // Auto-match common condition with master
+        if (notes.includes("caries") || notes.includes("decay")) {
+          const m = proceduresMaster.find((p) => p.name.toLowerCase().includes("composite"));
+          if (m) { defaultProc = m.name; defaultCost = m.cost; }
+        } else if (notes.includes("pulp") || notes.includes("rct") || notes.includes("pain")) {
+          const m = proceduresMaster.find((p) => p.name.toLowerCase().includes("rct only"));
+          if (m) { defaultProc = m.name; defaultCost = m.cost; }
+        } else if (notes.includes("root piece") || notes.includes("grossly")) {
+          const m = proceduresMaster.find((p) => p.name.toLowerCase() === "extraction");
+          if (m) { defaultProc = m.name; defaultCost = m.cost; }
+        }
+
+        return {
+          id: `proc_${Date.now()}_${idx}`,
+          toothNo: tooth,
+          procedure: defaultProc,
+          cost: defaultCost,
+        };
+      });
+
       setProcedureRows(generatedRows);
       setPatientPreferredRows(generatedRows.map((r) => ({ ...r, id: `pref_${r.id}` })));
     } else {

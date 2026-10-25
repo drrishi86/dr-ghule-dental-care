@@ -2268,6 +2268,35 @@ function ClinicalRecordsClientOnly() {
                         );
                       })()}
                     </div>
+                    {/* 🎨 Compact Visual Color Index / Legend */}
+                    <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-2xs flex-wrap gap-2 text-[10px] font-bold">
+                      <span className="text-slate-400 uppercase tracking-wider text-[9px]">Status Index:</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-full bg-emerald-500 border border-emerald-600" />
+                        <span className="text-emerald-950 font-bold">RCT Done</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-full bg-purple-500 border border-purple-600" />
+                        <span className="text-purple-950 font-bold">Crown / Cap</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-full bg-blue-500 border border-blue-600" />
+                        <span className="text-blue-950 font-bold">Restoration</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-full bg-slate-400 border border-slate-500" />
+                        <span className="text-slate-600 line-through">Extracted</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-full bg-red-500 border border-red-600 animate-pulse" />
+                        <span className="text-rose-950 font-bold">Tender</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-full bg-indigo-600 border border-indigo-700" />
+                        <span className="text-indigo-950 font-bold">Active Charted</span>
+                      </div>
+                    </div>
+
                     <div className="relative rounded-3xl border border-slate-200 bg-slate-50/50 p-6 shadow-inner">
                       <div className="absolute inset-x-6 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
                       <div className="absolute inset-y-6 left-1/2 w-px bg-slate-300 pointer-events-none -translate-x-1/2" />
