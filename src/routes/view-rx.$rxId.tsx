@@ -105,7 +105,6 @@ export function PublicViewRxPage() {
   const patGender = patient?.gender || rx.gender || "—";
   const rawDate = rx.date || new Date().toISOString().split("T")[0];
 
-  // तारीख DD/MM/YYYY फॉरमॅट
   const formatToDDMMYYYY = (dStr: string) => {
     if (!dStr) return "";
     const clean = dStr.trim();
@@ -165,7 +164,6 @@ export function PublicViewRxPage() {
 
         {/* प्रत्यक्ष A4 शीट */}
         <div className="p-4 sm:p-8 space-y-3.5 print:p-0 leading-normal">
-          {/* Clinic Letterhead: episodeId omit kela ahe jyane 'Case ID' display honar nahi */}
           <ClinicLetterhead
             patient={{
               name: patName,
@@ -228,7 +226,7 @@ export function PublicViewRxPage() {
             </table>
           </div>
 
-          {/* सूचना व रिव्ह्यू (DD/MM/YYYY Format) */}
+          {/* सूचना व रिव्ह्यू */}
           {(rx.instructions || nextVisitFormatted) && (
             <div className="border border-slate-300 p-2.5 bg-slate-50/50 rounded-lg space-y-1 text-[11px] page-break-avoid">
               {rx.instructions && (
@@ -246,11 +244,11 @@ export function PublicViewRxPage() {
             </div>
           )}
 
-          {/* स्वाक्षऱ्या: अचूक स्वतंत्र डावी व उजवी स्वाक्षरी (Clip-Path Isolation) */}
+          {/* स्वाक्षऱ्या: वाढवलेला मोठा आकार (Bold & Prominent) */}
           <div className="pt-2 border-t-2 border-slate-300 mt-4 page-break-avoid space-y-3">
             <div className="grid grid-cols-2 gap-8 items-end">
               
-              {/* १. डॉ. ऋषिकेश घुले (मोठी व स्पष्ट डावी स्वाक्षरी) */}
+              {/* १. डॉ. ऋषिकेश घुले (मोठी डावी स्वाक्षरी) */}
               <div className="text-left space-y-1">
                 <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
                   <div className="h-20 w-44 relative flex items-center justify-center overflow-hidden">
@@ -278,7 +276,7 @@ export function PublicViewRxPage() {
                 </div>
               </div>
 
-              {/* २. डॉ. अश्विनी शेप घुले (मोठी व स्पष्ट उजवी स्वाक्षरी) */}
+              {/* २. डॉ. अश्विनी शेप घुले (मोठी उजवी स्वाक्षरी) */}
               <div className="text-right space-y-1 flex flex-col items-end">
                 <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
                   <div className="h-20 w-44 relative flex items-center justify-center overflow-hidden">
@@ -306,7 +304,9 @@ export function PublicViewRxPage() {
                 </div>
               </div>
 
-            {/* इमर्जन्सी हेल्पलाईन पट्टी (कोणत्याही लांबलचक नंबरशिवाय) */}
+            </div>
+
+            {/* तळाशी स्वच्छ इमर्जन्सी हेल्पलाइन पट्टी */}
             <div className="bg-rose-50 border border-rose-300 rounded-lg px-3 py-1.5 flex items-center text-rose-950 font-bold text-[11px] page-break-avoid shadow-2xs">
               <div className="flex items-center gap-2">
                 <span className="size-2.5 rounded-full bg-rose-600 animate-pulse" />
