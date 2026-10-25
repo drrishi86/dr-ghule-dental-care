@@ -1913,7 +1913,7 @@ export function RegistrationPage() {
                   />
                 </div>
 
-                {/* 4. Mobile Number (4.5 Cols) */}
+                {/* 4. Mobile Number (4.5 Cols - Smart Clean Formatting) */}
                 <div className="sm:col-span-4">
                   <div className="flex items-center justify-between mb-1">
                     <label className="block font-bold text-[11px] text-slate-700">Mobile *</label>
@@ -1926,7 +1926,23 @@ export function RegistrationPage() {
                     maxLength={10}
                     placeholder="10-digit number"
                     value={mobile}
-                    onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => {
+                      let raw = e.target.value.replace(/\D/g, "");
+                      // जर +91 किंवा 0 सुरुवातीला पेस्ट झाले असेल तर ते वगळून अचूक 10 आकडे ठेवणे
+                      if (raw.length > 10) {
+                        raw = raw.slice(-10);
+                      }
+                      setMobile(raw);
+                    }}
+                    onPaste={(e) => {
+                      e.preventDefault();
+                      const pastedData = e.clipboardData.getData("text");
+                      let cleaned = pastedData.replace(/\D/g, "");
+                      if (cleaned.length > 10) {
+                        cleaned = cleaned.slice(-10);
+                      }
+                      setMobile(cleaned);
+                    }}
                     className={`w-full rounded-xl border px-3 py-2 outline-none font-mono font-bold text-xs shadow-2xs transition-all ${
                       mobile.length === 10
                         ? "border-emerald-400 bg-emerald-50/20 text-slate-900 focus:border-emerald-600"

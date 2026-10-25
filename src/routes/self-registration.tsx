@@ -167,9 +167,24 @@ export function SelfRegistrationPage() {
                 type="tel"
                 required
                 maxLength={10}
-                placeholder=""
+                placeholder="१० अंकी नंबर"
                 value={mobile}
-                onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => {
+                  let raw = e.target.value.replace(/\D/g, "");
+                  if (raw.length > 10) {
+                    raw = raw.slice(-10);
+                  }
+                  setMobile(raw);
+                }}
+                onPaste={(e) => {
+                  e.preventDefault();
+                  const pastedData = e.clipboardData.getData("text");
+                  let cleaned = pastedData.replace(/\D/g, "");
+                  if (cleaned.length > 10) {
+                    cleaned = cleaned.slice(-10);
+                  }
+                  setMobile(cleaned);
+                }}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50/50 px-3 py-2.5 text-xs font-mono font-bold outline-none focus:border-blue-600 focus:bg-white transition"
               />
             </div>
