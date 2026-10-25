@@ -303,6 +303,38 @@ function ClinicalRecordsClientOnly() {
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // 🦷 रुग्णाच्या भूतकाळातील उपचारांचा रंगीत व्हिज्युअल इतिहास (Tooth History Map)
+  const patientToothHistoryMap = useMemo(() => {
+    const map: Record<number, { type: "rct" | "extraction" | "crown" | "restoration"; label: string }> = {};
+    if (!selectedPatientId || typeof window === "undefined") return map;
+    try {
+      const rawWd = localStorage.getItem("clinic_workdone_data");
+      const list = rawWd ? JSON.parse(rawWd) : [];
+      if (Array.isArray(list)) {
+        list.forEach((w: any) => {
+          if (String(w.patientId) === String(selectedPatientId)) {
+            const toothNo = parseInt(String(w.toothNo || "").replace(/\D/g, ""), 10);
+            if (!isNaN(toothNo) && toothNo > 10) {
+              const text = String(w.procedureDone || "").toLowerCase();
+              if (text.includes("extract") || text.includes("removal") || text.includes("दात काढणे")) {
+                map[toothNo] = { type: "extraction", label: "Extracted" };
+              } else if (text.includes("rct") || text.includes("root canal") || text.includes("रूट कॅनाल")) {
+                map[toothNo] = { type: "rct", label: "RCT Done" };
+              } else if (text.includes("crown") || text.includes("cap") || text.includes("bridge") || text.includes("कॅप")) {
+                map[toothNo] = { type: "crown", label: "Crown / Cap" };
+              } else if (text.includes("restoration") || text.includes("filling") || text.includes("composite") || text.includes("gic")) {
+                map[toothNo] = { type: "restoration", label: "Restored" };
+              }
+            }
+          }
+        });
+      }
+    } catch (e) {
+      console.error("Tooth history parse error:", e);
+    }
+    return map;
+  }, [selectedPatientId]);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
@@ -1151,15 +1183,31 @@ function ClinicalRecordsClientOnly() {
     const hasIopa = iopaTeeth.includes(t.toString());
     const isFocused = activeTooth === t;
     const isInBatch = batchSelectedTeeth.includes(t);
-    const baseColorClass = isDeciduous
+    const history = patientToothHistoryMap[t];
+
+    // रंगसंगती: आधी झालेले उपचार (Past Treatment Indicator)
+    let dynamicColorClass = isDeciduous
       ? "bg-purple-50 text-purple-900 border-purple-300 hover:border-purple-600"
       : "bg-sky-50 text-sky-900 border-sky-300 hover:border-sky-600";
+
+    if (history) {
+      if (history.type === "rct") {
+        dynamicColorClass = "bg-emerald-100 text-emerald-900 border-emerald-500 font-extrabold";
+      } else if (history.type === "extraction") {
+        dynamicColorClass = "bg-slate-200 text-slate-500 border-slate-400 line-through opacity-60";
+      } else if (history.type === "crown") {
+        dynamicColorClass = "bg-purple-100 text-purple-900 border-purple-500 font-extrabold";
+      } else if (history.type === "restoration") {
+        dynamicColorClass = "bg-blue-100 text-blue-900 border-blue-500 font-extrabold";
+      }
+    }
+
     return (
       <div key={t} className="relative">
         <button
           type="button"
           onClick={() => handleToothClick(t)}
-          title={`Tooth FDI #${t} (${isDeciduous ? "Deciduous" : "Adult"})`}
+          title={`Tooth FDI #${t} ${history ? `· History: ${history.label}` : ""}`}
           className={`grid size-8 place-items-center rounded-full font-mono text-[11px] font-bold transition border-2 cursor-pointer ${
             isFocused
               ? "ring-2 ring-primary ring-offset-1 scale-105"
@@ -1168,13 +1216,13 @@ function ClinicalRecordsClientOnly() {
                 : ""
           } ${
             isTender
-              ? "bg-red-500 text-white border-red-600 shadow-xs"
+              ? "bg-red-500 text-white border-red-600 shadow-xs ring-2 ring-red-400 animate-pulse"
               : isCharted && !isInBatch
                 ? isDeciduous
                   ? "bg-purple-600 text-white border-purple-700 shadow-xs"
                   : "bg-indigo-600 text-white border-indigo-700 shadow-xs"
                 : !isInBatch
-                  ? baseColorClass
+                  ? dynamicColorClass
                   : ""
           }`}
         >
@@ -1183,6 +1231,19 @@ function ClinicalRecordsClientOnly() {
         {hasIopa && (
           <span className="absolute -top-1 -right-1 size-3 bg-blue-600 border border-white rounded-full flex items-center justify-center text-[7px] text-white font-black" title="IOPA Ordered">
             X
+          </span>
+        )}
+        {history && !isCharted && !isInBatch && (
+          <span 
+            className={`absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded text-[7px] font-black uppercase tracking-tighter ${
+              history.type === "rct" ? "bg-emerald-600 text-white" :
+              history.type === "crown" ? "bg-purple-600 text-white" :
+              history.type === "extraction" ? "bg-slate-500 text-white" :
+              "bg-blue-600 text-white"
+            }`}
+            title={history.label}
+          >
+            {history.type === "rct" ? "RCT" : history.type === "crown" ? "CRN" : history.type === "extraction" ? "EXT" : "RES"}
           </span>
         )}
       </div>
