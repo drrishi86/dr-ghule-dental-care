@@ -102,6 +102,7 @@ export const generateClinicWhatsAppMessage = (
       const finalPayable = Number(extraData?.totalBill ?? (patient as any)?.totalCharges ?? Math.max(0, subTotal - discountVal));
       const amountPaid = Number(extraData?.amountPaid ?? (patient as any)?.totalPaid ?? 0);
       const balanceDue = Number(extraData?.balanceDue ?? (patient as any)?.outstandingBalance ?? Math.max(0, finalPayable - amountPaid));
+      const liveBillUrl = `https://dr-ghule-dental-care.vercel.app/view-bill/${billNo}`;
 
       // उपचार व इतर शुल्कांची यादी
       let itemsBreakdown = "";
@@ -133,6 +134,9 @@ ${itemsBreakdown.trim()}
 ---------------------------------------
 ${financeSection}
 ---------------------------------------
+📄 *अधिकृत डिजिटल बिल पाहण्यासाठी / PDF डाउनलोड करा:*
+${liveBillUrl}
+
 📲 *Pay Instantly via UPI / GPay / PhonePe:*
 upi://pay?pa=${UPI_ID}&pn=Dr%20Ghule%20Dental%20Care&am=${balanceDue}&cu=INR&tn=${regId}-${billNo}
 (UPI ID: ${UPI_ID})
