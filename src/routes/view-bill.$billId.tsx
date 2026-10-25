@@ -8,6 +8,10 @@ import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/view-bill/$billId")({
+  beforeLoad: () => {
+    // 🔓 Explicitly bypass any auth check or session redirection
+    return {};
+  },
   component: PublicViewBillPage,
 });
 

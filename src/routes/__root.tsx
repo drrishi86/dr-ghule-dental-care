@@ -378,13 +378,14 @@ function GlobalSpotlightSearch() {
 }
 
 function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
-  // चालू URL तपासणे: जर रुग्ण /self-registration वर असेल तर थेट बायपास करा!
+  // चालू URL तपासणे: रुग्ण /self-registration किंवा /view-bill वर असेल तर पासवर्ड न विचारता थेट उघडा!
   const routerState = useRouterState();
   const currentPath = routerState.location.pathname;
   const isPublicRoute =
     currentPath === "/self-registration" ||
-    currentPath.startsWith("/self-registration");
-
+    currentPath.startsWith("/self-registration") ||
+    currentPath === "/view-bill" ||
+    currentPath.startsWith("/view-bill");
   if (isPublicRoute) {
     return <>{children}</>;
   }
