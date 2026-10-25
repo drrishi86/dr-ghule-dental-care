@@ -1178,28 +1178,32 @@ function ClinicalRecordsClientOnly() {
   });
 
   const renderToothCircle = (t: number, isDeciduous: boolean = false) => {
-    const isCharted = odontogramData[t.toString()]?.selected;
-    const isTender = odontogramData[t.toString()]?.tender;
+    const toothEntry = odontogramData[t.toString()];
+    const isCharted = toothEntry?.selected;
+    const isTender = toothEntry?.tender;
     const hasIopa = iopaTeeth.includes(t.toString());
     const isFocused = activeTooth === t;
     const isInBatch = batchSelectedTeeth.includes(t);
-    const history = patientToothHistoryMap[t];
+    const notesLower = (toothEntry?.notes || "").toLowerCase();
 
-    // रंगसंगती: आधी झालेले उपचार (Past Treatment Indicator)
+    // 🎨 थेट फॉर्ममध्ये चिन्हांकित केलेली स्थिती किंवा जुना इतिहास तपासणे
+    const isRct = notesLower.includes("rct done") || notesLower.includes("root canal done");
+    const isCrown = notesLower.includes("crown present") || notesLower.includes("cap present") || notesLower.includes("bridge present");
+    const isExtracted = notesLower.includes("missing") || notesLower.includes("extracted");
+    const isRestored = notesLower.includes("restoration present") || notesLower.includes("filled");
+
     let dynamicColorClass = isDeciduous
       ? "bg-purple-50 text-purple-900 border-purple-300 hover:border-purple-600"
       : "bg-sky-50 text-sky-900 border-sky-300 hover:border-sky-600";
 
-    if (history) {
-      if (history.type === "rct") {
-        dynamicColorClass = "bg-emerald-100 text-emerald-900 border-emerald-500 font-extrabold";
-      } else if (history.type === "extraction") {
-        dynamicColorClass = "bg-slate-200 text-slate-500 border-slate-400 line-through opacity-60";
-      } else if (history.type === "crown") {
-        dynamicColorClass = "bg-purple-100 text-purple-900 border-purple-500 font-extrabold";
-      } else if (history.type === "restoration") {
-        dynamicColorClass = "bg-blue-100 text-blue-900 border-blue-500 font-extrabold";
-      }
+    if (isRct) {
+      dynamicColorClass = "bg-emerald-500 text-white border-emerald-600 font-extrabold shadow-xs";
+    } else if (isCrown) {
+      dynamicColorClass = "bg-purple-600 text-white border-purple-700 font-extrabold shadow-xs";
+    } else if (isExtracted) {
+      dynamicColorClass = "bg-slate-300 text-slate-500 border-slate-400 line-through opacity-60";
+    } else if (isRestored) {
+      dynamicColorClass = "bg-blue-600 text-white border-blue-700 font-extrabold shadow-xs";
     }
 
     return (
@@ -1233,19 +1237,7 @@ function ClinicalRecordsClientOnly() {
             X
           </span>
         )}
-        {history && !isCharted && !isInBatch && (
-          <span 
-            className={`absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded text-[7px] font-black uppercase tracking-tighter ${
-              history.type === "rct" ? "bg-emerald-600 text-white" :
-              history.type === "crown" ? "bg-purple-600 text-white" :
-              history.type === "extraction" ? "bg-slate-500 text-white" :
-              "bg-blue-600 text-white"
-            }`}
-            title={history.label}
-          >
-            {history.type === "rct" ? "RCT" : history.type === "crown" ? "CRN" : history.type === "extraction" ? "EXT" : "RES"}
-          </span>
-        )}
+        
       </div>
     );
   };
@@ -2596,6 +2588,43 @@ function ClinicalRecordsClientOnly() {
                             Remove from Chart
                           </button>
                         </div>
+                        {/* ⚡ १-क्लिक पूर्वइतिहास मार्क करणे (Past Treatment History) */}
+                        <div className="bg-slate-100/80 p-3 rounded-xl border border-slate-200">
+                          <label className="block text-[10px] font-extrabold uppercase text-slate-600 tracking-wider mb-1.5">
+                            दातावर आधी झालेले उपचार (Past Existing Work):
+                          </label>
+                          <div className="flex flex-wrap gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleAddConditionTagToTooth(activeTooth, "RCT Done")}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 text-[10px] font-bold cursor-pointer"
+                            >
+                              🟢 RCT Done
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAddConditionTagToTooth(activeTooth, "Crown Present")}
+                              className="px-2.5 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-950 border border-purple-300 text-[10px] font-bold cursor-pointer"
+                            >
+                              🟣 Crown / Cap
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAddConditionTagToTooth(activeTooth, "Restoration Present")}
+                              className="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-950 border border-blue-300 text-[10px] font-bold cursor-pointer"
+                            >
+                              🔵 Restoration (Filling)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleAddConditionTagToTooth(activeTooth, "Extracted")}
+                              className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-300 text-[10px] font-bold cursor-pointer"
+                            >
+                              ⚪ Extracted / Missing
+                            </button>
+                          </div>
+                        </div>
+
                         <div>
                           <label className="block text-[11px] font-extrabold mb-2 uppercase text-slate-500 tracking-wider">Carious Surfaces Involved:</label>
                           <div className="flex flex-wrap gap-2">

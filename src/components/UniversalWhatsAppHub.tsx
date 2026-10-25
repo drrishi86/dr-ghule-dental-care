@@ -174,7 +174,8 @@ _Thank you for choosing Dr. Ghule Dental Care!_
 
     // ५. रिव्ह्यू, केअर व रिकॉल
     case "prosthetic_recall":
-      return `*${CLINIC_NAME}*\n*दात पुनर्रचना व फॉलो-अप सल्लामसलत*\n\nप्रिय *${name}* (${regId}),\nआपल्या दाताचे निर्जंतुकीकरण व दात काढण्याची शस्त्रक्रिया होऊन २ ते ३ महिने पूर्ण झाले आहेत. ✅\n\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे बरी झाली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे, चावण्यास अडचण व हाड झिजणे अशा समस्या उद्भवू शकतात.\n\n📍 ${CLINIC_ADDRESS}\n📞 तपासणी व अपॉइंटमेंटसाठी संपर्क: ${CLINIC_PHONE}`;
+    case "post_extraction_rehab_recall":
+      return `*${CLINIC_NAME}*\n*दात पुनर्रचना व फॉलो-अप सल्लामसलत (६० ते ७५ दिवस)*\n\nप्रिय *${name}* (${regId}),\nआपला दात काढून साधारण २ ते २.५ महिने (६०-७५ दिवस) पूर्ण झाले आहेत. ✅\n\nआता त्या जागेवरील हाड व हिरडी पूर्णपणे भरून आली असून नवीन दात (*डेंटल इम्प्लांट / फिक्स झिरकोनिया ब्रिज / कवळी*) बसवण्यास ती जागा योग्य झाली आहे.\n\nवेळेवर नवीन दात न बसवल्यास शेजारील दात सरकणे व चावण्यास अडचण निर्माण होऊ शकते.\n\n📍 ${CLINIC_ADDRESS}\n📞 तपासणी व वेळेसाठी संपर्क: ${CLINIC_PHONE}`;
 
     case "google_review":
       return `*${CLINIC_NAME}*\n\nDear *${name}*,\nThank you for visiting Dr. Ghule Dental Care! Your feedback helps us continually elevate patient care standards.\n\nPlease take a moment to share your 5-star experience on our official Google Business page:\n⭐ ${GOOGLE_REVIEW_LINK}\n\nWe truly appreciate your support!`;
@@ -364,7 +365,7 @@ export function UniversalWhatsAppHub({
       { key: "complete_dossier", label: "Comprehensive Dossier", desc: "Complete clinical dossier & records summary" },
     ],
     retention: [
-      { key: "prosthetic_recall", label: "Prosthetic Recall (60-90D)", badge: "High Value", desc: "Sent 2-3 months post-extraction for Implants/Bridge" },
+      { key: "prosthetic_recall", label: "Prosthetic Recall (60-75 Days)", badge: "High Value", desc: "दात काढल्यानंतर २-३ महिन्यांनी नवीन दात/इम्प्लांट बसवण्यासाठी आठवण" },
       { key: "google_review", label: "Google 5-Star Review", badge: "Mandatory", desc: "Official direct Google review link" },
       { key: "treatment_complete", label: "Treatment Completion Pass", desc: "Procedure discharge note & oral care advice" },
       { key: "recall_wa", label: "Recall", desc: "Post-treatment comfort & recovery check" },

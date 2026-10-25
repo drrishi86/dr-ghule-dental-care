@@ -677,6 +677,25 @@ Thank you for your visit today. Please follow these guidelines:
 📍 {{clinicAddress}}
 📞 Helpline: {{phone}}`,
   },
+  post_extraction_rehab_recall: {
+    key: "post_extraction_rehab_recall",
+    title: "Extraction to Replacement Review (60-75 Days)",
+    category: "Post-Op",
+    description: "Sent 60-75 days after tooth removal to review healing and discuss replacement options",
+    variables: ["patientName", "registrationId", "toothNo", "daysPassed", "phone"],
+    template: `*डॉ. घुले डेंटल केअर व रूट कॅनाल सेंटर*
+*दात बसवण्याबाबत (Dental Replacement & Review)*
+प्रिय *{{patientName}}* (Reg: {{registrationId}}),
+आपला दात काढल्याला साधारण *{{daysPassed}} दिवस* पूर्ण झाले आहेत. आता त्या भागातील हिरडी आणि हाड व्यवस्थित भरून आले असेल.
+काढलेल्या जागी वेळेत नवीन दात न बसवल्यास शेजारील दात सरकणे किंवा चावताना त्रास होऊ शकतो.
+आपण सोयीनुसार क्लिनिकला भेट देऊन पुढील पर्यायांवर चर्चा करू शकता:
+✨ *उपलब्ध पर्याय:*
+1. फिक्स डेंटल इम्प्लांट (Dental Implant)
+2. कॅड-कॅम सिरॅमिक ब्रिज (CAD-CAM Bridge)
+3. रिमुव्हेबल दात (Denture)
+📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
+📞 भेटीची वेळ निश्चित करण्यासाठी: {{phone}}`,
+  },
   postop_flap_surgery: {
     key: "postop_flap_surgery",
     title: "Flap Surgery Care",
