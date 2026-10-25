@@ -848,35 +848,63 @@ export function PrescriptionsPage() {
         const singleDoseMg = dailyMg / dosesPerDay;
         if (med.calcContentMg && med.calcVolumeMl && (assignedType === "Syrup" || assignedType === "Drops" || assignedType === "Suspension")) {
           const calculatedVolume = (singleDoseMg / med.calcContentMg) * med.calcVolumeMl;
-          const roundedVolume = calculatedVolume > 0 ? (Math.round(calculatedVolume * 2) / 2).toFixed(1) : "5.0";
-          finalAutoDosage = `${roundedVolume} ml`;
+          finalAutoDosage = `${calculatedVolume.toFixed(1)} ml`;
         } else {
-          finalAutoDosage = `${Math.round(singleDoseMg)} mg`;
+          finalAutoDosage = `${singleDoseMg.toFixed(1)} mg`;
         }
       } else {
-        // स्टँडर्ड क्लिनिकल फॉर्म्युलेशननुसार थेट कॅल्क्युलेशन
-        if (medNameLower.includes("amoxicillin") || medNameLower.includes("clavam") || medNameLower.includes("augmentin") || medNameLower.includes("mox")) {
-          const targetDailyMg = Math.min(ptWeight * 35, 1500); // 35 mg/kg/day (Max 1500mg adult cap)
-          const singleMg = targetDailyMg / dosesPerDay;
-          const ml = Math.max(1.5, Math.min(10, (singleMg / 400) * 5));
-          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
-        } else if (medNameLower.includes("paracetamol") || medNameLower.includes("crocin") || medNameLower.includes("calpol") || medNameLower.includes("meftagesic") || medNameLower.includes("pcm")) {
-          const singleMg = Math.min(ptWeight * 15, 650); // 15 mg/kg per dose (Max 650mg single)
-          const ml = Math.max(2.0, Math.min(10, (singleMg / 250) * 5));
-          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
-        } else if (medNameLower.includes("ibuprofen") || medNameLower.includes("combiflam") || medNameLower.includes("ibugesic")) {
-          const singleMg = Math.min(ptWeight * 8, 400); // 8-10 mg/kg per dose
-          const ml = Math.max(2.5, Math.min(10, (singleMg / 100) * 5));
-          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
-        } else if (medNameLower.includes("azithromycin") || medNameLower.includes("azithral") || medNameLower.includes("zady")) {
-          const singleMg = Math.min(ptWeight * 10, 500); // 10 mg/kg OD
-          const ml = Math.max(1.5, Math.min(10, (singleMg / 200) * 5));
-          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
-        } else if (medNameLower.includes("metronidazole") || medNameLower.includes("flagyl")) {
-          const dailyMg = Math.min(ptWeight * 25, 1200); // 20-30 mg/kg/day
+        // कोणत्याही राउंडिंगशिवाय थेट वजनानुसार अचूक मिलिलिटर (ml) गणना
+        // १. Amoxicillin (३५ mg/kg/day - divided doses)
+        if (medNameLower.includes("amoxicillin") && !medNameLower.includes("clav")) {
+          const dailyMg = ptWeight * 35;
           const singleMg = dailyMg / dosesPerDay;
-          const ml = Math.max(2.0, Math.min(10, (singleMg / 200) * 5));
-          finalAutoDosage = `${(Math.round(ml * 2) / 2).toFixed(1)} ml`;
+          const exactMl = (singleMg / 125) * 5; // 125 mg / 5 ml
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // २. Amoxicillin + Clavulanic Acid (Clavam / Augmentin - २५ ते ४० mg/kg/day, avg 30 mg/kg/day)
+        else if (medNameLower.includes("clavam") || medNameLower.includes("augmentin") || medNameLower.includes("amoxclav")) {
+          const dailyMg = ptWeight * 30;
+          const singleMg = dailyMg / dosesPerDay;
+          const strengthMg = medNameLower.includes("forte") ? 400 : 200; // Clavam Forte DS: 400mg/5ml, Normal DS: 200mg/5ml
+          const exactMl = (singleMg / strengthMg) * 5;
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // ३. Paracetamol (१५ mg/kg/dose)
+        else if (medNameLower.includes("paracetamol") || medNameLower.includes("crocin") || medNameLower.includes("calpol") || medNameLower.includes("pcm")) {
+          const singleMg = ptWeight * 15;
+          const strengthMg = medNameLower.includes("250") ? 250 : 120; // Calpol 250 vs 120
+          const exactMl = (singleMg / strengthMg) * 5;
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // ४. Ibuprofen / Combiflam (१० mg/kg/dose)
+        else if (medNameLower.includes("ibuprofen") || medNameLower.includes("combiflam") || medNameLower.includes("ibugesic")) {
+          const singleMg = ptWeight * 10;
+          const exactMl = (singleMg / 100) * 5; // 100 mg / 5 ml
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // ५. Metronidazole (Flagyl - २५ mg/kg/day)
+        else if (medNameLower.includes("metronidazole") || medNameLower.includes("flagyl")) {
+          const dailyMg = ptWeight * 25;
+          const singleMg = dailyMg / dosesPerDay;
+          const exactMl = (singleMg / 200) * 5; // 200 mg / 5 ml
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // ६. Rantac / H2 Blocker Syrup (३ mg/kg/day)
+        else if (medNameLower.includes("rantac") || medNameLower.includes("ranitidine")) {
+          const dailyMg = ptWeight * 3;
+          const singleMg = dailyMg / dosesPerDay;
+          const exactMl = (singleMg / 75) * 5; // 75 mg / 5 ml
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // ७. Emanzin / Enzyme Anti-inflammatory Syrup
+        else if (medNameLower.includes("emanzin") || medNameLower.includes("chymoral")) {
+          const exactMl = ptAge < 6 ? 2.5 : 5.0;
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // इतर औषधे
+        else {
+          const calculatedVolume = (ptWeight * 15 / 250) * 5;
+          finalAutoDosage = `${calculatedVolume.toFixed(1)} ml`;
         }
       }
     } 

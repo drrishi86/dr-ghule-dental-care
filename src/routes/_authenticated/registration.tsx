@@ -701,6 +701,13 @@ export function RegistrationPage() {
       finalReferredBy = "Friend";
     }
 
+    // जर रुग्णाचा DOB नसेल तर भरलेल्या वयावरून अंदाजे जन्मतारीख तयार करणे
+    let finalDob = dob;
+    if (!finalDob && age !== "") {
+      const birthYear = new Date().getFullYear() - Number(age);
+      finalDob = `${birthYear}-01-01`;
+    }
+
     const patientRecord: any = {
       id: patId,
       registrationId: nextRegId,
@@ -708,7 +715,7 @@ export function RegistrationPage() {
       patient_id: nextRegId,
       name: `${firstName.trim()} ${lastName.trim()}`,
       mobile,
-      dob,
+      dob: finalDob,
       age: String(age || "0"),
       weight: cleanWeight,
       gender,

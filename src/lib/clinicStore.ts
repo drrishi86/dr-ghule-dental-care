@@ -3081,3 +3081,38 @@ if (typeof window !== "undefined") {
     processSyncQueue();
   }, 30000);
 }
+// =========================================================
+// DYNAMIC AUTO-AGE CALCULATION ENGINE
+// =========================================================
+export function calculateDynamicPatientAge(patient: Patient | null | undefined): string {
+  if (!patient) return "0";
+
+  // १. जन्मदिनांक (DOB) उपलब्ध असल्यास आजच्या तारखेशी तुलना करून अचूक वय काढणे
+  if (patient.dob) {
+    const birthDate = new Date(patient.dob);
+    if (!isNaN(birthDate.getTime())) {
+      const today = new Date();
+      let calculatedAge = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        calculatedAge--;
+      }
+      return String(Math.max(0, calculatedAge));
+    }
+  }
+
+  // २. नोंदणीच्या वेळचे वय आणि नोंदणी वर्ष यावरून चालू वय काढणे
+  const baseAge = Number(patient.age) || 0;
+  if (patient.createdAt) {
+    const regDate = new Date(patient.createdAt);
+    if (!isNaN(regDate.getTime())) {
+      const today = new Date();
+      const yearsElapsed = today.getFullYear() - regDate.getFullYear();
+      if (yearsElapsed > 0) {
+        return String(baseAge + yearsElapsed);
+      }
+    }
+  }
+
+  return String(patient.age || "0");
+}
