@@ -311,7 +311,8 @@ ${rxItems || "  • No active medications prescribed"}
 📍 Tathagat Chowk, Ambajogai · 📞 +91 90678 01333
 _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
 
-    const waUrl = `https://api.whatsapp.com/send?phone=91${finalMobile}&text=${encodeURIComponent(dossierSummaryText)}`;
+    // थेट Universal WhatsApp API द्वारे सुरक्षित नवीन विंडोमध्ये उघडणे
+    const waUrl = `https://wa.me/91${finalMobile}?text=${encodeURIComponent(dossierSummaryText)}`;
     window.open(waUrl, "_blank", "noopener,noreferrer");
   };
 
@@ -771,46 +772,68 @@ _Dr. Hrishikesh Ghule / Dr. Ashwini Ghule_`;
                     </div>
                   </div>
                 )}
-                {/* 2. Clinical Examination */}
+                {/* 2. Clinical Examination & FDI Tooth Findings */}
                 {printConfig.clinicalExam && targetExam && (
                   <div className="border border-slate-400 p-2.5 mb-2.5 bg-white space-y-1.5 page-break-avoid">
-                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center gap-1.5">
-                      <Stethoscope className="size-3.5" />
-                      2. Clinical Examination &amp; Diagnostics
+                    <h3 className="font-extrabold text-[10.5px] text-slate-900 uppercase tracking-wider border-b border-slate-300 pb-1 flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <Stethoscope className="size-3.5" />
+                        2. Clinical Examination &amp; FDI Odontogram Findings
+                      </span>
+                      {targetExam.date && (
+                        <span className="font-mono text-[10px] text-slate-600 font-semibold">Exam Date: {targetExam.date}</span>
+                      )}
                     </h3>
                     <div className="space-y-1 text-xs leading-relaxed">
                       {targetExam.chiefComplaint && (
-                        <p><strong>Chief Complaint:</strong> {targetExam.chiefComplaint}</p>
+                        <p><strong>Chief Complaint:</strong> <span className="text-slate-900 font-semibold">{targetExam.chiefComplaint}</span></p>
                       )}
                       {targetExam.historyOfPresentIllness && (
-                        <p><strong>History of Present Illness:</strong> {targetExam.historyOfPresentIllness}</p>
+                        <p><strong>History of Present Illness (HoPI):</strong> {targetExam.historyOfPresentIllness}</p>
                       )}
                       {targetExam.pastMedicalHistory && targetExam.pastMedicalHistory.length > 0 && (
-                        <p><strong>Medical History:</strong> {targetExam.pastMedicalHistory.join(", ")}</p>
+                        <p className="text-rose-900 font-bold bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
+                          🚨 Medical Alerts: {targetExam.pastMedicalHistory.join(", ")}
+                        </p>
                       )}
                       {targetExam.medications && (
                         <p><strong>Current Medications:</strong> {targetExam.medications}</p>
                       )}
-                      {targetExam.pastDentalHistory && (
-                        <p><strong>Dental History:</strong> {targetExam.pastDentalHistory}</p>
-                      )}
-                      {targetExam.extraoralExamination && (
-                        <p><strong>Extraoral Examination:</strong> {targetExam.extraoralExamination}</p>
-                      )}
-                      {targetExam.periodontalStatus && (
-                        <p><strong>Periodontal Status:</strong> {targetExam.periodontalStatus}</p>
-                      )}
-                      {targetExam.occlusion && (
-                        <p><strong>Occlusion:</strong> {targetExam.occlusion}</p>
-                      )}
-                      {targetExam.orthodonticFindings && targetExam.orthodonticFindings.length > 0 && (
-                        <p><strong>Orthodontic Findings:</strong> {targetExam.orthodonticFindings.join(", ")}</p>
+                      {/* 🦷 FDI Odontogram Tooth Findings Table */}
+                      {targetExam.odontogramData && Object.keys(targetExam.odontogramData).length > 0 && (
+                        <div className="pt-1">
+                          <span className="font-bold text-[10.5px] text-slate-800 uppercase block mb-1">
+                            Documented Tooth Charting (FDI):
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {Object.entries(targetExam.odontogramData)
+                              .filter(([_, val]: any) => val?.selected || val?.notes || val?.tender)
+                              .map(([toothNo, val]: any) => (
+                                <span
+                                  key={toothNo}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-300 bg-slate-50 text-[10.5px]"
+                                >
+                                  <strong className="font-mono text-indigo-700">#{toothNo}:</strong>
+                                  <span className="font-medium">
+                                    {val.notes || (val.tender ? "Tender to Percussion" : "Charted")}
+                                  </span>
+                                </span>
+                              ))}
+                          </div>
+                        </div>
                       )}
                       {targetExam.diagnosis && targetExam.diagnosis.length > 0 && (
-                        <p><strong>Clinical Diagnosis:</strong> <span className="font-bold text-slate-900">{targetExam.diagnosis.join(", ")}</span></p>
+                        <p className="pt-0.5">
+                          <strong>Clinical Diagnosis:</strong>{" "}
+                          <span className="font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                            {targetExam.diagnosis.join(", ")}
+                          </span>
+                        </p>
                       )}
                       {targetExam.clinicalNotes && (
-                        <p><strong>Clinical Notes:</strong> {targetExam.clinicalNotes}</p>
+                        <p className="text-slate-700 italic pt-0.5">
+                          <strong>Chairside Observations:</strong> {targetExam.clinicalNotes}
+                        </p>
                       )}
                     </div>
                   </div>
