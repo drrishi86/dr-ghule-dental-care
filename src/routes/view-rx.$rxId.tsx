@@ -246,23 +246,21 @@ export function PublicViewRxPage() {
             </div>
           )}
 
-          {/* स्वाक्षऱ्या: नावांच्या बरोबर मध्यभागी व पूर्ण दृश्यमान */}
+          {/* स्वाक्षऱ्या: अचूक स्वतंत्र डावी व उजवी स्वाक्षरी (Clip-Path Isolation) */}
           <div className="pt-2 border-t-2 border-slate-300 mt-4 page-break-avoid space-y-3">
             <div className="grid grid-cols-2 gap-8 items-end">
               
-              {/* १. डॉ. ऋषिकेश घुले (डावी स्वाक्षरी) */}
+              {/* १. डॉ. ऋषिकेश घुले (फक्त डावी स्वाक्षरी) */}
               <div className="text-left space-y-1">
-                <div className="w-48 border-b border-slate-400 pb-1">
-                  <div className="h-16 w-full overflow-hidden flex items-center justify-center">
+                <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
+                  <div className="h-16 w-40 relative flex items-center justify-center overflow-hidden">
                     <img
                       src="/ClinicLogo/DoctorSignature.png"
                       alt="Dr. Hrishikesh Ghule Signature"
-                      className="h-16 w-auto max-w-none"
+                      className="max-w-none h-14"
                       style={{
-                        objectFit: "cover",
-                        objectPosition: "left 45%",
-                        width: "280px",
-                        height: "64px",
+                        clipPath: "inset(0% 50% 0% 0%)",
+                        transform: "translateX(25%)",
                       }}
                     />
                   </div>
@@ -280,19 +278,17 @@ export function PublicViewRxPage() {
                 </div>
               </div>
 
-              {/* २. डॉ. अश्विनी शेप घुले (उजवी स्वाक्षरी) */}
+              {/* २. डॉ. अश्विनी शेप घुले (फक्त उजवी स्वाक्षरी) */}
               <div className="text-right space-y-1 flex flex-col items-end">
-                <div className="w-48 border-b border-slate-400 pb-1 flex justify-end">
-                  <div className="h-16 w-full overflow-hidden flex items-center justify-center">
+                <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
+                  <div className="h-16 w-40 relative flex items-center justify-center overflow-hidden">
                     <img
                       src="/ClinicLogo/DoctorSignature.png"
                       alt="Dr. Ashwini Shep Ghule Signature"
-                      className="h-16 w-auto max-w-none"
+                      className="max-w-none h-14"
                       style={{
-                        objectFit: "cover",
-                        objectPosition: "right 45%",
-                        width: "280px",
-                        height: "64px",
+                        clipPath: "inset(0% 0% 0% 50%)",
+                        transform: "translateX(-25%)",
                       }}
                     />
                   </div>
