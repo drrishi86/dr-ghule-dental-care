@@ -250,17 +250,17 @@ export function PublicViewRxPage() {
           <div className="pt-2 border-t-2 border-slate-300 mt-4 page-break-avoid space-y-3">
             <div className="grid grid-cols-2 gap-8 items-end">
               
-              {/* १. डॉ. ऋषिकेश घुले (फक्त डावी स्वाक्षरी) */}
+              {/* १. डॉ. ऋषिकेश घुले (मोठी व स्पष्ट डावी स्वाक्षरी) */}
               <div className="text-left space-y-1">
                 <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
-                  <div className="h-16 w-40 relative flex items-center justify-center overflow-hidden">
+                  <div className="h-20 w-44 relative flex items-center justify-center overflow-hidden">
                     <img
                       src="/ClinicLogo/DoctorSignature.png"
                       alt="Dr. Hrishikesh Ghule Signature"
-                      className="max-w-none h-14"
+                      className="max-w-none h-20"
                       style={{
                         clipPath: "inset(0% 50% 0% 0%)",
-                        transform: "translateX(25%)",
+                        transform: "translateX(25%) scale(1.15)",
                       }}
                     />
                   </div>
@@ -278,17 +278,17 @@ export function PublicViewRxPage() {
                 </div>
               </div>
 
-              {/* २. डॉ. अश्विनी शेप घुले (फक्त उजवी स्वाक्षरी) */}
+              {/* २. डॉ. अश्विनी शेप घुले (मोठी व स्पष्ट उजवी स्वाक्षरी) */}
               <div className="text-right space-y-1 flex flex-col items-end">
                 <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
-                  <div className="h-16 w-40 relative flex items-center justify-center overflow-hidden">
+                  <div className="h-20 w-44 relative flex items-center justify-center overflow-hidden">
                     <img
                       src="/ClinicLogo/DoctorSignature.png"
                       alt="Dr. Ashwini Shep Ghule Signature"
-                      className="max-w-none h-14"
+                      className="max-w-none h-20"
                       style={{
                         clipPath: "inset(0% 0% 0% 50%)",
-                        transform: "translateX(-25%)",
+                        transform: "translateX(-25%) scale(1.15)",
                       }}
                     />
                   </div>
@@ -305,8 +305,6 @@ export function PublicViewRxPage() {
                   </p>
                 </div>
               </div>
-
-            </div>
 
             {/* इमर्जन्सी हेल्पलाईन पट्टी (कोणत्याही लांबलचक नंबरशिवाय) */}
             <div className="bg-rose-50 border border-rose-300 rounded-lg px-3 py-1.5 flex items-center text-rose-950 font-bold text-[11px] page-break-avoid shadow-2xs">
