@@ -246,19 +246,21 @@ export function PublicViewRxPage() {
             </div>
           )}
 
-          {/* स्वाक्षऱ्या: डावीकडे Dr. Hrishikesh Ghule aani Ujvikade Dr. Ashwini Shep Ghule */}
-          <div className="pt-2 border-t-2 border-slate-300 mt-4 page-break-avoid space-y-2">
+          {/* स्वाक्षऱ्या: नावांच्या बरोबर मध्यभागी (Center Aligned) */}
+          <div className="pt-2 border-t-2 border-slate-300 mt-4 page-break-avoid space-y-3">
             <div className="grid grid-cols-2 gap-8 items-end">
               
-              {/* १. डॉ. ऋषिकेश घुले (डावी स्वाक्षरी - डावा 50% भाग) */}
+              {/* १. डॉ. ऋषिकेश घुले */}
               <div className="text-left space-y-1">
-                <div className="h-16 w-48 overflow-hidden relative border-b border-slate-400">
-                  <img
-                    src="/ClinicLogo/DoctorSignature.png"
-                    alt="Dr. Hrishikesh Ghule Signature"
-                    className="absolute left-0 top-0 h-16 w-[380px] max-w-none object-contain"
-                    style={{ transform: "translateX(0px)" }}
-                  />
+                <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
+                  <div className="h-16 w-32 overflow-hidden relative flex items-center justify-center">
+                    <img
+                      src="/ClinicLogo/DoctorSignature.png"
+                      alt="Dr. Hrishikesh Ghule Signature"
+                      className="absolute top-0 h-16 w-[360px] max-w-none object-contain"
+                      style={{ left: "0px" }}
+                    />
+                  </div>
                 </div>
                 <div className="pt-1">
                   <p className="font-black text-slate-900 text-xs leading-tight">
@@ -273,15 +275,17 @@ export function PublicViewRxPage() {
                 </div>
               </div>
 
-              {/* २. डॉ. अश्विनी शेप घुले (उजवी स्वाक्षरी - उजवा 50% भाग) */}
+              {/* २. डॉ. अश्विनी शेप घुले */}
               <div className="text-right space-y-1 flex flex-col items-end">
-                <div className="h-16 w-48 overflow-hidden relative border-b border-slate-400">
-                  <img
-                    src="/ClinicLogo/DoctorSignature.png"
-                    alt="Dr. Ashwini Shep Ghule Signature"
-                    className="absolute right-0 top-0 h-16 w-[380px] max-w-none object-contain"
-                    style={{ transform: "translateX(0px)" }}
-                  />
+                <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
+                  <div className="h-16 w-32 overflow-hidden relative flex items-center justify-center">
+                    <img
+                      src="/ClinicLogo/DoctorSignature.png"
+                      alt="Dr. Ashwini Shep Ghule Signature"
+                      className="absolute top-0 h-16 w-[360px] max-w-none object-contain"
+                      style={{ right: "0px" }}
+                    />
+                  </div>
                 </div>
                 <div className="pt-1 w-full text-right">
                   <p className="font-black text-slate-900 text-xs leading-tight">
@@ -291,22 +295,19 @@ export function PublicViewRxPage() {
                     Reg. No: MSDC-A-35976
                   </p>
                   <p className="text-[9px] text-slate-500 font-medium">
-                    Chief Dental Surgeon &amp; Aesthetician
+                    Chief Dental Surgeon
                   </p>
                 </div>
               </div>
 
             </div>
 
-            {/* तळाशी शिफ्ट केलेली Emergency Helpline पट्टी */}
-            <div className="bg-rose-50 border border-rose-300 rounded-lg px-3 py-1.5 flex items-center justify-between text-rose-950 font-bold text-[11px] page-break-avoid">
-              <div className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-rose-600 animate-pulse" />
-                <span className="uppercase tracking-wider font-black text-rose-900">Emergency Helpline:</span>
-                <span className="font-mono font-black text-sm text-rose-900 tracking-wide">+91 90678 01333</span>
-              </div>
-              <div className="text-[9px] font-mono text-slate-500">
-                Ref: {btoa(`DGDC-${rx.id}-MSDCA16133-MSDCA35976-${rawDate}`).substring(0, 24).toUpperCase()}
+            {/* इमर्जन्सी हेल्पलाईन पट्टी (कोणत्याही लांबलचक नंबरशिवाय) */}
+            <div className="bg-rose-50 border border-rose-300 rounded-lg px-3 py-1.5 flex items-center text-rose-950 font-bold text-[11px] page-break-avoid shadow-2xs">
+              <div className="flex items-center gap-2">
+                <span className="size-2.5 rounded-full bg-rose-600 animate-pulse" />
+                <span className="uppercase tracking-wider font-black text-rose-900">EMERGENCY HELPLINE:</span>
+                <span className="font-mono font-black text-sm text-rose-900 tracking-wider">+91 90678 01333</span>
               </div>
             </div>
 
