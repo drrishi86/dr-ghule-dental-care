@@ -22,6 +22,7 @@ function PublicViewBillPage() {
   const params = Route.useParams() as { billId: string };
   const billId = params.billId;
   const [bill, setBill] = useState<any | null>(null);
+  const [receiptsList, setReceiptsList] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
 
@@ -34,42 +35,74 @@ function PublicViewBillPage() {
           return;
         }
 
-        const { data, error } = await supabase
+        // १. बिलाची माहिती मिळवणे
+        const { data: billData, error: billError } = await supabase
           .from("bills")
           .select("*")
           .or(`bill_no.eq.${billId},id.eq.${billId}`)
           .maybeSingle();
 
-        if (error || !data) {
+        let currentBill = billData;
+        if (billError || !currentBill) {
           try {
             const raw = localStorage.getItem("clinic_bills_data");
             const localBills = raw ? JSON.parse(raw) : [];
-            const found = localBills.find((b: any) => (b.billNo === billId || b.id === billId || b.bill_no === billId));
-            if (found) {
-              setBill(found);
-            } else {
-              setErrorMsg("सदर बिलाचा तपशील उपलब्ध नाही किंवा बिल क्रमांक चुकीचा आहे.");
-            }
-          } catch {
-            setErrorMsg("सदर बिलाचा तपशील उपलब्ध नाही.");
-          }
-        } else {
-          setBill({
-            id: data.id,
-            billNo: data.bill_no,
-            patientName: data.patient_name,
-            registrationId: data.registration_id,
-            date: data.date,
-            consultationFee: data.consultation_fee,
-            iopaFee: data.iopa_fee,
-            totalAmount: data.total_amount,
-            paidAmount: data.paid_amount,
-            balanceDue: data.balance_due,
-            discount: data.discount || 0,
-            status: data.status,
-            items: data.items || [],
-          });
+            currentBill = localBills.find(
+              (b: any) => b.billNo === billId || b.id === billId || b.bill_no === billId
+            );
+          } catch {}
         }
+
+        if (!currentBill) {
+          setErrorMsg("सदर बिलाचा तपशील उपलब्ध नाही किंवा बिल क्रमांक चुकीचा आहे.");
+          setLoading(false);
+          return;
+        }
+
+        const actualBillNo = currentBill.bill_no || currentBill.billNo;
+        const patId = currentBill.patient_id || currentBill.patientId;
+
+        setBill({
+          id: currentBill.id,
+          billNo: actualBillNo,
+          patientName: currentBill.patient_name || currentBill.patientName,
+          registrationId: currentBill.registration_id || currentBill.registrationId,
+          date: currentBill.date,
+          consultationFee: currentBill.consultation_fee ?? currentBill.consultationFee,
+          iopaFee: currentBill.iopa_fee ?? currentBill.iopaFee,
+          totalAmount: currentBill.total_amount ?? currentBill.totalAmount,
+          paidAmount: currentBill.paid_amount ?? currentBill.paidAmount,
+          balanceDue: currentBill.balance_due ?? currentBill.balanceDue,
+          discount: currentBill.discount || 0,
+          status: currentBill.status,
+          items: currentBill.items || [],
+        });
+
+        // २. या बिलाशी संबंधित सर्व जमा पावत्या (Payment Receipts) मिळवणे
+        let attachedReceipts: any[] = [];
+        const { data: cloudReceipts } = await supabase
+          .from("receipts")
+          .select("*")
+          .eq("bill_no", actualBillNo)
+          .order("created_at", { ascending: true });
+
+        if (cloudReceipts && cloudReceipts.length > 0) {
+          attachedReceipts = cloudReceipts;
+        } else {
+          // स्थानिक बॅकअपमधून पावत्या शोधणे
+          try {
+            const rawRecs = localStorage.getItem("clinic_receipts_data");
+            const localRecs = rawRecs ? JSON.parse(rawRecs) : [];
+            attachedReceipts = localRecs.filter(
+              (r: any) =>
+                (r.billNo === actualBillNo || r.bill_no === actualBillNo) ||
+                (String(r.patientId || r.patient_id) === String(patId) && !r.billNo)
+            );
+          } catch {}
+        }
+
+        setReceiptsList(attachedReceipts);
+
       } catch (err: any) {
         setErrorMsg("बिल लोड करताना तांत्रिक अडचण आली.");
       } finally {
@@ -84,7 +117,7 @@ function PublicViewBillPage() {
       <div className="flex min-h-screen items-center justify-center bg-slate-50 font-sans">
         <div className="flex flex-col items-center gap-3 text-emerald-600">
           <Loader2 className="size-8 animate-spin" />
-          <p className="font-bold text-xs text-slate-700">अधिकृत डिजिटल बिल लोड होत आहे...</p>
+          <p className="font-bold text-xs text-slate-700">अधिकृत डिजिटल बिल व पेमेंट लेजर लोड होत आहे...</p>
         </div>
       </div>
     );
@@ -113,8 +146,6 @@ function PublicViewBillPage() {
 
   return (
     <div className="min-h-screen bg-slate-100/70 p-2 sm:p-6 font-sans text-xs print:p-0 print:bg-white">
-      
-      {/* A4 प्रिंट मीडिया स्टाईल्स (कडक A4 लेआउट व पेज-ब्रेक संरक्षण) */}
       <style>{`
         @media print {
           @page {
@@ -136,15 +167,13 @@ function PublicViewBillPage() {
         }
       `}</style>
 
-      {/* मुख्य A4 कंटेनर (Max 210mm - स्क्रीन आणि प्रिंट दोन्हीसाठी समान प्रमाणबद्ध) */}
       <div className="max-w-[210mm] mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden print:shadow-none print:border-none print:rounded-none print:max-w-none print:w-full">
-        
-        {/* डिजिटल ॲक्शन बार (मोबाईल व डेस्कटॉप स्क्रीनवर दिसेल, प्रिंटमध्ये आपोआप लपेल) */}
+        {/* डिजिटल ॲक्शन बार */}
         <div className="p-3.5 sm:p-4 bg-slate-900 text-white flex items-center justify-between flex-wrap gap-2.5 no-print">
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-emerald-400 shrink-0" />
             <div>
-              <span className="font-extrabold text-xs text-slate-100 block leading-tight">Official Clinical Invoice</span>
+              <span className="font-extrabold text-xs text-slate-100 block leading-tight">Official Clinical Invoice &amp; Payment Ledger</span>
               <span className="text-[10px] text-slate-400 font-mono">Bill No: {bill.billNo}</span>
             </div>
           </div>
@@ -168,10 +197,8 @@ function PublicViewBillPage() {
           </div>
         </div>
 
-        {/* प्रत्यक्ष A4 इनव्हॉइस शीट */}
+        {/* प्रत्यक्ष A4 शीट */}
         <div className="p-4 sm:p-8 space-y-3.5 print:p-0 leading-normal">
-          
-          {/* क्लिनिकचे अधिकृत लेटरहेड */}
           <ClinicLetterhead
             patient={{
               name: bill.patientName,
@@ -180,13 +207,12 @@ function PublicViewBillPage() {
             issueDate={bill.date}
           />
 
-          {/* इनव्हॉइस हेडर पट्टी */}
           <div className="-mt-2 mb-2 py-1 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 flex justify-between px-2 page-break-avoid">
-            <span>OFFICIAL TREATMENT INVOICE &amp; PAYMENT RECEIPT</span>
+            <span>OFFICIAL TREATMENT INVOICE &amp; PAYMENT STATEMENT</span>
             <span className="font-mono font-bold">BILL NO: {bill.billNo}</span>
           </div>
 
-          {/* उपचारांची विस्तृत व सुटसुटीत A4 टेबल (कॉलम रुंदी फिक्स केली आहे जेणेकरून नावे तुटणार नाहीत) */}
+          {/* १. उपचारांची तपशीलवार यादी */}
           <div className="overflow-x-auto page-break-avoid">
             <table className="w-full text-left text-[11px] border-collapse border border-slate-400">
               <thead>
@@ -247,19 +273,57 @@ function PublicViewBillPage() {
             </table>
           </div>
 
-          {/* आर्थिक ताळेबंद (Total, Paid, Balance) */}
-          <div className="flex justify-end pt-2 page-break-avoid">
+          {/* २. दिनांकनिहाय जमा पावत्यांचा इतिहास (Payment History & Receipts Ledger) */}
+          {receiptsList.length > 0 && (
+            <div className="pt-1 page-break-avoid">
+              <div className="flex items-center justify-between pb-1">
+                <span className="font-extrabold text-[10.5px] uppercase tracking-wider text-slate-800">
+                  💳 Payment Receipts &amp; Settlement History ({receiptsList.length}):
+                </span>
+                <span className="text-[10px] text-emerald-800 font-bold">Official Digital Vouchers</span>
+              </div>
+              <table className="w-full text-left text-[11px] border-collapse border border-slate-400">
+                <thead>
+                  <tr className="bg-slate-50">
+                    <th className="p-1.5 border border-slate-400 font-bold text-slate-900 w-24">Date</th>
+                    <th className="p-1.5 border border-slate-400 font-bold text-slate-900 w-36">Receipt No.</th>
+                    <th className="p-1.5 border border-slate-400 font-bold text-slate-900">Payment Mode</th>
+                    <th className="p-1.5 border border-slate-400 font-bold text-slate-900 text-right w-28">Amount Paid (₹)</th>
+                  </tr>
+                </thead>
+                <tbody className="text-slate-900">
+                  {receiptsList.map((r, i) => (
+                    <tr key={i} className="hover:bg-slate-50/50">
+                      <td className="p-1.5 font-mono text-slate-700 border border-slate-400">{r.date}</td>
+                      <td className="p-1.5 font-mono font-bold text-indigo-700 border border-slate-400">{r.receiptNo || r.receipt_no}</td>
+                      <td className="p-1.5 border border-slate-400 font-medium">
+                        <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-semibold">
+                          {r.modeOfPayment || r.mode_of_payment || r.paymentMode || "Cash"}
+                        </span>
+                      </td>
+                      <td className="p-1.5 font-mono font-bold text-emerald-700 text-right border border-slate-400">
+                        ₹{Number(r.amount || 0).toLocaleString("en-IN")}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {/* ३. आर्थिक ताळेबंद (Total, Paid, Balance) */}
+          <div className="flex justify-end pt-1 page-break-avoid">
             <div className="w-72 border border-slate-400 text-xs">
               <div className="flex justify-between p-2 border-b border-slate-300 font-bold">
-                <span className="text-slate-700">Total Billed Value:</span>
+                <span className="text-slate-700">Total Treatment Cost:</span>
                 <span className="font-mono text-slate-900">₹{billTot.toLocaleString("en-IN")}</span>
               </div>
               <div className="flex justify-between p-2 border-b border-slate-300 text-emerald-800 font-bold bg-slate-50/50">
-                <span>Amount Received to Date:</span>
+                <span>Total Amount Paid to Date:</span>
                 <span className="font-mono">₹{paidTot.toLocaleString("en-IN")}</span>
               </div>
               <div className="flex justify-between p-2 font-black text-slate-900 bg-white">
-                <span>Balance Due:</span>
+                <span>Balance Outstanding:</span>
                 <span className={`font-mono text-sm ${balDue > 0 ? "text-rose-700" : "text-emerald-700 font-black"}`}>
                   {balDue > 0 ? `₹${balDue.toLocaleString("en-IN")}` : "NIL (FULLY SETTLED)"}
                 </span>
@@ -267,11 +331,11 @@ function PublicViewBillPage() {
             </div>
           </div>
 
-          {/* अधिकृत डॉक्टर्स सही आणि GST सूट नोंद */}
-          <div className="pt-8 border-t border-slate-300 flex items-end justify-between text-xs mt-6 page-break-avoid">
+          {/* ४. डॉक्टर्स सही व कायदेशीर टीप */}
+          <div className="pt-6 border-t border-slate-300 flex items-end justify-between text-xs mt-4 page-break-avoid">
             <div className="text-[10px] text-slate-500 italic space-y-0.5">
               <p>• Exempted from GST under Healthcare Services (SAC 999312).</p>
-              <p className="font-mono">Generated: {new Date().toLocaleDateString("en-IN")}</p>
+              <p className="font-mono">Statement Generated: {new Date().toLocaleDateString("en-IN")}</p>
             </div>
             <div className="text-right">
               <p className="font-extrabold text-slate-900 text-xs">
