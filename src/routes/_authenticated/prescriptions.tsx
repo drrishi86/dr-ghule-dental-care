@@ -121,7 +121,7 @@ const PRESCRIPTION_KITS: { id: string; name: string; items: any[] }[] = [
   },
   {
     id: "kit_extraction",
-    name: "Extraction / Surgery",
+    name: "Extraction",
     items: [
       { medicineName: "Augmentin (Amoxicillin + Clavulanate)", type: "Tablet" as any, dosage: "625 mg", frequency: "1-0-1", timing: "After Food", duration: "5 days", instructions: "Complete full antibiotic course" },
       { medicineName: "Zerodol-SP (Aceclofenac + Paracetamol + Serratiopeptidase)", type: "Tablet" as any, dosage: "100mg + 325mg + 15mg", frequency: "1-0-1", timing: "After Food", duration: "5 days", instructions: "" },
@@ -131,7 +131,7 @@ const PRESCRIPTION_KITS: { id: string; name: string; items: any[] }[] = [
   },
   {
     id: "kit_pulpitis",
-    name: "Acute Pulpitis / Severe Pain",
+    name: "Acute Pulpitis",
     items: [
       { medicineName: "Amoxicillin", type: "Capsule" as any, dosage: "500 mg", frequency: "1-1-1", timing: "After Food", duration: "5 days", instructions: "Swallow whole with water" },
       { medicineName: "Combiflam (Ibuprofen + Paracetamol)", type: "Tablet" as any, dosage: "400mg + 325mg", frequency: "1-0-1", timing: "After Food", duration: "3 days", instructions: "" },
@@ -140,7 +140,7 @@ const PRESCRIPTION_KITS: { id: string; name: string; items: any[] }[] = [
   },
   {
     id: "kit_perio",
-    name: "Gingivitis / Perio",
+    name: "Perio",
     items: [
       { medicineName: "Metronidazole (Flagyl)", type: "Tablet" as any, dosage: "400 mg", frequency: "1-1-1", timing: "After Food", duration: "5 days", instructions: "Avoid alcohol completely" },
       { medicineName: "Chlorhexidine 0.2% Mouthwash", type: "Mouthwash" as any, dosage: "10 ml", frequency: "1-0-1", timing: "After Food", duration: "14 days", instructions: "Rinse undiluted for 1 min twice daily" },
@@ -149,7 +149,7 @@ const PRESCRIPTION_KITS: { id: string; name: string; items: any[] }[] = [
   },
   {
     id: "kit_pedo",
-    name: "Pediatric (Child) Infection",
+    name: "Pedo",
     items: [
       { medicineName: "Clavam Forte Dry Syrup", type: "Syrup" as any, dosage: "400mg/5ml", frequency: "1-1-1", timing: "After Food", duration: "5 days", instructions: "Shake well before use" },
       { medicineName: "Meftagesic DS", type: "Syrup" as any, dosage: "100mg/5ml", frequency: "1-1-1", timing: "After Food", duration: "3 days", instructions: "SOS for pain or fever" }
@@ -1107,9 +1107,11 @@ export function PrescriptionsPage() {
         }).join("\n")
       : "No medications listed.";
 
+    const liveRxUrl = `https://dr-ghule-dental-care.vercel.app/view-rx/${rx.id}`;
     const adviceText = rx.instructions ? `\n\n💡 *General Advice:* ${rx.instructions}` : "";
     const recallText = rx.nextVisit ? `\n🗓️ *Next Review / Recall:* ${rx.nextVisit}` : "";
-    const fullPrescriptionDetails = `${medLines}${adviceText}${recallText}`;
+    const downloadPdfText = `\n\n📄 *अधिकृत डिजिटल प्रिस्क्रिप्शन (Rx) व A4 PDF डाउनलोड करा:*\n${liveRxUrl}`;
+    const fullPrescriptionDetails = `${medLines}${adviceText}${recallText}${downloadPdfText}`;
 
     setActivePatientId(targetPat.id);
     try {
@@ -1876,7 +1878,7 @@ export function PrescriptionsPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-indigo-900 flex items-center gap-1.5 uppercase tracking-wider">
                     <Zap className="size-3.5 text-amber-500" />
-                    1-Click Prescription Kits (Click to Add / Click again to Remove):
+                    1-Click Prescription Kits:
                   </span>
                   <button
                     type="button"
@@ -2199,15 +2201,21 @@ export function PrescriptionsPage() {
                     onChange={(e) => setSpecialInstructions(e.target.value)}
                     className="w-full min-h-[75px] rounded-xl border border-slate-300 bg-white p-2.5 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all text-xs"
                   />
-                  {/* १-क्लिक जलद सूचना चिप्स */}
+                  {/* 1-Click Comprehensive Dental Advice Chips */}
                   <div className="flex flex-wrap gap-1.5 pt-0.5">
                     {[
-                      "Soft Diet for 3 days",
-                      "Warm saline rinses after 24 hrs",
-                      "Do not spit or use straw",
+                      "Soft & cool diet for 3 days",
+                      "Warm saline rinses after 24 hrs (3-4 times daily)",
+                      "Do not spit, rinse vigorously or use straw",
                       "Take all medicines strictly after food",
-                      "Apply ice pack externally",
-                      "Maintain oral hygiene",
+                      "Ice pack application externally (10 mins on / 5 mins off)",
+                      "Avoid hot, spicy, hard foods and direct biting",
+                      "Do not touch extraction/surgical site with tongue or finger",
+                      "Rinse mouth gently with Chlorhexidine mouthwash after 30 mins of brushing",
+                      "Drink plenty of water & stay well hydrated",
+                      "Complete the full antibiotic course without skipping",
+                      "Avoid tobacco, smoking, and betel nut completely",
+                      "In case of unexpected bleeding or swelling, contact clinic immediately",
                     ].map((tip) => (
                       <button
                         key={tip}

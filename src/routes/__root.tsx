@@ -387,7 +387,9 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
     currentPath === "/view-bill" ||
     currentPath.startsWith("/view-bill") ||
     currentPath === "/view-dossier" ||
-    currentPath.startsWith("/view-dossier");
+    currentPath.startsWith("/view-dossier") ||
+    currentPath === "/view-rx" ||
+    currentPath.startsWith("/view-rx");
   if (isPublicRoute) {
     return <>{children}</>;
   }
