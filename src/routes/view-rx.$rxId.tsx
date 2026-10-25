@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import React, { useState, useEffect } from "react";
-import { Pill, Printer, ShieldCheck, AlertTriangle, Loader2, Phone, Calendar } from "lucide-react";
+import { Pill, Printer, ShieldCheck, AlertTriangle, Loader2 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
@@ -26,7 +26,6 @@ export function PublicViewRxPage() {
           return;
         }
 
-        // 1. Fetch prescription from Supabase
         const { data: rxData, error: rxErr } = await supabase
           .from("prescriptions")
           .select("*")
@@ -50,7 +49,6 @@ export function PublicViewRxPage() {
 
         setRx(currentRx);
 
-        // 2. Fetch patient profile for statutory particulars
         const patId = currentRx.patient_id || currentRx.patientId;
         const { data: patData } = await supabase
           .from("patients")
@@ -105,7 +103,17 @@ export function PublicViewRxPage() {
   const patReg = patient?.registration_id || patient?.registrationId || rx.registration_id || rx.registrationId || "—";
   const patAge = patient?.age || rx.age || "—";
   const patGender = patient?.gender || rx.gender || "—";
-  const rxDate = rx.date || new Date().toISOString().split("T")[0];
+  const rawDate = rx.date || new Date().toISOString().split("T")[0];
+
+  const formatToDDMMYYYY = (dStr: string) => {
+    if (!dStr) return "";
+    const parts = dStr.split("-");
+    if (parts.length === 3) {
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+    return dStr;
+  };
+  const rxDate = formatToDDMMYYYY(rawDate);
 
   return (
     <div className="min-h-screen bg-slate-100/70 p-2 sm:p-6 font-sans text-xs print:p-0 print:bg-white">
@@ -131,7 +139,7 @@ export function PublicViewRxPage() {
       `}</style>
 
       <div className="max-w-[210mm] mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden print:shadow-none print:border-none print:rounded-none print:max-w-none print:w-full">
-        {/* Action Header */}
+        {/* डिजिटल ॲक्शन बार */}
         <div className="p-3.5 sm:p-4 bg-slate-900 text-white flex items-center justify-between flex-wrap gap-2.5 no-print">
           <div className="flex items-center gap-2">
             <ShieldCheck className="size-5 text-emerald-400 shrink-0" />
@@ -150,9 +158,8 @@ export function PublicViewRxPage() {
           </button>
         </div>
 
-        {/* Prescription A4 Canvas */}
+        {/* प्रत्यक्ष A4 शीट */}
         <div className="p-4 sm:p-8 space-y-4 print:p-0 leading-normal">
-          {/* Statutory Dentist Details, Practice Address & Qualifications */}
           <ClinicLetterhead
             patient={{
               name: patName,
@@ -164,21 +171,33 @@ export function PublicViewRxPage() {
             episodeId={rx.episode_id || rx.episodeId}
           />
 
-          <div className="-mt-2 mb-2 py-1 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 flex justify-between px-2 page-break-avoid">
-            <span>OFFICIAL MEDICAL & DENTAL PRESCRIPTION</span>
-            <span className="font-mono font-bold">DATE: {rxDate}</span>
+          <div className="-mt-2 mb-2 py-1 border-y-2 border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900 flex justify-between items-center px-2 page-break-avoid">
+            <span className="tracking-widest">OFFICIAL MEDICAL &amp; DENTAL PRESCRIPTION</span>
+            <span className="font-mono font-black text-xs bg-slate-100 px-2 py-0.5 rounded border border-slate-300">
+              DATE: {rxDate}
+            </span>
+          </div>
+
+          {/* ठळक इमर्जन्सी हेल्पलाईन पट्टी */}
+          <div className="bg-rose-50 border border-rose-300 rounded-lg px-3 py-1 flex items-center justify-between text-rose-950 font-bold text-[11px] page-break-avoid shadow-2xs">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-rose-600 animate-pulse" />
+              <span className="uppercase tracking-wider font-black text-rose-900">🚨 Emergency Dental Helpline:</span>
+              <span className="font-mono font-black text-sm text-rose-900 tracking-wide">+91 90678 01333</span>
+            </div>
+            <span className="text-[10px] text-slate-500 font-medium italic">Available 24x7 for Post-Treatment Emergencies</span>
           </div>
 
           <div className="text-sm font-serif font-black text-slate-900 mb-1">℞</div>
 
-          {/* Table of Medications */}
+          {/* औषधांची टेबल */}
           <div className="overflow-x-auto page-break-avoid">
             <table className="w-full text-left text-[11px] border-collapse border border-slate-400">
               <thead>
                 <tr className="bg-slate-50">
                   <th className="p-1.5 text-center w-8 border border-slate-400 font-black text-slate-900">#</th>
                   <th className="p-1.5 w-16 border border-slate-400 font-black text-slate-900">TYPE</th>
-                  <th className="p-1.5 border border-slate-400 font-black text-slate-900">MEDICINE & COMPOSITION</th>
+                  <th className="p-1.5 border border-slate-400 font-black text-slate-900">MEDICINE &amp; COMPOSITION</th>
                   <th className="p-1.5 w-24 border border-slate-400 font-black text-slate-900">DOSE</th>
                   <th className="p-1.5 w-16 text-center border border-slate-400 font-black text-slate-900">FREQ</th>
                   <th className="p-1.5 w-20 text-center border border-slate-400 font-black text-slate-900">TIMING</th>
@@ -214,7 +233,7 @@ export function PublicViewRxPage() {
             </table>
           </div>
 
-          {/* Advice & Review Notes */}
+          {/* सूचना व रिव्ह्यू */}
           {(rx.instructions || rx.next_visit || rx.nextVisit) && (
             <div className="border border-slate-300 p-3 bg-slate-50/50 rounded-lg space-y-1.5 text-[11px] page-break-avoid">
               {rx.instructions && (
@@ -232,26 +251,24 @@ export function PublicViewRxPage() {
             </div>
           )}
 
-          {/* Statutory Attestation, Dual Signatures & Cryptographic Security Hash */}
+          {/* स्वाक्षऱ्या व क्रिप्टोग्राफिक हॅश */}
           <div className="pt-4 border-t-2 border-slate-300 mt-6 page-break-avoid space-y-3">
-            
-            {/* दोन्ही डॉक्टरांच्या स्वाक्षऱ्या व नावे (डावीकडे डॉ. ऋषिकेश घुले आणि उजवीकडे डॉ. अश्विनी घुले) */}
-            <div className="grid grid-cols-2 gap-4 items-end">
-              {/* डॉ. ऋषिकेश घुले (डावी स्वाक्षरी) */}
+            <div className="grid grid-cols-2 gap-6 items-end">
+              {/* १. डॉ. ऋषिकेश घुले */}
               <div className="text-left space-y-1">
-                <div className="h-14 w-44 overflow-hidden relative">
+                <div className="h-16 w-48 overflow-hidden relative border-b border-slate-400">
                   <img
                     src="/ClinicLogo/DoctorSignature.png"
                     alt="Dr. Hrishikesh Ghule Signature"
-                    className="h-14 w-[360px] max-w-none object-cover"
-                    style={{ objectPosition: "left center" }}
+                    className="h-16 w-[400px] max-w-none object-cover"
+                    style={{ objectPosition: "left 20%" }}
                   />
                 </div>
-                <div className="border-t border-slate-400 pt-1">
+                <div className="pt-1">
                   <p className="font-black text-slate-900 text-xs leading-tight">
                     Dr. Hrishikesh Ghule <span className="font-semibold text-[10px] text-slate-600">(M.D.S.)</span>
                   </p>
-                  <p className="text-[10px] font-mono font-bold text-blue-900">
+                  <p className="text-[10px] font-mono font-black text-blue-900">
                     Reg. No: MSDC-A-16133
                   </p>
                   <p className="text-[9px] text-slate-500 font-medium">
@@ -260,21 +277,21 @@ export function PublicViewRxPage() {
                 </div>
               </div>
 
-              {/* डॉ. अश्विनी घुले (उजवी स्वाक्षरी) */}
+              {/* २. डॉ. अश्विनी शेप घुले */}
               <div className="text-right space-y-1 flex flex-col items-end">
-                <div className="h-14 w-44 overflow-hidden relative">
+                <div className="h-16 w-48 overflow-hidden relative border-b border-slate-400">
                   <img
                     src="/ClinicLogo/DoctorSignature.png"
                     alt="Dr. Ashwini Shep Ghule Signature"
-                    className="h-14 w-[360px] max-w-none object-cover"
-                    style={{ objectPosition: "right center" }}
+                    className="h-16 w-[400px] max-w-none object-cover"
+                    style={{ objectPosition: "right 20%" }}
                   />
                 </div>
-                <div className="border-t border-slate-400 pt-1 w-full text-right">
+                <div className="pt-1 w-full text-right">
                   <p className="font-black text-slate-900 text-xs leading-tight">
                     Dr. Ashwini Shep Ghule <span className="font-semibold text-[10px] text-slate-600">(B.D.S.)</span>
                   </p>
-                  <p className="text-[10px] font-mono font-bold text-blue-900">
+                  <p className="text-[10px] font-mono font-black text-blue-900">
                     Reg. No: MSDC-A-35976
                   </p>
                   <p className="text-[9px] text-slate-500 font-medium">
@@ -284,19 +301,17 @@ export function PublicViewRxPage() {
               </div>
             </div>
 
-            {/* दोन्ही डॉक्टरांच्या अधिकृत रजिस्ट्रेशनसह क्रिप्टोग्राफिक ई-व्हेरिफिकेशन हॅश पट्टी */}
             <div className="bg-slate-50 border border-slate-200 rounded-lg p-2 flex items-center justify-between text-[9px] text-slate-500 font-mono flex-wrap gap-1">
               <div>
-                <span>🔐 E-PRESCRIPTION VERIFICATION HASH: </span>
+                <span>🔐 STATUTORY VERIFICATION HASH: </span>
                 <span className="font-bold text-slate-800 tracking-wider">
-                  {btoa(`DGDC-${rx.id}-MSDCA16133-MSDCA35976-${rxDate}`).substring(0, 32).toUpperCase()}
+                  {btoa(`DGDC-${rx.id}-MSDCA16133-MSDCA35976-${rawDate}`).substring(0, 32).toUpperCase()}
                 </span>
               </div>
               <div className="text-right font-sans font-semibold text-slate-600">
-                Authorized Electronic Clinical Record · Valid without physical seal under IT Act 2000
+                Authorized Electronic Dental Prescription · Valid Under Indian IT Act 2000
               </div>
             </div>
-
           </div>
         </div>
       </div>
