@@ -2183,47 +2183,125 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* General Advice & Recall Layout */}
+              {/* General Advice & Integrated Compact Recall Layout */}
               <div className="flex flex-col md:flex-row gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                <div className="flex-1">
-                  <label className="block font-bold text-slate-800 mb-1.5 uppercase text-[10px] tracking-wider">General / Special Advice</label>
+                <div className="flex-1 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="block font-bold text-slate-800 uppercase text-[10px] tracking-wider">
+                      General / Special Advice
+                    </label>
+                    <span className="text-[10px] text-slate-400 font-medium">क्लिक करून सूचना जोडा:</span>
+                  </div>
                   <textarea
                     rows={3}
                     placeholder="e.g. Drink plenty of water, soft diet for 3 days, do not spit vigorously..."
                     value={specialInstructions}
                     onChange={(e) => setSpecialInstructions(e.target.value)}
-                    className="w-full h-full min-h-[80px] rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all"
+                    className="w-full min-h-[75px] rounded-xl border border-slate-300 bg-white p-2.5 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all text-xs"
                   />
-                </div>
-                <div className="w-full md:w-56 space-y-3 flex flex-col justify-center border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
-                  <div className="flex items-center gap-1.5">
-                    <CalendarCheck className="size-4 text-indigo-600" />
-                    <label className="font-bold text-slate-800 uppercase text-[10px] tracking-wider">
-                      Recall Period
-                    </label>
+                  {/* १-क्लिक जलद सूचना चिप्स */}
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {[
+                      "Soft Diet for 3 days",
+                      "Warm saline rinses after 24 hrs",
+                      "Do not spit or use straw",
+                      "Take all medicines strictly after food",
+                      "Apply ice pack externally",
+                      "Maintain oral hygiene",
+                    ].map((tip) => (
+                      <button
+                        key={tip}
+                        type="button"
+                        onClick={() => {
+                          setSpecialInstructions((prev) =>
+                            prev ? (prev.includes(tip) ? prev : `${prev}, ${tip}`) : tip
+                          );
+                        }}
+                        className="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 text-[10px] font-semibold text-slate-700 transition cursor-pointer shadow-2xs"
+                      >
+                        + {tip}
+                      </button>
+                    ))}
                   </div>
-                  <select
-                    value={recallPeriodPreset}
-                    onChange={(e) => {
-                      setRecallPeriodPreset(e.target.value);
-                      setSpecificRecallDate("");
-                    }}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
-                  >
-                    <option value="1 week">1 week</option>
-                    <option value="2 weeks">2 weeks</option>
-                    <option value="1 month">1 month</option>
-                    <option value="3 months">3 months</option>
-                    <option value="6 months">6 months</option>
-                    <option value="No strict recall">No strict recall</option>
-                  </select>
-                  <input
-                    type="date"
-                    min={new Date().toISOString().split("T")[0]}
-                    value={specificRecallDate}
-                    onChange={(e) => setSpecificRecallDate(e.target.value)}
-                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-mono font-bold text-indigo-700 outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
-                  />
+                </div>
+
+                {/* कम्बाइन्ड स्मार्ट रिकॉल सेक्शन (जागा वाचवणारा लेआउट) */}
+                <div className="w-full md:w-64 space-y-2.5 flex flex-col justify-start border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1.5">
+                      <CalendarCheck className="size-4 text-indigo-600" />
+                      <label className="font-bold text-slate-800 uppercase text-[10px] tracking-wider">
+                        Recall / Review
+                      </label>
+                    </div>
+                    {specificRecallDate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSpecificRecallDate("");
+                          setRecallPeriodPreset("1 week");
+                        }}
+                        className="text-[10px] text-rose-600 font-bold hover:underline cursor-pointer"
+                        title="Reset to preset"
+                      >
+                        Reset Date
+                      </button>
+                    )}
+                  </div>
+
+                  {/* 🎯 दोन्ही कम्बाईन केलेला स्मार्ट इनपुट बार: ड्रॉपडाऊन + कॅलेंडर आयकॉन एकाच ओळीत */}
+                  <div className="relative flex items-center rounded-xl border border-slate-300 bg-white shadow-2xs hover:border-indigo-400 transition-all focus-within:ring-2 focus-within:ring-indigo-100 focus-within:border-indigo-600">
+                    {specificRecallDate ? (
+                      /* कॅलेंडरमधून निवडलेली विशिष्ट तारीख */
+                      <div className="flex-1 pl-3 pr-8 py-2 text-xs font-mono font-bold text-indigo-700 truncate">
+                        📅 {new Date(specificRecallDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })}
+                      </div>
+                    ) : (
+                      /* नियमित कालावधी ड्रॉपडाऊन */
+                      <select
+                        value={recallPeriodPreset}
+                        onChange={(e) => {
+                          setRecallPeriodPreset(e.target.value);
+                          setSpecificRecallDate("");
+                        }}
+                        className="flex-1 bg-transparent pl-3 pr-8 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer appearance-none"
+                      >
+                        <option value="1 week">1 week (7 days)</option>
+                        <option value="2 weeks">2 weeks (14 days)</option>
+                        <option value="1 month">1 month (30 days)</option>
+                        <option value="3 months">3 months</option>
+                        <option value="6 months">6 months</option>
+                        <option value="No strict recall">No strict recall</option>
+                      </select>
+                    )}
+
+                    {/* उजव्या कोपऱ्यातील थेट क्लिक होणारा कॅलेंडर आयकॉन */}
+                    <div className="absolute right-2.5 flex items-center" title="कॅलेंडर उघडून अचूक तारीख निवडा">
+                      <Calendar className="size-4 text-indigo-600 pointer-events-none" />
+                      <input
+                        type="date"
+                        min={new Date().toISOString().split("T")[0]}
+                        value={specificRecallDate}
+                        onChange={(e) => {
+                          setSpecificRecallDate(e.target.value);
+                          if (e.target.value) {
+                            setRecallPeriodPreset(e.target.value);
+                          }
+                        }}
+                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                      />
+                    </div>
+                  </div>
+
+                  {/* वाचलेल्या जागेत त्वरित दिसणारा पुढील व्हिजिट प्रिव्ह्यू */}
+                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-2 text-[10.5px] font-medium text-indigo-900 space-y-0.5 shadow-2xs">
+                    <span className="text-[9.5px] font-bold text-indigo-600 uppercase block">Target Review Date:</span>
+                    <strong className="font-mono text-slate-900 block font-bold">
+                      {specificRecallDate
+                        ? specificRecallDate
+                        : calculateTargetRecallDate()}
+                    </strong>
+                  </div>
                 </div>
               </div>
             </div>
