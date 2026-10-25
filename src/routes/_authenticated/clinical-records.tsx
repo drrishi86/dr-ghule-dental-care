@@ -303,38 +303,6 @@ function ClinicalRecordsClientOnly() {
   const [records, setRecords] = useState<ClinicalRecord[]>([]);
   const [episodes, setEpisodes] = useState<EpisodeRecord[]>([]);
   const [loading, setLoading] = useState(true);
-
-  // 🦷 रुग्णाच्या भूतकाळातील उपचारांचा रंगीत व्हिज्युअल इतिहास (Tooth History Map)
-  const patientToothHistoryMap = useMemo(() => {
-    const map: Record<number, { type: "rct" | "extraction" | "crown" | "restoration"; label: string }> = {};
-    if (!selectedPatientId || typeof window === "undefined") return map;
-    try {
-      const rawWd = localStorage.getItem("clinic_workdone_data");
-      const list = rawWd ? JSON.parse(rawWd) : [];
-      if (Array.isArray(list)) {
-        list.forEach((w: any) => {
-          if (String(w.patientId) === String(selectedPatientId)) {
-            const toothNo = parseInt(String(w.toothNo || "").replace(/\D/g, ""), 10);
-            if (!isNaN(toothNo) && toothNo > 10) {
-              const text = String(w.procedureDone || "").toLowerCase();
-              if (text.includes("extract") || text.includes("removal") || text.includes("दात काढणे")) {
-                map[toothNo] = { type: "extraction", label: "Extracted" };
-              } else if (text.includes("rct") || text.includes("root canal") || text.includes("रूट कॅनाल")) {
-                map[toothNo] = { type: "rct", label: "RCT Done" };
-              } else if (text.includes("crown") || text.includes("cap") || text.includes("bridge") || text.includes("कॅप")) {
-                map[toothNo] = { type: "crown", label: "Crown / Cap" };
-              } else if (text.includes("restoration") || text.includes("filling") || text.includes("composite") || text.includes("gic")) {
-                map[toothNo] = { type: "restoration", label: "Restored" };
-              }
-            }
-          }
-        });
-      }
-    } catch (e) {
-      console.error("Tooth history parse error:", e);
-    }
-    return map;
-  }, [selectedPatientId]);
   const [isSendingWa, setIsSendingWa] = useState<string | null>(null);
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
@@ -401,6 +369,38 @@ function ClinicalRecordsClientOnly() {
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
   });
+
+  // 🦷 रुग्णाच्या भूतकाळातील उपचारांचा रंगीत व्हिज्युअल इतिहास (सुरक्षित क्रमाने लोड)
+  const patientToothHistoryMap = useMemo(() => {
+    const map: Record<number, { type: "rct" | "extraction" | "crown" | "restoration"; label: string }> = {};
+    if (!selectedPatientId || typeof window === "undefined") return map;
+    try {
+      const rawWd = localStorage.getItem("clinic_workdone_data");
+      const list = rawWd ? JSON.parse(rawWd) : [];
+      if (Array.isArray(list)) {
+        list.forEach((w: any) => {
+          if (String(w.patientId) === String(selectedPatientId)) {
+            const toothNo = parseInt(String(w.toothNo || "").replace(/\D/g, ""), 10);
+            if (!isNaN(toothNo) && toothNo > 10) {
+              const text = String(w.procedureDone || "").toLowerCase();
+              if (text.includes("extract") || text.includes("removal") || text.includes("दात काढणे")) {
+                map[toothNo] = { type: "extraction", label: "Extracted" };
+              } else if (text.includes("rct") || text.includes("root canal") || text.includes("रूट कॅनाल")) {
+                map[toothNo] = { type: "rct", label: "RCT Done" };
+              } else if (text.includes("crown") || text.includes("cap") || text.includes("bridge") || text.includes("कॅप")) {
+                map[toothNo] = { type: "crown", label: "Crown / Cap" };
+              } else if (text.includes("restoration") || text.includes("filling") || text.includes("composite") || text.includes("gic")) {
+                map[toothNo] = { type: "restoration", label: "Restored" };
+              }
+            }
+          }
+        });
+      }
+    } catch (e) {
+      console.error("Tooth history parse error:", e);
+    }
+    return map;
+  }, [selectedPatientId]);
   const [currentEpisodeId, setCurrentEpisodeId] = useState<string | null>(() => getActiveEpisodeId());
 
   const [chiefComplaint, setChiefComplaint] = useState("");
