@@ -62,11 +62,44 @@ function PublicViewBillPage() {
         const actualBillNo = currentBill.bill_no || currentBill.billNo;
         const patId = currentBill.patient_id || currentBill.patientId;
 
+        // Patient madhun Age aani Gender shodhane
+        let patAge = currentBill.age || "";
+        let patGender = currentBill.gender || "";
+
+        if (!patAge || !patGender) {
+          try {
+            const { data: pData } = await supabase
+              .from("patients")
+              .select("age, gender")
+              .or(`id.eq.${patId},registration_id.eq.${currentBill.registration_id || currentBill.registrationId}`)
+              .maybeSingle();
+
+            if (pData) {
+              patAge = pData.age;
+              patGender = pData.gender;
+            } else {
+              const rawPts = localStorage.getItem("clinic_patients_data");
+              const localPts = rawPts ? JSON.parse(rawPts) : [];
+              const matchedPt = localPts.find(
+                (p: any) => String(p.id) === String(patId) || p.registrationId === (currentBill.registration_id || currentBill.registrationId)
+              );
+              if (matchedPt) {
+                patAge = matchedPt.age;
+                patGender = matchedPt.gender;
+              }
+            }
+          } catch (e) {
+            console.error("Error fetching patient age/gender:", e);
+          }
+        }
+
         setBill({
           id: currentBill.id,
           billNo: actualBillNo,
           patientName: currentBill.patient_name || currentBill.patientName,
           registrationId: currentBill.registration_id || currentBill.registrationId,
+          age: patAge,
+          gender: patGender,
           date: currentBill.date,
           consultationFee: currentBill.consultation_fee ?? currentBill.consultationFee,
           iopaFee: currentBill.iopa_fee ?? currentBill.iopaFee,
@@ -203,6 +236,8 @@ function PublicViewBillPage() {
             patient={{
               name: bill.patientName,
               registrationId: bill.registrationId,
+              age: bill.age,
+              gender: bill.gender,
             }}
             issueDate={bill.date}
           />
