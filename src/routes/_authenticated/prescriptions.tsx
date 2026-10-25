@@ -2185,67 +2185,69 @@ export function PrescriptionsPage() {
                 </div>
               </div>
 
-              {/* General Advice & Unified Recall with 1-Click Advice Chips in empty space */}
-              <div className="flex flex-col md:flex-row gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              {/* 🎯 पुनर्रचित संतुलित लेआउट: वर Advice + Recall आणि खाली संपूर्ण आडवी 1-Click Chips पट्टी */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3.5">
                 
-                {/* डावी बाजू: General / Special Advice Textarea */}
-                <div className="flex-1 space-y-2">
-                  <div className="flex items-center justify-between">
+                {/* १. वरचा भाग: डावीकडे टेक्स्ट एरिया आणि उजवीकडे कॉम्पॅक्ट रिकॉल */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-start">
+                  
+                  {/* डावी बाजू (8 Cols): General / Special Advice Textarea */}
+                  <div className="md:col-span-8 space-y-1.5">
                     <label className="block font-bold text-slate-800 uppercase text-[10px] tracking-wider">
                       General / Special Advice
                     </label>
-                  </div>
-                  <textarea
-                    rows={4}
-                    placeholder="e.g. Drink plenty of water, soft diet for 3 days, do not spit vigorously..."
-                    value={specialInstructions}
-                    onChange={(e) => setSpecialInstructions(e.target.value)}
-                    className="w-full min-h-[95px] rounded-xl border border-slate-300 bg-white p-3 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all text-xs"
-                  />
-                </div>
-
-                {/* उजवी बाजू: Unified Recall Input + खालील जागेत 1-Click Advice Tabs */}
-                <div className="w-full md:w-80 space-y-2.5 flex flex-col justify-start border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1.5">
-                      <CalendarCheck className="size-4 text-indigo-600" />
-                      <label className="font-bold text-slate-800 uppercase text-[10px] tracking-wider">
-                        Recall / Review
-                      </label>
-                    </div>
-                    {specificRecallDate && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSpecificRecallDate("");
-                          setRecallPeriodPreset("1 Week");
-                        }}
-                        className="text-[10px] text-rose-600 font-bold hover:underline cursor-pointer"
-                        title="Reset Date"
-                      >
-                        Reset Date
-                      </button>
-                    )}
+                    <textarea
+                      rows={3}
+                      placeholder="उदा. Soft diet for 3 days, warm saline rinses, complete full antibiotic course..."
+                      value={specialInstructions}
+                      onChange={(e) => setSpecialInstructions(e.target.value)}
+                      className="w-full min-h-[72px] rounded-xl border border-slate-300 bg-white p-2.5 outline-none focus:border-blue-600 font-medium text-slate-900 shadow-2xs resize-none transition-all text-xs"
+                    />
                   </div>
 
-                  {/* 🎯 जागा वाचवणारा सिंगल इनपुट बार: ड्रॉपडाऊन (3 Days, 5 Days, 1 Wk, 2 Wks, 1 Mo, 6 Mos) + कार्यक्षम कॅलेंडर आयकॉन */}
-                  <div className="relative flex items-center rounded-xl border border-slate-300 bg-white shadow-2xs hover:border-indigo-400 transition-all focus-within:ring-2 focus-within:ring-indigo-100 focus-within:border-indigo-600">
-                    {specificRecallDate ? (
-                      <div className="flex-1 pl-3 pr-8 py-2 text-xs font-mono font-bold text-indigo-700 truncate">
-                        📅 {(() => {
-                          const parts = specificRecallDate.split("-");
-                          return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : specificRecallDate;
-                        })()}
+                  {/* उजवी बाजू (4 Cols): Recall / Review + Dropdown & Integrated Calendar Icon */}
+                  <div className="md:col-span-4 space-y-1.5 border-t md:border-t-0 md:border-l border-slate-200 pt-2 md:pt-0 md:pl-3.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <CalendarCheck className="size-4 text-indigo-600" />
+                        <label className="font-bold text-slate-800 uppercase text-[10px] tracking-wider">
+                          Recall / Review
+                        </label>
                       </div>
-                    ) : (
+                      {specificRecallDate && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSpecificRecallDate("");
+                            setRecallPeriodPreset("1 Week");
+                          }}
+                          className="text-[10px] text-rose-600 font-bold hover:underline cursor-pointer"
+                        >
+                          Reset Date
+                        </button>
+                      )}
+                    </div>
+
+                    {/* कायम दिसणारा ड्रॉपडाऊन + उजव्या कोपऱ्यातील थेट क्लिक होणारा कॅलेंडर आयकॉन */}
+                    <div className="relative flex items-center rounded-xl border border-slate-300 bg-white shadow-2xs hover:border-indigo-400 transition-all focus-within:ring-2 focus-within:ring-indigo-100">
                       <select
-                        value={recallPeriodPreset}
+                        value={specificRecallDate ? "custom" : recallPeriodPreset}
                         onChange={(e) => {
-                          setRecallPeriodPreset(e.target.value);
+                          const val = e.target.value;
+                          if (val === "custom") return;
+                          setRecallPeriodPreset(val);
                           setSpecificRecallDate("");
                         }}
-                        className="flex-1 bg-transparent pl-3 pr-8 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer appearance-none"
+                        className="w-full bg-transparent pl-3 pr-9 py-2 text-xs font-bold text-slate-800 outline-none cursor-pointer appearance-none"
                       >
+                        {specificRecallDate && (
+                          <option value="custom">
+                            📅 {(() => {
+                              const parts = specificRecallDate.split("-");
+                              return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : specificRecallDate;
+                            })()}
+                          </option>
+                        )}
                         <option value="3 Days">3 Days</option>
                         <option value="5 Days">5 Days</option>
                         <option value="1 Week">1 Week (7 Days)</option>
@@ -2254,70 +2256,85 @@ export function PrescriptionsPage() {
                         <option value="6 Months">6 Months</option>
                         <option value="No strict recall">No strict recall</option>
                       </select>
-                    )}
 
-                    {/* कार्यरत कॅलेंडर आयकॉन (क्लिक केल्यावर तारीख निवडता येईल) */}
-                    <div className="absolute right-2.5 flex items-center" title="कॅलेंडर उघडून अचूक तारीख निवडा">
-                      <Calendar className="size-4 text-indigo-600 pointer-events-none" />
-                      <input
-                        type="date"
-                        min={new Date().toISOString().split("T")[0]}
-                        value={specificRecallDate}
-                        onChange={(e) => {
-                          setSpecificRecallDate(e.target.value);
-                          if (e.target.value) {
-                            setRecallPeriodPreset(e.target.value);
-                          }
-                        }}
-                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                      />
-                    </div>
-                  </div>
-
-                  {/* पुढील व्हिजिट प्रिव्ह्यू (DD/MM/YYYY फॉरमॅट) */}
-                  <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-1.5 text-[10px] font-medium text-indigo-900 space-y-0.5 shadow-2xs">
-                    <span className="text-[9px] font-bold text-indigo-600 uppercase block">Target Review Date:</span>
-                    <strong className="font-mono text-slate-900 block font-bold text-[11px]">
-                      {(() => {
-                        const target = specificRecallDate ? specificRecallDate : calculateTargetRecallDate();
-                        if (!target || target === "No strict recall") return "No strict recall";
-                        const parts = target.split("-");
-                        return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : target;
-                      })()}
-                    </strong>
-                  </div>
-
-                  {/* ⚡ रिकाम्या जागेत आणलेले 1-क्लिक डेंटल ॲडव्हाइस चिप्स */}
-                  <div className="space-y-1 pt-1">
-                    <span className="text-[9px] font-extrabold uppercase tracking-wider text-slate-500 block">
-                      + 1-Click Advice Add:
-                    </span>
-                    <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto pr-1">
-                      {[
-                        "Soft & cool diet for 3 days",
-                        "Warm saline rinses after 24 hrs (3-4 times daily)",
-                        "Do not spit or use straw",
-                        "Take medicines strictly after food",
-                        "Apply ice pack externally",
-                        "Avoid hard, spicy foods",
-                        "Maintain clean oral hygiene",
-                      ].map((tip) => (
-                        <button
-                          key={tip}
-                          type="button"
-                          onClick={() => {
-                            setSpecialInstructions((prev) =>
-                              prev ? (prev.includes(tip) ? prev : `${prev}, ${tip}`) : tip
-                            );
+                      {/* उजव्या कोपऱ्यात नेहमी कार्यरत असणारा कॅलेंडर आयकॉन */}
+                      <div className="absolute right-2.5 flex items-center" title="कॅलेंडर उघडून विशिष्ट तारीख निवडा">
+                        <Calendar className="size-4 text-indigo-600 pointer-events-none" />
+                        <input
+                          type="date"
+                          min={new Date().toISOString().split("T")[0]}
+                          value={specificRecallDate}
+                          onChange={(e) => {
+                            const chosen = e.target.value;
+                            setSpecificRecallDate(chosen);
+                            if (chosen) {
+                              setRecallPeriodPreset(chosen);
+                            }
                           }}
-                          className="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-[9.5px] font-semibold text-slate-700 transition cursor-pointer shadow-2xs"
-                        >
-                          + {tip}
-                        </button>
-                      ))}
+                          className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Target Review Date प्रिव्ह्यू (DD/MM/YYYY) */}
+                    <div className="flex items-center justify-between rounded-lg bg-indigo-50/70 border border-indigo-100 px-2.5 py-1 text-[10px] text-indigo-950 font-medium shadow-2xs">
+                      <span className="font-bold text-indigo-700">Target Date:</span>
+                      <span className="font-mono font-bold text-slate-900">
+                        {(() => {
+                          if (specificRecallDate) {
+                            const p = specificRecallDate.split("-");
+                            return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : specificRecallDate;
+                          }
+                          const target = calculateTargetRecallDate();
+                          if (!target || target === "No strict recall") return "No strict recall";
+                          const parts = target.split("-");
+                          return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : target;
+                        })()}
+                      </span>
                     </div>
                   </div>
 
+                </div>
+
+                {/* २. खालचा भाग: संपूर्ण हॉरिजॉन्टल रुंदीमध्ये पसरलेले 1-Click Advice Tabs (No Empty Space) */}
+                <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                      ⚡ 1-Click Quick Advice Add (क्लिक करताच सूचना आपोआप जोडली जाईल):
+                    </span>
+                    <span className="text-[9.5px] text-indigo-600 font-bold">Standard Dental Instructions</span>
+                  </div>
+                  
+                  {/* सर्व महत्वाच्या टॅब्स एकाच आडव्या ग्रिड/फ्लेक्समध्ये */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "Soft & cool diet for 3 days",
+                      "Warm saline rinses after 24 hrs (3-4 times daily)",
+                      "Do not spit, rinse vigorously or use straw",
+                      "Take all medicines strictly after food",
+                      "Ice pack application externally (10 mins on / 5 mins off)",
+                      "Avoid hot, spicy, hard foods and direct biting",
+                      "Do not touch extraction/surgical site with tongue or finger",
+                      "Rinse mouth gently with Chlorhexidine mouthwash after 30 mins of brushing",
+                      "Drink plenty of water & stay well hydrated",
+                      "Complete the full antibiotic course without skipping",
+                      "Avoid tobacco, smoking, and betel nut completely",
+                      "In case of unexpected bleeding or swelling, contact clinic immediately",
+                    ].map((tip) => (
+                      <button
+                        key={tip}
+                        type="button"
+                        onClick={() => {
+                          setSpecialInstructions((prev) =>
+                            prev ? (prev.includes(tip) ? prev : `${prev}, ${tip}`) : tip
+                          );
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-[10px] font-semibold text-slate-700 transition cursor-pointer shadow-2xs active:scale-95"
+                      >
+                        + {tip}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
               </div>
