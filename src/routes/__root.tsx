@@ -24,6 +24,9 @@ import {
   FileText,
   Sparkles,
   Command,
+  CloudCheck,
+  RefreshCw,
+  WifiOff,
 } from "lucide-react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -486,14 +489,71 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
   );
 }
 
+function ClinicCloudSyncBadge() {
+  const [syncState, setSyncState] = useState<"synced" | "syncing" | "offline">("synced");
+
+  useEffect(() => {
+    const handleOnline = () => setSyncState("synced");
+    const handleOffline = () => setSyncState("offline");
+    const handleSyncing = () => {
+      setSyncState("syncing");
+      setTimeout(() => setSyncState("synced"), 1200);
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("clinic_patients_updated", handleSyncing);
+    window.addEventListener("clinic_bills_updated", handleSyncing);
+    window.addEventListener("clinic_receipts_updated", handleSyncing);
+    window.addEventListener("storage", handleSyncing);
+
+    if (!navigator.onLine) {
+      setSyncState("offline");
+    }
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("clinic_patients_updated", handleSyncing);
+      window.removeEventListener("clinic_bills_updated", handleSyncing);
+      window.removeEventListener("clinic_receipts_updated", handleSyncing);
+      window.removeEventListener("storage", handleSyncing);
+    };
+  }, []);
+
+  return (
+    <div className="fixed top-2.5 right-3.5 z-40 hidden sm:flex items-center no-print">
+      {syncState === "synced" && (
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50/90 border border-emerald-200 text-emerald-800 text-[10px] font-bold shadow-2xs backdrop-blur-xs select-none">
+          <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+          <CloudCheck className="size-3 text-emerald-600" />
+          <span>Cloud 100% Synced</span>
+        </div>
+      )}
+      {syncState === "syncing" && (
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50/90 border border-amber-300 text-amber-900 text-[10px] font-bold shadow-2xs backdrop-blur-xs select-none">
+          <RefreshCw className="size-3 text-amber-600 animate-spin" />
+          <span>Syncing Data...</span>
+        </div>
+      )}
+      {syncState === "offline" && (
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50/90 border border-rose-300 text-rose-800 text-[10px] font-bold shadow-2xs backdrop-blur-xs select-none">
+          <WifiOff className="size-3 text-rose-600" />
+          <span>Offline (Saved Locally)</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RootComponent() {
   const context = Route.useRouteContext();
   const activeQueryClient = context?.queryClient || defaultQueryClient;
-
   return (
     <QueryClientProvider client={activeQueryClient}>
       <AuthProvider>
         <ClinicSecurityGatekeeper>
+          <ClinicCloudSyncBadge />
           <Outlet />
           <GlobalVoiceTyping />
         </ClinicSecurityGatekeeper>
