@@ -246,19 +246,24 @@ export function PublicViewRxPage() {
             </div>
           )}
 
-          {/* स्वाक्षऱ्या: नावांच्या बरोबर मध्यभागी (Center Aligned) */}
+          {/* स्वाक्षऱ्या: नावांच्या बरोबर मध्यभागी व पूर्ण दृश्यमान */}
           <div className="pt-2 border-t-2 border-slate-300 mt-4 page-break-avoid space-y-3">
             <div className="grid grid-cols-2 gap-8 items-end">
               
-              {/* १. डॉ. ऋषिकेश घुले */}
+              {/* १. डॉ. ऋषिकेश घुले (डावी स्वाक्षरी) */}
               <div className="text-left space-y-1">
-                <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
-                  <div className="h-16 w-32 overflow-hidden relative flex items-center justify-center">
+                <div className="w-48 border-b border-slate-400 pb-1">
+                  <div className="h-16 w-full overflow-hidden flex items-center justify-center">
                     <img
                       src="/ClinicLogo/DoctorSignature.png"
                       alt="Dr. Hrishikesh Ghule Signature"
-                      className="absolute top-0 h-16 w-[360px] max-w-none object-contain"
-                      style={{ left: "0px" }}
+                      className="h-16 w-auto max-w-none"
+                      style={{
+                        objectFit: "cover",
+                        objectPosition: "left 45%",
+                        width: "280px",
+                        height: "64px",
+                      }}
                     />
                   </div>
                 </div>
@@ -275,15 +280,20 @@ export function PublicViewRxPage() {
                 </div>
               </div>
 
-              {/* २. डॉ. अश्विनी शेप घुले */}
+              {/* २. डॉ. अश्विनी शेप घुले (उजवी स्वाक्षरी) */}
               <div className="text-right space-y-1 flex flex-col items-end">
-                <div className="w-52 border-b border-slate-400 pb-1 flex justify-center">
-                  <div className="h-16 w-32 overflow-hidden relative flex items-center justify-center">
+                <div className="w-48 border-b border-slate-400 pb-1 flex justify-end">
+                  <div className="h-16 w-full overflow-hidden flex items-center justify-center">
                     <img
                       src="/ClinicLogo/DoctorSignature.png"
                       alt="Dr. Ashwini Shep Ghule Signature"
-                      className="absolute top-0 h-16 w-[360px] max-w-none object-contain"
-                      style={{ right: "0px" }}
+                      className="h-16 w-auto max-w-none"
+                      style={{
+                        objectFit: "cover",
+                        objectPosition: "right 45%",
+                        width: "280px",
+                        height: "64px",
+                      }}
                     />
                   </div>
                 </div>
