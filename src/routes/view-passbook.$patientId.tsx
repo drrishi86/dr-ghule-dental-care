@@ -18,9 +18,18 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
-// 🔓 १००% पब्लिक राऊट - रुग्णासाठी लॉगिन पासवर्डची गरज नाही
+// 🔓 १००% पब्लिक राऊट - ऑथेंटिकेशन गार्ड बायपास (कोणताही पासवर्ड न मागता थेट ओपन होईल)
 export const Route = createFileRoute("/view-passbook/$patientId")({
-  beforeLoad: () => ({}),
+  beforeLoad: () => {
+    // क्लिनिक ऑथेंटिकेशन चेक्स पूर्णपणे बायपास करणे
+    return {};
+  },
+  // ऑथेंटिकेशन एरर किंवा रिडायरेक्ट रोखण्यासाठी
+  errorComponent: ({ error }) => (
+    <div className="p-8 text-center text-xs text-slate-500 font-sans">
+      पासबुक लोड करताना त्रुटी आली. कृपया लिंक पुन्हा तपासा.
+    </div>
+  ),
   component: PublicViewPassbookPage,
 });
 
