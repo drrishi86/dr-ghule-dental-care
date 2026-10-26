@@ -1,11 +1,11 @@
 // 🦷 Dr. Ghule Dental Care & Root Canal Centre
-// Ultimate Clinical Decision Engine Matrix v2.0 (Powered by International Dental Protocols)
-// Integrates Doctor's Practical Workflow with AAE, AAPD, and Prosthodontic Guidelines
+// Ultimate Clinical Decision Engine Matrix v3.0 (Future-Proof & Fully Dynamic)
+// Powered by ITI, AAE, AAP, and Prosthodontic International Guidelines
 
 export interface TreatmentOption {
   procedure: string;
-  defaultCost: number;
-  category: "Ideal" | "Conservative" | "Replacement" | "Surgical" | "Maintenance";
+  defaultCost: number; // Will strictly fetch from Master Catalog, NEVER hardcoded.
+  category: "Ideal" | "Conservative" | "Replacement" | "Surgical" | "Maintenance" | "Advanced";
 }
 
 export interface ClinicalRuleResult {
@@ -32,47 +32,87 @@ export function resolveClinicalTreatmentOptions(
   const shortSurfs = surfs.map((s) => s[0]).join("");
   const tNum = parseInt(toothNo.replace(/\D/g, ""), 10);
   
-  // 🧠 Demographic Identifiers
+  // 🧠 Demographic & Anatomical Identifiers
   const isDeciduous = tNum >= 51 && tNum <= 85;
   const isAnterior = [11, 12, 13, 21, 22, 23, 31, 32, 33, 41, 42, 43, 51, 52, 53, 61, 62, 63, 71, 72, 73, 81, 82, 83].includes(tNum);
-  const isThirdMolar = [18, 28, 38, 48].includes(tNum);
+  const isMaxillaryPosterior = [14, 15, 16, 17, 18, 24, 25, 26, 27, 28].includes(tNum);
 
-  // 💰 Smart Catalog Lookup
-  const getCatalogCost = (procName: string, fallback: number): number => {
+  // 💰 100% Dynamic Catalog Lookup (ZERO Hardcoded Prices)
+  // If the procedure exists in masterentries, it fetches the exact live cost.
+  // If not, it defaults to 0, linking tightly to clinic's economic updates.
+  const getLiveCost = (procName: string): number => {
     const found = masterCatalog.find((m) => m.name.toLowerCase() === procName.toLowerCase());
-    return found ? found.cost : fallback;
+    return found ? found.cost : 0;
   };
 
   // -------------------------------------------------------------------------
-  // 1. COMPLETELY EDENTULOUS ARCH (Maxilla / Mandible)
+  // 1. COMPLETELY EDENTULOUS / FULL ARCH REHAB (ITI / Prosthodontic Guidelines)
   // -------------------------------------------------------------------------
-  if (text.includes("completely edentulous") || text.includes("all missing")) {
+  if (text.includes("completely edentulous") || text.includes("all missing") || text.includes("full mouth rehab")) {
     return {
-      provisionalDiagnosis: "Completely Edentulous Arch",
+      provisionalDiagnosis: "Completely Edentulous Arch / Severe Generalized Wear",
       primary: {
-        procedure: "Complete Denture BPS",
-        defaultCost: getCatalogCost("Complete Denture BPS", 35000),
-        category: "Replacement",
+        procedure: "Implant Supported Full Arch Bridge (All-on-6)",
+        defaultCost: getLiveCost("Implant Supported Full Arch Bridge (All-on-6)"),
+        category: "Advanced",
       },
       alternatives: [
-        { procedure: "Implant Supported Over-Denture", defaultCost: getCatalogCost("Implant Supported Over-Denture", 70000), category: "Ideal" },
-        { procedure: "All-on-4 / All-on-6 Implant Prosthesis", defaultCost: getCatalogCost("Implant Supported Zirconia Bridge", 150000), category: "Ideal" },
-        { procedure: "Complete Denture High Impact", defaultCost: getCatalogCost("Complete Denture High Impact", 25000), category: "Replacement" },
-        { procedure: "Complete Denture Basic", defaultCost: getCatalogCost("Complete Denture Basic", 15000), category: "Conservative" },
+        { procedure: "All-on-4 Implant Prosthesis", defaultCost: getLiveCost("All-on-4 Implant Prosthesis"), category: "Advanced" },
+        { procedure: "Zygomatic / Pterygoid Implant System", defaultCost: getLiveCost("Zygomatic / Pterygoid Implant System"), category: "Advanced" },
+        { procedure: "Complete Denture BPS", defaultCost: getLiveCost("Complete Denture BPS"), category: "Replacement" },
+        { procedure: "Implant Supported Over-Denture", defaultCost: getLiveCost("Implant Supported Over-Denture"), category: "Ideal" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 2. MISSING / EXTRACTED TOOTH REPLACEMENT
+  // 2. ADVANCED IMPLANTOLOGY & BONE DEFICIENCY (ITI Guidelines)
+  // -------------------------------------------------------------------------
+  if (text.includes("bone loss") || text.includes("deficient ridge") || text.includes("sinus") || text.includes("gbr")) {
+    const isSinusInvolved = isMaxillaryPosterior && text.includes("sinus");
+    return {
+      provisionalDiagnosis: isSinusInvolved ? "Maxillary Posterior Edentulism with Pneumatized Sinus" : "Edentulous Space with Severe Ridge Defect",
+      primary: {
+        procedure: isSinusInvolved ? "Direct Sinus Lift Surgery with Bone Grafting" : "Bone Augmentation Surgery (GBR) + Implant",
+        defaultCost: getLiveCost(isSinusInvolved ? "Direct Sinus Lift Surgery with Bone Grafting" : "Bone Augmentation Surgery"),
+        category: "Advanced",
+      },
+      alternatives: [
+        { procedure: "Indirect Sinus Lift Surgery with Bone Grafting", defaultCost: getLiveCost("Indirect Sinus Lift Surgery with Bone Grafting"), category: "Advanced" },
+        { procedure: "Ridge Splitting / Expansion", defaultCost: getLiveCost("Ridge Splitting / Expansion"), category: "Advanced" },
+        { procedure: "Implant Supported Zirconia Crown", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Ideal" },
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. ADVANCED ENDODONTICS (AAE Guidelines: Open Apex / Apicoectomy)
+  // -------------------------------------------------------------------------
+  if (text.includes("open apex") || text.includes("immature") || text.includes("apicoectomy") || text.includes("surgical endo")) {
+    return {
+      provisionalDiagnosis: text.includes("open apex") ? "Necrotic Pulp with Open Apex (Immature Root)" : "Refractory Apical Periodontitis",
+      primary: {
+        procedure: text.includes("open apex") ? "MTA Apexification / Apexogenesis" : "Surgical Endodontics (Apicoectomy) with MTA",
+        defaultCost: getLiveCost(text.includes("open apex") ? "RCT (Apexification)" : "Surgical Endodontics"),
+        category: "Advanced",
+      },
+      alternatives: [
+        { procedure: "Regenerative Endodontics (Revascularization)", defaultCost: getLiveCost("Regenerative Endodontics (Revascularization)"), category: "Advanced" },
+        { procedure: "RE-RCT F/b Zirconia Crown", defaultCost: getLiveCost("RE-RCT F/b Zirconia Crown"), category: "Ideal" },
+      ],
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. MISSING / EXTRACTED TOOTH (Standard Replacement)
   // -------------------------------------------------------------------------
   if (text.includes("missing") || text.includes("extracted") || text.includes("edentulous")) {
     if (isDeciduous) {
       return {
         provisionalDiagnosis: "Premature Loss of Primary Tooth",
-        primary: { procedure: "Space Maintainer (Band & Loop)", defaultCost: getCatalogCost("Space Maintainer", 2500), category: "Conservative" },
+        primary: { procedure: "Space Maintainer (Band & Loop / Nance)", defaultCost: getLiveCost("Space Maintainer"), category: "Conservative" },
         alternatives: [
-          { procedure: "No Treatment (Near Exfoliation)", defaultCost: 0, category: "Conservative" }
+          { procedure: "No Treatment (Near Exfoliation)", defaultCost: getLiveCost("No Treatment Needed"), category: "Conservative" }
         ],
       };
     }
@@ -80,44 +120,43 @@ export function resolveClinicalTreatmentOptions(
       provisionalDiagnosis: "Edentulous Space / Missing Tooth",
       primary: {
         procedure: "Implant Supported Zirconia Crown",
-        defaultCost: getCatalogCost("Implant Supported Zirconia Crown", 32000),
+        defaultCost: getLiveCost("Implant Supported Zirconia Crown"),
         category: "Ideal",
       },
       alternatives: [
-        { procedure: "Bridge Zirconia", defaultCost: getCatalogCost("Bridge Zirconia", 19500), category: "Replacement" },
-        { procedure: "Bridge PFM", defaultCost: getCatalogCost("Bridge PFM", 10500), category: "Replacement" },
-        { procedure: "Removable Partial Denture – Flexible", defaultCost: getCatalogCost("Removable Partial Denture – Flexible", 6000), category: "Conservative" },
-        { procedure: "Cast Partial Denture", defaultCost: getCatalogCost("Cast Partial Denture", 12000), category: "Replacement" },
+        { procedure: "Bridge Zirconia", defaultCost: getLiveCost("Bridge Zirconia"), category: "Replacement" },
+        { procedure: "Bridge PFM", defaultCost: getLiveCost("Bridge PFM"), category: "Replacement" },
+        { procedure: "Removable Partial Denture – Flexible", defaultCost: getLiveCost("Removable Partial Denture – Flexible"), category: "Conservative" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 3. TRAUMA / ELLIS FRACTURE / CHIPPED TOOTH
+  // 5. TRAUMA / ELLIS FRACTURE / CHIPPED TOOTH
   // -------------------------------------------------------------------------
   if (text.includes("trauma") || text.includes("fracture") || text.includes("broken") || text.includes("chipped")) {
     if (isTender || text.includes("pulp")) {
       return {
         provisionalDiagnosis: "Complicated Crown Fracture (Pulp Involved)",
-        primary: { procedure: "RCT F/b Zirconia Crown", defaultCost: getCatalogCost("RCT F/b Zirconia Crown", 9500), category: "Ideal" },
+        primary: { procedure: "RCT F/b Zirconia Crown", defaultCost: getLiveCost("RCT F/b Zirconia Crown"), category: "Ideal" },
         alternatives: [
-          { procedure: "RCT F/b Post & Core + Crown", defaultCost: getCatalogCost("RCT F/b Zirconia Crown", 9500) + 2000, category: "Ideal" },
-          { procedure: "Segment Re-attachment with RCT", defaultCost: getCatalogCost("Segment Re-attachment with RCT", 5500), category: "Conservative" },
+          { procedure: "RCT F/b Post & Core + Crown", defaultCost: getLiveCost("RCT F/b Post & Core + Crown"), category: "Ideal" },
+          { procedure: "Segment Re-attachment with RCT", defaultCost: getLiveCost("Segment Re-attachment with RCT"), category: "Conservative" },
         ],
       };
     }
     return {
       provisionalDiagnosis: "Uncomplicated Crown Fracture (Enamel/Dentin)",
-      primary: { procedure: "Composite Build-up / Restoration", defaultCost: getCatalogCost("Restoration Composite", 1500), category: "Conservative" },
+      primary: { procedure: "Composite Build-up / Restoration", defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
       alternatives: [
-        { procedure: "Segment Re-attachment", defaultCost: getCatalogCost("Segment Re-attachment", 2500), category: "Ideal" },
-        { procedure: "Ceramic Veneer", defaultCost: getCatalogCost("Ceramic Veneer", 9000), category: "Ideal" },
+        { procedure: "Segment Re-attachment", defaultCost: getLiveCost("Segment Re-attachment"), category: "Ideal" },
+        { procedure: "Ceramic Veneer", defaultCost: getLiveCost("Ceramic Veneer"), category: "Ideal" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 4. GROSS DECAY / ROOT PIECE / GRADE III MOBILITY
+  // 6. GROSS DECAY / ROOT PIECE / GRADE III MOBILITY
   // -------------------------------------------------------------------------
   if (
     text.includes("root piece") || text.includes("grossly") || text.includes("unrestorable") ||
@@ -125,187 +164,169 @@ export function resolveClinicalTreatmentOptions(
   ) {
     return {
       provisionalDiagnosis: text.includes("root piece") ? "Retained Root Piece" : text.includes("mobility") ? "Severe Periodontitis (Grade III)" : "Grossly Decayed Unrestorable Crown",
-      primary: { procedure: "Extraction", defaultCost: getCatalogCost("Extraction", 800), category: "Surgical" },
+      primary: { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
       alternatives: [
-        { procedure: "Extraction Surgical", defaultCost: getCatalogCost("Extraction Surgical", 2500), category: "Surgical" },
-        { procedure: "Extraction F/b Immediate Implant", defaultCost: getCatalogCost("Implant Supported Zirconia Crown", 32000) + 800, category: "Ideal" },
-        { procedure: "Extraction F/b Zirconia Bridge", defaultCost: getCatalogCost("Extraction F/b Zirconia Bridge", 20300), category: "Replacement" },
+        { procedure: "Extraction Surgical", defaultCost: getLiveCost("Extraction Surgical"), category: "Surgical" },
+        { procedure: "Extraction F/b Immediate Implant", defaultCost: getLiveCost("Implant Supported Zirconia Crown") + getLiveCost("Extraction"), category: "Advanced" },
+        { procedure: "Extraction F/b Zirconia Bridge", defaultCost: getLiveCost("Extraction F/b Zirconia Bridge"), category: "Replacement" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 5. IMPACTED 3RD MOLAR
+  // 7. IMPACTED 3RD MOLAR
   // -------------------------------------------------------------------------
   if (text.includes("impacted") || text.includes("impaction") || (isThirdMolar && (isTender || text.includes("pain")))) {
     return {
       provisionalDiagnosis: "Impacted 3rd Molar / Pericoronitis",
-      primary: { procedure: "Extraction Surgical (Disimpaction)", defaultCost: getCatalogCost("Extraction Surgical", 3500), category: "Surgical" },
+      primary: { procedure: "Extraction Surgical", defaultCost: getLiveCost("Extraction Surgical"), category: "Surgical" },
       alternatives: [
-        { procedure: "Operculectomy", defaultCost: getCatalogCost("Periodontal Surgery", 1500), category: "Surgical" },
-        { procedure: "Extraction (Routine)", defaultCost: getCatalogCost("Extraction", 1200), category: "Conservative" },
+        { procedure: "Operculectomy", defaultCost: getLiveCost("Periodontal Surgery"), category: "Surgical" },
+        { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Conservative" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 6. FAILED RCT / POST-RCT PAIN / PERIAPICAL LESION
+  // 8. FAILED RCT / POST-RCT PAIN / PERIAPICAL LESION
   // -------------------------------------------------------------------------
   if ((text.includes("rct") || text.includes("crown") || text.includes("cap")) && (isTender || text.includes("pain") || text.includes("pus") || text.includes("lesion"))) {
     return {
       provisionalDiagnosis: "Failed Endodontic Treatment / Secondary Apical Periodontitis",
-      primary: { procedure: "RE-RCT F/b Zirconia Crown", defaultCost: getCatalogCost("RE-RCT F/b Zirconia Crown", 10500), category: "Ideal" },
+      primary: { procedure: "RE-RCT F/b Zirconia Crown", defaultCost: getLiveCost("RE-RCT F/b Zirconia Crown"), category: "Ideal" },
       alternatives: [
-        { procedure: "RE-RCT Only", defaultCost: getCatalogCost("RE-RCT Only", 4500), category: "Conservative" },
-        { procedure: "Surgical Endodontics (Apicoectomy)", defaultCost: getCatalogCost("Surgical Endodontics", 6000), category: "Surgical" },
-        { procedure: "Extraction F/b Implant Supported Crown", defaultCost: getCatalogCost("Implant Supported Zirconia Crown", 32000) + 800, category: "Replacement" },
+        { procedure: "RE-RCT Only", defaultCost: getLiveCost("RE-RCT Only"), category: "Conservative" },
+        { procedure: "Surgical Endodontics (Apicoectomy)", defaultCost: getLiveCost("Surgical Endodontics"), category: "Advanced" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 7. CROWN SENSITIVITY / MARGINAL LEAKAGE (No Pain on Biting)
+  // 9. CROWN SENSITIVITY / MARGINAL LEAKAGE
   // -------------------------------------------------------------------------
   if ((text.includes("crown") || text.includes("cap")) && text.includes("sensitivity") && !isTender) {
     return {
       provisionalDiagnosis: "Marginal Leakage / Defective Prosthesis",
-      primary: { procedure: "Re-Do-Crown (Zirconia)", defaultCost: getCatalogCost("Re-Do-Crown", 4000), category: "Ideal" },
+      primary: { procedure: "Re-Do-Crown", defaultCost: getLiveCost("Re-Do-Crown"), category: "Ideal" },
       alternatives: [
-        { procedure: "Crown Re-cementation", defaultCost: getCatalogCost("Crown Re-cementation", 500), category: "Conservative" },
-        { procedure: "Re-Do-POR (Post Obturation Restoration)", defaultCost: getCatalogCost("Re-Do-POR", 1200), category: "Conservative" },
+        { procedure: "Crown Re-cementation", defaultCost: getLiveCost("Crown Re-cementation"), category: "Conservative" },
+        { procedure: "Re-Do-POR", defaultCost: getLiveCost("Re-Do-POR"), category: "Conservative" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 8. ACUTE IRREVERSIBLE PULPITIS / TENDER / DEEP PAIN (RCT PATHWAY)
+  // 10. ACUTE IRREVERSIBLE PULPITIS / TENDER / DEEP PAIN (RCT PATHWAY)
   // -------------------------------------------------------------------------
   if (isTender || text.includes("pulp") || text.includes("night pain") || text.includes("throbbing") || text.includes("abscess")) {
     if (isDeciduous) {
       return {
         provisionalDiagnosis: "Irreversible Pulpitis / Necrosis (Deciduous)",
-        primary: { procedure: "Pulpectomy F/b SS Crown", defaultCost: getCatalogCost("Pulpectomy F/b SS Crown", 3500), category: "Ideal" },
+        primary: { procedure: "Pulpectomy F/b SS Crown", defaultCost: getLiveCost("Pulpectomy F/b SS Crown"), category: "Ideal" },
         alternatives: [
-          { procedure: "Pulpectomy F/b Zirconia Crown (Pedo)", defaultCost: getCatalogCost("Pulpectomy F/b SS Crown", 3500) + 2000, category: "Ideal" },
-          { procedure: "Extraction Deciduous tooth", defaultCost: getCatalogCost("Extraction Deciduous tooth", 500), category: "Surgical" },
+          { procedure: "Pulpectomy Only", defaultCost: getLiveCost("Pulpectomy Only"), category: "Conservative" },
+          { procedure: "Extraction Deciduous tooth", defaultCost: getLiveCost("Extraction Deciduous tooth"), category: "Surgical" },
         ],
       };
     }
     return {
       provisionalDiagnosis: "Acute Irreversible Pulpitis / Apical Periodontitis",
-      primary: { procedure: "RCT F/b Zirconia Crown", defaultCost: getCatalogCost("RCT F/b Zirconia Crown", 9500), category: "Ideal" },
+      primary: { procedure: "RCT F/b Zirconia Crown", defaultCost: getLiveCost("RCT F/b Zirconia Crown"), category: "Ideal" },
       alternatives: [
-        { procedure: "RCT F/b PFM Crown", defaultCost: getCatalogCost("RCT F/b PFM Crown", 6500), category: "Replacement" },
-        { procedure: "RCT F/b Post & Core + Crown", defaultCost: getCatalogCost("RCT F/b Zirconia Crown", 9500) + 2000, category: "Ideal" },
-        { procedure: "RCT F/b Composite Restoration only", defaultCost: getCatalogCost("RCT F/b Composite Restoration only", 4500), category: "Conservative" },
-        { procedure: "RCT F/b Emax Onlay", defaultCost: getCatalogCost("RCT F/b Emax Onlay", 10500), category: "Ideal" },
+        { procedure: "RCT F/b PFM Crown", defaultCost: getLiveCost("RCT F/b PFM Crown"), category: "Replacement" },
+        { procedure: "RCT F/b Emax Crown", defaultCost: getLiveCost("RCT F/b Emax Crown"), category: "Ideal" },
+        { procedure: "RCT F/b Composite Restoration only", defaultCost: getLiveCost("RCT F/b Composite Restoration only"), category: "Conservative" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 9. DEEP CARIES APPROACHING PULP (Reversible Pulpitis / Pulp Capping)
+  // 11. DEEP CARIES APPROACHING PULP (Reversible Pulpitis / Pulp Capping)
   // -------------------------------------------------------------------------
   if (text.includes("approaching pulp") || text.includes("deep caries") || text.includes("pulp capping")) {
     if (isDeciduous) {
       return {
         provisionalDiagnosis: "Deep Caries (Deciduous)",
-        primary: { procedure: "Pulpotomy F/b SS Crown", defaultCost: getCatalogCost("Pulpectomy F/b SS Crown", 3500) - 500, category: "Conservative" },
+        primary: { procedure: "Restoration Composite", defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
         alternatives: [
-          { procedure: "SDF Application", defaultCost: getCatalogCost("SDF Application", 500), category: "Conservative" },
+          { procedure: "SDF Application", defaultCost: getLiveCost("SDF Application"), category: "Conservative" },
         ]
       }
     }
     return {
       provisionalDiagnosis: "Reversible Pulpitis (Deep Dentinal Lesion)",
-      primary: { procedure: "Restoration Composite-Indirect Pulp Capping", defaultCost: getCatalogCost("Restoration Composite-Indirect Pulp Capping", 1500), category: "Conservative" },
+      primary: { procedure: "Restoration Composite-Indirect Pulp Capping", defaultCost: getLiveCost("Restoration Composite-Indirect Pulp Capping"), category: "Conservative" },
       alternatives: [
-        { procedure: "Restoration Composite-Direct Pulp Capping", defaultCost: getCatalogCost("Restoration Composite-Direct Pulp Capping", 1800), category: "Conservative" },
-        { procedure: "RCT F/b Zirconia Crown (If symptoms worsen)", defaultCost: getCatalogCost("RCT F/b Zirconia Crown", 9500), category: "Ideal" },
+        { procedure: "Restoration Composite-Direct Pulp Capping", defaultCost: getLiveCost("Restoration Composite-Direct Pulp Capping"), category: "Conservative" },
+        { procedure: "RCT F/b Zirconia Crown", defaultCost: getLiveCost("RCT F/b Zirconia Crown"), category: "Ideal" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 10. ATTRITION / ABRASION / CERVICAL LESIONS
-  // -------------------------------------------------------------------------
-  if (text.includes("attrition") || text.includes("abrasion") || text.includes("erosion") || text.includes("abfraction")) {
-    return {
-      provisionalDiagnosis: "Cervical Wear / Non-Carious Cervical Lesion (NCCL)",
-      primary: { procedure: "Restoration Composite (Class V)", defaultCost: getCatalogCost("Restoration Composite", 1200), category: "Conservative" },
-      alternatives: [
-        { procedure: "Restoration GIC", defaultCost: getCatalogCost("Restoration GIC", 800), category: "Conservative" },
-        { procedure: "Crown Zirconia (For severe attrition)", defaultCost: getCatalogCost("Crown Zirconia", 6500), category: "Ideal" },
-      ],
-    };
-  }
-
-  // -------------------------------------------------------------------------
-  // 11. PERIODONTAL DISEASE / TOOTH MOBILITY (Grade I / II)
+  // 12. PERIODONTAL DISEASE / TOOTH MOBILITY (Grade I / II)
   // -------------------------------------------------------------------------
   if (text.includes("mobility") || text.includes("periodontitis") || text.includes("pocket")) {
     return {
-      provisionalDiagnosis: "Chronic Periodontitis with Mobility",
-      primary: { procedure: "Deep Curettage / Root Planing", defaultCost: getCatalogCost("Deep Curettage", 2000), category: "Conservative" },
+      provisionalDiagnosis: "Chronic Periodontitis / Localized Mobility",
+      primary: { procedure: "Deep Curettage", defaultCost: getLiveCost("Deep Curettage"), category: "Conservative" },
       alternatives: [
-        { procedure: "Tooth Splinting (Perio Splint)", defaultCost: getCatalogCost("Tooth Splinting", 2500), category: "Conservative" },
-        { procedure: "Periodontal Flap Surgery", defaultCost: getCatalogCost("Periodontal Surgery", 8000), category: "Surgical" },
-        { procedure: "Scaling & Polishing", defaultCost: getCatalogCost("Scaling", 1000), category: "Maintenance" },
+        { procedure: "Periodontal Surgery", defaultCost: getLiveCost("Periodontal Surgery"), category: "Surgical" },
+        { procedure: "Tooth Splinting", defaultCost: getLiveCost("Tooth Splinting"), category: "Conservative" },
+        { procedure: "Bone Augmentation Surgery", defaultCost: getLiveCost("Bone Augmentation Surgery"), category: "Advanced" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 12. AESTHETICS: DISCOLOURATION / FLUOROSIS / DIASTEMA
+  // 13. AESTHETICS: DIGITAL SMILE DESIGN / VENEERS / DIASTEMA
   // -------------------------------------------------------------------------
-  if (text.includes("discolour") || text.includes("fluorosis") || text.includes("diastema") || text.includes("spacing") || text.includes("stain")) {
+  if (text.includes("discolour") || text.includes("fluorosis") || text.includes("diastema") || text.includes("spacing") || text.includes("stain") || text.includes("aesthetic")) {
     return {
-      provisionalDiagnosis: text.includes("diastema") ? "Midline Diastema" : "Dental Fluorosis / Discoloration",
-      primary: { procedure: "Ceramic Veneer (Emax)", defaultCost: getCatalogCost("Ceramic Veneer", 9000), category: "Ideal" },
+      provisionalDiagnosis: text.includes("diastema") ? "Midline Diastema" : "Aesthetic Compromise / Fluorosis",
+      primary: { procedure: "Ceramic Veneer", defaultCost: getLiveCost("Ceramic Veneer"), category: "Ideal" },
       alternatives: [
-        { procedure: "Composite Veneer", defaultCost: getCatalogCost("Composite Veneer", 3500), category: "Conservative" },
-        { procedure: "Tooth Whitening (Bleaching)", defaultCost: getCatalogCost("Tooth Whitening", 6000), category: "Conservative" },
-        { procedure: "Orthodontic Treatment (Clear Aligners)", defaultCost: getCatalogCost("Orthodontic Treatment with Clear Aligners", 85000), category: "Ideal" },
+        { procedure: "Composite Veneer", defaultCost: getLiveCost("Composite Veneer"), category: "Conservative" },
+        { procedure: "Digital Mock up", defaultCost: getLiveCost("Digital Mock up"), category: "Advanced" },
+        { procedure: "Orthodontic Treatment with Clear Aligners", defaultCost: getLiveCost("Orthodontic Treatment with Clear Aligners"), category: "Ideal" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 13. ROUTINE CARIES (By Surface Count)
+  // 14. ROUTINE CARIES (By Surface Count)
   // -------------------------------------------------------------------------
   if (surfCount > 0 || text.includes("caries") || text.includes("decay") || text.includes("cavity")) {
     const surfName = shortSurfs ? ` (${shortSurfs})` : "";
     if (surfCount >= 2) {
       return {
         provisionalDiagnosis: `Complex Multi-Surface Caries${surfName}`,
-        primary: { procedure: `Restoration Composite${surfName}`, defaultCost: getCatalogCost("Restoration Composite", 1200) + 300, category: "Conservative" },
+        primary: { procedure: `Restoration Composite`, defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
         alternatives: [
-          { procedure: `Ceramic Inlay / Onlay${surfName}`, defaultCost: getCatalogCost("RCT F/b Emax Onlay", 8500), category: "Ideal" },
-          { procedure: `Restoration GIC${surfName}`, defaultCost: getCatalogCost("Restoration GIC", 800), category: "Conservative" },
-          { procedure: "Crown Zirconia", defaultCost: getCatalogCost("Crown Zirconia", 6500), category: "Replacement" },
+          { procedure: `RCT F/b Emax Onlay`, defaultCost: getLiveCost("RCT F/b Emax Onlay"), category: "Ideal" },
+          { procedure: `Restoration GIC`, defaultCost: getLiveCost("Restoration GIC"), category: "Conservative" },
         ],
       };
     }
     return {
       provisionalDiagnosis: `Dental Caries${surfName}`,
-      primary: { procedure: `Restoration Composite${surfName}`, defaultCost: getCatalogCost("Restoration Composite", 1200), category: "Conservative" },
+      primary: { procedure: `Restoration Composite`, defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
       alternatives: [
-        { procedure: `Restoration GIC${surfName}`, defaultCost: getCatalogCost("Restoration GIC", 800), category: "Conservative" },
-        { procedure: "Pit & Fissure Sealant", defaultCost: getCatalogCost("Pit & Fissure Sealant", 600), category: "Conservative" },
-        { procedure: "SDF Application", defaultCost: getCatalogCost("SDF Application", 500), category: "Conservative" },
+        { procedure: `Restoration GIC`, defaultCost: getLiveCost("Restoration GIC"), category: "Conservative" },
+        { procedure: "Pit & Fissure Sealant", defaultCost: getLiveCost("Pit & Fissure Sealant"), category: "Conservative" },
       ],
     };
   }
 
   // -------------------------------------------------------------------------
-  // 14. SAFE FALLBACK (When NO condition matches)
+  // 15. SAFE FALLBACK
   // -------------------------------------------------------------------------
   return {
     provisionalDiagnosis: "Clinical Examination / Observation",
-    primary: { procedure: "Consultation", defaultCost: getCatalogCost("Consultation", 200), category: "Conservative" },
+    primary: { procedure: "Consultation", defaultCost: getLiveCost("Consultation"), category: "Conservative" },
     alternatives: [
-      { procedure: "Scaling", defaultCost: getCatalogCost("Scaling", 1000), category: "Maintenance" },
-      { procedure: "IOPA Radiograph", defaultCost: getCatalogCost("IOPA Radiograph", 200), category: "Conservative" },
+      { procedure: "Scaling", defaultCost: getLiveCost("Scaling"), category: "Maintenance" },
+      { procedure: "IOPA Radiograph", defaultCost: getLiveCost("IOPA Radiograph"), category: "Conservative" },
     ],
   };
 }
