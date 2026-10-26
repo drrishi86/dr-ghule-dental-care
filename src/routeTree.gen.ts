@@ -30,6 +30,7 @@ import { Route as AuthenticatedWorkdoneRouteImport } from './routes/_authenticat
 import { Route as ApiTranscribeRouteImport } from './routes/api/transcribe'
 import { Route as ViewBillBillIdRouteImport } from './routes/view-bill.$billId'
 import { Route as ViewDossierPatientIdRouteImport } from './routes/view-dossier.$patientId'
+import { Route as ViewPassbookPatientIdRouteImport } from './routes/view-passbook.$patientId'
 import { Route as ViewRxRxIdRouteImport } from './routes/view-rx.$rxId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -144,6 +145,11 @@ const ViewDossierPatientIdRoute = ViewDossierPatientIdRouteImport.update({
   path: '/view-dossier/$patientId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ViewPassbookPatientIdRoute = ViewPassbookPatientIdRouteImport.update({
+  id: '/view-passbook/$patientId',
+  path: '/view-passbook/$patientId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ViewRxRxIdRoute = ViewRxRxIdRouteImport.update({
   id: '/view-rx/$rxId',
   path: '/view-rx/$rxId',
@@ -171,6 +177,7 @@ export interface FileRoutesByFullPath {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/view-bill/$billId': typeof ViewBillBillIdRoute
   '/view-dossier/$patientId': typeof ViewDossierPatientIdRoute
+  '/view-passbook/$patientId': typeof ViewPassbookPatientIdRoute
   '/view-rx/$rxId': typeof ViewRxRxIdRoute
 }
 export interface FileRoutesByTo {
@@ -194,6 +201,7 @@ export interface FileRoutesByTo {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/view-bill/$billId': typeof ViewBillBillIdRoute
   '/view-dossier/$patientId': typeof ViewDossierPatientIdRoute
+  '/view-passbook/$patientId': typeof ViewPassbookPatientIdRoute
   '/view-rx/$rxId': typeof ViewRxRxIdRoute
 }
 export interface FileRoutesById {
@@ -219,6 +227,7 @@ export interface FileRoutesById {
   '/api/transcribe': typeof ApiTranscribeRoute
   '/view-bill/$billId': typeof ViewBillBillIdRoute
   '/view-dossier/$patientId': typeof ViewDossierPatientIdRoute
+  '/view-passbook/$patientId': typeof ViewPassbookPatientIdRoute
   '/view-rx/$rxId': typeof ViewRxRxIdRoute
 }
 export interface FileRouteTypes {
@@ -244,6 +253,7 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/view-bill/$billId'
     | '/view-dossier/$patientId'
+    | '/view-passbook/$patientId'
     | '/view-rx/$rxId'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -267,6 +277,7 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/view-bill/$billId'
     | '/view-dossier/$patientId'
+    | '/view-passbook/$patientId'
     | '/view-rx/$rxId'
   id:
     | '__root__'
@@ -291,6 +302,7 @@ export interface FileRouteTypes {
     | '/api/transcribe'
     | '/view-bill/$billId'
     | '/view-dossier/$patientId'
+    | '/view-passbook/$patientId'
     | '/view-rx/$rxId'
   fileRoutesById: FileRoutesById
 }
@@ -301,6 +313,7 @@ export interface RootRouteChildren {
   ApiTranscribeRoute: typeof ApiTranscribeRoute
   ViewBillBillIdRoute: typeof ViewBillBillIdRoute
   ViewDossierPatientIdRoute: typeof ViewDossierPatientIdRoute
+  ViewPassbookPatientIdRoute: typeof ViewPassbookPatientIdRoute
   ViewRxRxIdRoute: typeof ViewRxRxIdRoute
 }
 
@@ -453,6 +466,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ViewDossierPatientIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/view-passbook/$patientId': {
+      id: '/view-passbook/$patientId'
+      path: '/view-passbook/$patientId'
+      fullPath: '/view-passbook/$patientId'
+      preLoaderRoute: typeof ViewPassbookPatientIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/view-rx/$rxId': {
       id: '/view-rx/$rxId'
       path: '/view-rx/$rxId'
@@ -509,6 +529,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTranscribeRoute: ApiTranscribeRoute,
   ViewBillBillIdRoute: ViewBillBillIdRoute,
   ViewDossierPatientIdRoute: ViewDossierPatientIdRoute,
+  ViewPassbookPatientIdRoute: ViewPassbookPatientIdRoute,
   ViewRxRxIdRoute: ViewRxRxIdRoute,
 }
 export const routeTree = rootRouteImport

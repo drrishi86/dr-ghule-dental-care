@@ -817,105 +817,119 @@ export function PrescriptionsPage() {
     setMedCustomFields({ ...(med.customFields || {}) });
 
     // =========================================================================
-    // =========================================================================
-    // २. युनिव्हर्सल ऑटो-डोस इंजिन (Universal Dosing for ALL Types: Syrups, Tabs, Gels, Mouthwash)
+    // युनिव्हर्सल अचूक डोस इंजिन (कोणत्याही राउंडिंगशिवाय - थेट क्लिनिकल फॉर्म्युलेशन)
     // =========================================================================
     let finalAutoDosage = med.dosage || med.strength || "";
     const ptWeight = Number(activePatientWeight) || 0;
     const ptAge = Number(activePatient?.age) || 0;
 
-    // वारंवारतेनुसार दिवसाच्या डोसेसची मोजणी (OD, BD, TID, QID)
     let dosesPerDay = 2; // Default BD (1-0-1)
     if (assignedFreq.includes("1-1-1") || assignedFreq.toLowerCase().includes("tid")) dosesPerDay = 3;
     else if (assignedFreq.includes("1-1-1-1") || assignedFreq.toLowerCase().includes("qid")) dosesPerDay = 4;
     else if (assignedFreq === "1-0-0" || assignedFreq === "0-0-1" || assignedFreq === "0-1-0" || assignedFreq.toLowerCase().includes("od")) dosesPerDay = 1;
 
-    // A. माउथवॉश, गार्गल्स, टूथपेस्ट आणि जेल्ससाठी थेट अचूक युनिव्हर्सल डोस
+    // A. माउथवॉश, जेल्स आणि टूथपेस्ट
     if (assignedType === "Mouthwash" || medNameLower.includes("mouthwash") || medNameLower.includes("rinse")) {
       finalAutoDosage = ptAge < 6 ? "5 ml (Diluted)" : "10 ml (Undiluted)";
       if (!medInstructions) setMedInstructions("Rinse vigorously for 1 min, do not swallow");
-    } else if (assignedType === "Gel" || assignedType === "Paint" || medNameLower.includes("gel") || medNameLower.includes("hexigel") || medNameLower.includes("dologel")) {
+    } else if (assignedType === "Gel" || assignedType === "Paint") {
       finalAutoDosage = "Pea-sized amount";
       if (!medInstructions) setMedInstructions("Apply gently over affected gums with clean finger");
-    } else if (assignedType === "ToothPaste" || medNameLower.includes("paste") || medNameLower.includes("sensodent") || medNameLower.includes("thermokind")) {
+    } else if (assignedType === "ToothPaste") {
       finalAutoDosage = ptAge < 6 ? "Smear / Pea-sized" : "1 Strip (Regular)";
       if (!medInstructions) setMedInstructions("Brush gently twice daily for 2 mins");
     } 
-    // B. सिरप, ड्रॉप्स किंवा बालरुग्णांसाठी अचूक कॅल्क्युलेशन (Syrups & Suspensions)
+    // B. सिरप, ड्रॉप्स आणि १२ वर्षांखालील बालके (Exact Weight-Based Dose)
     else if (ptWeight > 0 && (assignedType === "Syrup" || assignedType === "Drops" || assignedType === "Suspension" || ptAge < 12)) {
-      if (med.calcDosePerKg && med.calcDosePerKg > 0) {
+      
+      // १. जर मास्टर फॉर्म्युलरीमध्ये mg/kg आणि concentration आधीच डिफाइन असेल
+      if (med.calcDosePerKg && med.calcDosePerKg > 0 && med.calcContentMg && med.calcVolumeMl) {
         const dailyMg = ptWeight * med.calcDosePerKg;
         const singleDoseMg = dailyMg / dosesPerDay;
-        if (med.calcContentMg && med.calcVolumeMl && (assignedType === "Syrup" || assignedType === "Drops" || assignedType === "Suspension")) {
-          const calculatedVolume = (singleDoseMg / med.calcContentMg) * med.calcVolumeMl;
-          finalAutoDosage = `${calculatedVolume.toFixed(1)} ml`;
-        } else {
-          finalAutoDosage = `${singleDoseMg.toFixed(1)} mg`;
-        }
-      } else {
-        // कोणत्याही राउंडिंगशिवाय थेट वजनानुसार अचूक मिलिलिटर (ml) गणना
-        // १. Amoxicillin (३५ mg/kg/day - divided doses)
-        if (medNameLower.includes("amoxicillin") && !medNameLower.includes("clav")) {
-          const dailyMg = ptWeight * 35;
-          const singleMg = dailyMg / dosesPerDay;
-          const exactMl = (singleMg / 125) * 5; // 125 mg / 5 ml
+        const calculatedVolume = (singleDoseMg / med.calcContentMg) * med.calcVolumeMl;
+        finalAutoDosage = `${calculatedVolume.toFixed(1)} ml`;
+      } 
+      // २. क्लिनिकल ब्रँड-स्पेसिफिक फॉर्म्युलेशन नियम (Instagram / IAP Standards)
+      else {
+        // Amoxicillin Plain (35 mg/kg/day TID)
+        if (medNameLower.includes("novamox") || (medNameLower.includes("amoxicillin") && !medNameLower.includes("clav"))) {
+          const strengthMg = medNameLower.includes("250") ? 250 : 125;
+          const singleDoseMg = (ptWeight * 35) / 3;
+          const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // २. Amoxicillin + Clavulanic Acid (Clavam / Augmentin - २५ ते ४० mg/kg/day, avg 30 mg/kg/day)
-        else if (medNameLower.includes("clavam") || medNameLower.includes("augmentin") || medNameLower.includes("amoxclav")) {
-          const dailyMg = ptWeight * 30;
-          const singleMg = dailyMg / dosesPerDay;
-          const strengthMg = medNameLower.includes("forte") ? 400 : 200; // Clavam Forte DS: 400mg/5ml, Normal DS: 200mg/5ml
-          const exactMl = (singleMg / strengthMg) * 5;
+        // Amoxicillin + Clav (Clavam / Augmentin - 30 mg/kg/day BD)
+        else if (medNameLower.includes("clavam") || medNameLower.includes("augmentin") || medNameLower.includes("moxikind")) {
+          const strengthMg = medNameLower.includes("forte") ? 400 : 200; // Forte: 400mg, Regular BID: 200mg
+          const singleDoseMg = (ptWeight * 30) / dosesPerDay;
+          const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // ३. Paracetamol (१५ mg/kg/dose)
-        else if (medNameLower.includes("paracetamol") || medNameLower.includes("crocin") || medNameLower.includes("calpol") || medNameLower.includes("pcm")) {
-          const singleMg = ptWeight * 15;
-          const strengthMg = medNameLower.includes("250") ? 250 : 120; // Calpol 250 vs 120
-          const exactMl = (singleMg / strengthMg) * 5;
+        // Paracetamol (15 mg/kg/dose QID/TDS)
+        else if (medNameLower.includes("calpol") || medNameLower.includes("crocin") || medNameLower.includes("paracetamol") || medNameLower.includes("dolo")) {
+          const singleDoseMg = ptWeight * 15;
+          if (assignedType === "Drops" || medNameLower.includes("drops")) {
+            const exactMl = singleDoseMg / 100; // 100 mg / 1 ml drops
+            finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+          } else {
+            const strengthMg = medNameLower.includes("250") ? 250 : 120;
+            const exactMl = (singleDoseMg / strengthMg) * 5;
+            finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+          }
+        }
+        // Mefenamic + PCM (Meftagesic-P: 50mg, Meftagesic DS: 100mg)
+        else if (medNameLower.includes("meftal") || medNameLower.includes("meftagesic")) {
+          const singleDoseMg = ptWeight * 8; // 8 mg/kg Mefenamic component
+          const strengthMg = medNameLower.includes("ds") ? 100 : 50;
+          const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // ४. Ibuprofen / Combiflam (१० mg/kg/dose)
-        else if (medNameLower.includes("ibuprofen") || medNameLower.includes("combiflam") || medNameLower.includes("ibugesic")) {
-          const singleMg = ptWeight * 10;
-          const exactMl = (singleMg / 100) * 5; // 100 mg / 5 ml
+        // Ibuprofen + PCM (Ibugesic Plus / Combiflam - 10 mg/kg/dose Ibuprofen)
+        else if (medNameLower.includes("ibugesic") || medNameLower.includes("combiflam") || medNameLower.includes("ibuprofen")) {
+          const singleDoseMg = ptWeight * 10;
+          const exactMl = (singleDoseMg / 100) * 5; // 100 mg / 5 ml
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // ५. Metronidazole (Flagyl - २५ mg/kg/day)
-        else if (medNameLower.includes("metronidazole") || medNameLower.includes("flagyl")) {
-          const dailyMg = ptWeight * 25;
-          const singleMg = dailyMg / dosesPerDay;
-          const exactMl = (singleMg / 200) * 5; // 200 mg / 5 ml
+        // Cefixime (Zifi / Taxim-O - 8 mg/kg/day BD)
+        else if (medNameLower.includes("zifi") || medNameLower.includes("cefixime") || medNameLower.includes("taxim-o")) {
+          const singleDoseMg = (ptWeight * 8) / 2;
+          const strengthMg = medNameLower.includes("100") ? 100 : 50;
+          const exactMl = (singleDoseMg / strengthMg) * 5;
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // ६. Rantac / H2 Blocker Syrup (३ mg/kg/day)
+        // Metronidazole (Flagyl - 25 mg/kg/day TID)
+        else if (medNameLower.includes("flagyl") || medNameLower.includes("metrogyl") || medNameLower.includes("metronidazole")) {
+          const singleDoseMg = (ptWeight * 25) / 3;
+          const strengthMg = medNameLower.includes("100") ? 100 : 200;
+          const exactMl = (singleDoseMg / strengthMg) * 5;
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // Cetirizine (Cetzine / Alerid - 0.25 mg/kg/dose OD)
+        else if (medNameLower.includes("cetzine") || medNameLower.includes("cetirizine") || medNameLower.includes("alerid")) {
+          const singleDoseMg = ptWeight * 0.25;
+          const exactMl = (singleDoseMg / 5) * 5; // 5 mg / 5 ml
+          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
+        }
+        // Rantac (3 mg/kg/day BD)
         else if (medNameLower.includes("rantac") || medNameLower.includes("ranitidine")) {
-          const dailyMg = ptWeight * 3;
-          const singleMg = dailyMg / dosesPerDay;
-          const exactMl = (singleMg / 75) * 5; // 75 mg / 5 ml
+          const singleDoseMg = (ptWeight * 3) / 2;
+          const exactMl = (singleDoseMg / 75) * 5; // 75 mg / 5 ml
           finalAutoDosage = `${exactMl.toFixed(1)} ml`;
         }
-        // ७. Emanzin / Enzyme Anti-inflammatory Syrup
-        else if (medNameLower.includes("emanzin") || medNameLower.includes("chymoral")) {
-          const exactMl = ptAge < 6 ? 2.5 : 5.0;
-          finalAutoDosage = `${exactMl.toFixed(1)} ml`;
-        }
-        // इतर औषधे
+        // डीफॉल्ट सिरप कॅल्क्युलेशन
         else {
-          const calculatedVolume = (ptWeight * 15 / 250) * 5;
-          finalAutoDosage = `${calculatedVolume.toFixed(1)} ml`;
+          const defaultVolume = ((ptWeight * 10) / 100) * 5;
+          finalAutoDosage = `${defaultVolume.toFixed(1)} ml`;
         }
       }
     } 
-    // C. प्रौढ रुग्णांसाठी (Adults / > 12 yrs / > 40 kg) टॅब्लेट व कॅप्सूल
+    // C. प्रौढ रुग्णांसाठी गोळ्या व कॅप्सूल
     else if (assignedType === "Tablet" || assignedType === "Capsule") {
       if (!finalAutoDosage || finalAutoDosage === "Standard" || finalAutoDosage === "As directed") {
         finalAutoDosage = "1 Tab";
       }
     }
 
-    // ३. थेट सिंगल डोस बॉक्समध्ये झिरो-क्लिक ऑटो-फिल
     setMedDosage(finalAutoDosage);
   };
 
