@@ -872,7 +872,19 @@ function ClinicalRecordsClientOnly() {
     } else {
       const key = toothNo.toString();
       const existing = odontogramData[key];
+
       if (activeTooth === toothNo) {
+        // जर या दातावर काहीही नोंद केली नसेल, तर पूर्णपणे डी-सिलेक्ट करून डिलीट करणे
+        const hasSurfaces = existing?.cariousSurfaces && existing.cariousSurfaces.length > 0;
+        const hasNotes = Boolean(existing?.notes?.trim());
+        const isTender = Boolean(existing?.tender);
+
+        if (!hasSurfaces && !hasNotes && !isTender) {
+          const copy = { ...odontogramData };
+          delete copy[key];
+          setOdontogramData(copy);
+          broadcastChartedTeeth(copy);
+        }
         setActiveTooth(null);
       } else {
         if (!existing) {
@@ -1543,7 +1555,7 @@ function ClinicalRecordsClientOnly() {
       </div>
       {isFormOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-2 sm:p-4">
-          <div className="w-full max-w-7xl h-[92vh] max-h-[92vh] rounded-3xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
+          <div className="w-[98vw] max-w-[98vw] h-[94vh] max-h-[94vh] rounded-3xl bg-card shadow-2xl border border-border flex flex-col overflow-hidden text-xs font-sans">
             {isHistoricalReadOnly && (
               <div className="bg-amber-100 border-b border-amber-200 px-4 py-2.5 flex items-center justify-center gap-2 text-amber-900 shadow-inner shrink-0">
                 <Clock className="size-4 shrink-0" />
@@ -2262,29 +2274,29 @@ function ClinicalRecordsClientOnly() {
                         );
                       })()}
                     </div>
-                    {/* 🌟 COMBINED STATUS INDEX & 1-CLICK PAST WORK STAMP 🌟 */}
-                    <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-2 text-xs font-bold">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-slate-500 uppercase tracking-wider text-[10px] font-black">
-                          {activeTooth ? `सेट करा (#${activeTooth}):` : "स्टेटस इंडेक्स:"}
-                        </span>
-                      </div>
+                    {/* 🌟 RICH INTERACTIVE STATUS INDEX & 1-CLICK PAST/PRESENT WORK 🌟 */}
+                    <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-2 text-xs font-bold">
+                      <span className="text-slate-500 uppercase tracking-wider text-[10px] font-black shrink-0">
+                        {activeTooth ? `सेट करा (#${activeTooth}):` : "स्टेटस इंडेक्स:"}
+                      </span>
 
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+                        {/* 1. Dental Implant */}
                         <button
                           type="button"
-                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "RCT Done")}
-                          title={activeTooth ? `मार्क करा: #${activeTooth} RCT Done` : "RCT Done"}
+                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Implant Present")}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} Dental Implant` : "Dental Implant"}
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
-                            activeToothNotes.includes("RCT Done")
-                              ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
-                              : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                            activeToothNotes.includes("Implant")
+                              ? "bg-cyan-600 text-white border-cyan-700 shadow-xs"
+                              : "bg-white text-cyan-900 border-cyan-200 hover:bg-cyan-50"
                           }`}
                         >
-                          <span className="size-2.5 rounded-full bg-emerald-500 border border-emerald-600" />
-                          <span>RCT Done</span>
+                          <span className="size-2.5 rounded-full bg-cyan-500 border border-cyan-600" />
+                          <span>Implant</span>
                         </button>
 
+                        {/* 2. Crown / Cap */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Crown Present")}
@@ -2299,6 +2311,22 @@ function ClinicalRecordsClientOnly() {
                           <span>Crown / Cap</span>
                         </button>
 
+                        {/* 3. RCT Done */}
+                        <button
+                          type="button"
+                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "RCT Done")}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} RCT Done` : "RCT Done"}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
+                            activeToothNotes.includes("RCT Done")
+                              ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
+                              : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                          }`}
+                        >
+                          <span className="size-2.5 rounded-full bg-emerald-500 border border-emerald-600" />
+                          <span>RCT Done</span>
+                        </button>
+
+                        {/* 4. Restoration / Filling */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Restoration Present")}
@@ -2313,10 +2341,11 @@ function ClinicalRecordsClientOnly() {
                           <span>Restoration</span>
                         </button>
 
+                        {/* 5. Missing / Extracted */}
                         <button
                           type="button"
                           onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Extracted")}
-                          title={activeTooth ? `मार्क करा: #${activeTooth} Extracted` : "Extracted"}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} Missing / Extracted` : "Missing / Extracted"}
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
                             activeToothNotes.includes("Extracted")
                               ? "bg-slate-700 text-white border-slate-800 shadow-xs"
@@ -2324,16 +2353,42 @@ function ClinicalRecordsClientOnly() {
                           }`}
                         >
                           <span className="size-2.5 rounded-full bg-slate-400 border border-slate-500" />
-                          <span className="line-through">Extracted</span>
+                          <span className="line-through">Missing</span>
                         </button>
 
-                        <div className="h-4 w-px bg-slate-300 mx-1" />
+                        {/* 6. Impacted Tooth */}
+                        <button
+                          type="button"
+                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Impacted")}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} Impacted` : "Impacted"}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
+                            activeToothNotes.includes("Impacted")
+                              ? "bg-amber-600 text-white border-amber-700 shadow-xs"
+                              : "bg-white text-amber-900 border-amber-200 hover:bg-amber-50"
+                          }`}
+                        >
+                          <span className="size-2.5 rounded-full bg-amber-500 border border-amber-600" />
+                          <span>Impacted</span>
+                        </button>
 
-                        <div className="flex items-center gap-1 text-[11px] text-rose-800 font-bold">
-                          <span className="size-2 rounded-full bg-red-500 border border-red-600 animate-pulse" />
-                          <span>Tender</span>
-                        </div>
-                        <div className="flex items-center gap-1 text-[11px] text-indigo-900 font-bold">
+                        {/* 7. Grade Mobility */}
+                        <button
+                          type="button"
+                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Mobility")}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} Mobility` : "Mobility"}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
+                            activeToothNotes.includes("Mobility")
+                              ? "bg-rose-600 text-white border-rose-700 shadow-xs"
+                              : "bg-white text-rose-900 border-rose-200 hover:bg-rose-50"
+                          }`}
+                        >
+                          <span className="size-2.5 rounded-full bg-rose-500 border border-rose-600" />
+                          <span>Mobility</span>
+                        </button>
+
+                        <div className="h-4 w-px bg-slate-300 mx-0.5" />
+
+                        <div className="flex items-center gap-1 text-[11px] text-indigo-900 font-black">
                           <span className="size-2 rounded-full bg-indigo-600 border border-indigo-700" />
                           <span>Active</span>
                         </div>
