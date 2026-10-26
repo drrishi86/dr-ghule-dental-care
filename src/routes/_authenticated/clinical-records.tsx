@@ -2262,32 +2262,81 @@ function ClinicalRecordsClientOnly() {
                         );
                       })()}
                     </div>
-                    {/* 🎨 Compact Visual Color Index / Legend */}
-                    <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200 shadow-2xs flex-wrap gap-2 text-[10px] font-bold">
-                      <span className="text-slate-400 uppercase tracking-wider text-[9px]">Status Index:</span>
+                    {/* 🌟 COMBINED STATUS INDEX & 1-CLICK PAST WORK STAMP 🌟 */}
+                    <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-2xl border border-slate-200 shadow-2xs flex-wrap gap-2 text-xs font-bold">
                       <div className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-full bg-emerald-500 border border-emerald-600" />
-                        <span className="text-emerald-950 font-bold">RCT Done</span>
+                        <span className="text-slate-500 uppercase tracking-wider text-[10px] font-black">
+                          {activeTooth ? `सेट करा (#${activeTooth}):` : "स्टेटस इंडेक्स:"}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-full bg-purple-500 border border-purple-600" />
-                        <span className="text-purple-950 font-bold">Crown / Cap</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-full bg-blue-500 border border-blue-600" />
-                        <span className="text-blue-950 font-bold">Restoration</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-full bg-slate-400 border border-slate-500" />
-                        <span className="text-slate-600 line-through">Extracted</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-full bg-red-500 border border-red-600 animate-pulse" />
-                        <span className="text-rose-950 font-bold">Tender</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-full bg-indigo-600 border border-indigo-700" />
-                        <span className="text-indigo-950 font-bold">Active Charted</span>
+
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "RCT Done")}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} RCT Done` : "RCT Done"}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
+                            activeToothNotes.includes("RCT Done")
+                              ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
+                              : "bg-white text-emerald-900 border-emerald-200 hover:bg-emerald-50"
+                          }`}
+                        >
+                          <span className="size-2.5 rounded-full bg-emerald-500 border border-emerald-600" />
+                          <span>RCT Done</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Crown Present")}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} Crown / Cap` : "Crown / Cap"}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
+                            activeToothNotes.includes("Crown Present")
+                              ? "bg-purple-600 text-white border-purple-700 shadow-xs"
+                              : "bg-white text-purple-900 border-purple-200 hover:bg-purple-50"
+                          }`}
+                        >
+                          <span className="size-2.5 rounded-full bg-purple-500 border border-purple-600" />
+                          <span>Crown / Cap</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Restoration Present")}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} Restoration` : "Restoration"}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
+                            activeToothNotes.includes("Restoration Present")
+                              ? "bg-blue-600 text-white border-blue-700 shadow-xs"
+                              : "bg-white text-blue-900 border-blue-200 hover:bg-blue-50"
+                          }`}
+                        >
+                          <span className="size-2.5 rounded-full bg-blue-500 border border-blue-600" />
+                          <span>Restoration</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => activeTooth && handleAddConditionTagToTooth(activeTooth, "Extracted")}
+                          title={activeTooth ? `मार्क करा: #${activeTooth} Extracted` : "Extracted"}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-extrabold transition border cursor-pointer ${
+                            activeToothNotes.includes("Extracted")
+                              ? "bg-slate-700 text-white border-slate-800 shadow-xs"
+                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
+                          }`}
+                        >
+                          <span className="size-2.5 rounded-full bg-slate-400 border border-slate-500" />
+                          <span className="line-through">Extracted</span>
+                        </button>
+
+                        <div className="h-4 w-px bg-slate-300 mx-1" />
+
+                        <div className="flex items-center gap-1 text-[11px] text-rose-800 font-bold">
+                          <span className="size-2 rounded-full bg-red-500 border border-red-600 animate-pulse" />
+                          <span>Tender</span>
+                        </div>
+                        <div className="flex items-center gap-1 text-[11px] text-indigo-900 font-bold">
+                          <span className="size-2 rounded-full bg-indigo-600 border border-indigo-700" />
+                          <span>Active</span>
+                        </div>
                       </div>
                     </div>
 
@@ -2677,42 +2726,7 @@ function ClinicalRecordsClientOnly() {
                             Remove from Chart
                           </button>
                         </div>
-                        {/* ⚡ १-क्लिक पूर्वइतिहास मार्क करणे (Past Treatment History) */}
-                        <div className="bg-slate-100/80 p-3 rounded-xl border border-slate-200">
-                          <label className="block text-[10px] font-extrabold uppercase text-slate-600 tracking-wider mb-1.5">
-                            PAST EXISTING WORK:
-                          </label>
-                          <div className="flex flex-wrap gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleAddConditionTagToTooth(activeTooth, "RCT Done")}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 text-[10px] font-bold cursor-pointer"
-                            >
-                              🟢 RCT Done
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAddConditionTagToTooth(activeTooth, "Crown Present")}
-                              className="px-2.5 py-1 rounded-lg bg-purple-100 hover:bg-purple-200 text-purple-950 border border-purple-300 text-[10px] font-bold cursor-pointer"
-                            >
-                              🟣 Crown / Cap
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAddConditionTagToTooth(activeTooth, "Restoration Present")}
-                              className="px-2.5 py-1 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-950 border border-blue-300 text-[10px] font-bold cursor-pointer"
-                            >
-                              🔵 Restoration (Filling)
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleAddConditionTagToTooth(activeTooth, "Extracted")}
-                              className="px-2.5 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-300 text-[10px] font-bold cursor-pointer"
-                            >
-                              ⚪ Extracted / Missing
-                            </button>
-                          </div>
-                        </div>
+                        
 
                         <div>
                           <label className="block text-[11px] font-extrabold mb-2 uppercase text-slate-500 tracking-wider">Carious Surfaces Involved:</label>
