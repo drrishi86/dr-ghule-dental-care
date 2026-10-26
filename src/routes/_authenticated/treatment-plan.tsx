@@ -44,6 +44,7 @@ import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { ToothSelectorModal } from "@/components/ToothSelectorModal";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
+import { resolveClinicalTreatmentOptions } from "@/lib/clinicalDecisionRules";
 
 export const Route = createFileRoute("/_authenticated/treatment-plan")({
   component: TreatmentPlanWrapper,
@@ -395,7 +396,6 @@ function TreatmentPlanClientOnly() {
   }, [selectedPatientId, isModalOpen]);
 
   const populateRowsFromOdontogram = (patientId: string) => {
-    // 🦷 १. ताज्या ओडोन्टोग्राम ड्राफ्ट पेलोडमधून किंवा सेव्ह केलेल्या रेकॉर्डमधून डेटा मिळवणे
     let activeOdontData: Record<string, any> = {};
 
     try {
@@ -433,98 +433,15 @@ function TreatmentPlanClientOnly() {
       const generatedRows: LocalProcedureRow[] = [];
 
       chartedKeys.forEach((toothStr, idx) => {
-        const item = activeOdontData[toothStr];
-        const surfs: string[] = Array.isArray(item?.cariousSurfaces) ? item.cariousSurfaces : [];
-        const notes = (item?.notes || "").toLowerCase();
-        const isTender = Boolean(item?.tender);
-
-        let procName = "";
-        let procCost = 0;
-
-        // १. आरसीटी / रूट कॅनाल / पल्प इन्व्हॉल्व्हमेंट / टेंडर
-        if (isTender || notes.includes("rct") || notes.includes("pulp") || notes.includes("pain")) {
-          const match = proceduresMaster.find((p) => p.name.toLowerCase() === "rct f/b composite restoration only") ||
-            proceduresMaster.find((p) => p.name.toLowerCase().includes("rct only"));
-          if (match) {
-            procName = match.name;
-            procCost = match.cost;
-          } else {
-            procName = "RCT F/b Composite Restoration only";
-            procCost = 4500;
-          }
-        }
-        // २. कॅरियस पृष्ठभाग (MODBL Carious Surfaces)
-        else if (surfs.length > 0) {
-          const shortSurfs = surfs.map((s) => s[0]).join("");
-          if (surfs.length === 1) {
-            const match = proceduresMaster.find((p) => p.name.toLowerCase() === "restoration composite");
-            procName = match ? `${match.name} (${shortSurfs})` : `Restoration Composite (${shortSurfs})`;
-            procCost = match ? match.cost : 1200;
-          } else {
-            const match = proceduresMaster.find((p) => p.name.toLowerCase() === "restoration composite");
-            procName = `Complex Composite Restoration (${shortSurfs})`;
-            procCost = match ? match.cost + 300 : 1500;
-          }
-        }
-        // ३. इम्प्लांट (Implant)
-        else if (notes.includes("implant")) {
-          const match = proceduresMaster.find((p) => p.name.toLowerCase().includes("implant supported zirconia crown"));
-          if (match) {
-            procName = match.name;
-            procCost = match.cost;
-          } else {
-            procName = "Implant Supported Zirconia Crown";
-            procCost = 32000;
-          }
-        }
-        // ४. क्राऊन / कॅप (Crown / Cap)
-        else if (notes.includes("crown") || notes.includes("cap")) {
-          const match = proceduresMaster.find((p) => p.name.toLowerCase() === "crown zirconia");
-          if (match) {
-            procName = match.name;
-            procCost = match.cost;
-          } else {
-            procName = "Crown Zirconia";
-            procCost = 6500;
-          }
-        }
-        // ५. आधीच काढलेला / मिसिंग दात (Extracted / Missing -> Replacement Options)
-        else if (notes.includes("extracted") || notes.includes("missing")) {
-          const match = proceduresMaster.find((p) => p.name.toLowerCase().includes("implant supported zirconia crown")) ||
-            proceduresMaster.find((p) => p.name.toLowerCase().includes("implant supported pfm crown"));
-          if (match) {
-            procName = match.name;
-            procCost = match.cost;
-          } else {
-            procName = "Implant Supported Zirconia Crown";
-            procCost = 32000;
-          }
-        }
-        // ५.ब प्रत्यक्ष दात काढण्याची गरज (Grossly Decayed / Root Piece / Grade III Mobility)
-        else if (notes.includes("root piece") || notes.includes("grossly") || notes.includes("decayed")) {
-          const match = proceduresMaster.find((p) => p.name.toLowerCase() === "extraction");
-          if (match) {
-            procName = match.name;
-            procCost = match.cost;
-          } else {
-            procName = "Extraction";
-            procCost = 800;
-          }
-        }
-        // ६. इतर कोणतीही क्लिनिकल नोट असल्यास
-        else if (item?.notes?.trim()) {
-          procName = item.notes.trim();
-          procCost = 1000;
-        } else {
-          procName = "Clinical Restoration / Treatment";
-          procCost = 1200;
-        }
+        const toothFinding = activeOdontData[toothStr] || {};
+        // 🧠 कॉल क्लिनिकल डिसिजन इंजिन
+        const resolved = resolveClinicalTreatmentOptions(toothStr, toothFinding, proceduresMaster);
 
         generatedRows.push({
           id: `proc_${Date.now()}_${idx}`,
           toothNo: toothStr,
-          procedure: procName,
-          cost: procCost,
+          procedure: resolved.primary.procedure,
+          cost: resolved.primary.defaultCost,
         });
       });
 
@@ -1550,51 +1467,88 @@ function TreatmentPlanClientOnly() {
                                     ✕
                                   </button>
                                 )}
-                                {activeDropdownRowId === row.id && (
-                                  <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-1.5">
-                                    <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 text-[10px] text-slate-500 font-bold">
-                                      <span>Master Catalog:</span>
-                                      <button
-                                        type="button"
-                                        onMouseDown={(e) => {
-                                          e.preventDefault();
-                                          setActiveDropdownRowId(null);
-                                        }}
-                                        className="hover:text-slate-900 text-xs font-extrabold cursor-pointer"
-                                      >
-                                        ✕
-                                      </button>
-                                    </div>
-                                    {matchingProcedures.length === 0 ? (
-                                      <div
-                                        onMouseDown={(e) => {
-                                          e.preventDefault();
-                                          setActiveDropdownRowId(null);
-                                        }}
-                                        className="p-2.5 text-xs text-slate-500 italic cursor-pointer hover:bg-slate-50 rounded-xl"
-                                      >
-                                        Custom: &quot;{row.procedure}&quot; (Click to confirm)
-                                      </div>
-                                    ) : (
-                                      matchingProcedures.map((item) => (
-                                        <div
-                                          key={item.name}
-                                          onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            handleProcedureSelect(row.id, item);
-                                          }}
-                                          className="flex items-center justify-between p-2 rounded-xl hover:bg-blue-50 cursor-pointer text-xs transition-colors"
-                                        >
-                                          <span className="font-semibold text-slate-900">{item.name}</span>
-                                          <span className="font-mono font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
-                                            ₹{item.cost}
-                                          </span>
-                                        </div>
-                                      ))
-                                    )}
-                                  </div>
-                                )}
                               </div>
+
+                              {/* ⚡ १-क्लिक क्लिनिकल अल्टरनेटिव्ह स्विचर चिप्स ⚡ */}
+                              {row.toothNo && (() => {
+                                const resolved = resolveClinicalTreatmentOptions(row.toothNo, { notes: row.procedure }, proceduresMaster);
+                                const allOptions = [resolved.primary, ...resolved.alternatives].filter(
+                                  (opt, i, self) => self.findIndex(o => o.procedure.toLowerCase() === opt.procedure.toLowerCase()) === i
+                                );
+                                if (allOptions.length <= 1) return null;
+
+                                return (
+                                  <div className="flex items-center gap-1.5 flex-wrap pt-1.5">
+                                    <span className="text-[9px] font-bold text-slate-400 uppercase">पर्याय:</span>
+                                    {allOptions.map((opt) => {
+                                      const isCurrent = row.procedure.toLowerCase() === opt.procedure.toLowerCase();
+                                      return (
+                                        <button
+                                          key={opt.procedure}
+                                          type="button"
+                                          onClick={() => {
+                                            handleProcedureChange(row.id, opt.procedure);
+                                            handleCostChange(row.id, String(opt.defaultCost));
+                                          }}
+                                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition border cursor-pointer ${
+                                            isCurrent
+                                              ? "bg-blue-600 text-white border-blue-700 shadow-2xs"
+                                              : "bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200 hover:border-blue-300"
+                                          }`}
+                                        >
+                                          {opt.procedure} (₹{opt.defaultCost})
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                );
+                              })()}
+
+                              {/* Master Catalog Dropdown */}
+                              {activeDropdownRowId === row.id && (
+                                <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-1.5">
+                                  <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 text-[10px] text-slate-500 font-bold">
+                                    <span>Master Catalog:</span>
+                                    <button
+                                      type="button"
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        setActiveDropdownRowId(null);
+                                      }}
+                                      className="hover:text-slate-900 text-xs font-extrabold cursor-pointer"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                  {matchingProcedures.length === 0 ? (
+                                    <div
+                                      onMouseDown={(e) => {
+                                        e.preventDefault();
+                                        setActiveDropdownRowId(null);
+                                      }}
+                                      className="p-2.5 text-xs text-slate-500 italic cursor-pointer hover:bg-slate-50 rounded-xl"
+                                    >
+                                      Custom: &quot;{row.procedure}&quot; (Click to confirm)
+                                    </div>
+                                  ) : (
+                                    matchingProcedures.map((item) => (
+                                      <div
+                                        key={item.name}
+                                        onMouseDown={(e) => {
+                                          e.preventDefault();
+                                          handleProcedureSelect(row.id, item);
+                                        }}
+                                        className="flex items-center justify-between p-2 rounded-xl hover:bg-blue-50 cursor-pointer text-xs transition-colors"
+                                      >
+                                        <span className="font-semibold text-slate-900">{item.name}</span>
+                                        <span className="font-mono font-extrabold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100">
+                                          ₹{item.cost}
+                                        </span>
+                                      </div>
+                                    ))
+                                  )}
+                                </div>
+                              )}
                             </td>
                             <td className="p-3">
                               <input
@@ -1618,6 +1572,7 @@ function TreatmentPlanClientOnly() {
                               )}
                             </td>
                           </tr>
+                        
                         );
                       })}
                     </tbody>
