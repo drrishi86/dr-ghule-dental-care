@@ -2583,6 +2583,53 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </div>
                     )}
+                    {/* 🦷 सर्व चार्ट केलेल्या दातांची आडवी टॅब पट्टी */}
+                    {!isBatchMode && Object.keys(odontogramData).filter(
+                      (k) =>
+                        odontogramData[k]?.selected ||
+                        (odontogramData[k]?.cariousSurfaces && odontogramData[k].cariousSurfaces.length > 0) ||
+                        odontogramData[k]?.notes ||
+                        odontogramData[k]?.tender
+                    ).length > 0 && (
+                      <div className="flex items-center gap-2 overflow-x-auto p-2.5 bg-slate-50 border border-slate-200 rounded-2xl shadow-2xs">
+                        <span className="text-[11px] font-black text-slate-500 uppercase tracking-wider shrink-0 mr-1">
+                          नोंद केलेले दात:
+                        </span>
+                        {Object.keys(odontogramData)
+                          .filter(
+                            (k) =>
+                              odontogramData[k]?.selected ||
+                              (odontogramData[k]?.cariousSurfaces && odontogramData[k].cariousSurfaces.length > 0) ||
+                              odontogramData[k]?.notes ||
+                              odontogramData[k]?.tender
+                          )
+                          .sort((a, b) => parseInt(a, 10) - parseInt(b, 10))
+                          .map((toothStr) => {
+                            const tNum = parseInt(toothStr, 10);
+                            const isCurrent = activeTooth === tNum;
+                            const surfs = odontogramData[toothStr]?.cariousSurfaces || [];
+                            const surfStr = surfs.length > 0 ? ` (${surfs.map((s: string) => s[0]).join("")})` : "";
+                            return (
+                              <button
+                                key={toothStr}
+                                type="button"
+                                onClick={() => setActiveTooth(tNum)}
+                                className={`px-3 py-1.5 rounded-xl font-mono text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer shrink-0 border ${
+                                  isCurrent
+                                    ? "bg-blue-600 text-white border-blue-700 shadow-xs scale-105"
+                                    : "bg-white text-slate-700 border-slate-200 hover:border-blue-300 hover:bg-white"
+                                }`}
+                              >
+                                <span>#{toothStr}{surfStr}</span>
+                                {odontogramData[toothStr]?.tender && (
+                                  <span className="size-1.5 rounded-full bg-red-400 animate-ping" />
+                                )}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    )}
+
                     {!isBatchMode && activeTooth && (
                       <div className="rounded-2xl border border-indigo-200 bg-white p-5 space-y-4 shadow-md">
                         <div className="flex flex-wrap items-center justify-between border-b border-slate-100 pb-3 gap-2">
@@ -2633,7 +2680,7 @@ function ClinicalRecordsClientOnly() {
                         {/* ⚡ १-क्लिक पूर्वइतिहास मार्क करणे (Past Treatment History) */}
                         <div className="bg-slate-100/80 p-3 rounded-xl border border-slate-200">
                           <label className="block text-[10px] font-extrabold uppercase text-slate-600 tracking-wider mb-1.5">
-                            दातावर आधी झालेले उपचार (Past Existing Work):
+                            PAST EXISTING WORK:
                           </label>
                           <div className="flex flex-wrap gap-1.5">
                             <button
