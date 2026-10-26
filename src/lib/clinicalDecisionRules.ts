@@ -1,10 +1,10 @@
 // 🦷 Dr. Ghule Dental Care & Root Canal Centre
-// Ultimate Clinical Decision Engine Matrix v3.0 (Future-Proof & Fully Dynamic)
+// Ultimate Clinical Decision Engine Matrix v3.1
 // Powered by ITI, AAE, AAP, and Prosthodontic International Guidelines
 
 export interface TreatmentOption {
   procedure: string;
-  defaultCost: number; // Will strictly fetch from Master Catalog, NEVER hardcoded.
+  defaultCost: number;
   category: "Ideal" | "Conservative" | "Replacement" | "Surgical" | "Maintenance" | "Advanced";
 }
 
@@ -32,14 +32,13 @@ export function resolveClinicalTreatmentOptions(
   const shortSurfs = surfs.map((s) => s[0]).join("");
   const tNum = parseInt(toothNo.replace(/\D/g, ""), 10);
   
-  // 🧠 Demographic & Anatomical Identifiers
+  // 🧠 डेमोग्राफिक व ॲनाटॉमिकल व्हेरिएबल्स (अचूक व्याख्या)
   const isDeciduous = tNum >= 51 && tNum <= 85;
   const isAnterior = [11, 12, 13, 21, 22, 23, 31, 32, 33, 41, 42, 43, 51, 52, 53, 61, 62, 63, 71, 72, 73, 81, 82, 83].includes(tNum);
   const isMaxillaryPosterior = [14, 15, 16, 17, 18, 24, 25, 26, 27, 28].includes(tNum);
+  const isThirdMolar = [18, 28, 38, 48].includes(tNum);
 
-  // 💰 100% Dynamic Catalog Lookup (ZERO Hardcoded Prices)
-  // If the procedure exists in masterentries, it fetches the exact live cost.
-  // If not, it defaults to 0, linking tightly to clinic's economic updates.
+  // 💰 मास्टर कॅटलॉगमधून लाईव्ह फी फेच करणे (Zero Hardcoded Prices)
   const getLiveCost = (procName: string): number => {
     const found = masterCatalog.find((m) => m.name.toLowerCase() === procName.toLowerCase());
     return found ? found.cost : 0;
@@ -112,7 +111,7 @@ export function resolveClinicalTreatmentOptions(
         provisionalDiagnosis: "Premature Loss of Primary Tooth",
         primary: { procedure: "Space Maintainer (Band & Loop / Nance)", defaultCost: getLiveCost("Space Maintainer"), category: "Conservative" },
         alternatives: [
-          { procedure: "No Treatment (Near Exfoliation)", defaultCost: getLiveCost("No Treatment Needed"), category: "Conservative" }
+          { procedure: "No Treatment Needed", defaultCost: getLiveCost("No Treatment Needed"), category: "Conservative" }
         ],
       };
     }
@@ -140,7 +139,7 @@ export function resolveClinicalTreatmentOptions(
         provisionalDiagnosis: "Complicated Crown Fracture (Pulp Involved)",
         primary: { procedure: "RCT F/b Zirconia Crown", defaultCost: getLiveCost("RCT F/b Zirconia Crown"), category: "Ideal" },
         alternatives: [
-          { procedure: "RCT F/b Post & Core + Crown", defaultCost: getLiveCost("RCT F/b Post & Core + Crown"), category: "Ideal" },
+          { procedure: "RCT F/b Post & Core + Crown", defaultCost: getLiveCost("RCT F/b Zirconia Crown"), category: "Ideal" },
           { procedure: "Segment Re-attachment with RCT", defaultCost: getLiveCost("Segment Re-attachment with RCT"), category: "Conservative" },
         ],
       };
@@ -167,7 +166,7 @@ export function resolveClinicalTreatmentOptions(
       primary: { procedure: "Extraction", defaultCost: getLiveCost("Extraction"), category: "Surgical" },
       alternatives: [
         { procedure: "Extraction Surgical", defaultCost: getLiveCost("Extraction Surgical"), category: "Surgical" },
-        { procedure: "Extraction F/b Immediate Implant", defaultCost: getLiveCost("Implant Supported Zirconia Crown") + getLiveCost("Extraction"), category: "Advanced" },
+        { procedure: "Extraction F/b Immediate Implant", defaultCost: getLiveCost("Implant Supported Zirconia Crown"), category: "Advanced" },
         { procedure: "Extraction F/b Zirconia Bridge", defaultCost: getLiveCost("Extraction F/b Zirconia Bridge"), category: "Replacement" },
       ],
     };
@@ -251,7 +250,7 @@ export function resolveClinicalTreatmentOptions(
         alternatives: [
           { procedure: "SDF Application", defaultCost: getLiveCost("SDF Application"), category: "Conservative" },
         ]
-      }
+      };
     }
     return {
       provisionalDiagnosis: "Reversible Pulpitis (Deep Dentinal Lesion)",
@@ -301,18 +300,18 @@ export function resolveClinicalTreatmentOptions(
     if (surfCount >= 2) {
       return {
         provisionalDiagnosis: `Complex Multi-Surface Caries${surfName}`,
-        primary: { procedure: `Restoration Composite`, defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
+        primary: { procedure: "Restoration Composite", defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
         alternatives: [
-          { procedure: `RCT F/b Emax Onlay`, defaultCost: getLiveCost("RCT F/b Emax Onlay"), category: "Ideal" },
-          { procedure: `Restoration GIC`, defaultCost: getLiveCost("Restoration GIC"), category: "Conservative" },
+          { procedure: "RCT F/b Emax Onlay", defaultCost: getLiveCost("RCT F/b Emax Onlay"), category: "Ideal" },
+          { procedure: "Restoration GIC", defaultCost: getLiveCost("Restoration GIC"), category: "Conservative" },
         ],
       };
     }
     return {
       provisionalDiagnosis: `Dental Caries${surfName}`,
-      primary: { procedure: `Restoration Composite`, defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
+      primary: { procedure: "Restoration Composite", defaultCost: getLiveCost("Restoration Composite"), category: "Conservative" },
       alternatives: [
-        { procedure: `Restoration GIC`, defaultCost: getLiveCost("Restoration GIC"), category: "Conservative" },
+        { procedure: "Restoration GIC", defaultCost: getLiveCost("Restoration GIC"), category: "Conservative" },
         { procedure: "Pit & Fissure Sealant", defaultCost: getLiveCost("Pit & Fissure Sealant"), category: "Conservative" },
       ],
     };
