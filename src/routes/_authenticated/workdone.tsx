@@ -1824,6 +1824,31 @@ function WorkdoneClientOnly() {
                         </td>
                         <td className="px-5 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const allPts = Array.isArray(safePts) ? safePts : [];
+                                const targetKey = String(record.patientId || record.registrationId || "").trim();
+                                const recName = String(pat?.name || record.patientName || "").trim().toLowerCase();
+                                let matchedPat = allPts.find(
+                                  (p) => String(p.id).trim() === targetKey || 
+                                         String(p.registrationId || "").trim() === targetKey
+                                );
+                                if (!matchedPat && recName) {
+                                  matchedPat = allPts.find((p) => (p.name || "").trim().toLowerCase() === recName);
+                                }
+                                if (matchedPat) {
+                                  directLaunchClinicWhatsApp(matchedPat, "digital_passbook");
+                                } else {
+                                  alert("रुग्णाचा प्रोफाइल डेटा सापडला नाही.");
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-[10.5px] font-extrabold shadow-2xs transition cursor-pointer"
+                              title="उपचारानंतर रुग्णाला त्यांचे अपडेटेड डिजिटल पासबुक WhatsApp वर पाठवा"
+                            >
+                              <FileText className="size-3 text-blue-600" />
+                              <span>Passbook</span>
+                            </button>
                             <ActionSuiteButtons
                               onView={() => setViewingRecord(record)}
                               onEdit={() => loadExistingWorkdoneIntoForm(record)}

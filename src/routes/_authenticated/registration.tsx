@@ -200,6 +200,15 @@ export function RegistrationPage() {
     directLaunchClinicWhatsApp(p, "welcome_pass");
   };
 
+  // 📲 थेट १-क्लिक डिजिटल पासबुक पाठवणे
+  const handleSendPassbookWhatsApp = (p: Patient) => {
+    setActivePatientId(p.id);
+    try {
+      localStorage.setItem("clinic_active_patient_id", p.id);
+    } catch { }
+    directLaunchClinicWhatsApp(p, "digital_passbook");
+  };
+
   const fetchSelfCheckins = async () => {
     try {
       setLoadingCheckins(true);
@@ -1251,6 +1260,15 @@ export function RegistrationPage() {
                       {/* 5th Column: Actions */}
                       <td className="px-5 py-3 text-right whitespace-nowrap align-top">
                         <div className="inline-flex items-center gap-1.5 justify-end">
+                          <button
+                            type="button"
+                            onClick={() => handleSendPassbookWhatsApp(p)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-[10.5px] font-extrabold shadow-2xs transition cursor-pointer"
+                            title="रुग्णाला WhatsApp वर डिजिटल हेल्थ पासबुकची लिंक पाठवा"
+                          >
+                            <FileText className="size-3 text-blue-600" />
+                            <span>Passbook</span>
+                          </button>
                           <ActionSuiteButtons
                             showModulesDropdown={true}
                             patientName={p.name}
