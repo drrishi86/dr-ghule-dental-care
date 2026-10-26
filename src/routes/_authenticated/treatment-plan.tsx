@@ -488,8 +488,20 @@ function TreatmentPlanClientOnly() {
             procCost = 6500;
           }
         }
-        // ५. काढणे / मिसिंग / एक्सट्रॅक्शन (Extraction)
-        else if (notes.includes("extracted") || notes.includes("missing") || notes.includes("root piece")) {
+        // ५. आधीच काढलेला / मिसिंग दात (Extracted / Missing -> Replacement Options)
+        else if (notes.includes("extracted") || notes.includes("missing")) {
+          const match = proceduresMaster.find((p) => p.name.toLowerCase().includes("implant supported zirconia crown")) ||
+            proceduresMaster.find((p) => p.name.toLowerCase().includes("implant supported pfm crown"));
+          if (match) {
+            procName = match.name;
+            procCost = match.cost;
+          } else {
+            procName = "Implant Supported Zirconia Crown";
+            procCost = 32000;
+          }
+        }
+        // ५.ब प्रत्यक्ष दात काढण्याची गरज (Grossly Decayed / Root Piece / Grade III Mobility)
+        else if (notes.includes("root piece") || notes.includes("grossly") || notes.includes("decayed")) {
           const match = proceduresMaster.find((p) => p.name.toLowerCase() === "extraction");
           if (match) {
             procName = match.name;
@@ -1512,7 +1524,7 @@ function TreatmentPlanClientOnly() {
                               </div>
                             </td>
                             <td className="p-3 relative">
-                              <div className="relative">
+                              <div className="relative flex items-center">
                                 <input
                                   type="text"
                                   placeholder="Search or type proposed treatment..."
@@ -1522,8 +1534,22 @@ function TreatmentPlanClientOnly() {
                                     handleProcedureChange(row.id, e.target.value);
                                     setActiveDropdownRowId(row.id);
                                   }}
-                                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs outline-none focus:border-blue-600 font-semibold shadow-2xs text-slate-900"
+                                  className="w-full rounded-xl border border-slate-300 bg-white pl-3 pr-8 py-1.5 text-xs outline-none focus:border-blue-600 font-semibold shadow-2xs text-slate-900"
                                 />
+                                {row.procedure && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handleProcedureChange(row.id, "");
+                                      handleCostChange(row.id, "0");
+                                      setActiveDropdownRowId(row.id);
+                                    }}
+                                    title="१-क्लिक क्लियर करा"
+                                    className="absolute right-2.5 size-4 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white text-slate-500 text-[10px] font-black flex items-center justify-center cursor-pointer transition-colors"
+                                  >
+                                    ✕
+                                  </button>
+                                )}
                                 {activeDropdownRowId === row.id && (
                                   <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl p-1.5">
                                     <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 text-[10px] text-slate-500 font-bold">
@@ -1696,7 +1722,7 @@ function TreatmentPlanClientOnly() {
                               </div>
                             </td>
                             <td className="p-3 relative">
-                              <div className="relative">
+                              <div className="relative flex items-center">
                                 <input
                                   type="text"
                                   placeholder="Search or edit accepted procedure..."
@@ -1706,8 +1732,22 @@ function TreatmentPlanClientOnly() {
                                     handlePrefProcedureChange(row.id, e.target.value);
                                     setActivePrefDropdownRowId(row.id);
                                   }}
-                                  className="w-full rounded-xl border border-emerald-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-emerald-600 font-bold shadow-2xs text-slate-900"
+                                  className="w-full rounded-xl border border-emerald-200 bg-white pl-3 pr-8 py-1.5 text-xs outline-none focus:border-emerald-600 font-bold shadow-2xs text-slate-900"
                                 />
+                                {row.procedure && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      handlePrefProcedureChange(row.id, "");
+                                      handlePrefCostChange(row.id, "0");
+                                      setActivePrefDropdownRowId(row.id);
+                                    }}
+                                    title="१-क्लिक क्लियर करा"
+                                    className="absolute right-2.5 size-4 rounded-full bg-slate-200 hover:bg-rose-500 hover:text-white text-slate-500 text-[10px] font-black flex items-center justify-center cursor-pointer transition-colors"
+                                  >
+                                    ✕
+                                  </button>
+                                )}
                                 {activePrefDropdownRowId === row.id && (
                                   <div className="absolute left-0 top-full z-50 mt-1 max-h-48 w-full overflow-y-auto rounded-2xl border border-emerald-200 bg-white shadow-2xl p-1.5">
                                     <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-emerald-100 text-[10px] text-emerald-800 font-bold">
