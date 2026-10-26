@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 
 interface ModblOdontogramViewProps {
   dentitionType: "Adult" | "Deciduous" | "Mixed";
@@ -29,6 +30,48 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
   onSelectTooth,
   onToggleSurface,
 }) => {
+  // 🔍 झूम स्टेट (100% कॉम्पॅक्ट वि. 125% मोठा टच-कम्फर्ट व्ह्यू)
+  const [isZoomed, setIsZoomed] = useState<boolean>(false);
+
+  // ⌨️ कीबोर्ड शॉर्टकट्स (Esc to Clear, Arrow Keys to Traverse)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // जर युझर इनपुट किंवा टेक्स्टएरियामध्ये टाईप करत असेल तर शॉर्टकट रोखणे
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) {
+        return;
+      }
+
+      if (e.key === "Escape") {
+        if (activeTooth) {
+          e.preventDefault();
+          onSelectTooth(activeTooth); // Toggle off / Clear focus
+        }
+      } else if (e.key === "ArrowRight") {
+        if (activeTooth) {
+          e.preventDefault();
+          const allAdultSequence = [...ADULT_Q1, ...ADULT_Q2, ...ADULT_Q3, ...ADULT_Q4];
+          const currIdx = allAdultSequence.indexOf(activeTooth);
+          if (currIdx !== -1 && currIdx < allAdultSequence.length - 1) {
+            onSelectTooth(allAdultSequence[currIdx + 1]);
+          }
+        }
+      } else if (e.key === "ArrowLeft") {
+        if (activeTooth) {
+          e.preventDefault();
+          const allAdultSequence = [...ADULT_Q1, ...ADULT_Q2, ...ADULT_Q3, ...ADULT_Q4];
+          const currIdx = allAdultSequence.indexOf(activeTooth);
+          if (currIdx > 0) {
+            onSelectTooth(allAdultSequence[currIdx - 1]);
+          }
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeTooth, onSelectTooth]);
+
   const handleSurfaceClick = (t: number, surface: string, e: React.MouseEvent) => {
     e.stopPropagation();
     onToggleSurface(t, surface);
@@ -55,7 +98,9 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
       <div
         key={t}
         onClick={() => onSelectTooth(t)}
-        className={`relative flex-1 min-w-0 max-w-[56px] flex flex-col items-center py-1 px-0.5 rounded-xl border-2 transition-all cursor-pointer select-none ${
+        className={`relative flex-1 min-w-0 ${
+          isZoomed ? "max-w-[72px] min-w-[58px]" : "max-w-[56px]"
+        } flex flex-col items-center py-1 px-0.5 rounded-xl border-2 transition-all cursor-pointer select-none ${
           isFocused
             ? "border-blue-600 bg-blue-50/90 ring-2 ring-blue-300 shadow-md scale-105 z-10"
             : isInBatch
@@ -80,22 +125,28 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
         }`}
       >
         {hasIopa && (
-          <span className="absolute -top-1 -right-1 size-3 bg-blue-600 border border-white rounded-full flex items-center justify-center text-[6.5px] text-white font-black">
+          <span className="absolute -top-1 -right-1 size-3.5 bg-blue-600 border border-white rounded-full flex items-center justify-center text-[7px] text-white font-black z-10">
             X
           </span>
         )}
-        <span className={`font-mono text-[10px] font-black mb-0.5 ${isCharted ? "text-blue-950 font-extrabold" : "text-slate-600"}`}>
+        <span className={`font-mono ${isZoomed ? "text-xs mb-1" : "text-[10px] mb-0.5"} font-black ${isCharted ? "text-blue-950 font-extrabold" : "text-slate-600"}`}>
           #{t}
         </span>
 
-        {/* 🔲 कॉम्पॅक्ट आणि अचूक २D MODBL बॉक्स (स्क्रीनच्या रुंदीनुसार आपोआप ॲडजस्ट होणारा) */}
-        <div className="relative w-full aspect-square max-w-[46px] border border-slate-400 rounded-lg overflow-hidden bg-slate-100 shadow-inner">
+        {/* 🔲 MODBL बॉक्स (झूम स्थितीत मोठा होऊन क्लिकिंग सोपे करतो) */}
+        <div
+          className={`relative w-full aspect-square ${
+            isZoomed ? "max-w-[58px] border-2" : "max-w-[46px] border"
+          } border-slate-400 rounded-lg overflow-hidden bg-slate-100 shadow-inner`}
+        >
           {/* Buccal / Labial */}
           <button
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Buccal/Labial", e)}
             title="Buccal / Labial"
-            className={`absolute top-0 inset-x-0 h-3 text-[7.5px] font-black flex items-center justify-center transition border-b border-slate-300 cursor-pointer ${
+            className={`absolute top-0 inset-x-0 ${
+              isZoomed ? "h-3.5 text-[8.5px]" : "h-3 text-[7.5px]"
+            } font-black flex items-center justify-center transition border-b border-slate-300 cursor-pointer ${
               surfs.includes("Buccal/Labial") ? "bg-rose-500 text-white font-bold" : "bg-white text-slate-600 hover:bg-rose-100"
             }`}
           >
@@ -107,7 +158,9 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Lingual/Palatal", e)}
             title="Lingual / Palatal"
-            className={`absolute bottom-0 inset-x-0 h-3 text-[7.5px] font-black flex items-center justify-center transition border-t border-slate-300 cursor-pointer ${
+            className={`absolute bottom-0 inset-x-0 ${
+              isZoomed ? "h-3.5 text-[8.5px]" : "h-3 text-[7.5px]"
+            } font-black flex items-center justify-center transition border-t border-slate-300 cursor-pointer ${
               surfs.includes("Lingual/Palatal") ? "bg-rose-500 text-white font-bold" : "bg-white text-slate-600 hover:bg-rose-100"
             }`}
           >
@@ -119,7 +172,9 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Mesial", e)}
             title="Mesial"
-            className={`absolute left-0 top-3 bottom-3 w-3 text-[7.5px] font-black flex items-center justify-center transition border-r border-slate-300 cursor-pointer ${
+            className={`absolute left-0 ${
+              isZoomed ? "top-3.5 bottom-3.5 w-3.5 text-[8.5px]" : "top-3 bottom-3 w-3 text-[7.5px]"
+            } font-black flex items-center justify-center transition border-r border-slate-300 cursor-pointer ${
               surfs.includes("Mesial") ? "bg-rose-500 text-white font-bold" : "bg-white text-slate-600 hover:bg-rose-100"
             }`}
           >
@@ -131,7 +186,9 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Distal", e)}
             title="Distal"
-            className={`absolute right-0 top-3 bottom-3 w-3 text-[7.5px] font-black flex items-center justify-center transition border-l border-slate-300 cursor-pointer ${
+            className={`absolute right-0 ${
+              isZoomed ? "top-3.5 bottom-3.5 w-3.5 text-[8.5px]" : "top-3 bottom-3 w-3 text-[7.5px]"
+            } font-black flex items-center justify-center transition border-l border-slate-300 cursor-pointer ${
               surfs.includes("Distal") ? "bg-rose-500 text-white font-bold" : "bg-white text-slate-600 hover:bg-rose-100"
             }`}
           >
@@ -143,7 +200,9 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
             type="button"
             onClick={(e) => handleSurfaceClick(t, "Occlusal", e)}
             title="Occlusal / Incisal"
-            className={`absolute inset-2.5 text-[8.5px] font-black flex items-center justify-center transition rounded-xs cursor-pointer ${
+            className={`absolute ${
+              isZoomed ? "inset-3.5 text-[10px]" : "inset-2.5 text-[8.5px]"
+            } font-black flex items-center justify-center transition rounded-xs cursor-pointer ${
               surfs.includes("Occlusal") ? "bg-rose-600 text-white font-black shadow-2xs" : "bg-white text-slate-900 hover:bg-rose-100"
             }`}
           >
@@ -152,7 +211,7 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
         </div>
 
         {/* पृष्ठभाग संक्षिप्त टॅग */}
-        <span className="text-[8.5px] font-mono font-black text-rose-700 min-h-[12px] mt-0.5">
+        <span className={`${isZoomed ? "text-[9.5px] min-h-[14px]" : "text-[8.5px] min-h-[12px]"} font-mono font-black text-rose-700 mt-0.5`}>
           {surfs.length > 0 ? surfs.map((s) => s[0]).join("") : "—"}
         </span>
       </div>
@@ -160,69 +219,96 @@ export const ModblOdontogramView: React.FC<ModblOdontogramViewProps> = ({
   };
 
   return (
-    <div className="w-full relative rounded-3xl border border-slate-200 bg-slate-50/50 p-2 sm:p-3 shadow-inner overflow-hidden">
-      <div className="absolute inset-x-2 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
-      <div className="absolute inset-y-2 left-1/2 w-px bg-slate-300 pointer-events-none -translate-x-1/2" />
-
-      {/* Maxillary Arch (Upper - १८ ते ११ आणि २१ ते २८ विना स्क्रोल बार) */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-4 pb-3 w-full">
-        {/* Upper Right (Q1 / Q5) */}
-        <div className="flex flex-col items-end gap-1 pr-1 sm:pr-2">
-          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-            <div className="flex justify-end gap-1 w-full">
-              {ADULT_Q1.map((t) => renderToothBlock(t))}
-            </div>
-          )}
-          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-            <div className="flex justify-end gap-1 w-full">
-              {DECIDUOUS_Q5.map((t) => renderToothBlock(t))}
-            </div>
-          )}
+    <div className="w-full relative rounded-3xl border border-slate-200 bg-slate-50/50 p-2 sm:p-3 shadow-inner">
+      {/* 🔍 झूम आणि शॉर्टकट टूलबार पट्टी */}
+      <div className="flex items-center justify-between mb-2 px-1">
+        <div className="flex items-center gap-2 text-[10px] text-slate-500 font-semibold">
+          <span>कीबोर्ड: <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-700 font-mono font-bold">Esc</kbd> अन-फोकस</span>
+          <span>·</span>
+          <span><kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-700 font-mono font-bold">←</kbd> <kbd className="px-1.5 py-0.5 bg-white border border-slate-200 rounded text-slate-700 font-mono font-bold">→</kbd> शेजारचा दात</span>
         </div>
-
-        {/* Upper Left (Q2 / Q6) */}
-        <div className="flex flex-col items-start gap-1 pl-1 sm:pr-2">
-          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-            <div className="flex justify-start gap-1 w-full">
-              {ADULT_Q2.map((t) => renderToothBlock(t))}
-            </div>
-          )}
-          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-            <div className="flex justify-start gap-1 w-full">
-              {DECIDUOUS_Q6.map((t) => renderToothBlock(t))}
-            </div>
-          )}
-        </div>
+        
+        <button
+          type="button"
+          onClick={() => setIsZoomed(!isZoomed)}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold transition-all border cursor-pointer ${
+            isZoomed
+              ? "bg-indigo-600 text-white border-indigo-700 shadow-xs scale-105"
+              : "bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50"
+          }`}
+          title={isZoomed ? "स्विच करा 100% कॉम्पॅक्ट व्ह्यू" : "मोठा टच कम्फर्ट व्ह्यू (125%)"}
+        >
+          {isZoomed ? <ZoomOut className="size-3.5" /> : <ZoomIn className="size-3.5" />}
+          <span>{isZoomed ? "Comfort 125%" : "Scale 100%"}</span>
+        </button>
       </div>
 
-      {/* Mandibular Arch (Lower - ४८ ते ४१ आणि ३१ ते ३८ विना स्क्रोल बार) */}
-      <div className="grid grid-cols-2 gap-2 sm:gap-4 pt-3 w-full">
-        {/* Lower Right (Q4 / Q8) */}
-        <div className="flex flex-col items-end gap-1 pr-1 sm:pr-2">
-          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-            <div className="flex justify-end gap-1 w-full">
-              {DECIDUOUS_Q8.map((t) => renderToothBlock(t))}
-            </div>
-          )}
-          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-            <div className="flex justify-end gap-1 w-full">
-              {ADULT_Q4.map((t) => renderToothBlock(t))}
-            </div>
-          )}
-        </div>
+      <div className={`w-full ${isZoomed ? "overflow-x-auto pb-2" : "overflow-hidden"}`}>
+        <div className="relative min-w-full">
+          <div className="absolute inset-x-2 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
+          <div className="absolute inset-y-2 left-1/2 w-px bg-slate-300 pointer-events-none -translate-x-1/2" />
 
-        {/* Lower Left (Q3 / Q7) */}
-        <div className="flex flex-col items-start gap-1 pl-1 sm:pr-2">
-          {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
-            <div className="flex justify-start gap-1 w-full">
-              {DECIDUOUS_Q7.map((t) => renderToothBlock(t))}
+          {/* Maxillary Arch (Upper - १८ ते ११ आणि २१ ते २८) */}
+          <div className="grid grid-cols-2 gap-2 sm:gap-4 pb-3 w-full">
+            {/* Upper Right (Q1 / Q5) */}
+            <div className="flex flex-col items-end gap-1 pr-1 sm:pr-2">
+              {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                <div className="flex justify-end gap-1 w-full">
+                  {ADULT_Q1.map((t) => renderToothBlock(t))}
+                </div>
+              )}
+              {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                <div className="flex justify-end gap-1 w-full">
+                  {DECIDUOUS_Q5.map((t) => renderToothBlock(t))}
+                </div>
+              )}
             </div>
-          )}
-          {(dentitionType === "Adult" || dentitionType === "Mixed") && (
-            <div className="flex justify-start gap-1 w-full">
-              {ADULT_Q3.map((t) => renderToothBlock(t))}
+
+            {/* Upper Left (Q2 / Q6) */}
+            <div className="flex flex-col items-start gap-1 pl-1 sm:pr-2">
+              {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                <div className="flex justify-start gap-1 w-full">
+                  {ADULT_Q2.map((t) => renderToothBlock(t))}
+                </div>
+              )}
+              {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                <div className="flex justify-start gap-1 w-full">
+                  {DECIDUOUS_Q6.map((t) => renderToothBlock(t))}
+                </div>
+              )}
             </div>
-          )}
+          </div>
+
+          {/* Mandibular Arch (Lower - ४८ ते ४१ आणि ३१ ते ३८) */}
+          <div className="grid grid-cols-2 gap-2 sm:gap-4 pt-3 w-full">
+            {/* Lower Right (Q4 / Q8) */}
+            <div className="flex flex-col items-end gap-1 pr-1 sm:pr-2">
+              {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                <div className="flex justify-end gap-1 w-full">
+                  {DECIDUOUS_Q8.map((t) => renderToothBlock(t))}
+                </div>
+              )}
+              {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                <div className="flex justify-end gap-1 w-full">
+                  {ADULT_Q4.map((t) => renderToothBlock(t))}
+                </div>
+              )}
+            </div>
+
+            {/* Lower Left (Q3 / Q7) */}
+            <div className="flex flex-col items-start gap-1 pl-1 sm:pr-2">
+              {(dentitionType === "Deciduous" || dentitionType === "Mixed") && (
+                <div className="flex justify-start gap-1 w-full">
+                  {DECIDUOUS_Q7.map((t) => renderToothBlock(t))}
+                </div>
+              )}
+              {(dentitionType === "Adult" || dentitionType === "Mixed") && (
+                <div className="flex justify-start gap-1 w-full">
+                  {ADULT_Q3.map((t) => renderToothBlock(t))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
