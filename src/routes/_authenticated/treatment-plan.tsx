@@ -461,18 +461,17 @@ function TreatmentPlanClientOnly() {
     }
   };
 
-  const applyProtocolPreset = (preset: { label: string; procedure: string }) => {
-    // 🔍 थेट masterentries (proceduresMaster) मधून चालू लाईव्ह दर शोधणे
+  const applyProtocolPreset = (preset: { label: string; procedure: string; cost?: number }) => {
     const matched = proceduresMaster.find(
       (p) => (p.name || "").toLowerCase() === preset.procedure.trim().toLowerCase()
     );
-    const liveCost = matched ? matched.cost : 0;
+    const finalCost = preset.cost !== undefined ? preset.cost : (matched ? matched.cost : 0);
 
     const emptyRowIdx = procedureRows.findIndex((r) => !r.procedure.trim());
     if (emptyRowIdx >= 0) {
       setProcedureRows(
         procedureRows.map((r, i) =>
-          i === emptyRowIdx ? { ...r, procedure: preset.procedure, cost: liveCost } : r
+          i === emptyRowIdx ? { ...r, procedure: preset.procedure, cost: finalCost } : r
         )
       );
     } else {
@@ -482,7 +481,7 @@ function TreatmentPlanClientOnly() {
           id: `proc_${Date.now()}_${procedureRows.length + 1}`,
           toothNo: "",
           procedure: preset.procedure,
-          cost: liveCost,
+          cost: finalCost,
         },
       ]);
     }
@@ -1387,7 +1386,7 @@ function TreatmentPlanClientOnly() {
                       <button
                         key={preset.label}
                         type="button"
-                        onClick={() => applyProtocolPreset(preset)}
+                        onClick={() => applyProtocolPreset({ ...preset, cost: dynamicCost })}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100/70 border border-blue-200 text-blue-900 font-bold text-xs shadow-2xs transition-all hover:scale-102 cursor-pointer"
                       >
                         <span>+ {preset.label}</span>
