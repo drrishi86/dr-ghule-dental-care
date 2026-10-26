@@ -928,11 +928,23 @@ function ClinicalRecordsClientOnly() {
   const handleToggleSurface = (toothNo: number, surface: string) => {
     const key = toothNo.toString();
     const existing = odontogramData[key] || { selected: true, tender: false, cariousSurfaces: [], notes: "" };
-    const surfaces = existing.cariousSurfaces || [];
-    const updated = surfaces.includes(surface)
+    const surfaces = Array.isArray(existing.cariousSurfaces) ? existing.cariousSurfaces : [];
+    const updatedSurfaces = surfaces.includes(surface)
       ? surfaces.filter((s: string) => s !== surface)
       : [...surfaces, surface];
-    handleUpdateToothField(toothNo, "cariousSurfaces", updated);
+
+    const updatedData = {
+      ...odontogramData,
+      [key]: {
+        ...existing,
+        selected: true,
+        cariousSurfaces: updatedSurfaces,
+      },
+    };
+
+    setOdontogramData(updatedData);
+    broadcastChartedTeeth(updatedData);
+    setActiveTooth(toothNo);
   };
 
   const handleRemoveToothFromChart = (toothNo: number) => {
