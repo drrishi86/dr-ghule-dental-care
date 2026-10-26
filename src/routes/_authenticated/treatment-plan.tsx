@@ -395,46 +395,125 @@ function TreatmentPlanClientOnly() {
   }, [selectedPatientId, isModalOpen]);
 
   const populateRowsFromOdontogram = (patientId: string) => {
-    const teeth = getAutofetchedChartedTeeth(patientId);
-    if (teeth.length > 0) {
-      // 🦷 Charted data madhun procedure shodhun master rate laavne
-      let toothConditionMap: Record<string, string> = {};
+    // 🦷 १. ताज्या ओडोन्टोग्राम ड्राफ्ट पेलोडमधून किंवा सेव्ह केलेल्या रेकॉर्डमधून डेटा मिळवणे
+    let activeOdontData: Record<string, any> = {};
+
+    try {
+      const draftRaw = localStorage.getItem("clinic_pending_odontogram_treatment_draft");
+      if (draftRaw) {
+        const draft = JSON.parse(draftRaw);
+        if (String(draft.patientId) === String(patientId) && draft.teethData) {
+          activeOdontData = draft.teethData;
+        }
+      }
+    } catch (e) {
+      console.error("Draft read error:", e);
+    }
+
+    if (Object.keys(activeOdontData).length === 0) {
       try {
         const rawRecs = localStorage.getItem("clinic_clinical_records_data");
         if (rawRecs) {
           const recs = JSON.parse(rawRecs);
           const pRec = recs.find((r: any) => String(r.patientId) === String(patientId));
           if (pRec && pRec.odontogramData) {
-            Object.keys(pRec.odontogramData).forEach((k) => {
-              toothConditionMap[k] = pRec.odontogramData[k]?.notes || "";
-            });
+            activeOdontData = pRec.odontogramData;
           }
         }
-      } catch (e) {}
+      } catch (e) {
+        console.error("Clinical record read error:", e);
+      }
+    }
 
-      const generatedRows = teeth.map((tooth, idx) => {
-        const notes = (toothConditionMap[tooth] || "").toLowerCase();
-        let defaultProc = "";
-        let defaultCost = 0;
+    const chartedKeys = Object.keys(activeOdontData)
+      .filter((k) => activeOdontData[k]?.selected)
+      .sort((a, b) => parseInt(a, 10) - parseInt(b, 10));
 
-        // Auto-match common condition with master
-        if (notes.includes("caries") || notes.includes("decay")) {
-          const m = proceduresMaster.find((p) => p.name.toLowerCase().includes("composite"));
-          if (m) { defaultProc = m.name; defaultCost = m.cost; }
-        } else if (notes.includes("pulp") || notes.includes("rct") || notes.includes("pain")) {
-          const m = proceduresMaster.find((p) => p.name.toLowerCase().includes("rct only"));
-          if (m) { defaultProc = m.name; defaultCost = m.cost; }
-        } else if (notes.includes("root piece") || notes.includes("grossly")) {
-          const m = proceduresMaster.find((p) => p.name.toLowerCase() === "extraction");
-          if (m) { defaultProc = m.name; defaultCost = m.cost; }
+    if (chartedKeys.length > 0) {
+      const generatedRows: LocalProcedureRow[] = [];
+
+      chartedKeys.forEach((toothStr, idx) => {
+        const item = activeOdontData[toothStr];
+        const surfs: string[] = Array.isArray(item?.cariousSurfaces) ? item.cariousSurfaces : [];
+        const notes = (item?.notes || "").toLowerCase();
+        const isTender = Boolean(item?.tender);
+
+        let procName = "";
+        let procCost = 0;
+
+        // १. आरसीटी / रूट कॅनाल / पल्प इन्व्हॉल्व्हमेंट / टेंडर
+        if (isTender || notes.includes("rct") || notes.includes("pulp") || notes.includes("pain")) {
+          const match = proceduresMaster.find((p) => p.name.toLowerCase() === "rct f/b composite restoration only") ||
+            proceduresMaster.find((p) => p.name.toLowerCase().includes("rct only"));
+          if (match) {
+            procName = match.name;
+            procCost = match.cost;
+          } else {
+            procName = "RCT F/b Composite Restoration only";
+            procCost = 4500;
+          }
+        }
+        // २. कॅरियस पृष्ठभाग (MODBL Carious Surfaces)
+        else if (surfs.length > 0) {
+          const shortSurfs = surfs.map((s) => s[0]).join("");
+          if (surfs.length === 1) {
+            const match = proceduresMaster.find((p) => p.name.toLowerCase() === "restoration composite");
+            procName = match ? `${match.name} (${shortSurfs})` : `Restoration Composite (${shortSurfs})`;
+            procCost = match ? match.cost : 1200;
+          } else {
+            const match = proceduresMaster.find((p) => p.name.toLowerCase() === "restoration composite");
+            procName = `Complex Composite Restoration (${shortSurfs})`;
+            procCost = match ? match.cost + 300 : 1500;
+          }
+        }
+        // ३. इम्प्लांट (Implant)
+        else if (notes.includes("implant")) {
+          const match = proceduresMaster.find((p) => p.name.toLowerCase().includes("implant supported zirconia crown"));
+          if (match) {
+            procName = match.name;
+            procCost = match.cost;
+          } else {
+            procName = "Implant Supported Zirconia Crown";
+            procCost = 32000;
+          }
+        }
+        // ४. क्राऊन / कॅप (Crown / Cap)
+        else if (notes.includes("crown") || notes.includes("cap")) {
+          const match = proceduresMaster.find((p) => p.name.toLowerCase() === "crown zirconia");
+          if (match) {
+            procName = match.name;
+            procCost = match.cost;
+          } else {
+            procName = "Crown Zirconia";
+            procCost = 6500;
+          }
+        }
+        // ५. काढणे / मिसिंग / एक्सट्रॅक्शन (Extraction)
+        else if (notes.includes("extracted") || notes.includes("missing") || notes.includes("root piece")) {
+          const match = proceduresMaster.find((p) => p.name.toLowerCase() === "extraction");
+          if (match) {
+            procName = match.name;
+            procCost = match.cost;
+          } else {
+            procName = "Extraction";
+            procCost = 800;
+          }
+        }
+        // ६. इतर कोणतीही क्लिनिकल नोट असल्यास
+        else if (item?.notes?.trim()) {
+          procName = item.notes.trim();
+          procCost = 1000;
+        } else {
+          procName = "Clinical Restoration / Treatment";
+          procCost = 1200;
         }
 
-        return {
+        generatedRows.push({
           id: `proc_${Date.now()}_${idx}`,
-          toothNo: tooth,
-          procedure: defaultProc,
-          cost: defaultCost,
-        };
+          toothNo: toothStr,
+          procedure: procName,
+          cost: procCost,
+        });
       });
 
       setProcedureRows(generatedRows);

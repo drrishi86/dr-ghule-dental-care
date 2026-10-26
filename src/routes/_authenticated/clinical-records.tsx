@@ -1170,6 +1170,18 @@ function ClinicalRecordsClientOnly() {
         window.dispatchEvent(new Event("clinic_trigger_report_modal"));
       }, 60);
     } else if (targetDestination === "treatment_plan") {
+      // 🦷 ओडोन्टोग्राममधील दात, पृष्ठभाग आणि उपचार ड्राफ्ट पेलोड तयार करणे
+      try {
+        const odontDraftPayload = {
+          patientId: selectedPatientId,
+          timestamp: Date.now(),
+          teethData: odontogramData || {},
+        };
+        localStorage.setItem("clinic_pending_odontogram_treatment_draft", JSON.stringify(odontDraftPayload));
+      } catch (e) {
+        console.error("Failed to save odontogram draft payload:", e);
+      }
+
       setActivePatientId(selectedPatientId);
       setActiveEpisodeId(currentEpisodeId || null);
       localStorage.setItem("clinic_active_patient_id", selectedPatientId);
