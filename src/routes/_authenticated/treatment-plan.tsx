@@ -161,15 +161,15 @@ const PROCEDURES_MASTER_KEY = "clinic_procedures_master";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
 
-const PROTOCOL_PRESETS = [
-  { label: "No Treatment", procedure: "No Treatment Needed", cost: 0 },
-  { label: "Molar RCT + Zirconia", procedure: "RCT F/b Zirconia Crown", cost: 9500 },
-  { label: "Composite Restoration", procedure: "Restoration Composite", cost: 1200 },
-  { label: "Routine Extraction", procedure: "Extraction", cost: 800 },
-  { label: "Scaling & Polish", procedure: "Scaling", cost: 1000 },
-  { label: "Crown Zirconia", procedure: "Crown Zirconia", cost: 6500 },
-  { label: "Implant + Zirconia Crown", procedure: "Implant Supported Zirconia Crown", cost: 32000 },
-  { label: "Fluoride / Remineralization", procedure: "Fluoride Application", cost: 800 },
+const PROTOCOL_PRESETS: { label: string; procedure: string }[] = [
+  { label: "No Treatment", procedure: "No Treatment Needed" },
+  { label: "Molar RCT + Zirconia", procedure: "RCT F/b Zirconia Crown" },
+  { label: "Composite Restoration", procedure: "Restoration Composite" },
+  { label: "Routine Extraction", procedure: "Extraction" },
+  { label: "Scaling & Polish", procedure: "Scaling" },
+  { label: "Crown Zirconia", procedure: "Crown Zirconia" },
+  { label: "Implant + Zirconia Crown", procedure: "Implant Supported Zirconia Crown" },
+  { label: "Fluoride / Remineralization", procedure: "Fluoride Application" },
 ];
 
 const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
@@ -461,12 +461,18 @@ function TreatmentPlanClientOnly() {
     }
   };
 
-  const applyProtocolPreset = (preset: { label: string; procedure: string; cost: number }) => {
+  const applyProtocolPreset = (preset: { label: string; procedure: string }) => {
+    // 🔍 थेट masterentries (proceduresMaster) मधून चालू लाईव्ह दर शोधणे
+    const matched = proceduresMaster.find(
+      (p) => (p.name || "").toLowerCase() === preset.procedure.trim().toLowerCase()
+    );
+    const liveCost = matched ? matched.cost : 0;
+
     const emptyRowIdx = procedureRows.findIndex((r) => !r.procedure.trim());
     if (emptyRowIdx >= 0) {
       setProcedureRows(
         procedureRows.map((r, i) =>
-          i === emptyRowIdx ? { ...r, procedure: preset.procedure, cost: preset.cost } : r
+          i === emptyRowIdx ? { ...r, procedure: preset.procedure, cost: liveCost } : r
         )
       );
     } else {
@@ -476,7 +482,7 @@ function TreatmentPlanClientOnly() {
           id: `proc_${Date.now()}_${procedureRows.length + 1}`,
           toothNo: "",
           procedure: preset.procedure,
-          cost: preset.cost,
+          cost: liveCost,
         },
       ]);
     }
@@ -1370,17 +1376,25 @@ function TreatmentPlanClientOnly() {
                   <span className="text-[10px] text-blue-700 font-medium">Click to populate treatment &amp; standard charges</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {PROTOCOL_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => applyProtocolPreset(preset)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100/70 border border-blue-200 text-blue-900 font-bold text-xs shadow-2xs transition-all hover:scale-102 cursor-pointer"
-                    >
-                      <span>+ {preset.label}</span>
-                      <span className="font-mono text-[10px] text-emerald-700 font-bold">₹{preset.cost}</span>
-                    </button>
-                  ))}
+                  {PROTOCOL_PRESETS.map((preset) => {
+                    // 🔍 थेट masterentries मधून लाईव्ह दर शोधून UI वर दाखवणे
+                    const match = proceduresMaster.find(
+                      (p) => (p.name || "").toLowerCase() === preset.procedure.trim().toLowerCase()
+                    );
+                    const dynamicCost = match ? match.cost : 0;
+
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => applyProtocolPreset(preset)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100/70 border border-blue-200 text-blue-900 font-bold text-xs shadow-2xs transition-all hover:scale-102 cursor-pointer"
+                      >
+                        <span>+ {preset.label}</span>
+                        <span className="font-mono text-[10px] text-emerald-700 font-bold">₹{dynamicCost}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
