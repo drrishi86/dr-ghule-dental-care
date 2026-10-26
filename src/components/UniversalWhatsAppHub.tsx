@@ -66,7 +66,27 @@ export const generateClinicWhatsAppMessage = (
     // १. ऑनबोर्डिंग
     case "welcome_pass":
       return `*${CLINIC_NAME}*\nTathagat Chowk, Ambajogai · 📞 ${CLINIC_PHONE}\n\nHello *${name}*,\nWelcome to Dr. Ghule Dental Care & Root Canal Centre!\n\n📋 *Registration ID:* ${regId}\n📍 *Clinic Address:* ${CLINIC_ADDRESS}\n🗺️ *Location:* ${CLINIC_MAPS_LINK}\n\nCommitted to your dental health and confident smile. Thank you!`;
+    case "digital_passbook":
+      const livePassbookUrl = `https://dr-ghule-dental-care.vercel.app/view-passbook/${regId}`;
+      return `*${CLINIC_NAME}*
+*अधिकृत डिजिटल हेल्थ पासबुक (Digital Health Passbook)*
+---------------------------------------
+नमस्ते *${name}* (Reg ID: ${regId}),
 
+आपल्या दंत उपचारांचा सर्व वैद्यकीय व आर्थिक तपशील खालील सुरक्षित डिजिटल लिंकवर उपलब्ध करण्यात आला आहे:
+
+📲 *आपले डिजिटल पासबुक येथे उघडा:*
+${livePassbookUrl}
+
+✨ *पासबुकमध्ये उपलब्ध माहिती:*
+• पुढील अपॉइंटमेंट व तपासणी तारीख 📅
+• चालू औषधे, डोस व डॉक्टरांचा सल्ला (Rx) 💊
+• डिजिटल एक्स-रे व तपासण्यांचे अहवाल (IOPA) 🔍
+• एकूण उपचार बिल व पेमेंट पावत्यांचा ताळेबंद 💳
+
+कोणतीही अडचण किंवा आपत्कालीन सल्ल्यासाठी संपर्क:
+📍 वरद हाईट्स, तथागत चौक, अंबाजोगाई
+📞 २४x७ हेल्पलाइन: ${CLINIC_PHONE}`;
     case "referral_gratitude":
       const referrer = extraData?.doctorName || (patient as any).doctorName || (patient as any).referredBy || "Doctor";
       return `*Dr. Ghule Dental Care & Root Canal Centre*\n\nDear *${referrer}*,\nThank you for referring patient *${name}* to our center for specialized dental care. Clinical evaluation and treatment protocols have been initiated.\n\nWarm Regards,\n*Dr. Hrishikesh Ghule* (B.D.S.)\nAmbajogai · 📞 ${CLINIC_PHONE}`;
@@ -346,6 +366,7 @@ export function UniversalWhatsAppHub({
 
   const MESSAGES_BY_TAB: Record<string, Array<{ key: string; label: string; badge?: string; desc: string }>> = {
     onboarding: [
+      { key: "digital_passbook", label: "Digital Health Passbook", badge: "Live Portal", desc: "Send 1-click private live portal link (Rx, Next Visit, Bills & X-Rays)" },
       { key: "welcome_pass", label: "Welcome & Registration", badge: "Mandatory", desc: "Patient registration ID, address & Google Maps link" },
       { key: "referral_gratitude", label: "Referral Gratitude", desc: "Professional courtesy note to referring clinician" },
     ],
@@ -367,6 +388,7 @@ export function UniversalWhatsAppHub({
       { key: "workdone_summary", label: "Workdone & Procedure", desc: "Completed procedure session & post-op instructions" },
       { key: "digital_consent_ack", label: "Consent Acknowledgment", desc: "Informed procedure consent verification confirmation" },
       { key: "complete_dossier", label: "Comprehensive Dossier", desc: "Complete clinical dossier & records summary" },
+      { key: "digital_passbook", label: "Digital Health Passbook", badge: "Live Portal", desc: "Patient's mobile live passbook containing Rx, Appointments & Ledger" },
     ],
     retention: [
       { key: "prosthetic_recall", label: "Prosthetic Recall (60-75 Days)", badge: "High Value", desc: "दात काढल्यानंतर २-३ महिन्यांनी नवीन दात/इम्प्लांट बसवण्यासाठी आठवण" },
