@@ -126,6 +126,7 @@ export interface LocalProcedureRow {
   toothNo: string;
   procedure: string;
   cost: number;
+  findingSummary?: string;
 }
 
 export interface LocalTreatmentPlanRecord {
@@ -437,11 +438,14 @@ function TreatmentPlanClientOnly() {
         // 🧠 कॉल क्लिनिकल डिसिजन इंजिन
         const resolved = resolveClinicalTreatmentOptions(toothStr, toothFinding, proceduresMaster);
 
+        const summaryText = `${toothFinding.notes || ""} ${Array.isArray(toothFinding.cariousSurfaces) ? toothFinding.cariousSurfaces.join(",") : ""} ${toothFinding.tender ? "Tender" : ""}`.trim();
+
         generatedRows.push({
           id: `proc_${Date.now()}_${idx}`,
           toothNo: toothStr,
           procedure: resolved.primary.procedure,
           cost: resolved.primary.defaultCost,
+          findingSummary: summaryText || resolved.primary.procedure,
         });
       });
 
@@ -1471,12 +1475,13 @@ function TreatmentPlanClientOnly() {
 
                               {/* ⚡ १-क्लिक क्लिनिकल अल्टरनेटिव्ह स्विचर चिप्स ⚡ */}
                               {row.toothNo && (() => {
-                                const resolved = resolveClinicalTreatmentOptions(row.toothNo, { notes: row.procedure }, proceduresMaster);
+                                const contextText = `${row.findingSummary || ""} ${row.procedure || ""}`.trim();
+                                const resolved = resolveClinicalTreatmentOptions(row.toothNo, { notes: contextText }, proceduresMaster);
                                 const allOptions = [resolved.primary, ...resolved.alternatives].filter(
                                   (opt, i, self) => self.findIndex(o => o.procedure.toLowerCase() === opt.procedure.toLowerCase()) === i
                                 );
                                 if (allOptions.length <= 1) return null;
-
+                                
                                 return (
                                   <div className="flex items-center gap-1.5 flex-wrap pt-1.5">
                                     <span className="text-[9px] font-bold text-slate-400 uppercase">पर्याय:</span>
