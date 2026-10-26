@@ -161,15 +161,35 @@ const PROCEDURES_MASTER_KEY = "clinic_procedures_master";
 const CLINICAL_RECORDS_KEY = "clinic_clinical_records_data";
 const CHARTED_TEETH_KEY = "clinic_active_charted_teeth";
 
-const PROTOCOL_PRESETS: { label: string; procedure: string }[] = [
-  { label: "No Treatment", procedure: "No Treatment Needed" },
+const PROTOCOL_PRESET_USAGE_KEY = "clinic_preset_usage_counts";
+
+const ALL_PROTOCOL_PRESETS: { label: string; procedure: string }[] = [
   { label: "Molar RCT + Zirconia", procedure: "RCT F/b Zirconia Crown" },
   { label: "Composite Restoration", procedure: "Restoration Composite" },
   { label: "Routine Extraction", procedure: "Extraction" },
-  { label: "Scaling & Polish", procedure: "Scaling" },
   { label: "Crown Zirconia", procedure: "Crown Zirconia" },
   { label: "Implant + Zirconia Crown", procedure: "Implant Supported Zirconia Crown" },
-  { label: "Fluoride / Remineralization", procedure: "Fluoride Application" },
+  { label: "Scaling & Polish", procedure: "Scaling" },
+  { label: "RCT Only", procedure: "RCT Only" },
+  { label: "RCT + Composite", procedure: "RCT F/b Composite Restoration only" },
+  { label: "RCT + PFM Crown", procedure: "RCT F/b PFM Crown" },
+  { label: "Restoration GIC", procedure: "Restoration GIC" },
+  { label: "Direct Pulp Capping", procedure: "Restoration Composite-Direct Pulp Capping" },
+  { label: "Indirect Pulp Capping", procedure: "Restoration Composite-Indirect Pulp Capping" },
+  { label: "Crown PFM", procedure: "Crown PFM" },
+  { label: "Surgical Extraction", procedure: "Extraction Surgical" },
+  { label: "Bridge Zirconia (3-Unit)", procedure: "Bridge Zirconia" },
+  { label: "Bridge PFM (3-Unit)", procedure: "Bridge PFM" },
+  { label: "Deep Curettage", procedure: "Deep Curettage" },
+  { label: "Tooth Splinting", procedure: "Tooth Splinting" },
+  { label: "Ceramic Veneer", procedure: "Ceramic Veneer" },
+  { label: "Tooth Whitening", procedure: "Tooth Whitening" },
+  { label: "Clear Aligners", procedure: "Orthodontic Treatment with Clear Aligners" },
+  { label: "Pulpectomy + SS Crown", procedure: "Pulpectomy F/b SS Crown" },
+  { label: "Removable Denture - Flexible", procedure: "Removable Partial Denture – Flexible" },
+  { label: "Complete Denture BPS", procedure: "Complete Denture BPS" },
+  { label: "Fluoride Application", procedure: "Fluoride Application" },
+  { label: "No Treatment Needed", procedure: "No Treatment Needed" },
 ];
 
 const DEFAULT_PROCEDURES: { name: string; cost: number }[] = [
@@ -312,6 +332,24 @@ function TreatmentPlanClientOnly() {
   const [searchTerm, setSearchTerm] = useState("");
   const [isUniversalWaOpen, setIsUniversalWaOpen] = useState(false);
   const [universalWaPatient, setUniversalWaPatient] = useState<Patient | null>(null);
+
+  // 🧠 ऑटो-इंटेलिजंट वापराची गणना आणि सॉर्टिंग स्टेट
+  const [presetUsageCounts, setPresetUsageCounts] = useState<Record<string, number>>(() => {
+    try {
+      const saved = localStorage.getItem(PROTOCOL_PRESET_USAGE_KEY);
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const sortedProtocolPresets = useMemo(() => {
+    return [...ALL_PROTOCOL_PRESETS].sort((a, b) => {
+      const countA = presetUsageCounts[a.procedure] || 0;
+      const countB = presetUsageCounts[b.procedure] || 0;
+      return countB - countA;
+    });
+  }, [presetUsageCounts]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>(() => {
     try {
       return localStorage.getItem("clinic_active_patient_id") || getActivePatientId() || "";
@@ -461,17 +499,27 @@ function TreatmentPlanClientOnly() {
     }
   };
 
-  const applyProtocolPreset = (preset: { label: string; procedure: string; cost?: number }) => {
+  const applyProtocolPreset = (preset: { label: string; procedure: string }) => {
+    // १. वापर क्रमांक (Usage Count) एकाने वाढवणे
+    const currentCount = presetUsageCounts[preset.procedure] || 0;
+    const updatedCounts = { ...presetUsageCounts, [preset.procedure]: currentCount + 1 };
+    setPresetUsageCounts(updatedCounts);
+    try {
+      localStorage.setItem(PROTOCOL_PRESET_USAGE_KEY, JSON.stringify(updatedCounts));
+    } catch {}
+
+    // २. मास्टर कॅटलॉगमधून लाईव्ह फी शोधणे
     const matched = proceduresMaster.find(
       (p) => (p.name || "").toLowerCase() === preset.procedure.trim().toLowerCase()
     );
-    const finalCost = preset.cost !== undefined ? preset.cost : (matched ? matched.cost : 0);
+    const liveCost = matched ? matched.cost : 0;
 
+    // ३. टेबलमध्ये प्रोसिजर आणि दर ॲड करणे
     const emptyRowIdx = procedureRows.findIndex((r) => !r.procedure.trim());
     if (emptyRowIdx >= 0) {
       setProcedureRows(
         procedureRows.map((r, i) =>
-          i === emptyRowIdx ? { ...r, procedure: preset.procedure, cost: finalCost } : r
+          i === emptyRowIdx ? { ...r, procedure: preset.procedure, cost: liveCost } : r
         )
       );
     } else {
@@ -481,7 +529,7 @@ function TreatmentPlanClientOnly() {
           id: `proc_${Date.now()}_${procedureRows.length + 1}`,
           toothNo: "",
           procedure: preset.procedure,
-          cost: finalCost,
+          cost: liveCost,
         },
       ]);
     }
@@ -1366,31 +1414,35 @@ function TreatmentPlanClientOnly() {
                 )}
               </div>
 
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 shadow-2xs">
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2.5 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-blue-900 flex items-center gap-1.5 uppercase tracking-wider">
                     <Zap className="size-3.5 text-blue-600" />
-                    Chairside Protocol Presets (1-Click Fill):
+                    स्मार्ट चेअर-साइड प्रीसेट्स (Auto-Ranked by Usage):
                   </span>
-                  <span className="text-[10px] text-blue-700 font-medium">Click to populate treatment &amp; standard charges</span>
+                  <span className="text-[10px] text-blue-600 font-semibold">
+                    क्लिक करा — मास्टर कॅटलॉगमधून दर आपोआप टेबलमध्ये पडतील
+                  </span>
                 </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {PROTOCOL_PRESETS.map((preset) => {
-                    // 🔍 थेट masterentries मधून लाईव्ह दर शोधून UI वर दाखवणे
-                    const match = proceduresMaster.find(
-                      (p) => (p.name || "").toLowerCase() === preset.procedure.trim().toLowerCase()
-                    );
-                    const dynamicCost = match ? match.cost : 0;
-
+                <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
+                  {sortedProtocolPresets.map((preset) => {
+                    const usage = presetUsageCounts[preset.procedure] || 0;
                     return (
                       <button
-                        key={preset.label}
+                        key={preset.procedure}
                         type="button"
-                        onClick={() => applyProtocolPreset({ ...preset, cost: dynamicCost })}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100/70 border border-blue-200 text-blue-900 font-bold text-xs shadow-2xs transition-all hover:scale-102 cursor-pointer"
+                        onClick={() => applyProtocolPreset(preset)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs shadow-2xs transition-all hover:scale-105 cursor-pointer border ${
+                          usage > 0
+                            ? "bg-white hover:bg-blue-100/80 border-blue-300 text-blue-950 font-extrabold"
+                            : "bg-slate-50/80 hover:bg-white border-slate-200 text-slate-600"
+                        }`}
+                        title={`वापर: ${usage} वेळा · क्लिक करून टेबलमध्ये ॲड करा`}
                       >
                         <span>+ {preset.label}</span>
-                        <span className="font-mono text-[10px] text-emerald-700 font-bold">₹{dynamicCost}</span>
+                        {usage > 2 && (
+                          <span className="size-1.5 rounded-full bg-blue-600" />
+                        )}
                       </button>
                     );
                   })}
