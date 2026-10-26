@@ -63,6 +63,7 @@ import {
 import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub } from "@/components/UniversalWhatsAppHub";
+import { ModblOdontogramView } from "@/components/ModblOdontogramView";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/clinical-records")({
@@ -419,6 +420,7 @@ function ClinicalRecordsClientOnly() {
   const [odontogramData, setOdontogramData] = useState<Record<string, any>>({});
   const [activeTooth, setActiveTooth] = useState<number | null>(null);
   const [batchSelectedTeeth, setBatchSelectedTeeth] = useState<number[]>([]);
+  const [odontogramViewMode, setOdontogramViewMode] = useState<"classic" | "modbl">("classic");
   const [isBatchMode, setIsBatchMode] = useState(false);
   const [editingConditionName, setEditingConditionName] = useState<string | null>(null);
   const [editingConditionValue, setEditingConditionValue] = useState("");
@@ -2289,6 +2291,45 @@ function ClinicalRecordsClientOnly() {
                       </div>
                     </div>
 
+                    {/* Odontogram View Switcher Toggle */}
+                    <div className="flex items-center justify-end mb-2">
+                      <div className="inline-flex rounded-xl border border-indigo-200 bg-white p-0.5 text-xs font-bold shadow-2xs">
+                        <button
+                          type="button"
+                          onClick={() => setOdontogramViewMode("classic")}
+                          className={`px-3 py-1 rounded-lg transition cursor-pointer ${
+                            odontogramViewMode === "classic"
+                              ? "bg-indigo-50 text-indigo-700 font-extrabold shadow-2xs"
+                              : "text-slate-600 hover:text-slate-900"
+                          }`}
+                        >
+                          Classic View
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOdontogramViewMode("modbl")}
+                          className={`px-3 py-1 rounded-lg transition cursor-pointer ${
+                            odontogramViewMode === "modbl"
+                              ? "bg-indigo-600 text-white font-extrabold shadow-xs"
+                              : "text-slate-600 hover:text-indigo-900"
+                          }`}
+                        >
+                          2D MODBL View
+                        </button>
+                      </div>
+                    </div>
+
+                    {odontogramViewMode === "modbl" ? (
+                      <ModblOdontogramView
+                        dentitionType={dentitionType}
+                        odontogramData={odontogramData}
+                        activeTooth={activeTooth}
+                        batchSelectedTeeth={batchSelectedTeeth}
+                        iopaTeeth={iopaTeeth}
+                        onSelectTooth={(t) => handleToothClick(t)}
+                        onToggleSurface={(t, surf) => handleToggleSurface(t, surf)}
+                      />
+                    ) : (
                     <div className="relative rounded-3xl border border-slate-200 bg-slate-50/50 p-6 shadow-inner">
                       <div className="absolute inset-x-6 top-1/2 h-px bg-slate-300 pointer-events-none -translate-y-1/2" />
                       <div className="absolute inset-y-6 left-1/2 w-px bg-slate-300 pointer-events-none -translate-x-1/2" />
@@ -2345,6 +2386,7 @@ function ClinicalRecordsClientOnly() {
                         </div>
                       </div>
                     </div>
+                    )}
                     {isBatchMode && (
                       <div className="rounded-2xl border-2 border-dashed border-amber-300 bg-amber-50/80 p-4 space-y-3 shadow-2xs animate-in fade-in">
                         <div className="flex items-center justify-between flex-wrap gap-2">
