@@ -1422,16 +1422,33 @@ function TreatmentPlanClientOnly() {
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                  {proceduresMaster.map((procItem) => (
-                    <button
-                      key={procItem.name}
-                      type="button"
-                      onClick={() => applyProtocolPreset({ label: procItem.name, procedure: procItem.name, cost: procItem.cost })}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100/80 border border-blue-200 text-blue-900 font-bold text-xs shadow-2xs transition cursor-pointer"
-                    >
-                      <span>+ {procItem.name}</span>
-                    </button>
-                  ))}
+                  {[...proceduresMaster]
+                    .sort((a, b) => {
+                      const countA = presetUsageCounts[a.name] || 0;
+                      const countB = presetUsageCounts[b.name] || 0;
+                      return countB - countA;
+                    })
+                    .map((procItem) => {
+                      const usage = presetUsageCounts[procItem.name] || 0;
+                      return (
+                        <button
+                          key={procItem.name}
+                          type="button"
+                          onClick={() => applyProtocolPreset({ label: procItem.name, procedure: procItem.name, cost: procItem.cost })}
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold text-xs shadow-2xs transition cursor-pointer border ${
+                            usage > 0
+                              ? "bg-white hover:bg-blue-100/80 border-blue-300 text-blue-950 font-extrabold"
+                              : "bg-slate-50/80 hover:bg-white border-slate-200 text-slate-700"
+                          }`}
+                          title={`वापर: ${usage} वेळा · क्लिक करून टेबलमध्ये ॲड करा`}
+                        >
+                          <span>+ {procItem.name}</span>
+                          {usage > 2 && (
+                            <span className="size-1.5 rounded-full bg-blue-600" />
+                          )}
+                        </button>
+                      );
+                    })}
                 </div>
               </div>
 
@@ -1893,7 +1910,30 @@ function TreatmentPlanClientOnly() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleSaveTreatmentPlan(true)}
+                        onClick={async () => {
+                          // 🧠 ठरलेले दात, प्रोसिजर आणि फी कन्सेंटसाठी तात्पुरते सेव्ह करणे
+                          const activeItems = (patientPreferredRows.length > 0 ? patientPreferredRows : procedureRows)
+                            .filter((r) => (r.procedure || "").trim().length > 0)
+                            .map((r) => ({
+                              toothNo: r.toothNo || "—",
+                              procedure: r.procedure,
+                              cost: Number(r.cost) || 0,
+                            }));
+
+                          const consentData = {
+                            patientId: selectedPatientId,
+                            date: new Date().toISOString().split("T")[0],
+                            items: activeItems,
+                            totalCost: preferredFinalCost || finalTreatmentCost || 0,
+                          };
+
+                          try {
+                            localStorage.setItem("clinic_active_consent_treatment_items", JSON.stringify(consentData));
+                          } catch (e) {}
+
+                          // मुख्य ट्रीटमेंट प्लॅन सेव्ह करून कन्सेंट पेजवर जाणे
+                          await handleSaveTreatmentPlan(true);
+                        }}
                         className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer"
                       >
                         Save &amp; Proceed to Digital Consent →

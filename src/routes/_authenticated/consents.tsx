@@ -60,65 +60,172 @@ interface MultiSignatures {
 }
 
 // मूळ पीडीएफवर तिन्ही स्वाक्षऱ्या डावीकडून उजवीकडे अनुक्रमे एम्बेड करणारे इंजिन
+import { rgb, StandardFonts } from "pdf-lib";
+
+interface TreatmentItemAnnexure {
+  toothNo: string;
+  procedure: string;
+  cost: number;
+}
+
 async function generateSignedPdfUrl(
   pdfFileName: string,
   signatures: MultiSignatures,
-  signDate: string
+  signDate: string,
+  treatmentItems: TreatmentItemAnnexure[] = [],
+  patientDetails?: { name: string; regId: string }
 ): Promise<string> {
   const pdfUrl = `/consents/${encodeURIComponent(pdfFileName)}`;
   const existingPdfBytes = await fetch(pdfUrl).then((res) => {
     if (!res.ok) throw new Error("Could not fetch consent PDF");
     return res.arrayBuffer();
   });
-
   const pdfDoc = await PDFDocument.load(existingPdfBytes);
+  const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+  const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
+
   const pages = pdfDoc.getPages();
   const targetPage = pages[pages.length - 1];
   const { width } = targetPage.getSize();
 
-  // १. डॉक्टर स्वाक्षरी (डावीकडे - x: ~60)
+  // १. मूळ मराठी पानावर ३ स्वाक्षऱ्या एम्बेड करणे
   if (signatures.doctor && signatures.doctor.startsWith("data:image")) {
     try {
       const docImg = await pdfDoc.embedPng(signatures.doctor);
-      targetPage.drawImage(docImg, {
-        x: 60,
-        y: 35,
-        width: 100,
-        height: 35,
-      });
-    } catch (e) {
-      console.warn("Doctor sign embed failed", e);
-    }
+      targetPage.drawImage(docImg, { x: 60, y: 35, width: 100, height: 35 });
+    } catch (e) {}
   }
-
-  // २. रुग्ण स्वाक्षरी (मध्यभागी - x: Center)
   if (signatures.patient) {
     try {
       const patImg = await pdfDoc.embedPng(signatures.patient);
-      targetPage.drawImage(patImg, {
-        x: width / 2 - 50,
-        y: 35,
-        width: 110,
-        height: 38,
-      });
-    } catch (e) {
-      console.warn("Patient sign embed failed", e);
-    }
+      targetPage.drawImage(patImg, { x: width / 2 - 50, y: 35, width: 110, height: 38 });
+    } catch (e) {}
   }
-
-  // ३. पालक / साक्षीदार स्वाक्षरी (उजवीकडे - x: ~Width - 175)
   if (signatures.guardian) {
     try {
       const guardImg = await pdfDoc.embedPng(signatures.guardian);
-      targetPage.drawImage(guardImg, {
-        x: width - 175,
-        y: 35,
-        width: 105,
-        height: 35,
+      targetPage.drawImage(guardImg, { x: width - 175, y: 35, width: 105, height: 35 });
+    } catch (e) {}
+  }
+
+  // २. जर ट्रीटमेंट प्लॅनमधून दात आणि फी आलेली असेल तर परिशिष्ट पान (Annexure Page) जोडणे
+  if (treatmentItems.length > 0) {
+    const annexPage = pdfDoc.addPage([595.28, 841.89]); // A4 Size
+    const { width: aWidth, height: aHeight } = annexPage.getSize();
+
+    // शीर्षक व लेटरहेड पट्टी
+    annexPage.drawRectangle({
+      x: 35,
+      y: aHeight - 65,
+      width: aWidth - 70,
+      height: 35,
+      color: rgb(0.93, 0.95, 0.98),
+      borderColor: rgb(0.8, 0.85, 0.92),
+      borderWidth: 1,
+    });
+    annexPage.drawText("DR. GHULE DENTAL CARE - TREATMENT & ESTIMATION ANNEXURE", {
+      x: 45,
+      y: aHeight - 52,
+      size: 11,
+      font: fontBold,
+      color: rgb(0.12, 0.23, 0.54),
+    });
+
+    // रुग्ण तपशील
+    annexPage.drawText(`Patient: ${patientDetails?.name || "Patient"} (${patientDetails?.regId || "—"})`, {
+      x: 40,
+      y: aHeight - 85,
+      size: 10,
+      font: fontBold,
+      color: rgb(0.1, 0.1, 0.1),
+    });
+    annexPage.drawText(`Date: ${signDate}`, {
+      x: aWidth - 140,
+      y: aHeight - 85,
+      size: 10,
+      font: fontRegular,
+      color: rgb(0.3, 0.3, 0.3),
+    });
+
+    // टेबल हेडर
+    let curY = aHeight - 115;
+    annexPage.drawRectangle({
+      x: 35,
+      y: curY,
+      width: aWidth - 70,
+      height: 22,
+      color: rgb(0.95, 0.95, 0.96),
+    });
+    annexPage.drawText("#", { x: 45, y: curY + 6, size: 9, font: fontBold, color: rgb(0.2, 0.2, 0.2) });
+    annexPage.drawText("Tooth No.", { x: 75, y: curY + 6, size: 9, font: fontBold, color: rgb(0.2, 0.2, 0.2) });
+    annexPage.drawText("Approved Clinical Procedure", { x: 160, y: curY + 6, size: 9, font: fontBold, color: rgb(0.2, 0.2, 0.2) });
+    annexPage.drawText("Standard Fee (INR)", { x: aWidth - 145, y: curY + 6, size: 9, font: fontBold, color: rgb(0.2, 0.2, 0.2) });
+
+    // रो डेटा
+    let totalEst = 0;
+    treatmentItems.forEach((item, index) => {
+      curY -= 22;
+      totalEst += item.cost;
+      annexPage.drawText(String(index + 1), { x: 45, y: curY + 6, size: 9, font: fontRegular });
+      annexPage.drawText(item.toothNo || "—", { x: 75, y: curY + 6, size: 9, font: fontBold });
+      annexPage.drawText(item.procedure, { x: 160, y: curY + 6, size: 9, font: fontRegular });
+      annexPage.drawText(`Rs. ${item.cost.toLocaleString("en-IN")}`, { x: aWidth - 145, y: curY + 6, size: 9, font: fontBold, color: rgb(0.08, 0.45, 0.25) });
+
+      annexPage.drawLine({
+        start: { x: 35, y: curY },
+        end: { x: aWidth - 35, y: curY },
+        color: rgb(0.88, 0.88, 0.88),
+        thickness: 0.5,
       });
-    } catch (e) {
-      console.warn("Guardian sign embed failed", e);
+    });
+
+    // एकूण बेरीज रो
+    curY -= 26;
+    annexPage.drawRectangle({
+      x: 35,
+      y: curY,
+      width: aWidth - 70,
+      height: 24,
+      color: rgb(0.96, 0.98, 0.96),
+      borderColor: rgb(0.8, 0.9, 0.8),
+      borderWidth: 1,
+    });
+    annexPage.drawText("TOTAL ESTIMATED TREATMENT CHARGES:", { x: 45, y: curY + 7, size: 9, font: fontBold, color: rgb(0.1, 0.1, 0.1) });
+    annexPage.drawText(`Rs. ${totalEst.toLocaleString("en-IN")}`, { x: aWidth - 145, y: curY + 7, size: 10, font: fontBold, color: rgb(0.05, 0.45, 0.2) });
+
+    // कायदेशीर संमती घोषणा मजकूर
+    curY -= 45;
+    annexPage.drawText("DECLARATION & INFORMED FINANCIAL CONSENT:", { x: 35, y: curY, size: 9, font: fontBold });
+    curY -= 15;
+    annexPage.drawText("I have been clearly explained the clinical findings, planned procedures, and estimated fees stated above.", { x: 35, y: curY, size: 8, font: fontRegular, color: rgb(0.3, 0.3, 0.3) });
+    curY -= 12;
+    annexPage.drawText("I hereby accept this treatment schedule and confirm my voluntary informed consent.", { x: 35, y: curY, size: 8, font: fontRegular, color: rgb(0.3, 0.3, 0.3) });
+
+    // परिशिष्ट पानावरही सह्या एम्बेड करणे
+    const signY = 65;
+    if (signatures.doctor && signatures.doctor.startsWith("data:image")) {
+      try {
+        const docImg = await pdfDoc.embedPng(signatures.doctor);
+        annexPage.drawImage(docImg, { x: 50, y: signY, width: 95, height: 32 });
+      } catch (e) {}
     }
+    annexPage.drawText("Doctor's Signature", { x: 50, y: 50, size: 8, font: fontBold, color: rgb(0.4, 0.4, 0.4) });
+
+    if (signatures.patient) {
+      try {
+        const patImg = await pdfDoc.embedPng(signatures.patient);
+        annexPage.drawImage(patImg, { x: aWidth / 2 - 45, y: signY, width: 95, height: 32 });
+      } catch (e) {}
+    }
+    annexPage.drawText("Patient's Signature", { x: aWidth / 2 - 45, y: 50, size: 8, font: fontBold, color: rgb(0.4, 0.4, 0.4) });
+
+    if (signatures.guardian) {
+      try {
+        const guardImg = await pdfDoc.embedPng(signatures.guardian);
+        annexPage.drawImage(guardImg, { x: aWidth - 150, y: signY, width: 95, height: 32 });
+      } catch (e) {}
+    }
+    annexPage.drawText("Guardian / Witness", { x: aWidth - 150, y: 50, size: 8, font: fontBold, color: rgb(0.4, 0.4, 0.4) });
   }
 
   const pdfBytes = await pdfDoc.save();
@@ -475,6 +582,17 @@ export function ConsentsPage() {
       const formName = selectedForm?.name || "Consent Form";
       const formPdf = selectedForm?.filename || "consent.pdf";
 
+      let passedTreatmentItems: any[] = [];
+      try {
+        const rawItems = localStorage.getItem("clinic_active_consent_treatment_items");
+        if (rawItems) {
+          const parsed = JSON.parse(rawItems);
+          if (String(parsed.patientId) === String(pat.id) && Array.isArray(parsed.items)) {
+            passedTreatmentItems = parsed.items;
+          }
+        }
+      } catch (err) {}
+
       const newConsent: any = {
         id: consentId,
         episodeId: currentEpisodeId || undefined,
@@ -487,6 +605,7 @@ export function ConsentsPage() {
         signatureData: finalSignatures.patient || "",
         customFields: {
           signatures: finalSignatures,
+          treatmentItems: passedTreatmentItems,
         },
       };
 
@@ -547,10 +666,14 @@ export function ConsentsPage() {
         guardian: extraSigns.guardian || "",
       };
 
+      // 🔍 ठरलेले दात आणि फी चा डेटा सोबत पाठवणे
+      const storedItems = (consent as any).customFields?.treatmentItems || [];
       const url = await generateSignedPdfUrl(
         consent.pdfFileName,
         fullSignatures,
-        consent.date
+        consent.date,
+        storedItems,
+        { name: consent.patientName, regId: consent.registrationId }
       );
       setEmbeddedPdfUrl(url);
     } catch (err) {
