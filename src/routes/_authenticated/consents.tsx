@@ -1016,19 +1016,35 @@ export function ConsentsPage() {
                       </div>
                     )}
 
-                    {/* कायदेशीर घोषणापत्र */}
-                    {tpl.declaration && tpl.declaration.length > 0 && (
-                      <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-3.5 space-y-2 text-[11px] text-blue-950">
-                        <strong className="block text-blue-900 font-bold uppercase text-[10.5px]">
-                          संमती व अधिकार घोषणापत्र (Patient Declaration):
-                        </strong>
-                        {tpl.declaration.map((dec: string, dIdx: number) => (
-                          <p key={dIdx} className="text-justify leading-relaxed">• {dec}</p>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                    </div>
                 ))}
+
+                {/* 🌟 सर्व उपचारांसाठी एकत्रित एकच संमती व अधिकार घोषणापत्र (Master Patient Declaration) */}
+                <div className="bg-gradient-to-br from-blue-50/90 to-indigo-50/70 border-2 border-blue-300 rounded-2xl p-4.5 space-y-2.5 text-[11px] text-slate-900 shadow-2xs">
+                  <div className="flex items-center gap-2 border-b border-blue-200 pb-2">
+                    <div className="size-2 rounded-full bg-blue-600" />
+                    <strong className="text-blue-950 font-black uppercase text-xs tracking-wider">
+                      सर्वसमावेशक संमती व अधिकार घोषणापत्र (Patient Declaration & Attestation):
+                    </strong>
+                  </div>
+                  <div className="space-y-1.5 text-justify leading-relaxed text-slate-800 font-medium">
+                    <p>
+                      • मला, वरील सर्व प्रस्तावित उपचारपद्धती, त्यांचे स्वरूप, रास्त पर्यायी उपचार आणि त्यांचे संभाव्य परिणाम यांची सविस्तर माहिती डॉक्टरांनी दिलेली आहे. या पूर्ण प्रक्रियेबद्दल माझ्या सर्व शंकांचे निरसन करण्याची संधी मला वेळोवेळी देण्यात आली आहे[cite: 16, 20].
+                    </p>
+                    <p>
+                      • मला उपचारांच्या १००% सफल होण्याची कुठलीही हमी / गॅरंटी देण्यात आलेली नाही[cite: 16, 20].
+                    </p>
+                    <p>
+                      • मी डॉ. अश्विनी हृ. घुले / डॉ. हृषीकेश मं. घुले आणि त्यांचे सहयोगी तज्ञ डॉक्टर (कन्सल्टंट) यांना माझ्यावर / माझ्या नातेवाईकावर सर्व आवश्यक दंतोपचारांस (गरज असल्यास भूल देऊन) स्वखुशीने परवानगी देत आहे[cite: 16, 20]. माझे सर्व शारीरिक आजार (पूर्व व सद्य) आणि त्यासंबंधित उपचारांची संपूर्ण माहिती दिली आहे. मी कुठलीही वैद्यकीय माहिती दडवलेली नाही[cite: 16, 20]. अपूर्ण वैद्यकीय माहितीमुळे माझे उपचार अंशतः / पूर्णतः अयशस्वी होऊ शकतात तसेच अनपेक्षित परिस्थिती उद्भवू शकते याबद्दल मला पूर्ण कल्पना आहे आणि तशा परिस्थितीस पूर्णतः मी जबाबदार असेन[cite: 16, 20].
+                    </p>
+                    <p>
+                      • उपचारादरम्यान काही अनपेक्षित परिस्थिती उद्भवल्यास, मी डॉक्टरांना त्यांना अत्यावश्यक वाटणाऱ्या सर्व उपचारास परवानगी देत आहे[cite: 16, 20].
+                    </p>
+                    <p>
+                      • वैद्यकीय / शास्त्रीय / शैक्षणिक दृष्ट्या उपयुक्त संशोधन म्हणून माझ्यावरील उपचाराची निरीक्षणे / फोटो / ध्वनीचित्रमुद्रण यांस मी संमती देत आहे[cite: 16, 20].
+                    </p>
+                  </div>
+                </div>
               </div>
 
               {/* DOCTOR SAFETY WARNING BANNER FOR FALLBACK */}
