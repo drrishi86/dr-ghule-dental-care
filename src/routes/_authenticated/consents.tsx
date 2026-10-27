@@ -33,6 +33,7 @@ import { supabase } from "@/lib/supabase";
 import { ActionSuiteButtons } from "@/components/ActionSuiteButtons";
 import { UniversalWhatsAppHub, directLaunchClinicWhatsApp } from "@/components/UniversalWhatsAppHub";
 import { PDFDocument } from "pdf-lib";
+import { detectRequiredConsentForms, CONSENT_TEMPLATES, ConsentTemplateItem } from "@/lib/consentTemplates";
 
 export const Route = createFileRoute("/_authenticated/consents")({
   component: ConsentsPage,
@@ -983,18 +984,146 @@ export function ConsentsPage() {
                 </div>
               </div>
 
-              {/* PDF Document Viewer */}
-              <div className="flex-1 min-h-[300px] rounded-xl border-2 border-slate-200 overflow-hidden shadow-inner bg-slate-100 flex flex-col relative">
-                <div className="bg-slate-800 text-white px-4 py-2 text-[10px] font-bold tracking-widest uppercase flex items-center justify-between">
-                  <span>Official Consent PDF (Marathi)</span>
-                  <span className="text-slate-400 font-mono lowercase">/consents/{selectedForm.filename}</span>
-                </div>
-                <iframe
-                  src={`/consents/${encodeURIComponent(selectedForm.filename)}`}
-                  className="w-full h-full flex-1"
-                  title="Consent Form PDF"
-                />
-              </div>
+              {/* 🌟 १. सर्वात आधी: ठरलेले दात, प्रोसिजर आणि खर्चाचे अधिकृत ॲनेक्सचर टेबल */}
+              {(() => {
+                let currentItems: any[] = [];
+                let totalCost = 0;
+                try {
+                  const raw = localStorage.getItem("clinic_active_consent_treatment_items");
+                  if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (String(parsed.patientId) === String(selectedPatientId) && Array.isArray(parsed.items)) {
+                      currentItems = parsed.items;
+                      totalCost = parsed.totalCost || 0;
+                    }
+                  }
+                } catch (e) {}
+
+                return (
+                  <div className="rounded-2xl border-2 border-blue-200 bg-blue-50/40 p-4 space-y-2.5 shadow-2xs">
+                    <div className="flex items-center justify-between border-b border-blue-200 pb-2">
+                      <span className="font-extrabold text-xs text-blue-950 uppercase tracking-wider flex items-center gap-1.5">
+                        <Sparkles className="size-4 text-amber-500" />
+                        १. स्वीकृत उपचार व अंदाजे शुल्क तपशील (Treatment &amp; Cost Annexure)
+                      </span>
+                      <span className="text-[11px] font-bold font-mono text-emerald-800 bg-emerald-100/80 px-2.5 py-0.5 rounded-lg border border-emerald-200">
+                        एकूण शुल्क: ₹{totalCost.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+
+                    {currentItems.length > 0 ? (
+                      <div className="rounded-xl border border-slate-200 overflow-hidden bg-white shadow-2xs">
+                        <table className="w-full text-left text-xs">
+                          <thead className="bg-slate-100/80 border-b border-slate-200 text-[10px] uppercase font-bold text-slate-700">
+                            <tr>
+                              <th className="p-2 text-center w-10">#</th>
+                              <th className="p-2 w-28 text-center">दात क्र. (Tooth)</th>
+                              <th className="p-2">मान्य केलेले उपचार (Procedure)</th>
+                              <th className="p-2 text-right w-32">अंदाजे शुल्क (₹)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {currentItems.map((it, idx) => (
+                              <tr key={idx} className="hover:bg-slate-50">
+                                <td className="p-2 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                                <td className="p-2 font-mono font-bold text-center text-blue-900 bg-blue-50/50">
+                                  #{it.toothNo}
+                                </td>
+                                <td className="p-2 font-bold text-slate-800">{it.procedure}</td>
+                                <td className="p-2 font-mono font-bold text-right text-emerald-700">
+                                  ₹{Number(it.cost).toLocaleString("en-IN")}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-slate-500 italic p-2 bg-white rounded-xl border border-slate-200">
+                        ट्रीटमेंट प्लॅनमधून कोणतीही प्रोसिजर निवडलेली नाही. (General Diagnostic Consent)
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* 🌟 २. उपचारांनुसार एकामागे एक स्वयंचलित जोडलेले शुद्ध मराठी कन्सेंट फॉर्म्स व ठळक डॉक्टर सूचना */}
+              {(() => {
+                let itemsList: any[] = [];
+                try {
+                  const raw = localStorage.getItem("clinic_active_consent_treatment_items");
+                  if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (String(parsed.patientId) === String(selectedPatientId) && Array.isArray(parsed.items)) {
+                      itemsList = parsed.items;
+                    }
+                  }
+                } catch (e) {}
+
+                const activeTemplates = detectRequiredConsentForms(itemsList);
+                const isUsingFallback = activeTemplates.some((t) => t.isFallback);
+
+                return (
+                  <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
+                    {/* ⚠️ ठळक डॉक्टर चेतावणी बॅनर (डॉक्टरांच्या तात्काळ माहितीसाठी) ⚠️ */}
+                    {isUsingFallback && (
+                      <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-4 shadow-sm flex items-start gap-3">
+                        <div className="size-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 font-black text-base shadow-xs">
+                          !
+                        </div>
+                        <div className="space-y-1">
+                          <h4 className="font-extrabold text-amber-950 text-xs uppercase tracking-wider">
+                            डॉक्टर सूचना: सुरक्षित सामान्य संमती पत्र (General Diagnostic Consent) लागू केले आहे
+                          </h4>
+                          <p className="text-[11px] text-amber-900 font-medium leading-relaxed">
+                            ट्रीटमेंट प्लॅनमध्ये कोणतीही विशिष्ट शस्त्रक्रिया (उदा. RCT, Extraction, Crown, Implant) निवडलेली नसल्यामुळे अथवा विशिष्ट फॉर्म न जुळल्यामुळे कायदेशीर संरक्षणासाठी सिस्टीमने आपोआप <strong>&quot;सामान्य तपासणी व दंतोपचार संमती पत्र&quot;</strong> लोड केले आहे.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTemplates.map((tpl, tplIdx) => (
+                      <div key={tpl.id} className="rounded-2xl border border-slate-300 bg-white p-4 shadow-xs space-y-3">
+                        <div className="bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-between">
+                          <span>भाग {tplIdx + 1}: {tpl.title}</span>
+                          <span className="text-[10px] text-amber-400 uppercase font-mono">कायदेशीर संमती</span>
+                        </div>
+
+                        {/* माहिती */}
+                        <div className="space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
+                          {tpl.content.map((p, pIdx) => (
+                            <p key={pIdx}>• {p}</p>
+                          ))}
+                        </div>
+
+                        {/* गुंतागुंत */}
+                        <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-3 space-y-1 text-[11px] text-rose-950">
+                          <strong className="block text-rose-800 font-extrabold uppercase text-[10px]">
+                            संभाव्य अडचणी / गुंतागुंत (Complications):
+                          </strong>
+                          <ul className="list-disc pl-4 space-y-0.5">
+                            {tpl.complications.map((c, cIdx) => (
+                              <li key={cIdx}>{c}</li>
+                            ))}
+                          </ul>
+                        </div>
+
+                        {/* पर्याय */}
+                        <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] text-slate-600">
+                          <strong className="text-slate-800 font-bold">रास्त पर्यायी उपचार: </strong>
+                          {tpl.alternatives.join(" | ")}
+                        </div>
+
+                        {tpl.notes && (
+                          <p className="text-[10px] font-bold text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
+                            ⚠️ {tpl.notes.join(" ")}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
 
               {/* 3-Party Digital Signature Box matching PDF footer sequence */}
               <div className="rounded-xl border border-indigo-200 bg-slate-50/70 p-4 space-y-3 shadow-2xs">
