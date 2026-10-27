@@ -1153,7 +1153,7 @@ export function ConsentsPage() {
                 </div>
               )}
 
-              {/* 🌟 ELECTRONIC MULTI-PROCEDURE CONSENT CONTENT CONTAINER */}
+              {/* 🌟 ELECTRONIC MULTI-PROCEDURE CONSENT CONTENT CONTAINER (तंतोतंत शब्द-न-शब्द मसुदा) */}
               <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
                 {activeElectronicTemplates.map((tpl, tplIdx) => (
                   <div key={tpl.id} className="rounded-2xl border border-slate-300 bg-white p-4 shadow-xs space-y-3">
@@ -1162,33 +1162,55 @@ export function ConsentsPage() {
                       <span className="text-[10px] text-amber-400 uppercase font-mono">कायदेशीर संमती</span>
                     </div>
 
-                    <div className="space-y-1.5 text-[11px] text-slate-700 leading-relaxed">
-                      {tpl.content.map((p, pIdx) => (
-                        <p key={pIdx}>• {p}</p>
+                    {/* सर्व मूळ परिच्छेद */}
+                    <div className="space-y-2 text-[11px] text-slate-800 leading-relaxed font-normal">
+                      {tpl.paragraphs.map((p, pIdx) => (
+                        <p key={pIdx} className="text-justify">{p}</p>
                       ))}
                     </div>
 
-                    <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-3 space-y-1 text-[11px] text-rose-950">
-                      <strong className="block text-rose-800 font-extrabold uppercase text-[10px]">
-                        संभाव्य अडचणी / गुंतागुंत (Complications):
+                    {/* सर्व अंतर्निहित अडचणी व गुंतागुंत */}
+                    <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-3.5 space-y-1.5 text-[11px] text-rose-950">
+                      <strong className="block text-rose-900 font-extrabold uppercase text-[10.5px]">
+                        {tpl.complicationsHeader || "संभाव्य अडचणी / गुंतागुंत (Complications):"}
                       </strong>
-                      <ul className="list-disc pl-4 space-y-0.5">
+                      <ul className="space-y-1">
                         {tpl.complications.map((c, cIdx) => (
-                          <li key={cIdx}>{c}</li>
+                          <li key={cIdx} className="leading-relaxed">{c}</li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[10px] text-slate-600">
-                      <strong className="text-slate-800 font-bold">रास्त पर्यायी उपचार: </strong>
-                      {tpl.alternatives.join(" | ")}
+                    {/* पर्यायी उपचार */}
+                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1 text-[11px] text-slate-700">
+                      <strong className="text-slate-900 font-bold block">
+                        {tpl.alternativesHeader || "पर्यायी उपचार:"}
+                      </strong>
+                      <ul className="space-y-0.5">
+                        {tpl.alternatives.map((alt, altIdx) => (
+                          <li key={altIdx}>{alt}</li>
+                        ))}
+                      </ul>
                     </div>
 
-                    {tpl.notes && (
-                      <p className="text-[10px] font-bold text-amber-800 bg-amber-50 p-2 rounded-lg border border-amber-200">
-                        ⚠️ {tpl.notes.join(" ")}
-                      </p>
+                    {/* विशेष सूचना */}
+                    {tpl.importantNotes && tpl.importantNotes.length > 0 && (
+                      <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-1 text-[10.5px] text-amber-950 font-medium">
+                        {tpl.importantNotes.map((note, nIdx) => (
+                          <p key={nIdx}>• {note}</p>
+                        ))}
+                      </div>
                     )}
+
+                    {/* कायदेशीर घोषणापत्र (Declaration) */}
+                    <div className="bg-blue-50/50 border border-blue-200 rounded-xl p-3 space-y-1.5 text-[10.5px] text-blue-950 leading-relaxed">
+                      <strong className="block text-blue-900 font-bold uppercase text-[10px]">
+                        संमती व अधिकार घोषणापत्र (Patient Declaration):
+                      </strong>
+                      {tpl.declaration.map((dec, dIdx) => (
+                        <p key={dIdx} className="text-justify">• {dec}</p>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1281,25 +1303,18 @@ export function ConsentsPage() {
                   )}
                 </div>
 
-                {/* Status Badges */}
-                {(() => {
-                  const selPat = patients.find((p) => String(p.id) === String(selectedPatientId));
-                  const patAge = Number(selPat?.age || 0);
-                  const isMinor = patAge > 0 && patAge < 18;
-                  return (
-                    <div className="flex items-center gap-3 pt-1 text-[10px] text-slate-600 font-semibold flex-wrap">
-                      <span className={signatures.doctor ? "text-blue-700 font-bold" : "text-slate-500"}>
-                        • १. डॉक्टर सही: {signatures.doctor ? "✓ भरली आहे" : "ऐच्छिक"}
-                      </span>
-                      <span className={signatures.patient ? "text-emerald-700 font-bold" : isMinor ? "text-slate-400 font-medium" : "text-amber-700 font-bold"}>
-                        • २. रुग्ण सही: {signatures.patient ? "✓ भरली आहे" : isMinor ? "ऐच्छिक (Minor Patient)" : "बाकी (Required)"}
-                      </span>
-                      <span className={signatures.guardian ? "text-emerald-700 font-bold" : isMinor ? "text-amber-700 font-bold" : "text-slate-500"}>
-                        • ३. पालक सही: {signatures.guardian ? "✓ भरली आहे" : isMinor ? "बाकी (Minor साठी आवश्यक)" : "ऐच्छिक"}
-                      </span>
-                    </div>
-                  );
-                })()}
+                {/* Status Badges - फक्त स्पष्ट स्वाक्षरी लेबल्स */}
+                <div className="flex items-center gap-4 pt-1.5 text-[11px] text-slate-700 font-bold flex-wrap border-t border-slate-200 mt-2">
+                  <span className={signatures.doctor ? "text-blue-700" : "text-slate-600"}>
+                    • १. डॉक्टर स्वाक्षरी {signatures.doctor ? "✓ (पूर्ण)" : ""}
+                  </span>
+                  <span className={signatures.patient ? "text-emerald-700" : "text-slate-600"}>
+                    • २. रुग्ण स्वाक्षरी {signatures.patient ? "✓ (पूर्ण)" : ""}
+                  </span>
+                  <span className={signatures.guardian ? "text-indigo-700" : "text-slate-600"}>
+                    • ३. पालक / साक्षीदार स्वाक्षरी {signatures.guardian ? "✓ (पूर्ण)" : ""}
+                  </span>
+                </div>
               </div>
             </div>
 
