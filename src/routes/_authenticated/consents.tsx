@@ -68,20 +68,24 @@ const ALL_AVAILABLE_TEMPLATES = [
   { id: "general", label: "General Diagnostic" },
 ];
 
+// 📄 कायदेशीर बहुपानी (Multi-Page) PDF निर्मिती इंजिन
 async function generateSignedPdfUrl(
   pdfFileName: string,
   signatures: MultiSignatures,
   signDate: string,
   treatmentItems: TreatmentItemAnnexure[] = [],
-  patientDetails?: { name: string; regId: string }
+  patientDetails?: { name: string; regId: string },
+  templateKeys: string[] = []
 ): Promise<string> {
   const pdfDoc = await PDFDocument.create();
   const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const fontRegular = await pdfDoc.embedFont(StandardFonts.Helvetica);
 
+  // पान १: स्वीकृत उपचार व खर्चाचे अधिकृत ॲनेक्सचर पान
   const annexPage = pdfDoc.addPage([595.28, 841.89]);
   const { width: aWidth, height: aHeight } = annexPage.getSize();
 
+  // लेटरहेड हेडर
   annexPage.drawRectangle({
     x: 35,
     y: aHeight - 65,
@@ -99,6 +103,7 @@ async function generateSignedPdfUrl(
     color: rgb(0.12, 0.23, 0.54),
   });
 
+  // रुग्ण तपशील
   annexPage.drawText(`Patient: ${patientDetails?.name || "Patient"} (${patientDetails?.regId || "—"})`, {
     x: 40,
     y: aHeight - 85,
@@ -114,6 +119,7 @@ async function generateSignedPdfUrl(
     color: rgb(0.3, 0.3, 0.3),
   });
 
+  // तक्ता हेडर
   let curY = aHeight - 115;
   annexPage.drawRectangle({
     x: 35,
@@ -144,6 +150,7 @@ async function generateSignedPdfUrl(
     });
   });
 
+  // एकूण बेरीज
   curY -= 26;
   annexPage.drawRectangle({
     x: 35,
@@ -157,6 +164,7 @@ async function generateSignedPdfUrl(
   annexPage.drawText("TOTAL ESTIMATED TREATMENT CHARGES:", { x: 45, y: curY + 7, size: 9, font: fontBold, color: rgb(0.1, 0.1, 0.1) });
   annexPage.drawText(`Rs. ${totalEst.toLocaleString("en-IN")}`, { x: aWidth - 145, y: curY + 7, size: 10, font: fontBold, color: rgb(0.05, 0.45, 0.2) });
 
+  // कायदेशीर घोषणा
   curY -= 45;
   annexPage.drawText("DECLARATION & INFORMED FINANCIAL CONSENT:", { x: 35, y: curY, size: 9, font: fontBold });
   curY -= 15;
@@ -164,30 +172,92 @@ async function generateSignedPdfUrl(
   curY -= 12;
   annexPage.drawText("I hereby accept this treatment schedule and confirm my voluntary informed consent.", { x: 35, y: curY, size: 8, font: fontRegular, color: rgb(0.3, 0.3, 0.3) });
 
+  // स्वाक्षऱ्या (पान १ वर)
   const signY = 65;
+  let embeddedDocImg: any = null;
+  let embeddedPatImg: any = null;
+  let embeddedGuardImg: any = null;
+
   if (signatures.doctor && signatures.doctor.startsWith("data:image")) {
     try {
-      const docImg = await pdfDoc.embedPng(signatures.doctor);
-      annexPage.drawImage(docImg, { x: 50, y: signY, width: 95, height: 32 });
+      embeddedDocImg = await pdfDoc.embedPng(signatures.doctor);
+      annexPage.drawImage(embeddedDocImg, { x: 50, y: signY, width: 95, height: 32 });
     } catch (e) {}
   }
   annexPage.drawText("Doctor's Signature", { x: 50, y: 50, size: 8, font: fontBold, color: rgb(0.4, 0.4, 0.4) });
 
-  if (signatures.patient) {
+  if (signatures.patient && signatures.patient.startsWith("data:image")) {
     try {
-      const patImg = await pdfDoc.embedPng(signatures.patient);
-      annexPage.drawImage(patImg, { x: aWidth / 2 - 45, y: signY, width: 95, height: 32 });
+      embeddedPatImg = await pdfDoc.embedPng(signatures.patient);
+      annexPage.drawImage(embeddedPatImg, { x: aWidth / 2 - 45, y: signY, width: 95, height: 32 });
     } catch (e) {}
   }
   annexPage.drawText("Patient's Signature", { x: aWidth / 2 - 45, y: 50, size: 8, font: fontBold, color: rgb(0.4, 0.4, 0.4) });
 
-  if (signatures.guardian) {
+  if (signatures.guardian && signatures.guardian.startsWith("data:image")) {
     try {
-      const guardImg = await pdfDoc.embedPng(signatures.guardian);
-      annexPage.drawImage(guardImg, { x: aWidth - 150, y: signY, width: 95, height: 32 });
+      embeddedGuardImg = await pdfDoc.embedPng(signatures.guardian);
+      annexPage.drawImage(embeddedGuardImg, { x: aWidth - 150, y: signY, width: 95, height: 32 });
     } catch (e) {}
   }
   annexPage.drawText("Guardian / Witness", { x: aWidth - 150, y: 50, size: 8, font: fontBold, color: rgb(0.4, 0.4, 0.4) });
+
+  // 🌟 पान २ व पुढील पाने: मूळ मराठी कायदेशीर कन्सेंट फॉर्म्स PDF मधून फेच करून जोडणे
+  const templatePdfMap: Record<string, string> = {
+    rct: "Consent RCT.pdf",
+    rerct: "Consent ReRCT.pdf",
+    cb: "Consent C-B.pdf",
+    denture: "Consent Complete Denture.pdf",
+    extraction: "Consent Extraction.pdf",
+    implant: "Consent Implant Marathi.pdf",
+    resto: "Consent Resto.pdf",
+    perio_flap: "Consent Periodontal Flap Surgery.pdf",
+    surgical_endo: "Consent Surgical Endodontics.pdf",
+    trauma: "Consent Trauma.pdf",
+  };
+
+  const filesToAttach: string[] = [];
+  if (templateKeys && templateKeys.length > 0) {
+    templateKeys.forEach((key) => {
+      if (templatePdfMap[key] && !filesToAttach.includes(templatePdfMap[key])) {
+        filesToAttach.push(templatePdfMap[key]);
+      }
+    });
+  }
+  if (filesToAttach.length === 0 && pdfFileName && pdfFileName.endsWith(".pdf")) {
+    filesToAttach.push(pdfFileName);
+  }
+  if (filesToAttach.length === 0) {
+    filesToAttach.push("Consent RCT.pdf");
+  }
+
+  for (const fileName of filesToAttach) {
+    try {
+      const res = await fetch(`/consents/${encodeURIComponent(fileName)}`);
+      if (res.ok) {
+        const fileBytes = await res.arrayBuffer();
+        const loadedPdf = await PDFDocument.load(fileBytes);
+        const copiedPages = await pdfDoc.copyPages(loadedPdf, loadedPdf.getPageIndices());
+        copiedPages.forEach((p, pIdx) => {
+          const addedPage = pdfDoc.addPage(p);
+          if (pIdx === copiedPages.length - 1) {
+            const { width: pWidth } = addedPage.getSize();
+            if (embeddedDocImg) {
+              try { addedPage.drawImage(embeddedDocImg, { x: 50, y: 35, width: 95, height: 32 }); } catch (e) {}
+            }
+            if (embeddedPatImg) {
+              try { addedPage.drawImage(embeddedPatImg, { x: pWidth / 2 - 45, y: 35, width: 95, height: 32 }); } catch (e) {}
+            }
+            if (embeddedGuardImg) {
+              try { addedPage.drawImage(embeddedGuardImg, { x: pWidth - 150, y: 35, width: 95, height: 32 }); } catch (e) {}
+            }
+          }
+        });
+      }
+    } catch (err) {
+      console.warn(`Could not attach PDF file ${fileName}:`, err);
+    }
+  }
 
   const pdfBytes = await pdfDoc.save();
   const blob = new Blob([pdfBytes as any], { type: "application/pdf" });
@@ -247,7 +317,7 @@ export function ConsentsPage() {
   const [liveTreatmentItems, setLiveTreatmentItems] = useState<TreatmentItemAnnexure[]>([]);
   const [liveTotalCost, setLiveTotalCost] = useState<number>(0);
 
-  // 🧠 मॅन्युअल फॉर्म ओव्हरराइड स्टेट (१-क्लिक ॲड/रिमूव्ह चेकलिस्ट)
+  // 🧠 मॅन्युअल फॉर्म ओव्हरराइड स्टेट
   const [selectedTemplateKeys, setSelectedTemplateKeys] = useState<string[]>([]);
 
   useEffect(() => {
@@ -307,7 +377,6 @@ export function ConsentsPage() {
     setLiveTreatmentItems(itemsFound);
     setLiveTotalCost(costFound);
 
-    // ऑटो-डिटेक्ट करून चेकलिस्टमध्ये कीज सिलेक्ट करणे
     const autoDetected = detectRequiredConsentForms(itemsFound);
     setSelectedTemplateKeys(autoDetected.map((t) => t.id));
   };
@@ -457,6 +526,9 @@ export function ConsentsPage() {
     if (e.touches && e.touches.length > 0) {
       clientX = e.touches[0].clientX;
       clientY = e.touches[0].clientY;
+    } else if (e.changedTouches && e.changedTouches.length > 0) {
+      clientX = e.changedTouches[0].clientX;
+      clientY = e.changedTouches[0].clientY;
     } else {
       clientX = e.clientX;
       clientY = e.clientY;
@@ -574,7 +646,7 @@ export function ConsentsPage() {
           procedure_name: dynamicTitle,
           pdf_file_name: "Electronic Multi-Consent",
           signature_data: finalSignatures.patient,
-          custom_fields: { signatures: finalSignatures, treatmentItems: liveTreatmentItems },
+          custom_fields: { signatures: finalSignatures, treatmentItems: liveTreatmentItems, templateKeys: selectedTemplateKeys },
         });
       } catch (supaErr) {
         console.warn("Supabase upsert warning:", supaErr);
@@ -597,32 +669,8 @@ export function ConsentsPage() {
     }
   };
 
-  const handleOpenPdfPreview = async (consent: ConsentRecord) => {
+  const handleOpenPdfPreview = (consent: ConsentRecord) => {
     setViewingConsent(consent);
-    setIsGeneratingPdf(true);
-    setEmbeddedPdfUrl(null);
-    try {
-      const extraSigns = (consent as any).customFields?.signatures || {};
-      const fullSignatures: MultiSignatures = {
-        doctor: extraSigns.doctor || "",
-        patient: consent.signatureData || "",
-        guardian: extraSigns.guardian || "",
-      };
-      const storedItems = (consent as any).customFields?.treatmentItems || [];
-      const url = await generateSignedPdfUrl(
-        consent.pdfFileName || "Consent RCT.pdf",
-        fullSignatures,
-        consent.date,
-        storedItems,
-        { name: consent.patientName, regId: consent.registrationId }
-      );
-      setEmbeddedPdfUrl(url);
-    } catch (err) {
-      console.error("Failed to generate signed PDF preview:", err);
-      alert("Could not load signed PDF preview.");
-    } finally {
-      setIsGeneratingPdf(false);
-    }
   };
 
   const handleShareConsentWhatsApp = (consent: ConsentRecord) => {
@@ -909,7 +957,7 @@ export function ConsentsPage() {
                 )}
               </div>
 
-              {/* 🧠 1-क्लिक मॅन्युअल फॉर्म स्विचर / चेकलिस्ट */}
+              {/* 🧠 1-क्लिक मॅन्युअल फॉर्म स्विचर */}
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
@@ -942,7 +990,7 @@ export function ConsentsPage() {
                 </div>
               </div>
 
-              {/* ⚠️ डॉक्टर चेतावणी */}
+              {/* DOCTOR SAFETY WARNING BANNER FOR FALLBACK */}
               {isUsingFallbackTemplate && (
                 <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-sm flex items-start gap-3">
                   <div className="size-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 font-black text-base shadow-xs">
@@ -972,14 +1020,12 @@ export function ConsentsPage() {
                       <span className="text-[10px] text-amber-400 uppercase font-mono tracking-widest">अधिकृत मसुदा</span>
                     </div>
 
-                    {/* सर्व मूळ परिच्छेद */}
-                    <div className="space-y-2 text-[11px] text-slate-800 leading-relaxed">
+                    <div className="space-y-2 text-[11px] text-slate-800 leading-relaxed font-normal">
                       {(tpl.paragraphs || (tpl as any).content || []).map((p: string, pIdx: number) => (
-                        <p key={pIdx} className="text-justify font-medium leading-relaxed">• {p}</p>
+                        <p key={pIdx} className="text-justify leading-relaxed">• {p}</p>
                       ))}
                     </div>
 
-                    {/* अंतर्निहित अडचणी व गुंतागुंत */}
                     {tpl.complications && tpl.complications.length > 0 && (
                       <div className="bg-rose-50/80 border border-rose-200 rounded-xl p-3.5 space-y-1.5 text-[11px] text-rose-950">
                         <strong className="block text-rose-900 font-extrabold uppercase text-[11px]">
@@ -993,7 +1039,6 @@ export function ConsentsPage() {
                       </div>
                     )}
 
-                    {/* पर्यायी उपचार */}
                     {tpl.alternatives && tpl.alternatives.length > 0 && (
                       <div className="bg-slate-100/80 border border-slate-200 rounded-xl p-3 space-y-1.5 text-[11px] text-slate-800">
                         <strong className="text-slate-900 font-extrabold block">
@@ -1007,7 +1052,6 @@ export function ConsentsPage() {
                       </div>
                     )}
 
-                    {/* विशेष सूचना */}
                     {tpl.importantNotes && tpl.importantNotes.length > 0 && (
                       <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1 text-[11px] text-amber-950">
                         {tpl.importantNotes.map((note: string, nIdx: number) => (
@@ -1015,16 +1059,15 @@ export function ConsentsPage() {
                         ))}
                       </div>
                     )}
-
-                    </div>
+                  </div>
                 ))}
 
-                {/* 🌟 सर्व उपचारांसाठी एकत्रित एकच संमती व अधिकार घोषणापत्र (Master Patient Declaration) */}
+                {/* 🌟 सर्व उपचारांसाठी एकत्रित एकच संमती व अधिकार घोषणापत्र */}
                 <div className="bg-gradient-to-br from-blue-50/90 to-indigo-50/70 border-2 border-blue-300 rounded-2xl p-4.5 space-y-2.5 text-[11px] text-slate-900 shadow-2xs">
                   <div className="flex items-center gap-2 border-b border-blue-200 pb-2">
                     <div className="size-2 rounded-full bg-blue-600" />
                     <strong className="text-blue-950 font-black uppercase text-xs tracking-wider">
-                      सर्वसमावेशक संमती व अधिकार घोषणापत्र (Patient Declaration & Attestation):
+                      सर्वसमावेशक संमती व अधिकार घोषणापत्र (Patient Declaration &amp; Attestation):
                     </strong>
                   </div>
                   <div className="space-y-1.5 text-justify leading-relaxed text-slate-800 font-medium">
@@ -1045,87 +1088,6 @@ export function ConsentsPage() {
                     </p>
                   </div>
                 </div>
-              </div>
-
-              {/* DOCTOR SAFETY WARNING BANNER FOR FALLBACK */}
-              {isUsingFallbackTemplate && (
-                <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-sm flex items-start gap-3">
-                  <div className="size-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 font-black text-base shadow-xs">
-                    !
-                  </div>
-                  <div className="space-y-1">
-                    <h4 className="font-extrabold text-amber-950 text-xs uppercase tracking-wider">
-                      डॉक्टर सूचना: सुरक्षित सामान्य संमती पत्र (General Diagnostic Consent) लागू केले आहे
-                    </h4>
-                    <p className="text-[11px] text-amber-900 font-medium leading-relaxed">
-                      विशिष्ट शस्त्रक्रिया (उदा. RCT, Extraction, Crown) निवडलेली नसल्यामुळे अथवा विशिष्ट फॉर्म न जुळल्यामुळे कायदेशीर संरक्षणासाठी <strong>&quot;सामान्य तपासणी व दंतोपचार संमती पत्र&quot;</strong> लोड केले आहे. आपण वरील बटन्स वापरून हवे ते फॉर्म्स मॅन्युअली जोडू शकता.
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* 🌟 UNABRIDGED ELECTRONIC MULTI-PROCEDURE CONSENT CONTENT CONTAINER */}
-              <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
-                {activeElectronicTemplates.map((tpl, tplIdx) => (
-                  <div key={tpl.id} className="rounded-2xl border border-slate-300 bg-white p-4 shadow-xs space-y-3">
-                    <div className="bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center justify-between">
-                      <span>भाग {tplIdx + 1}: {tpl.title}</span>
-                      <span className="text-[10px] text-amber-400 uppercase font-mono">कायदेशीर संमती</span>
-                    </div>
-
-                    {/* सर्व मूळ परिच्छेद */}
-                    <div className="space-y-2 text-[11px] text-slate-800 leading-relaxed font-normal">
-                      {(tpl.paragraphs || []).map((p, pIdx) => (
-                        <p key={pIdx} className="text-justify">{p}</p>
-                      ))}
-                    </div>
-
-                    {/* सर्व अंतर्निहित अडचणी व गुंतागुंत */}
-                    <div className="bg-rose-50/70 border border-rose-200 rounded-xl p-3.5 space-y-1.5 text-[11px] text-rose-950">
-                      <strong className="block text-rose-900 font-extrabold uppercase text-[10.5px]">
-                        {tpl.complicationsHeader || "संभाव्य अडचणी / गुंतागुंत (Complications):"}
-                      </strong>
-                      <ul className="space-y-1">
-                        {(tpl.complications || []).map((c, cIdx) => (
-                          <li key={cIdx} className="leading-relaxed">{c}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* पर्यायी उपचार */}
-                    <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1 text-[11px] text-slate-700">
-                      <strong className="text-slate-900 font-bold block">
-                        {tpl.alternativesHeader || "पर्यायी उपचार:"}
-                      </strong>
-                      <ul className="space-y-0.5">
-                        {(tpl.alternatives || []).map((alt, altIdx) => (
-                          <li key={altIdx}>{alt}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    {/* विशेष सूचना */}
-                    {tpl.importantNotes && tpl.importantNotes.length > 0 && (
-                      <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-3 space-y-1 text-[10.5px] text-amber-950 font-medium">
-                        {tpl.importantNotes.map((note, nIdx) => (
-                          <p key={nIdx}>• {note}</p>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* कायदेशीर घोषणापत्र (Declaration) */}
-                    {tpl.declaration && tpl.declaration.length > 0 && (
-                      <div className="bg-blue-50/50 border border-blue-200 rounded-xl p-3 space-y-1.5 text-[10.5px] text-blue-950 leading-relaxed">
-                        <strong className="block text-blue-900 font-bold uppercase text-[10px]">
-                          संमती व अधिकार घोषणापत्र (Patient Declaration):
-                        </strong>
-                        {tpl.declaration.map((dec, dIdx) => (
-                          <p key={dIdx} className="text-justify">• {dec}</p>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
               </div>
 
               {/* 3-Party Digital Signature Box */}
@@ -1226,7 +1188,8 @@ export function ConsentsPage() {
               </div>
             </div>
 
-            <div className="p-4 sm:p-5 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0 flex-wrap">
+            {/* 🌟 फुटर: व्हॉईस टायपिंग / व्हिस्पर आयकॉन्समुळे बटणे झाकली जाऊ नयेत म्हणून खाली व उजवीकडे सुरक्षित जागा */}
+            <div className="p-4 pb-12 sm:pb-8 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-3 shrink-0 flex-wrap pr-16 sm:pr-24">
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
@@ -1249,7 +1212,7 @@ export function ConsentsPage() {
                   type="button"
                   disabled={!selectedPatientId || isSaving}
                   onClick={() => handleSaveConsent(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer disabled:opacity-50 disabled:grayscale transition-all"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 hover:from-emerald-700 hover:to-teal-700 cursor-pointer disabled:opacity-50 disabled:grayscale transition-all mr-6"
                 >
                   {isSaving ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
                   <span>{isSaving ? "Processing..." : "Accept & Proceed to Workdone →"}</span>
@@ -1260,79 +1223,224 @@ export function ConsentsPage() {
         </div>
       )}
 
-      {/* 5. MODAL: VIEW SIGNED ORIGINAL / ANNEXURE PDF */}
+      {/* 5. MODAL: VIEW SIGNED ELECTRONIC CONSENT & ANNEXURE DOCUMENT */}
       {viewingConsent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3">
-          <div className="w-full max-w-5xl h-[94vh] rounded-2xl bg-white shadow-2xl border border-slate-300 flex flex-col overflow-hidden text-xs">
+          <div className="w-full max-w-4xl h-[95vh] rounded-2xl bg-white shadow-2xl border border-slate-300 flex flex-col overflow-hidden text-xs font-sans">
             <div className="px-5 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <FileText className="size-5 text-emerald-600" />
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Official Signed Document: {viewingConsent.procedureName}
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    अधिकृत स्वाक्षरीकृत संमती दस्तऐवज (Official Signed Record)
                   </h3>
-                  <p className="text-[11px] text-slate-500">
-                    Patient: {viewingConsent.patientName} ({viewingConsent.registrationId}) · Date: {viewingConsent.date}
+                  <p className="text-[11px] text-slate-500 font-medium">
+                    रुग्ण: {viewingConsent.patientName} ({viewingConsent.registrationId}) · दिनांक: {viewingConsent.date}
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                {embeddedPdfUrl && (
-                  <>
-                    <a
-                      href={embeddedPdfUrl}
-                      download={`Signed_${viewingConsent.pdfFileName || "Consent"}`}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer"
-                    >
-                      <Download className="size-3.5" />
-                      <span>Download</span>
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const iframe = document.getElementById("signed-pdf-iframe") as HTMLIFrameElement;
-                        if (iframe && iframe.contentWindow) {
-                          iframe.contentWindow.print();
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs"
-                    >
-                      <Printer className="size-3.5" />
-                      <span>Print Document</span>
-                    </button>
-                  </>
-                )}
                 <button
                   type="button"
-                  onClick={() => {
-                    if (embeddedPdfUrl && embeddedPdfUrl.startsWith("blob:")) {
-                      URL.revokeObjectURL(embeddedPdfUrl);
-                    }
-                    setViewingConsent(null);
-                    setEmbeddedPdfUrl(null);
-                  }}
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs transition cursor-pointer shadow-xs"
+                >
+                  <Printer className="size-3.5" />
+                  <span>Print Document</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewingConsent(null)}
                   className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 cursor-pointer ml-1"
                 >
                   <X className="size-5" />
                 </button>
               </div>
             </div>
-            <div className="flex-1 bg-slate-100 p-2 overflow-hidden flex items-center justify-center">
-              {isGeneratingPdf ? (
-                <div className="flex flex-col items-center gap-3 text-slate-600">
-                  <Loader2 className="size-8 animate-spin text-blue-600" />
-                  <p className="font-bold text-xs">Embedding signatures onto exact template positions...</p>
-                </div>
-              ) : embeddedPdfUrl ? (
-                <iframe
-                  id="signed-pdf-iframe"
-                  src={embeddedPdfUrl}
-                  className="w-full h-full rounded-xl border border-slate-300 shadow-inner bg-white"
-                  title="Signed Consent PDF Viewer"
-                />
-              ) : (
-                <p className="text-slate-400">Failed to render PDF preview.</p>
-              )}
+
+            {/* मुख्य कागदपत्र बॉडी (A4 फॉरमॅट प्रिंट सुसंगत) */}
+            <div id="printable-consent-document" className="flex-1 bg-slate-100/60 p-4 sm:p-6 overflow-y-auto print:p-0 print:bg-white print:overflow-visible">
+              <style>{`
+                @media print {
+                  @page {
+                    size: A4 portrait;
+                    margin: 12mm 15mm;
+                  }
+                  body * {
+                    visibility: hidden !important;
+                  }
+                  #printable-consent-document, #printable-consent-document * {
+                    visibility: visible !important;
+                  }
+                  #printable-consent-document {
+                    position: absolute !important;
+                    left: 0 !important;
+                    top: 0 !important;
+                    width: 100% !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    background: white !important;
+                  }
+                  .print-break-inside-avoid {
+                    break-inside: avoid !important;
+                    page-break-inside: avoid !important;
+                  }
+                }
+              `}</style>
+              {(() => {
+                const storedItems: TreatmentItemAnnexure[] = (viewingConsent as any).customFields?.treatmentItems || [];
+                const storedSigns: MultiSignatures = (viewingConsent as any).customFields?.signatures || {
+                  doctor: "",
+                  patient: viewingConsent.signatureData || "",
+                  guardian: "",
+                };
+                const totalCost = storedItems.reduce((acc, it) => acc + (Number(it.cost) || 0), 0);
+                
+                // संबंधित फॉर्म्स ओळखणे
+                const activeTemplates = detectRequiredConsentForms(storedItems);
+
+                return (
+                  <div className="max-w-3xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200 space-y-6 print:w-full print:max-w-none print:shadow-none print:border-none print:p-0">
+                    {/* क्लिनिक लेटरहेड */}
+                    <div className="border-b-2 border-blue-900 pb-3 text-center space-y-1">
+                      <h2 className="text-lg font-black text-blue-950 uppercase tracking-wide">
+                        डॉ. घुले दातांचा दवाखाना व रूट कॅनाल सेंटर
+                      </h2>
+                      <p className="text-[10px] text-slate-600 font-medium">
+                        १ ला मजला, वरद हाइट्स, थोरात हॉस्पिटल शेजारी, तथागत चौक, अंबाजोगाई · 📞 90678 01333
+                      </p>
+                      <div className="text-[10px] font-bold text-blue-900 pt-1">
+                        दंतोपचार व शस्त्रक्रिया माहितीपूर्ण संमती पत्र (Medico-Legal Informed Consent)
+                      </div>
+                    </div>
+
+                    {/* रुग्ण तपशील */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-[11px]">
+                      <div><strong>रुग्णाचे नाव:</strong> {viewingConsent.patientName}</div>
+                      <div><strong>नोंदणी क्र. (ID):</strong> {viewingConsent.registrationId}</div>
+                      <div><strong>दिनांक:</strong> {viewingConsent.date}</div>
+                    </div>
+
+                    {/* १. खर्चाचा तक्ता (Treatment & Cost Annexure) */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between border-b border-slate-200 pb-1">
+                        <span className="font-extrabold text-xs text-slate-900 uppercase">
+                          १. स्वीकृत उपचार व शुल्क तपशील (Treatment &amp; Cost Annexure):
+                        </span>
+                        <span className="font-mono font-bold text-emerald-800 text-[11px]">
+                          एकूण ठरलेले शुल्क: ₹{totalCost.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                      {storedItems.length > 0 ? (
+                        <table className="w-full text-left text-xs border border-slate-200 rounded-lg overflow-hidden">
+                          <thead className="bg-slate-100 text-[10px] uppercase font-bold text-slate-700">
+                            <tr>
+                              <th className="p-2 w-10 text-center">#</th>
+                              <th className="p-2 w-24 text-center">दात क्र.</th>
+                              <th className="p-2">मान्य केलेले उपचार</th>
+                              <th className="p-2 text-right w-28">शुल्क (₹)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {storedItems.map((it, idx) => (
+                              <tr key={idx}>
+                                <td className="p-2 text-center text-slate-400 font-mono font-bold">{idx + 1}</td>
+                                <td className="p-2 text-center font-bold font-mono text-blue-900">#{it.toothNo}</td>
+                                <td className="p-2 font-medium text-slate-800">{it.procedure}</td>
+                                <td className="p-2 text-right font-mono font-bold text-emerald-700">₹{(Number(it.cost) || 0).toLocaleString("en-IN")}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <p className="text-[11px] text-slate-500 italic p-2 bg-slate-50 rounded-lg">
+                          सामान्य दंतोपचार व तपासणी संमती लागू.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* २. अधिकृत मराठी इलेक्ट्रॉनिक कन्सेंट मजकूर */}
+                    <div className="space-y-4 pt-2">
+                      <span className="font-extrabold text-xs text-slate-900 uppercase block border-b border-slate-200 pb-1">
+                        २. माहितीपूर्ण कायदेशीर संमती मसुदा (Informed Consent Terms):
+                      </span>
+                      {activeTemplates.map((tpl, tplIdx) => (
+                        <div key={tpl.id || tplIdx} className="space-y-3 p-4 bg-slate-50/50 rounded-xl border border-slate-200">
+                          <div className="font-extrabold text-xs text-blue-950 border-b border-slate-200 pb-1">
+                            भाग {tplIdx + 1}: {tpl.title}
+                          </div>
+                          <div className="space-y-1.5 text-[11px] text-slate-800 leading-relaxed text-justify">
+                            {(tpl.paragraphs || []).map((p: string, pIdx: number) => (
+                              <p key={pIdx}>• {p}</p>
+                            ))}
+                          </div>
+                          {tpl.complications && tpl.complications.length > 0 && (
+                            <div className="bg-rose-50/60 p-3 rounded-lg border border-rose-100 text-[10.5px] text-rose-950 space-y-1">
+                              <strong className="block text-rose-900 font-bold uppercase">{tpl.complicationsHeader || "संभाव्य अडचणी / गुंतागुंत:"}</strong>
+                              <ul className="space-y-0.5">
+                                {tpl.complications.map((c: string, cIdx: number) => (
+                                  <li key={cIdx}>{c}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          {tpl.alternatives && tpl.alternatives.length > 0 && (
+                            <div className="text-[10px] text-slate-700 bg-white p-2 rounded-lg border border-slate-200">
+                              <strong>{tpl.alternativesHeader || "पर्यायी उपचार:"}</strong> {tpl.alternatives.join(" | ")}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* ३. संमती व अधिकार घोषणापत्र */}
+                    <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-4 space-y-1.5 text-[10.5px] text-slate-900 text-justify leading-relaxed">
+                      <strong className="block text-blue-950 font-bold uppercase text-[11px] border-b border-blue-200 pb-1">
+                        सर्वसमावेशक संमती व अधिकार घोषणापत्र (Patient Declaration):
+                      </strong>
+                      <p>• मला, वरील सर्व प्रस्तावित उपचारपद्धती, त्यांचे स्वरूप, रास्त पर्यायी उपचार आणि त्यांचे संभाव्य परिणाम यांची सविस्तर माहिती डॉक्टरांनी दिलेली आहे. या पूर्ण प्रक्रियेबद्दल माझ्या सर्व शंकांचे निरसन करण्याची संधी मला वेळोवेळी देण्यात आली आहे.</p>
+                      <p>• मला उपचारांच्या १००% सफल होण्याची कुठलीही हमी / गॅरंटी देण्यात आलेली नाही.</p>
+                      <p>• मी डॉ. अश्विनी हृ. घुले / डॉ. हृषीकेश मं. घुले आणि त्यांचे सहयोगी तज्ञ डॉक्टर यांना माझ्यावर / माझ्या नातेवाईकावर सर्व आवश्यक दंतोपचारांस स्वखुशीने परवानगी देत आहे. माझे सर्व शारीरिक आजार आणि त्यासंबंधित उपचारांची संपूर्ण माहिती दिली आहे.</p>
+                    </div>
+
+                    {/* ४. प्रत्यक्ष सह्यांचा बॉक्स */}
+                    <div className="grid grid-cols-3 gap-4 pt-4 border-t-2 border-slate-200 text-center print-break-inside-avoid">
+                      <div className="space-y-2 flex flex-col items-center">
+                        <div className="h-16 w-full border border-dashed border-slate-300 rounded-lg flex items-center justify-center bg-slate-50 overflow-hidden">
+                          {storedSigns.doctor ? (
+                            <img src={storedSigns.doctor} alt="Doctor Sign" className="max-h-14 max-w-full object-contain" />
+                          ) : (
+                            <span className="text-slate-400 text-[10px] italic">स्वाक्षरी उपलब्ध नाही</span>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-bold text-slate-800">१. उपस्थित डॉक्टर स्वाक्षरी</span>
+                      </div>
+
+                      <div className="space-y-2 flex flex-col items-center">
+                        <div className="h-16 w-full border border-dashed border-slate-300 rounded-lg flex items-center justify-center bg-slate-50 overflow-hidden">
+                          {storedSigns.patient ? (
+                            <img src={storedSigns.patient} alt="Patient Sign" className="max-h-14 max-w-full object-contain" />
+                          ) : (
+                            <span className="text-slate-400 text-[10px] italic">स्वाक्षरी उपलब्ध नाही</span>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-bold text-slate-800">२. रुग्ण स्वाक्षरी</span>
+                      </div>
+
+                      <div className="space-y-2 flex flex-col items-center">
+                        <div className="h-16 w-full border border-dashed border-slate-300 rounded-lg flex items-center justify-center bg-slate-50 overflow-hidden">
+                          {storedSigns.guardian ? (
+                            <img src={storedSigns.guardian} alt="Guardian Sign" className="max-h-14 max-w-full object-contain" />
+                          ) : (
+                            <span className="text-slate-400 text-[10px] italic">ऐच्छिक / लागू नाही</span>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-bold text-slate-800">३. पालक / साक्षीदार स्वाक्षरी</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

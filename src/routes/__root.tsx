@@ -415,10 +415,26 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
     e.preventDefault();
     const adminPass = localStorage.getItem(ADMIN_PASSWORD_KEY) || "ADMIN123";
     const staffPass = localStorage.getItem(STAFF_PIN_KEY) || "CLINIC123";
-    if (enteredPass.trim() === adminPass.trim() || enteredPass.trim() === staffPass.trim()) {
+    const inputVal = enteredPass.trim();
+
+    if (inputVal === adminPass.trim()) {
       sessionStorage.setItem(CLINIC_ACCESS_TOKEN_KEY, "true");
+      // 🌟 डॉक्टर सेशन तात्काळ ॲक्टिव्हेट करणे जेणेकरून दुसरी स्क्रीन येणार नाही
+      const docSession = { name: "Dr. Hrishikesh Ghule", role: "dentist" as const };
+      localStorage.setItem("clinic_session", JSON.stringify(docSession));
+      localStorage.setItem("clinic_user_session", JSON.stringify(docSession));
       setIsUnlocked(true);
       setPassError(false);
+      window.dispatchEvent(new Event("clinic_user_role_changed"));
+    } else if (inputVal === staffPass.trim()) {
+      sessionStorage.setItem(CLINIC_ACCESS_TOKEN_KEY, "true");
+      // 🌟 रिसेप्शनिस्ट सेशन तात्काळ ॲक्टिव्हेट करणे
+      const staffSession = { name: "Clinic Reception Desk", role: "receptionist" as const };
+      localStorage.setItem("clinic_session", JSON.stringify(staffSession));
+      localStorage.setItem("clinic_user_session", JSON.stringify(staffSession));
+      setIsUnlocked(true);
+      setPassError(false);
+      window.dispatchEvent(new Event("clinic_user_role_changed"));
     } else {
       setPassError(true);
     }
@@ -438,15 +454,15 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
   if (!isUnlocked) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 font-sans p-6 text-slate-100">
-        <div className="max-w-md w-full bg-slate-900/90 backdrop-blur-xl border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6 text-center">
+        <div className="max-w-xl w-full bg-slate-900/95 backdrop-blur-xl border border-slate-800/90 rounded-3xl p-8 sm:p-10 shadow-2xl space-y-6 text-center">
           <div className="size-16 rounded-2xl bg-blue-600/10 border border-blue-500/30 text-blue-400 flex items-center justify-center mx-auto shadow-inner">
             <Lock className="size-8" />
           </div>
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-white">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white whitespace-nowrap">
               Dr. Ghule Dental Care & Root Canal Centre
             </h1>
-            <p className="text-xs text-slate-400 mt-1 font-medium">
+            <p className="text-xs text-slate-400 mt-1.5 font-medium">
               Private Clinical Software · Authorized Practice Access Only
             </p>
           </div>
@@ -454,13 +470,13 @@ function ClinicSecurityGatekeeper({ children }: { children: ReactNode }) {
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1.5 flex items-center gap-1.5">
                 <KeyRound className="size-3.5 text-blue-400" />
-                Staff PIN or Admin Passphrase
+                Clinic Access Key
               </label>
               <input
                 type="password"
                 required
                 autoFocus
-                placeholder="Enter authorized credentials"
+                placeholder="••••••••••••"
                 value={enteredPass}
                 onChange={(e) => {
                   setEnteredPass(e.target.value);

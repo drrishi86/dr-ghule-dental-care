@@ -146,6 +146,15 @@ export function RegistrationPage() {
   const [viewingPatient, setViewingPatient] = useState<Patient | null>(null);
   const [viewingPatientProfile, setViewingPatientProfile] = useState<Patient | null>(null);
   const [activeReceiptForPrint, setActiveReceiptForPrint] = useState<any | null>(null);
+  const [activePatientForRegSlip, setActivePatientForRegSlip] = useState<Patient | null>(null);
+  const [passbookPatientPreview, setPassbookPatientPreview] = useState<Patient | null>(null);
+  
+  // 🌟 स्वतंत्र कलेक्ट पेमेंट डॅशबोर्ड मोडल स्टेट
+  const [collectPaymentPatient, setCollectPaymentPatient] = useState<Patient | null>(null);
+  const [collectIopaQty, setCollectIopaQty] = useState<number>(0);
+  const [collectPaymentMode, setCollectPaymentMode] = useState<"Cash" | "UPI" | "Card">("Cash");
+  const [collectCustomAmount, setCollectCustomAmount] = useState<number>(0);
+
   const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
   const [followUpPatient, setFollowUpPatient] = useState<Patient | null>(null);
   const [isNewEpisodeModalOpen, setIsNewEpisodeModalOpen] = useState(false);
@@ -200,13 +209,18 @@ export function RegistrationPage() {
     directLaunchClinicWhatsApp(p, "welcome_pass");
   };
 
-  // 📲 थेट १-क्लिक डिजिटल पासबुक पाठवणे
+  // 📲 पासबुक आधी स्क्रीनवर प्रिव्ह्यू करणे
   const handleSendPassbookWhatsApp = (p: Patient) => {
     setActivePatientId(p.id);
     try {
       localStorage.setItem("clinic_active_patient_id", p.id);
     } catch { }
-    directLaunchClinicWhatsApp(p, "digital_passbook");
+    setPassbookPatientPreview(p);
+  };
+
+  // 🖨️ अधिकृत रजिस्ट्रेशन केस स्लिप उघडणे
+  const handlePrintRegistrationCard = (p: Patient) => {
+    setActivePatientForRegSlip(p);
   };
 
   const fetchSelfCheckins = async () => {
@@ -852,18 +866,7 @@ export function RegistrationPage() {
   };
 
   const handleShareReceipt = (p: Patient) => {
-    const pReceipts = receipts.filter((r) => r.patientId === p.id);
-    if (pReceipts.length > 0) {
-      setActiveReceiptForPrint(pReceipts[0]);
-      return;
-    }
-    const paidAmt = Number((p as any).totalPaid || 0);
-    if (paidAmt > 0) {
-      const fallbackReceipt = createPaymentReceipt(p, paidAmt, "Cash");
-      setActiveReceiptForPrint(fallbackReceipt);
-    } else {
-      alert(`No payment received yet for ${p.name}. Outstanding balance is ₹${Number(p.outstandingBalance || 0)}.`);
-    }
+    setActivePatientForRegSlip(p);
   };
 
   const getPatientMedicalConditions = (p: Patient): string[] => {
@@ -1232,7 +1235,7 @@ export function RegistrationPage() {
                         </div>
                       </td>
 
-                      {/* 4th Column: Billing & Dues */}
+                      {/* 4th Column: Billing & Dues (With Synced Treatment Plan Charges) */}
                       <td className="px-4 py-3 align-top">
                         <div className="space-y-1 pt-1">
                           <div className="font-mono text-xs">
@@ -1242,7 +1245,13 @@ export function RegistrationPage() {
                             <span className="text-[10px] text-slate-400 mr-1">Paid:</span>
                             <span className="font-bold text-emerald-600">₹{totalPaidNum.toLocaleString("en-IN")}</span>
                           </div>
-                          <div>
+                          {/* 🌟 Doctor's Treatment Plan मधून आपोआप आलेले Treatment Charges */}
+                          {Number((p as any).treatmentCharges || 0) > 0 && (
+                            <div className="text-[10px] font-mono font-bold text-indigo-700 bg-indigo-50 border border-indigo-100 px-1.5 py-0.2 rounded w-fit">
+                              Tx Plan: ₹{Number((p as any).treatmentCharges).toLocaleString("en-IN")}
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             {outstandingNum > 0 ? (
                               <span className="inline-block font-bold text-rose-700 font-mono text-[10px] bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
                                 Due: ₹{outstandingNum.toLocaleString("en-IN")}
@@ -1253,6 +1262,18 @@ export function RegistrationPage() {
                                 Settled
                               </span>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCollectPaymentPatient(p);
+                                setCollectIopaQty(0);
+                                setCollectCustomAmount(outstandingNum > 0 ? outstandingNum : 0);
+                              }}
+                              className="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[9.5px] shadow-2xs transition cursor-pointer"
+                              title="Collect Payment, IOPA, Treatment Charges"
+                            >
+                              ₹ Collect
+                            </button>
                           </div>
                         </div>
                       </td>
@@ -1626,8 +1647,8 @@ export function RegistrationPage() {
                     ⚠️ Verify 'Collect Now' before saving
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* 1. Consult Fee */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {/* Consult Fee */}
                   {(() => {
                     const isConsultFeeUnresolved = (Number(epConsultationFee) || 0) > 0 && !epCollectConsultationNow && !epWaiveConsultation;
                     return (
@@ -1640,8 +1661,8 @@ export function RegistrationPage() {
                       }`}>
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
-                            <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate</span>
+                            <span className="font-bold text-[11px] text-slate-800">Consultation Fee</span>
+                            <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate (₹200)</span>
                           </div>
                           <div className="mt-3 flex items-center justify-center">
                             <label className={`w-full flex items-center justify-center gap-1.5 cursor-pointer text-[11px] font-black py-2 rounded-xl border transition-all ${
@@ -1681,78 +1702,14 @@ export function RegistrationPage() {
                               }}
                               className="rounded border-rose-300 text-rose-600 accent-rose-600 cursor-pointer"
                             />
-                            Waive
+                            Waive Fee
                           </label>
                         </div>
                       </div>
                     );
                   })()}
-
-                  {/* 2. IOPA X-Ray */}
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${epWaiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px] text-slate-800">2. IOPA X-Ray</span>
-                        <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate</span>
-                      </div>
-                      <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          placeholder="Qty"
-                          value={epIopaCount === 0 ? "" : epIopaCount}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, "");
-                            setEpIopaCount(val === "" ? "" : Number(val));
-                          }}
-                          disabled={epWaiveIopa}
-                          className="w-16 rounded-xl border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold text-center outline-none focus:border-blue-500 shadow-inner"
-                        />
-                        <label className={`flex-1 flex items-center justify-center gap-1.5 cursor-pointer text-[10px] font-black py-1.5 rounded-xl border transition-all ${
-                          epCollectIopaNow 
-                            ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
-                            : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
-                        }`}>
-                          <input
-                            type="checkbox"
-                            checked={epCollectIopaNow}
-                            onChange={(e) => setEpCollectIopaNow(e.target.checked)}
-                            disabled={epWaiveIopa || Number(epIopaCount) <= 0}
-                            className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
-                          />
-                          <span>{epCollectIopaNow ? "✓ Collected" : "Collect Now"}</span>
-                        </label>
-                      </div>
-                    </div>
-                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
-                      <input
-                        type="checkbox"
-                        checked={epWaiveIopa}
-                        onChange={(e) => setEpWaiveIopa(e.target.checked)}
-                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
-                      />
-                      Waive
-                    </label>
-                  </div>
-
-                  {/* 3. Treatment Charges */}
-                  <div className="rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between bg-slate-50 border-slate-200 opacity-80">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
-                      <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Synced</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                      <input
-                        type="number"
-                        readOnly
-                        disabled
-                        value={epTreatmentCharges || 0}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-mono font-bold text-slate-500 cursor-not-allowed outline-none"
-                      />
-                    </div>
-                    <div className="text-[9px] text-emerald-700 mt-1 font-semibold italic">
-                      ✓ Doctor's Treatment Plan मधून आपोआप कॅल्क्युलेट होते
-                    </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-center text-slate-500 text-[11px] leading-relaxed">
+                    ℹ️ <strong>टीप:</strong> IOPA X-Rays आणि Treatment Charges चे पेमेंट आता डॅशबोर्डवरील <strong>'Collect Payment'</strong> पर्यायातून सोयीनुसार जमा करता येईल.
                   </div>
                 </div>
               </div>
@@ -2055,8 +2012,8 @@ export function RegistrationPage() {
                     ⚠️ Verify 'Collect Now' before saving
                   </span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {/* 1. Consult Fee */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {/* Consult Fee */}
                   {(() => {
                     const isRegConsultFeeUnresolved = !editingPatient && (Number(consultationFee) || 0) > 0 && !collectConsultationNow && !waiveConsultation;
                     return (
@@ -2069,8 +2026,8 @@ export function RegistrationPage() {
                       }`}>
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="font-bold text-[11px] text-slate-800">1. Consult Fee</span>
-                            <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate</span>
+                            <span className="font-bold text-[11px] text-slate-800">Consultation Fee</span>
+                            <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate (₹200)</span>
                           </div>
                           <div className="mt-3 flex items-center justify-center">
                             <label className={`w-full flex items-center justify-center gap-1.5 cursor-pointer text-[11px] font-black py-2 rounded-xl border transition-all ${
@@ -2110,78 +2067,14 @@ export function RegistrationPage() {
                               }}
                               className="rounded border-rose-300 text-rose-600 accent-rose-600 cursor-pointer"
                             />
-                            Waive
+                            Waive Fee
                           </label>
                         </div>
                       </div>
                     );
                   })()}
-
-                  {/* 2. IOPA X-Ray */}
-                  <div className={`rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between ${waiveIopa ? 'bg-slate-50 border-slate-200 opacity-70' : 'bg-white border-blue-200'}`}>
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-[11px] text-slate-800">2. IOPA X-Ray</span>
-                        <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Master Rate</span>
-                      </div>
-                      <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          placeholder="Qty"
-                          value={iopaCount === 0 ? "" : iopaCount}
-                          onChange={(e) => {
-                            const val = e.target.value.replace(/\D/g, "");
-                            setIopaCount(val === "" ? "" : Number(val));
-                          }}
-                          disabled={waiveIopa}
-                          className="w-16 rounded-xl border border-slate-300 bg-slate-50 px-2 py-1.5 text-xs font-mono font-bold text-center outline-none focus:border-blue-500 shadow-inner"
-                        />
-                        <label className={`flex-1 flex items-center justify-center gap-1.5 cursor-pointer text-[10px] font-black py-1.5 rounded-xl border transition-all ${
-                          collectIopaNow 
-                            ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs" 
-                            : "bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100"
-                        }`}>
-                          <input
-                            type="checkbox"
-                            checked={collectIopaNow}
-                            onChange={(e) => setCollectIopaNow(e.target.checked)}
-                            disabled={waiveIopa || Number(iopaCount) <= 0}
-                            className="size-3.5 rounded border-slate-300 text-emerald-600 accent-emerald-600"
-                          />
-                          <span>{collectIopaNow ? "✓ Collected" : "Collect Now"}</span>
-                        </label>
-                      </div>
-                    </div>
-                    <label className="flex items-center justify-end gap-1 cursor-pointer text-[10px] font-bold text-rose-600 mt-2 border-t border-slate-100 pt-1.5">
-                      <input
-                        type="checkbox"
-                        checked={waiveIopa}
-                        onChange={(e) => setWaiveIopa(e.target.checked)}
-                        className="rounded border-rose-300 text-rose-600 accent-rose-600"
-                      />
-                      Waive
-                    </label>
-                  </div>
-
-                  {/* 3. Treatment Charges */}
-                  <div className="rounded-xl border p-3 shadow-2xs transition-all flex flex-col justify-between bg-slate-50 border-slate-200 opacity-80">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-[11px] text-slate-800">3. Treatment Charges</span>
-                      <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">Synced</span>
-                    </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-1.5">
-                      <input
-                        type="number"
-                        readOnly
-                        disabled
-                        value={treatmentCharges || 0}
-                        className="w-full rounded-lg border border-slate-200 bg-slate-100 px-2 py-1 text-xs font-mono font-bold text-slate-500 cursor-not-allowed outline-none"
-                      />
-                    </div>
-                    <div className="text-[9px] text-emerald-700 mt-1 font-semibold italic">
-                      ✓ Doctor's Treatment Plan मधून आपोआप कॅल्क्युलेट होते
-                    </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 flex flex-col justify-center text-slate-500 text-[11px] leading-relaxed">
+                    ℹ️ <strong>टीप:</strong> IOPA X-Rays आणि Treatment Charges चे पेमेंट आता डॅशबोर्डवरील <strong>'Collect Payment'</strong> पर्यायातून सोयीनुसार जमा करता येईल.
                   </div>
                 </div>
               </div>
@@ -2353,6 +2246,297 @@ export function RegistrationPage() {
         }}
         patient={universalWaPatient}
       />
+
+      {/* 🌟 11. डॅशबोर्डवरील स्वतंत्र कलेक्ट पेमेंट मोडल (IOPA + TREATMENT CHARGES + DUES) */}
+      {collectPaymentPatient && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 font-sans">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl border border-slate-200 space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+                  ₹
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-sm text-slate-900">Collect Payment & Charges</h3>
+                  <p className="text-[10px] text-slate-500">{collectPaymentPatient.name} ({collectPaymentPatient.registrationId})</p>
+                </div>
+              </div>
+              <button onClick={() => setCollectPaymentPatient(null)} className="text-slate-400 hover:text-slate-700">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {/* १. IOPA X-Ray Box */}
+              <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-slate-800">1. IOPA X-Ray Charges (₹{getMasterIopaFee()}/unit)</span>
+                  <span className="font-mono font-bold text-blue-700">₹{collectIopaQty * getMasterIopaFee()}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Qty"
+                    value={collectIopaQty || ""}
+                    onChange={(e) => setCollectIopaQty(Number(e.target.value) || 0)}
+                    className="w-20 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-mono font-bold"
+                  />
+                  <span className="text-[11px] text-slate-500">IOPA एक्स-रे संख्या टाका</span>
+                </div>
+              </div>
+
+              {/* २. Treatment Plan Sync Box */}
+              <div className="bg-indigo-50/40 p-3 rounded-xl border border-indigo-100 space-y-1">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-indigo-950">2. Treatment Charges (Synced)</span>
+                  <span className="font-mono font-bold text-indigo-700">
+                    ₹{fetchPatientTreatmentPlanCost(collectPaymentPatient.id).toLocaleString("en-IN")}
+                  </span>
+                </div>
+                <p className="text-[10px] text-indigo-600 italic">
+                  ✓ Doctor's Treatment Plan मधून आपोआप सिंक झालेले चार्जेस
+                </p>
+              </div>
+
+              {/* ३. थकबाकी आणि जमा रक्कम */}
+              <div className="bg-amber-50/50 p-3 rounded-xl border border-amber-200 space-y-2">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-slate-600 font-semibold">Current Balance Due:</span>
+                  <span className="font-mono font-extrabold text-rose-700">
+                    ₹{Number(collectPaymentPatient.outstandingBalance || 0).toLocaleString("en-IN")}
+                  </span>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-slate-700 mb-1">
+                    जमा करावयाची एकूण रक्कम (Amount to Collect) *
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={collectCustomAmount || ""}
+                    onChange={(e) => setCollectCustomAmount(Number(e.target.value) || 0)}
+                    placeholder="₹ रक्कम टाका"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-mono font-extrabold text-emerald-700 outline-none focus:border-emerald-500"
+                  />
+                </div>
+                <div className="flex items-center gap-2 pt-1">
+                  {(["Cash", "UPI", "Card"] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => setCollectPaymentMode(mode)}
+                      className={`flex-1 py-1 rounded-lg text-xs font-bold border transition ${
+                        collectPaymentMode === mode
+                          ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
+                          : "bg-white text-slate-700 border-slate-200"
+                      }`}
+                    >
+                      {mode}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setCollectPaymentPatient(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold"
+              >
+                रद्द करा
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const amt = Number(collectCustomAmount) || 0;
+                  const iopaAmt = collectIopaQty * getMasterIopaFee();
+                  const totalAddition = iopaAmt;
+                  const prevTotalCharges = Number((collectPaymentPatient as any).totalCharges) || 0;
+                  const prevTotalPaid = Number((collectPaymentPatient as any).totalPaid) || 0;
+                  
+                  let newReceipt: any = null;
+                  if (amt > 0) {
+                    newReceipt = createPaymentReceipt(collectPaymentPatient, amt, collectPaymentMode);
+                  }
+
+                  const updatedPatientObj: any = {
+                    ...collectPaymentPatient,
+                    iopaCount: (Number((collectPaymentPatient as any).iopaCount) || 0) + collectIopaQty,
+                    iopaCharges: (Number((collectPaymentPatient as any).iopaCharges) || 0) + iopaAmt,
+                    totalCharges: prevTotalCharges + totalAddition,
+                    totalPaid: prevTotalPaid + amt,
+                    outstandingBalance: Math.max(0, (prevTotalCharges + totalAddition) - (prevTotalPaid + amt)),
+                  };
+
+                  await upsertPatientToCloud(updatedPatientObj);
+                  invalidatePatients();
+                  setCollectPaymentPatient(null);
+                  if (newReceipt) {
+                    setActiveReceiptForPrint(newReceipt);
+                  } else {
+                    alert("✅ पेमेंट व चार्जेस यशस्वीरीत्या सेव्ह झाले!");
+                  }
+                }}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm cursor-pointer"
+              >
+                जमा करा (Save Payment) ✓
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🌟 12. डिजिटल पासबुक प्रिव्ह्यू मोडल (थेट WhatsApp न उघडता आधी प्रिव्ह्यू) */}
+      {passbookPatientPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 font-sans">
+          <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl border border-slate-200 space-y-3.5 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <div className="flex items-center gap-2">
+                <FileText className="size-4 text-blue-600" />
+                <h3 className="font-extrabold text-sm text-slate-900">Digital Health Passbook</h3>
+              </div>
+              <button onClick={() => setPassbookPatientPreview(null)} className="text-slate-400 hover:text-slate-700">
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-blue-50/70 to-indigo-50/40 border border-blue-200 space-y-2">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h4 className="font-extrabold text-sm text-slate-900">{passbookPatientPreview.name}</h4>
+                  <p className="text-[11px] text-slate-500 font-mono">ID: {passbookPatientPreview.registrationId}</p>
+                </div>
+                <span className="bg-blue-600 text-white font-bold px-2 py-0.5 rounded text-[10px]">Active</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-blue-200/60 font-mono text-[11px]">
+                <div>
+                  <span className="text-slate-500 text-[10px] block">Total Bill:</span>
+                  <span className="font-bold text-slate-800">₹{Number((passbookPatientPreview as any).totalCharges || 200)}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[10px] block">Paid:</span>
+                  <span className="font-bold text-emerald-600">₹{Number((passbookPatientPreview as any).totalPaid || 0)}</span>
+                </div>
+              </div>
+              <div className="pt-1 text-[10.5px] text-slate-600">
+                रुग्णाला ही डिजिटल पासबुक लिंक WhatsApp द्वारे पाठवायची असल्यास खालील बटणावर क्लिक करा.
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setPassbookPatientPreview(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  directLaunchClinicWhatsApp(passbookPatientPreview, "digital_passbook");
+                  setPassbookPatientPreview(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+              >
+                <WhatsAppIcon className="size-3.5" />
+                <span>Share via WhatsApp</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🌟 13. अधिकृत OPD PATIENT REGISTRATION SLIP / CASE CARD (PRINT PREVIEW) */}
+      {activePatientForRegSlip && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 font-sans print:p-0 print:static print:bg-white print:block">
+          <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4 max-h-[92vh] overflow-y-auto print:border-none print:shadow-none print:p-0 print:max-h-none print:w-full">
+            <div className="no-print flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2">
+                <Printer className="size-4 text-blue-600" />
+                <h3 className="font-extrabold text-sm text-slate-900">Patient Registration Slip Preview</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold flex items-center gap-1.5 shadow-xs"
+                >
+                  <Printer className="size-3.5" />
+                  <span>Print Slip</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActivePatientForRegSlip(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 bg-white space-y-4 print:p-0">
+              <ClinicLetterhead
+                patient={{
+                  name: activePatientForRegSlip.name,
+                  registrationId: activePatientForRegSlip.registrationId,
+                  age: activePatientForRegSlip.age,
+                  gender: activePatientForRegSlip.gender,
+                }}
+                issueDate={activePatientForRegSlip.createdAt ? activePatientForRegSlip.createdAt.split("T")[0] : new Date().toISOString().split("T")[0]}
+              >
+                <div className="space-y-4 pt-2 text-xs text-slate-900">
+                  <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px]">
+                    Official Outpatient Registration Card & Admission Folio
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 border border-slate-200 p-3 rounded-xl bg-slate-50/50">
+                    <div>
+                      <span className="text-slate-500 font-semibold block text-[10px]">Patient Name:</span>
+                      <strong className="text-sm text-slate-900">{activePatientForRegSlip.name}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 font-semibold block text-[10px]">Registration ID:</span>
+                      <strong className="font-mono text-sm text-blue-800">{activePatientForRegSlip.registrationId}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 font-semibold block text-[10px]">Age / Gender / Weight:</span>
+                      <strong>{activePatientForRegSlip.age} yrs · {activePatientForRegSlip.gender} {(activePatientForRegSlip as any).weight ? `· ${(activePatientForRegSlip as any).weight} kg` : ""}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 font-semibold block text-[10px]">Contact Mobile:</span>
+                      <strong className="font-mono">{activePatientForRegSlip.mobile || "—"}</strong>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="text-slate-500 font-semibold block text-[10px]">Address:</span>
+                      <span>{activePatientForRegSlip.address || "Local Ambajogai"}</span>
+                    </div>
+                  </div>
+
+                  <div className="border border-slate-200 p-3 rounded-xl space-y-1">
+                    <span className="font-bold text-slate-700 block text-[10.5px]">Admission Financials:</span>
+                    <div className="flex justify-between items-center text-[11px]">
+                      <span>Consultation Fee: ₹{(activePatientForRegSlip as any).consultationFee || 200}</span>
+                      <span>Paid: ₹{(activePatientForRegSlip as any).totalPaid || 0}</span>
+                      <span className="font-bold text-rose-600">Due: ₹{activePatientForRegSlip.outstandingBalance || 0}</span>
+                    </div>
+                  </div>
+
+                  <div className="pt-8 flex justify-between items-end border-t border-slate-200 mt-6 text-[10px]">
+                    <span className="text-slate-400">Printed from Dr. Ghule Dental Clinic Portal</span>
+                    <div className="text-right">
+                      <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                      <p className="text-slate-500">Authorized Signature & Stamp</p>
+                    </div>
+                  </div>
+                </div>
+              </ClinicLetterhead>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -49,6 +49,9 @@ import {
   exportAllClinicData,
   getLocalExpenses,
   renderWhatsAppTemplate,
+  getMasterConsultationFee,
+  getMasterIopaFee,
+  generateBillNo,
 } from "@/lib/clinicStore";
 import { WhatsAppIcon } from "@/components/WhatsAppIcon";
 import { ClinicLetterhead } from "@/components/ClinicLetterhead";
@@ -139,7 +142,7 @@ export function DashboardView() {
     } catch { return []; }
   });
 
-  // ⚡ 1-Click Fast Collect Payment Drawer States (Safe Initialized Order)
+  // ⚡ 1-Click Fast Collect Payment Drawer States (Distribution-Wise)
   const [isQuickPayOpen, setIsQuickPayOpen] = useState(false);
   const [quickPayPatientId, setQuickPayPatientId] = useState("");
   const [quickPaySearch, setQuickPaySearch] = useState("");
@@ -148,6 +151,21 @@ export function DashboardView() {
   const [quickPayDate, setQuickPayDate] = useState(todayStr);
   const [isQuickPaying, setIsQuickPaying] = useState(false);
 
+  // Distribution Breakup States
+  const [payConsultation, setPayConsultation] = useState(false);
+  const [payConsultationAmt, setPayConsultationAmt] = useState<number>(200);
+  const [payIopaQty, setPayIopaQty] = useState<number>(0);
+  const [payTreatmentAmt, setPayTreatmentAmt] = useState<number>(0);
+
+  // Partial Payment, Split Mode & History States
+  const [actualPayingAmount, setActualPayingAmount] = useState<number | "">("");
+  const [isSplitMode, setIsSplitMode] = useState(false);
+  const [splitCashAmt, setSplitCashAmt] = useState<number>(0);
+  const [splitUpiAmt, setSplitUpiAmt] = useState<number>(0);
+  const [splitCardAmt, setSplitCardAmt] = useState<number>(0);
+  const [paymentNotes, setPaymentNotes] = useState("");
+  const [showPaymentHistory, setShowPaymentHistory] = useState(false);
+
   const selectedQuickPayPatient = useMemo(() => {
     if (!Array.isArray(patients)) return undefined;
     return patients.find((p) => String(p.id) === String(quickPayPatientId));
@@ -155,18 +173,25 @@ export function DashboardView() {
 
   const handleQuickPaySubmit = async () => {
     if (!selectedQuickPayPatient) {
-      alert("कृपया आधी रुग्ण निवडा.");
+      alert("Please select a patient first.");
       return;
     }
-    const amt = Number(quickPayAmount) || 0;
-    if (amt <= 0) {
-      alert("कृपया वैध रक्कम भरा.");
+
+    const cFee = payConsultation ? (Number(payConsultationAmt) || 0) : 0;
+    const iFee = (Number(payIopaQty) || 0) * getMasterIopaFee();
+    const tFee = Number(payTreatmentAmt) || 0;
+    const totalAssessed = cFee + iFee + tFee;
+
+    // Actual amount patient is paying right now (Partial or Full)
+    const totalPaidNow = Number(actualPayingAmount) || 0;
+
+    if (totalPaidNow <= 0) {
+      alert("Please enter a valid amount being paid right now.");
       return;
     }
-    const currentDue = Number(selectedQuickPayPatient.outstandingBalance || 0);
-    if (amt > currentDue) {
-      alert(`अति-पेमेंट रोखले: या रुग्णावर फक्त ₹${currentDue} बाकी शिल्लक आहे.`);
-      setQuickPayAmount(currentDue);
+
+    if (isSplitMode && (splitCashAmt + splitUpiAmt + splitCardAmt !== totalPaidNow)) {
+      alert(`Split mismatch: Cash (₹${splitCashAmt}) + UPI (₹${splitUpiAmt}) + Card (₹${splitCardAmt}) must equal total paid ₹${totalPaidNow}.`);
       return;
     }
 
@@ -175,34 +200,156 @@ export function DashboardView() {
       const patId = selectedQuickPayPatient.id;
       const receiptNo = `REC-${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${Date.now().toString().slice(-4)}`;
       
-      // १. नवीन पावती तयार करणे
+      const distributionBreakdown = [
+        cFee > 0 ? `Consultation: ₹${cFee}` : "",
+        iFee > 0 ? `IOPA X-Ray (${payIopaQty}): ₹${iFee}` : "",
+        tFee > 0 ? `Treatment: ₹${tFee}` : ""
+      ].filter(Boolean).join(" | ");
+
+      const finalModeText = isSplitMode 
+        ? `Split (Cash: ₹${splitCashAmt}, UPI: ₹${splitUpiAmt}${splitCardAmt > 0 ? `, Card: ₹${splitCardAmt}` : ""})` 
+        : quickPayMode;
+
+      const isPartPayment = totalPaidNow < totalAssessed;
+      const fullNotes = [
+        distributionBreakdown,
+        isPartPayment ? `[Part Payment: Paid ₹${totalPaidNow} of ₹${totalAssessed}]` : "",
+        isSplitMode ? `[Split: Cash ₹${splitCashAmt}, UPI ₹${splitUpiAmt}${splitCardAmt > 0 ? `, Card ₹${splitCardAmt}` : ""}]` : "",
+        paymentNotes.trim() ? `Note: ${paymentNotes.trim()}` : ""
+      ].filter(Boolean).join(" • ");
+
+      // 🌟 1. स्मार्ट ऑटो-लिंकिंग लॉजिक: जुने पेंडिंग बिल शोधणे किंवा नवीन मास्टर बिल बनवणे
+      let activeBillsList: any[] = [];
+      try {
+        const rawB = localStorage.getItem("clinic_bills_data");
+        if (rawB) activeBillsList = JSON.parse(rawB);
+      } catch {}
+      
+      // ओपन बिल शोधणे (ज्याची बाकी > 0 आहे)
+      let targetBill = activeBillsList.find(b => String(b.patientId || b.patient_id) === String(patId) && Number(b.balanceDue || b.outstanding_balance || 0) > 0);
+      let isNewBill = false;
+      
+      if (!targetBill) {
+        // जर ओपन बिल नसेल, तर नवीन मास्टर बिल जनरेट करणे
+        isNewBill = true;
+        const newBillNo = typeof generateBillNo === "function" ? generateBillNo() : `BILL-${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${Date.now().toString().slice(-4)}`;
+        targetBill = {
+          id: `bill_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          billNo: newBillNo,
+          patientId: patId,
+          patientName: selectedQuickPayPatient.name,
+          registrationId: selectedQuickPayPatient.registrationId || "",
+          date: quickPayDate,
+          consultationFee: 0,
+          iopaFee: 0,
+          treatmentsTotal: 0,
+          discount: 0,
+          totalAmount: 0,
+          paidAmount: 0,
+          balanceDue: 0,
+          status: "Unpaid",
+          items: [],
+          receipts: []
+        };
+        activeBillsList.unshift(targetBill); // यादीत सर्वात वर नवीन बिल जोडणे
+      }
+
+      // 🌟 2. Create Detailed Receipt (बिल नंबरसह)
       const newReceipt = {
         id: `rec_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
         receiptNo,
+        billNo: targetBill.billNo || targetBill.bill_no,
         patientId: patId,
         patientName: selectedQuickPayPatient.name,
         registrationId: selectedQuickPayPatient.registrationId || "",
         date: quickPayDate,
         isoDate: new Date().toISOString(),
-        amount: amt,
-        modeOfPayment: quickPayMode,
+        amount: totalPaidNow,
+        modeOfPayment: finalModeText,
+        notes: fullNotes,
+        breakdown: {
+          assessedTotal: totalAssessed,
+          consultation: cFee,
+          iopa: iFee,
+          iopaQty: payIopaQty,
+          treatment: tFee,
+          isSplit: isSplitMode,
+          cashPart: splitCashAmt,
+          upiPart: splitUpiAmt,
+          cardPart: splitCardAmt
+        }
       };
 
       const updatedReceipts = [newReceipt, ...(Array.isArray(receipts) ? receipts : [])];
       setReceipts(updatedReceipts);
       localStorage.setItem("clinic_receipts_data", JSON.stringify(updatedReceipts));
 
-      // २. पेशंट लेजर व बाकी रक्कम अपडेट करणे
+      // 🌟 3. बिलाचे लेजर अपडेट करणे (Consultation, IOPA, Treatment आणि Amount)
+      const newChargesToAdd = iFee; // डॅशबोर्डवरून फक्त IOPA चे एक्स्ट्रा चार्जेस ऑन-द-स्पॉट ऍड होतात
+      
+      let bTotal = Number(targetBill.totalAmount || targetBill.total_amount || 0);
+      let bConsult = Number(targetBill.consultationFee || targetBill.consultation_fee || 0);
+      let bIopa = Number(targetBill.iopaFee || targetBill.iopa_fee || 0);
+      let bTreat = Number(targetBill.treatmentsTotal || targetBill.treatments_total || 0);
+      
+      if (isNewBill) {
+        // नवीन बिलासाठी सर्व चार्जेस सेट करणे
+        bConsult = cFee;
+        bIopa = iFee;
+        bTreat = tFee;
+        bTotal = cFee + iFee + tFee;
+        targetBill.items = tFee > 0 ? [{ id: `item_${Date.now()}`, treatmentName: "Dental Treatment", cost: tFee, phase: "Full Package" }] : [];
+      } else {
+        // जुन्या बिलात फक्त IOPA चे नवीन चार्जेस ऍड करणे
+        bIopa += iFee;
+        bTotal += newChargesToAdd;
+      }
+
+      const bPaid = Number(targetBill.paidAmount || targetBill.paid_amount || 0) + totalPaidNow;
+      const bDue = Math.max(0, bTotal - bPaid);
+      const bReceipts = Array.isArray(targetBill.receipts) ? [newReceipt, ...targetBill.receipts] : [newReceipt];
+
+      const updatedBillObj = {
+        ...targetBill,
+        totalAmount: bTotal,
+        total_amount: bTotal,
+        paidAmount: bPaid,
+        paid_amount: bPaid,
+        balanceDue: bDue,
+        balance_due: bDue,
+        outstanding_balance: bDue,
+        consultationFee: bConsult,
+        consultation_fee: bConsult,
+        iopaFee: bIopa,
+        iopa_fee: bIopa,
+        treatmentsTotal: bTreat,
+        treatments_total: bTreat,
+        status: bDue === 0 ? "Paid" : "Partial",
+        receipts: bReceipts,
+      };
+
+      const targetBillIdx = activeBillsList.findIndex(b => b.id === targetBill.id);
+      if (targetBillIdx >= 0) activeBillsList[targetBillIdx] = updatedBillObj;
+      
+      setBills(activeBillsList);
+      localStorage.setItem("clinic_bills_data", JSON.stringify(activeBillsList));
+
+      // 🌟 4. Update Patient Ledger
       const prevTotalPaid = Number(selectedQuickPayPatient.totalPaid || 0);
-      const newTotalPaid = prevTotalPaid + amt;
-      const newOutstanding = Math.max(0, currentDue - amt);
+      const prevTotalCharges = Number(selectedQuickPayPatient.totalCharges || 0);
+      const newTotalPaid = prevTotalPaid + totalPaidNow;
+      const updatedTotalCharges = prevTotalCharges + newChargesToAdd;
+      const newOutstanding = Math.max(0, updatedTotalCharges - newTotalPaid);
 
       const updatedPatients = (Array.isArray(patients) ? patients : []).map((p) => {
         if (p.id === patId) {
           return {
             ...p,
+            totalCharges: updatedTotalCharges,
             totalPaid: newTotalPaid,
             outstandingBalance: newOutstanding,
+            iopaCount: (Number((p as any).iopaCount) || 0) + payIopaQty,
+            iopaCharges: (Number((p as any).iopaCharges) || 0) + iFee,
           };
         }
         return p;
@@ -210,51 +357,69 @@ export function DashboardView() {
       setPatients(updatedPatients);
       localStorage.setItem("clinic_patients_data", JSON.stringify(updatedPatients));
 
-      // ३. बिलाशी सिंक करणे
-      const updatedBills = (Array.isArray(bills) ? bills : []).map((b) => {
-        if (b.patientId === patId && Number(b.balanceDue || 0) > 0) {
-          const bDue = Number(b.balanceDue || 0);
-          const deduct = Math.min(amt, bDue);
-          const updatedBDue = Math.max(0, bDue - deduct);
-          const updatedBPaid = Number(b.paidAmount || 0) + deduct;
-          return {
-            ...b,
-            paidAmount: updatedBPaid,
-            balanceDue: updatedBDue,
-            status: (updatedBDue === 0 ? "Paid" : "Partial") as any,
-          };
-        }
-        return b;
-      });
-      setBills(updatedBills);
-      localStorage.setItem("clinic_bills_data", JSON.stringify(updatedBills));
+      // 🌟 5. Safe Cloud Upsert (Background Sync - Never Block Local Save)
+      try {
+        await supabase.from("receipts").upsert({
+          id: newReceipt.id,
+          receipt_no: newReceipt.receiptNo,
+          bill_no: newReceipt.billNo,
+          patient_id: patId,
+          patient_name: selectedQuickPayPatient.name,
+          registration_id: selectedQuickPayPatient.registrationId || "",
+          date: quickPayDate,
+          amount: totalPaidNow,
+          mode_of_payment: finalModeText,
+          payment_mode: finalModeText,
+          notes: fullNotes,
+        });
 
-      // क्लाउड सिंक (Supabase)
-      await supabase.from("receipts").upsert({
-        id: newReceipt.id,
-        receipt_no: newReceipt.receiptNo,
-        patient_id: patId,
-        patient_name: selectedQuickPayPatient.name,
-        registration_id: selectedQuickPayPatient.registrationId || "",
-        date: quickPayDate,
-        amount: amt,
-        mode_of_payment: quickPayMode,
-      });
+        await supabase.from("bills").upsert({
+          id: updatedBillObj.id,
+          bill_no: updatedBillObj.billNo,
+          patient_id: patId,
+          patient_name: updatedBillObj.patientName,
+          registration_id: updatedBillObj.registrationId,
+          total_amount: bTotal,
+          paid_amount: bPaid,
+          balance_due: bDue,
+          outstanding_balance: bDue,
+          status: updatedBillObj.status,
+          consultation_fee: bConsult,
+          iopa_fee: bIopa,
+          treatments_total: bTreat,
+        });
 
-      await supabase.from("patients").update({
-        total_paid: newTotalPaid,
-        outstanding_balance: newOutstanding,
-      }).eq("id", patId);
+        await supabase.from("patients").update({
+          total_charges: updatedTotalCharges,
+          total_paid: newTotalPaid,
+          outstanding_balance: newOutstanding,
+        }).eq("id", patId);
+      } catch (cloudErr) {
+        console.warn("Cloud background sync deferred:", cloudErr);
+      }
+
+      // 5. Fire Zero-Refresh Cross-Module Sync Events
+      window.dispatchEvent(new Event("clinic_receipts_updated"));
+      window.dispatchEvent(new Event("clinic_bills_updated"));
+      window.dispatchEvent(new Event("clinic_patients_updated"));
+      window.dispatchEvent(new Event("storage"));
 
       setIsQuickPayOpen(false);
       setQuickPayPatientId("");
-      setQuickPayAmount("");
-      setQuickPaySearch("");
-      alert(`✅ ₹${amt} ची पावती (${receiptNo}) यशस्वीरित्या नोंदवली गेली!`);
+      setActualPayingAmount("");
+      setPayConsultation(false);
+      setPayIopaQty(0);
+      setPayTreatmentAmt(0);
+      setIsSplitMode(false);
+      setSplitCashAmt(0);
+      setSplitUpiAmt(0);
+      setSplitCardAmt(0);
+      setPaymentNotes("");
+      setShowPaymentHistory(false);
       fetchDashboardData();
     } catch (e) {
-     console.error(e);
-      alert("पेमेंट सेव्ह करताना त्रुटी आली.");
+      console.error("Payment processing error:", e);
+      alert("Error saving payment. Please retry.");
     } finally {
       setIsQuickPaying(false);
     }
@@ -321,6 +486,34 @@ export function DashboardView() {
   };
 
   useEffect(() => {
+    // जुन्या राहिलेल्या पावत्या बिलाशी ऑटो-रिकन्सिल करणे
+    try {
+      const rRaw = localStorage.getItem("clinic_receipts_data");
+      const bRaw = localStorage.getItem("clinic_bills_data");
+      if (rRaw && bRaw) {
+        const allR: any[] = JSON.parse(rRaw);
+        let allB: any[] = JSON.parse(bRaw);
+        let changed = false;
+        allB = allB.map((bill) => {
+          const matched = allR.filter((r) => String(r.patientId || r.patient_id) === String(bill.patientId || bill.patient_id));
+          if (matched.length > 0) {
+            const sumPaid = matched.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+            const totalCost = Number(bill.totalAmount || bill.total_amount || 0);
+            const newDue = Math.max(0, totalCost - sumPaid);
+            if (Number(bill.paidAmount || 0) !== sumPaid) {
+              changed = true;
+              return { ...bill, paidAmount: sumPaid, paid_amount: sumPaid, balanceDue: newDue, balance_due: newDue, receipts: matched, status: newDue === 0 ? "Paid" : "Partial" };
+            }
+          }
+          return bill;
+        });
+        if (changed) {
+          localStorage.setItem("clinic_bills_data", JSON.stringify(allB));
+          setBills(allB);
+        }
+      }
+    } catch {}
+
     fetchDashboardData();
     window.addEventListener("clinic_appointments_changed", fetchDashboardData);
     window.addEventListener("clinic_expenses_changed", fetchDashboardData);
@@ -744,9 +937,11 @@ export function DashboardView() {
             type="button"
             onClick={() => {
               setQuickPayPatientId("");
-              setQuickPayAmount("");
               setQuickPaySearch("");
               setQuickPayDate(todayStr);
+              setPayConsultation(false);
+              setPayIopaQty(0);
+              setPayTreatmentAmt(0);
               setIsQuickPayOpen(true);
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-extrabold shadow-sm hover:shadow transition-all cursor-pointer hover:-translate-y-0.5 active:scale-95"
@@ -1770,18 +1965,19 @@ export function DashboardView() {
         </div>
       )}
 
-      {/* ⚡ FAST COLLECT PAYMENT MODAL (DIRECT DASHBOARD POS) */}
+      {/* ⚡ FAST COLLECT PAYMENT MODAL (EXPANDED 2-COLUMN COMPACT POS WITH HISTORY & PARTIAL PAY) */}
       {isQuickPayOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
-          <div className="w-full max-w-md bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-emerald-200 space-y-4 text-xs font-sans animate-in fade-in">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-3">
+          <div className="w-full max-w-2xl bg-white rounded-3xl p-5 sm:p-6 shadow-2xl border border-emerald-200 space-y-3.5 text-xs font-sans animate-in fade-in max-h-[94vh] overflow-y-auto">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200 shadow-2xs">
+                <div className="size-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center border border-emerald-200 shadow-2xs">
                   <IndianRupee className="size-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">⚡ Collect Patient Payment</h3>
-                  <p className="text-[10px] text-slate-500 font-medium">इन्स्टंट पावती व लेजर ऑटो-सिंक</p>
+                  <h3 className="text-sm font-extrabold text-slate-900 leading-tight">Collect Patient Payment</h3>
+                  <p className="text-[10px] text-slate-500 font-medium">Partial payment POS, fee breakdown & past history</p>
                 </div>
               </div>
               <button
@@ -1793,89 +1989,312 @@ export function DashboardView() {
               </button>
             </div>
 
-            {/* रुग्ण निवडणे (Select Patient) */}
-            <div className="space-y-1">
-              <label className="block text-[10px] font-bold uppercase text-slate-500">रुग्ण निवडा (Choose Patient) *</label>
+            {/* Top Row: Clean Patient Selector */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Select Patient *</label>
               <select
                 value={quickPayPatientId}
                 onChange={(e) => {
                   const id = e.target.value;
                   setQuickPayPatientId(id);
                   const p = patients.find((x) => String(x.id) === id);
-                  if (p && Number(p.outstandingBalance || 0) > 0) {
-                    setQuickPayAmount(Number(p.outstandingBalance));
+                  if (p) {
+                    setPayConsultationAmt(getMasterConsultationFee());
+                    let txCost = 0;
+                    try {
+                      const savedPlans = localStorage.getItem(TREATMENT_PLANS_KEY);
+                      if (savedPlans) {
+                        const parsed = JSON.parse(savedPlans);
+                        const match = parsed.filter((pl: any) => String(pl.patientId) === String(id));
+                        if (match.length > 0) {
+                          match.sort((a: any, b: any) => new Date(b.date || "").getTime() - new Date(a.date || "").getTime());
+                          txCost = Number(match[0].finalTreatmentCost ?? match[0].estimatedTotal ?? 0);
+                        } else {
+                          txCost = Number((p as any).treatmentCharges || 0);
+                        }
+                      }
+                    } catch {
+                      txCost = Number((p as any).treatmentCharges || 0);
+                    }
+                    setPayTreatmentAmt(txCost);
+                    
+                    const dueAmt = Number(p.outstandingBalance || 0);
+                    setActualPayingAmount(dueAmt > 0 ? dueAmt : "");
+                    if (isSplitMode && dueAmt > 0) {
+                      setSplitCashAmt(dueAmt);
+                      setSplitUpiAmt(0);
+                      setSplitCardAmt(0);
+                    }
                   } else {
-                    setQuickPayAmount("");
+                    setPayTreatmentAmt(0);
+                    setActualPayingAmount("");
                   }
                 }}
                 className="w-full p-2.5 rounded-xl border border-slate-300 bg-slate-50 font-bold text-xs outline-none focus:border-emerald-600 shadow-2xs cursor-pointer"
               >
-                <option value="">-- रुग्ण निवडा --</option>
+                <option value="">-- Choose Patient --</option>
                 {patients.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} ({p.registrationId}) {Number(p.outstandingBalance || 0) > 0 ? `· बाकी: ₹${p.outstandingBalance}` : "· Settled"}
+                    {p.name} ({p.registrationId})
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* शिल्लक थकबाकी माहिती (Due Display) */}
+            {/* Patient Balance Due & Date Summary (Spacious & Clean) */}
             {selectedQuickPayPatient && (
-              <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200 space-y-1">
-                <div className="flex justify-between font-bold">
-                  <span className="text-slate-600">रुग्णाचे नाव:</span>
-                  <span className="text-slate-900">{selectedQuickPayPatient.name}</span>
-                </div>
-                <div className="flex justify-between font-bold">
-                  <span className="text-slate-600">मोबाईल:</span>
-                  <span className="font-mono text-slate-800">{selectedQuickPayPatient.mobile || "—"}</span>
-                </div>
-                <div className="flex justify-between items-center pt-1 border-t border-slate-200">
-                  <span className="font-bold text-slate-700">एकूण थकीत बाकी:</span>
-                  <span className="font-mono font-black text-base text-rose-600">
-                    ₹{Number(selectedQuickPayPatient.outstandingBalance || 0).toLocaleString("en-IN")}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200/90 shadow-2xs">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-slate-500 block">Total Balance Due</span>
+                    <span className="font-mono font-black text-rose-600 text-base">
+                      ₹{Number(selectedQuickPayPatient.outstandingBalance || 0).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    Number(selectedQuickPayPatient.outstandingBalance || 0) > 0 ? "bg-rose-50 text-rose-700 border border-rose-200" : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                  }`}>
+                    {Number(selectedQuickPayPatient.outstandingBalance || 0) > 0 ? "Pending Due" : "Settled"}
                   </span>
+                </div>
+
+                <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-slate-200/90 shadow-2xs">
+                  <div>
+                    <span className="text-[10px] font-bold uppercase text-slate-500 block">Payment Date</span>
+                    <input
+                      type="date"
+                      value={quickPayDate}
+                      onChange={(e) => setQuickPayDate(e.target.value)}
+                      className="font-mono font-bold text-xs bg-transparent outline-none cursor-pointer text-slate-800"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentHistory(!showPaymentHistory)}
+                    className="text-[10.5px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                  >
+                    {showPaymentHistory ? "Hide History ▲" : "View Past History ▼"}
+                  </button>
                 </div>
               </div>
             )}
 
-            {/* तारीख, रक्कम व मोड इनपुट */}
-            <div className="space-y-3">
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">पेमेंट तारीख</label>
-                  <input
-                    type="date"
-                    value={quickPayDate}
-                    onChange={(e) => setQuickPayDate(e.target.value)}
-                    className="w-full p-2 rounded-xl border border-slate-300 bg-white font-mono font-bold text-xs outline-none focus:border-emerald-600 shadow-2xs"
-                  />
+            {/* Collapsible Past Payment History Ledger */}
+            {showPaymentHistory && selectedQuickPayPatient && (
+              <div className="p-3 bg-indigo-50/40 rounded-2xl border border-indigo-100 space-y-2 animate-in fade-in">
+                <span className="text-[10px] font-extrabold uppercase text-indigo-950 tracking-wider block">
+                  Past Payment History for {selectedQuickPayPatient.name}
+                </span>
+                {(() => {
+                  const patReceipts = receipts.filter(
+                    (r) => String(r.patientId || r.patient_id) === String(selectedQuickPayPatient.id)
+                  );
+                  if (patReceipts.length === 0) {
+                    return <p className="text-[11px] text-slate-400 italic py-2 text-center">No past payment receipts found for this patient.</p>;
+                  }
+                  return (
+                    <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1 divide-y divide-indigo-100/60">
+                      {patReceipts.map((r, rIdx) => (
+                        <div key={r.id || rIdx} className="pt-1.5 flex justify-between items-center text-xs">
+                          <div>
+                            <span className="font-extrabold text-slate-900 block font-mono text-[11px]">
+                              {r.receiptNo || "REC"} · {r.date}
+                            </span>
+                            <span className="text-[10px] text-slate-500 font-medium">
+                              Mode: <strong>{r.modeOfPayment || r.paymentMode || "Cash"}</strong> {r.notes ? `(${r.notes})` : ""}
+                            </span>
+                          </div>
+                          <span className="font-mono font-extrabold text-emerald-700 text-sm">
+                            + ₹{Number(r.amount || 0).toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
+            {/* Fee Categories Breakdown 3-Cards Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              {/* 1. Consultation Fee */}
+              <div className="p-2.5 rounded-xl border border-slate-200 bg-white flex flex-col justify-between shadow-2xs">
+                <div className="flex justify-between items-center">
+                  <label className="flex items-center gap-1.5 cursor-pointer font-bold text-slate-800 text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={payConsultation}
+                      onChange={(e) => {
+                        setPayConsultation(e.target.checked);
+                        const c = e.target.checked ? payConsultationAmt : 0;
+                        const i = payIopaQty * getMasterIopaFee();
+                        const t = payTreatmentAmt;
+                        setActualPayingAmount(c + i + t);
+                      }}
+                      className="size-3.5 accent-emerald-600 cursor-pointer"
+                    />
+                    <span>Consultation</span>
+                  </label>
+                  <span className="text-[9px] text-slate-400 font-mono">Rate</span>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase text-emerald-800 mb-1">जमा रक्कम (₹) *</label>
+                <div className="flex items-center justify-end gap-1 mt-2">
+                  <span className="text-slate-400 font-bold">₹</span>
                   <input
                     type="number"
-                    min={1}
-                    placeholder="₹"
-                    value={quickPayAmount}
+                    disabled={!payConsultation}
+                    value={payConsultationAmt}
                     onChange={(e) => {
-                      const val = Number(e.target.value);
-                      const maxDue = selectedQuickPayPatient ? Number(selectedQuickPayPatient.outstandingBalance || 0) : 0;
-                      if (maxDue > 0 && val > maxDue) {
-                        alert(`अति-पेमेंट रोखले: या रुग्णावर फक्त ₹${maxDue} बाकी आहे.`);
-                        setQuickPayAmount(maxDue);
-                      } else {
-                        setQuickPayAmount(val || "");
-                      }
+                      const val = Number(e.target.value) || 0;
+                      setPayConsultationAmt(val);
+                      const i = payIopaQty * getMasterIopaFee();
+                      const t = payTreatmentAmt;
+                      setActualPayingAmount(val + i + t);
                     }}
-                    className="w-full p-2 rounded-xl border-2 border-emerald-400 bg-emerald-50/40 font-mono font-black text-sm text-emerald-900 outline-none focus:border-emerald-600 shadow-2xs"
+                    className="w-16 text-right font-mono font-bold text-xs p-1 rounded-lg border border-slate-200 bg-slate-50 outline-none focus:border-emerald-500 disabled:opacity-40"
                   />
                 </div>
               </div>
 
-              {/* पेमेंट मोड बटणे */}
-              <div>
-                <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">पेमेंट मोड (Mode)</label>
+              {/* 2. IOPA X-Ray Fee */}
+              <div className="p-2.5 rounded-xl border border-slate-200 bg-white flex flex-col justify-between shadow-2xs">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-slate-800 text-[11px]">IOPA X-Ray</span>
+                  <span className="text-[9px] text-slate-400 font-mono">₹{getMasterIopaFee()}/unit</span>
+                </div>
+                <div className="flex items-center justify-between gap-1 mt-2">
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Qty"
+                    value={payIopaQty || ""}
+                    onChange={(e) => {
+                      const qty = Number(e.target.value) || 0;
+                      setPayIopaQty(qty);
+                      const c = payConsultation ? payConsultationAmt : 0;
+                      const i = qty * getMasterIopaFee();
+                      const t = payTreatmentAmt;
+                      setActualPayingAmount(c + i + t);
+                    }}
+                    className="w-12 text-center font-mono font-bold text-xs p-1 rounded-lg border border-slate-200 bg-slate-50 outline-none focus:border-emerald-500"
+                  />
+                  <span className="font-mono font-bold text-blue-700 text-xs">
+                    = ₹{payIopaQty * getMasterIopaFee()}
+                  </span>
+                </div>
+              </div>
+
+              {/* 3. Treatment Fee (Locked Read-Only from Plan) */}
+              <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 flex flex-col justify-between shadow-2xs">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-slate-800 text-[11px]">Treatment Fee</span>
+                  <span className="text-[9px] text-emerald-700 font-mono">From Plan</span>
+                </div>
+                <div className="flex items-center justify-end gap-1 mt-2">
+                  <span className="text-slate-400 font-bold">₹</span>
+                  <input
+                    type="number"
+                    readOnly
+                    value={payTreatmentAmt || 0}
+                    title="Treatment fee is auto-synced from Doctor's Treatment Plan (Read-Only)"
+                    className="w-20 text-right font-mono font-bold text-xs p-1 rounded-lg border border-slate-200 bg-slate-100 text-slate-600 outline-none cursor-not-allowed"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* 🌟 ACTUAL AMOUNT BEING PAID (Partial or Full Payment Input Box) */}
+            <div className="p-3 bg-emerald-50/50 rounded-2xl border border-emerald-300 space-y-1">
+              <div className="flex justify-between items-center">
+                <label className="text-[11px] font-extrabold uppercase text-emerald-950">
+                  Amount Being Paid Now (₹) *
+                </label>
+                <span className="text-[10px] text-slate-500 font-medium">
+                  Assessed: ₹{(payConsultation ? payConsultationAmt : 0) + (payIopaQty * getMasterIopaFee()) + payTreatmentAmt}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  placeholder="Enter amount patient is paying (Full or Partial)..."
+                  value={actualPayingAmount}
+                  onChange={(e) => {
+                    const val = e.target.value === "" ? "" : Number(e.target.value);
+                    setActualPayingAmount(val);
+                    if (isSplitMode && typeof val === "number") {
+                      setSplitCashAmt(val);
+                      setSplitUpiAmt(0);
+                      setSplitCardAmt(0);
+                    }
+                  }}
+                  className="w-full p-2.5 rounded-xl border-2 border-emerald-400 bg-white font-mono font-black text-base text-emerald-900 outline-none focus:border-emerald-600 shadow-inner"
+                />
+              </div>
+            </div>
+
+            {/* Split Mode Toggle & Payment Mode Matrix */}
+            <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Payment Modes</span>
+                <label className="flex items-center gap-1.5 cursor-pointer bg-white px-2.5 py-1 rounded-lg border border-slate-200 text-[10.5px] font-bold text-indigo-700 shadow-2xs">
+                  <input
+                    type="checkbox"
+                    checked={isSplitMode}
+                    onChange={(e) => {
+                      const enabled = e.target.checked;
+                      setIsSplitMode(enabled);
+                      if (enabled) {
+                        const tot = Number(actualPayingAmount) || 0;
+                        setSplitCashAmt(tot);
+                        setSplitUpiAmt(0);
+                        setSplitCardAmt(0);
+                      }
+                    }}
+                    className="size-3.5 accent-indigo-600 cursor-pointer"
+                  />
+                  <span>Enable Split Payment</span>
+                </label>
+              </div>
+
+              {isSplitMode ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                  <div className="bg-white p-2 rounded-xl border border-slate-200 flex items-center justify-between">
+                    <span className="font-bold text-slate-700 text-[11px]">Cash: ₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={splitCashAmt || ""}
+                      onChange={(e) => {
+                        const val = Number(e.target.value) || 0;
+                        setSplitCashAmt(val);
+                        const tot = Number(actualPayingAmount) || 0;
+                        setSplitUpiAmt(Math.max(0, tot - val - splitCardAmt));
+                      }}
+                      className="w-20 text-right font-mono font-bold text-xs outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div className="bg-white p-2 rounded-xl border border-slate-200 flex items-center justify-between">
+                    <span className="font-bold text-slate-700 text-[11px]">UPI: ₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={splitUpiAmt || ""}
+                      onChange={(e) => setSplitUpiAmt(Number(e.target.value) || 0)}
+                      className="w-20 text-right font-mono font-bold text-xs outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                  <div className="bg-white p-2 rounded-xl border border-slate-200 flex items-center justify-between">
+                    <span className="font-bold text-slate-700 text-[11px]">Card: ₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={splitCardAmt || ""}
+                      onChange={(e) => setSplitCardAmt(Number(e.target.value) || 0)}
+                      className="w-20 text-right font-mono font-bold text-xs outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+              ) : (
                 <div className="grid grid-cols-4 gap-1.5">
                   {(["Cash", "UPI", "Card", "Bank Transfer"] as const).map((mode) => (
                     <button
@@ -1885,33 +2304,53 @@ export function DashboardView() {
                       className={`py-1.5 rounded-xl text-[10px] font-bold border transition cursor-pointer ${
                         quickPayMode === mode
                           ? "bg-emerald-600 text-white border-emerald-700 shadow-2xs"
-                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                          : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
                       }`}
                     >
                       {mode}
                     </button>
                   ))}
                 </div>
-              </div>
+              )}
             </div>
 
-            {/* सेव्ह आणि कॅन्सल बटणे */}
-            <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => setIsQuickPayOpen(false)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer shadow-2xs"
-              >
-                रद्द करा (Cancel)
-              </button>
-              <button
-                type="button"
-                disabled={isQuickPaying || !selectedQuickPayPatient}
-                onClick={handleQuickPaySubmit}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold shadow-md cursor-pointer transition disabled:opacity-50"
-              >
-                {isQuickPaying ? "जमा होत आहे..." : "पावती तयार करा ✓"}
-              </button>
+            {/* Receptionist Notes Box */}
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">Payment Notes / Remarks</label>
+              <input
+                type="text"
+                placeholder="Optional remarks: Cheque clearance, GPay transaction ID, advance adjustment..."
+                value={paymentNotes}
+                onChange={(e) => setPaymentNotes(e.target.value)}
+                className="w-full p-2 rounded-xl border border-slate-300 font-medium text-xs outline-none focus:border-emerald-600 shadow-2xs"
+              />
+            </div>
+
+            {/* Total Summary Strip & Actions */}
+            <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-3">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[11px] font-bold uppercase text-slate-500">Collected Now:</span>
+                <span className="font-mono font-black text-lg text-emerald-800">
+                  ₹{Number(actualPayingAmount || 0).toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsQuickPayOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600 font-bold hover:bg-slate-50 cursor-pointer shadow-2xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={isQuickPaying || !selectedQuickPayPatient || (Number(actualPayingAmount) || 0) <= 0}
+                  onClick={handleQuickPaySubmit}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-extrabold shadow-md cursor-pointer transition disabled:opacity-40"
+                >
+                  {isQuickPaying ? "Saving Receipt..." : "Confirm & Save Receipt ✓"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1919,3 +2358,4 @@ export function DashboardView() {
     </div>
   );
 }
+            

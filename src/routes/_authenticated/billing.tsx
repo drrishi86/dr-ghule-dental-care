@@ -534,47 +534,130 @@ function BillingClientOnly() {
 
   const handleSyncFromWorkdone = () => {
     if (!selectedPatientId) {
-      alert("Please select a patient first.");
+      alert("कृपया आधी रुग्ण निवडा.");
       return;
     }
     try {
-      const rawWorkdone = localStorage.getItem("clinic_workdone_data");
-      const allWorkdone = rawWorkdone ? JSON.parse(rawWorkdone) : [];
-      const patientWorkdone = allWorkdone.filter(
-        (w: any) => String(w.patientId || w.patient_id) === String(selectedPatientId)
-      );
+      // १. शुल्काचा (Cost) डेटा कन्सेंट व ट्रीटमेंट प्लॅनमधून एकत्रित करणे
+      const costMap = new Map<string, number>();
 
-      if (!patientWorkdone || patientWorkdone.length === 0) {
-        alert("No clinical workdone records found for this patient.");
+      try {
+        const consentRaw = localStorage.getItem("clinic_active_consent_treatment_items");
+        if (consentRaw) {
+          const cData = JSON.parse(consentRaw);
+          if (Array.isArray(cData.items)) {
+            cData.items.forEach((it: any) => {
+              if (it.procedure) {
+                costMap.set(it.procedure.trim().toLowerCase(), Number(it.cost) || 0);
+              }
+            });
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const rawPlans = localStorage.getItem("clinic_treatment_plans_data");
+        const allPlans = rawPlans ? JSON.parse(rawPlans) : [];
+        const patPlans = allPlans.filter((p: any) => String(p.patientId || p.patient_id) === String(selectedPatientId));
+        patPlans.forEach((plan: any) => {
+          const items = Array.isArray(plan.items) ? plan.items : (Array.isArray(plan.procedures) ? plan.procedures : []);
+          items.forEach((it: any) => {
+            const name = String(it.procedure || it.procedureName || it.treatmentName || "").toLowerCase().trim();
+            const cost = Number(it.cost || it.charges || 0);
+            if (name && cost > 0) costMap.set(name, cost);
+          });
+        });
+      } catch (e) {}
+
+      // २. ताज्या Workdone ट्रान्सफर बफरमधून आयटम्स तपासणे
+      let rawItemsToProcess: Array<{ procedure: string; toothNo?: string; cost?: number }> = [];
+
+      try {
+        const transferRaw = localStorage.getItem("clinic_last_workdone_transfer");
+        if (transferRaw) {
+          const tParsed = JSON.parse(transferRaw);
+          if (String(tParsed.patientId) === String(selectedPatientId) && Array.isArray(tParsed.items)) {
+            rawItemsToProcess = tParsed.items;
+          }
+        }
+      } catch (e) {}
+
+      // जर बफर नसेल तर वर्कडन रेकॉर्ड्समधून पार्स करणे
+      if (rawItemsToProcess.length === 0) {
+        const rawWorkdone = localStorage.getItem("clinic_workdone_data");
+        const allWorkdone = rawWorkdone ? JSON.parse(rawWorkdone) : [];
+        const patientWorkdone = allWorkdone.filter(
+          (w: any) => String(w.patientId || w.patient_id) === String(selectedPatientId)
+        );
+
+        patientWorkdone.forEach((w: any) => {
+          if (Array.isArray(w.workLogRows) && w.workLogRows.length > 0) {
+            w.workLogRows.forEach((r: any) => rawItemsToProcess.push(r));
+          } else {
+            // सेमीकोलन किंवा कंस वेगळे करणे
+            const parts = String(w.procedureDone || "").split(";");
+            parts.forEach((p) => {
+              const cleanP = p.split("[")[0].replace(/^•\s*/, "").trim();
+              if (cleanP) rawItemsToProcess.push({ procedure: cleanP, toothNo: w.toothNo });
+            });
+          }
+        });
+      }
+
+      if (rawItemsToProcess.length === 0) {
+        alert("या रुग्णासाठी वर्क डन नोंदी सापडल्या नाहीत.");
         return;
       }
 
-      const existingLabels = treatmentRows.map((r) => (r.treatment || "").toLowerCase());
       const rowsToAdd: BillTreatmentRow[] = [];
+      const existingNames = new Set(treatmentRows.map((r) => r.treatment.toLowerCase().trim()));
 
-      patientWorkdone.forEach((w: any, idx: number) => {
-        const procName = w.procedureName || w.treatment || w.workdone || "Clinical Procedure";
-        const toothPart = w.toothNo || w.tooth ? ` (#${w.toothNo || w.tooth})` : "";
-        const fullLabel = `${procName}${toothPart}`;
-        
-        if (!existingLabels.includes(fullLabel.toLowerCase())) {
+      rawItemsToProcess.forEach((item, idx) => {
+        const procClean = (item.procedure || "").split("[")[0].replace(/^•\s*/, "").trim();
+        if (!procClean) return;
+
+        // Consultation जर ऑलरेडी Consultation Fee मध्ये धरले असेल तर वगळणे
+        if (procClean.toLowerCase() === "consultation") return;
+
+        const toothStr = item.toothNo && item.toothNo !== "General" && item.toothNo !== "—" ? ` (#${item.toothNo})` : "";
+        const fullTitle = `${procClean}${toothStr}`;
+
+        if (!existingNames.has(fullTitle.toLowerCase())) {
+          existingNames.add(fullTitle.toLowerCase());
+
+          // अचूक फी शोधणे
+          let finalCharge = Number(item.cost) || 0;
+          if (finalCharge === 0) {
+            const procLower = procClean.toLowerCase();
+            for (const [pKey, pVal] of costMap.entries()) {
+              if (procLower.includes(pKey) || pKey.includes(procLower)) {
+                finalCharge = pVal;
+                break;
+              }
+            }
+          }
+
           rowsToAdd.push({
-            id: `brow_workdone_${Date.now()}_${idx}`,
-            treatment: fullLabel,
-            phase: w.sitting || w.phase || "Direct / Immediate Work",
-            charges: Number(w.charges || w.cost || 0),
+            id: `brow_wd_${Date.now()}_${idx}`,
+            treatment: fullTitle,
+            phase: "Direct / Immediate Work",
+            charges: finalCharge,
           });
         }
       });
 
       if (rowsToAdd.length > 0) {
-        setTreatmentRows([...treatmentRows, ...rowsToAdd]);
+        // सुरुवातीची डिफॉल्ट किंवा चुकीची भरलेली ओळ काढून टाकणे
+        const currentFiltered = treatmentRows.filter(
+          (r) => r.treatment && !r.treatment.includes("Consultation [Implant:") && r.treatment !== "Dental Procedure"
+        );
+        setTreatmentRows([...currentFiltered, ...rowsToAdd]);
       } else {
-        alert("All procedures from Workdone are already included in the bill.");
+        alert("वर्क डन मधील सर्व उपचार आधीच बिलामध्ये योग्य शुल्कासह जोडलेले आहेत.");
       }
     } catch (e) {
-      console.error(e);
-      alert("Failed to read completed workdone records.");
+      console.error("Sync workdone error:", e);
+      alert("वर्क डन नोंदी वाचताना अडचण आली.");
     }
   };
 
@@ -613,11 +696,18 @@ function BillingClientOnly() {
       const existingBill = getActiveOrLatestBillForPatient(safeBills, patId, targetEpId);
       if (existingBill) {
         loadExistingBillIntoForm(existingBill);
+        // जर नुकतेच वर्क डन सेव्ह करून आले असतील तर नवीन वर्क डन तात्काळ जोडा
+        const autoOpen = localStorage.getItem("clinic_auto_open_billing");
+        if (autoOpen === "true") {
+          setTimeout(() => handleSyncFromWorkdone(), 150);
+        }
         return;
       }
       setEditingBillNo(null);
       setActiveBillId(null);
       populateBillFormForPatient(patId, null, undefined, undefined, undefined, targetEpId);
+      // वर्क डन मधील उपचारांची तपासणी करून बिलात जोडणे
+      setTimeout(() => handleSyncFromWorkdone(), 150);
     } else {
       setSelectedPatientId("");
       setEditingBillNo(null);
@@ -771,11 +861,29 @@ function BillingClientOnly() {
     const handlePatientChange = () => {
       if (typeof getActiveEpisodeId === "function") setCurrentEpisodeId(getActiveEpisodeId());
     };
+    
+    // 🌟 डॅशबोर्डवरून आलेला पेमेंटचा रियल-टाइम डेटा इथे लगेच कॅच करणे
+    const handleCrossModuleSync = () => {
+      try {
+        const bRaw = localStorage.getItem(BILLS_STORAGE_KEY);
+        if (bRaw) setBills(JSON.parse(bRaw));
+        const rRaw = localStorage.getItem(RECEIPTS_STORAGE_KEY);
+        if (rRaw) setReceipts(JSON.parse(rRaw));
+      } catch (e) {
+        console.error("Cross module sync error:", e);
+      }
+    };
+
     window.addEventListener("clinic_trigger_billing_modal", handleTrigger);
     window.addEventListener("clinic_active_patient_changed", handlePatientChange);
+    window.addEventListener("clinic_bills_updated", handleCrossModuleSync);
+    window.addEventListener("clinic_receipts_updated", handleCrossModuleSync);
+    
     return () => {
       window.removeEventListener("clinic_trigger_billing_modal", handleTrigger);
       window.removeEventListener("clinic_active_patient_changed", handlePatientChange);
+      window.removeEventListener("clinic_bills_updated", handleCrossModuleSync);
+      window.removeEventListener("clinic_receipts_updated", handleCrossModuleSync);
     };
   }, [bills]);
 
@@ -915,7 +1023,7 @@ function BillingClientOnly() {
     const episodeReceipts = Array.isArray(receipts)
       ? receipts.filter(
         (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId) &&
-          (r.billNo === bill.billNo || (r as any).bill_no === bill.billNo)
+          (r.billNo === bill.billNo || (r as any).bill_no === bill.billNo || !r.billNo)
       )
       : [];
     const totalActuallyPaid =
@@ -1519,10 +1627,11 @@ function BillingClientOnly() {
                   const pat = Array.isArray(patients)
                     ? patients.find((p) => p && String(p.id) === String(bill.patientId))
                     : undefined;
+                  // 🌟 Orphan पावत्या (डॅशबोर्डवरून आलेल्या ज्यांना Bill No नाही) त्या आपोआप लेजरमध्ये मोजणे
                   const episodeReceipts = Array.isArray(receipts)
                     ? receipts.filter(
                       (r) => r && String(r.patientId || r.patient_id) === String(bill.patientId) &&
-                        (r.billNo === bill.billNo || (r as any).bill_no === bill.billNo)
+                        (r.billNo === bill.billNo || (r as any).bill_no === bill.billNo || !r.billNo)
                     )
                     : [];
                   const totalActuallyPaid =
@@ -2558,7 +2667,7 @@ function BillingClientOnly() {
                     (r) =>
                       r &&
                       String(r.patientId || r.patient_id) === String(historyModalBill.patientId) &&
-                      (r.billNo === historyModalBill.billNo || (r as any).bill_no === historyModalBill.billNo)
+                      (r.billNo === historyModalBill.billNo || (r as any).bill_no === historyModalBill.billNo || !r.billNo)
                   )
                 : [];
               const totalPaid = billReceipts.reduce((sum, r) => sum + (Number(r?.amount) || 0), 0);

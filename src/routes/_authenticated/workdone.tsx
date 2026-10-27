@@ -77,17 +77,48 @@ const VITA_CLASSIC = ["A1", "A2", "A3", "A3.5", "A4", "B1", "B2", "B3", "B4", "C
 const VITA_3D_MASTER = ["1M1", "1M2", "2L1.5", "2M1", "2M2", "2M3", "2R1.5", "2R2.5", "3L1.5", "3L2.5", "3M1", "3M2", "3M3", "3R1.5", "3R2.5", "4L1.5", "4L2.5", "4M1", "4M2", "4M3", "4R1.5", "4R2.5", "5M1", "5M2", "5M3", "0M1", "0M2", "0M3"];
 const DEFAULT_INSTRUCTIONS = ["Lingual metal collar", "Palatal metal collar", "Convex", "Polished", "Broad Contact Points", "Polished Tissue Surface", "Glazed Tissue Surface"];
 
-const WORKDONE_PROTOCOLS = [
-  { name: "Molar RCT (Full Protocol)", desc: "Single-Sitting RCT completed with biomechanical preparation & hermetic seal", endo: { accessOpening: "Trapezoidal molar access under DOM", workingLength: "MB: 21mm, ML: 21mm, D: 20.5mm", irrigationSolutions: ["5% Sod. Hypochlorite", "17% Liquid EDTA", "Saline"], irrigation: "Intracanal heating 3 cycles with sonic activation 1min/canal", obturation: "Warm vertical condensation with AH Plus sealer" } },
-  { name: "Routine Extraction", desc: "Atraumatic extraction done under 2% Lignocaine with 1:80000 adrenaline" },
-  { name: "Posterior Composite", desc: "Caries excavated under DOM, 2% CHX cavity disinfection, Palodent V3 matrix, EverX Flow base + 3M Z350 XT A2B restored and polished" },
-  { name: "Ultrasonic Scaling", desc: "Full mouth supra and subgingival ultrasonic scaling with betadine irrigation & polish" },
-  { name: "Crown Cementation", desc: "Zirconia crown try-in checked for marginal fit, occlusion adjusted, cemented with resin-modified GIC" },
-  { name: "Periodontal Flap Surgery", desc: "Full thickness mucoperiosteal flap reflected, debridement done, sutured with 3-0 Vicryl" }
+const WORKDONE_PROTOCOLS_STORAGE_KEY = "clinic_workdone_custom_protocols";
+
+const DEFAULT_WORKDONE_PROTOCOLS = [
+  { id: "p1", name: "Molar RCT", desc: "Single-Sitting RCT completed under rubber dam isolation. BMP, 5% NaOCl + 17% EDTA sonic activation, warm vertical obturation." },
+  { id: "p2", name: "Routine Extraction", desc: "Atraumatic extraction under 2% Lignocaine 1:80,000 adrenaline. Hemostasis achieved. Post-op care advised." },
+  { id: "p3", name: "Composite Restoration", desc: "Caries excavated, 2% CHX disinfection, sectional matrix, etched, bonded, microhybrid composite restored & polished." },
+  { id: "p4", name: "Ultrasonic Scaling", desc: "Full mouth supra & subgingival ultrasonic scaling with betadine irrigation & polish." },
+  { id: "p5", name: "Crown Cementation", desc: "Try-in checked for marginal fit, contacts & occlusion. Cemented with Type I resin-modified GIC." },
+  { id: "p6", name: "Flap Surgery", desc: "Full thickness flap reflected, debridement done, irrigated with betadine/saline, sutured with 3-0 silk." }
 ];
 
-const DEFAULT_DENTAL_LABS = ["DentCare Dental Lab", "Katana CAD/CAM Milling Centre", "Illusion Dental Laboratory", "Local Prosthetics Lab"];
-const DEFAULT_PROSTHESIS_TYPES = ["Zirconia Monolithic Crown (Multi-Layer)", "Zirconia Ultra-Translucent Anterior Crown", "DMLS PFM Crown (Cobalt-Chrome)", "E-max Ceramic Veneer / Laminate", "E-max Ceramic Inlay / Onlay", "Implant Screw-Retained Crown with Ti-Base", "Cast Partial Denture (Bego / Wironit)", "Lucitone Complete Denture", "Clear Aligners Stage Setup"];
+const DEFAULT_DENTAL_LABS = ["Sai Dental Lab Latur", "Creative Dental Lab Ambajogai", "Pearl Dental Lab Mumbai", "DentCare Dental Lab"];
+const DEFAULT_PROSTHESIS_TYPES = [
+  "Zirconia Monolithic Crown (Multi-Layer / Katana ML)", "Zirconia Ultra-Translucent Anterior Aesthetic Crown", "Zirconia High-Strength Posterior Molar Crown (1200 MPa)", "Zirconia Multi-Unit Bridge (Solid Milled)", "PFZ - Porcelain Veneered Zirconia (E-max Ceram Layered)", "IPS E-max CAD Ceramic Crown / Monolithic", "IPS E-max Aesthetic Veneer / Laminate", "IPS E-max Ceramic Inlay / Onlay", "DMLS PFM Crown (Laser Sintered Cobalt-Chrome)", "Premium Ceramic PFM Crown (CAD/CAM Milled)", "Full Cast Metal Crown (Nickel-Free / Co-Cr)", "Full Cast Metal Multi-Unit Bridge", "Temporary PMMA Milled Crown / Trial Bridge", "Maryland Resin-Bonded Bridge (Ceramic / Metal Wings)", "Implant Screw-Retained Zirconia Crown (with Ti-Base)", "Implant Cement-Retained Zirconia Crown", "Implant Screw-Retained PFM Crown", "Implant Cement-Retained PFM Crown", "Implant Custom Titanium Abutment + Zirconia Crown", "Implant Ti-Base Multi-Unit Bridge (Screw Retained)", "Implant MUA Supported Full Arch Prosthesis (All-on-4/6)", "Implant Czar Ti-Hybrid Milled Bar (Screw Retained)", "Implant Hader / Dolder Bar Supported Overdenture", "Implant Ball / Locator Supported Overdenture", "Cast Partial Denture - Bego / Wironit Framework", "Cast Partial Denture with Precision Attachments", "Flexible Partial Denture (Valplast / Lucitone FRS)", "Complete Denture - BPS High-Impact Injection Milled", "Complete Denture - Lucitone 199 Premium Acrylic", "Complete Denture - Standard High-Impact", "Clear Aligners Setup / Retainer Splint", "Night Guard / Occlusal Splint (Dual Laminate)"
+];
+
+// 🌟 MasterEntries शी थेट जोडणाऱ्या अचूक कीज (Exact Single Source of Truth Keys)
+export const getStoredLabs = (): string[] => {
+  try {
+    const raw = localStorage.getItem("clinic_dental_labs_master") || localStorage.getItem("clinic_dental_labs");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((l: any) => typeof l === "string" ? l : (l.name || l.labName)).filter(Boolean);
+      }
+    }
+  } catch {}
+  return DEFAULT_DENTAL_LABS;
+};
+
+export const getStoredProsthesis = (): string[] => {
+  try {
+    const raw = localStorage.getItem("clinic_prosthesis_types_master") || localStorage.getItem("clinic_prosthesis_types");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed.map((p: any) => typeof p === "string" ? p : (p.name || p.title)).filter(Boolean);
+      }
+    }
+  } catch {}
+  return DEFAULT_PROSTHESIS_TYPES;
+};
 const DEFAULT_IMPLANT_PROSTHESIS = ["Screw-Retained Zirconia Crown", "Cement-Retained Zirconia Crown", "Screw-Retained PFM Crown", "Cement-Retained PFM Crown", "Implant Supported Overdenture (Ball/Locator)", "Hybrid Denture (Milled Bar/All-on-X)", "MUA Supported Full Arch Prosthesis", "Custom Titanium Abutment + Crown", "Ti-Base Supported Crown", "Temporary PMMA Crown", "Cast Partial Denture over Implants"];
 const DEFAULT_INITIAL_STAGES = ["Impression Sent", "Metal Try-in", "Bisque Try-in", "Ready for Cementation", "Completed"];
 
@@ -309,11 +340,42 @@ function WorkdoneClientOnly() {
     } catch { return []; }
   });
 
+  // 🌟 Work Done आणि Lab Tracker स्विच करण्यासाठी टॅब स्टेट
+  const [activeMainTab, setActiveMainTab] = useState<"workdone" | "labTracker">("workdone");
+  const [labFilterStatus, setLabFilterStatus] = useState<string>("All");
+  const [labSearchTerm, setLabSearchTerm] = useState<string>("");
+
+  // ⚡ डायनामिक क्लिनिकल प्रोटोकॉल्स स्टेट (डॉक्टरांच्या स्वतःच्या भाषेनुसार एडिटेबल व प्राधान्यक्रम बदलण्यासाठी)
+  const [protocolsList, setProtocolsList] = useState<Array<{ id: string; name: string; desc: string }>>(() => {
+    try {
+      const saved = localStorage.getItem(WORKDONE_PROTOCOLS_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : null;
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_WORKDONE_PROTOCOLS;
+    } catch {
+      return DEFAULT_WORKDONE_PROTOCOLS;
+    }
+  });
+
+  const [isProtocolManagerOpen, setIsProtocolManagerOpen] = useState(false);
+  const [editingProtocolId, setEditingProtocolId] = useState<string | null>(null);
+  const [protoFormName, setProtoFormName] = useState("");
+  const [protoFormDesc, setProtoFormDesc] = useState("");
+
+  const saveProtocolsToDisk = (updated: Array<{ id: string; name: string; desc: string }>) => {
+    setProtocolsList(updated);
+    try {
+      localStorage.setItem(WORKDONE_PROTOCOLS_STORAGE_KEY, JSON.stringify(updated));
+      supabase.from("clinic_settings").upsert({ key: "workdone_custom_protocols", value: updated }).then();
+    } catch (e) {}
+  };
+
   // Interactive Clinical Module UI States
   const [fileRetrievalMasterSteps, setFileRetrievalMasterSteps] = useState<string[]>(FILE_RETRIEVAL_DEFAULT_STEPS);
   const [compositeDmeMasterSteps, setCompositeDmeMasterSteps] = useState<string[]>(COMPOSITE_DME_DEFAULT_STEPS);
   const [openEndoRowId, setOpenEndoRowId] = useState<string | null>(null);
   const [openFileRetrievalRowId, setOpenFileRetrievalRowId] = useState<string | null>(null);
+  // 🎯 ज्या ओळीवर कर्सर आहे ती ओळ लक्षात ठेवण्यासाठी ॲक्टिव्ह रो आयडी
+  const [activeFocusedRowId, setActiveFocusedRowId] = useState<string | null>(null);
   const [openCompositeDmeRowId, setOpenCompositeDmeRowId] = useState<string | null>(null);
   const [openReRctRowId, setOpenReRctRowId] = useState<string | null>(null);
   const [openEmaxRowId, setOpenEmaxRowId] = useState<string | null>(null);
@@ -351,9 +413,53 @@ function WorkdoneClientOnly() {
   const [labIssueDate, setLabIssueDate] = useState<string>(todayIso);
   const [labOrderRows, setLabOrderRows] = useState<DraftLabOrder[]>([]);
 
-  // Searchable Master Lists
-  const [labListMaster, setLabListMaster] = useState<string[]>(DEFAULT_DENTAL_LABS);
-  const [prosthListMaster, setProsthListMaster] = useState<string[]>(DEFAULT_PROSTHESIS_TYPES);
+  // Searchable Master Lists (सर्व संभाव्य कीज तपासणारा खात्रीशीर कोड)
+  const getStoredLabs = (): string[] => {
+    try {
+      const keys = ["clinic_dental_labs_master", "clinic_commercial_dental_labs", "clinic_dental_labs", "clinic_dental_labs_list"];
+      for (const k of keys) {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const list = parsed.map((l: any) => typeof l === "string" ? l : (l.name || l.labName || l.title)).filter(Boolean);
+            if (list.length > 0) return list;
+          }
+        }
+      }
+    } catch {}
+    return DEFAULT_DENTAL_LABS;
+  };
+
+  const getStoredProsthesis = (): string[] => {
+    try {
+      const keys = [
+        "clinic_prosthesis_work_order_options",
+        "clinic_prosthesis_options",
+        "clinic_prosthesis_types",
+        "clinic_custom_prosthesis_types",
+        "clinic_prosthesis_master",
+        "clinic_master_prosthesis"
+      ];
+      for (const k of keys) {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const list = parsed.map((p: any) => {
+              if (typeof p === "string") return p;
+              return p?.name || p?.title || p?.label || p?.prosthesis || "";
+            }).filter(Boolean);
+            if (list.length > 0) return list;
+          }
+        }
+      }
+    } catch {}
+    return DEFAULT_PROSTHESIS_TYPES;
+  };
+
+  const [labListMaster, setLabListMaster] = useState<string[]>(getStoredLabs);
+  const [prosthListMaster, setProsthListMaster] = useState<string[]>(getStoredProsthesis);
   const [shadeListMaster, setShadeListMaster] = useState<string[]>([]);
   const [initialStagesList, setInitialStagesList] = useState<string[]>(DEFAULT_INITIAL_STAGES);
   const [labInstructionsList, setLabInstructionsList] = useState<string[]>(DEFAULT_INSTRUCTIONS);
@@ -458,6 +564,35 @@ function WorkdoneClientOnly() {
     }
     setLabIssueDate(todayIso);
 
+    // 🌟 MasterEntries मधून सर्व लॅब्स आणि प्रोस्थेसिस थेट लोड व सिंक करणे
+    const syncMasterEntriesData = () => {
+      try {
+        const labRaw = localStorage.getItem("clinic_commercial_dental_labs") || localStorage.getItem("clinic_dental_labs");
+        if (labRaw) {
+          const parsed = JSON.parse(labRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const cleanLabs = parsed.map((l: any) => typeof l === "string" ? l : (l.name || l.labName)).filter(Boolean);
+            if (cleanLabs.length > 0) setLabListMaster(cleanLabs);
+          }
+        }
+
+        const prosthRaw = localStorage.getItem("clinic_prosthesis_work_order_options") || localStorage.getItem("clinic_prosthesis_types");
+        if (prosthRaw) {
+          const parsed = JSON.parse(prosthRaw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            const cleanProsth = parsed.map((p: any) => typeof p === "string" ? p : (p.name || p.title)).filter(Boolean);
+            if (cleanProsth.length > 0) setProsthListMaster(cleanProsth);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to sync master entries to lab work order:", err);
+      }
+    };
+
+    syncMasterEntriesData();
+    window.addEventListener("storage", syncMasterEntriesData);
+    window.addEventListener("clinic_master_entries_updated", syncMasterEntriesData);
+
     async function loadCloudData() {
       try {
         // स्थानिक डेटा आधी सुरक्षितपणे लोड करणे
@@ -516,6 +651,10 @@ function WorkdoneClientOnly() {
       }
     }
     loadCloudData();
+    return () => {
+      window.removeEventListener("storage", syncMasterEntriesData);
+      window.removeEventListener("clinic_master_entries_updated", syncMasterEntriesData);
+    };
   }, [todayIso]);
 
   // Handle Event Triggers
@@ -614,23 +753,43 @@ function WorkdoneClientOnly() {
   const handleApplyPlannedProcedure = (planned: { id: string; name: string; tooth: string }) => {
     setWorkLogRows((prevRows) => {
       if (prevRows.length === 0) return prevRows;
-      const targetRow = prevRows[0];
-      const currentDesc = targetRow.procedureDone ? `${targetRow.procedureDone}\n• ${planned.name}` : planned.name;
-      const mergedTooth = targetRow.toothNo ? (planned.tooth && !targetRow.toothNo.includes(planned.tooth) ? `${targetRow.toothNo}, ${planned.tooth}` : targetRow.toothNo) : planned.tooth;
 
-      return prevRows.map((r, idx) => idx === 0 ? { ...r, toothNo: mergedTooth, procedureDone: currentDesc } : r);
+      // १. कर्सर असलेली ओळ शोधणे, किंवा पहिली रिकामी ओळ, किंवा पहिली ओळ
+      let targetId = activeFocusedRowId;
+      if (!targetId || !prevRows.some((r) => r.id === targetId)) {
+        const emptyRow = prevRows.find((r) => !r.procedureDone || r.procedureDone.trim() === "");
+        targetId = emptyRow ? emptyRow.id : prevRows[0].id;
+      }
+
+      return prevRows.map((r) => {
+        if (r.id === targetId) {
+          const currentDesc = r.procedureDone ? `${r.procedureDone}\n• ${planned.name}` : planned.name;
+          const mergedTooth = r.toothNo
+            ? (planned.tooth && !r.toothNo.includes(planned.tooth) ? `${r.toothNo}, ${planned.tooth}` : r.toothNo)
+            : planned.tooth;
+          return { ...r, toothNo: mergedTooth, procedureDone: currentDesc };
+        }
+        return r;
+      });
     });
   };
 
   const applyWorkdoneProtocol = (protocol: typeof WORKDONE_PROTOCOLS[0]) => {
-    const targetRowId = workLogRows[0]?.id;
-    if (!targetRowId) return;
+    if (workLogRows.length === 0) return;
 
-    const isAlreadyApplied = (workLogRows[0]?.procedureDone || "").trim() === protocol.desc.trim();
+    // १. कर्सर असलेली ओळ शोधणे, किंवा पहिली रिकामी ओळ
+    let targetId = activeFocusedRowId;
+    if (!targetId || !workLogRows.some((r) => r.id === targetId)) {
+      const emptyRow = workLogRows.find((r) => !r.procedureDone || r.procedureDone.trim() === "");
+      targetId = emptyRow ? emptyRow.id : workLogRows[0].id;
+    }
+
+    const targetRow = workLogRows.find((r) => r.id === targetId);
+    const isAlreadyApplied = (targetRow?.procedureDone || "").trim() === protocol.desc.trim();
 
     setWorkLogRows((prevRows: any) =>
-      prevRows.map((r: any, idx: number) => {
-        if (idx === 0) {
+      prevRows.map((r: any) => {
+        if (r.id === targetId) {
           if (isAlreadyApplied) {
             return {
               ...r,
@@ -770,22 +929,53 @@ function WorkdoneClientOnly() {
     setOpenCustomModuleId(null);
     setOpenImplantRowId(null);
     setSelectedPostOpKey(defaultPostOpKey);
-    setWorkLogRows([
-      {
-        id: `wrow_${Date.now()}_1`,
-        date: todayIso,
-        toothNo: "",
-        procedureDone: "",
-        endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" },
-        fileRetrievalSteps: [],
-        compositeDmeSteps: [],
-        customModuleSteps: {},
-        implants: [{ id: `imp_item_${Date.now()}_1`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }],
-        nextAppointmentDate: "",
-        nextAppointmentSlot: "",
-        postOpType: "shared",
-      },
-    ]);
+    // 🧠 ट्रीटमेंट प्लॅन / कन्सेंटमधून ठरलेले दात व प्रोसिजर्स थेट वर्क डनमध्ये ट्रान्सफर करणे
+    let autoFilledRows: WorkLogEntry[] = [];
+    try {
+      const consentRaw = localStorage.getItem("clinic_active_consent_treatment_items");
+      if (consentRaw) {
+        const parsed = JSON.parse(consentRaw);
+        if (String(parsed.patientId) === String(pId) && Array.isArray(parsed.items) && parsed.items.length > 0) {
+          autoFilledRows = parsed.items.map((item: any, idx: number) => ({
+            id: `wrow_${Date.now()}_${idx + 1}`,
+            date: todayIso,
+            toothNo: item.toothNo && item.toothNo !== "—" ? String(item.toothNo) : "",
+            procedureDone: item.procedure || "",
+            endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" },
+            fileRetrievalSteps: [],
+            compositeDmeSteps: [],
+            customModuleSteps: {},
+            implants: [{ id: `imp_item_${Date.now()}_${idx + 1}`, toothNo: item.toothNo && item.toothNo !== "—" ? String(item.toothNo) : "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }],
+            nextAppointmentDate: "",
+            nextAppointmentSlot: "",
+            postOpType: "shared",
+          }));
+        }
+      }
+    } catch (e) {
+      console.warn("Auto-fill workdone from consent error:", e);
+    }
+
+    if (autoFilledRows.length > 0) {
+      setWorkLogRows(autoFilledRows);
+    } else {
+      setWorkLogRows([
+        {
+          id: `wrow_${Date.now()}_1`,
+          date: todayIso,
+          toothNo: "",
+          procedureDone: "",
+          endo: { accessOpening: "", workingLength: "", irrigation: "", irrigationSolutions: [], obturation: "" },
+          fileRetrievalSteps: [],
+          compositeDmeSteps: [],
+          customModuleSteps: {},
+          implants: [{ id: `imp_item_${Date.now()}_1`, toothNo: "", rehabTypes: ["Single Tooth"], companyName: "", implantSystem: "", implantType: "", size: "", abutmentType: "", prosthesisType: "", boneGraft: "", membrane: "", sutureMaterial: "", otherNotes: "" }],
+          nextAppointmentDate: "",
+          nextAppointmentSlot: "",
+          postOpType: "shared",
+        },
+      ]);
+    }
     setTreatmentStatus("Pending");
     if (pId) loadPlannedProceduresForPatient(pId);
     setIsModalOpen(true);
@@ -810,10 +1000,42 @@ function WorkdoneClientOnly() {
   // Lab Actions
   const openNewLabOrder = () => {
     const pId = selectedPatientId || getActivePatientId() || "";
-    if (!pId) { alert("Please select and lock a patient on the Dashboard first."); return; }
-    setEditingLabOrderId(null); setLabIssueDate(todayIso); setDrawnShadeDataUrl(null); setShadeNotes(""); setCanvasTextPrompt(""); setCropBox(null); setActiveTool("pencil");
-    const d = new Date(); d.setDate(d.getDate() + 4); const expDate = d.toISOString().split("T")[0];
-    setLabOrderRows([{ _tempId: Date.now().toString(), toothNo: "", isBridge: false, splintChoice: "", selectedLabName: labListMaster[0] || "DentCare Dental Lab", selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)", selectedShade: "A2", labDispatchDate: todayIso, labExpectedDate: expDate, labStatus: "Impression Sent", labNotes: "" }]);
+    if (!pId) { alert("Please select a patient first."); return; }
+
+    // 🌟 MasterEntries मधून ताज्या लॅब्स आणि प्रोस्थेसिस याद्या तात्काळ लोड करणे
+    const freshLabs = getStoredLabs();
+    const freshProsth = getStoredProsthesis();
+    setLabListMaster(freshLabs);
+    setProsthListMaster(freshProsth);
+
+    setEditingLabOrderId(null); 
+    setLabIssueDate(todayIso); 
+    setDrawnShadeDataUrl(null); 
+    setShadeNotes(""); 
+    setCanvasTextPrompt(""); 
+    setCropBox(null); 
+    setActiveTool("pencil");
+    
+    const d = new Date(); 
+    d.setDate(d.getDate() + 4); 
+    const expDate = d.toISOString().split("T")[0];
+
+    // 🌟 पहिल्या रो मध्ये सुद्धा MasterEntries मधील पहिली लॅब आणि पहिला प्रोस्थेसिस प्रकार आपोआप निवडला जाईल
+    setLabOrderRows([{ 
+      _tempId: Date.now().toString(), 
+      toothNo: "", 
+      isBridge: false, 
+      splintChoice: "", 
+      selectedLabName: freshLabs[0] || "Sai Dental Lab Latur", 
+      prosthesis: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)",
+      prosthesisType: freshProsth[0] || "Zirconia Monolithic Crown (Multi-Layer / Katana ML)", 
+      shade: "A2", 
+      stage: "Impression Sent", 
+      dispatchDate: todayIso, 
+      dueDate: expDate, 
+      instructions: "" 
+    } as any]);
+
     setIsLabOrderModalOpen(true);
   };
 
@@ -1179,6 +1401,37 @@ function WorkdoneClientOnly() {
         if (activeEp) safeEpId = activeEp.id;
       }
 
+      // कन्सेंट/प्लॅनमधील मूळ शुल्काचा संदर्भ घेणे
+      let consentItemsMap = new Map<string, number>();
+      try {
+        const cRaw = localStorage.getItem("clinic_active_consent_treatment_items");
+        if (cRaw) {
+          const cParsed = JSON.parse(cRaw);
+          if (Array.isArray(cParsed.items)) {
+            cParsed.items.forEach((it: any) => {
+              if (it.procedure) consentItemsMap.set(it.procedure.trim().toLowerCase(), Number(it.cost) || 0);
+            });
+          }
+        }
+      } catch (e) {}
+
+      const cleanItemizedRows = rowsToSave.map((r) => {
+        const rawProc = (r.procedureDone || "").split("[")[0].replace(/^•\s*/, "").trim();
+        const matchedCost = consentItemsMap.get(rawProc.toLowerCase()) || 0;
+        return {
+          toothNo: r.toothNo || "",
+          procedure: rawProc || r.procedureDone,
+          cost: matchedCost,
+          fullDetails: r.procedureDone,
+        };
+      });
+
+      // बिलिंगसाठी तात्काळ ट्रान्सफर बफर तयार करणे
+      localStorage.setItem("clinic_last_workdone_transfer", JSON.stringify({
+        patientId: patId,
+        items: cleanItemizedRows
+      }));
+
       const newRecord: WorkdoneItem = {
         id: recordId,
         episodeId: safeEpId || undefined,
@@ -1192,8 +1445,9 @@ function WorkdoneClientOnly() {
         nextAppointmentDate: latestRow.nextAppointmentDate || undefined,
         nextAppointmentSlot: latestRow.nextAppointmentSlot || undefined,
         status: treatmentStatus,
-        performedBy: "Dr. Hrishikesh Ghule"
-      };
+        performedBy: "Dr. Hrishikesh Ghule",
+        ...(cleanItemizedRows && cleanItemizedRows.length > 0 ? { workLogRows: cleanItemizedRows } : {})
+      } as any;
 
       let updatedList: WorkdoneItem[];
       if (editingRecordId) { updatedList = workdoneRecords.map((w) => (w.id === editingRecordId ? newRecord : w)); } else { updatedList = [newRecord, ...workdoneRecords]; }
@@ -1649,17 +1903,14 @@ function WorkdoneClientOnly() {
         }
       `}</style>
       
-      {/* 1. TOP EXECUTIVE HEADER */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-5 border-b border-slate-200">
+      {/* TOP HEADER WITH UNIFIED MODULE SWITCHER */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-4 border-b border-slate-200">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold mb-2 border border-blue-100 shadow-2xs">
-            <CheckSquare className="size-3 text-blue-600" />
-            Operative Log &amp; Commercial Dental Lab Suite
+            <span className="text-xs">📋</span>
+            Clinical Operative Suites & Dental Lab Logistics
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2.5">
-            <span>Workdone &amp; Dental Lab Tracker</span>
-            <Sparkles className="size-5 text-amber-500 animate-pulse" />
-          </h1>
+          
         </div>
         <div className="flex items-center gap-2.5 flex-wrap">
           <button
@@ -2059,7 +2310,7 @@ function WorkdoneClientOnly() {
 
       {/* 5. MULTI-ROW LAB SLIP CREATION MODAL */}
       {isLabOrderModalOpen && (
-        <div className="fixed inset-0 z-[50] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3">
           <div className="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="flex items-center justify-between bg-slate-50 px-5 py-4 border-b border-slate-200 shrink-0">
               <div className="flex items-center gap-3">
@@ -2224,20 +2475,25 @@ function WorkdoneClientOnly() {
                           </select>
                         </div>
 
-                        <div className="sm:col-span-5">
-                          <label className="block text-[10px] font-bold uppercase text-slate-700 mb-1">
-                            Prosthesis Type *
-                          </label>
-                          <select
-                            value={row.selectedProsthesis}
-                            onChange={(e) => handleUpdateLabRow(row._tempId, "selectedProsthesis", e.target.value)}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold outline-none focus:border-indigo-600 shadow-2xs"
-                          >
-                            {prosthListMaster.map((pr) => (
-                              <option key={pr} value={pr}>{pr}</option>
-                            ))}
-                          </select>
-                        </div>
+                        <div className="flex-1 min-w-[280px]">
+                    <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1 whitespace-nowrap">
+                      Prosthesis Type *
+                    </label>
+                    <select
+                      value={(row as any).prosthesis || (row as any).prosthesisType || getStoredProsthesis()[0]}
+                      onChange={(e) => {
+                        handleUpdateLabRow((row as any)._tempId, "prosthesis" as any, e.target.value);
+                        handleUpdateLabRow((row as any)._tempId, "prosthesisType" as any, e.target.value);
+                      }}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 shadow-2xs cursor-pointer"
+                    >
+                      {getStoredProsthesis().map((pt) => (
+                        <option key={pt} value={pt}>
+                          {pt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                       </div>
 
                       {/* Row 2: VITA Shade, Stage, Dispatch, Due */}
@@ -2454,7 +2710,7 @@ function WorkdoneClientOnly() {
 
       {/* 6. DYNAMIC STUDIO - TEXT, CROP, SHAPES & ARTISTIC TOOLS */}
       {isShadeMapModalOpen && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm p-2 sm:p-4">
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4">
           <div className="w-full max-w-5xl rounded-2xl bg-card p-5 shadow-2xl border border-border space-y-3.5 text-xs font-sans max-h-[96vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <div className="flex items-center gap-2">
@@ -2857,15 +3113,32 @@ function WorkdoneClientOnly() {
               </div>
             </div>
 
-            {/* PROTOCOLS & PLANNED STRIP */}
-            <div className="flex items-center gap-2 overflow-x-auto py-1 shrink-0">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">⚡ Protocols:</span>
-              {WORKDONE_PROTOCOLS.map((prot) => (
+            {/* PROTOCOLS & PLANNED STRIP (Editable & Priority Ordered) */}
+            <div className="flex items-center gap-2 overflow-x-auto py-1 shrink-0 scrollbar-none">
+              <div className="flex items-center gap-1 shrink-0">
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">⚡ Protocols:</span>
                 <button
-                  key={prot.name}
                   type="button"
-                  onClick={() => applyWorkdoneProtocol(prot)}
-                  className="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-[10px] hover:bg-indigo-100 whitespace-nowrap cursor-pointer shadow-2xs"
+                  onClick={() => {
+                    setEditingProtocolId(null);
+                    setProtoFormName("");
+                    setProtoFormDesc("");
+                    setIsProtocolManagerOpen(true);
+                  }}
+                  title="क्लिनिकल प्रोटोकॉल्स एडिट करा / क्रम बदला / नवीन जोडा"
+                  className="px-1.5 py-0.5 rounded bg-slate-200/80 hover:bg-slate-300 text-slate-700 text-[10px] font-extrabold cursor-pointer transition shadow-2xs"
+                >
+                  ⚙️ Manage
+                </button>
+              </div>
+
+              {protocolsList.map((prot) => (
+                <button
+                  key={prot.id || prot.name}
+                  type="button"
+                  onClick={() => applyWorkdoneProtocol(prot as any)}
+                  title={prot.desc}
+                  className="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 font-bold text-[10px] hover:bg-indigo-100 hover:border-indigo-400 whitespace-nowrap cursor-pointer shadow-2xs transition"
                 >
                   {prot.name}
                 </button>
@@ -2895,6 +3168,111 @@ function WorkdoneClientOnly() {
 
             {/* MAXIMIZED MAIN OPERATIVE ENTRIES WORKSPACE */}
             <div className="flex-1 overflow-y-auto space-y-2 border border-slate-200 rounded-2xl p-2.5 bg-white shadow-inner">
+              {/* 🌟 ऑटो लॅब वर्क डिटेक्टर बॅनर & १-क्लिक लॅब स्लिप जनरेटर */}
+              {(() => {
+                const labKeywords = ["crown", "bridge", "zirconia", "pfm", "emax", "onlay", "inlay", "denture", "implant supported", "prosthesis", "veneer", "कॅप", "कवळी"];
+                const detectedLabRows = workLogRows.filter((r) =>
+                  labKeywords.some((kw) => (r.procedureDone || "").toLowerCase().includes(kw))
+                );
+
+                if (detectedLabRows.length === 0) return null;
+
+                return (
+                  <div className="rounded-xl border border-purple-200 bg-gradient-to-r from-purple-50 via-indigo-50 to-white p-2.5 flex items-center justify-between gap-2 shadow-2xs">
+                    <div className="flex items-center gap-2">
+                      <div className="size-7 rounded-lg bg-purple-600 text-white flex items-center justify-center font-bold shadow-2xs">
+                        <Truck className="size-3.5" />
+                      </div>
+                      <div>
+                        <span className="text-[11px] font-extrabold text-purple-950 block">
+                          लॅब वर्क आवश्यक प्रोसिजर्स आढळल्या आहेत ({detectedLabRows.length} दात/उपचार)
+                        </span>
+                        <span className="text-[10px] text-purple-700 font-medium">
+                          {detectedLabRows.map((r) => `#${r.toothNo || "General"}: ${r.procedureDone}`).join(" | ")}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // १. चालू पेशंट आयडी सुरक्षित करणे
+                        const pId = selectedPatientId || (typeof getActivePatientId === "function" ? getActivePatientId() : "") || (safePts.length > 0 ? safePts[0].id : "");
+                        if (pId) {
+                          setSelectedPatientId(pId);
+                          setActivePatientId(pId);
+                        }
+
+                        // २. लॅब स्टेट्स रिसेट करणे व ताजी यादी लोड करणे
+                        const freshLabs = getStoredLabs();
+                        const freshProsth = getStoredProsthesis();
+                        setLabListMaster(freshLabs);
+                        setProsthListMaster(freshProsth);
+
+                        setEditingLabOrderId(null);
+                        setLabIssueDate(todayIso);
+                        setDrawnShadeDataUrl(null);
+                        setShadeNotes("");
+                        setCanvasTextPrompt("");
+                        setCropBox(null);
+                        setActiveTool("pencil");
+
+                        const d = new Date();
+                        d.setDate(d.getDate() + 4);
+                        const expDate = d.toISOString().split("T")[0];
+
+                        // ३. डिटेक्ट झालेल्या दातांचे रो तयार करणे
+                        const generatedLabRows: DraftLabOrder[] = detectedLabRows.map((r, idx) => {
+                          const procLower = (r.procedureDone || "").toLowerCase();
+                          const isBridge = procLower.includes("bridge");
+                          let defaultProsth = prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)";
+                          if (procLower.includes("emax")) defaultProsth = "E-max Ceramic Veneer / Laminate";
+                          else if (procLower.includes("denture") || procLower.includes("कवळी")) defaultProsth = "Lucitone Complete Denture";
+                          else if (procLower.includes("pfm")) defaultProsth = "DMLS PFM Crown (Cobalt-Chrome)";
+                          else if (procLower.includes("implant")) defaultProsth = "Implant Screw-Retained Crown with Ti-Base";
+
+                          return {
+                            _tempId: `lab_row_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 5)}`,
+                            toothNo: r.toothNo || "",
+                            isBridge,
+                            splintChoice: isBridge ? "Splinted" : "",
+                            selectedLabName: labListMaster[0] || "DentCare Dental Lab",
+                            selectedProsthesis: defaultProsth,
+                            selectedShade: "A2",
+                            labDispatchDate: todayIso,
+                            labExpectedDate: expDate,
+                            labStatus: "Impression Sent",
+                            labNotes: `Treatment Plan: ${r.procedureDone}`,
+                          };
+                        });
+
+                        setLabOrderRows(generatedLabRows.length > 0 ? generatedLabRows : [
+                          {
+                            _tempId: Date.now().toString(),
+                            toothNo: "",
+                            isBridge: false,
+                            splintChoice: "",
+                            selectedLabName: labListMaster[0] || "DentCare Dental Lab",
+                            selectedProsthesis: prosthListMaster[0] || "Zirconia Monolithic Crown (Multi-Layer)",
+                            selectedShade: "A2",
+                            labDispatchDate: todayIso,
+                            labExpectedDate: expDate,
+                            labStatus: "Impression Sent",
+                            labNotes: "",
+                          }
+                        ]);
+
+                        // ४. लॅब मोडल लगेच उघडणे
+                        setIsLabOrderModalOpen(true);
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs shadow-md shadow-purple-500/20 hover:shadow-lg transition cursor-pointer shrink-0"
+                    >
+                      <Sparkles className="size-3.5 text-amber-300" />
+                      <span>१-क्लिक लॅब स्लिप जनरेट करा →</span>
+                    </button>
+                  </div>
+                );
+              })()}
+
               <div className="flex items-center justify-between pb-1">
                 <span className="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">
                   Workdone Operative Entries ({workLogRows.length})
@@ -2971,8 +3349,14 @@ function WorkdoneClientOnly() {
                               rows={5}
                               placeholder="Access opening done, BMP, irrigation, dressing given, composites placed..."
                               value={row.procedureDone}
+                              onFocus={() => setActiveFocusedRowId(row.id)}
+                              onClick={() => setActiveFocusedRowId(row.id)}
                               onChange={(e) => handleUpdateRow(row.id, "procedureDone", e.target.value)}
-                              className="w-full min-h-[125px] rounded-xl border border-slate-300 bg-white p-3 text-xs font-medium text-slate-800 outline-none focus:border-blue-600 shadow-2xs resize-y leading-relaxed"
+                              className={`w-full min-h-[125px] rounded-xl border p-3 text-xs font-medium text-slate-800 outline-none shadow-2xs resize-y leading-relaxed transition-all ${
+                                activeFocusedRowId === row.id
+                                  ? "border-blue-600 ring-2 ring-blue-100 bg-blue-50/10"
+                                  : "border-slate-300 bg-white focus:border-blue-600"
+                              }`}
                             />
                           </td>
 
@@ -4132,6 +4516,203 @@ function WorkdoneClientOnly() {
               >
                 <Printer className="size-3.5" />
                 Print Record
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 🌟 CUSTOM PROTOCOL MANAGER MODAL */}
+      {isProtocolManagerOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3">
+          <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl border border-slate-300 flex flex-col max-h-[90vh] overflow-hidden text-xs font-sans">
+            <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                  <span>⚡ क्लिनिकल प्रोटोकॉल्स व्यवस्थापन (Manage & Order Protocols)</span>
+                </h3>
+                <p className="text-[10.5px] text-slate-500 mt-0.5">
+                  वारंवार लागणारे प्रोटोकॉल वर (Priority) ठेवा, स्वतःच्या क्लिनिकच्या नोंदींनुसार एडिट करा.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsProtocolManagerOpen(false)}
+                className="p-1 rounded-lg hover:bg-slate-200 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="p-4 overflow-y-auto space-y-4 flex-1">
+              {/* Add / Edit Form */}
+              <div className="p-3.5 bg-indigo-50/50 rounded-xl border border-indigo-200 space-y-2.5">
+                <span className="font-extrabold text-indigo-950 text-[11px] block">
+                  {editingProtocolId ? "प्रोटोकॉल एडिट करा:" : "+ नवीन क्लिनिकल प्रोटोकॉल जोडा:"}
+                </span>
+                <div className="space-y-2">
+                  <input
+                    type="text"
+                    placeholder="प्रोटोकॉलचे नाव (उदा. Single Sitting Molar RCT)..."
+                    value={protoFormName}
+                    onChange={(e) => setProtoFormName(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold outline-none focus:border-indigo-600 shadow-2xs"
+                  />
+                  <textarea
+                    rows={3}
+                    placeholder="क्लिनिकमध्ये तुम्ही ज्या शब्दात नोट्स टाकता तो संपूर्ण मजकूर येथे टाईप करा..."
+                    value={protoFormDesc}
+                    onChange={(e) => setProtoFormDesc(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs font-medium outline-none focus:border-indigo-600 shadow-2xs resize-y"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  {editingProtocolId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingProtocolId(null);
+                        setProtoFormName("");
+                        setProtoFormDesc("");
+                      }}
+                      className="px-3 py-1 rounded-lg border border-slate-200 bg-white text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
+                    >
+                      रद्द करा
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!protoFormName.trim()) {
+                        alert("कृपया प्रोटोकॉलचे नाव टाका.");
+                        return;
+                      }
+                      if (editingProtocolId) {
+                        const updated = protocolsList.map((p) =>
+                          p.id === editingProtocolId
+                            ? { ...p, name: protoFormName.trim(), desc: protoFormDesc.trim() }
+                            : p
+                        );
+                        saveProtocolsToDisk(updated);
+                        setEditingProtocolId(null);
+                      } else {
+                        const newProto = {
+                          id: `proto_${Date.now()}`,
+                          name: protoFormName.trim(),
+                          desc: protoFormDesc.trim() || protoFormName.trim(),
+                        };
+                        saveProtocolsToDisk([newProto, ...protocolsList]); // नवीन सर्वात पुढे जोडला जाईल
+                      }
+                      setProtoFormName("");
+                      setProtoFormDesc("");
+                    }}
+                    className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg shadow-2xs cursor-pointer"
+                  >
+                    {editingProtocolId ? "बदल सेव्ह करा ✓" : "+ सेव्ह करा"}
+                  </button>
+                </div>
+              </div>
+
+              {/* Protocol List with Reorder Buttons */}
+              <div className="space-y-2">
+                <span className="font-extrabold text-slate-700 text-[11px] block">
+                  चालू प्रोटोकॉल्स यादी (क्रम बदलण्यासाठी बाण वापरा):
+                </span>
+                <div className="space-y-1.5">
+                  {protocolsList.map((prot, idx) => (
+                    <div
+                      key={prot.id || idx}
+                      className="flex items-start justify-between gap-2 p-2.5 rounded-xl border border-slate-200 bg-white hover:border-slate-300 transition shadow-2xs"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] text-slate-400 font-bold">#{idx + 1}</span>
+                          <span className="font-extrabold text-slate-900 text-xs">{prot.name}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+                          {prot.desc}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0 pt-0.5">
+                        {/* Move Up Button */}
+                        <button
+                          type="button"
+                          disabled={idx === 0}
+                          onClick={() => {
+                            if (idx === 0) return;
+                            const copy = [...protocolsList];
+                            const temp = copy[idx - 1];
+                            copy[idx - 1] = copy[idx];
+                            copy[idx] = temp;
+                            saveProtocolsToDisk(copy);
+                          }}
+                          title="सर्वात पुढे आणा"
+                          className="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed font-bold text-slate-700 cursor-pointer"
+                        >
+                          ↑
+                        </button>
+
+                        {/* Move Down Button */}
+                        <button
+                          type="button"
+                          disabled={idx === protocolsList.length - 1}
+                          onClick={() => {
+                            if (idx === protocolsList.length - 1) return;
+                            const copy = [...protocolsList];
+                            const temp = copy[idx + 1];
+                            copy[idx + 1] = copy[idx];
+                            copy[idx] = temp;
+                            saveProtocolsToDisk(copy);
+                          }}
+                          title="मागे पाठवा"
+                          className="px-1.5 py-1 rounded bg-slate-100 hover:bg-slate-200 disabled:opacity-30 disabled:cursor-not-allowed font-bold text-slate-700 cursor-pointer"
+                        >
+                          ↓
+                        </button>
+
+                        {/* Edit Button */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingProtocolId(prot.id);
+                            setProtoFormName(prot.name);
+                            setProtoFormDesc(prot.desc);
+                          }}
+                          title="मजकूर बदला"
+                          className="px-2 py-1 rounded bg-blue-50 text-blue-700 font-bold hover:bg-blue-100 border border-blue-200 cursor-pointer ml-1"
+                        >
+                          Edit
+                        </button>
+
+                        {/* Delete Button */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (confirm(`"${prot.name}" हा प्रोटोकॉल काढून टाकायचा आहे का?`)) {
+                              const updated = protocolsList.filter((_, i) => i !== idx);
+                              saveProtocolsToDisk(updated);
+                            }
+                          }}
+                          title="काढून टाका"
+                          className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                        >
+                          <X className="size-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-3 border-t border-slate-200 bg-slate-50 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsProtocolManagerOpen(false)}
+                className="px-4 py-1.5 bg-slate-900 text-white font-bold rounded-xl hover:bg-black cursor-pointer shadow-2xs"
+              >
+                पूर्ण झाले (Done)
               </button>
             </div>
           </div>

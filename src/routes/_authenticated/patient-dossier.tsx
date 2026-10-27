@@ -4,14 +4,16 @@ import {
   Search, FileText, Activity, Pill, 
   ClipboardList, CheckCircle2, Receipt, 
   Phone, MapPin, CheckSquare, PenTool, X,
-  Edit2
+  Edit2, Truck, Printer
 } from "lucide-react";
 import { 
   getLocalPatients,
   setActivePatientId,
   getActivePatientId,
-  Patient
+  Patient,
+  getClinicLetterheadConfig
 } from "@/lib/clinicStore";
+import { ClinicLetterhead } from "@/components/ClinicLetterhead";
 
 export const Route = createFileRoute("/_authenticated/patient-dossier")({
   component: PatientDossierPage,
@@ -24,9 +26,8 @@ export default function PatientDossierPage() {
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [activeTab, setActiveTab] = useState<
-    "clinical" | "reports" | "prescriptions" | "plans" | "consents" | "workdone" | "billing"
+    "clinical" | "reports" | "prescriptions" | "plans" | "consents" | "workdone" | "billing" | "labs"
   >("clinical");
-
   // Patient Module Data States
   const [clinicalRecords, setClinicalRecords] = useState<any[]>([]);
   const [reports, setReports] = useState<any[]>([]);
@@ -36,6 +37,8 @@ export default function PatientDossierPage() {
   const [workdone, setWorkdone] = useState<any[]>([]);
   const [bills, setBills] = useState<any[]>([]);
   const [receipts, setReceipts] = useState<any[]>([]);
+  const [labOrders, setLabOrders] = useState<any[]>([]);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   const readStorageArray = (key: string): any[] => {
     if (typeof window === "undefined") return [];
@@ -96,6 +99,7 @@ export default function PatientDossierPage() {
       setWorkdone(readStorageArray("clinic_workdone_data").filter((r) => String(r.patientId || r.patient_id) === patId));
       setBills(readStorageArray("clinic_bills_data").filter((r) => String(r.patientId || r.patient_id) === patId));
       setReceipts(readStorageArray("clinic_receipts_data").filter((r) => String(r.patientId || r.patient_id) === patId));
+      setLabOrders(readStorageArray("clinic_lab_orders_data").filter((r) => String(r.patientId || r.patient_id) === patId));
     } catch (e) {
       console.error("Error loading patient records:", e);
     }
@@ -175,14 +179,23 @@ export default function PatientDossierPage() {
     { id: "plans", label: "Treatment Plans", icon: ClipboardList, count: treatmentPlans.length },
     { id: "consents", label: "Digital Consents", icon: PenTool, count: consents.length },
     { id: "workdone", label: "Workdone Log", icon: CheckSquare, count: workdone.length },
+    { id: "labs", label: "Dental Labs", icon: Truck, count: labOrders.length },
     { id: "billing", label: "Billing & Ledger", icon: Receipt, count: bills.length },
   ];
 
   return (
     <div className="space-y-4 font-sans text-slate-800">
+      <style>{`
+        @media print {
+          @page { size: A4 portrait; margin: 10mm; }
+          body { background: white !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          .no-print, header, nav, aside { display: none !important; }
+          #printable-dossier-root { display: block !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
+        }
+      `}</style>
       
       {/* Search Bar */}
-      <div className="bg-white p-3 rounded-2xl border border-slate-200/90 shadow-xs relative">
+      <div className="no-print bg-white p-3 rounded-2xl border border-slate-200/90 shadow-xs relative">
         <div className="relative w-full">
           <Search className="absolute left-3.5 top-2.5 size-4 text-slate-400" />
           <input
@@ -265,11 +278,20 @@ export default function PatientDossierPage() {
                   ₹{Number(selectedPatient.outstandingBalance || 0).toLocaleString("en-IN")}
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => setIsPrintModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold text-xs hover:bg-black transition shadow-xs cursor-pointer"
+                title="Print Patient Case Summary"
+              >
+                <Printer className="size-3.5 text-amber-400" />
+                <span>Print Dossier</span>
+              </button>
             </div>
           </div>
 
-          {/* Module Navigation Tabs - Zero Horizontal Scroll Grid Matrix */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5 p-1 bg-slate-100/70 rounded-2xl border border-slate-200/80">
+          {/* Module Navigation Tabs - Full Width Single Line 8-Column Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-1.5 p-1.5 bg-slate-100/80 rounded-2xl border border-slate-200/90 shadow-inner w-full">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -278,15 +300,16 @@ export default function PatientDossierPage() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
+                  className={`flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border shadow-2xs whitespace-nowrap ${
                     isActive
                       ? "bg-indigo-600 text-white border-indigo-700 shadow-xs"
-                      : "bg-white text-slate-700 border-slate-200/60 hover:bg-slate-50 hover:text-slate-900 shadow-2xs"
+                      : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-indigo-600"
                   }`}
+                  title={tab.label}
                 >
-                  <Icon className="size-3 shrink-0" />
-                  <span className="truncate">{tab.label.split(" ")[0]}</span>
-                  <span className={`text-[9.5px] px-1.5 py-0.2 rounded-full font-mono font-black shrink-0 ${
+                  <Icon className="size-3.5 shrink-0" />
+                  <span className="font-bold tracking-tight">{tab.label}</span>
+                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono font-black shrink-0 ${
                     isActive ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
                   }`}>
                     {tab.count}
@@ -398,37 +421,69 @@ export default function PatientDossierPage() {
                 {prescriptions.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No prescriptions issued for this patient.</p>
                 ) : (
-                  prescriptions.map((rx) => (
-                    <div key={rx.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2 text-xs">
-                      <div className="flex justify-between items-center font-bold text-slate-800 border-b pb-2 border-slate-200/80">
-                        <div className="flex items-center gap-2">
-                          <span>Date: {rx.date}</span>
-                          {(rx.nextVisit || rx.next_visit) && (
-                            <span className="text-indigo-600 font-semibold">· Next Visit: {rx.nextVisit || rx.next_visit}</span>
+                  prescriptions.map((rx) => {
+                    const medList = Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : (Array.isArray(rx.medicines) ? rx.medicines : []);
+                    return (
+                      <div key={rx.id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2.5 text-xs">
+                        <div className="flex justify-between items-center font-bold text-slate-800 border-b pb-2 border-slate-200/80">
+                          <div className="flex items-center gap-2">
+                            <span className="bg-white px-2 py-0.5 rounded border border-slate-200 font-mono">📅 {rx.date}</span>
+                            {(rx.nextVisit || rx.next_visit) && (
+                              <span className="text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-100 font-semibold">
+                                Next Visit: {rx.nextVisit || rx.next_visit}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => triggerEditPrescription(rx.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
+                          >
+                            <Edit2 className="size-3 text-indigo-600" />
+                            <span>Edit Prescription</span>
+                          </button>
+                        </div>
+                        <div className="space-y-1.5 pt-1">
+                          {medList.length === 0 ? (
+                            <p className="text-slate-400 text-[11px] italic">No specific medicines recorded in this slip.</p>
+                          ) : (
+                            medList.map((med: any, i: number) => {
+                              const medName = med.name || med.medicineName || "Medicine";
+                              const medType = med.type || "Tab";
+                              const medDosage = med.dosage || med.strength || "";
+                              const medFreq = med.freq || med.frequency || "1-0-1";
+                              const medDur = med.duration || "5 days";
+                              const medTime = med.timing || "After Food";
+                              const medInst = med.specificInstructions || med.instructions || "";
+
+                              return (
+                                <div key={i} className="bg-white p-2.5 rounded-xl border border-slate-200 space-y-1 shadow-2xs">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="font-extrabold text-slate-900 text-xs">
+                                      • {medName} <span className="font-normal text-slate-500">({medType})</span> {medDosage ? <span className="text-indigo-600 font-mono font-bold">[{medDosage}]</span> : ""}
+                                    </span>
+                                    <span className="font-mono text-slate-700 font-bold bg-slate-50 border border-slate-200 px-2 py-0.5 rounded text-[11px]">
+                                      {medFreq} · {medDur} · {medTime}
+                                    </span>
+                                  </div>
+                                  {medInst && (
+                                    <p className="text-[10.5px] text-slate-500 font-medium pl-2">
+                                      Note: {medInst}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })
                           )}
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => triggerEditPrescription(rx.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
-                        >
-                          <Edit2 className="size-3 text-indigo-600" />
-                          <span>Edit Prescription</span>
-                        </button>
-                      </div>
-                      <div className="space-y-1.5 pt-1">
-                        {rx.items?.map((med: any, i: number) => (
-                          <div key={i} className="flex justify-between items-center text-slate-700 bg-white p-2 rounded-lg border border-slate-100">
-                            <span className="font-bold text-slate-900">• {med.name} ({med.type})</span>
-                            <span className="font-mono text-slate-600 font-semibold">{med.freq} · {med.duration} · {med.timing}</span>
+                        {rx.instructions && (
+                          <div className="bg-amber-50/60 p-2 rounded-lg border border-amber-200/70 text-[11px] text-amber-900">
+                            <strong>General Advice:</strong> {rx.instructions}
                           </div>
-                        ))}
+                        )}
                       </div>
-                      {rx.instructions && (
-                        <p className="text-[11px] text-slate-500 pt-1">Advice: {rx.instructions}</p>
-                      )}
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             )}
@@ -520,29 +575,67 @@ export default function PatientDossierPage() {
                 {workdone.length === 0 ? (
                   <p className="text-xs text-slate-400 py-16 text-center font-medium">No clinical procedures logged yet.</p>
                 ) : (
-                  workdone.map((w) => (
-                    <div key={w.id} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1.5 text-xs">
-                      <div className="flex justify-between items-center">
-                        <span className="font-extrabold text-slate-900 text-sm">
-                          {w.procedureDone || w.procedure_done} {(w.toothNo || w.tooth_no) ? `(Tooth: ${w.toothNo || w.tooth_no})` : ""}
-                        </span>
-                        <div className="flex items-center gap-3">
-                          <span className="text-[11px] text-slate-500 font-mono font-semibold">{w.date}</span>
+                  workdone.map((w) => {
+                    const toothDisplay = w.toothNo || w.tooth_no;
+                    const mainProcedure = w.procedureDone || w.procedure_done || "Dental Procedure";
+                    
+                    // Bullet points sut-sutit lines madhe split karne
+                    const detailLines = mainProcedure
+                      .split("\n")
+                      .flatMap((line: string) => line.split(" • "))
+                      .map((l: string) => l.trim())
+                      .filter(Boolean);
+
+                    return (
+                      <div key={w.id} className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5 text-xs shadow-2xs">
+                        <div className="flex flex-wrap justify-between items-center border-b border-slate-100 pb-2 gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="bg-blue-50 text-blue-700 font-mono font-bold px-2 py-0.5 rounded border border-blue-100">
+                              Tooth #{toothDisplay || "General"}
+                            </span>
+                            <span className="text-[11px] text-slate-500 font-mono">📅 {w.date}</span>
+                            {w.status && (
+                              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                w.status === "Completed" ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : "bg-amber-50 text-amber-700 border border-amber-200"
+                              }`}>
+                                {w.status}
+                              </span>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={() => triggerEditWorkdone(w.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-50 border border-slate-300 rounded-lg text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 hover:border-indigo-300 font-bold transition cursor-pointer shadow-2xs"
                           >
                             <Edit2 className="size-3 text-indigo-600" />
                             <span>Edit Workdone</span>
                           </button>
                         </div>
+                        
+                        {/* Clean clinical step-by-step layout (No duplicate bold repeating) */}
+                        <div className="bg-slate-50/70 p-3 rounded-xl border border-slate-200/80 space-y-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
+                            Procedure Log & Operative Details:
+                          </span>
+                          <div className="space-y-1 text-slate-800">
+                            {detailLines.map((line: string, lIdx: number) => (
+                              <div key={lIdx} className="flex items-start gap-1.5 font-medium leading-relaxed">
+                                <span className="text-indigo-600 font-bold shrink-0">•</span>
+                                <span>{line.replace(/^•\s*/, "")}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Extra notes jar asel tarach dakhva, repeat asel tar dakhvu naka */}
+                        {(w.clinicalNotes || w.clinical_notes) && (w.clinicalNotes !== mainProcedure && w.clinical_notes !== mainProcedure) && (
+                          <div className="text-[11px] text-slate-600 bg-amber-50/40 p-2 rounded-lg border border-amber-200/50">
+                            <strong>Additional Notes:</strong> {w.clinicalNotes || w.clinical_notes}
+                          </div>
+                        )}
                       </div>
-                      {(w.clinicalNotes || w.clinical_notes) && (
-                        <p className="text-slate-600 bg-white p-2 rounded-lg border border-slate-200/50">{w.clinicalNotes || w.clinical_notes}</p>
-                      )}
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             )}
@@ -607,11 +700,188 @@ export default function PatientDossierPage() {
                 </div>
               </div>
             )}
+
+            {/* 8. Dental Lab Dockets */}
+            {activeTab === "labs" && (
+              <div className="space-y-3">
+                <h3 className="text-xs font-extrabold text-slate-800 uppercase tracking-wide">
+                  Dental Laboratory & Prosthesis Dockets
+                </h3>
+                {labOrders.length === 0 ? (
+                  <p className="text-xs text-slate-400 py-16 text-center font-medium">No dental laboratory slips issued for this patient.</p>
+                ) : (
+                  labOrders.map((lab) => (
+                    <div key={lab.id} className="p-3.5 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-2xs">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-extrabold text-slate-900 text-sm">
+                            {lab.prosthesisType || "Dental Crown / Bridge"}
+                          </span>
+                          <span className="font-mono text-blue-700 font-bold bg-blue-50 px-2 py-0.5 rounded border border-blue-100 text-[11px]">
+                            #{lab.toothNo || "General"}
+                          </span>
+                        </div>
+                        <p className="text-slate-600 font-medium">
+                          Lab: <strong className="text-slate-800">{lab.labName}</strong> · Shade: <span className="font-mono font-bold text-amber-700 bg-amber-50 px-1 rounded">{lab.shade || "A2"}</span>
+                        </p>
+                        <p className="text-[10px] text-slate-400 font-mono">
+                          Slip: {lab.slipNo || "—"} · Sent: {lab.dispatchDate} · Due: {lab.expectedDate || "—"}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2.5 py-1 rounded-lg font-extrabold text-[10px] border ${
+                          lab.status === "Ready for Cementation" || lab.status === "Completed"
+                            ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                            : "bg-amber-50 text-amber-800 border-amber-300"
+                        }`}>
+                          {lab.status || "Impression Sent"}
+                        </span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </>
       ) : (
         <div className="bg-white p-16 text-center rounded-2xl border border-slate-200 text-slate-400 text-xs font-medium">
           Please select a patient from the search bar above to view complete dossier.
+        </div>
+      )}
+
+      {/* 🌟 100% WORKING PRINT PREVIEW MODAL */}
+      {isPrintModalOpen && selectedPatient && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 print:p-0 print:static print:bg-white print:block">
+          <div className="w-full max-w-3xl rounded-2xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] print:border-none print:shadow-none print:max-h-none print:w-full">
+            
+            {/* Modal Top Bar (स्क्रीनवर दिसेल, प्रिंटमध्ये लपेल) */}
+            <div className="no-print flex items-center justify-between bg-slate-50 px-5 py-3 border-b border-slate-200 shrink-0">
+              <div className="flex items-center gap-2">
+                <Printer className="size-4 text-indigo-600" />
+                <span className="font-extrabold text-sm text-slate-900">Patient Case Dossier Print Preview</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  <span>Print Case Sheet</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPrintModalOpen(false)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Printable A4 Content Area */}
+            <div className="p-6 overflow-y-auto space-y-4 font-sans text-xs bg-white text-slate-900 print:p-0 print:overflow-visible">
+              <ClinicLetterhead
+                patient={{
+                  name: selectedPatient.name,
+                  registrationId: selectedPatient.registrationId,
+                  age: selectedPatient.age,
+                  gender: selectedPatient.gender,
+                }}
+                issueDate={new Date().toISOString().split("T")[0]}
+              >
+                <div className="space-y-4 pt-2">
+                  <div className="py-1 border-y border-slate-900 text-center font-extrabold uppercase tracking-wider text-[11px] text-slate-900">
+                    Comprehensive Patient Clinical Dossier & Treatment Summary
+                  </div>
+
+                  {/* १. क्लिनिकल तपासणी */}
+                  {clinicalRecords.length > 0 && (
+                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">1. Clinical Examination & Chief Complaints:</span>
+                      {clinicalRecords.map((c, i) => (
+                        <div key={i} className="pl-2 border-l-2 border-indigo-400 text-[10.5px]">
+                          <span className="font-bold">{c.date}: </span>
+                          <span>{c.chiefComplaint || c.chief_complaint || "Routine Checkup"}</span>
+                          {(c.clinicalNotes || c.notes) && <span className="text-slate-600"> — {c.clinicalNotes || c.notes}</span>}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* २. वर्क डन आणि उपचारांची नोंद */}
+                  {workdone.length > 0 && (
+                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">2. Completed Treatments & Procedure Log:</span>
+                      <div className="space-y-1">
+                        {workdone.map((w, i) => (
+                          <div key={i} className="flex justify-between items-start text-[10.5px] bg-slate-50 p-1.5 rounded">
+                            <div>
+                              <span className="font-bold text-blue-900">#{w.toothNo || w.tooth_no || "General"}: </span>
+                              <span>{w.procedureDone || w.procedure_done}</span>
+                            </div>
+                            <span className="font-mono text-slate-500 font-semibold">{w.date}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ३. लॅब आणि प्रोस्थेसिस तपशील */}
+                  {labOrders.length > 0 && (
+                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">3. Dental Laboratory & Prosthesis Dockets:</span>
+                      <div className="grid grid-cols-2 gap-2 text-[10px]">
+                        {labOrders.map((l, i) => (
+                          <div key={i} className="border border-slate-200 p-1.5 rounded">
+                            <p className="font-bold text-slate-900">{l.prosthesisType} (#{l.toothNo || "Gen"})</p>
+                            <p className="text-slate-600">Lab: {l.labName} | Shade: {l.shade || "A2"} | Status: {l.status}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* ४. चालू औषधोपचार */}
+                  {prescriptions.length > 0 && (
+                    <div className="space-y-1.5 border-b border-slate-200 pb-2.5">
+                      <span className="font-extrabold text-[11px] text-slate-900 uppercase block">4. Prescribed Medications (Rx):</span>
+                      {prescriptions.slice(0, 2).map((rx, i) => {
+                        const mList = Array.isArray(rx.items) && rx.items.length > 0 ? rx.items : (Array.isArray(rx.medicines) ? rx.medicines : []);
+                        return (
+                          <div key={i} className="space-y-0.5 text-[10px]">
+                            <span className="text-slate-500 font-bold">Date: {rx.date}</span>
+                            <div className="grid grid-cols-2 gap-1">
+                              {mList.map((m: any, mIdx: number) => (
+                                <div key={mIdx} className="bg-slate-50 p-1 rounded">
+                                  • <strong>{m.name || m.medicineName}</strong> ({m.type || "Tab"}) - {m.freq || m.frequency} ({m.timing || "After Food"})
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* ५. बिलिंग व पेमेंट सारांश */}
+                  <div className="pt-2 flex justify-between items-center text-[11px]">
+                    <div>
+                      <span className="font-bold text-slate-600">Financial Ledger Status: </span>
+                      <span className={`font-extrabold ${Number(selectedPatient.outstandingBalance || 0) > 0 ? "text-rose-600" : "text-emerald-700"}`}>
+                        {Number(selectedPatient.outstandingBalance || 0) > 0 ? `Balance Due: ₹${selectedPatient.outstandingBalance}` : "All Treatment Dues Cleared ✓"}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-extrabold text-slate-900 text-xs">Dr. Hrishikesh Ghule / Dr. Ashwini Ghule</p>
+                      <p className="text-slate-500 text-[10px]">Authorized Signature & Clinic Stamp</p>
+                    </div>
+                  </div>
+                </div>
+              </ClinicLetterhead>
+            </div>
+          </div>
         </div>
       )}
     </div>
