@@ -1414,38 +1414,24 @@ function TreatmentPlanClientOnly() {
                 )}
               </div>
 
-              <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3.5 space-y-2.5 shadow-2xs">
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/50 p-3 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-blue-900 flex items-center gap-1.5 uppercase tracking-wider">
                     <Zap className="size-3.5 text-blue-600" />
-                    स्मार्ट चेअर-साइड प्रीसेट्स (Auto-Ranked by Usage):
-                  </span>
-                  <span className="text-[10px] text-blue-600 font-semibold">
-                    क्लिक करा — मास्टर कॅटलॉगमधून दर आपोआप टेबलमध्ये पडतील
+                    Chairside Presets
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-1">
-                  {sortedProtocolPresets.map((preset) => {
-                    const usage = presetUsageCounts[preset.procedure] || 0;
-                    return (
-                      <button
-                        key={preset.procedure}
-                        type="button"
-                        onClick={() => applyProtocolPreset(preset)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs shadow-2xs transition-all hover:scale-105 cursor-pointer border ${
-                          usage > 0
-                            ? "bg-white hover:bg-blue-100/80 border-blue-300 text-blue-950 font-extrabold"
-                            : "bg-slate-50/80 hover:bg-white border-slate-200 text-slate-600"
-                        }`}
-                        title={`वापर: ${usage} वेळा · क्लिक करून टेबलमध्ये ॲड करा`}
-                      >
-                        <span>+ {preset.label}</span>
-                        {usage > 2 && (
-                          <span className="size-1.5 rounded-full bg-blue-600" />
-                        )}
-                      </button>
-                    );
-                  })}
+                  {proceduresMaster.map((procItem) => (
+                    <button
+                      key={procItem.name}
+                      type="button"
+                      onClick={() => applyProtocolPreset({ label: procItem.name, procedure: procItem.name, cost: procItem.cost })}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-blue-100/80 border border-blue-200 text-blue-900 font-bold text-xs shadow-2xs transition cursor-pointer"
+                    >
+                      <span>+ {procItem.name}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -1538,41 +1524,7 @@ function TreatmentPlanClientOnly() {
                                 )}
                               </div>
 
-                              {/* ⚡ १-क्लिक क्लिनिकल अल्टरनेटिव्ह स्विचर चिप्स ⚡ */}
-                              {row.toothNo && (() => {
-                                const contextText = `${row.findingSummary || ""} ${row.procedure || ""}`.trim();
-                                const resolved = resolveClinicalTreatmentOptions(row.toothNo, { notes: contextText }, proceduresMaster);
-                                const allOptions = [resolved.primary, ...resolved.alternatives].filter(
-                                  (opt, i, self) => self.findIndex(o => o.procedure.toLowerCase() === opt.procedure.toLowerCase()) === i
-                                );
-                                if (allOptions.length <= 1) return null;
-                                
-                                return (
-                                  <div className="flex items-center gap-1.5 flex-wrap pt-1.5">
-                                    <span className="text-[9px] font-bold text-slate-400 uppercase">पर्याय:</span>
-                                    {allOptions.map((opt) => {
-                                      const isCurrent = row.procedure.toLowerCase() === opt.procedure.toLowerCase();
-                                      return (
-                                        <button
-                                          key={opt.procedure}
-                                          type="button"
-                                          onClick={() => {
-                                            handleProcedureChange(row.id, opt.procedure);
-                                            handleCostChange(row.id, String(opt.defaultCost));
-                                          }}
-                                          className={`px-2 py-0.5 rounded-lg text-[10px] font-bold transition border cursor-pointer ${
-                                            isCurrent
-                                              ? "bg-blue-600 text-white border-blue-700 shadow-2xs"
-                                              : "bg-slate-50 hover:bg-blue-50 text-slate-700 border-slate-200 hover:border-blue-300"
-                                          }`}
-                                        >
-                                          {opt.procedure} (₹{opt.defaultCost})
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                );
-                              })()}
+                              {/* पर्यायी चिप्स काढून टाकल्या आहेत - इनपुट बॉक्स स्वच्छ राहील */}
 
                               {/* Master Catalog Dropdown */}
                               {activeDropdownRowId === row.id && (

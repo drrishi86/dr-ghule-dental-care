@@ -815,15 +815,24 @@ export function MasterEntriesPage() {
     await saveProceduresList(updated); setNewProcName(""); setNewProcCost(1000);
   };
 
-  const handleStartEditProc = (idx: number) => {
-    setEditingProcIdx(idx); setEditProcName(procedures[idx].name); setEditProcCost(procedures[idx].defaultCost);
+  const [editingProcOriginalName, setEditingProcOriginalName] = useState<string | null>(null);
+
+  const handleStartEditProc = (targetProc: { name: string; defaultCost: number; cost: number }) => {
+    setEditingProcOriginalName(targetProc.name);
+    setEditProcName(targetProc.name);
+    setEditProcCost(Number(targetProc.cost ?? targetProc.defaultCost ?? 0));
   };
 
-  const handleSaveEditProc = async (idx: number) => {
-    if (!editProcName.trim()) return;
+  const handleSaveEditProc = async () => {
+    if (!editProcName.trim() || !editingProcOriginalName) return;
     const costVal = Number(editProcCost) || 0;
-    const updated = procedures.map((p, i) => i === idx ? { name: editProcName.trim(), defaultCost: costVal, cost: costVal } : p);
-    setEditingProcIdx(null); await saveProceduresList(updated);
+    const updated = procedures.map((p) =>
+      p.name.toLowerCase() === editingProcOriginalName.toLowerCase()
+        ? { name: editProcName.trim(), defaultCost: costVal, cost: costVal }
+        : p
+    );
+    setEditingProcOriginalName(null);
+    await saveProceduresList(updated);
   };
 
   const handleDeleteProcedure = async (idx: number) => {
@@ -2797,72 +2806,75 @@ export function MasterEntriesPage() {
                 <tbody className="divide-y divide-slate-100 text-slate-700">
                   {procedures
                     .filter((p) => p.name.toLowerCase().includes(procSearch.toLowerCase()))
-                    .map((p, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-4 py-2.5 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
-                        <td className="px-4 py-2.5 font-bold text-slate-900">
-                          {editingProcIdx === idx ? (
-                            <input
-                              type="text"
-                              value={editProcName}
-                              onChange={(e) => setEditProcName(e.target.value)}
-                              className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs outline-none focus:border-emerald-500"
-                            />
-                          ) : (
-                            p.name
-                          )}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-700">
-                          {editingProcIdx === idx ? (
-                            <input
-                              type="number"
-                              value={editProcCost}
-                              onChange={(e) => setEditProcCost(Number(e.target.value) || 0)}
-                              className="w-24 text-right rounded-lg border border-slate-300 px-2 py-1 text-xs outline-none focus:border-emerald-500"
-                            />
-                          ) : (
-                            `₹${Number(p.defaultCost || p.cost || 0).toLocaleString("en-IN")}`
-                          )}
-                        </td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                          {editingProcIdx === idx ? (
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleSaveEditProc(idx)}
-                                className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
-                              >
-                                <Check className="size-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingProcIdx(null)}
-                                className="p-1 rounded bg-slate-200 text-slate-600 hover:bg-slate-300 cursor-pointer"
-                              >
-                                <X className="size-3.5" />
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="inline-flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleStartEditProc(idx)}
-                                className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
-                              >
-                                <Edit2 className="size-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteProcedure(idx)}
-                                className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
-                              >
-                                <Trash2 className="size-3.5" />
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
+                    .map((p, idx) => {
+                      const isEditingThis = editingProcOriginalName?.toLowerCase() === p.name.toLowerCase();
+                      return (
+                        <tr key={p.name} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="px-4 py-2.5 font-mono text-center text-slate-400 font-bold">{idx + 1}</td>
+                          <td className="px-4 py-2.5 font-bold text-slate-900">
+                            {isEditingThis ? (
+                              <input
+                                type="text"
+                                value={editProcName}
+                                onChange={(e) => setEditProcName(e.target.value)}
+                                className="w-full rounded-lg border border-slate-300 px-2 py-1 text-xs outline-none focus:border-emerald-500 font-bold"
+                              />
+                            ) : (
+                              p.name
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono font-bold text-emerald-700">
+                            {isEditingThis ? (
+                              <input
+                                type="number"
+                                value={editProcCost}
+                                onChange={(e) => setEditProcCost(Number(e.target.value) || 0)}
+                                className="w-24 text-right rounded-lg border border-slate-300 px-2 py-1 text-xs outline-none focus:border-emerald-500 font-bold"
+                              />
+                            ) : (
+                              `₹${Number(p.cost ?? p.defaultCost ?? 0).toLocaleString("en-IN")}`
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                            {isEditingThis ? (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={handleSaveEditProc}
+                                  className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer"
+                                >
+                                  <Check className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingProcOriginalName(null)}
+                                  className="p-1 rounded bg-slate-200 text-slate-600 hover:bg-slate-300 cursor-pointer"
+                                >
+                                  <X className="size-3.5" />
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleStartEditProc(p)}
+                                  className="p-1.5 rounded-lg text-amber-600 bg-amber-50 hover:bg-amber-100 cursor-pointer"
+                                >
+                                  <Edit2 className="size-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteProcedure(idx)}
+                                  className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 cursor-pointer"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                </button>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
             </div>
