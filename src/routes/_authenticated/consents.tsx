@@ -909,14 +909,14 @@ export function ConsentsPage() {
                 )}
               </div>
 
-              {/* 🧠 1-क्लिक मॅन्युअल फॉर्म स्विचर / चेकलिस्ट (Doctor's Complete Clinical Control) */}
+              {/* 🧠 1-क्लिक मॅन्युअल फॉर्म स्विचर / चेकलिस्ट */}
               <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2 shadow-2xs">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold text-indigo-950 uppercase tracking-wider flex items-center gap-1.5">
                     <Stethoscope className="size-3.5 text-indigo-600" />
                     2. समाविष्ट कन्सेंट फॉर्म्स (क्लिक करून जोडा किंवा काढा):
                   </span>
-                  <span className="text-[10px] text-indigo-700 font-medium">
+                  <span className="text-[10px] text-indigo-700 font-bold bg-indigo-100 px-2 py-0.5 rounded-md">
                     {selectedTemplateKeys.length} फॉर्म्स सक्रिय
                   </span>
                 </div>
@@ -940,6 +940,95 @@ export function ConsentsPage() {
                     );
                   })}
                 </div>
+              </div>
+
+              {/* ⚠️ डॉक्टर चेतावणी */}
+              {isUsingFallbackTemplate && (
+                <div className="rounded-2xl border-2 border-amber-400 bg-amber-50 p-3.5 shadow-sm flex items-start gap-3">
+                  <div className="size-8 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 font-black text-base shadow-xs">
+                    !
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="font-extrabold text-amber-950 text-xs uppercase tracking-wider">
+                      डॉक्टर सूचना: सुरक्षित सामान्य संमती पत्र (General Diagnostic Consent) लागू केले आहे
+                    </h4>
+                    <p className="text-[11px] text-amber-900 font-medium leading-relaxed">
+                      विशिष्ट शस्त्रक्रिया निवडलेली नसल्यामुळे अथवा विशिष्ट फॉर्म न जुळल्यामुळे कायदेशीर संरक्षणासाठी <strong>&quot;सामान्य तपासणी व दंतोपचार संमती पत्र&quot;</strong> लोड केले आहे.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* 📜 संपूर्ण सविस्तर कायदेशीर मराठी मसुदा (शब्द न शब्द) */}
+              <div className="space-y-5 border-2 border-slate-200 rounded-2xl p-4 bg-slate-50/50">
+                <span className="font-black text-slate-800 text-xs uppercase tracking-wider block border-b border-slate-200 pb-2">
+                  ३. माहितीपूर्ण कायदेशीर संमती मसुदा (Informed Medico-Legal Consent Terms):
+                </span>
+
+                {activeElectronicTemplates.map((tpl, tplIdx) => (
+                  <div key={tpl.id || tplIdx} className="rounded-2xl border border-slate-300 bg-white p-4.5 shadow-xs space-y-3.5">
+                    <div className="bg-slate-800 text-white px-4 py-2.5 rounded-xl text-xs font-bold flex items-center justify-between">
+                      <span className="text-sm">भाग {tplIdx + 1}: {tpl.title}</span>
+                      <span className="text-[10px] text-amber-400 uppercase font-mono tracking-widest">अधिकृत मसुदा</span>
+                    </div>
+
+                    {/* सर्व मूळ परिच्छेद */}
+                    <div className="space-y-2 text-[11px] text-slate-800 leading-relaxed">
+                      {(tpl.paragraphs || (tpl as any).content || []).map((p: string, pIdx: number) => (
+                        <p key={pIdx} className="text-justify font-medium leading-relaxed">• {p}</p>
+                      ))}
+                    </div>
+
+                    {/* अंतर्निहित अडचणी व गुंतागुंत */}
+                    {tpl.complications && tpl.complications.length > 0 && (
+                      <div className="bg-rose-50/80 border border-rose-200 rounded-xl p-3.5 space-y-1.5 text-[11px] text-rose-950">
+                        <strong className="block text-rose-900 font-extrabold uppercase text-[11px]">
+                          {tpl.complicationsHeader || "उपरोक्त उपचारातील अंतर्निहित अडचणी / गुंतागुंत (Complications):"}
+                        </strong>
+                        <ul className="space-y-1 pl-1">
+                          {tpl.complications.map((c: string, cIdx: number) => (
+                            <li key={cIdx} className="leading-relaxed font-medium">{c}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* पर्यायी उपचार */}
+                    {tpl.alternatives && tpl.alternatives.length > 0 && (
+                      <div className="bg-slate-100/80 border border-slate-200 rounded-xl p-3 space-y-1.5 text-[11px] text-slate-800">
+                        <strong className="text-slate-900 font-extrabold block">
+                          {tpl.alternativesHeader || "पर्यायी उपचार:"}
+                        </strong>
+                        <ul className="space-y-0.5 pl-1">
+                          {tpl.alternatives.map((alt: string, altIdx: number) => (
+                            <li key={altIdx} className="font-medium">{alt}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* विशेष सूचना */}
+                    {tpl.importantNotes && tpl.importantNotes.length > 0 && (
+                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1 text-[11px] text-amber-950">
+                        {tpl.importantNotes.map((note: string, nIdx: number) => (
+                          <p key={nIdx} className="font-bold">⚠️ {note}</p>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* कायदेशीर घोषणापत्र */}
+                    {tpl.declaration && tpl.declaration.length > 0 && (
+                      <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-3.5 space-y-2 text-[11px] text-blue-950">
+                        <strong className="block text-blue-900 font-bold uppercase text-[10.5px]">
+                          संमती व अधिकार घोषणापत्र (Patient Declaration):
+                        </strong>
+                        {tpl.declaration.map((dec: string, dIdx: number) => (
+                          <p key={dIdx} className="text-justify leading-relaxed">• {dec}</p>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
               </div>
 
               {/* DOCTOR SAFETY WARNING BANNER FOR FALLBACK */}
